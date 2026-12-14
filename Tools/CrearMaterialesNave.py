@@ -25,7 +25,8 @@ float R = max(Ratio, 0.1);
 float2 uv = float2(uv0.x / R, uv0.y);
 bool madera = Tipo > 0.5 && Tipo < 1.5;
 bool yeso = Tipo > 1.5 && Tipo < 2.5;
-bool piedra = Tipo > 2.5;
+bool piedra = Tipo > 2.5 && Tipo < 3.5;
+bool marmol = Tipo > 3.5;
 float fila = floor(uv.y);
 if (madera) uv.x += frac(sin(fila * 91.73) * 437.58);
 if (piedra) uv.x += 0.5 * fmod(abs(fila), 2.0);
@@ -69,6 +70,14 @@ else if (piedra)
 {
     shade *= lerp(0.84, 1.05, n2) * lerp(0.9, 1.0, smoothstep(0.0, 0.12, edge));
 }
+else if (marmol)
+{
+    float v = abs(sin((uv0.x * 0.8 + uv0.y * 0.55) * 3.2 + n * 7.0 + n2 * 2.2));
+    float veta = 1.0 - smoothstep(0.0, 0.07, v);
+    float v2 = abs(sin((uv0.x * 0.3 - uv0.y * 1.1) * 4.7 + n2 * 5.0 + h * 9.0));
+    veta = max(veta, (1.0 - smoothstep(0.0, 0.035, v2)) * 0.6);
+    shade *= lerp(1.0, 0.78, veta) * lerp(0.97, 1.02, n2);
+}
 shade *= lerp(1.0, TopBoost, saturate(N.z));
 return float4(shade, rough, lin, n);
 """
@@ -90,7 +99,7 @@ ZONAS = {
     "Tablero":           ((0.50, 0.32, 0.16), 0.0, 0.95, 6.0, 1.0, 0.02, 0.00, 0.30, 1.00, (0, 0, 0), 0.0),
     # Madera pintada de verde azulado
     "MostradorMisiones": ((0.08, 0.27, 0.28), 0.0, 0.70, 18.0, 6.0, 0.04, 0.15, 0.08, 1.15, (0, 0, 0), 0.0),
-    "Computadora":       ((0.12, 0.13, 0.15), 0.4, 0.45, 25.0, 1.0, 0.05, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
+    "Computadora":       ((0.07, 0.075, 0.09), 0.5, 0.30, 25.0, 1.0, 0.05, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
     "Pantalla":          ((0.02, 0.08, 0.06), 0.0, 0.20, 6.0, 1.0, 0.10, 0.10, 0.0, 1.00, (0.1, 1.0, 0.45), 0.35),
     # Losas de piedra en la entrada
     "Entrada":           ((0.36, 0.34, 0.31), 0.0, 0.90, 45.0, 1.6, 0.05, 0.25, 0.15, 1.00, (0, 0, 0), 0.0),
@@ -112,17 +121,20 @@ ZONAS = {
     "ProductoB":         ((0.75, 0.62, 0.40), 0.0, 0.85, 15.0, 1.0, 0.03, 0.10, 0.10, 1.10, (0, 0, 0), 0.0),
     "Tapete":            ((0.45, 0.12, 0.10), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
     # Nave del jugador (base): casco de paneles claros, piso de metal, luces frias y armadura
-    "Casco":             ((0.42, 0.46, 0.50), 0.3, 0.55, 80.0, 1.6, 0.025, 0.10, 0.10, 1.05, (0, 0, 0), 0.0),
-    "PisoNave":          ((0.16, 0.17, 0.19), 0.6, 0.50, 60.0, 1.0, 0.03, 0.12, 0.20, 1.00, (0, 0, 0), 0.0),
+    "Casco":             ((0.80, 0.82, 0.85), 0.0, 0.35, 120.0, 1.6, 0.008, 0.03, 0.02, 1.00, (0, 0, 0), 0.0),
+    # Piso de marmol blanco, liso y brillante (estilizado)
+    "PisoNave":          ((0.84, 0.83, 0.80), 0.0, 0.22, 120.0, 1.0, 0.006, 0.04, 0.05, 1.00, (0, 0, 0), 0.0),
+    "Grafito":           ((0.05, 0.055, 0.065), 0.5, 0.30, 50.0, 1.0, 0.0005, 0.0, 0.02, 1.10, (0, 0, 0), 0.0),
+    "Oro":               ((1.00, 0.72, 0.32), 1.0, 0.28, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
     "LuzNave":           ((0.60, 0.90, 1.00), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.5, 0.85, 1.0), 5.0),
     "Armadura":          ((0.20, 0.32, 0.45), 0.8, 0.35, 20.0, 1.0, 0.04, 0.10, 0.05, 1.20, (0, 0, 0), 0.0),
 }
 
-# Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra.
+# Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra, 4 = marmol.
 TIPOS = {
     "Suelo": 1, "Paredes": 2, "MostradorVentas": 1, "Exhibidores": 1, "Tablero": 2,
     "MostradorMisiones": 1, "Entrada": 3, "Bodega": 1, "MaderaOscura": 1, "ProductoA": 1,
-    "ProductoB": 2, "Tapete": 2,
+    "ProductoB": 2, "Tapete": 2, "PisoNave": 4,
 }
 
 ESPACIO = "M_NaveEspacio"
@@ -298,6 +310,72 @@ def crear_espacio():
     eal.save_loaded_asset(mi)
 
 
+CODIGO_HOLO = """
+float3 q = normalize(P) * Escala;
+float t = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 0.7) * 1.4)
+        + sin(q.y * 1.9 + sin(q.z * 1.6 + q.x * 1.1) * 1.3)
+        + sin(q.z * 2.1 + sin(q.x * 1.8 - q.y * 0.9) * 1.2);
+t = t / 3.0 + sin(q.x * 5.1 + q.y * 4.3) * 0.08 + sin(q.z * 6.7 - q.x * 3.9) * 0.06;
+float tierra = smoothstep(Umbral - 0.04, Umbral + 0.04, t);
+float costa = 1.0 - smoothstep(0.0, 0.06, abs(t - Umbral));
+float lat = normalize(P).z;
+float polo = smoothstep(0.82, 0.9, abs(lat)) * Polos;
+float bandas = 0.5 + 0.5 * sin(lat * 18.0 + t * 3.0);
+float3 col = lerp(ColorMar, ColorTierra, lerp(tierra, bandas, Gas));
+col = lerp(col, float3(0.9, 0.97, 1.0), polo);
+col += ColorTierra * costa * 0.6 * (1.0 - Gas);
+float scan = 0.75 + 0.25 * sin(WPz * 0.9 + Tiempo * 4.0);
+return col * scan * 2.2 + ColorMar * Fr * 3.0;
+"""
+
+
+def crear_holo():
+    # Planeta holografico de la consola de la nave: continentes, polos y bandas,
+    # con lineas de escaneo y brillo en el borde. Los colores se cambian por mundo.
+    mat = cargar_o_crear("M_NaveHolo", unreal.Material, unreal.MaterialFactoryNew())
+    mel.delete_all_material_expressions(mat)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    pos = nodo(mat, unreal.MaterialExpressionLocalPosition, -1000, 0)
+    wp = nodo(mat, unreal.MaterialExpressionWorldPosition, -1000, 100)
+    wpz = mascara(mat, "b", -800, 100)
+    mel.connect_material_expressions(wp, "", wpz, "")
+    tiempo = nodo(mat, unreal.MaterialExpressionTime, -1000, 200)
+    fres = nodo(mat, unreal.MaterialExpressionFresnel, -1000, 300)
+    fres.set_editor_property("exponent", 3.0)
+    tierra = vector(mat, "ColorTierra", (0.2, 1.0, 0.5), -1000, 400)
+    mar = vector(mat, "ColorMar", (0.05, 0.35, 1.0), -1000, 500)
+    escala = escalar(mat, "Escala", 2.5, -1000, 600)
+    umbral = escalar(mat, "Umbral", 0.1, -1000, 700)
+    polos = escalar(mat, "Polos", 1.0, -1000, 800)
+    gas = escalar(mat, "Gas", 0.0, -1000, 900)
+    custom = nodo(mat, unreal.MaterialExpressionCustom, -500, 300)
+    custom.set_editor_property("code", CODIGO_HOLO)
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("description", "Planeta")
+    nombres = ("P", "WPz", "Tiempo", "Fr", "ColorTierra", "ColorMar", "Escala", "Umbral", "Polos", "Gas")
+    entradas = []
+    for nombre in nombres:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nombre)
+        entradas.append(ci)
+    custom.set_editor_property("inputs", entradas)
+    for origen, nombre in zip((pos, wpz, tiempo, fres, tierra, mar, escala, umbral, polos, gas), nombres):
+        mel.connect_material_expressions(origen, "", custom, nombre)
+    mel.connect_material_property(custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    opac = nodo(mat, unreal.MaterialExpressionLinearInterpolate, -300, 600)
+    opac.set_editor_property("const_a", 0.55)
+    opac.set_editor_property("const_b", 0.95)
+    mel.connect_material_expressions(fres, "", opac, "Alpha")
+    mel.connect_material_property(opac, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    mi = cargar_o_crear("MI_Nave_Holo", unreal.MaterialInstanceConstant,
+                        unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, mat)
+    eal.save_loaded_asset(mi)
+
+
 def crear_vidrio():
     # Vidrio de los frascos de los exhibidores: transparente, con brillo en los bordes.
     mat = cargar_o_crear("M_NaveVidrio", unreal.Material, unreal.MaterialFactoryNew())
@@ -415,6 +493,7 @@ def crear_cubo_biselado():
 
 crear_espacio()
 crear_vidrio()
+crear_holo()
 crear_contorno()
 crear_cubo_biselado()
 maestro = crear_maestro()

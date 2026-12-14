@@ -715,13 +715,24 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	Planta(FVector(L - 250.f, 380.f, 0.f), 80.f);
 	Poner(DMadera, FVector(L - G - 4.f, 0.f, 395.f), FVector(8.f, 500.f, 110.f));
 
-	// ---------- Puerta a la nave (escotilla de metal en la pared del fondo) ----------
+	// ---------- Puerta a la nave: de madera por fuera (por dentro la nave es de metal) ----------
 	const FVector PosCompu(L - 150.f, -A + 250.f, 0.f);
-	Poner(DMetal, FVector(L - G - 6.f, PosCompu.Y, 0.f), FVector(12.f, 240.f, 300.f));          // marco
-	Poner(DMetalCil, FVector(L - G - 12.f, PosCompu.Y, 10.f), FVector(4.f, 190.f, 260.f));      // compuerta
-	Poner(DFrascoVerde, FVector(L - G - 15.f, PosCompu.Y, 120.f), FVector(2.f, 8.f, 100.f));    // luz
-	Poner(DMetalCil, PosCompu, FVector(170.f, 170.f, 3.f));                                     // plataforma
-	Poner(DFrascoVerde, PosCompu + FVector(0.f, 0.f, 0.5f), FVector(180.f, 180.f, 2.f));
+	const float XP = L - G;
+	Poner(DMadera, FVector(XP - 8.f, PosCompu.Y - 125.f, 0.f), FVector(16.f, 22.f, 310.f));   // marco
+	Poner(DMadera, FVector(XP - 8.f, PosCompu.Y + 125.f, 0.f), FVector(16.f, 22.f, 310.f));
+	Poner(DMadera, FVector(XP - 10.f, PosCompu.Y, 300.f), FVector(20.f, 290.f, 24.f));         // dintel
+	for (int32 i = 0; i < 4; ++i)                                                               // tablas de la puerta
+	{
+		Poner(DProductoA, FVector(XP - 5.f, PosCompu.Y - 86.f + i * 57.5f, 0.f), FVector(6.f, 55.f, 298.f));
+	}
+	for (const float Z : { 60.f, 230.f })                                                        // flejes de hierro
+	{
+		Poner(DMetal, FVector(XP - 9.f, PosCompu.Y, Z), FVector(4.f, 232.f, 12.f));
+	}
+	Poner(DMetalCil, FVector(XP - 14.f, PosCompu.Y + 70.f, 130.f), FVector(8.f, 8.f, 30.f));   // jaladera
+	Poner(DMadera, PosCompu + FVector(0.f, 0.f, 0.f), FVector(190.f, 230.f, 6.f));             // tarima
+	Poner(DTapete, PosCompu + FVector(0.f, 0.f, 6.f), FVector(150.f, 150.f, 2.f));             // tapete
+	FarolDePared(FVector(XP, PosCompu.Y - 175.f, 230.f), FVector(-1.f, 0.f, 0.f));
 	Poner(DMadera, FVector(L - G - 4.f, PosCompu.Y, 250.f), FVector(8.f, 300.f, 80.f));
 
 	// ---------- Tablero de contratos: marco y papeles ----------
@@ -1449,6 +1460,11 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 		Viajar(PC, Jugador, false);
 		return;
 	}
+	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
+	{
+		Base->FijarRumbo((Base->Rumbo() + 1) % Base->NumMundos());
+		return;
+	}
 	// Casillero de la nave: lo tuyo, no para vender.
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
 	{
@@ -1908,6 +1924,12 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
+		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
+		{
+			const int32 Sig = (Base->Rumbo() + 1) % Base->NumMundos();
+			Texto = FString::Printf(TEXT("[E] Cambiar rumbo a %s"), *Base->NombreMundo(Sig));
+			Color = FColor(150, 230, 255);
+		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
 		{
 			if (Cargada.IsValid())
@@ -2279,8 +2301,37 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		Escribir(TEXT("  contratos         trabajos disponibles"));
 		Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
 		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
+		Escribir(TEXT("  mundos            a donde puede viajar la nave"));
+		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo kharos o rumbo 2)"));
 		Escribir(TEXT("  limpiar           borra la pantalla"));
 		Escribir(TEXT("  salir             cierra la terminal (o Esc)"));
+	}
+	else if ((Orden == TEXT("mundos") || Orden == TEXT("rumbo") || Orden == TEXT("viajar")) && Base.IsValid())
+	{
+		if (Orden != TEXT("mundos") && !Arg.IsEmpty())
+		{
+			const int32 M = Base->BuscarMundo(Arg);
+			if (M == INDEX_NONE)
+			{
+				Escribir(FString::Printf(TEXT("No conozco el mundo '%s'. Escribe 'mundos'."), *Arg), 3);
+				return;
+			}
+			Base->FijarRumbo(M);
+			Escribir(FString::Printf(TEXT("Rumbo fijado: %s. Mira el holograma del centro."), *Base->NombreMundo(M)), 1);
+			Escribir(TEXT("(El viaje de verdad llega cuando tengamos los planetas.)"), 2);
+			return;
+		}
+		Escribir(TEXT("MUNDOS"), 1);
+		for (int32 i = 0; i < Base->NumMundos(); ++i)
+		{
+			FString Marca = i == Base->MundoActual() ? TEXT("  <- aqui estas") : FString();
+			if (i == Base->Rumbo() && i != Base->MundoActual())
+			{
+				Marca = TEXT("  <- rumbo");
+			}
+			Escribir(FString::Printf(TEXT("  %d. %s%s"), i + 1, *Base->NombreMundo(i), *Marca), i == Base->Rumbo() ? 1 : 0);
+		}
+		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o con E en la consola del centro."), 2);
 	}
 	else if (Orden == TEXT("tienda"))
 	{

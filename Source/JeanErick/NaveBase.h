@@ -24,6 +24,7 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 	// Puntos importantes (en el mundo).
 	FVector PosicionTerminal() const;
@@ -39,6 +40,16 @@ public:
 	bool Guardar(AMuestraVendible* Muestra);
 	AMuestraVendible* SacarUltima();
 	FString UltimaGuardada() const;
+
+	// Consola del centro: holograma del mundo actual y elegir a donde viajar.
+	FVector PosicionConsolaCentral() const;
+	int32 NumMundos() const;
+	FString NombreMundo(int32 i) const;
+	int32 MundoActual() const { return Mundo; }
+	int32 Rumbo() const { return RumboElegido; }
+	/** Elige a donde viajar: el holograma cambia a ese mundo. */
+	void FijarRumbo(int32 i);
+	int32 BuscarMundo(const FString& Texto) const;
 
 	static constexpr float Largo = 1400.f;
 	static constexpr float Ancho = 900.f;
@@ -77,6 +88,19 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> ArmaduraEsf;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Madera;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Oro;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> OroCil;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Holograma;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UPointLightComponent> LuzHolograma;
+	UPROPERTY()
+	TObjectPtr<class UMaterialInstanceDynamic> MatHolograma;
+	void PintarHolograma();
+	int32 Mundo = 0;
+	int32 RumboElegido = 0;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Luces;

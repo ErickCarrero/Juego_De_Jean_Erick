@@ -7,6 +7,9 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 
 namespace
 {
@@ -32,7 +35,7 @@ namespace
 
 ANaveBase::ANaveBase()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	Raiz = CreateDefaultSubobject<USceneComponent>(TEXT("Raiz"));
 	SetRootComponent(Raiz);
@@ -43,8 +46,8 @@ ANaveBase::ANaveBase()
 
 	Casco = Pieza(TEXT("Casco"), Cubo.Object, TEXT("MI_Nave_Casco"), true);
 	Piso = Pieza(TEXT("Piso"), Cubo.Object, TEXT("MI_Nave_PisoNave"), true);
-	Metal = Pieza(TEXT("Metal"), Cubo.Object, TEXT("MI_Nave_Metal"), true);
-	MetalCil = Pieza(TEXT("MetalCil"), Cil.Object, TEXT("MI_Nave_Metal"), true);
+	Metal = Pieza(TEXT("Metal"), Cubo.Object, TEXT("MI_Nave_Grafito"), true);
+	MetalCil = Pieza(TEXT("MetalCil"), Cil.Object, TEXT("MI_Nave_Grafito"), true);
 	Consola = Pieza(TEXT("Consola"), Cubo.Object, TEXT("MI_Nave_Computadora"), true);
 	Pantalla = Pieza(TEXT("Pantalla"), Cubo.Object, TEXT("MI_Nave_Pantalla"), false);
 	Espacio = Pieza(TEXT("Espacio"), Cubo.Object, TEXT("MI_Nave_Espacio"), false);
@@ -53,6 +56,29 @@ ANaveBase::ANaveBase()
 	Armadura = Pieza(TEXT("Armadura"), Cubo.Object, TEXT("MI_Nave_Armadura"), false);
 	ArmaduraEsf = Pieza(TEXT("ArmaduraEsf"), Esf.Object, TEXT("MI_Nave_Armadura"), false);
 	Madera = Pieza(TEXT("Cajas"), Cubo.Object, TEXT("MI_Nave_Bodega"), true);
+	Oro = Pieza(TEXT("Oro"), Cubo.Object, TEXT("MI_Nave_Oro"), false);
+	OroCil = Pieza(TEXT("OroCil"), Cil.Object, TEXT("MI_Nave_Oro"), false);
+
+	// Planeta holografico de la consola del centro.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Holo(TEXT("/Game/Nave/Materiales/MI_Nave_Holo.MI_Nave_Holo"));
+	Holograma = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Holograma"));
+	Holograma->SetupAttachment(Raiz);
+	Holograma->SetStaticMesh(Esf.Object);
+	Holograma->SetRelativeLocation(FVector(0.f, 0.f, 175.f));
+	Holograma->SetRelativeScale3D(FVector(1.1f));
+	Holograma->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Holograma->SetCastShadow(false);
+	if (Holo.Succeeded())
+	{
+		Holograma->SetMaterial(0, Holo.Object);
+	}
+	LuzHolograma = CreateDefaultSubobject<UPointLightComponent>(TEXT("LuzHolograma"));
+	LuzHolograma->SetupAttachment(Raiz);
+	LuzHolograma->SetRelativeLocation(FVector(0.f, 0.f, 175.f));
+	LuzHolograma->SetIntensityUnits(ELightUnits::Candelas);
+	LuzHolograma->SetIntensity(12.f);
+	LuzHolograma->SetAttenuationRadius(500.f);
+	LuzHolograma->SetCastShadows(false);
 	Luz->SetCastShadow(false);
 	LuzCil->SetCastShadow(false);
 	Pantalla->SetCastShadow(false);
@@ -87,6 +113,7 @@ ANaveBase::ANaveBase()
 	Cartel(TEXT("CartelEscotilla"), 30.f)->SetText(FText::FromString(TEXT("BA LA TIENDA")));
 	Cartel(TEXT("CartelArmadura"), 26.f)->SetText(FText::FromString(TEXT("ARMADURA")));
 	Cartel(TEXT("CartelArmas"), 26.f)->SetText(FText::FromString(TEXT("ARMAS")));
+	Cartel(TEXT("CartelMundo"), 24.f)->SetText(FText::FromString(TEXT("")));
 	CartelCasillero = Cartel(TEXT("CartelCasillero"), 26.f);
 	CartelCasillero->SetText(FText::FromString(TEXT("CASILLERO")));
 }
@@ -124,7 +151,7 @@ void ANaveBase::OnConstruction(const FTransform& Transform)
 void ANaveBase::Armar()
 {
 	for (UInstancedStaticMeshComponent* P : { Casco.Get(), Piso.Get(), Metal.Get(), MetalCil.Get(), Consola.Get(), Pantalla.Get(),
-		Espacio.Get(), Luz.Get(), LuzCil.Get(), Armadura.Get(), ArmaduraEsf.Get(), Madera.Get() })
+		Espacio.Get(), Luz.Get(), LuzCil.Get(), Armadura.Get(), ArmaduraEsf.Get(), Madera.Get(), Oro.Get(), OroCil.Get() })
 	{
 		P->ClearInstances();
 	}
@@ -224,7 +251,22 @@ void ANaveBase::Armar()
 		Caja(Luz, PosArmas + FVector(80.f - i * 20.f, -30.f, Z + 4.f), FVector(20.f, 2.f, 4.f));
 	}
 
-	// ---------- Carteles ----------
+	// ---------- Consola del centro: planeta holografico ----------
+	Caja(MetalCil, FVector::ZeroVector, FVector(200.f, 200.f, 14.f));                 // base
+	Caja(OroCil, FVector(0.f, 0.f, 14.f), FVector(206.f, 206.f, 3.f));                 // filo dorado
+	Caja(MetalCil, FVector(0.f, 0.f, 17.f), FVector(110.f, 110.f, 70.f));              // columna
+	Caja(OroCil, FVector(0.f, 0.f, 87.f), FVector(150.f, 150.f, 5.f));
+	Caja(MetalCil, FVector(0.f, 0.f, 92.f), FVector(140.f, 140.f, 8.f));               // proyector
+	Caja(LuzCil, FVector(0.f, 0.f, 100.f), FVector(110.f, 110.f, 2.f));                // anillo de luz
+	Caja(LuzCil, FVector(0.f, 0.f, 101.f), FVector(4.f, 4.f, 60.f));                   // rayo al planeta
+
+	// ---------- Detalles dorados (lujo moderno) ----------
+	Caja(Oro, FVector(0.f, -BA + BG + 2.f, 0.f), FVector(Largo - 2.f * BG, 4.f, 10.f));   // zoclo dorado
+	Caja(Oro, FVector(0.f, BA - BG - 2.f, 0.f), FVector(Largo - 2.f * BG, 4.f, 10.f));
+	Caja(Oro, PosConsola + FVector(-46.f, 0.f, 92.f), FVector(4.f, 282.f, 4.f));            // filo de la consola
+	Caja(Oro, PosCasillero + FVector(0.f, 45.f, 250.f), FVector(376.f, 78.f, 4.f));         // tapa del casillero
+	Caja(Oro, FVector(-BL + BG + 4.f, 0.f, 300.f), FVector(14.f, 244.f, 6.f));              // escotilla
+
 	const float D = BG + 14.f;
 	Carteles[0]->SetRelativeLocation(FVector(BL - D, 0.f, 350.f));
 	Carteles[0]->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
@@ -234,13 +276,24 @@ void ANaveBase::Armar()
 	Carteles[2]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 	Carteles[3]->SetRelativeLocation(FVector(PosArmas.X, BA - D, 280.f));
 	Carteles[3]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
-	Carteles[4]->SetRelativeLocation(FVector(PosCasillero.X, -BA + D, 285.f));
-	Carteles[4]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	Carteles[4]->SetRelativeLocation(FVector(0.f, 0.f, 260.f));
+	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + D, 285.f));
+	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 }
 
 void ANaveBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Tiempo += DeltaSeconds;
+	// El planeta gira despacio y flota un poquito.
+	Holograma->SetRelativeRotation(FRotator(0.f, Tiempo * 12.f, 15.f));
+	Holograma->SetRelativeLocation(FVector(0.f, 0.f, 175.f + FMath::Sin(Tiempo * 1.5f) * 4.f));
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		FVector Dir = Cam->GetCameraLocation() - Carteles[4]->GetComponentLocation();
+		Dir.Z = 0.f;
+		Carteles[4]->SetWorldRotation(Dir.Rotation());
+	}
 }
 
 FVector ANaveBase::PosicionTerminal() const
@@ -330,4 +383,98 @@ FString ANaveBase::UltimaGuardada() const
 void ANaveBase::ActualizarCartelCasillero()
 {
 	CartelCasillero->SetText(FText::FromString(FString::Printf(TEXT("CASILLERO  %d/%d"), NumGuardadas(), NumCasillas)));
+}
+
+// ---------- Mundos y consola del centro ----------
+
+namespace
+{
+	struct FMundo
+	{
+		const TCHAR* Nombre;
+		FLinearColor Tierra;
+		FLinearColor Mar;
+		float Escala;
+		float Umbral;
+		float Polos;
+		float Gas;
+	};
+
+	// Por ahora son de prueba: los planetas de verdad vendran con los dibujos.
+	const FMundo Mundos[] = {
+		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f },
+		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f },
+		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f },
+		{ TEXT("Veridia"),       FLinearColor(0.10f, 0.75f, 0.15f), FLinearColor(0.02f, 0.25f, 0.12f), 4.0f, -0.25f, 0.f, 0.f },
+		{ TEXT("Nebulon"),       FLinearColor(0.85f, 0.35f, 1.0f), FLinearColor(0.20f, 0.10f, 0.60f), 2.0f, 0.0f, 0.f, 1.f },
+	};
+}
+
+void ANaveBase::BeginPlay()
+{
+	Super::BeginPlay();
+	MatHolograma = Holograma->CreateDynamicMaterialInstance(0);
+	PintarHolograma();
+}
+
+FVector ANaveBase::PosicionConsolaCentral() const
+{
+	return GetActorTransform().TransformPosition(FVector::ZeroVector);
+}
+
+int32 ANaveBase::NumMundos() const
+{
+	return UE_ARRAY_COUNT(Mundos);
+}
+
+FString ANaveBase::NombreMundo(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? FString(Mundos[i].Nombre) : FString();
+}
+
+int32 ANaveBase::BuscarMundo(const FString& Texto) const
+{
+	if (Texto.IsNumeric())
+	{
+		const int32 N = FCString::Atoi(*Texto) - 1;
+		return (N >= 0 && N < NumMundos()) ? N : INDEX_NONE;
+	}
+	for (int32 i = 0; i < NumMundos(); ++i)
+	{
+		if (FString(Mundos[i].Nombre).StartsWith(Texto, ESearchCase::IgnoreCase))
+		{
+			return i;
+		}
+	}
+	return INDEX_NONE;
+}
+
+void ANaveBase::FijarRumbo(int32 i)
+{
+	if (i < 0 || i >= NumMundos())
+	{
+		return;
+	}
+	RumboElegido = i;
+	PintarHolograma();
+}
+
+void ANaveBase::PintarHolograma()
+{
+	const FMundo& M = Mundos[FMath::Clamp(RumboElegido, 0, NumMundos() - 1)];
+	if (MatHolograma)
+	{
+		MatHolograma->SetVectorParameterValue(TEXT("ColorTierra"), M.Tierra);
+		MatHolograma->SetVectorParameterValue(TEXT("ColorMar"), M.Mar);
+		MatHolograma->SetScalarParameterValue(TEXT("Escala"), M.Escala);
+		MatHolograma->SetScalarParameterValue(TEXT("Umbral"), M.Umbral);
+		MatHolograma->SetScalarParameterValue(TEXT("Polos"), M.Polos);
+		MatHolograma->SetScalarParameterValue(TEXT("Gas"), M.Gas);
+	}
+	LuzHolograma->SetLightColor(M.Tierra * 0.5f + M.Mar * 0.5f);
+	const FString Texto = RumboElegido == Mundo
+		? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre)
+		: FString::Printf(TEXT("Rumbo: %s"), M.Nombre);
+	Carteles[4]->SetText(FText::FromString(Texto));
+	Carteles[4]->SetTextRenderColor(M.Tierra.ToFColor(true));
 }
