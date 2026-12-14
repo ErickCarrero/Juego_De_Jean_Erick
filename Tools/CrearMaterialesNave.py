@@ -245,6 +245,41 @@ def crear_espacio():
     eal.save_loaded_asset(mi)
 
 
+def crear_vidrio():
+    # Vidrio de los frascos de los exhibidores: transparente, con brillo en los bordes.
+    mat = cargar_o_crear("M_NaveVidrio", unreal.Material, unreal.MaterialFactoryNew())
+    mel.delete_all_material_expressions(mat)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    color = vector(mat, "Color", (0.55, 0.85, 1.0), -700, 0)
+    fres = nodo(mat, unreal.MaterialExpressionFresnel, -700, 200)
+    fres.set_editor_property("exponent", 2.5)
+    opac = nodo(mat, unreal.MaterialExpressionLinearInterpolate, -400, 250)
+    opac.set_editor_property("const_a", 0.10)
+    opac.set_editor_property("const_b", 0.60)
+    mel.connect_material_expressions(fres, "", opac, "Alpha")
+    mel.connect_material_property(opac, "", unreal.MaterialProperty.MP_OPACITY)
+    brillo = escalar(mat, "Brillo", 1.2, -700, 350)
+    borde = nodo(mat, unreal.MaterialExpressionMultiply, -400, 100)
+    mel.connect_material_expressions(color, "", borde, "A")
+    mel.connect_material_expressions(fres, "", borde, "B")
+    emis = nodo(mat, unreal.MaterialExpressionMultiply, -200, 100)
+    mel.connect_material_expressions(borde, "", emis, "A")
+    mel.connect_material_expressions(brillo, "", emis, "B")
+    mel.connect_material_property(emis, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = nodo(mat, unreal.MaterialExpressionConstant, -400, 400)
+    rough.set_editor_property("r", 0.05)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    mi = cargar_o_crear("MI_Nave_Vidrio", unreal.MaterialInstanceConstant,
+                        unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, mat)
+    eal.save_loaded_asset(mi)
+
+
 CODIGO_CONTORNO = """
 float2 uv = GetDefaultSceneTextureUV(Parameters, 14);
 float2 t = View.BufferSizeAndInvSize.zw * Thickness;
@@ -326,6 +361,7 @@ def crear_cubo_biselado():
 
 
 crear_espacio()
+crear_vidrio()
 crear_contorno()
 crear_cubo_biselado()
 maestro = crear_maestro()

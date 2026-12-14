@@ -341,6 +341,9 @@ private:
 	FVector InicioVueloTexto = FVector::ZeroVector;
 	TWeakObjectPtr<APlayerController> CamaraVuelo;
 	TSharedPtr<SWidget> HudContrato;
+	FString TextoAviso;
+	FString TeclaAviso;
+	FColor ColorAviso = FColor::White;
 	void ActualizarTablero();
 	FString DescribirContrato(int32 Indice) const;
 	TArray<FContratoNave> Contratos;
@@ -388,6 +391,8 @@ private:
 	void Estanteria(const FVector& Centro, float Longitud, bool bEjeX, int32 Semilla);
 	void Jaula(const FVector& Centro);
 	void Planta(const FVector& Centro, float Tamano);
+	/** Producto dentro de la vitrina del exhibidor (Indice = producto). */
+	void ProductoEnVitrina(int32 Indice, const FVector& Base);
 	void Ventana(const FVector& Centro, float AnchoV, float AltoV, bool bParedIzquierda);
 	void ArmarDecoracion();
 

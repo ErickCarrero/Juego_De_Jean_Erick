@@ -24,6 +24,8 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/SBoxPanel.h"
 #include "Styling/CoreStyle.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/TextRenderComponent.h"
@@ -55,7 +57,7 @@ namespace
 	enum ETipoDecor : int32
 	{
 		DMadera, DMetal, DMetalCil, DPapel, DFrascoVerde, DFrascoMorado, DFrascoAmbar,
-		DHojas, DMaceta, DLampara, DEspacio, DProductoA, DProductoB, DTapete, DCriatura, DHolo, DPantalla, DNum
+		DHojas, DMaceta, DLampara, DEspacio, DProductoA, DProductoB, DTapete, DCriatura, DHolo, DPantalla, DVidrio, DNum
 	};
 
 	const FSpecDecor SpecsDecor[DNum] = {
@@ -76,6 +78,7 @@ namespace
 		{ TEXT("DecorCriatura"),     Esfera,   TEXT("MI_Nave_FrascoMorado"),  false },
 		{ TEXT("DecorHolo"),         Esfera,   TEXT("MI_Nave_FrascoVerde"),   false },
 		{ TEXT("DecorPantalla"),     Cubo,     TEXT("MI_Nave_Pantalla"),      false },
+		{ TEXT("DecorVidrio"),       Cilindro, TEXT("MI_Nave_Vidrio"),        false },
 	};
 
 	// Lamparas: 2 filas de 3 bajo el techo. Devuelve el punto donde cuelga la pantalla.
@@ -202,7 +205,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelGanancia->SetupAttachment(Raiz);
 	CartelGanancia->SetHorizontalAlignment(EHTA_Center);
 	CartelGanancia->SetVerticalAlignment(EVRTA_TextCenter);
-	CartelGanancia->SetWorldSize(60.f);
+	CartelGanancia->SetWorldSize(34.f);
 	CartelGanancia->SetTextRenderColor(FColor(255, 215, 90));
 	CartelGanancia->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CartelGanancia->SetHiddenInGame(false);
@@ -215,8 +218,8 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		Etiqueta->SetupAttachment(Raiz);
 		Etiqueta->SetHorizontalAlignment(EHTA_Center);
 		Etiqueta->SetVerticalAlignment(EVRTA_TextCenter);
-		Etiqueta->SetWorldSize(20.f);
-		Etiqueta->SetTextRenderColor(FColor(255, 235, 190));
+		Etiqueta->SetWorldSize(11.f);
+		Etiqueta->SetTextRenderColor(FColor(255, 230, 170));
 		Etiqueta->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		EtiquetasExhibidores.Add(Etiqueta);
 	}
@@ -582,6 +585,43 @@ void ANaveTiendaBlockout::Jaula(const FVector& Centro)
 	Poner(DCriatura, Centro + FVector(0.f, 0.f, 10.f), FVector(60.f, 55.f, 45.f));
 }
 
+void ANaveTiendaBlockout::ProductoEnVitrina(int32 Indice, const FVector& Base)
+{
+	// Mismo orden que la lista de productos: bebida, linterna, hongo, bengala, botas, escaner.
+	switch (Indice % 6)
+	{
+	case 0: // lata de bebida energetica
+		Poner(DFrascoVerde, Base, FVector(18.f, 18.f, 30.f));
+		Poner(DMetalCil, Base + FVector(0.f, 0.f, 30.f), FVector(16.f, 16.f, 3.f));
+		Poner(DFrascoVerde, Base + FVector(10.f, 14.f, 0.f), FVector(14.f, 14.f, 22.f));
+		break;
+	case 1: // linterna de casco
+		Poner(DMetalCil, Base, FVector(14.f, 14.f, 26.f));
+		Poner(DMetal, Base + FVector(0.f, 0.f, 26.f), FVector(24.f, 24.f, 8.f));
+		Poner(DFrascoAmbar, Base + FVector(0.f, 0.f, 34.f), FVector(20.f, 20.f, 3.f));
+		break;
+	case 2: // hongo saltarin
+		Poner(DPapel, Base, FVector(9.f, 9.f, 22.f));
+		Poner(DHolo, Base + FVector(0.f, 0.f, 18.f), FVector(32.f, 32.f, 18.f));
+		break;
+	case 3: // bengalas
+		Poner(DFrascoAmbar, Base + FVector(0.f, -7.f, 0.f), FVector(7.f, 7.f, 34.f));
+		Poner(DFrascoAmbar, Base + FVector(0.f, 7.f, 0.f), FVector(7.f, 7.f, 28.f));
+		Poner(DMetalCil, Base + FVector(0.f, -7.f, 34.f), FVector(6.f, 6.f, 4.f));
+		break;
+	case 4: // botas de impulso
+		Poner(DMetal, Base + FVector(0.f, -9.f, 0.f), FVector(22.f, 12.f, 5.f));
+		Poner(DMetal, Base + FVector(0.f, 9.f, 0.f), FVector(22.f, 12.f, 5.f));
+		Poner(DProductoA, Base + FVector(4.f, -9.f, 5.f), FVector(12.f, 11.f, 22.f));
+		Poner(DProductoA, Base + FVector(4.f, 9.f, 5.f), FVector(12.f, 11.f, 22.f));
+		break;
+	default: // escaner biologico
+		Poner(DMetal, Base, FVector(14.f, 26.f, 32.f));
+		Poner(DPantalla, Base + FVector(-8.f, 0.f, 12.f), FVector(2.f, 20.f, 14.f));
+		break;
+	}
+}
+
 void ANaveTiendaBlockout::Planta(const FVector& Centro, float Tamano)
 {
 	Poner(DMaceta, Centro, FVector(Tamano * 0.5f, Tamano * 0.5f, Tamano * 0.5f));
@@ -680,10 +720,14 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 		{
 			const float X = CentroExhX + (Fila - (FilasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
 			const float Y = (Col - (ColumnasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
-			const int32 Frasco = n % 3 == 0 ? DFrascoVerde : (n % 3 == 1 ? DFrascoMorado : DFrascoAmbar);
 			Poner(DMadera, FVector(X, Y, 90.f), FVector(110.f, 110.f, 6.f));
-			Poner(Frasco, FVector(X, Y, 96.f), FVector(45.f, 45.f, 55.f));
-			Poner(DMetalCil, FVector(X, Y, 151.f), FVector(48.f, 48.f, 6.f));
+			// Vitrina: base y tapa de metal, vidrio y el producto adentro.
+			Poner(DMetalCil, FVector(X, Y, 96.f), FVector(56.f, 56.f, 5.f));
+			Poner(DVidrio, FVector(X, Y, 101.f), FVector(50.f, 50.f, 62.f));
+			Poner(DMetalCil, FVector(X, Y, 163.f), FVector(56.f, 56.f, 6.f));
+			ProductoEnVitrina(n, FVector(X, Y, 101.f));
+			// Etiqueta de madera al frente (lado de la entrada) para el precio.
+			Poner(DMadera, FVector(X - 53.f, Y, 28.f), FVector(4.f, 84.f, 44.f));
 		}
 	}
 	const float RugX = FMath::Max(600.f, FilasExhibidores * SeparacionExhibidores + 200.f);
@@ -808,8 +852,14 @@ void ANaveTiendaBlockout::ColocarEtiquetas()
 		}
 		const FProducto& P = ProductoDe(i);
 		Etiqueta->SetText(FText::FromString(FString::Printf(TEXT("%s<br>%d cr"), P.Nombre, P.Precio)));
-		Etiqueta->SetWorldLocation(PosicionExhibidor(i) + GetActorUpVector() * 195.f);
+		// Pegada a la etiqueta de madera del frente del exhibidor, mirando a la entrada.
+		const int32 Fila = i / FMath::Max(ColumnasExhibidores, 1);
+		const int32 Col = i % FMath::Max(ColumnasExhibidores, 1);
+		const float X = -100.f + (Fila - (FilasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
+		const float Y = (Col - (ColumnasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
+		Etiqueta->SetRelativeLocation(FVector(X - 56.f, Y, 50.f));
 		Etiqueta->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+		Etiqueta->SetVisibility(bUsada && bDecoracion);
 	}
 }
 
@@ -1424,11 +1474,72 @@ void ANaveTiendaBlockout::CrearHud()
 		return;
 	}
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
-	HudContrato = SNew(SBox)
+	auto SinTerminal = [Yo]() { return Yo.IsValid() && !Yo->Terminal.IsValid(); };
+	HudContrato = SNew(SOverlay)
+		.Visibility(EVisibility::SelfHitTestInvisible)
+
+		// Aviso de interaccion abajo al centro: [E] Comprar...
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Bottom)
+		.Padding(FMargin(0.f, 0.f, 0.f, 110.f))
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.04f, 0.03f, 0.02f, 0.72f))
+			.Padding(FMargin(12.f, 8.f))
+			.Visibility_Lambda([Yo, SinTerminal]()
+			{
+				return SinTerminal() && !Yo->TextoAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				.Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+				[
+					SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FLinearColor(1.f, 0.82f, 0.4f, 1.f))
+					.Padding(FMargin(9.f, 2.f))
+					.Visibility_Lambda([Yo]()
+					{
+						return Yo.IsValid() && !Yo->TeclaAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+					})
+					[
+						SNew(STextBlock)
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+						.ColorAndOpacity(FLinearColor(0.08f, 0.05f, 0.02f))
+						.Text_Lambda([Yo]()
+						{
+							return Yo.IsValid() ? FText::FromString(Yo->TeclaAviso) : FText::GetEmpty();
+						})
+					]
+				]
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+					.ColorAndOpacity_Lambda([Yo]()
+					{
+						return Yo.IsValid() ? FSlateColor(FLinearColor(Yo->ColorAviso)) : FSlateColor(FLinearColor::White);
+					})
+					.Text_Lambda([Yo]()
+					{
+						return Yo.IsValid() ? FText::FromString(Yo->TextoAviso) : FText::GetEmpty();
+					})
+				]
+			]
+		]
+
+		// Creditos, efectos y contrato arriba a la izquierda.
+		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)
 		.Padding(FMargin(24.f, 24.f))
-		.Visibility(EVisibility::SelfHitTestInvisible)
 		[
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -1477,7 +1588,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	// Texto de ayuda segun lo que haria E ahora mismo.
 	FString Texto;
 	FVector Donde = FVector::ZeroVector;
-	FColor Color(120, 255, 160);
+	FColor Color(255, 245, 225);
 	if (!Terminal.IsValid())
 	{
 		const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
@@ -1570,20 +1681,19 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 	}
 
-	CartelUsar->SetVisibility(!Texto.IsEmpty());
-	if (!Texto.IsEmpty())
+	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
+	// "[E] Comprar..." se separa en la tecla y el texto.
+	CartelUsar->SetVisibility(false);
+	TeclaAviso.Reset();
+	TextoAviso = Texto;
+	ColorAviso = Color;
+	if (Texto.Len() > 4 && Texto[0] == TEXT('[') && Texto[2] == TEXT(']'))
 	{
-		CartelUsar->SetText(FText::FromString(Texto));
-		CartelUsar->SetTextRenderColor(Color);
-		CartelUsar->SetWorldLocation(Donde);
-		MirarCamara(CartelUsar);
+		TeclaAviso = Texto.Mid(1, 1);
+		TextoAviso = Texto.Mid(4).TrimStart();
 	}
+	(void)Donde;
 
-	// Las etiquetas de los exhibidores siempre miran hacia ti.
-	for (int32 i = 0; i < NumExhibidores(); ++i)
-	{
-		MirarCamara(EtiquetasExhibidores[i]);
-	}
 	for (UTextRenderComponent* Etiqueta : EtiquetasJaulas)
 	{
 		MirarCamara(Etiqueta);
