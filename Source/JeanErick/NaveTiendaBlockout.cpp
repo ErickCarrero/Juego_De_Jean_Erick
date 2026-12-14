@@ -164,7 +164,8 @@ void ANaveTiendaBlockout::ArmarNave()
 	const float H = AltoParedes;
 
 	// ---------- Suelo y techo ----------
-	AgregarCaja(Suelo, FVector(0.f, 0.f, -20.f), FVector(Largo, Ancho, 20.f));
+	// El piso sobresale 2 cm para tapar el piso del nivel si la nave esta apoyada encima.
+	AgregarCaja(Suelo, FVector(0.f, 0.f, -18.f), FVector(Largo, Ancho, 20.f));
 	if (bConTecho)
 	{
 		AgregarCaja(Paredes, FVector(0.f, 0.f, H), FVector(Largo, Ancho, 20.f));
