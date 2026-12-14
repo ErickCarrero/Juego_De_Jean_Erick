@@ -18,6 +18,7 @@ class UInstancedStaticMeshComponent;
 class UTextRenderComponent;
 class UStaticMesh;
 class UMaterialInterface;
+class UPointLightComponent;
 
 UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
@@ -79,6 +80,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
 	bool bMostrarCarteles = true;
 
+	/** Lamparas calidas colgando bajo el techo, como de tienda acogedora. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Luces")
+	bool bLucesInteriores = true;
+
+	/** Brillo de cada lampara, en candelas. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Luces", meta = (ClampMin = "0", EditCondition = "bLucesInteriores"))
+	float IntensidadLuces = 40.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Luces", meta = (EditCondition = "bLucesInteriores"))
+	FLinearColor ColorLuces = FLinearColor(1.0f, 0.72f, 0.42f);
 	/** Usa los materiales de abajo. Apagado = vuelve a los colores planos del blockout. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
 	bool bUsarMateriales = true;
@@ -165,6 +176,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelBodega;
 
+	/** Lamparas interiores: 2 filas de 3, repartidas por la nave. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Luces")
+	TArray<TObjectPtr<UPointLightComponent>> Luces;
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> MallaCubo;
 

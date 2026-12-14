@@ -1,6 +1,7 @@
 #include "NaveTiendaBlockout.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -75,6 +76,15 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelComputadora = CrearCartel(TEXT("CartelComputadora"), TEXT("Computadora de mejoras"));
 	CartelEntrada = CrearCartel(TEXT("CartelEntrada"), TEXT("Entrada de clientes"));
 	CartelBodega = CrearCartel(TEXT("CartelBodega"), TEXT("Bodega / rampa (por definir)"));
+
+	for (int32 i = 0; i < 6; ++i)
+	{
+		UPointLightComponent* Luz = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Luz%d"), i + 1));
+		Luz->SetupAttachment(Raiz);
+		Luz->SetIntensityUnits(ELightUnits::Candelas);
+		Luz->SetSourceRadius(20.f);
+		Luces.Add(Luz);
+	}
 }
 
 UInstancedStaticMeshComponent* ANaveTiendaBlockout::CrearPieza(const FName& Nombre)
@@ -228,6 +238,20 @@ void ANaveTiendaBlockout::ArmarNave()
 	PintarPieza(Entrada, MaterialEntrada, ColorEntrada);
 	PintarPieza(Bodega, MaterialBodega, ColorBodega);
 
+	// ---------- Luces interiores (2 filas de 3, colgando bajo el techo) ----------
+	for (int32 i = 0; i < Luces.Num(); ++i)
+	{
+		const int32 Fila = i / 3;
+		const int32 Col = i % 3;
+		const float X = (Fila == 0 ? -0.25f : 0.25f) * Largo;
+		const float Y = (Col - 1) * Ancho * 0.3f;
+		UPointLightComponent* Luz = Luces[i];
+		Luz->SetRelativeLocation(FVector(X, Y, H - 60.f));
+		Luz->SetVisibility(bLucesInteriores);
+		Luz->SetIntensity(IntensidadLuces);
+		Luz->SetLightColor(ColorLuces);
+		Luz->SetAttenuationRadius(FMath::Max(Largo, Ancho) * 0.45f);
+	}
 	// ---------- Carteles ----------
 	ColocarCartel(CartelVentas, PosVentas + FVector(0.f, 0.f, 220.f), true);
 	ColocarCartel(CartelExhibidores, FVector(CentroExhX, 0.f, 220.f), true);
