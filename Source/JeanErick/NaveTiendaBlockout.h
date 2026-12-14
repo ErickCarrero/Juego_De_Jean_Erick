@@ -79,6 +79,40 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
 	bool bMostrarCarteles = true;
 
+	/** Usa los materiales de abajo. Apagado = vuelve a los colores planos del blockout. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bUsarMateriales = true;
+
+	// ---------- Materiales por zona ----------
+	// Vienen de /Game/Nave/Materiales. Puedes arrastrar cualquier otro material encima.
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialSuelo;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialParedes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialMostradorVentas;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialExhibidores;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialTablero;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialMostradorMisiones;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialComputadora;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialEntrada;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Materiales")
+	TObjectPtr<UMaterialInterface> MaterialBodega;
+
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
 	TObjectPtr<USceneComponent> Raiz;
@@ -144,7 +178,7 @@ private:
 	/** Agrega un cubo con centro en (Centro.X, Centro.Y) apoyado sobre la altura Centro.Z. */
 	static void AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano);
 
-	void PintarPieza(UInstancedStaticMeshComponent* Pieza, const FLinearColor& Color);
+	void PintarPieza(UInstancedStaticMeshComponent* Pieza, UMaterialInterface* MaterialZona, const FLinearColor& Color);
 	void ColocarCartel(UTextRenderComponent* Cartel, const FVector& Posicion, bool bVisible);
 
 	void ArmarNave();

@@ -35,6 +35,26 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	MallaCubo = Cubo.Object;
 	MaterialBase = Material.Object;
 
+	// Materiales sci-fi por zona (los crea Tools/CrearMaterialesNave.py en /Game/Nave/Materiales).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatSuelo(TEXT("/Game/Nave/Materiales/MI_Nave_Suelo.MI_Nave_Suelo"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatParedes(TEXT("/Game/Nave/Materiales/MI_Nave_Paredes.MI_Nave_Paredes"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatVentas(TEXT("/Game/Nave/Materiales/MI_Nave_MostradorVentas.MI_Nave_MostradorVentas"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatExhibidores(TEXT("/Game/Nave/Materiales/MI_Nave_Exhibidores.MI_Nave_Exhibidores"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatTablero(TEXT("/Game/Nave/Materiales/MI_Nave_Tablero.MI_Nave_Tablero"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatMisiones(TEXT("/Game/Nave/Materiales/MI_Nave_MostradorMisiones.MI_Nave_MostradorMisiones"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatCompu(TEXT("/Game/Nave/Materiales/MI_Nave_Computadora.MI_Nave_Computadora"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatEntrada(TEXT("/Game/Nave/Materiales/MI_Nave_Entrada.MI_Nave_Entrada"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatBodega(TEXT("/Game/Nave/Materiales/MI_Nave_Bodega.MI_Nave_Bodega"));
+	MaterialSuelo = MatSuelo.Object;
+	MaterialParedes = MatParedes.Object;
+	MaterialMostradorVentas = MatVentas.Object;
+	MaterialExhibidores = MatExhibidores.Object;
+	MaterialTablero = MatTablero.Object;
+	MaterialMostradorMisiones = MatMisiones.Object;
+	MaterialComputadora = MatCompu.Object;
+	MaterialEntrada = MatEntrada.Object;
+	MaterialBodega = MatBodega.Object;
+
 	Suelo = CrearPieza(TEXT("Suelo"));
 	Paredes = CrearPieza(TEXT("Paredes"));
 	MostradorVentas = CrearPieza(TEXT("MostradorVentas"));
@@ -95,8 +115,13 @@ void ANaveTiendaBlockout::AgregarCaja(UInstancedStaticMeshComponent* Pieza, cons
 	Pieza->AddInstance(FTransform(FRotator::ZeroRotator, Posicion, Escala));
 }
 
-void ANaveTiendaBlockout::PintarPieza(UInstancedStaticMeshComponent* Pieza, const FLinearColor& Color)
+void ANaveTiendaBlockout::PintarPieza(UInstancedStaticMeshComponent* Pieza, UMaterialInterface* MaterialZona, const FLinearColor& Color)
 {
+	if (bUsarMateriales && MaterialZona)
+	{
+		Pieza->SetMaterial(0, MaterialZona);
+		return;
+	}
 	if (!MaterialBase)
 	{
 		return;
@@ -192,16 +217,16 @@ void ANaveTiendaBlockout::ArmarNave()
 		AgregarCaja(Bodega, PosBodega + FVector(-55.f, -55.f, 80.f), FVector(80.f, 80.f, 80.f));
 	}
 
-	// ---------- Colores ----------
-	PintarPieza(Suelo, ColorSuelo);
-	PintarPieza(Paredes, ColorParedes);
-	PintarPieza(MostradorVentas, ColorVentas);
-	PintarPieza(Exhibidores, ColorExhibidores);
-	PintarPieza(Tablero, ColorTablero);
-	PintarPieza(MostradorMisiones, ColorMisiones);
-	PintarPieza(Computadora, ColorComputadora);
-	PintarPieza(Entrada, ColorEntrada);
-	PintarPieza(Bodega, ColorBodega);
+	// ---------- Materiales (o colores planos) ----------
+	PintarPieza(Suelo, MaterialSuelo, ColorSuelo);
+	PintarPieza(Paredes, MaterialParedes, ColorParedes);
+	PintarPieza(MostradorVentas, MaterialMostradorVentas, ColorVentas);
+	PintarPieza(Exhibidores, MaterialExhibidores, ColorExhibidores);
+	PintarPieza(Tablero, MaterialTablero, ColorTablero);
+	PintarPieza(MostradorMisiones, MaterialMostradorMisiones, ColorMisiones);
+	PintarPieza(Computadora, MaterialComputadora, ColorComputadora);
+	PintarPieza(Entrada, MaterialEntrada, ColorEntrada);
+	PintarPieza(Bodega, MaterialBodega, ColorBodega);
 
 	// ---------- Carteles ----------
 	ColocarCartel(CartelVentas, PosVentas + FVector(0.f, 0.f, 220.f), true);
