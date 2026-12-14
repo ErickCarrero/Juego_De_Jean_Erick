@@ -25,6 +25,7 @@ class STerminalNave;
 class UInputAction;
 class UInputMappingContext;
 class SWidget;
+class AMuestraVendible;
 
 UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
@@ -110,6 +111,27 @@ public:
 	/** Que tan cerca (cm) tienes que estar de la computadora para usarla con E. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Terminal", meta = (ClampMin = "100"))
 	float DistanciaTerminal = 260.f;
+
+	// ---------- Ventas ----------
+
+	/** Al darle Play reparte muestras de prueba cerca de la entrada para recoger y vender. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Ventas")
+	bool bMuestrasDePrueba = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Ventas", meta = (ClampMin = "0", ClampMax = "40", EditCondition = "bMuestrasDePrueba"))
+	int32 CantidadMuestras = 10;
+
+	/** Que tan cerca (cm) tiene que estar una muestra para recogerla con E. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Ventas", meta = (ClampMin = "80"))
+	float DistanciaRecoger = 200.f;
+
+	/** Que tan cerca (cm) del mostrador de ventas tienes que estar para vender. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Ventas", meta = (ClampMin = "100"))
+	float DistanciaVender = 380.f;
+
+	/** Creditos ganados vendiendo en esta partida. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Nave|Ventas")
+	int32 GanadoEnVentas = 0;
 
 	/** Muebles y decoracion: estantes con productos, lamparas, ventanas, plantas, jaulas y letreros. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
@@ -211,6 +233,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelUsar;
 
+	/** "+45 cr" que sube y se desvanece al vender. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelGanancia;
+
 	/** Copias con cubo recto, para piezas muy alargadas (el bisel se deformaria). */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rectos;
@@ -254,6 +280,20 @@ private:
 	void AlPresionarUsar();
 	bool bJugadorCerca = false;
 	bool bEAnterior = false;
+	bool bGAnterior = false;
+	bool bPidioUsar = false;
+
+	// ---------- Ventas ----------
+	FVector PosicionVentas() const;
+	/** Lo que hace E segun donde estes: terminal, vender o recoger. */
+	void Interactuar(APlayerController* PC, APawn* Jugador);
+	AMuestraVendible* MuestraMasCercana(const APawn* Jugador) const;
+	void Vender(APawn* Jugador);
+	void RepartirMuestras();
+	void ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds);
+	TWeakObjectPtr<AMuestraVendible> Cargada;
+	float TiempoGanancia = 0.f;
+	FVector InicioGanancia = FVector::ZeroVector;
 	void ProcesarComando(const FString& Comando);
 	void Escribir(const FString& Texto, int32 Tipo = 0);
 	bool AplicarMejora(const FString& Id);

@@ -18,6 +18,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Engine/LocalPlayer.h"
+#include "EngineUtils.h"
+#include "MuestraVendible.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -189,6 +191,16 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelUsar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CartelUsar->SetHiddenInGame(false);
 	CartelUsar->SetVisibility(false);
+
+	CartelGanancia = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelGanancia"));
+	CartelGanancia->SetupAttachment(Raiz);
+	CartelGanancia->SetHorizontalAlignment(EHTA_Center);
+	CartelGanancia->SetVerticalAlignment(EVRTA_TextCenter);
+	CartelGanancia->SetWorldSize(60.f);
+	CartelGanancia->SetTextRenderColor(FColor(255, 215, 90));
+	CartelGanancia->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CartelGanancia->SetHiddenInGame(false);
+	CartelGanancia->SetVisibility(false);
 
 	CartelVentas = CrearCartel(TEXT("CartelVentas"), TEXT("Mostrador de ventas"));
 	CartelExhibidores = CrearCartel(TEXT("CartelExhibidores"), TEXT("Exhibidores"));
@@ -711,26 +723,202 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		return;
 	}
 
-	const bool bCerca = FVector::Dist2D(Jugador->GetActorLocation(), PosicionTerminal()) < DistanciaTerminal;
-	bJugadorCerca = bCerca;
-	const bool bAbierta = Terminal.IsValid();
-	CartelUsar->SetVisibility(bCerca && !bAbierta);
+	bJugadorCerca = FVector::Dist2D(Jugador->GetActorLocation(), PosicionTerminal()) < DistanciaTerminal;
 
-	// Respaldo por si la accion de Enhanced Input no llega: detectar el flanco de la tecla E.
+	// E llega por Enhanced Input (bPidioUsar) o, de respaldo, por el flanco de la tecla.
 	const bool bEAbajo = PC->IsInputKeyDown(EKeys::E);
-	if (bEAbajo && !bEAnterior && bCerca && !bAbierta)
+	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
+	bEAnterior = bEAbajo;
+	bPidioUsar = false;
+	if (bUsar && !Terminal.IsValid())
+	{
+		Interactuar(PC, Jugador);
+	}
+
+	// G suelta lo que cargas.
+	const bool bGAbajo = PC->IsInputKeyDown(EKeys::G);
+	if (bGAbajo && !bGAnterior && Cargada.IsValid() && !Terminal.IsValid())
+	{
+		const FVector Frente = Jugador->GetActorLocation() + Jugador->GetActorForwardVector() * 90.f + FVector(0.f, 0.f, 20.f);
+		Cargada->Soltar(Frente);
+		Cargada = nullptr;
+	}
+	bGAnterior = bGAbajo;
+
+	ActualizarCartel(PC, Jugador, DeltaSeconds);
+}
+
+FVector ANaveTiendaBlockout::PosicionVentas() const
+{
+	// Lado de clientes del mostrador de ventas (el mostrador esta en X = Largo/2 - 250).
+	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 250.f, 0.f, 0.f));
+}
+
+AMuestraVendible* ANaveTiendaBlockout::MuestraMasCercana(const APawn* Jugador) const
+{
+	AMuestraVendible* Mejor = nullptr;
+	float MejorDist = DistanciaRecoger;
+	for (TActorIterator<AMuestraVendible> It(GetWorld()); It; ++It)
+	{
+		if (It->EstaCargada())
+		{
+			continue;
+		}
+		const float D = FVector::Dist(Jugador->GetActorLocation(), It->GetActorLocation());
+		if (D < MejorDist)
+		{
+			MejorDist = D;
+			Mejor = *It;
+		}
+	}
+	return Mejor;
+}
+
+void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
+{
+	const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
+
+	if (Cargada.IsValid() && bCercaVentas)
+	{
+		Vender(Jugador);
+	}
+	else if (bJugadorCerca && !Cargada.IsValid())
 	{
 		AbrirTerminal(PC);
 	}
-	bEAnterior = bEAbajo;
-
-	if (bCerca && !bAbierta)
+	else if (!Cargada.IsValid())
 	{
-		if (PC->PlayerCameraManager)
+		if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
 		{
-			FVector Dir = PC->PlayerCameraManager->GetCameraLocation() - CartelUsar->GetComponentLocation();
-			Dir.Z = 0.f;
-			CartelUsar->SetWorldRotation(Dir.Rotation());
+			Muestra->Recoger(Jugador);
+			Cargada = Muestra;
+		}
+	}
+}
+
+void ANaveTiendaBlockout::Vender(APawn* Jugador)
+{
+	AMuestraVendible* Muestra = Cargada.Get();
+	if (!Muestra)
+	{
+		return;
+	}
+	const int32 Pago = Muestra->Valor;
+	Creditos += Pago;
+	GanadoEnVentas += Pago;
+	Cargada = nullptr;
+	Muestra->Destroy();
+
+	CartelGanancia->SetText(FText::FromString(FString::Printf(TEXT("+%d cr"), Pago)));
+	InicioGanancia = PosicionVentas() + FVector(0.f, 0.f, 170.f);
+	CartelGanancia->SetWorldLocation(InicioGanancia);
+	CartelGanancia->SetVisibility(true);
+	TiempoGanancia = 1.6f;
+}
+
+void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds)
+{
+	const FVector Camara = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Jugador->GetActorLocation();
+	auto MirarCamara = [&Camara](UTextRenderComponent* Cartel)
+	{
+		FVector Dir = Camara - Cartel->GetComponentLocation();
+		Dir.Z = 0.f;
+		Cartel->SetWorldRotation(Dir.Rotation());
+	};
+
+	// Ganancia: sube y se apaga.
+	if (TiempoGanancia > 0.f)
+	{
+		TiempoGanancia -= DeltaSeconds;
+		const float Avance = 1.f - FMath::Max(TiempoGanancia, 0.f) / 1.6f;
+		CartelGanancia->SetWorldLocation(InicioGanancia + FVector(0.f, 0.f, 90.f * Avance));
+		MirarCamara(CartelGanancia);
+		if (TiempoGanancia <= 0.f)
+		{
+			CartelGanancia->SetVisibility(false);
+		}
+	}
+
+	// Texto de ayuda segun lo que haria E ahora mismo.
+	FString Texto;
+	FVector Donde = FVector::ZeroVector;
+	FColor Color(120, 255, 160);
+	if (!Terminal.IsValid())
+	{
+		const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
+		if (Cargada.IsValid())
+		{
+			if (bCercaVentas)
+			{
+				Texto = FString::Printf(TEXT("[E] Vender %s  (+%d cr)"), *Cargada->Nombre, Cargada->Valor);
+				Donde = PosicionVentas() + FVector(0.f, 0.f, 210.f);
+				Color = FColor(255, 215, 90);
+			}
+			else
+			{
+				Texto = FString::Printf(TEXT("%s  (%d cr)   [G] Soltar"), *Cargada->Nombre, Cargada->Valor);
+				Donde = Jugador->GetActorLocation() + FVector(0.f, 0.f, 130.f);
+				Color = FColor(220, 220, 220);
+			}
+		}
+		else if (bJugadorCerca)
+		{
+			Texto = TEXT("[E] Usar terminal");
+			Donde = PosicionTerminal() + FVector(0.f, 0.f, 200.f);
+		}
+		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
+		{
+			Texto = FString::Printf(TEXT("[E] Recoger %s  (%d cr)"), *Muestra->Nombre, Muestra->Valor);
+			Donde = Muestra->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+		}
+	}
+
+	CartelUsar->SetVisibility(!Texto.IsEmpty());
+	if (!Texto.IsEmpty())
+	{
+		CartelUsar->SetText(FText::FromString(Texto));
+		CartelUsar->SetTextRenderColor(Color);
+		CartelUsar->SetWorldLocation(Donde);
+		MirarCamara(CartelUsar);
+	}
+}
+
+void ANaveTiendaBlockout::RepartirMuestras()
+{
+	if (!bMuestrasDePrueba || CantidadMuestras <= 0)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	UStaticMesh* Esfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	UStaticMesh* Cubo = MallaBiselada ? MallaBiselada.Get() : MallaCubo.Get();
+	auto Mat = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Nombre, Nombre));
+	};
+
+	struct FTipoMuestra { const TCHAR* Nombre; int32 Valor; UStaticMesh* Forma; UMaterialInterface* Material; FVector Escala; };
+	const FTipoMuestra Tipos[] = {
+		{ TEXT("Hongo brillante"), 35, Esfera, Mat(TEXT("MI_Nave_FrascoVerde")),  FVector(0.35f, 0.35f, 0.25f) },
+		{ TEXT("Cristal raro"),    70, Cono,   Mat(TEXT("MI_Nave_FrascoMorado")), FVector(0.30f, 0.30f, 0.55f) },
+		{ TEXT("Chatarra"),        15, Cubo,   Mat(TEXT("MI_Nave_Metal")),        FVector(0.40f, 0.30f, 0.25f) },
+		{ TEXT("Huevo de bicho"),  95, Esfera, Mat(TEXT("MI_Nave_FrascoAmbar")),  FVector(0.30f, 0.30f, 0.42f) },
+	};
+
+	// Repartidas en el piso, en la mitad de la nave cerca de la entrada.
+	FRandomStream Azar(1234);
+	for (int32 i = 0; i < CantidadMuestras; ++i)
+	{
+		const FTipoMuestra& Tipo = Tipos[Azar.RandRange(0, UE_ARRAY_COUNT(Tipos) - 1)];
+		const FVector Local(Azar.FRandRange(-Largo * 0.45f, -Largo * 0.15f), Azar.FRandRange(-Ancho * 0.35f, Ancho * 0.35f), 60.f);
+		const FVector Pos = GetActorTransform().TransformPosition(Local);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		if (AMuestraVendible* Muestra = World->SpawnActor<AMuestraVendible>(AMuestraVendible::StaticClass(), Pos, FRotator(0.f, Azar.FRandRange(0.f, 360.f), 0.f), Params))
+		{
+			const int32 Valor = FMath::RoundToInt(Tipo.Valor * Azar.FRandRange(0.8f, 1.25f));
+			Muestra->Configurar(Tipo.Nombre, Valor, Tipo.Forma, Tipo.Material, Tipo.Escala);
 		}
 	}
 }
@@ -738,6 +926,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
+
+	RepartirMuestras();
 
 	// Tecla E = "Usar". Se crea aqui con Enhanced Input para no depender de assets.
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -765,11 +955,8 @@ void ANaveTiendaBlockout::BeginPlay()
 
 void ANaveTiendaBlockout::AlPresionarUsar()
 {
-	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (PC && bJugadorCerca && !Terminal.IsValid())
-	{
-		AbrirTerminal(PC);
-	}
+	// Se atiende en el Tick, junto con el respaldo de la tecla, para no hacerlo dos veces.
+	bPidioUsar = true;
 }
 
 void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -921,6 +1108,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	else if (Orden == TEXT("creditos"))
 	{
 		Escribir(FString::Printf(TEXT("Tienes %d creditos."), Creditos), 1);
+		Escribir(FString::Printf(TEXT("Ganado vendiendo en el mostrador: %d creditos."), GanadoEnVentas));
 	}
 	else if (Orden == TEXT("mejoras"))
 	{
