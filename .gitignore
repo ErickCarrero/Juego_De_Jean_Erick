@@ -1,0 +1,33 @@
+# Unreal Engine 5 - archivos que se generan solos (no subir)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+.vs/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.code-workspace
+.vscode/
+
+# Plugins: solo subir el codigo y el .uplugin
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# Archivos de compilacion
+*.pdb
+*.exe
+*.dll
+*.lib
+*.exp
+*.ilk
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
