@@ -248,6 +248,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelGanancia;
 
+	/** Nombre y precio del producto encima de cada exhibidor. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Exhibidores")
+	TArray<TObjectPtr<UTextRenderComponent>> EtiquetasExhibidores;
+
 	/** Hojas de contrato clavadas en el tablero (una por contrato). */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Contratos")
 	TArray<TObjectPtr<UStaticMeshComponent>> Hojas;
@@ -339,7 +343,20 @@ private:
 	int32 ContratoActivo = INDEX_NONE;
 	void ProcesarComando(const FString& Comando);
 	void Escribir(const FString& Texto, int32 Tipo = 0);
-	bool AplicarMejora(const FString& Id);
+	bool AplicarMejora(const FString& Id, APawn* Quien = nullptr);
+
+	// ---------- Exhibidores ----------
+	static constexpr int32 MaxExhibidores = 12;
+	FVector PosicionExhibidor(int32 i) const;
+	int32 NumExhibidores() const;
+	void ColocarEtiquetas();
+	int32 ExhibidorCercano(const APawn* Jugador) const;
+	void ComprarEnExhibidor(int32 i, APawn* Jugador);
+	void SoltarBengala(APawn* Jugador);
+	void ActualizarEfectos(APawn* Jugador, float DeltaSeconds);
+	void MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color);
+	float TiempoBebida = 0.f;
+	float TiempoHongo = 0.f;
 
 	TSharedPtr<STerminalNave> Terminal;
 	TSharedPtr<SWidget> TerminalEnPantalla;
