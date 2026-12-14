@@ -26,7 +26,8 @@ float2 uv = float2(uv0.x / R, uv0.y);
 bool madera = Tipo > 0.5 && Tipo < 1.5;
 bool yeso = Tipo > 1.5 && Tipo < 2.5;
 bool piedra = Tipo > 2.5 && Tipo < 3.5;
-bool marmol = Tipo > 3.5;
+bool marmol = Tipo > 3.5 && Tipo < 4.5;
+bool cepillado = Tipo > 4.5;
 float fila = floor(uv.y);
 if (madera) uv.x += frac(sin(fila * 91.73) * 437.58);
 if (piedra) uv.x += 0.5 * fmod(abs(fila), 2.0);
@@ -44,7 +45,7 @@ float b = frac(sin(dot(i + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
 float c = frac(sin(dot(i + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
 float d = frac(sin(dot(i + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
 float n = lerp(lerp(a, b, fr.x), lerp(c, d, fr.x), fr.y);
-float2 g2 = madera ? float2(uv.x * 3.0, uv.y * 14.0) + h * 17.0 : uv0 * 2.3 + 7.7;
+float2 g2 = madera ? float2(uv.x * 3.0, uv.y * 14.0) + h * 17.0 : (cepillado ? float2(uv0.x * 0.6, uv0.y * 45.0) + h * 5.0 : uv0 * 2.3 + 7.7);
 float2 i2 = floor(g2);
 float2 f2 = frac(g2);
 f2 = f2 * f2 * (3.0 - 2.0 * f2);
@@ -69,6 +70,11 @@ else if (yeso)
 else if (piedra)
 {
     shade *= lerp(0.84, 1.05, n2) * lerp(0.9, 1.0, smoothstep(0.0, 0.12, edge));
+}
+else if (cepillado)
+{
+    // Metal cepillado: rayitas finas a lo largo y un brillo suave que cambia, sin cuadros.
+    shade *= lerp(0.9, 1.05, n2) * lerp(0.94, 1.03, n);
 }
 else if (marmol)
 {
@@ -99,7 +105,7 @@ ZONAS = {
     "Tablero":           ((0.50, 0.32, 0.16), 0.0, 0.95, 6.0, 1.0, 0.02, 0.00, 0.30, 1.00, (0, 0, 0), 0.0),
     # Madera pintada de verde azulado
     "MostradorMisiones": ((0.08, 0.27, 0.28), 0.0, 0.70, 18.0, 6.0, 0.04, 0.15, 0.08, 1.15, (0, 0, 0), 0.0),
-    "Computadora":       ((0.07, 0.075, 0.09), 0.5, 0.30, 25.0, 1.0, 0.05, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
+    "Computadora":       ((0.07, 0.075, 0.09), 0.5, 0.30, 200.0, 1.0, 0.0005, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
     "Pantalla":          ((0.02, 0.08, 0.06), 0.0, 0.20, 6.0, 1.0, 0.10, 0.10, 0.0, 1.00, (0.1, 1.0, 0.45), 0.35),
     # Losas de piedra en la entrada
     "Entrada":           ((0.36, 0.34, 0.31), 0.0, 0.90, 45.0, 1.6, 0.05, 0.25, 0.15, 1.00, (0, 0, 0), 0.0),
@@ -122,21 +128,21 @@ ZONAS = {
     "Tapete":            ((0.45, 0.12, 0.10), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
     # Nave del jugador (base): casco de paneles claros, piso de metal, luces frias y armadura
     # Nave: metal oscuro tipo canon de arma, con paneles y juntas finas (el oro y las luces dan el contraste)
-    "Casco":             ((0.09, 0.10, 0.12), 0.85, 0.36, 70.0, 2.2, 0.018, 0.14, 0.10, 1.00, (0, 0, 0), 0.0),
-    "PisoNave":          ((0.10, 0.105, 0.12), 0.9, 0.38, 90.0, 1.0, 0.022, 0.10, 0.16, 1.00, (0, 0, 0), 0.0),
+    "Casco":             ((0.11, 0.12, 0.14), 0.85, 0.36, 380.0, 3.0, 0.0025, 0.04, 0.06, 1.00, (0, 0, 0), 0.0),
+    "PisoNave":          ((0.10, 0.105, 0.12), 0.9, 0.36, 300.0, 2.0, 0.003, 0.05, 0.08, 1.00, (0, 0, 0), 0.0),
     # Luz suave para fondos iluminados (exhibidores y casillero)
     "LuzSuave":          ((0.20, 0.45, 0.80), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.25, 0.65, 1.0), 0.35),
-    "Grafito":           ((0.05, 0.055, 0.065), 0.5, 0.30, 50.0, 1.0, 0.0005, 0.0, 0.02, 1.10, (0, 0, 0), 0.0),
+    "Grafito":           ((0.05, 0.055, 0.065), 0.5, 0.30, 150.0, 1.0, 0.0005, 0.0, 0.02, 1.10, (0, 0, 0), 0.0),
     "Oro":               ((1.00, 0.72, 0.32), 1.0, 0.28, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
     "LuzNave":           ((0.60, 0.90, 1.00), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.4, 0.8, 1.0), 2.0),
     "Armadura":          ((0.10, 0.16, 0.24), 0.9, 0.30, 20.0, 1.0, 0.04, 0.10, 0.05, 1.20, (0, 0, 0), 0.0),
 }
 
-# Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra, 4 = marmol.
+# Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra, 4 = marmol, 5 = metal cepillado.
 TIPOS = {
     "Suelo": 1, "Paredes": 2, "MostradorVentas": 1, "Exhibidores": 1, "Tablero": 2,
     "MostradorMisiones": 1, "Entrada": 3, "Bodega": 1, "MaderaOscura": 1, "ProductoA": 1,
-    "ProductoB": 2, "Tapete": 2,
+    "ProductoB": 2, "Tapete": 2, "Casco": 5, "PisoNave": 5, "Grafito": 5, "Computadora": 5,
 }
 
 ESPACIO = "M_NaveEspacio"

@@ -195,6 +195,14 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	Postproceso->Settings.VignetteIntensity = 0.35f;
 	Postproceso->Settings.bOverride_BloomIntensity = true;
 	Postproceso->Settings.BloomIntensity = 0.8f;
+	// Imagen nitida: sin desenfoque de profundidad ni de movimiento.
+	Postproceso->Priority = 10.f;
+	Postproceso->Settings.bOverride_DepthOfFieldFocalDistance = true;
+	Postproceso->Settings.DepthOfFieldFocalDistance = 0.f;
+	Postproceso->Settings.bOverride_DepthOfFieldFstop = true;
+	Postproceso->Settings.DepthOfFieldFstop = 32.f;
+	Postproceso->Settings.bOverride_MotionBlurAmount = true;
+	Postproceso->Settings.MotionBlurAmount = 0.f;
 
 	CartelUsar = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelUsar"));
 	CartelUsar->SetupAttachment(Raiz);
