@@ -438,6 +438,8 @@ private:
 	TWeakObjectPtr<AMuestraVendible> EnJaula[NumJaulas];
 
 	TSharedPtr<STerminalNave> Terminal;
+
+	void CrearZonaDePrueba();
 	TSharedPtr<SWidget> TerminalEnPantalla;
 	TWeakObjectPtr<APlayerController> JugadorTerminal;
 	TSet<FString> Compradas;

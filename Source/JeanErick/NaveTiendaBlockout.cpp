@@ -22,6 +22,10 @@
 #include "MuestraVendible.h"
 #include "ClienteNave.h"
 #include "NaveBase.h"
+#include "KitFilo.h"
+#include "MonstruoPrueba.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/TextRenderActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBorder.h"
@@ -2157,6 +2161,20 @@ void ANaveTiendaBlockout::BeginPlay()
 		Base = GetWorld()->SpawnActor<ANaveBase>(ANaveBase::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
 
+	// Personaje Filo: el kit va en el jugador. Afuera de la entrada hay una zona de prueba con monstruos.
+	if (APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (!Jugador->FindComponentByClass<UKitFilo>())
+		{
+			UKitFilo* Kit = NewObject<UKitFilo>(Jugador, TEXT("KitFilo"));
+			TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+			Kit->Bloqueado = [Yo]() { return Yo.IsValid() && Yo->Terminal.IsValid(); };
+			Kit->PuntoReaparecer = [Yo]() { return Yo.IsValid() ? Yo->PuntoLocal(FVector(-Yo->Largo * 0.5f + 300.f, 0.f, 120.f)) : FVector::ZeroVector; };
+			Kit->RegisterComponent();
+		}
+	}
+	CrearZonaDePrueba();
+
 	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
 	if (Decor.IsValidIndex(DCriatura))
 	{
@@ -2491,4 +2509,31 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 		Luz->RegisterComponent();
 	}
 	return true;
+}
+void ANaveTiendaBlockout::CrearZonaDePrueba()
+{
+	// Plaza de piedra frente a la entrada, con 3 monstruos de prueba.
+	const FVector Centro = PuntoLocal(FVector(-Largo * 0.5f - 1900.f, 0.f, 0.f));
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Centro + FVector(0.f, 0.f, -12.f), GetActorRotation(), Params))
+	{
+		Piso->SetMobility(EComponentMobility::Movable);
+		UStaticMeshComponent* M = Piso->GetStaticMeshComponent();
+		M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		M->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Entrada.MI_Nave_Entrada")));
+		M->SetWorldScale3D(FVector(30.f, 30.f, 0.3f));
+	}
+	if (ATextRenderActor* Cartel = GetWorld()->SpawnActor<ATextRenderActor>(ATextRenderActor::StaticClass(), PuntoLocal(FVector(-Largo * 0.5f - 450.f, 0.f, 330.f)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
+	{
+		Cartel->GetTextRender()->SetText(FText::FromString(TEXT("ZONA DE PRUEBA")));
+		Cartel->GetTextRender()->SetHorizontalAlignment(EHTA_Center);
+		Cartel->GetTextRender()->SetWorldSize(60.f);
+		Cartel->GetTextRender()->SetTextRenderColor(FColor(255, 120, 90));
+	}
+	const FVector Puestos[] = { FVector(-500.f, -600.f, 0.f), FVector(300.f, 500.f, 0.f), FVector(700.f, -200.f, 0.f) };
+	for (const FVector& P : Puestos)
+	{
+		GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(), Centro + GetActorRotation().RotateVector(P) + FVector(0.f, 0.f, 20.f), GetActorRotation(), Params);
+	}
 }
