@@ -1,0 +1,151 @@
+// Prototipo en bloques (blockout) de la nave-tienda.
+// Arrastra este actor al nivel y la nave se arma sola con cubos.
+// Todas las medidas estan en centimetros (unidades de Unreal).
+//
+// Orientacion del plano (visto desde arriba):
+//   "arriba" del plano  = +X (fondo de la nave, mostrador de ventas)
+//   "abajo" del plano   = -X (entrada de clientes)
+//   izquierda           = -Y (tablero)
+//   derecha             = +Y (mostrador de misiones)
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "NaveTiendaBlockout.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UTextRenderComponent;
+class UStaticMesh;
+class UMaterialInterface;
+
+UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
+class JEANERICK_API ANaveTiendaBlockout : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ANaveTiendaBlockout();
+
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+	// ---------- Medidas generales ----------
+
+	/** Largo de la nave, de la entrada (abajo) al mostrador de ventas (arriba). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "800"))
+	float Largo = 2400.f;
+
+	/** Ancho de la nave, del tablero (izquierda) a misiones (derecha). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "800"))
+	float Ancho = 1800.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "200"))
+	float AltoParedes = 400.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "5"))
+	float GrosorParedes = 30.f;
+
+	/** Ancho del hueco de la puerta de clientes (abajo, al centro). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "150"))
+	float AnchoEntrada = 400.f;
+
+	/** Pon techo si quieres ver la nave cerrada. Apagado se ve mejor desde arriba. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas")
+	bool bConTecho = false;
+
+	// ---------- Exhibidores ----------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Exhibidores", meta = (ClampMin = "1", ClampMax = "6"))
+	int32 FilasExhibidores = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Exhibidores", meta = (ClampMin = "1", ClampMax = "6"))
+	int32 ColumnasExhibidores = 3;
+
+	/** Distancia entre centros de exhibidores. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Exhibidores", meta = (ClampMin = "150"))
+	float SeparacionExhibidores = 350.f;
+
+	// ---------- Opciones ----------
+
+	/** Bodega o rampa para las jaulas (arriba a la derecha). Aun no esta en el plano: es una propuesta. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bMostrarBodega = true;
+
+	/** Colores por zona. Apagado = todo gris. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bUsarColores = true;
+
+	/** Carteles de texto flotando sobre cada zona. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bMostrarCarteles = true;
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<USceneComponent> Raiz;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Suelo;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Paredes;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> MostradorVentas;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Exhibidores;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Tablero;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> MostradorMisiones;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Computadora;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Entrada;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UInstancedStaticMeshComponent> Bodega;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelVentas;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelExhibidores;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelTablero;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelMisiones;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelComputadora;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelEntrada;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelBodega;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> MallaCubo;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MaterialBase;
+
+private:
+	UInstancedStaticMeshComponent* CrearPieza(const FName& Nombre);
+	UTextRenderComponent* CrearCartel(const FName& Nombre, const FString& Texto);
+
+	/** Agrega un cubo con centro en (Centro.X, Centro.Y) apoyado sobre la altura Centro.Z. */
+	static void AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano);
+
+	void PintarPieza(UInstancedStaticMeshComponent* Pieza, const FLinearColor& Color);
+	void ColocarCartel(UTextRenderComponent* Cartel, const FVector& Posicion, bool bVisible);
+
+	void ArmarNave();
+};
