@@ -19,6 +19,12 @@ class UTextRenderComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class UPointLightComponent;
+class UPostProcessComponent;
+class APlayerController;
+class STerminalNave;
+class UInputAction;
+class UInputMappingContext;
+class SWidget;
 
 UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
@@ -29,6 +35,9 @@ public:
 	ANaveTiendaBlockout();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// ---------- Medidas generales ----------
 
@@ -90,6 +99,18 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Luces", meta = (EditCondition = "bLucesInteriores"))
 	FLinearColor ColorLuces = FLinearColor(1.0f, 0.72f, 0.42f);
+	/** Contorno oscuro en los bordes y colores mas vivos, estilo dibujado (afecta todo el nivel). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bEstiloDibujado = true;
+
+	/** Creditos con los que empiezas al usar la terminal (prueba). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Nave|Terminal", meta = (ClampMin = "0"))
+	int32 Creditos = 500;
+
+	/** Que tan cerca (cm) tienes que estar de la computadora para usarla con E. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Terminal", meta = (ClampMin = "100"))
+	float DistanciaTerminal = 260.f;
+
 	/** Muebles y decoracion: estantes con productos, lamparas, ventanas, plantas, jaulas y letreros. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
 	bool bDecoracion = true;
@@ -183,6 +204,27 @@ protected:
 	/** Lamparas interiores: 2 filas de 3, repartidas por la nave. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Luces")
 	TArray<TObjectPtr<UPointLightComponent>> Luces;
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TObjectPtr<UPostProcessComponent> Postproceso;
+
+	/** "[E] Usar terminal", aparece al acercarte a la computadora. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelUsar;
+
+	/** Copias con cubo recto, para piezas muy alargadas (el bisel se deformaria). */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rectos;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> MallaBiselada;
+
+	/** Accion "Usar" (tecla E) creada en codigo con Enhanced Input. */
+	UPROPERTY()
+	TObjectPtr<UInputAction> AccionUsar;
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> ContextoUsar;
+
 	/** Piezas de decoracion, una por cada combinacion de forma y material. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Decor;
@@ -198,7 +240,29 @@ private:
 	UTextRenderComponent* CrearCartel(const FName& Nombre, const FString& Texto);
 
 	/** Agrega un cubo con centro en (Centro.X, Centro.Y) apoyado sobre la altura Centro.Z. */
-	static void AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano);
+	void AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano);
+
+	/** Le pone el cubo con bordes redondeados y crea su copia recta. */
+	void HacerBiselable(UInstancedStaticMeshComponent* Pieza);
+	TMap<UInstancedStaticMeshComponent*, UInstancedStaticMeshComponent*> MapaRectos;
+
+	// ---------- Terminal ----------
+	FVector PosicionTerminal() const;
+	void AbrirTerminal(APlayerController* PC);
+	void CerrarTerminal();
+	void PedirCierre();
+	void AlPresionarUsar();
+	bool bJugadorCerca = false;
+	bool bEAnterior = false;
+	void ProcesarComando(const FString& Comando);
+	void Escribir(const FString& Texto, int32 Tipo = 0);
+	bool AplicarMejora(const FString& Id);
+
+	TSharedPtr<STerminalNave> Terminal;
+	TSharedPtr<SWidget> TerminalEnPantalla;
+	TWeakObjectPtr<APlayerController> JugadorTerminal;
+	TSet<FString> Compradas;
+	bool bTerminalIniciada = false;
 
 	void PintarPieza(UInstancedStaticMeshComponent* Pieza, UMaterialInterface* MaterialZona, const FLinearColor& Color);
 	void ColocarCartel(UTextRenderComponent* Cartel, const FString& Texto, const FVector& Posicion, float Giro, bool bVisible);

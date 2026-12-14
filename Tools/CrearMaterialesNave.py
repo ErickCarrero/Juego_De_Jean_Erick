@@ -55,16 +55,17 @@ ZONAS = {
     "Exhibidores":       ((0.70, 0.42, 0.18), 0.0, 0.70, 25.0, 3.0, 0.05, 0.15, 0.05, 1.25, (0, 0, 0), 0.0),
     "Tablero":           ((0.06, 0.22, 0.12), 0.0, 0.85, 100.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
     "MostradorMisiones": ((0.90, 0.58, 0.08), 0.1, 0.60, 50.0, 1.0, 0.03, 0.06, 0.04, 1.20, (0, 0, 0), 0.0),
-    "Computadora":       ((0.20, 0.20, 0.24), 0.2, 0.50, 25.0, 1.0, 0.05, 0.10, 0.03, 1.10, (0.2, 0.9, 0.6), 1.5),
+    "Computadora":       ((0.12, 0.13, 0.15), 0.4, 0.45, 25.0, 1.0, 0.05, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
+    "Pantalla":          ((0.02, 0.08, 0.06), 0.0, 0.20, 6.0, 1.0, 0.10, 0.10, 0.0, 1.00, (0.1, 1.0, 0.45), 0.35),
     "Entrada":           ((0.65, 0.10, 0.08), 0.0, 0.90, 30.0, 1.0, 0.06, 0.05, 0.00, 1.00, (0, 0, 0), 0.0),
     "Bodega":            ((0.95, 0.38, 0.05), 0.1, 0.55, 40.0, 1.0, 0.05, 0.10, 0.06, 1.20, (0, 0, 0), 0.0),
     # Decoracion
     "MaderaOscura":      ((0.16, 0.07, 0.03), 0.0, 0.70, 25.0, 3.0, 0.04, 0.15, 0.04, 1.20, (0, 0, 0), 0.0),
     "Metal":             ((0.30, 0.32, 0.35), 0.8, 0.35, 50.0, 1.0, 0.02, 0.08, 0.03, 1.15, (0, 0, 0), 0.0),
     "Papel":             ((0.85, 0.80, 0.65), 0.0, 0.90, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
-    "FrascoVerde":       ((0.05, 0.30, 0.10), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.2, 1.0, 0.35), 2.0),
-    "FrascoMorado":      ((0.20, 0.05, 0.30), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.7, 0.2, 1.0), 2.0),
-    "FrascoAmbar":       ((0.35, 0.15, 0.02), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.55, 0.1), 2.0),
+    "FrascoVerde":       ((0.02, 0.25, 0.06), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.15, 0.9, 0.3), 0.45),
+    "FrascoMorado":      ((0.20, 0.05, 0.30), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.6, 0.15, 1.0), 0.45),
+    "FrascoAmbar":       ((0.35, 0.15, 0.02), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.5, 0.05), 0.45),
     "Hojas":             ((0.08, 0.35, 0.08), 0.0, 0.70, 30.0, 1.0, 0.0005, 0.20, 0.0, 1.25, (0, 0, 0), 0.0),
     "Maceta":            ((0.55, 0.20, 0.10), 0.0, 0.80, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.10, (0, 0, 0), 0.0),
     "Lampara":           ((0.90, 0.60, 0.30), 0.0, 0.50, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.7, 0.4), 3.0),
@@ -244,7 +245,89 @@ def crear_espacio():
     eal.save_loaded_asset(mi)
 
 
+CODIGO_CONTORNO = """
+float2 uv = GetDefaultSceneTextureUV(Parameters, 14);
+float2 t = View.BufferSizeAndInvSize.zw * Thickness;
+float d = SceneTextureLookup(uv, 1, false).r;
+float3 n = SceneTextureLookup(uv, 8, false).rgb;
+float dd = 0.0;
+float nd = 0.0;
+for (int k = 0; k < 4; k++)
+{
+    float2 off = k == 0 ? float2(t.x, 0.0) : (k == 1 ? float2(-t.x, 0.0) : (k == 2 ? float2(0.0, t.y) : float2(0.0, -t.y)));
+    float dk = SceneTextureLookup(uv + off, 1, false).r;
+    float3 nk = SceneTextureLookup(uv + off, 8, false).rgb;
+    dd += abs(dk - d);
+    nd += 1.0 - saturate(dot(n, nk));
+}
+dd /= max(d, 1.0);
+float edge = saturate(smoothstep(0.02, 0.06, dd) + smoothstep(0.3, 0.8, nd));
+edge *= 1.0 - smoothstep(3000.0, 8000.0, d);
+float3 col = SceneTextureLookup(uv, 14, false).rgb;
+return lerp(col, col * 0.2, edge * Strength);
+"""
+
+
+def crear_contorno():
+    # Post-proceso: contorno oscuro en los bordes de los objetos, estilo dibujado.
+    mat = cargar_o_crear("M_NaveContorno", unreal.Material, unreal.MaterialFactoryNew())
+    mel.delete_all_material_expressions(mat)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+    escena = nodo(mat, unreal.MaterialExpressionSceneTexture, -800, 0)
+    escena.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
+    grosor = escalar(mat, "Thickness", 1.5, -800, 200)
+    fuerza = escalar(mat, "Strength", 0.85, -800, 300)
+    custom = nodo(mat, unreal.MaterialExpressionCustom, -450, 0)
+    custom.set_editor_property("code", CODIGO_CONTORNO)
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("description", "Contorno")
+    entradas = []
+    for nombre in ("Dummy", "Thickness", "Strength"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nombre)
+        entradas.append(ci)
+    custom.set_editor_property("inputs", entradas)
+    mel.connect_material_expressions(escena, "Color", custom, "Dummy")
+    mel.connect_material_expressions(grosor, "", custom, "Thickness")
+    mel.connect_material_expressions(fuerza, "", custom, "Strength")
+    mel.connect_material_property(custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    mi = cargar_o_crear("MI_Nave_Contorno", unreal.MaterialInstanceConstant,
+                        unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, mat)
+    eal.save_loaded_asset(mi)
+
+
+def crear_cubo_biselado():
+    # Cubo de 100 cm con las aristas redondeadas, para que los muebles no se vean de prueba.
+    ruta = "/Game/Nave/Mallas/SM_CuboBiselado"
+    if eal.does_asset_exist(ruta):
+        eal.delete_asset(ruta)
+    malla = unreal.DynamicMesh()
+    opciones = unreal.GeometryScriptPrimitiveOptions()
+    unreal.GeometryScript_Primitives.append_box(
+        malla, opciones, unreal.Transform(), 100.0, 100.0, 100.0, 0, 0, 0,
+        unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+    bisel = unreal.GeometryScriptMeshBevelOptions()
+    bisel.set_editor_property("bevel_distance", 7.0)
+    bisel.set_editor_property("subdivisions", 2)
+    unreal.GeometryScript_MeshModeling.apply_mesh_polygroup_bevel(malla, bisel)
+    corte = unreal.GeometryScriptSplitNormalsOptions()
+    corte.set_editor_property("split_by_opening_angle", True)
+    corte.set_editor_property("opening_angle_deg", 50.0)
+    unreal.GeometryScript_Normals.compute_split_normals(malla, corte, unreal.GeometryScriptCalculateNormalsOptions())
+    op = unreal.GeometryScriptCreateNewStaticMeshAssetOptions()
+    op.set_editor_property("enable_recompute_normals", False)
+    op.set_editor_property("enable_collision", True)
+    resultado = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(malla, ruta, op)
+    unreal.log("Cubo biselado: %s" % (resultado,))
+    eal.save_asset(ruta)
+
+
 crear_espacio()
+crear_contorno()
+crear_cubo_biselado()
 maestro = crear_maestro()
 for zona, valores in ZONAS.items():
     crear_instancia(maestro, zona, valores)

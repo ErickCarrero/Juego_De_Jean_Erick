@@ -2,6 +2,22 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Widgets/SWeakWidget.h"
+#include "TerminalNave.h"
+#include "Containers/Ticker.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "Engine/LocalPlayer.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -31,7 +47,7 @@ namespace
 	enum ETipoDecor : int32
 	{
 		DMadera, DMetal, DMetalCil, DPapel, DFrascoVerde, DFrascoMorado, DFrascoAmbar,
-		DHojas, DMaceta, DLampara, DEspacio, DProductoA, DProductoB, DTapete, DCriatura, DHolo, DNum
+		DHojas, DMaceta, DLampara, DEspacio, DProductoA, DProductoB, DTapete, DCriatura, DHolo, DPantalla, DNum
 	};
 
 	const FSpecDecor SpecsDecor[DNum] = {
@@ -51,6 +67,7 @@ namespace
 		{ TEXT("DecorTapete"),       Cilindro, TEXT("MI_Nave_Tapete"),        false },
 		{ TEXT("DecorCriatura"),     Esfera,   TEXT("MI_Nave_FrascoMorado"),  false },
 		{ TEXT("DecorHolo"),         Esfera,   TEXT("MI_Nave_FrascoVerde"),   false },
+		{ TEXT("DecorPantalla"),     Cubo,     TEXT("MI_Nave_Pantalla"),      false },
 	};
 
 	// Lamparas: 2 filas de 3 bajo el techo. Devuelve el punto donde cuelga la pantalla.
@@ -64,7 +81,8 @@ namespace
 
 ANaveTiendaBlockout::ANaveTiendaBlockout()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Tick solo en el juego: revisa si el jugador esta junto a la computadora.
+	PrimaryActorTick.bCanEverTick = true;
 
 	Raiz = CreateDefaultSubobject<USceneComponent>(TEXT("Raiz"));
 	SetRootComponent(Raiz);
@@ -79,6 +97,10 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Esf(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Con(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	UStaticMesh* Formas[] = { Cubo.Object, Cil.Object, Esf.Object, Con.Object };
+
+	// Cubo con aristas redondeadas (lo crea Tools/CrearMaterialesNave.py en /Game/Nave/Mallas).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Biselado(TEXT("/Game/Nave/Mallas/SM_CuboBiselado.SM_CuboBiselado"));
+	MallaBiselada = Biselado.Object;
 
 	// Materiales sci-fi por zona (los crea Tools/CrearMaterialesNave.py en /Game/Nave/Materiales).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatSuelo(TEXT("/Game/Nave/Materiales/MI_Nave_Suelo.MI_Nave_Suelo"));
@@ -129,7 +151,44 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 			Pieza->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
 		Decor.Add(Pieza);
+		if (i == DMadera || i == DMetal || i == DProductoA || i == DProductoB)
+		{
+			HacerBiselable(Pieza);
+		}
 	}
+
+	// Muebles principales con bordes redondeados (el piso y las paredes quedan rectos).
+	for (UInstancedStaticMeshComponent* Pieza : { MostradorVentas.Get(), Exhibidores.Get(), MostradorMisiones.Get(), Computadora.Get(), Bodega.Get() })
+	{
+		HacerBiselable(Pieza);
+	}
+
+	// Estilo dibujado: contorno en los bordes y un poco mas de color.
+	Postproceso = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Postproceso"));
+	Postproceso->SetupAttachment(Raiz);
+	Postproceso->bUnbound = true;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Contorno(TEXT("/Game/Nave/Materiales/MI_Nave_Contorno.MI_Nave_Contorno"));
+	if (Contorno.Succeeded())
+	{
+		Postproceso->Settings.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Contorno.Object));
+	}
+	Postproceso->Settings.bOverride_ColorSaturation = true;
+	Postproceso->Settings.ColorSaturation = FVector4(1.15f, 1.15f, 1.15f, 1.f);
+	Postproceso->Settings.bOverride_VignetteIntensity = true;
+	Postproceso->Settings.VignetteIntensity = 0.35f;
+	Postproceso->Settings.bOverride_BloomIntensity = true;
+	Postproceso->Settings.BloomIntensity = 0.8f;
+
+	CartelUsar = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelUsar"));
+	CartelUsar->SetupAttachment(Raiz);
+	CartelUsar->SetText(FText::FromString(TEXT("[E] Usar terminal")));
+	CartelUsar->SetHorizontalAlignment(EHTA_Center);
+	CartelUsar->SetVerticalAlignment(EVRTA_TextCenter);
+	CartelUsar->SetWorldSize(28.f);
+	CartelUsar->SetTextRenderColor(FColor(120, 255, 160));
+	CartelUsar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CartelUsar->SetHiddenInGame(false);
+	CartelUsar->SetVisibility(false);
 
 	CartelVentas = CrearCartel(TEXT("CartelVentas"), TEXT("Mostrador de ventas"));
 	CartelExhibidores = CrearCartel(TEXT("CartelExhibidores"), TEXT("Exhibidores"));
@@ -179,8 +238,35 @@ void ANaveTiendaBlockout::OnConstruction(const FTransform& Transform)
 	ArmarNave();
 }
 
+void ANaveTiendaBlockout::HacerBiselable(UInstancedStaticMeshComponent* Pieza)
+{
+	if (!MallaBiselada)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Recta = CreateDefaultSubobject<UInstancedStaticMeshComponent>(*(Pieza->GetName() + TEXT("Recto")));
+	Recta->SetupAttachment(Raiz);
+	Recta->SetStaticMesh(MallaCubo);
+	Recta->SetMaterial(0, Pieza->GetMaterial(0));
+	Recta->SetCollisionEnabled(Pieza->GetCollisionEnabled());
+	Recta->SetCollisionProfileName(Pieza->GetCollisionProfileName());
+	Pieza->SetStaticMesh(MallaBiselada);
+	Rectos.Add(Recta);
+	MapaRectos.Add(Pieza, Recta);
+}
+
 void ANaveTiendaBlockout::AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano)
 {
+	// Las piezas muy alargadas usan el cubo recto: el bisel se estiraria y se veria raro.
+	const float Mayor = Tamano.GetMax();
+	const float Menor = FMath::Max(Tamano.GetMin(), 1.f);
+	if (Mayor / Menor > 6.f)
+	{
+		if (UInstancedStaticMeshComponent** Recta = MapaRectos.Find(Pieza))
+		{
+			Pieza = *Recta;
+		}
+	}
 	// El cubo base mide 100 cm y su centro esta en el medio: escalamos y subimos la mitad del alto.
 	const FVector Escala = Tamano / 100.f;
 	const FVector Posicion(Centro.X, Centro.Y, Centro.Z + Tamano.Z * 0.5f);
@@ -225,6 +311,11 @@ void ANaveTiendaBlockout::ArmarNave()
 	{
 		Pieza->ClearInstances();
 	}
+	for (UInstancedStaticMeshComponent* Pieza : Rectos)
+	{
+		Pieza->ClearInstances();
+	}
+	Postproceso->bEnabled = bEstiloDibujado;
 
 	const float L = Largo * 0.5f;   // de centro a pared de arriba (+X) o de abajo (-X)
 	const float A = Ancho * 0.5f;   // de centro a pared izquierda (-Y) o derecha (+Y)
@@ -260,7 +351,8 @@ void ANaveTiendaBlockout::ArmarNave()
 	// ---------- Computadora de mejoras (arriba a la izquierda) ----------
 	const FVector PosCompu(L - 150.f, -A + 250.f, 0.f);
 	AgregarCaja(Computadora, PosCompu, FVector(80.f, 160.f, 80.f));                           // escritorio
-	AgregarCaja(Computadora, PosCompu + FVector(20.f, 0.f, 80.f), FVector(10.f, 120.f, 70.f)); // pantalla
+	AgregarCaja(Computadora, PosCompu + FVector(20.f, 0.f, 80.f), FVector(12.f, 130.f, 80.f)); // monitor
+	Poner(DPantalla, PosCompu + FVector(13.f, 0.f, 86.f), FVector(2.f, 116.f, 68.f));          // pantalla que brilla
 
 	// ---------- Tablero de contratos (pared izquierda) ----------
 	const FVector PosTablero(0.f, -A + G + 10.f, 100.f);
@@ -306,6 +398,11 @@ void ANaveTiendaBlockout::ArmarNave()
 	PintarPieza(Computadora, MaterialComputadora, ColorComputadora);
 	PintarPieza(Entrada, MaterialEntrada, ColorEntrada);
 	PintarPieza(Bodega, MaterialBodega, ColorBodega);
+	for (const TPair<UInstancedStaticMeshComponent*, UInstancedStaticMeshComponent*>& Par : MapaRectos)
+	{
+		Par.Value->SetMaterial(0, Par.Key->GetMaterial(0));
+	}
+	CartelUsar->SetRelativeLocation(PosCompu + FVector(0.f, 0.f, 200.f));
 
 	// ---------- Luces interiores (2 filas de 3, colgando bajo el techo) ----------
 	for (int32 i = 0; i < Luces.Num(); ++i)
@@ -556,4 +653,353 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 		Jaula(FVector(L - 800.f, A - 180.f, 0.f));
 		Poner(DMadera, FVector(L - G - 4.f, A - 250.f, 290.f), FVector(8.f, 300.f, 80.f));
 	}
+}
+// =====================================================================
+// Terminal de la computadora de mejoras (prueba jugable)
+// =====================================================================
+
+namespace
+{
+	struct FMejora
+	{
+		const TCHAR* Id;
+		const TCHAR* Nombre;
+		int32 Precio;
+		const TCHAR* Descripcion;
+	};
+
+	const FMejora Mejoras[] = {
+		{ TEXT("botas"),    TEXT("Botas de impulso"),  120, TEXT("Caminas 30% mas rapido.") },
+		{ TEXT("resortes"), TEXT("Resortes de salto"), 100, TEXT("Saltas mucho mas alto.") },
+		{ TEXT("linterna"), TEXT("Linterna de casco"),  80, TEXT("Una luz que va contigo a todos lados.") },
+		{ TEXT("escaner"),  TEXT("Escaner biologico"), 150, TEXT("Detecta especimenes cercanos (comando: escanear).") },
+		{ TEXT("jaula"),    TEXT("Jaula reforzada"),   200, TEXT("Aguanta bichos mas grandes (todavia de prueba).") },
+	};
+
+	const FMejora* BuscarMejora(const FString& Id)
+	{
+		for (const FMejora& M : Mejoras)
+		{
+			if (Id.Equals(M.Id, ESearchCase::IgnoreCase))
+			{
+				return &M;
+			}
+		}
+		return nullptr;
+	}
+}
+
+FVector ANaveTiendaBlockout::PosicionTerminal() const
+{
+	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 150.f, -Ancho * 0.5f + 250.f, 0.f));
+}
+
+void ANaveTiendaBlockout::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UWorld* World = GetWorld();
+	if (!World || !World->IsGameWorld())
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Jugador = PC ? PC->GetPawn() : nullptr;
+	if (!Jugador)
+	{
+		return;
+	}
+
+	const bool bCerca = FVector::Dist2D(Jugador->GetActorLocation(), PosicionTerminal()) < DistanciaTerminal;
+	bJugadorCerca = bCerca;
+	const bool bAbierta = Terminal.IsValid();
+	CartelUsar->SetVisibility(bCerca && !bAbierta);
+
+	// Respaldo por si la accion de Enhanced Input no llega: detectar el flanco de la tecla E.
+	}
+	if (bEAbajo && !bEAnterior && bCerca && !bAbierta)
+	{
+		AbrirTerminal(PC);
+	}
+	bEAnterior = bEAbajo;
+
+	if (bCerca && !bAbierta)
+	{
+		if (PC->PlayerCameraManager)
+		{
+			FVector Dir = PC->PlayerCameraManager->GetCameraLocation() - CartelUsar->GetComponentLocation();
+			Dir.Z = 0.f;
+			CartelUsar->SetWorldRotation(Dir.Rotation());
+		}
+	}
+}
+
+void ANaveTiendaBlockout::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Tecla E = "Usar". Se crea aqui con Enhanced Input para no depender de assets.
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	AccionUsar = NewObject<UInputAction>(this, TEXT("AccionUsar"));
+	AccionUsar->ValueType = EInputActionValueType::Boolean;
+	ContextoUsar = NewObject<UInputMappingContext>(this, TEXT("ContextoUsar"));
+	ContextoUsar->MapKey(AccionUsar, EKeys::E);
+	if (ULocalPlayer* LP = PC->GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Sub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			Sub->AddMappingContext(ContextoUsar, 10);
+		}
+	}
+	EnableInput(PC);
+	if (UEnhancedInputComponent* Teclas = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		Teclas->BindAction(AccionUsar, ETriggerEvent::Started, this, &ANaveTiendaBlockout::AlPresionarUsar);
+	}
+}
+
+void ANaveTiendaBlockout::AlPresionarUsar()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (PC && bJugadorCerca && !Terminal.IsValid())
+	{
+		AbrirTerminal(PC);
+	}
+}
+
+void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	CerrarTerminal();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
+{
+	if (!GEngine || !GEngine->GameViewport || Terminal.IsValid())
+	{
+		return;
+	}
+
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	SAssignNew(Terminal, STerminalNave);
+	Terminal->AlEscribirComando = [Yo](const FString& Comando)
+	{
+		if (Yo.IsValid())
+		{
+			Yo->ProcesarComando(Comando);
+		}
+	};
+	Terminal->AlCerrar = [Yo]()
+	{
+		if (Yo.IsValid())
+		{
+			Yo->PedirCierre();
+		}
+	};
+
+	TerminalEnPantalla = SNew(SWeakWidget).PossiblyNullContent(Terminal);
+	GEngine->GameViewport->AddViewportWidgetContent(TerminalEnPantalla.ToSharedRef(), 50);
+	bTerminalIniciada = true;
+
+	JugadorTerminal = PC;
+	PC->SetShowMouseCursor(true);
+	FInputModeUIOnly Modo;
+	Modo.SetWidgetToFocus(Terminal->GetEntrada());
+	Modo.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(Modo);
+
+	Escribir(TEXT("Conectando con la tienda orbital... listo."), 2);
+	Escribir(TEXT("Bienvenido, bioprospector."));
+	Escribir(FString::Printf(TEXT("Creditos disponibles: %d"), Creditos), 1);
+	Escribir(TEXT("Escribe 'ayuda' para ver los comandos."), 2);
+	Terminal->Enfocar();
+}
+
+void ANaveTiendaBlockout::PedirCierre()
+{
+	// Se cierra en el siguiente cuadro, no dentro del evento de teclado de la propia pantalla.
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Yo](float)
+	{
+		if (Yo.IsValid())
+		{
+			Yo->CerrarTerminal();
+		}
+		return false;
+	}));
+}
+
+void ANaveTiendaBlockout::CerrarTerminal()
+{
+	if (TerminalEnPantalla.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(TerminalEnPantalla.ToSharedRef());
+	}
+	TerminalEnPantalla.Reset();
+	Terminal.Reset();
+	bTerminalIniciada = false;
+
+	if (APlayerController* PC = JugadorTerminal.Get())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+	JugadorTerminal.Reset();
+}
+
+void ANaveTiendaBlockout::Escribir(const FString& Texto, int32 Tipo)
+{
+	if (!Terminal.IsValid())
+	{
+		return;
+	}
+	const FLinearColor Colores[] = { STerminalNave::Verde, STerminalNave::Ambar, STerminalNave::Gris, STerminalNave::Rojo };
+	Terminal->AgregarLinea(Texto, Colores[FMath::Clamp(Tipo, 0, 3)]);
+}
+
+void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
+{
+	TArray<FString> Partes;
+	Comando.ToLower().ParseIntoArrayWS(Partes);
+	if (Partes.Num() == 0)
+	{
+		return;
+	}
+	const FString Orden = Partes[0];
+	const FString Arg = Partes.Num() > 1 ? Partes[1] : FString();
+
+	if (Orden == TEXT("ayuda"))
+	{
+		Escribir(TEXT("Comandos:"), 1);
+		Escribir(TEXT("  tienda            lista de mejoras y precios"));
+		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar botas)"));
+		Escribir(TEXT("  creditos          cuantos creditos tienes"));
+		Escribir(TEXT("  mejoras           lo que ya compraste"));
+		Escribir(TEXT("  contratos         trabajos disponibles"));
+		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
+		Escribir(TEXT("  limpiar           borra la pantalla"));
+		Escribir(TEXT("  salir             cierra la terminal (o Esc)"));
+	}
+	else if (Orden == TEXT("tienda"))
+	{
+		Escribir(TEXT("MEJORAS DISPONIBLES"), 1);
+		for (const FMejora& M : Mejoras)
+		{
+			const bool bYa = Compradas.Contains(M.Id);
+			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), M.Id, M.Precio, M.Nombre, bYa ? TEXT("  [COMPRADA]") : TEXT("")), bYa ? 2 : 0);
+			Escribir(FString::Printf(TEXT("            %s"), M.Descripcion), 2);
+		}
+	}
+	else if (Orden == TEXT("comprar"))
+	{
+		const FMejora* M = BuscarMejora(Arg);
+		if (!M)
+		{
+			Escribir(TEXT("No existe esa mejora. Escribe 'tienda' para ver la lista."), 3);
+		}
+		else if (Compradas.Contains(M->Id))
+		{
+			Escribir(FString::Printf(TEXT("Ya tienes %s."), M->Nombre), 1);
+		}
+		else if (Creditos < M->Precio)
+		{
+			Escribir(FString::Printf(TEXT("No alcanza: cuesta %d y tienes %d creditos."), M->Precio, Creditos), 3);
+		}
+		else
+		{
+			Creditos -= M->Precio;
+			Compradas.Add(M->Id);
+			AplicarMejora(M->Id);
+			Escribir(FString::Printf(TEXT("Compraste %s. Te quedan %d creditos."), M->Nombre, Creditos), 1);
+		}
+	}
+	else if (Orden == TEXT("creditos"))
+	{
+		Escribir(FString::Printf(TEXT("Tienes %d creditos."), Creditos), 1);
+	}
+	else if (Orden == TEXT("mejoras"))
+	{
+		if (Compradas.Num() == 0)
+		{
+			Escribir(TEXT("Todavia no has comprado nada."), 2);
+		}
+		for (const FMejora& M : Mejoras)
+		{
+			if (Compradas.Contains(M.Id))
+			{
+				Escribir(FString::Printf(TEXT("  * %s"), M.Nombre));
+			}
+		}
+	}
+	else if (Orden == TEXT("contratos"))
+	{
+		Escribir(TEXT("CONTRATOS ABIERTOS"), 1);
+		Escribir(TEXT("  #01  Capturar 3 babosas luminosas      pago: 150 cr"));
+		Escribir(TEXT("  #02  Muestras de hongo del cinturon    pago:  90 cr"));
+		Escribir(TEXT("  #03  Algo grande en la luna 7 (?)      pago: 400 cr"));
+		Escribir(TEXT("Acepta contratos en el tablero (pronto)."), 2);
+	}
+	else if (Orden == TEXT("escanear"))
+	{
+		if (!Compradas.Contains(TEXT("escaner")))
+		{
+			Escribir(TEXT("Necesitas el escaner biologico (comprar escaner)."), 3);
+		}
+		else
+		{
+			Escribir(TEXT("Escaneando..."), 2);
+			Escribir(bMostrarBodega ? TEXT("2 especimenes detectados en la bodega. Estado: tranquilos.") : TEXT("Sin especimenes cerca."));
+		}
+	}
+	else if (Orden == TEXT("limpiar"))
+	{
+		Terminal->Limpiar();
+	}
+	else if (Orden == TEXT("salir"))
+	{
+		PedirCierre();
+	}
+	else
+	{
+		Escribir(FString::Printf(TEXT("Comando desconocido: '%s'. Escribe 'ayuda'."), *Orden), 3);
+	}
+}
+
+bool ANaveTiendaBlockout::AplicarMejora(const FString& Id)
+{
+	APlayerController* PC = JugadorTerminal.Get();
+	ACharacter* Personaje = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!Personaje)
+	{
+		return false;
+	}
+	UCharacterMovementComponent* Mov = Personaje->GetCharacterMovement();
+
+	if (Id == TEXT("botas") && Mov)
+	{
+		Mov->MaxWalkSpeed *= 1.3f;
+	}
+	else if (Id == TEXT("resortes") && Mov)
+	{
+		Mov->JumpZVelocity *= 1.5f;
+	}
+	else if (Id == TEXT("linterna"))
+	{
+		USpotLightComponent* Luz = NewObject<USpotLightComponent>(Personaje, TEXT("LinternaCasco"));
+		Luz->SetupAttachment(Personaje->GetRootComponent());
+		Luz->SetRelativeLocation(FVector(40.f, 0.f, 60.f));
+		Luz->SetIntensityUnits(ELightUnits::Candelas);
+		Luz->SetIntensity(1500.f);
+		Luz->SetAttenuationRadius(3000.f);
+		Luz->SetOuterConeAngle(28.f);
+		Luz->SetInnerConeAngle(18.f);
+		Luz->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f));
+		Luz->RegisterComponent();
+	}
+	return true;
 }
