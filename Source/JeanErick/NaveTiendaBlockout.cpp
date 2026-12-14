@@ -21,6 +21,7 @@
 #include "EngineUtils.h"
 #include "MuestraVendible.h"
 #include "ClienteNave.h"
+#include "NaveBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBorder.h"
@@ -423,9 +424,7 @@ void ANaveTiendaBlockout::ArmarNave()
 
 	// ---------- Computadora de mejoras (arriba a la izquierda) ----------
 	const FVector PosCompu(L - 150.f, -A + 250.f, 0.f);
-	AgregarCaja(Computadora, PosCompu, FVector(80.f, 160.f, 80.f));                           // escritorio
-	AgregarCaja(Computadora, PosCompu + FVector(20.f, 0.f, 80.f), FVector(12.f, 130.f, 80.f)); // monitor
-	Poner(DPantalla, PosCompu + FVector(13.f, 0.f, 86.f), FVector(2.f, 116.f, 68.f));          // pantalla que brilla
+	// (Ya no hay computadora aqui: el terminal de mejoras esta en la nave. Aqui va la puerta a la nave.)
 
 	// ---------- Tablero de contratos (pared izquierda) ----------
 	const FVector PosTablero(0.f, -A + G + 10.f, 100.f);
@@ -502,7 +501,7 @@ void ANaveTiendaBlockout::ArmarNave()
 	ColocarCartel(CartelExhibidores, TEXT("Exhibidores"), FVector(CentroExhX, 0.f, 220.f), 180.f, !bDecoracion);
 	ColocarCartel(CartelTablero, TEXT("CONTRATOS"), FVector(0.f, -A + Pared, 425.f), 90.f, true);
 	ColocarCartel(CartelMisiones, TEXT("MISIONES"), FVector(0.f, A - Pared, 425.f), -90.f, true);
-	ColocarCartel(CartelComputadora, TEXT("MEJORAS"), FVector(L - Pared, PosCompu.Y, 290.f), 180.f, true);
+	ColocarCartel(CartelComputadora, TEXT("A LA NAVE"), FVector(L - Pared, PosCompu.Y, 340.f), 180.f, true);
 	// "Bienvenidos" va por fuera, sobre la puerta.
 	ColocarCartel(CartelEntrada, TEXT("BIENVENIDOS"), FVector(-L - 10.f, 0.f, 470.f), 180.f, true);
 	ColocarCartel(CartelBodega, TEXT("BODEGA"), FVector(L - Pared, PosBodega.Y, 330.f), 180.f, bMostrarBodega);
@@ -716,11 +715,13 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	Planta(FVector(L - 250.f, 380.f, 0.f), 80.f);
 	Poner(DMadera, FVector(L - G - 4.f, 0.f, 395.f), FVector(8.f, 500.f, 110.f));
 
-	// ---------- Computadora de mejoras ----------
+	// ---------- Puerta a la nave (escotilla de metal en la pared del fondo) ----------
 	const FVector PosCompu(L - 150.f, -A + 250.f, 0.f);
-	Poner(DMetal, PosCompu + FVector(-15.f, 0.f, 80.f), FVector(25.f, 70.f, 4.f));           // teclado
-	Poner(DMetalCil, PosCompu + FVector(-110.f, 0.f, 0.f), FVector(10.f, 10.f, 45.f));       // silla
-	Poner(DMadera, PosCompu + FVector(-110.f, 0.f, 45.f), FVector(55.f, 55.f, 8.f));
+	Poner(DMetal, FVector(L - G - 6.f, PosCompu.Y, 0.f), FVector(12.f, 240.f, 300.f));          // marco
+	Poner(DMetalCil, FVector(L - G - 12.f, PosCompu.Y, 10.f), FVector(4.f, 190.f, 260.f));      // compuerta
+	Poner(DFrascoVerde, FVector(L - G - 15.f, PosCompu.Y, 120.f), FVector(2.f, 8.f, 100.f));    // luz
+	Poner(DMetalCil, PosCompu, FVector(170.f, 170.f, 3.f));                                     // plataforma
+	Poner(DFrascoVerde, PosCompu + FVector(0.f, 0.f, 0.5f), FVector(180.f, 180.f, 2.f));
 	Poner(DMadera, FVector(L - G - 4.f, PosCompu.Y, 250.f), FVector(8.f, 300.f, 80.f));
 
 	// ---------- Tablero de contratos: marco y papeles ----------
@@ -1324,7 +1325,42 @@ void ANaveTiendaBlockout::ColocarEtiquetasJaulas()
 
 FVector ANaveTiendaBlockout::PosicionTerminal() const
 {
+	// El terminal de mejoras ahora esta en la nave.
+	return Base.IsValid() ? Base->PosicionTerminal() : FVector(1e9f);
+}
+
+FVector ANaveTiendaBlockout::PosicionPuertaNave() const
+{
 	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 150.f, -Ancho * 0.5f + 250.f, 0.f));
+}
+
+bool ANaveTiendaBlockout::CercaDe(const APawn* Jugador, const FVector& Punto, float Dist) const
+{
+	return FVector::Dist(Jugador->GetActorLocation(), Punto) < Dist + 100.f && FVector::Dist2D(Jugador->GetActorLocation(), Punto) < Dist;
+}
+
+void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bANave)
+{
+	if (!Base.IsValid())
+	{
+		return;
+	}
+	FVector Destino;
+	FRotator Giro;
+	if (bANave)
+	{
+		Destino = Base->PuntoLlegada();
+		Giro = Base->GiroLlegada();
+	}
+	else
+	{
+		// Sales por la puerta del fondo de la tienda, mirando hacia adentro.
+		Destino = GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 380.f, -Ancho * 0.5f + 250.f, 100.f));
+		Giro = FRotator(0.f, GetActorRotation().Yaw + 180.f, 0.f);
+	}
+	Jugador->TeleportTo(Destino, Giro);
+	PC->SetControlRotation(Giro);
+	MostrarAviso(bANave ? TEXT("Tu nave") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
@@ -1401,6 +1437,35 @@ AMuestraVendible* ANaveTiendaBlockout::MuestraMasCercana(const APawn* Jugador) c
 void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 {
 	const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
+
+	// Ir y volver entre la tienda y la nave.
+	if (Base.IsValid() && CercaDe(Jugador, PosicionPuertaNave()))
+	{
+		Viajar(PC, Jugador, true);
+		return;
+	}
+	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
+	{
+		Viajar(PC, Jugador, false);
+		return;
+	}
+	// Casillero de la nave: lo tuyo, no para vender.
+	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
+	{
+		if (Cargada.IsValid())
+		{
+			if (Base->Guardar(Cargada.Get()))
+			{
+				Cargada = nullptr;
+			}
+		}
+		else if (AMuestraVendible* M = Base->SacarUltima())
+		{
+			M->Recoger(Jugador);
+			Cargada = M;
+		}
+		return;
+	}
 
 	if (bCercaVentas && PrimeroEnFila())
 	{
@@ -1833,7 +1898,41 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	if (!Terminal.IsValid())
 	{
 		const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
-		if (bCercaVentas && PrimeroEnFila())
+		if (Base.IsValid() && CercaDe(Jugador, PosicionPuertaNave()))
+		{
+			Texto = TEXT("[E] Ir a tu nave");
+			Color = FColor(150, 230, 255);
+		}
+		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
+		{
+			Texto = TEXT("[E] Volver a la tienda");
+			Color = FColor(150, 230, 255);
+		}
+		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
+		{
+			if (Cargada.IsValid())
+			{
+				if (Base->HayCasillaLibre())
+				{
+					Texto = FString::Printf(TEXT("[E] Guardar %s en tu casillero"), *Cargada->Nombre);
+				}
+				else
+				{
+					Texto = TEXT("El casillero esta lleno");
+					Color = FColor(255, 120, 100);
+				}
+			}
+			else if (Base->NumGuardadas() > 0)
+			{
+				Texto = FString::Printf(TEXT("[E] Sacar %s del casillero"), *Base->UltimaGuardada());
+			}
+			else
+			{
+				Texto = TEXT("Casillero vacio: guarda aqui lo que no quieras vender");
+				Color = FColor(200, 200, 200);
+			}
+		}
+		else 		if (bCercaVentas && PrimeroEnFila())
 		{
 			const AClienteNave* Cliente = PrimeroEnFila();
 			Texto = FString::Printf(TEXT("[E] Cobrar a %s  (+%d cr)"), *Cliente->NombreEspecie, Cliente->Precio);
@@ -2018,6 +2117,15 @@ void ANaveTiendaBlockout::BeginPlay()
 	CrearContratos();
 	CrearHud();
 	CrearEmpleado();
+
+	// La nave del jugador es un lugar aparte: se crea lejos de la tienda y se llega por la puerta del fondo.
+	if (!Base.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Donde = GetActorTransform().TransformPosition(FVector(Largo + 8000.f, 0.f, 4000.f));
+		Base = GetWorld()->SpawnActor<ANaveBase>(ANaveBase::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
 
 	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
 	if (Decor.IsValidIndex(DCriatura))

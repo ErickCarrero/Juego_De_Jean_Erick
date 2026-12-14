@@ -28,6 +28,7 @@ class UInputMappingContext;
 class SWidget;
 class AMuestraVendible;
 class AClienteNave;
+class ANaveBase;
 
 /** Pedido del tablero: trae Cantidad muestras de un tipo y cobra el bono. */
 struct FContratoNave
@@ -412,6 +413,11 @@ private:
 	TArray<TWeakObjectPtr<AClienteNave>> Clientes;
 	float TiempoProximoCliente = 6.f;
 	TWeakObjectPtr<AClienteNave> Empleado;
+	// ---------- Nave (base del jugador, aparte de la tienda) ----------
+	TWeakObjectPtr<ANaveBase> Base;
+	FVector PosicionPuertaNave() const;
+	void Viajar(APlayerController* PC, APawn* Jugador, bool bANave);
+	bool CercaDe(const APawn* Jugador, const FVector& Punto, float Dist = 170.f) const;
 	void CrearEmpleado();
 	TArray<FVector> RutaAMisiones() const;
 	FVector PosicionEmpleado() const;
