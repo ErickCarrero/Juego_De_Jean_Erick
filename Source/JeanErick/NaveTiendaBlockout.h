@@ -17,6 +17,7 @@
 class UInstancedStaticMeshComponent;
 class UTextRenderComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UPostProcessComponent;
@@ -247,9 +248,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelGanancia;
 
-	/** Lista de contratos escrita sobre el tablero (se llena al darle Play). */
-	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
-	TObjectPtr<UTextRenderComponent> TextoTablero;
+	/** Hojas de contrato clavadas en el tablero (una por contrato). */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Contratos")
+	TArray<TObjectPtr<UStaticMeshComponent>> Hojas;
+
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Contratos")
+	TArray<TObjectPtr<UTextRenderComponent>> TextosHojas;
 
 	/** Copias con cubo recto, para piezas muy alargadas (el bisel se deformaria). */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
@@ -315,7 +319,20 @@ private:
 	bool CercaDelTablero(const APawn* Jugador) const;
 	void CrearContratos();
 	/** Acepta el contrato Indice (o el siguiente libre si es INDEX_NONE). Devuelve si pudo. */
-	bool AceptarContrato(int32 Indice);
+	bool AceptarContrato(int32 Indice, APlayerController* QuienToma = nullptr);
+	void ColocarHojas();
+	int32 HojaApuntada(APlayerController* PC, const APawn* Jugador) const;
+	void AnimarHoja(float DeltaSeconds);
+	FString TextoHud() const;
+	void CrearHud();
+	static constexpr int32 NumHojas = 3;
+	const FColor ColorTextoHoja = FColor(45, 32, 22);
+	int32 HojaVolando = INDEX_NONE;
+	float TiempoVuelo = 0.f;
+	FVector InicioVuelo = FVector::ZeroVector;
+	FVector InicioVueloTexto = FVector::ZeroVector;
+	TWeakObjectPtr<APlayerController> CamaraVuelo;
+	TSharedPtr<SWidget> HudContrato;
 	void ActualizarTablero();
 	FString DescribirContrato(int32 Indice) const;
 	TArray<FContratoNave> Contratos;

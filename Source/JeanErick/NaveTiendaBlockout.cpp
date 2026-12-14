@@ -20,6 +20,11 @@
 #include "Engine/LocalPlayer.h"
 #include "EngineUtils.h"
 #include "MuestraVendible.h"
+#include "Components/StaticMeshComponent.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Styling/CoreStyle.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -202,15 +207,26 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelGanancia->SetHiddenInGame(false);
 	CartelGanancia->SetVisibility(false);
 
-	TextoTablero = CreateDefaultSubobject<UTextRenderComponent>(TEXT("TextoTablero"));
-	TextoTablero->SetupAttachment(Raiz);
-	TextoTablero->SetHorizontalAlignment(EHTA_Center);
-	TextoTablero->SetVerticalAlignment(EVRTA_TextCenter);
-	TextoTablero->SetWorldSize(22.f);
-	TextoTablero->SetTextRenderColor(FColor(255, 240, 200));
-	TextoTablero->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	TextoTablero->SetHiddenInGame(false);
-	TextoTablero->SetVisibility(false);
+	// Hojas de contrato clavadas en el tablero, cada una con su texto.
+	for (int32 i = 0; i < NumHojas; ++i)
+	{
+		UStaticMeshComponent* Hoja = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("HojaContrato%d"), i));
+		Hoja->SetupAttachment(Raiz);
+		Hoja->SetStaticMesh(MallaCubo);
+		Hoja->SetMaterial(0, Decor[DPapel]->GetMaterial(0));
+		Hoja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Hojas.Add(Hoja);
+
+		UTextRenderComponent* Texto = CreateDefaultSubobject<UTextRenderComponent>(*FString::Printf(TEXT("TextoHoja%d"), i));
+		Texto->SetupAttachment(Raiz);
+		Texto->SetHorizontalAlignment(EHTA_Center);
+		Texto->SetVerticalAlignment(EVRTA_TextCenter);
+		Texto->SetWorldSize(13.f);
+		Texto->SetTextRenderColor(ColorTextoHoja);
+		Texto->SetText(FText::FromString(TEXT("CONTRATO")));
+		Texto->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		TextosHojas.Add(Texto);
+	}
 
 	CartelVentas = CrearCartel(TEXT("CartelVentas"), TEXT("Mostrador de ventas"));
 	CartelExhibidores = CrearCartel(TEXT("CartelExhibidores"), TEXT("Exhibidores"));
@@ -425,6 +441,7 @@ void ANaveTiendaBlockout::ArmarNave()
 		Par.Value->SetMaterial(0, Par.Key->GetMaterial(0));
 	}
 	CartelUsar->SetRelativeLocation(PosCompu + FVector(0.f, 0.f, 200.f));
+	ColocarHojas();
 
 	// ---------- Luces interiores (2 filas de 3, colgando bajo el techo) ----------
 	for (int32 i = 0; i < Luces.Num(); ++i)
@@ -611,12 +628,10 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	Poner(DMadera, FVector(0.f, YT, 86.f), FVector(530.f, 26.f, 14.f));
 	Poner(DMadera, FVector(-258.f, YT, 86.f), FVector(14.f, 26.f, 278.f));
 	Poner(DMadera, FVector(258.f, YT, 86.f), FVector(14.f, 26.f, 278.f));
-	for (int32 i = 0; i < 12; ++i)
-	{
-		const float X = -190.f + (i % 4) * 125.f + ((i * 37) % 30 - 15.f);
-		const float Z = 120.f + (i / 4) * 75.f + ((i * 53) % 20 - 10.f);
-		Poner(i % 5 == 2 ? DProductoB : DPapel, FVector(X, YT + 11.f, Z), FVector(60.f, 3.f, 48.f));
-	}
+	// Papelitos sueltos en las orillas; los contratos son las hojas grandes del centro.
+	Poner(DPapel, FVector(-225.f, YT + 11.f, 290.f), FVector(40.f, 3.f, 34.f));
+	Poner(DProductoB, FVector(228.f, YT + 11.f, 140.f), FVector(36.f, 3.f, 30.f));
+	Poner(DPapel, FVector(-230.f, YT + 11.f, 130.f), FVector(34.f, 3.f, 40.f));
 	Poner(DMadera, FVector(0.f, -A + G + 4.f, 380.f), FVector(500.f, 8.f, 90.f));
 
 	// ---------- Mostrador de misiones: cubierta, holograma y ventanal ----------
@@ -755,6 +770,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	bGAnterior = bGAbajo;
 
+	AnimarHoja(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
 }
 
@@ -796,12 +812,12 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	{
 		AbrirTerminal(PC);
 	}
-	else if (!Cargada.IsValid() && CercaDelTablero(Jugador) && ContratoActivo == INDEX_NONE)
+	else if (!Cargada.IsValid() && CercaDelTablero(Jugador))
 	{
-		if (AceptarContrato(INDEX_NONE))
+		const int32 Hoja = HojaApuntada(PC, Jugador);
+		if (Hoja != INDEX_NONE && ContratoActivo == INDEX_NONE && HojaVolando == INDEX_NONE)
 		{
-			MostrarGanancia(TEXT("Contrato aceptado"));
-			InicioGanancia = PosicionTablero() + FVector(0.f, 0.f, 260.f);
+			AceptarContrato(Hoja, PC);
 		}
 	}
 	else if (!Cargada.IsValid())
@@ -890,12 +906,54 @@ void ANaveTiendaBlockout::CrearContratos()
 	Nuevo(TEXT("Cristal raro"), 2, 180);
 	Nuevo(TEXT("Huevo de bicho"), 2, 250);
 
-	// El texto va pegado al tablero, mirando hacia el centro de la nave (+Y).
-	const float YT = -Ancho * 0.5f + GrosorParedes + 10.f;
-	TextoTablero->SetRelativeLocation(FVector(0.f, YT + 28.f, 215.f));
-	TextoTablero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	TextoTablero->SetVisibility(true);
+	ColocarHojas();
 	ActualizarTablero();
+}
+
+void ANaveTiendaBlockout::ColocarHojas()
+{
+	// Hojas pegadas a la cara del tablero (pared izquierda), mirando hacia el centro (+Y).
+	const float YT = -Ancho * 0.5f + GrosorParedes + 10.f;
+	for (int32 i = 0; i < Hojas.Num(); ++i)
+	{
+		const float X = (i - (Hojas.Num() - 1) * 0.5f) * 160.f;
+		Hojas[i]->SetRelativeLocation(FVector(X, YT + 13.f, 225.f));
+		Hojas[i]->SetRelativeRotation(FRotator(0.f, (i - 1) * 2.f, (i % 2 ? 2.f : -1.5f)));
+		Hojas[i]->SetRelativeScale3D(FVector(1.30f, 0.02f, 1.60f));
+		TextosHojas[i]->SetRelativeLocation(FVector(X, YT + 15.f, 225.f));
+		TextosHojas[i]->SetRelativeRotation(FRotator(0.f, 90.f, (i % 2 ? 2.f : -1.5f)));
+		TextosHojas[i]->SetRelativeScale3D(FVector(1.f));
+		Hojas[i]->SetVisibility(bDecoracion);
+		TextosHojas[i]->SetVisibility(bDecoracion);
+	}
+}
+
+int32 ANaveTiendaBlockout::HojaApuntada(APlayerController* PC, const APawn* Jugador) const
+{
+	if (!CercaDelTablero(Jugador) || !PC->PlayerCameraManager)
+	{
+		return INDEX_NONE;
+	}
+	// La hoja mas cerca de la linea de la camara (a donde miras).
+	const FVector Ojo = PC->PlayerCameraManager->GetCameraLocation();
+	const FVector Dir = PC->PlayerCameraManager->GetCameraRotation().Vector();
+	int32 Mejor = INDEX_NONE;
+	float MejorDist = 1e9f;
+	for (int32 i = 0; i < Contratos.Num() && i < Hojas.Num(); ++i)
+	{
+		if (!Hojas[i]->IsVisible() || i == HojaVolando)
+		{
+			continue;
+		}
+		const FVector P = Hojas[i]->GetComponentLocation();
+		const float D = FMath::PointDistToLine(P, Dir, Ojo);
+		if (D < MejorDist)
+		{
+			MejorDist = D;
+			Mejor = i;
+		}
+	}
+	return Mejor;
 }
 
 FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
@@ -917,7 +975,7 @@ FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
 	return FString::Printf(TEXT("#%d  %d x %s   bono %d cr   [%s]"), Indice + 1, C.Cantidad, *C.Muestra, C.Bono, *Estado);
 }
 
-bool ANaveTiendaBlockout::AceptarContrato(int32 Indice)
+bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* QuienToma)
 {
 	if (ContratoActivo != INDEX_NONE)
 	{
@@ -932,18 +990,123 @@ bool ANaveTiendaBlockout::AceptarContrato(int32 Indice)
 		return false;
 	}
 	ContratoActivo = Indice;
-	ActualizarTablero();
+
+	// Si lo tomaste del tablero, la hoja se despega y vuela hacia tu camara.
+	if (QuienToma && QuienToma->PlayerCameraManager && Hojas.IsValidIndex(Indice))
+	{
+		HojaVolando = Indice;
+		TiempoVuelo = 0.f;
+		InicioVuelo = Hojas[Indice]->GetComponentLocation();
+		InicioVueloTexto = TextosHojas[Indice]->GetComponentLocation();
+		CamaraVuelo = QuienToma;
+	}
+	else
+	{
+		ActualizarTablero();
+	}
 	return true;
 }
 
 void ANaveTiendaBlockout::ActualizarTablero()
 {
-	FString Texto = TEXT("CONTRATOS<br>");
-	for (int32 i = 0; i < Contratos.Num(); ++i)
+	for (int32 i = 0; i < Hojas.Num(); ++i)
 	{
-		Texto += TEXT("<br>") + DescribirContrato(i);
+		const bool bEnTablero = Contratos.IsValidIndex(i) && !Contratos[i].bCumplido && i != ContratoActivo;
+		if (i == HojaVolando)
+		{
+			continue;
+		}
+		Hojas[i]->SetVisibility(bEnTablero);
+		TextosHojas[i]->SetVisibility(bEnTablero);
+		if (Contratos.IsValidIndex(i))
+		{
+			const FContratoNave& C = Contratos[i];
+			TextosHojas[i]->SetText(FText::FromString(FString::Printf(
+				TEXT("CONTRATO #%d<br><br>Traer %d<br>%s<br><br>Bono: %d cr"), i + 1, C.Cantidad, *C.Muestra, C.Bono)));
+		}
 	}
-	TextoTablero->SetText(FText::FromString(Texto));
+}
+
+void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
+{
+	if (!Hojas.IsValidIndex(HojaVolando))
+	{
+		return;
+	}
+	const float Duracion = 0.45f;
+	TiempoVuelo += DeltaSeconds;
+	const float A = FMath::Clamp(TiempoVuelo / Duracion, 0.f, 1.f);
+	const float Suave = A * A * (3.f - 2.f * A);
+
+	APlayerController* PC = CamaraVuelo.Get();
+	FVector Destino = InicioVuelo;
+	if (PC && PC->PlayerCameraManager)
+	{
+		Destino = PC->PlayerCameraManager->GetCameraLocation() + PC->PlayerCameraManager->GetCameraRotation().Vector() * 60.f - FVector(0.f, 0.f, 20.f);
+	}
+	// Primero se despega un poco de la pared y luego viaja hacia ti encogiendose.
+	const FVector Despegue = GetActorTransform().TransformVector(FVector(0.f, 40.f, 15.f)) * FMath::Sin(A * PI);
+	const FVector Pos = FMath::Lerp(InicioVuelo, Destino, Suave) + Despegue;
+	const float Escala = FMath::Lerp(1.f, 0.25f, Suave);
+	Hojas[HojaVolando]->SetWorldLocation(Pos);
+	Hojas[HojaVolando]->SetRelativeScale3D(FVector(1.30f, 0.02f, 1.60f) * Escala);
+	TextosHojas[HojaVolando]->SetWorldLocation(Pos + (InicioVueloTexto - InicioVuelo) * Escala);
+	TextosHojas[HojaVolando]->SetRelativeScale3D(FVector(Escala));
+
+	if (A >= 1.f)
+	{
+		const int32 Indice = HojaVolando;
+		HojaVolando = INDEX_NONE;
+		ColocarHojas();      // vuelve a su sitio (oculta) por si se reinicia
+		ActualizarTablero();
+		MostrarGanancia(FString::Printf(TEXT("Contrato #%d aceptado"), Indice + 1));
+		InicioGanancia = PosicionTablero() + FVector(0.f, 0.f, 250.f);
+	}
+}
+
+FString ANaveTiendaBlockout::TextoHud() const
+{
+	if (!Contratos.IsValidIndex(ContratoActivo))
+	{
+		return FString();
+	}
+	const FContratoNave& C = Contratos[ContratoActivo];
+	return FString::Printf(TEXT("CONTRATO #%d\nTraer %d x %s   (%d/%d)\nBono: %d cr  -  entrega en el mostrador de ventas"),
+		ContratoActivo + 1, C.Cantidad, *C.Muestra, C.Entregadas, C.Cantidad, C.Bono);
+}
+
+void ANaveTiendaBlockout::CrearHud()
+{
+	if (!GEngine || !GEngine->GameViewport || HudContrato.IsValid())
+	{
+		return;
+	}
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	HudContrato = SNew(SBox)
+		.HAlign(HAlign_Left)
+		.VAlign(VAlign_Top)
+		.Padding(FMargin(24.f, 24.f))
+		.Visibility(EVisibility::SelfHitTestInvisible)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.06f, 0.04f, 0.03f, 0.78f))
+			.Padding(FMargin(16.f, 10.f))
+			.Visibility_Lambda([Yo]()
+			{
+				return Yo.IsValid() && !Yo->TextoHud().IsEmpty() && !Yo->Terminal.IsValid() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				SNew(STextBlock)
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+				.ColorAndOpacity(FLinearColor(1.f, 0.85f, 0.5f))
+				.Text_Lambda([Yo]()
+				{
+					return Yo.IsValid() ? FText::FromString(Yo->TextoHud()) : FText::GetEmpty();
+				})
+			]
+		];
+	GEngine->GameViewport->AddViewportWidgetContent(HudContrato.ToSharedRef(), 5);
 }
 
 void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds)
@@ -999,17 +1162,22 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		else if (CercaDelTablero(Jugador) && Contratos.Num() > 0)
 		{
 			Donde = PosicionTablero() + FVector(0.f, 0.f, 120.f);
-			const int32 Libre = Contratos.IndexOfByPredicate([](const FContratoNave& C) { return !C.bCumplido; });
-			if (Contratos.IsValidIndex(ContratoActivo))
+			const int32 Hoja = HojaApuntada(PC, Jugador);
+			if (HojaVolando != INDEX_NONE)
+			{
+				// La hoja va en camino: sin texto.
+			}
+			else if (Contratos.IsValidIndex(ContratoActivo))
 			{
 				const FContratoNave& C = Contratos[ContratoActivo];
-				Texto = FString::Printf(TEXT("Contrato activo: %s %d/%d"), *C.Muestra, C.Entregadas, C.Cantidad);
+				Texto = FString::Printf(TEXT("Ya tienes un contrato: %s %d/%d"), *C.Muestra, C.Entregadas, C.Cantidad);
 				Color = FColor(255, 215, 90);
 			}
-			else if (Libre != INDEX_NONE)
+			else if (Hoja != INDEX_NONE)
 			{
-				const FContratoNave& C = Contratos[Libre];
-				Texto = FString::Printf(TEXT("[E] Aceptar contrato: %d x %s  (bono %d cr)"), C.Cantidad, *C.Muestra, C.Bono);
+				const FContratoNave& C = Contratos[Hoja];
+				Texto = FString::Printf(TEXT("[E] Tomar contrato #%d  (bono %d cr)"), Hoja + 1, C.Bono);
+				Donde = Hojas[Hoja]->GetComponentLocation() + GetActorTransform().TransformVector(FVector(0.f, 25.f, 110.f));
 			}
 			else
 			{
@@ -1081,6 +1249,7 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	RepartirMuestras();
 	CrearContratos();
+	CrearHud();
 
 	// Tecla E = "Usar". Se crea aqui con Enhanced Input para no depender de assets.
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -1115,6 +1284,11 @@ void ANaveTiendaBlockout::AlPresionarUsar()
 void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	CerrarTerminal();
+	if (HudContrato.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(HudContrato.ToSharedRef());
+	}
+	HudContrato.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
