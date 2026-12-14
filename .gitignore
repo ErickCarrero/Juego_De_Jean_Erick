@@ -31,3 +31,6 @@ Plugins/**/Intermediate/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Soluciones generadas (formato nuevo de VS)
+*.slnx
