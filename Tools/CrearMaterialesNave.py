@@ -20,14 +20,21 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 CODIGO_PANELES = """
 float3 p = WP / max(Size, 1.0);
 float3 an = abs(N);
-float2 uv = an.z > 0.5 ? p.xy : (an.x > 0.5 ? p.yz : p.xz);
-uv.x /= max(Ratio, 0.1);
+float2 uv0 = an.z > 0.5 ? p.xy : (an.x > 0.5 ? p.yz : p.xz);
+float R = max(Ratio, 0.1);
+float2 uv = float2(uv0.x / R, uv0.y);
+bool madera = Tipo > 0.5 && Tipo < 1.5;
+bool yeso = Tipo > 1.5 && Tipo < 2.5;
+bool piedra = Tipo > 2.5;
+float fila = floor(uv.y);
+if (madera) uv.x += frac(sin(fila * 91.73) * 437.58);
+if (piedra) uv.x += 0.5 * fmod(abs(fila), 2.0);
 float2 f = abs(frac(uv) - 0.5);
-float edge = 0.5 - max(f.x, f.y);
-float lin = 1.0 - smoothstep(Line * 0.5, Line, edge);
+float edge = min((0.5 - f.x) * R, 0.5 - f.y);
+float lin = yeso ? 0.0 : 1.0 - smoothstep(Line * 0.5, Line, edge);
 float2 cell = floor(uv);
 float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
-float2 g = uv * 0.37 + 3.1;
+float2 g = uv0 * 0.37 + 3.1;
 float2 i = floor(g);
 float2 fr = frac(g);
 fr = fr * fr * (3.0 - 2.0 * fr);
@@ -36,9 +43,33 @@ float b = frac(sin(dot(i + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
 float c = frac(sin(dot(i + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
 float d = frac(sin(dot(i + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
 float n = lerp(lerp(a, b, fr.x), lerp(c, d, fr.x), fr.y);
+float2 g2 = madera ? float2(uv.x * 3.0, uv.y * 14.0) + h * 17.0 : uv0 * 2.3 + 7.7;
+float2 i2 = floor(g2);
+float2 f2 = frac(g2);
+f2 = f2 * f2 * (3.0 - 2.0 * f2);
+float a2 = frac(sin(dot(i2, float2(127.1, 311.7))) * 43758.5453);
+float b2 = frac(sin(dot(i2 + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+float c2 = frac(sin(dot(i2 + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+float d2 = frac(sin(dot(i2 + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+float n2 = lerp(lerp(a2, b2, f2.x), lerp(c2, d2, f2.x), f2.y);
 float shade = lerp(1.0, 0.55, lin) * lerp(1.0 - Variation, 1.0, h) * lerp(1.0 - Grime, 1.0, n);
-shade *= lerp(1.0, TopBoost, saturate(N.z));
 float rough = lin * 0.3 + (1.0 - n) * Grime * 0.4;
+if (madera)
+{
+    float s = sin((frac(uv.y) * 6.0 + sin(uv.x * 9.42 + h * 40.0) * 0.45 + h * 9.0) * 6.2832);
+    float veta = smoothstep(0.55, 1.0, s);
+    shade *= (1.0 - veta * 0.17) * lerp(0.86, 1.06, n2);
+    shade *= lerp(0.88, 1.0, smoothstep(0.0, 0.07, edge));
+}
+else if (yeso)
+{
+    shade *= lerp(0.92, 1.04, n2);
+}
+else if (piedra)
+{
+    shade *= lerp(0.84, 1.05, n2) * lerp(0.9, 1.0, smoothstep(0.0, 0.12, edge));
+}
+shade *= lerp(1.0, TopBoost, saturate(N.z));
 return float4(shade, rough, lin, n);
 """
 
@@ -49,29 +80,44 @@ return float4(shade, rough, lin, n);
 #        (>1 = tablones largos), grosor de junta, variacion entre paneles, mugre,
 #        brillo de caras de arriba, color de brillo, intensidad de brillo)
 ZONAS = {
-    "Suelo":             ((0.36, 0.17, 0.07), 0.0, 0.75, 40.0, 4.0, 0.04, 0.18, 0.08, 1.10, (0, 0, 0), 0.0),
-    "Paredes":           ((0.10, 0.30, 0.30), 0.1, 0.65, 150.0, 1.0, 0.02, 0.06, 0.04, 1.00, (0, 0, 0), 0.0),
-    "MostradorVentas":   ((0.55, 0.26, 0.09), 0.0, 0.70, 25.0, 3.0, 0.05, 0.15, 0.05, 1.25, (0, 0, 0), 0.0),
-    "Exhibidores":       ((0.70, 0.42, 0.18), 0.0, 0.70, 25.0, 3.0, 0.05, 0.15, 0.05, 1.25, (0, 0, 0), 0.0),
-    "Tablero":           ((0.06, 0.22, 0.12), 0.0, 0.85, 100.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
-    "MostradorMisiones": ((0.90, 0.58, 0.08), 0.1, 0.60, 50.0, 1.0, 0.03, 0.06, 0.04, 1.20, (0, 0, 0), 0.0),
+    # Piso de tablones de madera (28 cm de ancho, ~2 m de largo)
+    "Suelo":             ((0.30, 0.15, 0.07), 0.0, 0.70, 28.0, 7.0, 0.035, 0.30, 0.15, 1.00, (0, 0, 0), 0.0),
+    # Paredes y techo de yeso calido
+    "Paredes":           ((0.60, 0.48, 0.34), 0.0, 0.90, 120.0, 1.0, 0.02, 0.00, 0.12, 1.00, (0, 0, 0), 0.0),
+    "MostradorVentas":   ((0.42, 0.20, 0.08), 0.0, 0.65, 18.0, 6.0, 0.04, 0.25, 0.08, 1.15, (0, 0, 0), 0.0),
+    "Exhibidores":       ((0.55, 0.32, 0.15), 0.0, 0.65, 16.0, 5.0, 0.04, 0.25, 0.06, 1.15, (0, 0, 0), 0.0),
+    # Corcho del tablero
+    "Tablero":           ((0.50, 0.32, 0.16), 0.0, 0.95, 6.0, 1.0, 0.02, 0.00, 0.30, 1.00, (0, 0, 0), 0.0),
+    # Madera pintada de verde azulado
+    "MostradorMisiones": ((0.08, 0.27, 0.28), 0.0, 0.70, 18.0, 6.0, 0.04, 0.15, 0.08, 1.15, (0, 0, 0), 0.0),
     "Computadora":       ((0.12, 0.13, 0.15), 0.4, 0.45, 25.0, 1.0, 0.05, 0.10, 0.03, 1.15, (0, 0, 0), 0.0),
     "Pantalla":          ((0.02, 0.08, 0.06), 0.0, 0.20, 6.0, 1.0, 0.10, 0.10, 0.0, 1.00, (0.1, 1.0, 0.45), 0.35),
-    "Entrada":           ((0.65, 0.10, 0.08), 0.0, 0.90, 30.0, 1.0, 0.06, 0.05, 0.00, 1.00, (0, 0, 0), 0.0),
-    "Bodega":            ((0.95, 0.38, 0.05), 0.1, 0.55, 40.0, 1.0, 0.05, 0.10, 0.06, 1.20, (0, 0, 0), 0.0),
+    # Losas de piedra en la entrada
+    "Entrada":           ((0.36, 0.34, 0.31), 0.0, 0.90, 45.0, 1.6, 0.05, 0.25, 0.15, 1.00, (0, 0, 0), 0.0),
+    # Cajas de madera de la bodega
+    "Bodega":            ((0.50, 0.30, 0.12), 0.0, 0.70, 14.0, 4.0, 0.05, 0.20, 0.08, 1.15, (0, 0, 0), 0.0),
     # Decoracion
-    "MaderaOscura":      ((0.16, 0.07, 0.03), 0.0, 0.70, 25.0, 3.0, 0.04, 0.15, 0.04, 1.20, (0, 0, 0), 0.0),
-    "Metal":             ((0.30, 0.32, 0.35), 0.8, 0.35, 50.0, 1.0, 0.02, 0.08, 0.03, 1.15, (0, 0, 0), 0.0),
+    "MaderaOscura":      ((0.20, 0.09, 0.04), 0.0, 0.65, 15.0, 6.0, 0.04, 0.25, 0.05, 1.20, (0, 0, 0), 0.0),
+    # Hierro forjado oscuro (faroles, marcos, patas)
+    "Metal":             ((0.06, 0.06, 0.07), 0.7, 0.45, 50.0, 1.0, 0.0005, 0.05, 0.10, 1.15, (0, 0, 0), 0.0),
     "Papel":             ((0.85, 0.80, 0.65), 0.0, 0.90, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
     "FrascoVerde":       ((0.02, 0.25, 0.06), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.15, 0.9, 0.3), 0.45),
     "FrascoMorado":      ((0.20, 0.05, 0.30), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.6, 0.15, 1.0), 0.45),
     "FrascoAmbar":       ((0.35, 0.15, 0.02), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.5, 0.05), 0.45),
     "Hojas":             ((0.08, 0.35, 0.08), 0.0, 0.70, 30.0, 1.0, 0.0005, 0.20, 0.0, 1.25, (0, 0, 0), 0.0),
     "Maceta":            ((0.55, 0.20, 0.10), 0.0, 0.80, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.10, (0, 0, 0), 0.0),
-    "Lampara":           ((0.90, 0.60, 0.30), 0.0, 0.50, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.7, 0.4), 3.0),
-    "ProductoA":         ((0.10, 0.35, 0.70), 0.1, 0.60, 15.0, 1.0, 0.06, 0.20, 0.0, 1.20, (0, 0, 0), 0.0),
-    "ProductoB":         ((0.90, 0.75, 0.20), 0.1, 0.60, 15.0, 1.0, 0.06, 0.20, 0.0, 1.20, (0, 0, 0), 0.0),
-    "Tapete":            ((0.45, 0.12, 0.25), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.0, 1.00, (0, 0, 0), 0.0),
+    # Vidrio del farol: luz calida de vela
+    "Lampara":           ((1.00, 0.70, 0.35), 0.0, 0.50, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.55, 0.2), 6.0),
+    "ProductoA":         ((0.45, 0.27, 0.11), 0.0, 0.70, 10.0, 3.0, 0.06, 0.20, 0.05, 1.20, (0, 0, 0), 0.0),
+    "ProductoB":         ((0.75, 0.62, 0.40), 0.0, 0.85, 15.0, 1.0, 0.03, 0.10, 0.10, 1.10, (0, 0, 0), 0.0),
+    "Tapete":            ((0.45, 0.12, 0.10), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
+}
+
+# Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra.
+TIPOS = {
+    "Suelo": 1, "Paredes": 2, "MostradorVentas": 1, "Exhibidores": 1, "Tablero": 2,
+    "MostradorMisiones": 1, "Entrada": 3, "Bodega": 1, "MaderaOscura": 1, "ProductoA": 1,
+    "ProductoB": 2, "Tapete": 2,
 }
 
 ESPACIO = "M_NaveEspacio"
@@ -144,20 +190,21 @@ def crear_maestro():
     grime = escalar(mat, "Grime", 0.4, -1200, 500)
     ratio = escalar(mat, "PanelRatio", 1.0, -1200, 600)
     top = escalar(mat, "TopBoost", 1.15, -1200, 700)
+    tipo = escalar(mat, "Tipo", 0.0, -1200, 800)
 
     custom = nodo(mat, unreal.MaterialExpressionCustom, -850, 200)
     custom.set_editor_property("code", CODIGO_PANELES)
     custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     custom.set_editor_property("description", "Paneles")
     entradas = []
-    for nombre in ("WP", "N", "Size", "Line", "Variation", "Grime", "Ratio", "TopBoost"):
+    for nombre in ("WP", "N", "Size", "Line", "Variation", "Grime", "Ratio", "TopBoost", "Tipo"):
         ci = unreal.CustomInput()
         ci.set_editor_property("input_name", nombre)
         entradas.append(ci)
     custom.set_editor_property("inputs", entradas)
     for origen, nombre in ((wp, "WP"), (normal, "N"), (size, "Size"), (line, "Line"),
                            (variation, "Variation"), (grime, "Grime"),
-                           (ratio, "Ratio"), (top, "TopBoost")):
+                           (ratio, "Ratio"), (top, "TopBoost"), (tipo, "Tipo")):
         mel.connect_material_expressions(origen, "", custom, nombre)
 
     sombra = mascara(mat, "r", -600, 100)
@@ -212,6 +259,7 @@ def crear_instancia(maestro, zona, v):
     mel.set_material_instance_scalar_parameter_value(mi, "TopBoost", top)
     mel.set_material_instance_vector_parameter_value(mi, "EmissiveColor", unreal.LinearColor(*brillo_color, 1.0))
     mel.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", brillo)
+    mel.set_material_instance_scalar_parameter_value(mi, "Tipo", float(TIPOS.get(zona, 0)))
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
 

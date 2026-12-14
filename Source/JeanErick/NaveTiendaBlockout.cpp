@@ -71,7 +71,7 @@ namespace
 		{ TEXT("DecorFrascoAmbar"),  Cilindro, TEXT("MI_Nave_FrascoAmbar"),   false },
 		{ TEXT("DecorHojas"),        Esfera,   TEXT("MI_Nave_Hojas"),         false },
 		{ TEXT("DecorMaceta"),       Cilindro, TEXT("MI_Nave_Maceta"),        true  },
-		{ TEXT("DecorLampara"),      Cono,     TEXT("MI_Nave_Lampara"),       false },
+		{ TEXT("DecorLampara"),      Cilindro,     TEXT("MI_Nave_Lampara"),       false },
 		{ TEXT("DecorEspacio"),      Cubo,     TEXT("MI_Nave_Espacio"),       false },
 		{ TEXT("DecorProductoA"),    Cubo,     TEXT("MI_Nave_ProductoA"),     false },
 		{ TEXT("DecorProductoB"),    Cubo,     TEXT("MI_Nave_ProductoB"),     false },
@@ -161,6 +161,10 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		if (!Spec.bColision)
 		{
 			Pieza->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		if (i == DLampara)
+		{
+			Pieza->SetCastShadow(false); // el vidrio del farol no tapa su propia luz
 		}
 		Decor.Add(Pieza);
 		if (i == DMadera || i == DMetal || i == DProductoA || i == DProductoB)
@@ -480,7 +484,7 @@ void ANaveTiendaBlockout::ArmarNave()
 	for (int32 i = 0; i < Luces.Num(); ++i)
 	{
 		UPointLightComponent* Luz = Luces[i];
-		Luz->SetRelativeLocation(PosLampara(i, Largo, Ancho, H) - FVector(0.f, 0.f, 15.f));
+		Luz->SetRelativeLocation(PosLampara(i, Largo, Ancho, H) - FVector(0.f, 0.f, 42.f)); // justo debajo del farol
 		Luz->SetVisibility(bLucesInteriores);
 		Luz->SetIntensity(IntensidadLuces);
 		Luz->SetLightColor(ColorLuces);
@@ -528,13 +532,14 @@ void ANaveTiendaBlockout::Estanteria(const FVector& Centro, float Longitud, bool
 	for (int32 i = 0; i <= Tramos; ++i)
 	{
 		const float T = -Longitud * 0.5f + Longitud * i / Tramos;
-		Poner(DMetal, Centro + U * T, Medida(6.f, Fondo, 265.f));
+		Poner(DMadera, Centro + U * T, Medida(7.f, Fondo + 4.f, 265.f));
 	}
 	for (float Z : Niveles)
 	{
 		Poner(DMadera, Centro + FVector(0.f, 0.f, Z), Medida(Longitud, Fondo, 5.f));
 	}
-	Poner(DMadera, Centro + FVector(0.f, 0.f, 260.f), Medida(Longitud, Fondo, 5.f));
+	Poner(DMadera, Centro + FVector(0.f, 0.f, 260.f), Medida(Longitud + 14.f, Fondo + 10.f, 12.f)); // corona
+	Poner(DMadera, Centro, Medida(Longitud, Fondo, 14.f));                                         // zocalo
 
 	// Productos: cajas y frascos que brillan, con algunos huecos.
 	for (int32 n = 0; n < 3; ++n)
@@ -564,6 +569,35 @@ void ANaveTiendaBlockout::Estanteria(const FVector& Centro, float Longitud, bool
 			}
 		}
 	}
+}
+
+void ANaveTiendaBlockout::Farol(const FVector& P, float S, float Cadena)
+{
+	// Farol de hierro con vidrio que brilla. P = centro del vidrio.
+	Poner(DMetal, P + FVector(0.f, 0.f, -30.f * S), FVector(40.f * S, 40.f * S, 6.f * S));      // base
+	Poner(DLampara, P + FVector(0.f, 0.f, -24.f * S), FVector(30.f * S, 30.f * S, 52.f * S));  // vidrio
+	for (const FVector2D E : { FVector2D(1.f, 1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, 1.f), FVector2D(-1.f, -1.f) })
+	{
+		Poner(DMetal, P + FVector(E.X * 17.f * S, E.Y * 17.f * S, -24.f * S), FVector(4.f * S, 4.f * S, 54.f * S));
+	}
+	Poner(DMetal, P + FVector(0.f, 0.f, 28.f * S), FVector(46.f * S, 46.f * S, 6.f * S));       // techito
+	Poner(DMetal, P + FVector(0.f, 0.f, 34.f * S), FVector(26.f * S, 26.f * S, 7.f * S));
+	Poner(DMetalCil, P + FVector(0.f, 0.f, 41.f * S), FVector(9.f * S, 9.f * S, 8.f * S));     // argolla
+	if (Cadena > 50.f * S)
+	{
+		Poner(DMetalCil, P + FVector(0.f, 0.f, 49.f * S), FVector(3.f, 3.f, Cadena - 49.f * S));
+	}
+}
+
+void ANaveTiendaBlockout::FarolDePared(const FVector& Pared, const FVector& HaciaAfuera)
+{
+	// Brazo de hierro que sale de la pared y un farol chico colgando.
+	const FVector P = Pared + HaciaAfuera * 38.f;
+	const FVector Brazo = Pared + HaciaAfuera * 20.f + FVector(0.f, 0.f, 40.f);
+	Poner(DMetal, Brazo, FVector(FMath::Abs(HaciaAfuera.X) * 40.f + 4.f, FMath::Abs(HaciaAfuera.Y) * 40.f + 4.f, 4.f));
+	Poner(DMetal, Pared + FVector(0.f, 0.f, 10.f), FVector(FMath::Abs(HaciaAfuera.X) * 4.f + 14.f, FMath::Abs(HaciaAfuera.Y) * 4.f + 14.f, 40.f));
+	Farol(P, 0.6f, 0.f);
+	Poner(DMetalCil, P + FVector(0.f, 0.f, 28.f), FVector(2.f, 2.f, 16.f));
 }
 
 void ANaveTiendaBlockout::Jaula(const FVector& Centro)
@@ -609,12 +643,41 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	const float H = AltoParedes;
 	const float Puerta = FMath::Min(AnchoEntrada, Ancho - 2.f * G - 100.f);
 
-	// ---------- Techo: vigas de metal ----------
+	// ---------- Techo: vigas de madera ----------
 	if (bConTecho)
 	{
 		for (float X = -L + 300.f; X < L - 100.f; X += 400.f)
 		{
-			Poner(DMetal, FVector(X, 0.f, H - 40.f), FVector(30.f, Ancho - 2.f * G, 40.f));
+			Poner(DMadera, FVector(X, 0.f, H - 45.f), FVector(36.f, Ancho - 2.f * G, 45.f));
+		}
+		// Viga larga al centro, a lo largo de la tienda.
+		Poner(DMadera, FVector(0.f, 0.f, H - 30.f), FVector(Largo - 2.f * G, 30.f, 30.f));
+	}
+
+	// ---------- Paredes: zocalo de madera, moldura y columnas en las esquinas ----------
+	{
+		const float Z = 115.f;
+		const float Ad = G + 2.f;
+		auto Friso = [&](const FVector& Centro, const FVector& Tam)
+		{
+			Poner(DMadera, Centro, Tam);
+			// Moldura de arriba, un poco mas salida.
+			const FVector Mold(Tam.X > Tam.Y ? Tam.X : Tam.X + 6.f, Tam.Y > Tam.X ? Tam.Y : Tam.Y + 6.f, 8.f);
+			Poner(DMadera, Centro + FVector(0.f, 0.f, Z), Mold);
+		};
+		// Izquierda y derecha (a todo lo largo; la ventana de misiones empieza mas arriba).
+		Friso(FVector(0.f, -A + Ad, 0.f), FVector(Largo - 2.f * G, 4.f, Z));
+		Friso(FVector(0.f, A - Ad, 0.f), FVector(Largo - 2.f * G, 4.f, Z));
+		// Fondo
+		Friso(FVector(L - Ad, 0.f, 0.f), FVector(4.f, Ancho - 2.f * G, Z));
+		// Frente, a los lados de la puerta
+		const float TramoF = (Ancho - Puerta) * 0.5f - G;
+		Friso(FVector(-L + Ad, -(Puerta * 0.5f + TramoF * 0.5f), 0.f), FVector(4.f, TramoF, Z));
+		Friso(FVector(-L + Ad, (Puerta * 0.5f + TramoF * 0.5f), 0.f), FVector(4.f, TramoF, Z));
+		// Columnas en las cuatro esquinas
+		for (const FVector2D E : { FVector2D(L, A), FVector2D(L, -A), FVector2D(-L, A), FVector2D(-L, -A) })
+		{
+			Poner(DMadera, FVector(E.X - FMath::Sign(E.X) * (G + 18.f), E.Y - FMath::Sign(E.Y) * (G + 18.f), 0.f), FVector(36.f, 36.f, H));
 		}
 	}
 
@@ -624,8 +687,7 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 		for (int32 i = 0; i < Luces.Num(); ++i)
 		{
 			const FVector P = PosLampara(i, Largo, Ancho, H);
-			Poner(DMetalCil, P + FVector(0.f, 0.f, 40.f), FVector(4.f, 4.f, H - P.Z - 40.f));
-			Poner(DLampara, P, FVector(70.f, 70.f, 45.f));
+			Farol(P, 1.f, H - P.Z);
 		}
 	}
 
@@ -634,6 +696,12 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	Poner(DMetal, FVector(-L + G * 0.5f, -(Puerta * 0.5f + 10.f), 0.f), FVector(G + 16.f, 20.f, 380.f));
 	Poner(DMetal, FVector(-L + G * 0.5f, (Puerta * 0.5f + 10.f), 0.f), FVector(G + 16.f, 20.f, 380.f));
 	Poner(DMetal, FVector(-L + G * 0.5f, 0.f, 370.f), FVector(G + 16.f, Puerta + 40.f, 20.f));
+	for (const float Lado : { -1.f, 1.f })
+	{
+		const float Y = Lado * (Puerta * 0.5f + 75.f);
+		FarolDePared(FVector(-L + G, Y, 250.f), FVector(1.f, 0.f, 0.f));
+		FarolDePared(FVector(-L, Y, 250.f), FVector(-1.f, 0.f, 0.f));
+	}
 	Planta(FVector(-L + 120.f, -(Puerta * 0.5f + 120.f), 0.f), 90.f);
 	Planta(FVector(-L + 120.f, (Puerta * 0.5f + 120.f), 0.f), 90.f);
 
@@ -1068,7 +1136,7 @@ void ANaveTiendaBlockout::CrearEmpleado()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* E = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Pos, Giro, Params))
 	{
-		E->IniciarEmpleado(this, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_ProductoA.MI_Nave_ProductoA")));
+		E->IniciarEmpleado(this, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_MostradorMisiones.MI_Nave_MostradorMisiones")));
 		Empleado = E;
 	}
 }

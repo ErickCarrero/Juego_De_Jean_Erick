@@ -446,6 +446,8 @@ private:
 	void Estanteria(const FVector& Centro, float Longitud, bool bEjeX, int32 Semilla);
 	void Jaula(const FVector& Centro);
 	void Planta(const FVector& Centro, float Tamano);
+	void Farol(const FVector& P, float S, float Cadena);
+	void FarolDePared(const FVector& Pared, const FVector& HaciaAfuera);
 	void Ventana(const FVector& Centro, float AnchoV, float AltoV, bool bParedIzquierda);
 	void ArmarDecoracion();
 
