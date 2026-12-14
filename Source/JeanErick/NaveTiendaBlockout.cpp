@@ -717,7 +717,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	CartelUsar->SetVisibility(bCerca && !bAbierta);
 
 	// Respaldo por si la accion de Enhanced Input no llega: detectar el flanco de la tecla E.
-	}
+	const bool bEAbajo = PC->IsInputKeyDown(EKeys::E);
 	if (bEAbajo && !bEAnterior && bCerca && !bAbierta)
 	{
 		AbrirTerminal(PC);
