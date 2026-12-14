@@ -1044,10 +1044,101 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
 	{
+		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
+		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && FMath::FRand() < ProbabilidadEncargo;
 		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
-			LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Especies[E].Material, Especies[E].Material)));
+			LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Especies[E].Material, Especies[E].Material)),
+			bEncargo);
 		Clientes.Add(Cliente);
 	}
+}
+
+// ---------- Empleado de misiones y encargos ----------
+
+void ANaveTiendaBlockout::CrearEmpleado()
+{
+	if (!bClientes || Empleado.IsValid())
+	{
+		return;
+	}
+	// Se para detras del mostrador de misiones (pared derecha), mirando hacia la tienda.
+	const FVector Pos = PuntoLocal(FVector(0.f, Ancho * 0.5f - 125.f, 0.f));
+	const FRotator Giro = GetActorTransform().TransformRotation(FRotator(0.f, -90.f, 0.f).Quaternion()).Rotator();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AClienteNave* E = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Pos, Giro, Params))
+	{
+		E->IniciarEmpleado(this, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_ProductoA.MI_Nave_ProductoA")));
+		Empleado = E;
+	}
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaAMisiones() const
+{
+	// Por el lado derecho, sin pasar por los exhibidores.
+	const float YCliente = Ancho * 0.5f - 420.f;
+	return { PuntoLocal(FVector(-700.f, YCliente - 200.f, 0.f)), PuntoLocal(FVector(0.f, YCliente, 0.f)) };
+}
+
+FVector ANaveTiendaBlockout::PosicionEmpleado() const
+{
+	return Empleado.IsValid() ? Empleado->GetActorLocation() : PuntoLocal(FVector(0.f, Ancho * 0.5f - 125.f, 0.f));
+}
+
+bool ANaveTiendaBlockout::HayEspacioEncargo() const
+{
+	for (int32 i = 0; i < Contratos.Num(); ++i)
+	{
+		if (Contratos[i].bCumplido && i != ContratoActivo && i != HojaVolando)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FString ANaveTiendaBlockout::PedirEncargo(const FString& Prefiere, int32& OutCantidad)
+{
+	// Lo que pide: casi siempre lo que su especie busca.
+	static const TCHAR* Tipos[] = { TEXT("Hongo brillante"), TEXT("Cristal raro"), TEXT("Huevo de bicho"), TEXT("Chatarra") };
+	const FString Muestra = FMath::FRand() < 0.75f ? Prefiere : FString(Tipos[FMath::RandRange(0, 3)]);
+	OutCantidad = FMath::RandRange(1, 3);
+	return Muestra;
+}
+
+bool ANaveTiendaBlockout::RegistrarEncargo(const FString& Cliente, const FString& Muestra, int32 Cantidad)
+{
+	int32 Libre = INDEX_NONE;
+	for (int32 i = 0; i < Contratos.Num(); ++i)
+	{
+		if (Contratos[i].bCumplido && i != ContratoActivo && i != HojaVolando)
+		{
+			Libre = i;
+			break;
+		}
+	}
+	if (Libre == INDEX_NONE)
+	{
+		return false;
+	}
+	// Bono segun lo que vale lo que pide.
+	int32 ValorUnidad = 40;
+	if (Muestra == TEXT("Hongo brillante")) { ValorUnidad = 35; }
+	else if (Muestra == TEXT("Cristal raro")) { ValorUnidad = 70; }
+	else if (Muestra == TEXT("Huevo de bicho")) { ValorUnidad = 95; }
+	else if (Muestra == TEXT("Chatarra")) { ValorUnidad = 15; }
+
+	FContratoNave C;
+	C.Muestra = Muestra;
+	C.Cantidad = Cantidad;
+	C.Bono = FMath::RoundToInt(ValorUnidad * Cantidad * 0.9f / 10.f) * 10 + 20;
+	C.Cliente = Cliente;
+	C.bCumplido = false;
+	Contratos[Libre] = C;
+	ColocarHojas();
+	ActualizarTablero();
+	MostrarAviso(TEXT("Nuevo encargo en el tablero"), PosicionTablero() + FVector(0.f, 0.f, 260.f), FColor(150, 255, 170));
+	return true;
 }
 
 void ANaveTiendaBlockout::MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color)
@@ -1367,17 +1458,13 @@ void ANaveTiendaBlockout::CrearContratos()
 {
 	Contratos.Reset();
 	ContratoActivo = INDEX_NONE;
-	auto Nuevo = [this](const TCHAR* Muestra, int32 Cantidad, int32 Bono)
+	// El tablero empieza vacio: los encargos los traen los clientes al empleado de misiones.
+	for (int32 i = 0; i < NumHojas; ++i)
 	{
 		FContratoNave C;
-		C.Muestra = Muestra;
-		C.Cantidad = Cantidad;
-		C.Bono = Bono;
+		C.bCumplido = true;
 		Contratos.Add(C);
-	};
-	Nuevo(TEXT("Hongo brillante"), 3, 120);
-	Nuevo(TEXT("Cristal raro"), 2, 180);
-	Nuevo(TEXT("Huevo de bicho"), 2, 250);
+	}
 
 	ColocarHojas();
 	ActualizarTablero();
@@ -1435,7 +1522,7 @@ FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
 	FString Estado;
 	if (C.bCumplido)
 	{
-		Estado = TEXT("CUMPLIDO");
+		return FString::Printf(TEXT("#%d  (sin encargo)"), Indice + 1);
 	}
 	else if (Indice == ContratoActivo)
 	{
@@ -1445,7 +1532,7 @@ FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
 	{
 		Estado = TEXT("libre");
 	}
-	return FString::Printf(TEXT("#%d  %d x %s   bono %d cr   [%s]"), Indice + 1, C.Cantidad, *C.Muestra, C.Bono, *Estado);
+	return FString::Printf(TEXT("#%d  %d x %s   bono %d cr   (de %s)   [%s]"), Indice + 1, C.Cantidad, *C.Muestra, C.Bono, *C.Cliente, *Estado);
 }
 
 bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* QuienToma)
@@ -1495,7 +1582,7 @@ void ANaveTiendaBlockout::ActualizarTablero()
 		{
 			const FContratoNave& C = Contratos[i];
 			TextosHojas[i]->SetText(FText::FromString(FString::Printf(
-				TEXT("CONTRATO #%d<br><br>Traer %d<br>%s<br><br>Bono: %d cr"), i + 1, C.Cantidad, *C.Muestra, C.Bono)));
+				TEXT("ENCARGO #%d<br>de %s<br><br>Traer %d<br>%s<br><br>Bono: %d cr"), i + 1, *C.Cliente, C.Cantidad, *C.Muestra, C.Bono)));
 		}
 	}
 }
@@ -1766,7 +1853,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = TEXT("Todos los contratos cumplidos");
+				Texto = TEXT("No hay encargos: los clientes los dejan con el empleado");
 				Color = FColor(220, 220, 220);
 			}
 		}
@@ -1862,6 +1949,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	RepartirMuestras();
 	CrearContratos();
 	CrearHud();
+	CrearEmpleado();
 
 	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
 	if (Decor.IsValidIndex(DCriatura))
@@ -2077,6 +2165,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		{
 			Escribir(TEXT("  ") + DescribirContrato(i), i == ContratoActivo ? 1 : 0);
 		}
+		Escribir(TEXT("Los encargos los dejan los clientes con el empleado de misiones."), 2);
 		Escribir(TEXT("Acepta con 'aceptar <numero>' o con E en el tablero. Entrega las muestras en el mostrador de ventas."), 2);
 	}
 	else if (Orden == TEXT("aceptar"))

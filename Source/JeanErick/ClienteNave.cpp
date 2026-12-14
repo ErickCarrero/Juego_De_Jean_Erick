@@ -55,9 +55,10 @@ AClienteNave::AClienteNave()
 	Globo->SetVisibility(false);
 }
 
-void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel)
+void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel, bool bInEncargo)
 {
 	Nave = InNave;
+	bEncargo = bInEncargo;
 	NombreEspecie = Especie;
 	Prefiere = InPrefiere;
 	Fase = FMath::FRandRange(0.f, 6.f);
@@ -71,6 +72,23 @@ void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, 
 	Paso = 0;
 	Meta = EMeta::Entrar;
 	Estado = EEstado::Caminando;
+}
+
+void AClienteNave::IniciarEmpleado(ANaveTiendaBlockout* InNave, UMaterialInterface* Uniforme)
+{
+	Nave = InNave;
+	NombreEspecie = TEXT("Empleado");
+	Fase = 0.f;
+	if (Uniforme)
+	{
+		Cuerpo->SetMaterial(0, Uniforme);
+	}
+	if (UMaterialInterface* Piel = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Hojas.MI_Nave_Hojas")))
+	{
+		Cabeza->SetMaterial(0, Piel);
+	}
+	Ruta.Reset();
+	Estado = EEstado::Quieto;
 }
 
 void AClienteNave::Decir(const FString& Texto, float Segundos)
@@ -119,6 +137,10 @@ void AClienteNave::Tick(float DeltaSeconds)
 		Destino = N->PuestoEnFila(this);
 		bMoverse = FVector::Dist2D(Destino, GetActorLocation()) > 10.f;
 	}
+	else if (Estado == EEstado::Quieto)
+	{
+		Fase += DeltaSeconds * 2.f;
+	}
 	else if (Estado == EEstado::Mirando)
 	{
 		Espera -= DeltaSeconds;
@@ -154,6 +176,10 @@ void AClienteNave::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	if (Estado == EEstado::Quieto)
+	{
+		Rebote = FMath::Sin(Fase) * 2.5f; // respira
+	}
 	Cuerpo->SetRelativeLocation(FVector(0.f, 0.f, 50.f + Rebote));
 	Cabeza->SetRelativeLocation(FVector(0.f, 0.f, 128.f + Rebote * 1.3f));
 	OjoIzq->SetRelativeLocation(FVector(30.f, -13.f, 135.f + Rebote * 1.3f));
@@ -170,6 +196,14 @@ void AClienteNave::Llegar()
 	switch (Meta)
 	{
 	case EMeta::Entrar:
+		if (bEncargo)
+		{
+			Ruta = N->RutaAMisiones();
+			Paso = 0;
+			Meta = EMeta::Misiones;
+			Estado = EEstado::Caminando;
+			break;
+		}
 		Exhibidor = N->ReservarExhibidor(Prefiere);
 		if (Exhibidor == INDEX_NONE)
 		{
@@ -219,6 +253,33 @@ void AClienteNave::Llegar()
 		Estado = EEstado::Esperando;
 		N->EntrarFila(this);
 		Decir(FString::Printf(TEXT("Cobrame: %d cr"), Precio), 999.f);
+		break;
+
+	case EMeta::Misiones:
+		if (Estado == EEstado::Caminando)
+		{
+			// Le cuenta al empleado lo que necesita.
+			const FVector Mirar = N->PosicionEmpleado() - GetActorLocation();
+			SetActorRotation(FRotator(0.f, Mirar.Rotation().Yaw, 0.f));
+			MuestraEncargo = N->PedirEncargo(Prefiere, CantidadEncargo);
+			Decir(FString::Printf(TEXT("Necesito %d x %s"), CantidadEncargo, *MuestraEncargo), 3.f);
+			Estado = EEstado::Mirando;
+			Espera = 3.f;
+			return;
+		}
+		if (N->RegistrarEncargo(NombreEspecie, MuestraEncargo, CantidadEncargo))
+		{
+			if (N->Empleado.IsValid())
+			{
+				N->Empleado->Decir(TEXT("Anotado! Queda en el tablero"), 3.f);
+			}
+			Decir(TEXT("Gracias!"));
+		}
+		else if (N->Empleado.IsValid())
+		{
+			N->Empleado->Decir(TEXT("Lo siento, el tablero esta lleno"), 3.f);
+		}
+		Irse();
 		break;
 
 	case EMeta::Salir:

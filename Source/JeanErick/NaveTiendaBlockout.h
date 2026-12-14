@@ -36,7 +36,10 @@ struct FContratoNave
 	int32 Cantidad = 1;
 	int32 Bono = 100;
 	int32 Entregadas = 0;
+	/** true = hoja libre (cumplido o sin encargo todavia). */
 	bool bCumplido = false;
+	/** Especie del cliente que dejo el encargo. */
+	FString Cliente;
 };
 
 UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
@@ -162,6 +165,10 @@ public:
 	/** Cuanto mas del valor pagan los clientes (1.25 = 25% mas). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes", meta = (ClampMin = "0.5"))
 	float MargenVenta = 1.25f;
+
+	/** Probabilidad (0-1) de que un cliente venga a dejar un encargo en vez de comprar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes", meta = (ClampMin = "0", ClampMax = "1"))
+	float ProbabilidadEncargo = 0.35f;
 
 	// Lo que usan los clientes para moverse y comprar.
 	int32 ReservarExhibidor(const FString& Prefiere);
@@ -404,6 +411,13 @@ private:
 	TArray<TWeakObjectPtr<AClienteNave>> FilaCaja;
 	TArray<TWeakObjectPtr<AClienteNave>> Clientes;
 	float TiempoProximoCliente = 6.f;
+	TWeakObjectPtr<AClienteNave> Empleado;
+	void CrearEmpleado();
+	TArray<FVector> RutaAMisiones() const;
+	FVector PosicionEmpleado() const;
+	bool HayEspacioEncargo() const;
+	FString PedirEncargo(const FString& Prefiere, int32& OutCantidad);
+	bool RegistrarEncargo(const FString& Cliente, const FString& Muestra, int32 Cantidad);
 	void MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color);
 
 	// ---------- Bodega ----------

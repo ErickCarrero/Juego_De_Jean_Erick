@@ -24,7 +24,10 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	void Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel);
+	void Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel, bool bInEncargo = false);
+	/** Empleado de la tienda: se queda quieto detras del mostrador de misiones. */
+	void IniciarEmpleado(ANaveTiendaBlockout* InNave, UMaterialInterface* Uniforme);
+	void Decir(const FString& Texto, float Segundos = 2.5f);
 
 	bool EsperandoCobro() const { return Estado == EEstado::Esperando; }
 	/** La tienda ya le cobro: se lleva la compra y se va. */
@@ -53,10 +56,8 @@ public:
 	TObjectPtr<UTextRenderComponent> Globo;
 
 private:
-	enum class EEstado : uint8 { Caminando, Mirando, Esperando };
-	enum class EMeta : uint8 { Entrar, Exhibidor, Mostrador, Salir };
-
-	void Decir(const FString& Texto, float Segundos = 2.5f);
+	enum class EEstado : uint8 { Caminando, Mirando, Esperando, Quieto };
+	enum class EMeta : uint8 { Entrar, Exhibidor, Mostrador, Misiones, Salir };
 	void Llegar();
 	void Irse();
 
@@ -71,4 +72,7 @@ private:
 	float TiempoGlobo = 0.f;
 	float Fase = 0.f;
 	float Velocidad = 190.f;
+	bool bEncargo = false;
+	FString MuestraEncargo;
+	int32 CantidadEncargo = 1;
 };
