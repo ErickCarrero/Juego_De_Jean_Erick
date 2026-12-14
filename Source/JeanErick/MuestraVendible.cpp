@@ -23,10 +23,13 @@ AMuestraVendible::AMuestraVendible()
 	Malla->SetMassOverrideInKg(NAME_None, 8.f, true);
 }
 
-void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala)
+void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala, bool bInVivo)
 {
 	Nombre = InNombre;
 	Valor = InValor;
+	ValorBase = InValor;
+	bVivo = bInVivo;
+	EscalaBase = Escala;
 	if (Forma)
 	{
 		Malla->SetStaticMesh(Forma);
@@ -45,6 +48,7 @@ void AMuestraVendible::Recoger(AActor* Portador)
 		return;
 	}
 	bCargada = true;
+	bEnJaula = false;
 	Malla->SetSimulatePhysics(false);
 	Malla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttachToActor(Portador, FAttachmentTransformRules::KeepWorldTransform);
@@ -60,4 +64,19 @@ void AMuestraVendible::Soltar(const FVector& Donde)
 	SetActorLocation(Donde);
 	Malla->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Malla->SetSimulatePhysics(true);
+}
+
+void AMuestraVendible::Encerrar(USceneComponent* Donde, const FVector& Posicion)
+{
+	bCargada = false;
+	bEnJaula = true;
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Malla->SetSimulatePhysics(false);
+	Malla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (Donde)
+	{
+		AttachToComponent(Donde, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	SetActorLocation(Posicion);
+	SetActorRotation(FRotator::ZeroRotator);
 }

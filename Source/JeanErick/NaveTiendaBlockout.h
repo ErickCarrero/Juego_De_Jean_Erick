@@ -252,6 +252,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Exhibidores")
 	TArray<TObjectPtr<UTextRenderComponent>> EtiquetasExhibidores;
 
+	/** Letrero sobre cada jaula de la bodega. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Bodega")
+	TArray<TObjectPtr<UTextRenderComponent>> EtiquetasJaulas;
+
 	/** Hojas de contrato clavadas en el tablero (una por contrato). */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Contratos")
 	TArray<TObjectPtr<UStaticMeshComponent>> Hojas;
@@ -357,6 +361,17 @@ private:
 	void MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color);
 	float TiempoBebida = 0.f;
 	float TiempoHongo = 0.f;
+
+	// ---------- Bodega ----------
+	static constexpr int32 NumJaulas = 2;
+	FVector PosicionJaula(int32 i) const;
+	int32 JaulaCercana(const APawn* Jugador) const;
+	float MaximoCrecimiento() const;
+	void GuardarEnJaula(int32 i);
+	void SacarDeJaula(int32 i, APawn* Jugador);
+	void ActualizarJaulas(float DeltaSeconds);
+	void ColocarEtiquetasJaulas();
+	TWeakObjectPtr<AMuestraVendible> EnJaula[NumJaulas];
 
 	TSharedPtr<STerminalNave> Terminal;
 	TSharedPtr<SWidget> TerminalEnPantalla;

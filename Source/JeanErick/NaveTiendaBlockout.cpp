@@ -221,6 +221,19 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		EtiquetasExhibidores.Add(Etiqueta);
 	}
 
+	// Letrero sobre cada jaula de la bodega (que tiene y cuanto vale).
+	for (int32 i = 0; i < NumJaulas; ++i)
+	{
+		UTextRenderComponent* Etiqueta = CreateDefaultSubobject<UTextRenderComponent>(*FString::Printf(TEXT("EtiquetaJaula%d"), i));
+		Etiqueta->SetupAttachment(Raiz);
+		Etiqueta->SetHorizontalAlignment(EHTA_Center);
+		Etiqueta->SetVerticalAlignment(EVRTA_TextCenter);
+		Etiqueta->SetWorldSize(18.f);
+		Etiqueta->SetTextRenderColor(FColor(200, 200, 200));
+		Etiqueta->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		EtiquetasJaulas.Add(Etiqueta);
+	}
+
 	// Hojas de contrato clavadas en el tablero, cada una con su texto.
 	for (int32 i = 0; i < NumHojas; ++i)
 	{
@@ -457,6 +470,7 @@ void ANaveTiendaBlockout::ArmarNave()
 	CartelUsar->SetRelativeLocation(PosCompu + FVector(0.f, 0.f, 200.f));
 	ColocarHojas();
 	ColocarEtiquetas();
+	ColocarEtiquetasJaulas();
 
 	// ---------- Luces interiores (2 filas de 3, colgando bajo el techo) ----------
 	for (int32 i = 0; i < Luces.Num(); ++i)
@@ -725,7 +739,7 @@ namespace
 		{ TEXT("resortes"), TEXT("Resortes de salto"), 100, TEXT("Saltas mucho mas alto.") },
 		{ TEXT("linterna"), TEXT("Linterna de casco"),  80, TEXT("Una luz que va contigo a todos lados.") },
 		{ TEXT("escaner"),  TEXT("Escaner biologico"), 150, TEXT("Detecta especimenes cercanos (comando: escanear).") },
-		{ TEXT("jaula"),    TEXT("Jaula reforzada"),   200, TEXT("Aguanta bichos mas grandes (todavia de prueba).") },
+		{ TEXT("jaula"),    TEXT("Jaula reforzada"),   200, TEXT("En la bodega lo vivo crece hasta el triple (sin ella, el doble).") },
 	};
 
 	const FMejora* BuscarMejora(const FString& Id)
@@ -920,6 +934,111 @@ void ANaveTiendaBlockout::MostrarAviso(const FString& Texto, const FVector& Dond
 	CartelGanancia->SetTextRenderColor(Color);
 }
 
+// =====================================================================
+// Bodega: jaulas donde guardas muestras; las vivas crecen y valen mas
+// =====================================================================
+
+FVector ANaveTiendaBlockout::PosicionJaula(int32 i) const
+{
+	// Mismo lugar donde ArmarDecoracion dibuja las jaulas.
+	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 600.f - 200.f * i, Ancho * 0.5f - 180.f, 0.f));
+}
+
+int32 ANaveTiendaBlockout::JaulaCercana(const APawn* Jugador) const
+{
+	if (!bMostrarBodega)
+	{
+		return INDEX_NONE;
+	}
+	int32 Mejor = INDEX_NONE;
+	float MejorDist = 170.f;
+	for (int32 i = 0; i < NumJaulas; ++i)
+	{
+		const float D = FVector::Dist2D(Jugador->GetActorLocation(), PosicionJaula(i));
+		if (D < MejorDist)
+		{
+			MejorDist = D;
+			Mejor = i;
+		}
+	}
+	return Mejor;
+}
+
+float ANaveTiendaBlockout::MaximoCrecimiento() const
+{
+	// La jaula reforzada (mejora de la terminal) deja que crezcan hasta el triple.
+	return Compradas.Contains(TEXT("jaula")) ? 3.f : 2.f;
+}
+
+void ANaveTiendaBlockout::GuardarEnJaula(int32 i)
+{
+	AMuestraVendible* Muestra = Cargada.Get();
+	if (!Muestra || EnJaula[i].IsValid())
+	{
+		return;
+	}
+	Muestra->Encerrar(GetRootComponent(), PosicionJaula(i) + GetActorUpVector() * 45.f);
+	EnJaula[i] = Muestra;
+	Cargada = nullptr;
+	MostrarAviso(Muestra->bVivo ? TEXT("Guardado: va a crecer") : TEXT("Guardado"), PosicionJaula(i) + GetActorUpVector() * 230.f, FColor(150, 255, 170));
+}
+
+void ANaveTiendaBlockout::SacarDeJaula(int32 i, APawn* Jugador)
+{
+	AMuestraVendible* Muestra = EnJaula[i].Get();
+	if (!Muestra || Cargada.IsValid())
+	{
+		return;
+	}
+	EnJaula[i] = nullptr;
+	Muestra->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Muestra->Recoger(Jugador);
+	Cargada = Muestra;
+}
+
+void ANaveTiendaBlockout::ActualizarJaulas(float DeltaSeconds)
+{
+	const float Maximo = MaximoCrecimiento();
+	for (int32 i = 0; i < NumJaulas; ++i)
+	{
+		AMuestraVendible* Muestra = EnJaula[i].Get();
+		UTextRenderComponent* Etiqueta = EtiquetasJaulas[i];
+		if (!Muestra)
+		{
+			Etiqueta->SetText(FText::FromString(TEXT("Jaula vacia")));
+			Etiqueta->SetTextRenderColor(FColor(200, 200, 200));
+			continue;
+		}
+		if (!Muestra->bVivo)
+		{
+			Etiqueta->SetText(FText::FromString(FString::Printf(TEXT("%s<br>%d cr  (no crece)"), *Muestra->Nombre, Muestra->Valor)));
+			Etiqueta->SetTextRenderColor(FColor(220, 220, 220));
+			continue;
+		}
+		// Crece poco a poco: tarda un minuto en doblar su valor.
+		Muestra->TiempoEnJaula += DeltaSeconds;
+		const float Factor = FMath::Min(1.f + Muestra->TiempoEnJaula / 60.f, Maximo);
+		Muestra->Valor = FMath::RoundToInt(Muestra->ValorBase * Factor);
+		const float Avance = (Factor - 1.f) / (Maximo - 1.f);
+		Muestra->SetActorScale3D(Muestra->EscalaBase * (1.f + 0.5f * Avance));
+		const bool bListo = Factor >= Maximo;
+		Etiqueta->SetText(FText::FromString(bListo
+			? FString::Printf(TEXT("%s<br>LISTO: %d cr"), *Muestra->Nombre, Muestra->Valor)
+			: FString::Printf(TEXT("%s<br>%d cr  creciendo... (max %d)"), *Muestra->Nombre, Muestra->Valor, FMath::RoundToInt(Muestra->ValorBase * Maximo))));
+		Etiqueta->SetTextRenderColor(bListo ? FColor(255, 215, 90) : FColor(150, 255, 170));
+	}
+}
+
+void ANaveTiendaBlockout::ColocarEtiquetasJaulas()
+{
+	for (int32 i = 0; i < EtiquetasJaulas.Num(); ++i)
+	{
+		EtiquetasJaulas[i]->SetWorldLocation(PosicionJaula(i) + GetActorUpVector() * 175.f);
+		EtiquetasJaulas[i]->SetVisibility(bMostrarBodega && bDecoracion);
+		EtiquetasJaulas[i]->SetText(FText::FromString(TEXT("Jaula vacia")));
+	}
+}
+
 FVector ANaveTiendaBlockout::PosicionTerminal() const
 {
 	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 150.f, -Ancho * 0.5f + 250.f, 0.f));
@@ -966,6 +1085,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 
 	AnimarHoja(DeltaSeconds);
 	ActualizarEfectos(Jugador, DeltaSeconds);
+	ActualizarJaulas(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
 }
 
@@ -981,7 +1101,7 @@ AMuestraVendible* ANaveTiendaBlockout::MuestraMasCercana(const APawn* Jugador) c
 	float MejorDist = DistanciaRecoger;
 	for (TActorIterator<AMuestraVendible> It(GetWorld()); It; ++It)
 	{
-		if (It->EstaCargada())
+		if (It->EstaCargada() || It->bEnJaula)
 		{
 			continue;
 		}
@@ -1002,6 +1122,18 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	if (Cargada.IsValid() && bCercaVentas)
 	{
 		Vender(Jugador);
+	}
+	else if (JaulaCercana(Jugador) != INDEX_NONE)
+	{
+		const int32 J = JaulaCercana(Jugador);
+		if (Cargada.IsValid())
+		{
+			GuardarEnJaula(J);
+		}
+		else
+		{
+			SacarDeJaula(J, Jugador);
+		}
 	}
 	else if (bJugadorCerca && !Cargada.IsValid())
 	{
@@ -1357,12 +1489,32 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 				Donde = PosicionVentas() + FVector(0.f, 0.f, 210.f);
 				Color = FColor(255, 215, 90);
 			}
+			else if (JaulaCercana(Jugador) != INDEX_NONE)
+			{
+				const int32 J = JaulaCercana(Jugador);
+				Donde = PosicionJaula(J) + GetActorUpVector() * 230.f;
+				if (EnJaula[J].IsValid())
+				{
+					Texto = TEXT("Jaula ocupada");
+					Color = FColor(255, 120, 100);
+				}
+				else
+				{
+					Texto = FString::Printf(TEXT("[E] Guardar %s  (%s)"), *Cargada->Nombre, Cargada->bVivo ? TEXT("va a crecer") : TEXT("no crece"));
+				}
+			}
 			else
 			{
 				Texto = FString::Printf(TEXT("%s  (%d cr)   [G] Soltar"), *Cargada->Nombre, Cargada->Valor);
 				Donde = Jugador->GetActorLocation() + FVector(0.f, 0.f, 130.f);
 				Color = FColor(220, 220, 220);
 			}
+		}
+		else if (JaulaCercana(Jugador) != INDEX_NONE && EnJaula[JaulaCercana(Jugador)].IsValid())
+		{
+			const int32 J = JaulaCercana(Jugador);
+			Texto = FString::Printf(TEXT("[E] Sacar %s  (%d cr)"), *EnJaula[J]->Nombre, EnJaula[J]->Valor);
+			Donde = PosicionJaula(J) + GetActorUpVector() * 230.f;
 		}
 		else if (bJugadorCerca)
 		{
@@ -1432,6 +1584,10 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	{
 		MirarCamara(EtiquetasExhibidores[i]);
 	}
+	for (UTextRenderComponent* Etiqueta : EtiquetasJaulas)
+	{
+		MirarCamara(Etiqueta);
+	}
 }
 
 void ANaveTiendaBlockout::RepartirMuestras()
@@ -1449,12 +1605,12 @@ void ANaveTiendaBlockout::RepartirMuestras()
 		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Nombre, Nombre));
 	};
 
-	struct FTipoMuestra { const TCHAR* Nombre; int32 Valor; UStaticMesh* Forma; UMaterialInterface* Material; FVector Escala; };
+	struct FTipoMuestra { const TCHAR* Nombre; int32 Valor; UStaticMesh* Forma; UMaterialInterface* Material; FVector Escala; bool bVivo; };
 	const FTipoMuestra Tipos[] = {
-		{ TEXT("Hongo brillante"), 35, Esfera, Mat(TEXT("MI_Nave_FrascoVerde")),  FVector(0.35f, 0.35f, 0.25f) },
-		{ TEXT("Cristal raro"),    70, Cono,   Mat(TEXT("MI_Nave_FrascoMorado")), FVector(0.30f, 0.30f, 0.55f) },
-		{ TEXT("Chatarra"),        15, Cubo,   Mat(TEXT("MI_Nave_Metal")),        FVector(0.40f, 0.30f, 0.25f) },
-		{ TEXT("Huevo de bicho"),  95, Esfera, Mat(TEXT("MI_Nave_FrascoAmbar")),  FVector(0.30f, 0.30f, 0.42f) },
+		{ TEXT("Hongo brillante"), 35, Esfera, Mat(TEXT("MI_Nave_FrascoVerde")),  FVector(0.35f, 0.35f, 0.25f), true },
+		{ TEXT("Cristal raro"),    70, Cono,   Mat(TEXT("MI_Nave_FrascoMorado")), FVector(0.30f, 0.30f, 0.55f), false },
+		{ TEXT("Chatarra"),        15, Cubo,   Mat(TEXT("MI_Nave_Metal")),        FVector(0.40f, 0.30f, 0.25f), false },
+		{ TEXT("Huevo de bicho"),  95, Esfera, Mat(TEXT("MI_Nave_FrascoAmbar")),  FVector(0.30f, 0.30f, 0.42f), true },
 	};
 
 	// Repartidas en el piso, en la mitad de la nave cerca de la entrada.
@@ -1470,7 +1626,7 @@ void ANaveTiendaBlockout::RepartirMuestras()
 		if (AMuestraVendible* Muestra = World->SpawnActor<AMuestraVendible>(AMuestraVendible::StaticClass(), Pos, FRotator(0.f, Azar.FRandRange(0.f, 360.f), 0.f), Params))
 		{
 			const int32 Valor = FMath::RoundToInt(Tipo.Valor * Azar.FRandRange(0.8f, 1.25f));
-			Muestra->Configurar(Tipo.Nombre, Valor, Tipo.Forma, Tipo.Material, Tipo.Escala);
+			Muestra->Configurar(Tipo.Nombre, Valor, Tipo.Forma, Tipo.Material, Tipo.Escala, Tipo.bVivo);
 		}
 	}
 }
@@ -1482,6 +1638,12 @@ void ANaveTiendaBlockout::BeginPlay()
 	RepartirMuestras();
 	CrearContratos();
 	CrearHud();
+
+	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
+	if (Decor.IsValidIndex(DCriatura))
+	{
+		Decor[DCriatura]->SetVisibility(false);
+	}
 
 	// Tecla E = "Usar". Se crea aqui con Enhanced Input para no depender de assets.
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -1718,7 +1880,21 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		else
 		{
 			Escribir(TEXT("Escaneando..."), 2);
-			Escribir(bMostrarBodega ? TEXT("2 especimenes detectados en la bodega. Estado: tranquilos.") : TEXT("Sin especimenes cerca."));
+			int32 Encontrados = 0;
+			for (int32 i = 0; i < NumJaulas; ++i)
+			{
+				if (AMuestraVendible* M = EnJaula[i].Get())
+				{
+					++Encontrados;
+					Escribir(FString::Printf(TEXT("  Jaula %d: %s, vale %d cr%s"), i + 1, *M->Nombre, M->Valor, M->bVivo ? TEXT(" (creciendo)") : TEXT("")));
+				}
+			}
+			int32 Sueltas = 0;
+			for (TActorIterator<AMuestraVendible> It(GetWorld()); It; ++It)
+			{
+				Sueltas += (!It->bEnJaula && !It->EstaCargada()) ? 1 : 0;
+			}
+			Escribir(FString::Printf(TEXT("%d en la bodega, %d sueltas por ahi."), Encontrados, Sueltas), 1);
 		}
 	}
 	else if (Orden == TEXT("limpiar"))

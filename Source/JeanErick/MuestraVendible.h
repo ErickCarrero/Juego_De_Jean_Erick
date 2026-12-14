@@ -31,7 +31,23 @@ public:
 	TObjectPtr<UStaticMeshComponent> Malla;
 
 	/** Cambia forma, material y tamano (se usa al generarla en codigo). */
-	void Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala);
+	void Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala, bool bInVivo = false);
+
+	/** Valor original, antes de crecer en la bodega. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Muestra")
+	int32 ValorBase = 30;
+
+	/** Las cosas vivas (huevos, hongos) crecen y valen mas si las guardas en una jaula. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muestra")
+	bool bVivo = false;
+
+	/** Segundos que lleva madurando en una jaula. */
+	float TiempoEnJaula = 0.f;
+	bool bEnJaula = false;
+	FVector EscalaBase = FVector(0.35f);
+
+	/** Deja la muestra quieta dentro de una jaula (sin fisica). */
+	void Encerrar(USceneComponent* Donde, const FVector& Posicion);
 
 	/** La pega al jugador (sin fisica ni colision) o la suelta delante de el. */
 	void Recoger(AActor* Portador);
