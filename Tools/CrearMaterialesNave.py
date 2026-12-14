@@ -58,7 +58,45 @@ ZONAS = {
     "Computadora":       ((0.20, 0.20, 0.24), 0.2, 0.50, 25.0, 1.0, 0.05, 0.10, 0.03, 1.10, (0.2, 0.9, 0.6), 1.5),
     "Entrada":           ((0.65, 0.10, 0.08), 0.0, 0.90, 30.0, 1.0, 0.06, 0.05, 0.00, 1.00, (0, 0, 0), 0.0),
     "Bodega":            ((0.95, 0.38, 0.05), 0.1, 0.55, 40.0, 1.0, 0.05, 0.10, 0.06, 1.20, (0, 0, 0), 0.0),
+    # Decoracion
+    "MaderaOscura":      ((0.16, 0.07, 0.03), 0.0, 0.70, 25.0, 3.0, 0.04, 0.15, 0.04, 1.20, (0, 0, 0), 0.0),
+    "Metal":             ((0.30, 0.32, 0.35), 0.8, 0.35, 50.0, 1.0, 0.02, 0.08, 0.03, 1.15, (0, 0, 0), 0.0),
+    "Papel":             ((0.85, 0.80, 0.65), 0.0, 0.90, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
+    "FrascoVerde":       ((0.05, 0.30, 0.10), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.2, 1.0, 0.35), 2.0),
+    "FrascoMorado":      ((0.20, 0.05, 0.30), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.7, 0.2, 1.0), 2.0),
+    "FrascoAmbar":       ((0.35, 0.15, 0.02), 0.0, 0.15, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.55, 0.1), 2.0),
+    "Hojas":             ((0.08, 0.35, 0.08), 0.0, 0.70, 30.0, 1.0, 0.0005, 0.20, 0.0, 1.25, (0, 0, 0), 0.0),
+    "Maceta":            ((0.55, 0.20, 0.10), 0.0, 0.80, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.10, (0, 0, 0), 0.0),
+    "Lampara":           ((0.90, 0.60, 0.30), 0.0, 0.50, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (1.0, 0.7, 0.4), 3.0),
+    "ProductoA":         ((0.10, 0.35, 0.70), 0.1, 0.60, 15.0, 1.0, 0.06, 0.20, 0.0, 1.20, (0, 0, 0), 0.0),
+    "ProductoB":         ((0.90, 0.75, 0.20), 0.1, 0.60, 15.0, 1.0, 0.06, 0.20, 0.0, 1.20, (0, 0, 0), 0.0),
+    "Tapete":            ((0.45, 0.12, 0.25), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.0, 1.00, (0, 0, 0), 0.0),
 }
+
+ESPACIO = "M_NaveEspacio"
+CODIGO_ESPACIO = """
+float3 p = WP / 40.0;
+float3 an = abs(N);
+float2 uv = an.z > 0.5 ? p.xy : (an.x > 0.5 ? p.yz : p.xz);
+float2 cell = floor(uv);
+float2 f = frac(uv) - 0.5;
+float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+float h2 = frac(sin(dot(cell, float2(39.346, 11.135))) * 43758.5453);
+float d = length(f - (float2(h, h2) - 0.5) * 0.6);
+float star = (h > 0.82) ? saturate(1.0 - d * 12.0) * (0.5 + h2 * 1.5) : 0.0;
+float2 g = uv * 0.08;
+float2 i = floor(g);
+float2 fr = frac(g);
+fr = fr * fr * (3.0 - 2.0 * fr);
+float a = frac(sin(dot(i, float2(127.1, 311.7))) * 43758.5453);
+float b = frac(sin(dot(i + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+float c = frac(sin(dot(i + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+float e = frac(sin(dot(i + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+float n = lerp(lerp(a, b, fr.x), lerp(c, e, fr.x), fr.y);
+float3 col = lerp(float3(0.005, 0.01, 0.04), float3(0.15, 0.04, 0.25), n * n);
+col += float3(0.02, 0.15, 0.2) * smoothstep(0.6, 1.0, n);
+return col + star * float3(1.0, 0.95, 0.85) * 6.0;
+"""
 
 def cargar_o_crear(nombre, clase, fabrica):
     ruta = CARPETA + "/" + nombre
@@ -177,6 +215,36 @@ def crear_instancia(maestro, zona, v):
     eal.save_loaded_asset(mi)
 
 
+def crear_espacio():
+    # Ventana al espacio: fondo oscuro con nebulosa y estrellas, sin luz de la escena.
+    mat = cargar_o_crear(ESPACIO, unreal.Material, unreal.MaterialFactoryNew())
+    mel.delete_all_material_expressions(mat)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    wp = nodo(mat, unreal.MaterialExpressionWorldPosition, -800, 0)
+    normal = nodo(mat, unreal.MaterialExpressionVertexNormalWS, -800, 100)
+    custom = nodo(mat, unreal.MaterialExpressionCustom, -450, 0)
+    custom.set_editor_property("code", CODIGO_ESPACIO)
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("description", "Espacio")
+    entradas = []
+    for nombre in ("WP", "N"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nombre)
+        entradas.append(ci)
+    custom.set_editor_property("inputs", entradas)
+    mel.connect_material_expressions(wp, "", custom, "WP")
+    mel.connect_material_expressions(normal, "", custom, "N")
+    mel.connect_material_property(custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    mi = cargar_o_crear("MI_Nave_Espacio", unreal.MaterialInstanceConstant,
+                        unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, mat)
+    eal.save_loaded_asset(mi)
+
+
+crear_espacio()
 maestro = crear_maestro()
 for zona, valores in ZONAS.items():
     crear_instancia(maestro, zona, valores)

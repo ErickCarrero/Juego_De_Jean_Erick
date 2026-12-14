@@ -52,7 +52,7 @@ public:
 
 	/** Pon techo si quieres ver la nave cerrada. Apagado se ve mejor desde arriba. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas")
-	bool bConTecho = false;
+	bool bConTecho = true;
 
 	// ---------- Exhibidores ----------
 
@@ -64,7 +64,7 @@ public:
 
 	/** Distancia entre centros de exhibidores. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Exhibidores", meta = (ClampMin = "150"))
-	float SeparacionExhibidores = 350.f;
+	float SeparacionExhibidores = 450.f;
 
 	// ---------- Opciones ----------
 
@@ -90,6 +90,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Luces", meta = (EditCondition = "bLucesInteriores"))
 	FLinearColor ColorLuces = FLinearColor(1.0f, 0.72f, 0.42f);
+	/** Muebles y decoracion: estantes con productos, lamparas, ventanas, plantas, jaulas y letreros. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
+	bool bDecoracion = true;
+
 	/** Usa los materiales de abajo. Apagado = vuelve a los colores planos del blockout. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
 	bool bUsarMateriales = true;
@@ -179,6 +183,10 @@ protected:
 	/** Lamparas interiores: 2 filas de 3, repartidas por la nave. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Luces")
 	TArray<TObjectPtr<UPointLightComponent>> Luces;
+	/** Piezas de decoracion, una por cada combinacion de forma y material. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Decor;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> MallaCubo;
 
@@ -193,7 +201,16 @@ private:
 	static void AgregarCaja(UInstancedStaticMeshComponent* Pieza, const FVector& Centro, const FVector& Tamano);
 
 	void PintarPieza(UInstancedStaticMeshComponent* Pieza, UMaterialInterface* MaterialZona, const FLinearColor& Color);
-	void ColocarCartel(UTextRenderComponent* Cartel, const FVector& Posicion, bool bVisible);
+	void ColocarCartel(UTextRenderComponent* Cartel, const FString& Texto, const FVector& Posicion, float Giro, bool bVisible);
+
+	/** Pone una pieza de decoracion (Tipo = indice de Decor) apoyada sobre Centro.Z. */
+	void Poner(int32 Tipo, const FVector& Centro, const FVector& Tamano);
+	/** Estante con productos. bEjeX = el estante corre a lo largo de X. */
+	void Estanteria(const FVector& Centro, float Longitud, bool bEjeX, int32 Semilla);
+	void Jaula(const FVector& Centro);
+	void Planta(const FVector& Centro, float Tamano);
+	void Ventana(const FVector& Centro, float AnchoV, float AltoV, bool bParedIzquierda);
+	void ArmarDecoracion();
 
 	void ArmarNave();
 };
