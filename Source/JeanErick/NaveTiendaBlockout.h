@@ -33,14 +33,14 @@ public:
 
 	/** Largo de la nave, de la entrada (abajo) al mostrador de ventas (arriba). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "800"))
-	float Largo = 2400.f;
+	float Largo = 4800.f;
 
 	/** Ancho de la nave, del tablero (izquierda) a misiones (derecha). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "800"))
-	float Ancho = 1800.f;
+	float Ancho = 2700.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "200"))
-	float AltoParedes = 400.f;
+	float AltoParedes = 600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Medidas", meta = (ClampMin = "5"))
 	float GrosorParedes = 30.f;
