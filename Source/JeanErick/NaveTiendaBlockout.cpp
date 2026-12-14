@@ -202,6 +202,16 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelGanancia->SetHiddenInGame(false);
 	CartelGanancia->SetVisibility(false);
 
+	TextoTablero = CreateDefaultSubobject<UTextRenderComponent>(TEXT("TextoTablero"));
+	TextoTablero->SetupAttachment(Raiz);
+	TextoTablero->SetHorizontalAlignment(EHTA_Center);
+	TextoTablero->SetVerticalAlignment(EVRTA_TextCenter);
+	TextoTablero->SetWorldSize(22.f);
+	TextoTablero->SetTextRenderColor(FColor(255, 240, 200));
+	TextoTablero->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TextoTablero->SetHiddenInGame(false);
+	TextoTablero->SetVisibility(false);
+
 	CartelVentas = CrearCartel(TEXT("CartelVentas"), TEXT("Mostrador de ventas"));
 	CartelExhibidores = CrearCartel(TEXT("CartelExhibidores"), TEXT("Exhibidores"));
 	CartelTablero = CrearCartel(TEXT("CartelTablero"), TEXT("Tablero de contratos"));
@@ -786,6 +796,14 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	{
 		AbrirTerminal(PC);
 	}
+	else if (!Cargada.IsValid() && CercaDelTablero(Jugador) && ContratoActivo == INDEX_NONE)
+	{
+		if (AceptarContrato(INDEX_NONE))
+		{
+			MostrarGanancia(TEXT("Contrato aceptado"));
+			InicioGanancia = PosicionTablero() + FVector(0.f, 0.f, 260.f);
+		}
+	}
 	else if (!Cargada.IsValid())
 	{
 		if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
@@ -803,17 +821,129 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 	{
 		return;
 	}
-	const int32 Pago = Muestra->Valor;
+	int32 Pago = Muestra->Valor;
+	FString Texto = FString::Printf(TEXT("+%d cr"), Pago);
+
+	// Si la muestra es la que pide el contrato activo, cuenta para el contrato.
+	if (Contratos.IsValidIndex(ContratoActivo))
+	{
+		FContratoNave& C = Contratos[ContratoActivo];
+		if (C.Muestra == Muestra->Nombre)
+		{
+			++C.Entregadas;
+			if (C.Entregadas >= C.Cantidad)
+			{
+				C.bCumplido = true;
+				Pago += C.Bono;
+				Texto = FString::Printf(TEXT("Contrato cumplido!  +%d cr"), Pago);
+				ContratoActivo = INDEX_NONE;
+			}
+			else
+			{
+				Texto = FString::Printf(TEXT("+%d cr   (%d/%d)"), Pago, C.Entregadas, C.Cantidad);
+			}
+		}
+	}
+
 	Creditos += Pago;
 	GanadoEnVentas += Pago;
 	Cargada = nullptr;
 	Muestra->Destroy();
 
-	CartelGanancia->SetText(FText::FromString(FString::Printf(TEXT("+%d cr"), Pago)));
+	MostrarGanancia(Texto);
+	ActualizarTablero();
+}
+
+void ANaveTiendaBlockout::MostrarGanancia(const FString& Texto)
+{
+	CartelGanancia->SetText(FText::FromString(Texto));
 	InicioGanancia = PosicionVentas() + FVector(0.f, 0.f, 170.f);
 	CartelGanancia->SetWorldLocation(InicioGanancia);
 	CartelGanancia->SetVisibility(true);
 	TiempoGanancia = 1.6f;
+}
+
+FVector ANaveTiendaBlockout::PosicionTablero() const
+{
+	// Frente al tablero, en la pared izquierda.
+	return GetActorTransform().TransformPosition(FVector(0.f, -Ancho * 0.5f + GrosorParedes + 150.f, 0.f));
+}
+
+bool ANaveTiendaBlockout::CercaDelTablero(const APawn* Jugador) const
+{
+	return FVector::Dist2D(Jugador->GetActorLocation(), PosicionTablero()) < 320.f;
+}
+
+void ANaveTiendaBlockout::CrearContratos()
+{
+	Contratos.Reset();
+	ContratoActivo = INDEX_NONE;
+	auto Nuevo = [this](const TCHAR* Muestra, int32 Cantidad, int32 Bono)
+	{
+		FContratoNave C;
+		C.Muestra = Muestra;
+		C.Cantidad = Cantidad;
+		C.Bono = Bono;
+		Contratos.Add(C);
+	};
+	Nuevo(TEXT("Hongo brillante"), 3, 120);
+	Nuevo(TEXT("Cristal raro"), 2, 180);
+	Nuevo(TEXT("Huevo de bicho"), 2, 250);
+
+	// El texto va pegado al tablero, mirando hacia el centro de la nave (+Y).
+	const float YT = -Ancho * 0.5f + GrosorParedes + 10.f;
+	TextoTablero->SetRelativeLocation(FVector(0.f, YT + 28.f, 215.f));
+	TextoTablero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	TextoTablero->SetVisibility(true);
+	ActualizarTablero();
+}
+
+FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
+{
+	const FContratoNave& C = Contratos[Indice];
+	FString Estado;
+	if (C.bCumplido)
+	{
+		Estado = TEXT("CUMPLIDO");
+	}
+	else if (Indice == ContratoActivo)
+	{
+		Estado = FString::Printf(TEXT("ACTIVO %d/%d"), C.Entregadas, C.Cantidad);
+	}
+	else
+	{
+		Estado = TEXT("libre");
+	}
+	return FString::Printf(TEXT("#%d  %d x %s   bono %d cr   [%s]"), Indice + 1, C.Cantidad, *C.Muestra, C.Bono, *Estado);
+}
+
+bool ANaveTiendaBlockout::AceptarContrato(int32 Indice)
+{
+	if (ContratoActivo != INDEX_NONE)
+	{
+		return false;
+	}
+	if (Indice == INDEX_NONE)
+	{
+		Indice = Contratos.IndexOfByPredicate([](const FContratoNave& C) { return !C.bCumplido; });
+	}
+	if (!Contratos.IsValidIndex(Indice) || Contratos[Indice].bCumplido)
+	{
+		return false;
+	}
+	ContratoActivo = Indice;
+	ActualizarTablero();
+	return true;
+}
+
+void ANaveTiendaBlockout::ActualizarTablero()
+{
+	FString Texto = TEXT("CONTRATOS<br>");
+	for (int32 i = 0; i < Contratos.Num(); ++i)
+	{
+		Texto += TEXT("<br>") + DescribirContrato(i);
+	}
+	TextoTablero->SetText(FText::FromString(Texto));
 }
 
 void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds)
@@ -866,6 +996,27 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = TEXT("[E] Usar terminal");
 			Donde = PosicionTerminal() + FVector(0.f, 0.f, 200.f);
 		}
+		else if (CercaDelTablero(Jugador) && Contratos.Num() > 0)
+		{
+			Donde = PosicionTablero() + FVector(0.f, 0.f, 120.f);
+			const int32 Libre = Contratos.IndexOfByPredicate([](const FContratoNave& C) { return !C.bCumplido; });
+			if (Contratos.IsValidIndex(ContratoActivo))
+			{
+				const FContratoNave& C = Contratos[ContratoActivo];
+				Texto = FString::Printf(TEXT("Contrato activo: %s %d/%d"), *C.Muestra, C.Entregadas, C.Cantidad);
+				Color = FColor(255, 215, 90);
+			}
+			else if (Libre != INDEX_NONE)
+			{
+				const FContratoNave& C = Contratos[Libre];
+				Texto = FString::Printf(TEXT("[E] Aceptar contrato: %d x %s  (bono %d cr)"), C.Cantidad, *C.Muestra, C.Bono);
+			}
+			else
+			{
+				Texto = TEXT("Todos los contratos cumplidos");
+				Color = FColor(220, 220, 220);
+			}
+		}
 		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
 		{
 			Texto = FString::Printf(TEXT("[E] Recoger %s  (%d cr)"), *Muestra->Nombre, Muestra->Valor);
@@ -910,7 +1061,8 @@ void ANaveTiendaBlockout::RepartirMuestras()
 	FRandomStream Azar(1234);
 	for (int32 i = 0; i < CantidadMuestras; ++i)
 	{
-		const FTipoMuestra& Tipo = Tipos[Azar.RandRange(0, UE_ARRAY_COUNT(Tipos) - 1)];
+		// En orden (no al azar) para que siempre haya de cada tipo y se puedan cumplir los contratos.
+		const FTipoMuestra& Tipo = Tipos[i % UE_ARRAY_COUNT(Tipos)];
 		const FVector Local(Azar.FRandRange(-Largo * 0.45f, -Largo * 0.15f), Azar.FRandRange(-Ancho * 0.35f, Ancho * 0.35f), 60.f);
 		const FVector Pos = GetActorTransform().TransformPosition(Local);
 		FActorSpawnParameters Params;
@@ -928,6 +1080,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	Super::BeginPlay();
 
 	RepartirMuestras();
+	CrearContratos();
 
 	// Tecla E = "Usar". Se crea aqui con Enhanced Input para no depender de assets.
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -1068,6 +1221,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		Escribir(TEXT("  creditos          cuantos creditos tienes"));
 		Escribir(TEXT("  mejoras           lo que ya compraste"));
 		Escribir(TEXT("  contratos         trabajos disponibles"));
+		Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
 		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
 		Escribir(TEXT("  limpiar           borra la pantalla"));
 		Escribir(TEXT("  salir             cierra la terminal (o Esc)"));
@@ -1126,11 +1280,28 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	}
 	else if (Orden == TEXT("contratos"))
 	{
-		Escribir(TEXT("CONTRATOS ABIERTOS"), 1);
-		Escribir(TEXT("  #01  Capturar 3 babosas luminosas      pago: 150 cr"));
-		Escribir(TEXT("  #02  Muestras de hongo del cinturon    pago:  90 cr"));
-		Escribir(TEXT("  #03  Algo grande en la luna 7 (?)      pago: 400 cr"));
-		Escribir(TEXT("Acepta contratos en el tablero (pronto)."), 2);
+		Escribir(TEXT("CONTRATOS"), 1);
+		for (int32 i = 0; i < Contratos.Num(); ++i)
+		{
+			Escribir(TEXT("  ") + DescribirContrato(i), i == ContratoActivo ? 1 : 0);
+		}
+		Escribir(TEXT("Acepta con 'aceptar <numero>' o con E en el tablero. Entrega las muestras en el mostrador de ventas."), 2);
+	}
+	else if (Orden == TEXT("aceptar"))
+	{
+		const int32 Numero = FCString::Atoi(*Arg);
+		if (ContratoActivo != INDEX_NONE)
+		{
+			Escribir(TEXT("Ya tienes un contrato activo. Terminalo primero."), 3);
+		}
+		else if (AceptarContrato(Numero - 1))
+		{
+			Escribir(TEXT("Contrato aceptado: ") + DescribirContrato(ContratoActivo), 1);
+		}
+		else
+		{
+			Escribir(TEXT("Ese contrato no existe o ya esta cumplido. Escribe 'contratos'."), 3);
+		}
 	}
 	else if (Orden == TEXT("escanear"))
 	{

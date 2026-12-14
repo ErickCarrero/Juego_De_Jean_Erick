@@ -27,6 +27,16 @@ class UInputMappingContext;
 class SWidget;
 class AMuestraVendible;
 
+/** Pedido del tablero: trae Cantidad muestras de un tipo y cobra el bono. */
+struct FContratoNave
+{
+	FString Muestra;
+	int32 Cantidad = 1;
+	int32 Bono = 100;
+	int32 Entregadas = 0;
+	bool bCumplido = false;
+};
+
 UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
 {
@@ -237,6 +247,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelGanancia;
 
+	/** Lista de contratos escrita sobre el tablero (se llena al darle Play). */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> TextoTablero;
+
 	/** Copias con cubo recto, para piezas muy alargadas (el bisel se deformaria). */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Piezas")
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rectos;
@@ -294,6 +308,18 @@ private:
 	TWeakObjectPtr<AMuestraVendible> Cargada;
 	float TiempoGanancia = 0.f;
 	FVector InicioGanancia = FVector::ZeroVector;
+	void MostrarGanancia(const FString& Texto);
+
+	// ---------- Contratos ----------
+	FVector PosicionTablero() const;
+	bool CercaDelTablero(const APawn* Jugador) const;
+	void CrearContratos();
+	/** Acepta el contrato Indice (o el siguiente libre si es INDEX_NONE). Devuelve si pudo. */
+	bool AceptarContrato(int32 Indice);
+	void ActualizarTablero();
+	FString DescribirContrato(int32 Indice) const;
+	TArray<FContratoNave> Contratos;
+	int32 ContratoActivo = INDEX_NONE;
 	void ProcesarComando(const FString& Comando);
 	void Escribir(const FString& Texto, int32 Tipo = 0);
 	bool AplicarMejora(const FString& Id);
