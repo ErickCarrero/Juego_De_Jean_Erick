@@ -1,4 +1,4 @@
-# Crea los materiales estilizados de la nave-tienda en /Game/Nave/Materiales.
+﻿# Crea los materiales estilizados de la nave-tienda en /Game/Nave/Materiales.
 # No usa texturas: los paneles, las juntas y la mugre se calculan en el material,
 # en coordenadas del mundo, asi que no se estiran aunque la nave cambie de tamano.
 #
@@ -121,20 +121,22 @@ ZONAS = {
     "ProductoB":         ((0.75, 0.62, 0.40), 0.0, 0.85, 15.0, 1.0, 0.03, 0.10, 0.10, 1.10, (0, 0, 0), 0.0),
     "Tapete":            ((0.45, 0.12, 0.10), 0.0, 0.95, 60.0, 1.0, 0.03, 0.05, 0.10, 1.00, (0, 0, 0), 0.0),
     # Nave del jugador (base): casco de paneles claros, piso de metal, luces frias y armadura
-    "Casco":             ((0.80, 0.82, 0.85), 0.0, 0.35, 120.0, 1.6, 0.008, 0.03, 0.02, 1.00, (0, 0, 0), 0.0),
-    # Piso de marmol blanco, liso y brillante (estilizado)
-    "PisoNave":          ((0.84, 0.83, 0.80), 0.0, 0.22, 120.0, 1.0, 0.006, 0.04, 0.05, 1.00, (0, 0, 0), 0.0),
+    # Nave: metal oscuro tipo canon de arma, con paneles y juntas finas (el oro y las luces dan el contraste)
+    "Casco":             ((0.09, 0.10, 0.12), 0.85, 0.36, 70.0, 2.2, 0.018, 0.14, 0.10, 1.00, (0, 0, 0), 0.0),
+    "PisoNave":          ((0.10, 0.105, 0.12), 0.9, 0.38, 90.0, 1.0, 0.022, 0.10, 0.16, 1.00, (0, 0, 0), 0.0),
+    # Luz suave para fondos iluminados (exhibidores y casillero)
+    "LuzSuave":          ((0.20, 0.45, 0.80), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.25, 0.65, 1.0), 0.35),
     "Grafito":           ((0.05, 0.055, 0.065), 0.5, 0.30, 50.0, 1.0, 0.0005, 0.0, 0.02, 1.10, (0, 0, 0), 0.0),
     "Oro":               ((1.00, 0.72, 0.32), 1.0, 0.28, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0, 0, 0), 0.0),
-    "LuzNave":           ((0.60, 0.90, 1.00), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.5, 0.85, 1.0), 5.0),
-    "Armadura":          ((0.20, 0.32, 0.45), 0.8, 0.35, 20.0, 1.0, 0.04, 0.10, 0.05, 1.20, (0, 0, 0), 0.0),
+    "LuzNave":           ((0.60, 0.90, 1.00), 0.0, 0.40, 100.0, 1.0, 0.0005, 0.0, 0.0, 1.00, (0.4, 0.8, 1.0), 2.0),
+    "Armadura":          ((0.10, 0.16, 0.24), 0.9, 0.30, 20.0, 1.0, 0.04, 0.10, 0.05, 1.20, (0, 0, 0), 0.0),
 }
 
 # Tipo de superficie: 0 = paneles, 1 = tablones de madera con veta, 2 = yeso o corcho, 3 = losas de piedra, 4 = marmol.
 TIPOS = {
     "Suelo": 1, "Paredes": 2, "MostradorVentas": 1, "Exhibidores": 1, "Tablero": 2,
     "MostradorMisiones": 1, "Entrada": 3, "Bodega": 1, "MaderaOscura": 1, "ProductoA": 1,
-    "ProductoB": 2, "Tapete": 2, "PisoNave": 4,
+    "ProductoB": 2, "Tapete": 2,
 }
 
 ESPACIO = "M_NaveEspacio"
@@ -409,6 +411,13 @@ def crear_vidrio():
                         unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, mat)
     eal.save_loaded_asset(mi)
+    # Vidrio de la nave: casi sin brillo propio, para que se vea lo de adentro.
+    mi2 = cargar_o_crear("MI_Nave_VidrioNave", unreal.MaterialInstanceConstant,
+                         unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi2, mat)
+    mel.set_material_instance_scalar_parameter_value(mi2, "Brillo", 0.08)
+    mel.update_material_instance(mi2)
+    eal.save_loaded_asset(mi2)
 
 
 CODIGO_CONTORNO = """

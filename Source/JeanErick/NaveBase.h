@@ -51,13 +51,17 @@ public:
 	void FijarRumbo(int32 i);
 	int32 BuscarMundo(const FString& Texto) const;
 
-	static constexpr float Largo = 1400.f;
+	static constexpr float Largo = 1800.f;
 	static constexpr float Ancho = 900.f;
-	static constexpr float Alto = 380.f;
+	static constexpr float Alto = 420.f;
 
 private:
 	UInstancedStaticMeshComponent* Pieza(const TCHAR* Nombre, UStaticMesh* Malla, const TCHAR* Material, bool bColision);
 	void Caja(UInstancedStaticMeshComponent* P, const FVector& Base, const FVector& Tam);
+	/** Pieza girada, con Centro en su centro. */
+	void CajaR(UInstancedStaticMeshComponent* P, const FVector& Centro, const FVector& Tam, const FRotator& Giro);
+	/** Placa del casco entre dos puntos del corte (Y,Z), estirada a lo largo de X. */
+	void Placa(UInstancedStaticMeshComponent* P, const FVector2D& De, const FVector2D& A, float X, float LargoX, float Grosor, float Afuera);
 	void Armar();
 	void ActualizarCartelCasillero();
 
@@ -92,6 +96,14 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> Oro;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> OroCil;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Vidrio;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> VidrioCil;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> LuzSuave;
+	UPROPERTY()
+	TArray<TObjectPtr<class USpotLightComponent>> Focos;
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Holograma;
 	UPROPERTY(VisibleAnywhere)
