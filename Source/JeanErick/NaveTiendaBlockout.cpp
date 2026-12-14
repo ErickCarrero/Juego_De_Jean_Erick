@@ -20,6 +20,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EngineUtils.h"
 #include "MuestraVendible.h"
+#include "ClienteNave.h"
 #include "Components/StaticMeshComponent.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBorder.h"
@@ -585,43 +586,6 @@ void ANaveTiendaBlockout::Jaula(const FVector& Centro)
 	Poner(DCriatura, Centro + FVector(0.f, 0.f, 10.f), FVector(60.f, 55.f, 45.f));
 }
 
-void ANaveTiendaBlockout::ProductoEnVitrina(int32 Indice, const FVector& Base)
-{
-	// Mismo orden que la lista de productos: bebida, linterna, hongo, bengala, botas, escaner.
-	switch (Indice % 6)
-	{
-	case 0: // lata de bebida energetica
-		Poner(DFrascoVerde, Base, FVector(18.f, 18.f, 30.f));
-		Poner(DMetalCil, Base + FVector(0.f, 0.f, 30.f), FVector(16.f, 16.f, 3.f));
-		Poner(DFrascoVerde, Base + FVector(10.f, 14.f, 0.f), FVector(14.f, 14.f, 22.f));
-		break;
-	case 1: // linterna de casco
-		Poner(DMetalCil, Base, FVector(14.f, 14.f, 26.f));
-		Poner(DMetal, Base + FVector(0.f, 0.f, 26.f), FVector(24.f, 24.f, 8.f));
-		Poner(DFrascoAmbar, Base + FVector(0.f, 0.f, 34.f), FVector(20.f, 20.f, 3.f));
-		break;
-	case 2: // hongo saltarin
-		Poner(DPapel, Base, FVector(9.f, 9.f, 22.f));
-		Poner(DHolo, Base + FVector(0.f, 0.f, 18.f), FVector(32.f, 32.f, 18.f));
-		break;
-	case 3: // bengalas
-		Poner(DFrascoAmbar, Base + FVector(0.f, -7.f, 0.f), FVector(7.f, 7.f, 34.f));
-		Poner(DFrascoAmbar, Base + FVector(0.f, 7.f, 0.f), FVector(7.f, 7.f, 28.f));
-		Poner(DMetalCil, Base + FVector(0.f, -7.f, 34.f), FVector(6.f, 6.f, 4.f));
-		break;
-	case 4: // botas de impulso
-		Poner(DMetal, Base + FVector(0.f, -9.f, 0.f), FVector(22.f, 12.f, 5.f));
-		Poner(DMetal, Base + FVector(0.f, 9.f, 0.f), FVector(22.f, 12.f, 5.f));
-		Poner(DProductoA, Base + FVector(4.f, -9.f, 5.f), FVector(12.f, 11.f, 22.f));
-		Poner(DProductoA, Base + FVector(4.f, 9.f, 5.f), FVector(12.f, 11.f, 22.f));
-		break;
-	default: // escaner biologico
-		Poner(DMetal, Base, FVector(14.f, 26.f, 32.f));
-		Poner(DPantalla, Base + FVector(-8.f, 0.f, 12.f), FVector(2.f, 20.f, 14.f));
-		break;
-	}
-}
-
 void ANaveTiendaBlockout::Planta(const FVector& Centro, float Tamano)
 {
 	Poner(DMaceta, Centro, FVector(Tamano * 0.5f, Tamano * 0.5f, Tamano * 0.5f));
@@ -725,7 +689,6 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 			Poner(DMetalCil, FVector(X, Y, 96.f), FVector(56.f, 56.f, 5.f));
 			Poner(DVidrio, FVector(X, Y, 101.f), FVector(50.f, 50.f, 62.f));
 			Poner(DMetalCil, FVector(X, Y, 163.f), FVector(56.f, 56.f, 6.f));
-			ProductoEnVitrina(n, FVector(X, Y, 101.f));
 			// Etiqueta de madera al frente (lado de la entrada) para el precio.
 			Poner(DMadera, FVector(X - 53.f, Y, 28.f), FVector(4.f, 84.f, 44.f));
 		}
@@ -798,44 +761,44 @@ namespace
 		return nullptr;
 	}
 
-	/** Lo que se vende en los exhibidores. bMejora = permanente (la misma de la terminal). */
-	struct FProducto
+	/** Especies de clientes: como se ven y que muestra buscan primero. */
+	struct FEspecie
 	{
-		const TCHAR* Id;
 		const TCHAR* Nombre;
-		int32 Precio;
-		bool bMejora;
+		const TCHAR* Material;
+		const TCHAR* Prefiere;
 	};
 
-	const FProducto Productos[] = {
-		{ TEXT("bebida"),   TEXT("Bebida energetica"), 30,  false },
-		{ TEXT("linterna"), TEXT("Linterna de casco"), 80,  true  },
-		{ TEXT("hongo"),    TEXT("Hongo saltarin"),    30,  false },
-		{ TEXT("bengala"),  TEXT("Bengala"),           20,  false },
-		{ TEXT("botas"),    TEXT("Botas de impulso"),  120, true  },
-		{ TEXT("escaner"),  TEXT("Escaner biologico"), 150, true  },
+	const FEspecie Especies[] = {
+		{ TEXT("Glorp"), TEXT("MI_Nave_Hojas"),        TEXT("Hongo brillante") },
+		{ TEXT("Vexi"),  TEXT("MI_Nave_FrascoMorado"), TEXT("Cristal raro") },
+		{ TEXT("Bruk"),  TEXT("MI_Nave_Maceta"),       TEXT("Huevo de bicho") },
 	};
-
-	const FProducto& ProductoDe(int32 Exhibidor)
-	{
-		return Productos[Exhibidor % UE_ARRAY_COUNT(Productos)];
-	}
-
-	constexpr float DuracionEfecto = 20.f;
 }
 
 FVector ANaveTiendaBlockout::PosicionExhibidor(int32 i) const
+{
+	return GetActorTransform().TransformPosition(LocalExhibidor(i));
+}
+
+FVector ANaveTiendaBlockout::LocalExhibidor(int32 i) const
 {
 	const int32 Fila = i / FMath::Max(ColumnasExhibidores, 1);
 	const int32 Col = i % FMath::Max(ColumnasExhibidores, 1);
 	const float X = -100.f + (Fila - (FilasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
 	const float Y = (Col - (ColumnasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
-	return GetActorTransform().TransformPosition(FVector(X, Y, 0.f));
+	return FVector(X, Y, 0.f);
 }
 
 int32 ANaveTiendaBlockout::NumExhibidores() const
 {
 	return FMath::Min(FilasExhibidores * ColumnasExhibidores, EtiquetasExhibidores.Num());
+}
+
+int32 ANaveTiendaBlockout::PrecioDe(const AMuestraVendible* Muestra) const
+{
+	// Los clientes pagan un poco mas de lo que vale (precio de tienda).
+	return Muestra ? FMath::RoundToInt(Muestra->Valor * MargenVenta) : 0;
 }
 
 void ANaveTiendaBlockout::ColocarEtiquetas()
@@ -845,21 +808,32 @@ void ANaveTiendaBlockout::ColocarEtiquetas()
 	{
 		UTextRenderComponent* Etiqueta = EtiquetasExhibidores[i];
 		const bool bUsada = i < N;
-		Etiqueta->SetVisibility(bUsada);
+		Etiqueta->SetVisibility(bUsada && bDecoracion);
 		if (!bUsada)
 		{
 			continue;
 		}
-		const FProducto& P = ProductoDe(i);
-		Etiqueta->SetText(FText::FromString(FString::Printf(TEXT("%s<br>%d cr"), P.Nombre, P.Precio)));
-		// Pegada a la etiqueta de madera del frente del exhibidor, mirando a la entrada.
-		const int32 Fila = i / FMath::Max(ColumnasExhibidores, 1);
-		const int32 Col = i % FMath::Max(ColumnasExhibidores, 1);
-		const float X = -100.f + (Fila - (FilasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
-		const float Y = (Col - (ColumnasExhibidores - 1) * 0.5f) * SeparacionExhibidores;
-		Etiqueta->SetRelativeLocation(FVector(X - 56.f, Y, 50.f));
+		// Pegada a la tablita de madera del frente del exhibidor, mirando a la entrada.
+		Etiqueta->SetRelativeLocation(LocalExhibidor(i) + FVector(-56.f, 0.f, 50.f));
 		Etiqueta->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
-		Etiqueta->SetVisibility(bUsada && bDecoracion);
+		Etiqueta->SetText(FText::FromString(TEXT("Vacio")));
+	}
+}
+
+void ANaveTiendaBlockout::ActualizarEtiquetas()
+{
+	for (int32 i = 0; i < NumExhibidores(); ++i)
+	{
+		const AMuestraVendible* Muestra = EnVenta[i].Get();
+		FString Texto = TEXT("Vacio");
+		FColor Color(180, 170, 150);
+		if (Muestra)
+		{
+			Texto = FString::Printf(TEXT("%s<br>%d cr"), *Muestra->Nombre, PrecioDe(Muestra));
+			Color = FColor(255, 230, 170);
+		}
+		EtiquetasExhibidores[i]->SetText(FText::FromString(Texto));
+		EtiquetasExhibidores[i]->SetTextRenderColor(Color);
 	}
 }
 
@@ -879,100 +853,200 @@ int32 ANaveTiendaBlockout::ExhibidorCercano(const APawn* Jugador) const
 	return Mejor;
 }
 
-void ANaveTiendaBlockout::ComprarEnExhibidor(int32 i, APawn* Jugador)
+void ANaveTiendaBlockout::PonerEnExhibidor(int32 i)
 {
-	const FProducto& P = ProductoDe(i);
-	const FVector Arriba = PosicionExhibidor(i) + GetActorUpVector() * 240.f;
-	if (P.bMejora && Compradas.Contains(P.Id))
+	AMuestraVendible* Muestra = Cargada.Get();
+	if (!Muestra || EnVenta[i].IsValid())
 	{
-		MostrarAviso(TEXT("Ya lo tienes"), Arriba, FColor(220, 220, 220));
 		return;
 	}
-	if (Creditos < P.Precio)
-	{
-		MostrarAviso(FString::Printf(TEXT("Te faltan %d cr"), P.Precio - Creditos), Arriba, FColor(255, 90, 70));
-		return;
-	}
-	Creditos -= P.Precio;
-
-	ACharacter* Personaje = Cast<ACharacter>(Jugador);
-	UCharacterMovementComponent* Mov = Personaje ? Personaje->GetCharacterMovement() : nullptr;
-	if (P.bMejora)
-	{
-		Compradas.Add(P.Id);
-		AplicarMejora(P.Id, Jugador);
-	}
-	else if (FCString::Strcmp(P.Id, TEXT("bebida")) == 0 && Mov)
-	{
-		if (TiempoBebida <= 0.f)
-		{
-			Mov->MaxWalkSpeed *= 1.5f;
-		}
-		TiempoBebida = DuracionEfecto;
-	}
-	else if (FCString::Strcmp(P.Id, TEXT("hongo")) == 0 && Mov)
-	{
-		if (TiempoHongo <= 0.f)
-		{
-			Mov->JumpZVelocity *= 1.6f;
-		}
-		TiempoHongo = DuracionEfecto;
-	}
-	else if (FCString::Strcmp(P.Id, TEXT("bengala")) == 0)
-	{
-		SoltarBengala(Jugador);
-	}
-	MostrarAviso(FString::Printf(TEXT("-%d cr  %s"), P.Precio, P.Nombre), Arriba, FColor(255, 215, 90));
+	Muestra->Encerrar(GetRootComponent(), PosicionExhibidor(i) + GetActorUpVector() * 122.f);
+	EnVenta[i] = Muestra;
+	Reservado[i] = false;
+	Cargada = nullptr;
+	ActualizarEtiquetas();
+	MostrarAviso(FString::Printf(TEXT("A la venta: %d cr"), PrecioDe(Muestra)), PosicionExhibidor(i) + GetActorUpVector() * 230.f, FColor(150, 255, 170));
 }
 
-void ANaveTiendaBlockout::SoltarBengala(APawn* Jugador)
+void ANaveTiendaBlockout::QuitarDeExhibidor(int32 i, APawn* Jugador)
 {
-	// Una bolita que brilla, cae donde estas parado y dura un minuto.
-	UWorld* World = GetWorld();
-	const FVector Pos = Jugador->GetActorLocation() + Jugador->GetActorForwardVector() * 80.f;
-	AStaticMeshActor* Bengala = World->SpawnActor<AStaticMeshActor>(Pos, FRotator::ZeroRotator);
-	if (!Bengala)
+	AMuestraVendible* Muestra = EnVenta[i].Get();
+	if (!Muestra || Cargada.IsValid() || Reservado[i])
 	{
 		return;
 	}
-	Bengala->SetMobility(EComponentMobility::Movable);
-	UStaticMeshComponent* Malla = Bengala->GetStaticMeshComponent();
-	Malla->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-	Malla->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_FrascoAmbar.MI_Nave_FrascoAmbar")));
-	Malla->SetWorldScale3D(FVector(0.15f));
-	Malla->SetCollisionProfileName(TEXT("PhysicsActor"));
-	Malla->SetSimulatePhysics(true);
-
-	UPointLightComponent* Luz = NewObject<UPointLightComponent>(Bengala, TEXT("LuzBengala"));
-	Luz->SetupAttachment(Malla);
-	Luz->SetUsingAbsoluteScale(true);
-	Luz->SetIntensityUnits(ELightUnits::Candelas);
-	Luz->SetIntensity(400.f);
-	Luz->SetAttenuationRadius(900.f);
-	Luz->SetLightColor(FLinearColor(1.f, 0.45f, 0.15f));
-	Luz->RegisterComponent();
-	Bengala->SetLifeSpan(60.f);
+	EnVenta[i] = nullptr;
+	Muestra->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Muestra->Recoger(Jugador);
+	Cargada = Muestra;
+	ActualizarEtiquetas();
 }
 
-void ANaveTiendaBlockout::ActualizarEfectos(APawn* Jugador, float DeltaSeconds)
+// ---------- Lo que usan los clientes ----------
+
+int32 ANaveTiendaBlockout::ReservarExhibidor(const FString& Prefiere)
 {
-	ACharacter* Personaje = Cast<ACharacter>(Jugador);
-	UCharacterMovementComponent* Mov = Personaje ? Personaje->GetCharacterMovement() : nullptr;
-	if (TiempoBebida > 0.f)
+	// Primero lo que su especie busca; si no hay, cualquier cosa a la venta.
+	TArray<int32> Libres;
+	for (int32 i = 0; i < NumExhibidores(); ++i)
 	{
-		TiempoBebida -= DeltaSeconds;
-		if (TiempoBebida <= 0.f && Mov)
+		if (EnVenta[i].IsValid() && !Reservado[i])
 		{
-			Mov->MaxWalkSpeed /= 1.5f;
+			if (EnVenta[i]->Nombre == Prefiere)
+			{
+				Reservado[i] = true;
+				return i;
+			}
+			Libres.Add(i);
 		}
 	}
-	if (TiempoHongo > 0.f)
+	if (Libres.Num() == 0)
 	{
-		TiempoHongo -= DeltaSeconds;
-		if (TiempoHongo <= 0.f && Mov)
+		return INDEX_NONE;
+	}
+	const int32 i = Libres[FMath::RandRange(0, Libres.Num() - 1)];
+	Reservado[i] = true;
+	return i;
+}
+
+AMuestraVendible* ANaveTiendaBlockout::TomarDeExhibidor(int32 i)
+{
+	if (i < 0 || i >= NumExhibidores())
+	{
+		return nullptr;
+	}
+	AMuestraVendible* Muestra = EnVenta[i].Get();
+	EnVenta[i] = nullptr;
+	Reservado[i] = false;
+	ActualizarEtiquetas();
+	return Muestra;
+}
+
+void ANaveTiendaBlockout::LiberarExhibidor(int32 i)
+{
+	if (i >= 0 && i < MaxExhibidores)
+	{
+		Reservado[i] = false;
+	}
+}
+
+FVector ANaveTiendaBlockout::PuntoLocal(const FVector& Local) const
+{
+	return GetActorTransform().TransformPosition(Local);
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaEntrada() const
+{
+	const float L = Largo * 0.5f;
+	return { PuntoLocal(FVector(-L + 300.f, 0.f, 0.f)), PuntoLocal(FVector(-700.f, 0.f, 0.f)) };
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaAExhibidor(int32 i) const
+{
+	// Por el pasillo al lado del exhibidor, para no atravesar los otros.
+	const FVector E = LocalExhibidor(i);
+	return { PuntoLocal(FVector(-700.f, E.Y + 115.f, 0.f)), PuntoLocal(FVector(E.X, E.Y + 115.f, 0.f)) };
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaAlMostrador(int32 i) const
+{
+	const FVector E = LocalExhibidor(i);
+	const float XFila = Largo * 0.5f - 430.f;
+	return { PuntoLocal(FVector(XFila - 300.f, E.Y + 115.f, 0.f)), PuntoLocal(FVector(XFila, 0.f, 0.f)) };
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaSalida(const FVector& Desde) const
+{
+	const float L = Largo * 0.5f;
+	const FVector Local = GetActorTransform().InverseTransformPosition(Desde);
+	// Sale por el pasillo entre columnas de exhibidores.
+	const float YPasillo = SeparacionExhibidores * 0.5f;
+	TArray<FVector> Ruta;
+	if (Local.X > -650.f)
+	{
+		Ruta.Add(PuntoLocal(FVector(Local.X, YPasillo, 0.f)));
+		Ruta.Add(PuntoLocal(FVector(-700.f, YPasillo, 0.f)));
+	}
+	Ruta.Add(PuntoLocal(FVector(-L + 300.f, 0.f, 0.f)));
+	Ruta.Add(PuntoLocal(FVector(-L - 400.f, 0.f, 0.f)));
+	return Ruta;
+}
+
+FVector ANaveTiendaBlockout::PuestoEnFila(const AClienteNave* Cliente) const
+{
+	int32 Puesto = 0;
+	for (int32 k = 0; k < FilaCaja.Num(); ++k)
+	{
+		if (FilaCaja[k].Get() == Cliente)
 		{
-			Mov->JumpZVelocity /= 1.6f;
+			Puesto = k;
+			break;
 		}
+	}
+	return PuntoLocal(FVector(Largo * 0.5f - 430.f - 110.f * Puesto, 0.f, 0.f));
+}
+
+void ANaveTiendaBlockout::EntrarFila(AClienteNave* Cliente)
+{
+	FilaCaja.AddUnique(Cliente);
+}
+
+void ANaveTiendaBlockout::SalirFila(AClienteNave* Cliente)
+{
+	FilaCaja.RemoveAll([Cliente](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid() || C.Get() == Cliente; });
+}
+
+AClienteNave* ANaveTiendaBlockout::PrimeroEnFila() const
+{
+	for (const TWeakObjectPtr<AClienteNave>& C : FilaCaja)
+	{
+		if (C.IsValid() && C->EsperandoCobro())
+		{
+			return C.Get();
+		}
+	}
+	return nullptr;
+}
+
+void ANaveTiendaBlockout::Cobrar()
+{
+	AClienteNave* Cliente = PrimeroEnFila();
+	if (!Cliente)
+	{
+		return;
+	}
+	const int32 Pago = Cliente->Precio;
+	Creditos += Pago;
+	GanadoEnVentas += Pago;
+	MostrarGanancia(FString::Printf(TEXT("+%d cr"), Pago));
+	Cliente->Cobrado();
+}
+
+void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
+{
+	if (!bClientes)
+	{
+		return;
+	}
+	FilaCaja.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
+	Clientes.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
+
+	TiempoProximoCliente -= DeltaSeconds;
+	if (TiempoProximoCliente > 0.f || Clientes.Num() >= MaxClientes)
+	{
+		return;
+	}
+	TiempoProximoCliente = FMath::FRandRange(IntervaloClientes * 0.7f, IntervaloClientes * 1.3f);
+
+	const int32 E = FMath::RandRange(0, UE_ARRAY_COUNT(Especies) - 1);
+	const FVector Inicio = PuntoLocal(FVector(-Largo * 0.5f - 400.f, 0.f, 0.f));
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
+	{
+		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
+			LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Especies[E].Material, Especies[E].Material)));
+		Clientes.Add(Cliente);
 	}
 }
 
@@ -1134,7 +1208,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bGAnterior = bGAbajo;
 
 	AnimarHoja(DeltaSeconds);
-	ActualizarEfectos(Jugador, DeltaSeconds);
+	ActualizarClientes(DeltaSeconds);
 	ActualizarJaulas(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
 }
@@ -1169,7 +1243,11 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 {
 	const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
 
-	if (Cargada.IsValid() && bCercaVentas)
+	if (bCercaVentas && PrimeroEnFila())
+	{
+		Cobrar();
+	}
+	else if (Cargada.IsValid() && bCercaVentas && EsDelContrato(Cargada.Get()))
 	{
 		Vender(Jugador);
 	}
@@ -1197,9 +1275,17 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 			AceptarContrato(Hoja, PC);
 		}
 	}
-	else if (!Cargada.IsValid() && ExhibidorCercano(Jugador) != INDEX_NONE)
+	else if (ExhibidorCercano(Jugador) != INDEX_NONE)
 	{
-		ComprarEnExhibidor(ExhibidorCercano(Jugador), Jugador);
+		const int32 Ex = ExhibidorCercano(Jugador);
+		if (Cargada.IsValid())
+		{
+			PonerEnExhibidor(Ex);
+		}
+		else
+		{
+			QuitarDeExhibidor(Ex, Jugador);
+		}
 	}
 	else if (!Cargada.IsValid())
 	{
@@ -1209,6 +1295,11 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 			Cargada = Muestra;
 		}
 	}
+}
+
+bool ANaveTiendaBlockout::EsDelContrato(const AMuestraVendible* Muestra) const
+{
+	return Muestra && Contratos.IsValidIndex(ContratoActivo) && Contratos[ContratoActivo].Muestra == Muestra->Nombre;
 }
 
 void ANaveTiendaBlockout::Vender(APawn* Jugador)
@@ -1448,16 +1539,11 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 
 FString ANaveTiendaBlockout::TextoHud() const
 {
-	FString Efectos;
-	if (TiempoBebida > 0.f)
+	FString Texto = FString::Printf(TEXT("Creditos: %d"), Creditos);
+	if (FilaCaja.Num() > 0)
 	{
-		Efectos += FString::Printf(TEXT("\nBebida energetica: %ds"), FMath::CeilToInt(TiempoBebida));
+		Texto += FString::Printf(TEXT("\nClientes esperando en caja: %d"), FilaCaja.Num());
 	}
-	if (TiempoHongo > 0.f)
-	{
-		Efectos += FString::Printf(TEXT("\nHongo saltarin: %ds"), FMath::CeilToInt(TiempoHongo));
-	}
-	FString Texto = FString::Printf(TEXT("Creditos: %d"), Creditos) + Efectos;
 	if (!Contratos.IsValidIndex(ContratoActivo))
 	{
 		return Texto;
@@ -1592,13 +1678,39 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	if (!Terminal.IsValid())
 	{
 		const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
-		if (Cargada.IsValid())
+		if (bCercaVentas && PrimeroEnFila())
+		{
+			const AClienteNave* Cliente = PrimeroEnFila();
+			Texto = FString::Printf(TEXT("[E] Cobrar a %s  (+%d cr)"), *Cliente->NombreEspecie, Cliente->Precio);
+			Color = FColor(255, 215, 90);
+		}
+		else if (Cargada.IsValid())
 		{
 			if (bCercaVentas)
 			{
-				Texto = FString::Printf(TEXT("[E] Vender %s  (+%d cr)"), *Cargada->Nombre, Cargada->Valor);
-				Donde = PosicionVentas() + FVector(0.f, 0.f, 210.f);
-				Color = FColor(255, 215, 90);
+				if (EsDelContrato(Cargada.Get()))
+				{
+					Texto = FString::Printf(TEXT("[E] Entregar %s para el contrato"), *Cargada->Nombre);
+					Color = FColor(255, 215, 90);
+				}
+				else
+				{
+					Texto = TEXT("Ponlo en un exhibidor para que un cliente lo compre");
+					Color = FColor(200, 200, 200);
+				}
+			}
+			else if (ExhibidorCercano(Jugador) != INDEX_NONE)
+			{
+				const int32 Ex = ExhibidorCercano(Jugador);
+				if (EnVenta[Ex].IsValid())
+				{
+					Texto = TEXT("Ese exhibidor ya tiene algo");
+					Color = FColor(255, 120, 100);
+				}
+				else
+				{
+					Texto = FString::Printf(TEXT("[E] Poner a la venta %s  (%d cr)"), *Cargada->Nombre, PrecioDe(Cargada.Get()));
+				}
 			}
 			else if (JaulaCercana(Jugador) != INDEX_NONE)
 			{
@@ -1661,17 +1773,19 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		else if (ExhibidorCercano(Jugador) != INDEX_NONE)
 		{
 			const int32 Ex = ExhibidorCercano(Jugador);
-			const FProducto& P = ProductoDe(Ex);
-			Donde = PosicionExhibidor(Ex) + GetActorUpVector() * 240.f;
-			if (P.bMejora && Compradas.Contains(P.Id))
+			if (!EnVenta[Ex].IsValid())
 			{
-				Texto = FString::Printf(TEXT("%s  (ya lo tienes)"), P.Nombre);
-				Color = FColor(220, 220, 220);
+				Texto = TEXT("Exhibidor vacio: trae algo para vender");
+				Color = FColor(200, 200, 200);
+			}
+			else if (Reservado[Ex])
+			{
+				Texto = TEXT("Un cliente viene por esto");
+				Color = FColor(255, 215, 90);
 			}
 			else
 			{
-				Texto = FString::Printf(TEXT("[E] Comprar %s  (%d cr)   tienes %d"), P.Nombre, P.Precio, Creditos);
-				Color = Creditos >= P.Precio ? FColor(120, 255, 160) : FColor(255, 120, 100);
+				Texto = FString::Printf(TEXT("[E] Quitar %s de la venta"), *EnVenta[Ex]->Nombre);
 			}
 		}
 		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))

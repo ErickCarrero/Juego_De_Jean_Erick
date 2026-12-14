@@ -27,6 +27,7 @@ class UInputAction;
 class UInputMappingContext;
 class SWidget;
 class AMuestraVendible;
+class AClienteNave;
 
 /** Pedido del tablero: trae Cantidad muestras de un tipo y cobra el bono. */
 struct FContratoNave
@@ -42,6 +43,7 @@ UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
 {
 	GENERATED_BODY()
+	friend class AClienteNave;
 
 public:
 	ANaveTiendaBlockout();
@@ -143,6 +145,36 @@ public:
 	/** Creditos ganados vendiendo en esta partida. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Nave|Ventas")
 	int32 GanadoEnVentas = 0;
+
+	// ---------- Clientes ----------
+
+	/** Entran clientes NPC que compran lo que pongas en los exhibidores. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes")
+	bool bClientes = true;
+
+	/** Segundos (aprox.) entre un cliente y el siguiente. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes", meta = (ClampMin = "3"))
+	float IntervaloClientes = 14.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes", meta = (ClampMin = "1", ClampMax = "8"))
+	int32 MaxClientes = 3;
+
+	/** Cuanto mas del valor pagan los clientes (1.25 = 25% mas). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Clientes", meta = (ClampMin = "0.5"))
+	float MargenVenta = 1.25f;
+
+	// Lo que usan los clientes para moverse y comprar.
+	int32 ReservarExhibidor(const FString& Prefiere);
+	AMuestraVendible* TomarDeExhibidor(int32 i);
+	void LiberarExhibidor(int32 i);
+	int32 PrecioDe(const AMuestraVendible* Muestra) const;
+	TArray<FVector> RutaEntrada() const;
+	TArray<FVector> RutaAExhibidor(int32 i) const;
+	TArray<FVector> RutaAlMostrador(int32 i) const;
+	TArray<FVector> RutaSalida(const FVector& Desde) const;
+	FVector PuestoEnFila(const AClienteNave* Cliente) const;
+	void EntrarFila(AClienteNave* Cliente);
+	void SalirFila(AClienteNave* Cliente);
 
 	/** Muebles y decoracion: estantes con productos, lamparas, ventanas, plantas, jaulas y letreros. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Nave|Opciones")
@@ -358,12 +390,21 @@ private:
 	int32 NumExhibidores() const;
 	void ColocarEtiquetas();
 	int32 ExhibidorCercano(const APawn* Jugador) const;
-	void ComprarEnExhibidor(int32 i, APawn* Jugador);
-	void SoltarBengala(APawn* Jugador);
-	void ActualizarEfectos(APawn* Jugador, float DeltaSeconds);
+	FVector LocalExhibidor(int32 i) const;
+	void ActualizarEtiquetas();
+	void PonerEnExhibidor(int32 i);
+	void QuitarDeExhibidor(int32 i, APawn* Jugador);
+	bool EsDelContrato(const AMuestraVendible* Muestra) const;
+	FVector PuntoLocal(const FVector& Local) const;
+	AClienteNave* PrimeroEnFila() const;
+	void Cobrar();
+	void ActualizarClientes(float DeltaSeconds);
+	TWeakObjectPtr<AMuestraVendible> EnVenta[MaxExhibidores];
+	bool Reservado[MaxExhibidores] = {};
+	TArray<TWeakObjectPtr<AClienteNave>> FilaCaja;
+	TArray<TWeakObjectPtr<AClienteNave>> Clientes;
+	float TiempoProximoCliente = 6.f;
 	void MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color);
-	float TiempoBebida = 0.f;
-	float TiempoHongo = 0.f;
 
 	// ---------- Bodega ----------
 	static constexpr int32 NumJaulas = 2;
@@ -391,8 +432,6 @@ private:
 	void Estanteria(const FVector& Centro, float Longitud, bool bEjeX, int32 Semilla);
 	void Jaula(const FVector& Centro);
 	void Planta(const FVector& Centro, float Tamano);
-	/** Producto dentro de la vitrina del exhibidor (Indice = producto). */
-	void ProductoEnVitrina(int32 Indice, const FVector& Base);
 	void Ventana(const FVector& Centro, float AnchoV, float AltoV, bool bParedIzquierda);
 	void ArmarDecoracion();
 
