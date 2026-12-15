@@ -180,6 +180,15 @@ void UComponenteCombateJE::PedirPesado()
 	Empezar(ESerieAtaqueJE::Pesado, 0);
 }
 
+void UComponenteCombateJE::ContinuarCombo(int32 Paso)
+{
+	if (Arma && !Atacando() && Arma->ComboLigero.IsValidIndex(Paso))
+	{
+		UltimoLigero = Paso;
+		VentanaCombo = Arma->VentanaCombo;
+	}
+}
+
 bool UComponenteCombateJE::PuedeCancelarCon(EAccionJE Accion) const
 {
 	switch (FaseActual)

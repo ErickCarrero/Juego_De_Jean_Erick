@@ -170,6 +170,8 @@ private:
 	void Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo);
 	/** Avisa un evento (esquivar, parry, recibir dano) a reliquias y cartas. */
 	void Avisar(FGameplayTag Evento);
+	/** Enfriamiento real de una habilidad: la base menos el atributo ReduccionEnfriamiento (tope 90%). */
+	float Enfriamiento(float Base) const;
 	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
 	float VidaActual() const;
 	float VidaMaxima() const;

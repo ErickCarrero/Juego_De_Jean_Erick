@@ -41,6 +41,8 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Cancelaciones: `UComponenteCombateJE::PuedeCancelarCon` es la unica tabla (en el golpe nada corta; en
   anticipacion, carga y recuperacion temprana solo esquivar; desde `Cancelable` todo). Lo apretado antes de
   tiempo espera `TiempoBuffer` (0.3 s); en Filo, `UKitFilo::AccionGuardada` guarda ataques y habilidades.
+- Habilidades de Filo: su enfriamiento usa `ReduccionEnfriamiento` (`UKitFilo::Enfriamiento`), avisan
+  `Evento.UsarHabilidad` (para objetos que reaccionen) y el Paso fantasma abre combo (`ContinuarCombo`).
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)

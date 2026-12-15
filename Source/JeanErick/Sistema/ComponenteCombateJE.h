@@ -65,6 +65,8 @@ public:
 	void FijarPesadoMantenido(bool bMantenido) { bPesadoMantenido = bMantenido; }
 	/** Corta el ataque actual (esquivar, habilidades, recibir un golpe). */
 	void Interrumpir();
+	/** Deja el combo ligero como si el ultimo corte hecho fuera el paso Paso (una habilidad que abre combo). */
+	void ContinuarCombo(int32 Paso);
 
 	// ---------- Estado ----------
 	EFaseAtaqueJE Fase() const { return FaseActual; }
