@@ -269,7 +269,7 @@ ANaveBase::ANaveBase()
 	CamaraHolo->SetupAttachment(Raiz);
 	CamaraHolo->bCaptureEveryFrame = false;
 	CamaraHolo->bCaptureOnMovement = false;
-	CamaraHolo->FOVAngle = 42.f;
+	CamaraHolo->FOVAngle = 38.f;
 	CamaraHolo->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
 	CamaraHolo->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 
@@ -619,7 +619,7 @@ void ANaveBase::Armar()
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
 	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + 40.f, 310.f));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 44.f, AltoPuente + 184.f));
+	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 46.f, AltoPuente + 212.f));
 	Carteles[6]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 
 	// ---------- Pantalla de la terminal ----------
@@ -629,6 +629,7 @@ void ANaveBase::Armar()
 	// ---------- Proyector del holograma: haz suave y anillos ----------
 	HazHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 101.f + 37.f));
 	HazHolo->SetRelativeScale3D(FVector(0.07f, 0.07f, 0.74f));
+	HazHolo->SetVisibility(false);
 	AnilloHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f));
 	AnilloHolo->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.004f));
 	AnilloHolo2->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 103.f));
@@ -636,7 +637,7 @@ void ANaveBase::Armar()
 
 	// Un poco desde arriba: el plano de escaneo se ve como elipse y no como una raya.
 	CamaraHolo->SetRelativeLocation(PosHolo + FVector(-170.f, 0.f, 175.f + 46.f));
-	CamaraHolo->SetRelativeRotation(FRotator(-15.f, 0.f, 0.f));
+	CamaraHolo->SetRelativeRotation((FVector(170.f, 0.f, -46.f)).Rotation());
 
 	ArmarBahia();
 }
@@ -725,7 +726,7 @@ void ANaveBase::FormaModulo(int32 i)
 	Soportes[i]->SetRelativeScale3D(FVector(1.f));
 	LucesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 34.f, 70.f));
 	HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 62.f));
-	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 32.f, AltoPuente + 180.f));
+	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 32.f, AltoPuente + 177.f));
 	NombresModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 92.5f, AltoPuente + 23.f));
 	EstadosModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
@@ -1271,7 +1272,6 @@ void ANaveBase::CapturarHolo(bool bSi)
 		CamaraHolo->SetShowFlagSettings(Banderas);
 		CamaraHolo->ClearShowOnlyComponents();
 		CamaraHolo->ShowOnlyComponent(Holograma.Get());
-		CamaraHolo->ShowOnlyComponent(AnilloHolo.Get());
 	}
 	CamaraHolo->bCaptureEveryFrame = bSi;
 }
