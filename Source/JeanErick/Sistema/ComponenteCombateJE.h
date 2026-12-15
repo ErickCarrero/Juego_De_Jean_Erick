@@ -96,7 +96,8 @@ private:
 	const TArray<FPasoAtaqueJE>* Lista(ESerieAtaqueJE S) const;
 	const FPasoAtaqueJE* PasoEnCurso() const;
 	bool Empezar(ESerieAtaqueJE S, int32 i);
-	void Terminar();
+	/** Fin del ataque. bSoltar: la animacion se suelta ya (con la mezcla del paso) aunque no haya llegado al final. */
+	void Terminar(bool bSoltar = false);
 	void BuscarGolpes(const FPasoAtaqueJE& P);
 	void Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P);
 	float Ritmo() const;

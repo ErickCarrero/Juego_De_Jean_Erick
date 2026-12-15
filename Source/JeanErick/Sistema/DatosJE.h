@@ -382,9 +382,17 @@ struct JEANERICK_API FPasoAtaqueJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
 	float Cancelable = 0.35f;
 
-	/** Fin de la recuperacion: el personaje queda libre. */
+	/** Fin de la recuperacion: el personaje queda libre (si la animacion sigue, se suelta con MezclaSalida). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
 	float Duracion = 0.7f;
+
+	/** Desde aqui, moverse corta la recuperacion y suelta la animacion (-1 = nunca: solo la termina Duracion). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos")
+	float SalidaMovimiento = -1.f;
+
+	/** Segundos de mezcla al soltar la animacion antes de su final (salida por movimiento o por Duracion). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float MezclaSalida = 0.18f;
 
 	// ---------- Dano ----------
 	/** Multiplica el dano base del arma. */

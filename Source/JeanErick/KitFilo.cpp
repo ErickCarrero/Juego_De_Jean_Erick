@@ -685,18 +685,21 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->Sonidos.Parry = Sonido(TEXT("S_Parry"));
 
 	// Combo ligero: mismos cuadros que antes (tajo en 4/4/7, golpe en 7/8/10), ahora con ventana de golpe,
-	// punto de cancelacion y recuperacion.
+	// punto de cancelacion y recuperacion. Recuperacion corta: se encadena 0.07 s despues del golpe, moverse
+	// suelta el ataque un poco despues y la cola de la animacion se mezcla con la locomocion.
 	auto Corte = [&](FName Seccion, float CuadroTajo, float CuadroGolpe, float Cancelar, float Dur, float MultDano, float Alcance, float Aturdir, float Avance, int32 Visual)
 	{
 		FPasoAtaqueJE P;
 		P.Montaje = Combo;
 		P.Seccion = Seccion;
-		P.Velocidad = 1.3f;
+		P.Velocidad = 1.4f;
 		P.TiempoEfecto = CuadroTajo * F;
 		P.InicioGolpe = CuadroGolpe * F - 0.03f;
 		P.FinGolpe = CuadroGolpe * F + 0.06f;
 		P.Cancelable = Cancelar;
 		P.Duracion = Dur;
+		P.SalidaMovimiento = Cancelar + 0.05f;
+		P.MezclaSalida = 0.16f;
 		P.MultDano = MultDano;
 		P.Alcance = Alcance;
 		P.AnchoArco = 0.25f;
@@ -708,9 +711,9 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 		return P;
 	};
 	Arma->ComboLigero.Reset();
-	Arma->ComboLigero.Add(Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.1f, 0.75f, 1.f, 240.f, 0.f, 500.f, 0));
-	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.1f, 0.8f, 1.f, 240.f, 0.f, 500.f, 1));
-	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.65f, 0.95f, 1.75f, 280.f, 1.2f, 850.f, 2);
+	Arma->ComboLigero.Add(Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.07f, 0.6f, 1.f, 240.f, 0.f, 500.f, 0));
+	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 500.f, 1));
+	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 850.f, 2);
 	Final.Empuje = 520.f;
 	Final.Impacto.PausaGolpe = 0.06f;
 	Final.Impacto.EscalaSacudida = 3.f;
@@ -722,12 +725,15 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	// anticipacion (cuadro 9): hasta 60% mas de dano, mas empuje y mas peso en el impacto.
 	FPasoAtaqueJE Pesado;
 	Pesado.Montaje = Fuerte;
-	Pesado.Velocidad = 1.15f;
+	Pesado.Velocidad = 1.2f;
 	Pesado.TiempoEfecto = 12.f * F;
 	Pesado.InicioGolpe = 14.f * F - 0.03f;
 	Pesado.FinGolpe = 14.f * F + 0.07f;
-	Pesado.Cancelable = 27.f * F;
-	Pesado.Duracion = 1.1f;
+	// Recuperacion moderada: sigue siendo el ataque lento, pero suelta antes que la animacion completa.
+	Pesado.Cancelable = 24.f * F;
+	Pesado.Duracion = 1.f;
+	Pesado.SalidaMovimiento = 26.f * F;
+	Pesado.MezclaSalida = 0.22f;
 	Pesado.MultDano = 2.25f;
 	Pesado.Alcance = 300.f;
 	Pesado.AnchoArco = 0.3f;
@@ -746,13 +752,13 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->ComboPesado.Add(Pesado);
 
 	// Corte en retirada (atras + clic): salta hacia atras y corta hacia adelante con el reves.
-	FPasoAtaqueJE Atras = Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.12f, 0.8f, 1.1f, 230.f, 0.f, 0.f, 1);
+	FPasoAtaqueJE Atras = Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.1f, 0.7f, 1.1f, 230.f, 0.f, 0.f, 1);
 	Atras.Retroceso = 750.f;
 	Arma->AtaqueAtras.Reset();
 	Arma->AtaqueAtras.Add(Atras);
 
 	// Picada (clic en el aire): baja en picada con el corte vertical y golpea todo alrededor al caer.
-	FPasoAtaqueJE Picada = Corte(TEXT("Corte3"), 7.f, 10.f, 0.6f, 0.9f, 1.5f, 260.f, 0.8f, 0.f, 3);
+	FPasoAtaqueJE Picada = Corte(TEXT("Corte3"), 7.f, 10.f, 0.5f, 0.8f, 1.5f, 260.f, 0.8f, 0.f, 3);
 	Picada.AnchoArco = -1.f;
 	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
 	Picada.Empuje = 600.f;

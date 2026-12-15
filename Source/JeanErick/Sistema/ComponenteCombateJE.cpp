@@ -17,6 +17,8 @@
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 UComponenteCombateJE::UComponenteCombateJE()
 {
@@ -247,9 +249,23 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	return true;
 }
 
-void UComponenteCombateJE::Terminar()
+void UComponenteCombateJE::Terminar(bool bSoltar)
 {
 	const bool bEraLigero = Serie == ESerieAtaqueJE::Ligero;
+	const FPasoAtaqueJE* P = PasoEnCurso();
+	UAnimInstance* Anim = Animacion();
+	// En las pruebas automaticas queda registrado cuanto dura cada ataque en tiempo real.
+	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
+	if (bRegistrar)
+	{
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_FIN serie=%d paso=%d real=%.2fs anim=%.2fs ritmo=%.2f %s"), (int32)Serie, Indice, TiempoReal, T, RitmoBase,
+			P && P->SalidaMovimiento >= 0.f && T < P->Duracion ? TEXT("salida_movimiento") : TEXT("completo"));
+	}
+	if (bSoltar && P && Anim && MontajeEnCurso && Anim->Montage_IsPlaying(MontajeEnCurso))
+	{
+		// La cola de la animacion (volver a la guardia) ya no hace falta: mezcla hacia la locomocion.
+		Anim->Montage_Stop(P->MezclaSalida, MontajeEnCurso);
+	}
 	SoltarMontaje();
 	FaseActual = EFaseAtaqueJE::Libre;
 	MontajeEnCurso = nullptr;
@@ -437,9 +453,16 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 		UsarBuffer();
 		return;
 	}
+	// Salida por movimiento: en la recuperacion, mover el control suelta el ataque (no espera la cola).
+	if (FaseActual == EFaseAtaqueJE::Recuperacion && P->SalidaMovimiento >= 0.f && T >= P->SalidaMovimiento
+		&& DireccionPedida && !DireccionPedida().IsNearlyZero())
+	{
+		Terminar(true);
+		return;
+	}
 	if (T >= P->Duracion)
 	{
-		Terminar();
+		Terminar(true);
 	}
 }
 

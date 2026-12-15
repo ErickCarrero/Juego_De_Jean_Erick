@@ -36,6 +36,9 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Los enemigos se registran en `SubsistemaCombateJE` y reciben golpes por `IObjetivoDanoJE`.
 - `Tools/ImportarCombate.py` importa los sonidos (`Arte/Sonidos/Combate`) y crea `DA_Katana_Filo` para ajustarla
   en el editor sin compilar.
+- Recuperacion: `Cancelable` (encadenar), `SalidaMovimiento` (mover el control suelta el ataque) y `Duracion`
+  (fin); al soltar antes del final la animacion se mezcla en `MezclaSalida` segundos.
+- `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)
 
