@@ -7,6 +7,7 @@
 #include "MonstruoPrueba.h"
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
+#include "EquipoJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
 #include "DanoJE.h"
@@ -341,6 +342,10 @@ void UKitFilo::BeginPlay()
 				UE_LOG(LogTemp, Error, TEXT("Filo: falta ABP_Filo (corre Tools/ConstruirAnimFilo.py)"));
 			}
 		}
+		// Equipo visible: si estan importados el cuerpo sin katana y la katana aparte, la katana pasa a ser una
+		// malla que sigue la pose (asi se puede cambiar de arma); si no, Filo queda como siempre.
+		Equipo = UComponenteEquipoJE::Asegurar(C, TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"),
+			TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana"));
 
 		// Anillo del Circulo de filos.
 		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -426,6 +431,10 @@ void UKitFilo::BeginPlay()
 	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
 	{
 		PrepararPruebaCombate();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaEquipo")))
+	{
+		PrepararPruebaEquipo();
 	}
 }
 
@@ -700,6 +709,79 @@ void UKitFilo::PrepararPruebaCombate()
 		AnotarAtributos(TEXT("partida nueva"));
 	});
 	Despues(13.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
+void UKitFilo::PrepararPruebaEquipo()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA_INICIO arma_separada=%d"), Equipo && Equipo->ArmaSeparada() ? 1 : 0);
+	// Quieto en un piso plano; la camara gira alrededor (bVistas fija el giro cada cuadro).
+	bVistas = true;
+	const FVector Centro(0.f, -40000.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(40.f, 40.f, 1.f));
+	}
+	C->TeleportTo(Centro + FVector(0.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+	{
+		Brazo->TargetArmLength = 300.f;
+		Brazo->SocketOffset = FVector::ZeroVector;
+		Brazo->bEnableCameraLag = false;
+		Brazo->bEnableCameraRotationLag = false;
+	}
+	if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+	{
+		Cam->SetFieldOfView(50.f);
+		Cam->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	auto Vueltas = [this](const FString& Nombre, float Desde)
+	{
+		// De frente (camara del lado +X mirando a Filo), de lado y de atras.
+		Despues(Desde, [this]() { YawVista = 180.f; });
+		Despues(Desde + 0.5f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_frente")); });
+		Despues(Desde + 0.7f, [this]() { YawVista = 90.f; });
+		Despues(Desde + 1.2f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_lado")); });
+		Despues(Desde + 1.4f, [this]() { YawVista = 0.f; });
+		Despues(Desde + 1.9f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_atras")); });
+	};
+	Vueltas(TEXT("1_base"), 1.5f);
+	Despues(3.8f, [this]()
+	{
+		if (Partida)
+		{
+			for (UDatosObjetoJE* O : UDatosEquipoJE::DePrueba())
+			{
+				Partida->Ganar(O);
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA puesto: %s | defensa=%.0f dano=%.2f vel_ataque=%.2f mov=%.2f"), Equipo ? *Equipo->Resumen() : TEXT("-"),
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f, Progresion ? Progresion->Valor(UAtributosJE::GetMultDanoAttribute()) : -1.f,
+			Progresion ? Progresion->Valor(UAtributosJE::GetVelocidadAtaqueAttribute()) : -1.f, Progresion ? Progresion->Valor(UAtributosJE::GetVelocidadMovAttribute()) : -1.f);
+	});
+	Vueltas(TEXT("2_equipado"), 4.2f);
+	// Un corte con la nodachi puesta (la malla sigue la animacion).
+	Despues(6.4f, [this]() { YawVista = 90.f; GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.62f, [this]() { Foto(TEXT("equipo_3_corte_nodachi")); });
+	Despues(7.4f, [this]()
+	{
+		if (Partida)
+		{
+			Partida->EmpezarPartida();
+		}
+		UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA partida nueva: equipo='%s' defensa=%.0f"), Equipo ? *Equipo->Resumen() : TEXT("-"),
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f);
+	});
+	Vueltas(TEXT("4_partida_nueva"), 7.8f);
+	Despues(10.2f, [this]() { UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
 }
 
 void UKitFilo::AnotarAtributos(const TCHAR* Cuando) const
@@ -2105,6 +2187,11 @@ FString UKitFilo::TextoHabilidades() const
 	if (!Objetos.IsEmpty())
 	{
 		Texto += FString::Printf(TEXT("\nPartida %d:  %s"), Partida->Numero(), *Objetos);
+	}
+	const FString Puesto = Equipo ? Equipo->Resumen() : FString();
+	if (!Puesto.IsEmpty())
+	{
+		Texto += FString::Printf(TEXT("\nEquipo:  %s"), *Puesto);
 	}
 	return Texto;
 }

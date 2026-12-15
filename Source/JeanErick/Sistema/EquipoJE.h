@@ -1,0 +1,87 @@
+// Equipo visible (arma y armadura) de la partida. Cada pieza es una malla con el MISMO esqueleto del personaje
+// que sigue su pose (Leader Pose): no hacen falta sockets ni reajustar animaciones. Las mallas las arma
+// Arte/Filo/equipo.py en Blender (cuerpo sin katana, katana, y piezas de PRUEBA) y las importa
+// Tools/ImportarEquipoFilo.py. Si no estan importadas, Filo queda como siempre (katana pegada al cuerpo) y
+// el equipo da sus bonos sin cambiar como se ve.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "DatosJE.h"
+#include "EquipoJE.generated.h"
+
+class USkeletalMesh;
+class USkeletalMeshComponent;
+class UComponenteProgresionJE;
+
+UENUM(BlueprintType)
+enum class ERanuraEquipoJE : uint8
+{
+	Arma,
+	Casco,
+	Pecho,
+	Hombros,
+	Guantes,
+	Botas
+};
+
+/** Una pieza de equipo: bonos chicos (Modificadores) + como se ve. Se tiene una por ranura. */
+UCLASS(BlueprintType)
+class JEANERICK_API UDatosEquipoJE : public UDatosObjetoJE
+{
+	GENERATED_BODY()
+
+public:
+	UDatosEquipoJE();
+	virtual FName TipoDeAsset() const override { return TEXT("Equipo"); }
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Equipo")
+	ERanuraEquipoJE Ranura = ERanuraEquipoJE::Casco;
+
+	/** Malla con el esqueleto del personaje (sigue su pose). En la ranura Arma reemplaza al arma base. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Equipo")
+	TSoftObjectPtr<USkeletalMesh> Malla;
+
+	/** Equipo de PRUEBA hecho en codigo (nodachi, casco, grebas). No es el catalogo final. */
+	static const TArray<UDatosObjetoJE*>& DePrueba();
+};
+
+UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
+class JEANERICK_API UComponenteEquipoJE : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UComponenteEquipoJE();
+
+	/** Lo agrega al personaje (con progresion y partida) y prepara el cuerpo separado del arma base. */
+	static UComponenteEquipoJE* Asegurar(AActor* Actor, const TCHAR* Cuerpo, const TCHAR* ArmaBase);
+
+	/** Pone la pieza en su ranura (saca la que hubiera: sus bonos se van con ella). */
+	UFUNCTION(BlueprintCallable, Category = "Equipo")
+	bool Equipar(UDatosEquipoJE* Equipo);
+
+	/** Saca todo: vuelve al arma base y sin armadura (partida nueva). */
+	UFUNCTION(BlueprintCallable, Category = "Equipo")
+	void QuitarTodo();
+
+	UDatosEquipoJE* EnRanura(ERanuraEquipoJE Ranura) const;
+	/** "Nodachi (PRUEBA), Casco (PRUEBA)" (vacio si no hay nada). */
+	FString Resumen() const;
+	/** Si el cuerpo y el arma estan separados (si no, el arma no se puede cambiar de aspecto). */
+	bool ArmaSeparada() const { return ArmaBase != nullptr; }
+
+private:
+	void PrepararCuerpo(const TCHAR* Cuerpo, const TCHAR* Arma);
+	USkeletalMeshComponent* CrearMalla(USkeletalMesh* Malla, FName Nombre);
+	USkeletalMeshComponent* CuerpoPrincipal() const;
+	void ActualizarArmaBase();
+
+	UPROPERTY()
+	TMap<ERanuraEquipoJE, TObjectPtr<UDatosEquipoJE>> Puesto;
+	UPROPERTY()
+	TMap<ERanuraEquipoJE, TObjectPtr<USkeletalMeshComponent>> Mallas;
+	/** El arma de siempre (la katana de Filo) cuando el cuerpo viene sin ella. */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> ArmaBase;
+};

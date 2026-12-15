@@ -26,6 +26,7 @@ class UMaterialInstanceDynamic;
 class SWidget;
 class UComponenteProgresionJE;
 class UComponentePartidaJE;
+class UComponenteEquipoJE;
 class UComponenteCombateJE;
 class UDatosArmaJE;
 
@@ -164,6 +165,9 @@ private:
 	/** Prueba de combate (-PruebaCombate): pone un monstruo de prueba delante y usa combo, fuerte, Paso fantasma
 	 *  y Circulo; el log anota dano, reacciones, stagger, enfriamientos y feedback. Cierra sola. */
 	void PrepararPruebaCombate();
+	/** Fotos del equipo (-PruebaEquipo): Filo sin nada, con nodachi + casco + grebas, y otra vez tras una partida
+	 *  nueva, de frente, de lado y de atras (Saved/Vistas/equipo_*). */
+	void PrepararPruebaEquipo();
 	void Foto(const FString& Nombre);
 	void PasoFantasma();
 	void EmpezarCirculo();
@@ -243,6 +247,9 @@ private:
 	/** Lo ganado en la partida actual (se pierde al morir o al empezar otra). */
 	UPROPERTY()
 	TObjectPtr<UComponentePartidaJE> Partida;
+	/** Arma y armadura visibles de la partida (Sistema/EquipoJE). */
+	UPROPERTY()
+	TObjectPtr<UComponenteEquipoJE> Equipo;
 	/** Anota en el log los atributos que cambian los objetos de partida (pruebas). */
 	void AnotarAtributos(const TCHAR* Cuando) const;
 

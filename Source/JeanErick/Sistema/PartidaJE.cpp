@@ -3,6 +3,7 @@
 #include "AtributosJE.h"
 #include "DatosJE.h"
 #include "EtiquetasJE.h"
+#include "EquipoJE.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "UObject/StrongObjectPtr.h"
@@ -51,7 +52,9 @@ const TArray<UDatosObjetoJE*>& ULibreriaPartidaJE::ObjetosDePrueba()
 TArray<UDatosObjetoJE*> ULibreriaPartidaJE::ObjetosDePartida()
 {
 	TArray<UDatosObjetoJE*> L = UComponenteProgresionJE::CargarTodos(TEXT("Reliquia"));
+	L.Append(UComponenteProgresionJE::CargarTodos(TEXT("Equipo")));
 	L.Append(ObjetosDePrueba());
+	L.Append(UDatosEquipoJE::DePrueba());
 	return L;
 }
 
@@ -141,6 +144,18 @@ void UComponentePartidaJE::EmpezarPartida()
 bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 {
 	UComponenteProgresionJE* Prog = Progresion();
+	// El equipo va a su ranura (reemplaza al anterior); se pierde igual al empezar otra partida.
+	if (UDatosEquipoJE* Equipo = Cast<UDatosEquipoJE>(Objeto))
+	{
+		UComponenteEquipoJE* E = GetOwner() ? GetOwner()->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+		if (!E || !E->Equipar(Equipo))
+		{
+			return false;
+		}
+		UE_LOG(LogTemp, Display, TEXT("PARTIDA_EQUIPO %s"), *Equipo->Nombre.ToString());
+		AlGanarObjeto.Broadcast(Objeto, 1);
+		return true;
+	}
 	if (!Prog || !Objeto || !Prog->Adquirir(Objeto))
 	{
 		return false;
