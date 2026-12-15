@@ -713,9 +713,9 @@ void UKitFilo::PrepararPruebaCombate()
 				{
 					return;
 				}
-				// Arriba del monstruo (o al lado), mirandolo, y en el aire: el clic hace la picada.
+				// Bien alto sobre el monstruo (o al lado), asi la picada llega a esperar en el aire antes de tocarlo.
 				const FVector M = Monstruo->GetActorLocation();
-				const FVector Donde = M + FVector(-Caso.Atras, Caso.Lado, 320.f);
+				const FVector Donde = M + FVector(-Caso.Atras, Caso.Lado, 900.f);
 				Ch->TeleportTo(Donde, FRotator::ZeroRotator, false, true);
 				Ch->GetCharacterMovement()->StopMovementImmediately();
 				Ch->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
