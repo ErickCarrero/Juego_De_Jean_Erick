@@ -72,7 +72,7 @@ namespace
 {
 	bool RegistrarPrueba()
 	{
-		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
+		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
 		return bSi;
 	}
 }
@@ -599,6 +599,10 @@ void UComponenteCombateJE::PausaGolpe(AActor* Objetivo, float Segundos)
 		return;
 	}
 	Pausa = FMath::Max(Pausa, Segundos);
+	if (RegistrarPrueba())
+	{
+		UE_LOG(LogTemp, Display, TEXT("FEEDBACK pausa=%.3fs"), Segundos);
+	}
 	if (Objetivo)
 	{
 		Objetivo->CustomTimeDilation = 0.05f;
@@ -634,6 +638,10 @@ void UComponenteCombateJE::Sacudir(float Amplitud, float Segundos)
 	ACharacter* C = Personaje();
 	// Poca sacudida: se siente el golpe sin marear (todas pasan por aqui, tambien las de las habilidades).
 	Amplitud = FMath::Min(Amplitud * IntensidadSacudida, SacudidaMaxima);
+	if (RegistrarPrueba())
+	{
+		UE_LOG(LogTemp, Display, TEXT("FEEDBACK sacudida=%.2fcm %.2fs"), Amplitud, Segundos);
+	}
 	if (!C || !C->IsLocallyControlled() || Amplitud <= 0.f)
 	{
 		return;

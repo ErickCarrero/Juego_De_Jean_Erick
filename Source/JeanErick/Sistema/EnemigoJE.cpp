@@ -23,6 +23,8 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 AEnemigoJE::AEnemigoJE()
 {
@@ -623,6 +625,13 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	Empuje = Dir.GetSafeNormal() * Fuerza * (1.f - DatosEnUso->ResistenciaEmpuje);
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
+	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
+	if (bRegistrar)
+	{
+		UE_LOG(LogTemp, Display, TEXT("ENEMIGO_GOLPE t=%.2f dano=%.1f%s tipo=%s vida=%.0f aguante=%.0f reaccion=%.2fs peso=%.2f"),
+			GetWorld()->GetTimeSeconds(), Hecho, Info.bCritico ? TEXT(" CRITICO") : TEXT(""), *Info.Tipo.ToString(), Vida, AguanteActual,
+			GolpeadoTotal, PesoGolpe);
+	}
 	if (Vida <= 0.f)
 	{
 		Morir();
@@ -652,6 +661,10 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 
 void AEnemigoJE::Stagger()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("ENEMIGO_STAGGER t=%.2f"), GetWorld()->GetTimeSeconds());
+	}
 	AguanteActual = DatosEnUso->Aguante;
 	Estado = EEstadoEnemigoJE::Stagger;
 	Reloj = DatosEnUso->DuracionStagger;

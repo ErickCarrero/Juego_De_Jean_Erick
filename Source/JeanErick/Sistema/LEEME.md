@@ -46,6 +46,8 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Feedback: `IntensidadSacudida` (0.6), `SacudidaMaxima` (3 cm) y `PausaMaxima` (0.09 s) en el componente de
   combate limitan todas las sacudidas y pausas. Los enemigos reaccionan a cada golpe con
   `AEnemigoJE::DesplazamientoGolpe/LadeoGolpe` (se van hacia atras y se ladean, mas en los pesados).
+- Prueba de combate: `UnrealEditor.exe JeanErick.uproject -game -PruebaCombate` pone un monstruo delante, usa
+  combo, fuerte, Paso fantasma y Circulo, anota `ENEMIGO_GOLPE`, `FEEDBACK`, `COMBATE_PRUEBA` y cierra sola.
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)
