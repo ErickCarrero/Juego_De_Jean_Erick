@@ -34,3 +34,6 @@ desktop.ini
 
 # Soluciones generadas (formato nuevo de VS)
 *.slnx
+
+# Copias de respaldo de Blender
+*.blend1

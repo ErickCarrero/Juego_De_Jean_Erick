@@ -171,7 +171,8 @@ COLUMNA = ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05"]
 REPOSO = dict(cadera=(0, 0, 0), giro=0.0, torso=0.0, inclina=0.0, ladea=0.0, cabeza=None,
               mano=(0.3, 0.2, 0.96), hoja=(0.3, 0.8, -0.5), filo=(-0.6, 0.3, -0.2),
               manoL=(-0.34, 0.06, 0.98), pieR=(0, 0, 0, 0), pieL=(0, 0, 0, 0), rel=False,
-              cadera_inc=0.0, cadera_lad=0.0, voltereta=0.0, volt_h=1.0)
+              cadera_inc=0.0, cadera_lad=0.0, voltereta=0.0, volt_h=1.0,
+              avance=0.0, lado_av=0.0, pies_mundo=False)
 
 def completar(p, previo):
     q = dict(previo); q.update(p)
@@ -181,9 +182,18 @@ def aplicar(p, frame):
     """Pone los objetivos de la pose p y los guarda como claves en el cuadro dado."""
     giro = p["giro"]
     rel = p["rel"]
+    # avance de la raiz (root motion): el hueso root y todo el cuerpo se mueven; los pies con pies_mundo
+    # quedan donde se dicen (plantados en el piso aunque el cuerpo avance)
+    av = W(p["lado_av"], p["avance"], 0.0)
+    PB["root"].location = av
+    PB["root"].keyframe_insert("location", frame=frame)
+    Ta = Matrix.Translation(av)
     # voltereta: todo el cuerpo gira hacia adelante alrededor de un punto a la altura volt_h
     piv = Vector((0, 0, p["volt_h"] * 100.0))
-    Tv = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(p["voltereta"]), 4, "X") @ Matrix.Translation(-piv)
+    Tv = Ta @ Matrix.Translation(piv) @ Matrix.Rotation(math.radians(p["voltereta"]), 4, "X") @ Matrix.Translation(-piv)
+    Tp = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(p["voltereta"]), 4, "X") @ Matrix.Translation(-piv)
+    if not p["pies_mundo"]:
+        Tp = Ta @ Tp
     E_Giro.location = (Tv @ (rest("pelvis").translation + W(*p["cadera"])).to_4d()).to_3d()
     # cadera: giro (Z), inclinacion hacia adelante (X) y ladeo (Y; positivo = baja el lado derecho)
     E_Giro.rotation_euler = (math.radians(p["voltereta"] + p["cadera_inc"]), math.radians(-p["cadera_lad"]), math.radians(giro))
@@ -208,7 +218,7 @@ def aplicar(p, frame):
         if p.get("pies_giran"):
             pos = rest("pelvis").translation * Vector((1, 1, 0)) + rotz(pos - rest("pelvis").translation * Vector((1, 1, 0)), giro)
             rp = Matrix.Rotation(math.radians(yaw + giro), 3, "Z")
-        poner_matriz(emp, Tv @ mat_hueso_en("foot_" + lado, rp, pos))
+        poner_matriz(emp, Tp @ mat_hueso_en("foot_" + lado, rp, pos))
     for o in (E_ManoR, E_ManoL, E_PieR, E_PieL):
         o.keyframe_insert("location", frame=frame)
         o.keyframe_insert("rotation_quaternion", frame=frame)
@@ -530,6 +540,241 @@ animacion("Filo_Aterrizar", 1300, [
     (16, dict(IDLE)),
 ])
 
+# ================================================================ arranques, frenadas y giros
+# Arrancar y frenar llevan el avance en el hueso root (root motion) y los pies plantados en el piso:
+# el avance sigue la misma fisica que el personaje en el juego (acelera y frena parejo), asi que si
+# la animacion va al ritmo de la velocidad los pies no patinan.
+FPS = 30.0
+V_TROTE = 6.0     # m/s: trote del juego (600 cm/s, igual que las animaciones del maniqui)
+V_CAMINA = 3.0    # m/s
+ACEL = 24.0       # m/s2: MaxAcceleration 2400
+FRENO = 24.0      # m/s2: BrakingDecelerationWalking 2400 (sin friccion de frenado)
+
+def avance_arranque(f, vmax, a=ACEL):
+    t = f / FPS
+    ta = vmax / a
+    return 0.5 * a * t * t if t <= ta else 0.5 * a * ta * ta + vmax * (t - ta)
+
+def avance_frenada(f, v0, d=FRENO):
+    t = min(f / FPS, v0 / d)
+    return v0 * t - 0.5 * d * t * t
+
+def suave(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+def mezcla(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+def zancada(f, f_desp, f_aterr, x0, x1, alto=0.12, dr0=0.0, dr1=0.0, yaw0=0.0, yaw1=0.0, punta=25.0):
+    """Un pie que levanta el talon, despega en f_desp (en x0, metros adelante), vuela y aterriza de talon
+    en f_aterr (en x1). Antes y despues queda plano en el piso."""
+    if f <= f_desp - 3:
+        return pie(x0, dr=dr0, yaw=yaw0)
+    if f < f_desp:
+        k = (f - (f_desp - 3)) / 3.0
+        return pie(x0, cab=-punta * k, apoyo="punta", dr=dr0, yaw=yaw0)
+    if f < f_aterr:
+        t = (f - f_desp) / float(f_aterr - f_desp)
+        s = suave(t)
+        return pie(x0 + (x1 - x0) * s, du=alto * math.sin(math.pi * t), cab=-punta + (punta + 12) * t,
+                   dr=dr0 + (dr1 - dr0) * s, yaw=yaw0 + (yaw1 - yaw0) * s)
+    k = min(1.0, (f - f_aterr) / 2.0)
+    if k < 1.0:
+        return pie(x1, cab=12 * (1 - k), apoyo="talon", dr=dr1, yaw=yaw1)
+    return pie(x1, dr=dr1, yaw=yaw1)
+
+# ---------------------------------------------------------------- arrancar a correr (12 cuadros)
+def _arranca_corre(f):
+    av = avance_arranque(f, V_TROTE)
+    k = suave(f / 8.0)
+    pr = zancada(f, 2, 8, -0.07, avance_arranque(8, V_TROTE) + 0.25, alto=0.16, dr0=0.02, yaw0=18, punta=30)
+    if f >= 9:
+        pr = pie(avance_arranque(8, V_TROTE) + 0.25, cab=-30 * suave((f - 9) / 3.0), apoyo="punta")
+    pl = zancada(f, 7, 15, 0.08, avance_arranque(15, V_TROTE) + 0.25, alto=0.2, dr0=-0.02, yaw0=-8, punta=35)
+    s = math.sin(math.pi * min(1.0, f / 8.0))          # brazos: el izquierdo adelante cuando la pierna derecha avanza
+    return dict(IDLE, avance=av, pies_mundo=True, pieR=pr, pieL=pl,
+                cadera=(0.0, 0.0, -0.05 - 0.05 * math.sin(math.pi * min(1.0, f / 6.0)) - 0.025 * k),
+                inclina=5 + 13 * k - 2 * suave((f - 8) / 4.0), giro=-6 + 10 * s, torso=4 - 14 * s,
+                hoja=mezcla((0.32, 0.78, -0.53), (0.32, -0.8, -0.5), k), filo=mezcla((-0.6, 0.3, -0.2), (0.0, -0.3, -1.0), k),
+                mano=mezcla((0.3, 0.2, 0.95), (0.31, -0.12, 0.98), k), manoL=(-0.3 + 0.06 * k, 0.07 + 0.22 * s, 0.97 + 0.1 * s),
+                cabeza=-4 * s)
+animacion("Filo_ArrancarCorrer", 1400, [(f, _arranca_corre(f)) for f in range(0, 13)])
+
+# ---------------------------------------------------------------- arrancar a caminar (16 cuadros)
+def _arranca_camina(f):
+    av = avance_arranque(f, V_CAMINA)
+    pr = zancada(f, 3, 11, -0.07, avance_arranque(11, V_CAMINA) + 0.3, alto=0.1, dr0=0.02, yaw0=18, yaw1=4)
+    pl = zancada(f, 14, 24, 0.08, avance_arranque(24, V_CAMINA) + 0.3, alto=0.1, dr0=-0.02, yaw0=-8, yaw1=-4)
+    s = math.sin(math.pi * min(1.0, f / 11.0))
+    b = math.sin(math.pi * min(1.0, max(0.0, f - 2) / 9.0))
+    k = suave(f / 10.0)
+    return dict(IDLE, avance=av, pies_mundo=True, pieR=pr, pieL=pl,
+                cadera=(0.0, 0.0, -0.05 + 0.02 * b - 0.02 * suave((f - 10) / 3.0)), inclina=5 + 3 * k,
+                giro=-6 + 9 * s, torso=4 - 10 * s, cabeza=-3 * s,
+                hoja=mezcla((0.32, 0.78, -0.53), (0.35, -0.8, -0.48), k), filo=mezcla((-0.6, 0.3, -0.2), (0.0, -0.3, -1.0), k),
+                mano=mezcla((0.3, 0.2, 0.95), (0.33, -0.04, 0.95), k), manoL=(-0.32, 0.07 + 0.16 * s, 0.97 + 0.02 * s))
+animacion("Filo_ArrancarCaminar", 1500, [(f, _arranca_camina(f)) for f in range(0, 17)])
+
+# ---------------------------------------------------------------- frenar desde el trote (18 cuadros)
+def _frena(f):
+    av = avance_frenada(f, V_TROTE)
+    fin = avance_frenada(30, V_TROTE)                    # 0.75 m
+    pr = pie(0.55, cab=12 * (1 - suave(f / 2.0)), apoyo="talon" if f < 2 else None, dr=0.02, yaw=4)
+    if f >= 10:                                          # acomoda el pie derecho para quedar en guardia
+        pr = zancada(f, 11, 16, 0.55, fin - 0.07, alto=0.05, dr0=0.02, yaw0=4, yaw1=18, punta=12)
+    pl = zancada(f, 0, 6, -0.38, fin + 0.08, alto=0.14, dr1=-0.02, yaw0=-4, yaw1=-8, punta=30)
+    frenazo = math.sin(math.pi * min(1.0, f / 8.0))      # 0 -> 1 -> 0 mientras frena
+    vuelve = suave((f - 6) / 12.0)
+    k = suave(f / 12.0)
+    return dict(IDLE, avance=av, pies_mundo=True, pieR=pr, pieL=pl,
+                cadera=(0.0, 0.0, -0.08 - 0.05 * frenazo + 0.03 * vuelve),
+                inclina=(14 - 22 * frenazo) * (1 - vuelve) + 5 * vuelve + 4 * math.sin(math.pi * max(0.0, min(1.0, (f - 8) / 10.0))),
+                giro=-6 * k + 6 * (1 - k), torso=4 * k - 8 * (1 - k), cabeza=4 * frenazo - 3 * k,
+                hoja=mezcla((0.32, -0.8, -0.5), (0.32, 0.78, -0.53), k), filo=mezcla((0.0, -0.3, -1.0), (-0.6, 0.3, -0.2), k),
+                mano=mezcla((0.31, -0.12, 0.98), (0.3, 0.2, 0.95), k) if f > 0 else (0.31, -0.12, 0.98),
+                manoL=(-0.26 - 0.06 * k, 0.25 * (1 - k) + 0.07 * k + 0.1 * frenazo, 1.05 - 0.08 * k))
+animacion("Filo_FrenarCorrer", 1600, [(f, _frena(f)) for f in range(0, 19)])
+
+# ---------------------------------------------------------------- girar en el sitio 90 grados (18 cuadros)
+# El cuerpo empieza girado 90 grados (como quedo cuando la camara giro) y da dos pasos hasta mirar al frente.
+CENTRO = rest("pelvis").translation.copy()
+def pie_girado(lado, base, ang, du=0.0):
+    dr, df, du0, yaw, cab = (tuple(base) + (0.0,))[:5]
+    pos = rest("foot_" + lado).translation + W(dr, df, du0)
+    c = Vector((CENTRO.x, CENTRO.y, pos.z))
+    p2 = c + rotz(pos - c, ang)
+    d = p2 - rest("foot_" + lado).translation
+    return (-d.x / 100.0, -d.y / 100.0, d.z / 100.0 + du, yaw + ang, cab)
+
+def rot_tupla(v, ang):
+    w = rotz(Vector((-v[0], -v[1], v[2])), ang)
+    return (-w.x, -w.y, w.z)
+
+def _gira(f, signo):
+    # signo +1: gira a la derecha (empieza mirando 90 a la izquierda); -1: a la izquierda
+    g = 90.0 * signo
+    cuerpo = g * (1 - suave((f - 1) / 12.0))
+    lider, otro = ("r", "l") if signo > 0 else ("l", "r")
+    t1 = suave((f - 2) / 6.0)
+    t2 = suave((f - 7) / 6.0)
+    pies = {lider: pie_girado(lider, IDLE["pie" + lider.upper()], g * (1 - t1), du=0.07 * math.sin(math.pi * max(0.0, min(1.0, (f - 2) / 6.0)))),
+            otro: pie_girado(otro, IDLE["pie" + otro.upper()], g * (1 - t2), du=0.06 * math.sin(math.pi * max(0.0, min(1.0, (f - 7) / 6.0))))}
+    baja = 0.02 * math.sin(math.pi * max(0.0, min(1.0, (f - 2) / 12.0)))
+    return dict(IDLE, giro=IDLE["giro"] + cuerpo, torso=IDLE["torso"] - 0.3 * cuerpo, cabeza=-0.25 * cuerpo,
+                pieR=pies["r"], pieL=pies["l"], cadera=(0.0, 0.0, -0.05 - baja),
+                mano=rot_tupla(IDLE["mano"], cuerpo), hoja=rot_tupla(IDLE["hoja"], cuerpo), filo=rot_tupla(IDLE["filo"], cuerpo),
+                manoL=rot_tupla(IDLE["manoL"], cuerpo))
+animacion("Filo_GirarDer90", 1700, [(f, _gira(f, 1)) for f in range(0, 19)])
+animacion("Filo_GirarIzq90", 1800, [(f, _gira(f, -1)) for f in range(0, 19)])
+
+# ---------------------------------------------------------------- en el aire subiendo (se repite)
+SUBE = dict(AIRE, cadera=(0, 0.0, 0.03), inclina=10, pieR=pie(0.0, du=0.36, cab=-28), pieL=pie(0.1, du=0.44, cab=-16),
+            mano=(0.46, -0.06, 1.18), manoL=(-0.44, 0.1, 1.24))
+animacion("Filo_SaltoBucle", 1900, [
+    (0, dict(SUBE)),
+    (10, dict(SUBE, inclina=12, pieR=pie(0.03, du=0.39, cab=-24), pieL=pie(0.08, du=0.42, cab=-19),
+              mano=(0.47, -0.05, 1.21), manoL=(-0.45, 0.12, 1.27), cadera=(0, 0.0, 0.035))),
+    (20, dict(SUBE)),
+], loop=True)
+
+# ---------------------------------------------------------------- brazo con la katana al moverse (pose para el brazo derecho)
+BRAZO = dict(IDLE, mano=(0.33, -0.04, 0.95), hoja=(0.35, -0.8, -0.48), filo=(0.0, -0.3, -1.0))
+animacion("Filo_BrazoKatana", 2000, [(0, dict(BRAZO)), (10, dict(BRAZO))], loop=True)
+
+# ================================================================ combate
+# ---------------------------------------------------------------- ataque fuerte: se agacha con la katana arriba a la
+# derecha, se lanza hacia adelante (1.6 m de root motion) y corta en diagonal hasta abajo a la izquierda
+def _avance_fuerte(f):
+    tabla = [(0, 0.0), (9, 0.0), (11, 0.3), (13, 0.95), (15, 1.38), (17, 1.54), (20, 1.6), (34, 1.6)]
+    for (fa, va), (fb, vb) in zip(tabla, tabla[1:]):
+        if fa <= f <= fb:
+            return va + (vb - va) * suave((f - fa) / float(fb - fa))
+    return 1.6
+FUERTE = [
+    (0, dict(LISTO)),
+    (8, dict(mano=(0.38, -0.25, 1.4), hoja=(0.4, -0.55, 0.73), filo=(0.1, 0.75, 0.6), torso=-42, giro=-18, inclina=-4,
+             manoL=(0.33, -0.18, 1.33), cadera=(0, -0.04, -0.14), pieR=pie(-0.28, dr=0.05, yaw=25), pieL=pie(0.24, dr=-0.03, yaw=-10))),
+    (10, dict(inclina=6, cadera=(0, 0.0, -0.12))),
+    (12, dict(mano=(0.33, 0.12, 1.62), hoja=(0.2, 0.45, 0.87), filo=(0, 0.85, -0.4), torso=-25, giro=-10, inclina=10,
+              manoL=(0.29, 0.07, 1.54), cadera=(0, 0.0, -0.02))),
+    (14, dict(mano=(0.06, 0.72, 1.18), hoja=(-0.35, 0.9, -0.2), filo=(-0.35, 0.0, -0.93), torso=8, giro=4, inclina=22,
+              manoL=(0.1, 0.62, 1.14), cadera=(0, 0.02, -0.12))),
+    (16, dict(mano=(-0.2, 0.58, 0.78), hoja=(-0.6, 0.42, -0.68), filo=(-0.55, -0.35, -0.75), torso=24, giro=14, inclina=30,
+              manoL=(-0.14, 0.52, 0.82), cadera=(0, 0.02, -0.24))),
+    (22, dict(mano=(-0.26, 0.45, 0.66), hoja=(-0.62, 0.3, -0.72), filo=(-0.6, -0.4, -0.7), torso=26, giro=15, inclina=28,
+              manoL=(-0.36, 0.14, 0.9), cadera=(0, 0.0, -0.22))),
+    (34, dict(LISTO, cadera=(0, 0.0, -0.04))),
+]
+def _fuerte(f):
+    # pies en el mundo: el izquierdo empuja y el derecho da el paso largo; al final el izquierdo se acomoda
+    pr = zancada(f, 10, 15, -0.28, 1.5, alto=0.18, dr0=0.05, dr1=0.04, yaw0=25, yaw1=12, punta=30)
+    if f < 8:
+        pr = mezcla(pie(-0.07, dr=0.02, yaw=18), pie(-0.28, dr=0.05, yaw=25), suave(f / 8.0))
+    pl = pie(0.24, dr=-0.03, yaw=-10) if f < 8 else zancada(f, 13, 20, 0.24, 1.02, alto=0.08, dr0=-0.03, dr1=-0.05, yaw0=-10, yaw1=-20)
+    if f < 8:
+        pl = mezcla(pie(0.08, dr=-0.02, yaw=-8), pie(0.24, dr=-0.03, yaw=-10), suave(f / 8.0))
+    if f >= 22:
+        pl = zancada(f, 24, 30, 1.02, 1.68, alto=0.06, dr0=-0.05, dr1=-0.02, yaw0=-20, yaw1=-8)
+        pr = zancada(f, 28, 33, 1.5, 1.53, alto=0.03, dr0=0.04, dr1=0.02, yaw0=12, yaw1=18, punta=8)
+    return dict(avance=_avance_fuerte(f), pies_mundo=True, pieR=pr, pieL=pl)
+CUERPOS = {}
+acum = dict(REPOSO)
+for fk, pk in FUERTE:
+    acum = completar(pk, acum)
+    CUERPOS[fk] = dict(acum)
+def _interp_pose(pa, pb, t):
+    q = dict(pa)
+    for k, va in pa.items():
+        vb = pb.get(k, va)
+        if isinstance(va, (int, float)) and not isinstance(va, bool):
+            q[k] = va + (vb - va) * t
+        elif isinstance(va, tuple) and isinstance(vb, tuple) and len(va) == len(vb):
+            q[k] = tuple(x + (y - x) * t for x, y in zip(va, vb))
+    return q
+llaves = [fk for fk, _ in FUERTE]
+cl = []
+for f in range(0, 35):
+    for fa, fb in zip(llaves, llaves[1:]):
+        if fa <= f <= fb:
+            t = suave((f - fa) / float(fb - fa))
+            cuerpo = _interp_pose(CUERPOS[fa], CUERPOS[fb], t)
+            break
+    cuerpo.update(_fuerte(f))
+    cl.append((f, cuerpo))
+animacion("Filo_CorteFuerte", 2100, cl)
+
+# ---------------------------------------------------------------- esquivar: voltereta por el piso (4 m de root motion)
+AVANCE_ESQ = [(0, 0.0), (2, 0.35), (4, 1.05), (6, 1.8), (8, 2.45), (10, 2.95), (12, 3.35), (14, 3.65), (16, 3.85), (20, 3.95)]
+def _avance_esq(f):
+    for (fa, va), (fb, vb) in zip(AVANCE_ESQ, AVANCE_ESQ[1:]):
+        if fa <= f <= fb:
+            t = (f - fa) / float(fb - fa)
+            return va + (vb - va) * t
+    return 3.95
+ROLLO = dict(IDLE, cadera=(0, 0.0, -0.45), inclina=55, torso=0, giro=0, cabeza=-10, volt_h=0.45,
+             pieR=pie(0.12, du=0.12, cab=-10, dr=0.03), pieL=pie(0.1, du=0.14, cab=-10, dr=-0.03),
+             mano=(0.22, 0.25, 0.62), hoja=(0.3, -0.85, -0.42), filo=(0.0, -0.4, -1.0), manoL=(-0.2, 0.3, 0.6))
+cl = [(0, dict(IDLE, avance=0.0, cadera=(0, 0.02, -0.16), inclina=28, pieR=pie(-0.25, dr=0.03, yaw=10), pieL=pie(0.12, dr=-0.02),
+               mano=(0.3, 0.1, 0.85), hoja=(0.35, -0.8, -0.45), filo=(0.0, -0.4, -1.0), manoL=(-0.3, 0.25, 0.85)))]
+for f in range(2, 13):
+    t = (f - 2) / 10.0
+    cl.append((f, dict(ROLLO, avance=_avance_esq(f), voltereta=360.0 * suave(t))))
+cl.append((15, dict(IDLE, avance=_avance_esq(15), voltereta=360.0, volt_h=0.45, cadera=(0, 0.0, -0.28), inclina=26,
+                    pieR=pie(-0.12, dr=0.03, yaw=14), pieL=pie(0.14, dr=-0.02, yaw=-10),
+                    mano=(0.34, 0.12, 0.85), hoja=(0.4, -0.75, -0.5), filo=(0.0, -0.4, -1.0), manoL=(-0.34, 0.2, 0.82))))
+cl.append((20, dict(IDLE, avance=_avance_esq(20), voltereta=360.0, volt_h=0.45)))
+animacion("Filo_Esquivar", 2200, cl)
+
+# ---------------------------------------------------------------- recibir un golpe (solo el cuerpo de arriba se sacude)
+animacion("Filo_Golpe", 2300, [
+    (0, dict(IDLE)),
+    (2, dict(IDLE, inclina=-14, giro=10, torso=10, cadera=(0, -0.05, -0.08), cabeza=12, mano=(0.44, 0.05, 1.06),
+             hoja=(0.45, 0.72, 0.1), manoL=(-0.48, -0.06, 1.14))),
+    (6, dict(IDLE, inclina=-6, giro=4, torso=6, cadera=(0, -0.03, -0.07), cabeza=4)),
+    (14, dict(IDLE)),
+])
+
 # ---------------------------------------------------------------- vistas previas
 if RENDER:
     scn.render.engine = "CYCLES"
@@ -560,8 +805,11 @@ if RENDER:
             rr = 300.0
             cam.location = (math.sin(math.radians(ang)) * rr, -math.cos(math.radians(ang)) * rr, 130.0)
             cam.rotation_euler = (Vector((0, 0, 95)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+            base_cam = Vector(cam.location)
             for i, f in enumerate(cuadros):
                 scn.frame_set(f)
+                rp = A.matrix_world @ PB["root"].head
+                cam.location = base_cam + Vector((rp.x, rp.y, 0.0))
                 scn.render.filepath = os.path.join(OUT, f"{nombre}_{vista}{i}.png")
                 bpy.ops.render.render(write_still=True)
         print("PREVIA", nombre)

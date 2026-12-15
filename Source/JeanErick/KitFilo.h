@@ -15,6 +15,9 @@
 
 class AMonstruoPrueba;
 class ACharacter;
+class UInputAction;
+class UMovimientoFilo;
+class UMotionWarpingComponent;
 class UAnimMontage;
 class UAnimSequence;
 class UStaticMeshComponent;
@@ -130,6 +133,17 @@ public:
 private:
 	ACharacter* Personaje() const;
 	void Combo();
+	/** Ataque fuerte: salta hacia adelante (root motion) y corta en diagonal; con un monstruo apuntado cerca,
+	 *  Motion Warping hace que el salto termine justo delante de el. */
+	void AtaqueFuerte();
+	/** Esquivar: voltereta hacia donde apunta el control (o hacia adelante), invulnerable un momento. */
+	void Esquivar();
+	void Morir();
+	/** Toca un montaje (en la seccion dada). Devuelve false si no esta. */
+	bool TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccion = NAME_None);
+	/** Prueba automatica (-PruebaFilo): camina, corre, frena, gira, salta, esquiva y ataca, y anota todo en el log. */
+	void PrepararPrueba();
+	void MedirPrueba(float Dt);
 	void PasoFantasma();
 	void EmpezarCirculo();
 	void TerminarCirculo();
@@ -197,9 +211,60 @@ private:
 	int32 PasoCombo = 0;
 	float VentanaCombo = 0.f;
 	float Ocupado = 0.f;
-	// Prueba automatica (-FotoFilo).
-	float CorrerPrueba = 0.f;
-	FVector DirPrueba = FVector::ForwardVector;
+	// Montajes de combate (los arma Tools/ConstruirAnimFilo.py) y controles de Enhanced Input.
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMCombo;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMFuerte;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMEsquivar;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMGolpe;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMMuerte;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IALigero;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAFuerte;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAGuardia;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAPaso;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IACirculo;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAEsquivar;
+	UPROPERTY()
+	TObjectPtr<UMovimientoFilo> Movimiento;
+	UPROPERTY()
+	TObjectPtr<UMotionWarpingComponent> Warping;
+	float Invulnerable = 0.f;
+	float CdEsquivar = 0.f;
+	float Muerto = 0.f;
+	bool bF = false, bEsq = false;
+	// Prueba automatica (-PruebaFilo).
+	bool bPrueba = false;
+	FVector DirPrueba = FVector::ZeroVector;   // respecto a la camara: X adelante, Y derecha
+	float EscalaPrueba = 1.f;
+	float GiroPrueba = 0.f;                     // grados por segundo de camara
+	float RelojPrueba = 0.f;
+	float AnotarPrueba = 0.f;
+	TMap<FName, TArray<float>> Desliz;          // por estado: cuanto se corrio el pie (cm) en cada apoyo
+	bool bContacto[2] = { false, false };
+	FVector InicioContacto[2];
+	float TiempoContacto[2] = { 0.f, 0.f };
+	FName EstadoContacto[2];
+	FName EstadoPrevioPrueba;
+	float AltoMinimo = 1000.f;
+	float PisoPruebaZ = 0.f;
+	TArray<float> AltosApoyo;                    // altura de la bola del pie mas baja, en el piso (para calibrar)
+	TMap<FName, TArray<float>> RaizDesvio;      // por estado: cuanto se separa el hueso root de la capsula (cm)
+	TMap<FString, TArray<FVector>> TelaPos;      // por estado y cadena: punta respecto de la base (espacio del personaje)
+	TMap<FString, TArray<float>> TelaVel;        // por estado y cadena: velocidad de la punta respecto de la base
+	FVector TelaPrevia[4];
+	float TelaEstira = 0.f;
+	bool TelaRota = false;
+	int32 AvisosTela = 0;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
 	float CdCirculo = 0.f;

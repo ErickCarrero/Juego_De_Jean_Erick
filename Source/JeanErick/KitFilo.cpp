@@ -1,5 +1,7 @@
 #include "KitFilo.h"
 #include "FiloAnimInstance.h"
+#include "MovimientoFilo.h"
+#include "MotionWarpingComponent.h"
 
 #include "MonstruoPrueba.h"
 #include "Animation/AnimInstance.h"
@@ -9,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -237,18 +240,40 @@ void UKitFilo::BeginPlay()
 	AnimCirculoCarga = Anim(TEXT("Filo_CirculoCarga"));
 	AnimCirculoFinal = Anim(TEXT("Filo_CirculoFinal"));
 	AnimGuardia = Anim(TEXT("Filo_Guardia"));
+	auto Montaje = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UAnimMontage>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Montajes/%s.%s"), Nombre, Nombre));
+	};
+	AMCombo = Montaje(TEXT("AM_Filo_Combo"));
+	AMFuerte = Montaje(TEXT("AM_Filo_Fuerte"));
+	AMEsquivar = Montaje(TEXT("AM_Filo_Esquivar"));
+	AMGolpe = Montaje(TEXT("AM_Filo_Golpe"));
+	AMMuerte = Montaje(TEXT("AM_Filo_Muerte"));
+	IALigero = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueLigero"));
+	IAFuerte = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueFuerte"));
+	IAGuardia = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Guardia"));
+	IAPaso = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_PasoFantasma"));
+	IACirculo = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Circulo"));
+	IAEsquivar = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Esquivar"));
 
 	if (ACharacter* C = Personaje())
 	{
-		// Rapido y agil: corre mas, acelera al instante, doble salto y buen control en el aire.
-		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
-		Mov->MaxWalkSpeed = 780.f;
-		Mov->MaxAcceleration = 4200.f;
-		Mov->BrakingDecelerationWalking = 3000.f;
-		Mov->JumpZVelocity = 780.f;
-		Mov->AirControl = 0.75f;
-		C->JumpMaxCount = 2;
-		VelocidadNormal = Mov->MaxWalkSpeed;
+		// Movimiento (C++ con Enhanced Input): mira a la camara, trote, caminar, sprint, doble salto.
+		Movimiento = C->FindComponentByClass<UMovimientoFilo>();
+		if (!Movimiento)
+		{
+			Movimiento = NewObject<UMovimientoFilo>(C, TEXT("MovimientoFilo"));
+			Movimiento->RegisterComponent();
+		}
+		TWeakObjectPtr<UKitFilo> Yo(this);
+		Movimiento->Bloqueado = [Yo]() { return Yo.IsValid() && ((Yo->Bloqueado && Yo->Bloqueado()) || Yo->Muerto > 0.f); };
+		// Motion Warping: ajusta el root motion del ataque fuerte para llegar al monstruo.
+		Warping = C->FindComponentByClass<UMotionWarpingComponent>();
+		if (!Warping)
+		{
+			Warping = NewObject<UMotionWarpingComponent>(C, TEXT("MotionWarpingFilo"));
+			Warping->RegisterComponent();
+		}
 
 		// Camara de tercera persona estilo Risk of Rain 2: detras y un poco arriba del personaje,
 		// que queda abajo de la mira; mas cerca y con un poco de retraso suave al moverse.
@@ -270,8 +295,16 @@ void UKitFilo::BeginPlay()
 		{
 			C->GetMesh()->SetSkeletalMeshAsset(Modelo);
 			C->GetMesh()->EmptyOverrideMaterials();
-			// Animacion propia de Filo (quieto, correr, saltar, voltereta...) con los ataques encima.
-			C->GetMesh()->SetAnimInstanceClass(UFiloAnimInstance::StaticClass());
+			// Animation Blueprint de Filo (maquina de estados, Blend Spaces, capa de ataques, Foot IK...).
+			// Su clase base es UFiloAnimInstance; lo arma Tools/ConstruirAnimFilo.py.
+			if (UClass* ABP = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Personajes/Filo/Animacion/ABP_Filo.ABP_Filo_C")))
+			{
+				C->GetMesh()->SetAnimInstanceClass(ABP);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error, TEXT("Filo: falta ABP_Filo (corre Tools/ConstruirAnimFilo.py)"));
+			}
 		}
 
 		// Anillo del Circulo de filos.
@@ -345,45 +378,11 @@ void UKitFilo::BeginPlay()
 	}
 	CrearHud();
 
-	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -FotoFilo): saca fotos de Filo quieto,
-	// corriendo, saltando y en la voltereta, y cierra el juego. Sirve para revisar colores y animaciones.
-	if (FParse::Param(FCommandLine::Get(), TEXT("FotoFilo")))
+	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,
+	// salta, esquiva y ataca solo, anota en el log el estado de la animacion y cuanto patinan los pies, y cierra.
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")))
 	{
-		auto Foto = [this]()
-		{
-			ACharacter* C = Personaje();
-			if (APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr)
-			{
-				PC->ConsoleCommand(TEXT("HighResShot 1"));
-			}
-		};
-		Despues(3.f, [this]()
-		{
-			ACharacter* C = Personaje();
-			if (APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr)
-			{
-				PC->SetControlRotation(FRotator(-12.f, C->GetActorRotation().Yaw + 150.f, 0.f));
-			}
-		});
-		Despues(4.f, Foto);
-		Despues(4.5f, [this]()
-		{
-			ACharacter* C = Personaje();
-			APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
-			if (PC)
-			{
-				DirPrueba = -FRotator(0.f, PC->GetControlRotation().Yaw - 25.f, 0.f).Vector();
-				CorrerPrueba = 3.f;
-			}
-		});
-		Despues(5.6f, Foto);
-		Despues(6.0f, [this]() { if (ACharacter* C = Personaje()) { C->Jump(); } });
-		Despues(6.25f, Foto);
-		Despues(6.4f, [this]() { if (ACharacter* C = Personaje()) { C->StopJumping(); } });
-		Despues(6.55f, [this]() { if (ACharacter* C = Personaje()) { C->Jump(); } });
-		Despues(6.72f, Foto);
-		Despues(6.9f, [this]() { if (ACharacter* C = Personaje()) { C->StopJumping(); } });
-		Despues(9.f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
+		PrepararPrueba();
 	}
 }
 
@@ -408,21 +407,44 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return;
 	}
 	Reloj += DeltaTime;
-	if (CorrerPrueba > 0.f)
+	if (bPrueba)
 	{
-		CorrerPrueba -= DeltaTime;
-		C->AddMovementInput(DirPrueba);
+		MedirPrueba(DeltaTime);
 	}
 	Ocupado = FMath::Max(0.f, Ocupado - DeltaTime);
 	VentanaCombo = FMath::Max(0.f, VentanaCombo - DeltaTime);
 	CdPaso = FMath::Max(0.f, CdPaso - DeltaTime);
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
+	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
+	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
 	AvisoRestante = FMath::Max(0.f, AvisoRestante - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	SinDano += DeltaTime;
 	if (SinDano > 4.f)
 	{
 		Vida = FMath::Min(VidaMax, Vida + 8.f * DeltaTime); // se recupera si no le pegan
+	}
+	if (Muerto > 0.f)
+	{
+		Muerto -= DeltaTime;
+		if (Muerto <= 0.f)
+		{
+			// Vuelve a la tienda con la vida llena.
+			Vida = VidaMax;
+			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+			{
+				Anim->Montage_Stop(0.2f);
+			}
+			C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+			if (PuntoReaparecer)
+			{
+				C->TeleportTo(PuntoReaparecer(), C->GetActorRotation());
+			}
+			if (Movimiento)
+			{
+				Movimiento->FactorVelocidad = 1.f;
+			}
+		}
 	}
 
 	// Lo que estaba esperando su momento (tajos y golpes que llegan cuando la espada ya va pasando).
@@ -448,23 +470,35 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		ActualizarBurbuja(DeltaTime);
 	}
 
-	// Teclas (flancos). Con la terminal abierta no se lee nada.
-	const bool bLibre = !(Bloqueado && Bloqueado());
-	const bool bIzqAhora = bLibre && PC->IsInputKeyDown(EKeys::LeftMouseButton);
-	const bool bDerAhora = bLibre && PC->IsInputKeyDown(EKeys::RightMouseButton);
-	const bool bQAhora = bLibre && PC->IsInputKeyDown(EKeys::Q);
-	const bool bRAhora = bLibre && PC->IsInputKeyDown(EKeys::R);
+	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
+	// o muerto no se lee nada.
+	const bool bLibre = !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	const bool bIzqAhora = bLibre && UMovimientoFilo::Pulsada(C, IALigero);
+	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
+	const bool bQAhora = bLibre && UMovimientoFilo::Pulsada(C, IAPaso);
+	const bool bRAhora = bLibre && UMovimientoFilo::Pulsada(C, IACirculo);
+	const bool bFAhora = bLibre && UMovimientoFilo::Pulsada(C, IAFuerte);
+	const bool bEsqAhora = bLibre && UMovimientoFilo::Pulsada(C, IAEsquivar);
 
 	const bool bEnCirculo = TiempoCirculo > 0.f;
 	if (bEnCirculo)
 	{
 		ActualizarCirculo(DeltaTime);
 	}
-	else
+	else if (Muerto <= 0.f)
 	{
+		// Esquivar corta cualquier ataque (menos el circulo).
+		if (bEsqAhora && !bEsq)
+		{
+			Esquivar();
+		}
 		if (bIzqAhora && !bIzq && !bGuardia)
 		{
 			Combo();
+		}
+		if (bFAhora && !bF && !bGuardia)
+		{
+			AtaqueFuerte();
 		}
 		if (bQAhora && !bQ)
 		{
@@ -479,6 +513,10 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			bGuardia = true;
 			InicioGuardia = Reloj;
+			if (Movimiento)
+			{
+				Movimiento->CortarSprint();
+			}
 			MirarComoLaCamara();
 			TocarAnim(AnimGuardia, 1.f, 0.07f, 0.15f, 1000);
 			// Destello a lo largo de la hoja: la ventana del parry.
@@ -492,12 +530,17 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 				Anim->StopSlotAnimation(0.15f, TEXT("DefaultSlot"));
 			}
 		}
-		C->GetCharacterMovement()->MaxWalkSpeed = bGuardia ? 0.f : VelocidadNormal;
+		if (Movimiento)
+		{
+			Movimiento->FactorVelocidad = bGuardia ? 0.f : 1.f;
+		}
 	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
 	bQ = bQAhora;
 	bR = bRAhora;
+	bF = bFAhora;
+	bEsq = bEsqAhora;
 }
 
 void UKitFilo::MirarHacia(const FVector& Punto)
@@ -564,11 +607,21 @@ void UKitFilo::Combo()
 	PasoCombo = VentanaCombo > 0.f ? (PasoCombo + 1) % 3 : 0;
 	GolpeCombo = PasoCombo;
 	MirarComoLaCamara();
-	// Cada corte tiene su animacion de katana; el tajo de luz sale cuando la espada empieza a pasar
-	// y el golpe llega a la mitad del corte.
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+	}
+	// Cada corte es una seccion del montaje AM_Filo_Combo (Corte1, Corte2, Corte3); el tajo de luz sale cuando
+	// la espada empieza a pasar y el golpe llega a la mitad del corte. Si Filo va corriendo, el montaje solo
+	// mueve el torso y las piernas siguen (lo hace el ABP).
 	static const FName Secciones[] = { TEXT("Melee01"), TEXT("Melee02"), TEXT("Melee03") };
+	static const FName SeccionesFilo[] = { TEXT("Corte1"), TEXT("Corte2"), TEXT("Corte3") };
 	const float Vel = 1.3f;
-	const bool bConAnim = AnimCortes.IsValidIndex(PasoCombo) && TocarAnim(AnimCortes[PasoCombo], Vel, 0.05f, 0.22f);
+	bool bConAnim = TocarMontaje(AMCombo, Vel, SeccionesFilo[PasoCombo]);
+	if (!bConAnim)
+	{
+		bConAnim = AnimCortes.IsValidIndex(PasoCombo) && TocarAnim(AnimCortes[PasoCombo], Vel, 0.05f, 0.22f);
+	}
 	if (!bConAnim)
 	{
 		TocarSeccion(MontajeCombo, Secciones[PasoCombo], 1.5f);
@@ -579,10 +632,13 @@ void UKitFilo::Combo()
 	const int32 Paso = PasoCombo;
 	const float TTajo = bConAnim ? CuadroTajo[Paso] / 30.f / Vel : 0.06f;
 	const float TGolpe = bConAnim ? CuadroGolpe[Paso] / 30.f / Vel : 0.12f;
-	// Se lanza un poco hacia adelante en cada corte (mas en el ultimo, justo cuando baja la espada).
-	Despues(TTajo * 0.6f, [this, Paso]()
+	// Quieto, se lanza un poco hacia adelante en cada corte (mas en el ultimo, justo cuando baja la espada).
+	// Corriendo no: las piernas siguen su camino.
+	const bool bQuieto = !Movimiento || Movimiento->DireccionPedida().IsNearlyZero();
+	Despues(TTajo * 0.6f, [this, Paso, bQuieto]()
 	{
-		if (ACharacter* Ch = Personaje())
+		ACharacter* Ch = Personaje();
+		if (Ch && bQuieto)
 		{
 			Ch->LaunchCharacter(Ch->GetActorForwardVector() * (Paso == 2 ? 850.f : 500.f), true, false);
 		}
@@ -1051,17 +1107,392 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 		return;
 	}
 
+	if (Invulnerable > 0.f || Muerto > 0.f)
+	{
+		return; // lo esquivo (o ya esta en el piso)
+	}
 	Vida -= Dano;
 	SinDano = 0.f;
-	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
 	if (Vida <= 0.f)
 	{
-		Vida = VidaMax;
-		if (PuntoReaparecer)
+		Morir();
+		return;
+	}
+	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
+	// Reaccion al golpe: el torso se sacude (si va corriendo, las piernas siguen).
+	TocarMontaje(AMGolpe, 1.f);
+}
+
+void UKitFilo::Morir()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	Muerto = 2.8f;
+	bGuardia = false;
+	VentanaCombo = 0.f;
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+		Movimiento->FactorVelocidad = 0.f;
+	}
+	C->GetCharacterMovement()->StopMovementImmediately();
+	TocarMontaje(AMMuerte, 1.f);
+	Mensaje(TEXT("Caiste... vuelves a la tienda"), FLinearColor(1.f, 0.4f, 0.4f), 2.5f);
+}
+
+bool UKitFilo::TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccion)
+{
+	ACharacter* C = Personaje();
+	UAnimInstance* Anim = C && C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Montaje)
+	{
+		return false;
+	}
+	if (Anim->Montage_Play(Montaje, Velocidad) <= 0.f)
+	{
+		return false;
+	}
+	if (!Seccion.IsNone())
+	{
+		Anim->Montage_JumpToSection(Seccion, Montaje);
+	}
+	return true;
+}
+
+void UKitFilo::AtaqueFuerte()
+{
+	ACharacter* C = Personaje();
+	if (!C || Ocupado > 0.f || !AMFuerte || C->GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
+	MirarComoLaCamara();
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+		Movimiento->BloquearGiro(0.85f);
+	}
+	// Motion Warping: con un monstruo apuntado a menos de 7 m, el salto termina justo delante de el
+	// (y mirandolo); si no hay, salta lo que dice la animacion (1.6 m).
+	if (Warping)
+	{
+		AMonstruoPrueba* Obj = ObjetivoApuntado();
+		FVector Hacia = Obj ? Obj->GetActorLocation() - C->GetActorLocation() : FVector::ZeroVector;
+		Hacia.Z = 0.f;
+		if (Obj && Hacia.Size() < 700.f)
 		{
-			C->TeleportTo(PuntoReaparecer(), C->GetActorRotation());
+			const FVector Donde = Obj->GetActorLocation() - Hacia.GetSafeNormal() * 120.f;
+			Warping->AddOrUpdateWarpTargetFromLocationAndRotation(TEXT("Objetivo"), FVector(Donde.X, Donde.Y, C->GetActorLocation().Z), Hacia.Rotation());
 		}
-		Mensaje(TEXT("Caiste... vuelves a la tienda"), FLinearColor(1.f, 0.4f, 0.4f), 2.f);
+		else
+		{
+			Warping->RemoveWarpTarget(TEXT("Objetivo"));
+		}
+	}
+	const float Vel = 1.15f;
+	TocarMontaje(AMFuerte, Vel);
+	VentanaCombo = 0.f;
+	Ocupado = 27.f / 30.f / Vel;
+	// La hoja pasa por el frente en el cuadro 14: tajo grande y golpe fuerte que aturde.
+	Despues(12.f / 30.f / Vel, [this]() { TajoDelCombo(2); });
+	Despues(14.f / 30.f / Vel, [this]()
+	{
+		PegarEnArco(300.f, 45.f, 1.5f, 0.3f);
+		if (ACharacter* Ch = Personaje())
+		{
+			AEfectoNiebla::Crear(GetWorld(), Ch->GetActorLocation() + Ch->GetActorForwardVector() * 140.f - FVector(0.f, 0.f, 70.f), 0.9f, 0.7f, 8);
+		}
+	});
+}
+
+void UKitFilo::Esquivar()
+{
+	ACharacter* C = Personaje();
+	if (!C || CdEsquivar > 0.f || !AMEsquivar || C->GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
+	// Hacia donde apunta el control; sin control, hacia adelante.
+	FVector Dir = Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector;
+	if (Dir.IsNearlyZero())
+	{
+		Dir = C->GetActorForwardVector();
+	}
+	C->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+		Movimiento->BloquearGiro(0.5f);
+	}
+	if (bGuardia)
+	{
+		bGuardia = false;
+	}
+	TocarMontaje(AMEsquivar, 1.2f);
+	Invulnerable = 0.42f;
+	CdEsquivar = 0.6f;
+	Ocupado = 0.4f;
+	VentanaCombo = 0.f;
+	AEfectoNiebla::Crear(GetWorld(), C->GetActorLocation() - FVector(0.f, 0.f, 75.f), 0.5f, 0.5f, 6);
+}
+
+void UKitFilo::PrepararPrueba()
+{
+	bPrueba = true;
+	RelojPrueba = 0.f;
+	ACharacter* C = Personaje();
+	UE_LOG(LogTemp, Display, TEXT("PRUEBA_INICIO"));
+	// Piso de prueba grande y plano, lejos del nivel (sin paredes que frenen al personaje).
+	if (C)
+	{
+		const FVector Centro(0.f, 0.f, -20000.f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+		{
+			Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Piso->SetActorScale3D(FVector(400.f, 400.f, 1.f));
+		}
+		PisoPruebaZ = Centro.Z + 50.f;
+		C->TeleportTo(Centro + FVector(0.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+		if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
+		{
+			PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+		}
+	}
+	struct FPaso
+	{
+		float T;
+		FVector Dir;
+		float Escala;
+		float Giro;
+		const TCHAR* Que;
+	};
+	// Movimiento pedido (respecto a la camara) y giro de camara en cada momento.
+	static const FPaso Pasos[] = {
+		{ 3.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 3.5f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote adelante (arrancar)") },
+		{ 5.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar (frenar)") },
+		{ 6.2f, FVector(0, 1, 0), 1.f, 0.f, TEXT("derecha") },
+		{ 7.4f, FVector(-1, 0, 0), 1.f, 0.f, TEXT("atras") },
+		{ 8.6f, FVector(-1, -1, 0), 1.f, 0.f, TEXT("atras izquierda") },
+		{ 9.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 10.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("caminar adelante (arrancar caminando)") },
+		{ 11.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 12.2f, FVector(0, 0, 0), 1.f, 260.f, TEXT("camara a la derecha (girar en el sitio)") },
+		{ 12.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 13.4f, FVector(0, 0, 0), 1.f, -260.f, TEXT("camara a la izquierda") },
+		{ 13.8f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 14.6f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote + sprint") },
+		{ 16.0f, FVector(1, 0, 0), 1.f, 90.f, TEXT("sprint en curva") },
+		{ 17.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar desde sprint (frenar)") },
+		{ 18.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote y salto (doble)") },
+		{ 22.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 23.0f, FVector(0, 1, 0), 1.f, 0.f, TEXT("trote a la derecha y esquivar") },
+		{ 24.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote y combo") },
+		{ 26.4f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar y ataque fuerte") },
+		{ 28.5f, FVector(0.5f, 0, 0), 0.5f, 0.f, TEXT("palanca a medias (caminar) y golpe") },
+		{ 30.5f, FVector(0, 0, 0), 1.f, 0.f, TEXT("fin") },
+	};
+	for (const FPaso& P : Pasos)
+	{
+		Despues(P.T, [this, P]()
+		{
+			DirPrueba = P.Dir.GetSafeNormal();
+			EscalaPrueba = P.Escala;
+			GiroPrueba = P.Giro;
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_PASO t=%.1f %s"), RelojPrueba, P.Que);
+		});
+	}
+	Despues(10.15f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = true; } });
+	Despues(11.6f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = false; } });
+	Despues(15.0f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });
+	Despues(17.0f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
+	Despues(18.9f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+	Despues(19.2f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->StopJumping(); } });
+	Despues(19.4f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+	Despues(19.6f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->StopJumping(); } });
+	Despues(23.4f, [this]() { Esquivar(); });
+	Despues(24.6f, [this]() { Combo(); });
+	Despues(25.1f, [this]() { Combo(); });
+	Despues(25.7f, [this]() { Combo(); });
+	Despues(27.0f, [this]() { AtaqueFuerte(); });
+	Despues(29.4f, [this]() { TocarMontaje(AMGolpe, 1.f); });
+	Despues(31.6f, [this]() { UE_LOG(LogTemp, Display, TEXT("PRUEBA_MUERTE")); Morir(); });
+	Despues(35.5f, [this]()
+	{
+		auto Cuantil = [](TArray<float> V, float Q)
+		{
+			if (V.Num() == 0)
+			{
+				return 0.f;
+			}
+			V.Sort();
+			return V[FMath::Clamp(FMath::FloorToInt(Q * (V.Num() - 1)), 0, V.Num() - 1)];
+		};
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_ALTOS bola mas baja sobre el piso: p10=%.1f p50=%.1f p90=%.1f; malla sobre el piso: %.1f"), Cuantil(AltosApoyo, 0.1f), Cuantil(AltosApoyo, 0.5f), Cuantil(AltosApoyo, 0.9f),
+			Personaje() ? Personaje()->GetMesh()->GetComponentLocation().Z - PisoPruebaZ : 0.f);
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_RESUMEN cuanto se corre el pie en cada apoyo (cm) por estado; raiz: separacion del hueso root (cm); bola del pie mas baja: %.1f cm"), AltoMinimo);
+		for (const TPair<FName, TArray<float>>& Par : Desliz)
+		{
+			const TArray<float>* R = RaizDesvio.Find(Par.Key);
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_PIES %-16s mediana=%5.1f p75=%5.1f p90=%5.1f apoyos=%3d  raiz_mediana=%5.1f raiz_max=%5.1f"), *Par.Key.ToString(),
+				Cuantil(Par.Value, 0.5f), Cuantil(Par.Value, 0.75f), Cuantil(Par.Value, 0.9f), Par.Value.Num(),
+				R ? Cuantil(*R, 0.5f) : 0.f, R ? Cuantil(*R, 1.f) : 0.f);
+		}
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA estirado maximo de un tramo: %.2f cm%s"), TelaEstira, TelaRota ? TEXT(" (HUBO NaN)") : TEXT(""));
+		for (const TPair<FString, TArray<FVector>>& Par : TelaPos)
+		{
+			FVector Media = FVector::ZeroVector;
+			for (const FVector& V : Par.Value)
+			{
+				Media += V;
+			}
+			Media /= FMath::Max(1, Par.Value.Num());
+			const TArray<float>* Vel = TelaVel.Find(Par.Key);
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA %-36s adelante=%6.1f lado=%6.1f arriba=%6.1f  vel_mediana=%5.0f vel_p90=%5.0f cuadros=%d"), *Par.Key,
+				Media.X, Media.Y, Media.Z, Vel ? Cuantil(*Vel, 0.5f) : 0.f, Vel ? Cuantil(*Vel, 0.9f) : 0.f, Par.Value.Num());
+		}
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_FIN"));
+		GEngine->Exec(GetWorld(), TEXT("quit"));
+	});
+}
+
+void UKitFilo::MedirPrueba(float Dt)
+{
+	ACharacter* C = Personaje();
+	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
+	if (!PC || Dt <= 0.f)
+	{
+		return;
+	}
+	RelojPrueba += Dt;
+	if (!DirPrueba.IsNearlyZero())
+	{
+		const FRotator Vista(0.f, PC->GetControlRotation().Yaw, 0.f);
+		C->AddMovementInput(Vista.RotateVector(DirPrueba), EscalaPrueba);
+	}
+	if (GiroPrueba != 0.f)
+	{
+		PC->SetControlRotation(PC->GetControlRotation() + FRotator(0.f, GiroPrueba * Dt, 0.f));
+	}
+	USkeletalMeshComponent* Malla = C->GetMesh();
+	const UFiloAnimInstance* Anim = Malla ? Cast<UFiloAnimInstance>(Malla->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	// Apoyos: desde que la bola del pie baja a menos de 5 cm del piso hasta que sube de 8 cm. Lo que el pie se
+	// corrio en el mundo mientras estaba apoyado es lo que patina.
+	const float BaseZ = PisoPruebaZ;
+	const FName Bolas[2] = { TEXT("ball_l"), TEXT("ball_r") };
+	const FName Estado = Anim->IsAnyMontagePlaying() ? FName(TEXT("(montaje)")) : Anim->EstadoLocomocion();
+	const bool bSuelo = C->GetCharacterMovement()->IsMovingOnGround();
+	if (bSuelo)
+	{
+		AltosApoyo.Add(FMath::Min(Malla->GetSocketLocation(Bolas[0]).Z, Malla->GetSocketLocation(Bolas[1]).Z) - BaseZ);
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector P = Malla->GetSocketLocation(Bolas[i]);
+		const float Alto = P.Z - BaseZ;
+		if (bSuelo)
+		{
+			AltoMinimo = FMath::Min(AltoMinimo, Alto);
+		}
+		if (!bContacto[i])
+		{
+			if (bSuelo && Alto < 2.5f && RelojPrueba > 0.3f)
+			{
+				bContacto[i] = true;
+				InicioContacto[i] = P;
+				TiempoContacto[i] = 0.f;
+				EstadoContacto[i] = Estado;
+			}
+		}
+		else
+		{
+			TiempoContacto[i] += Dt;
+			if (Alto > 4.f || !bSuelo)
+			{
+				bContacto[i] = false;
+				// Un pie que pasa rozando el piso mientras avanza (va a mas de 4 m/s) no esta apoyado: no cuenta.
+				const float D = FVector::Dist2D(P, InicioContacto[i]);
+				if (TiempoContacto[i] > 0.05f && D / TiempoContacto[i] < 400.f)
+				{
+					Desliz.FindOrAdd(EstadoContacto[i]).Add(D);
+					if (D > 6.f)
+					{
+						UE_LOG(LogTemp, Display, TEXT("PRUEBA_APOYO t=%5.2f %s pie=%d se corrio %.1f cm en %.2f s (ahora %s, v=%.0f)"), RelojPrueba, *EstadoContacto[i].ToString(), i, D, TiempoContacto[i], *Estado.ToString(), Anim->Velocidad);
+					}
+				}
+			}
+		}
+	}
+	if (Anim->EstadoLocomocion() != EstadoPrevioPrueba)
+	{
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_ESTADO t=%5.2f %s -> %s v=%.0f"), RelojPrueba, *EstadoPrevioPrueba.ToString(), *Anim->EstadoLocomocion().ToString(), Anim->Velocidad);
+		EstadoPrevioPrueba = Anim->EstadoLocomocion();
+	}
+	// Tela (bufanda, cinta, pelo): donde queda la punta respecto de donde nace, en el espacio del personaje
+	// (X adelante, Z arriba), que tan rapido se mueve y si algun tramo se estira (no deberia: las uniones son fijas).
+	static const TCHAR* const Cadenas[4][2] = { { TEXT("bufanda_frente_01"), TEXT("bufanda_frente_04") }, { TEXT("bufanda_atras_01"), TEXT("bufanda_atras_03") },
+		{ TEXT("cinta_a_01"), TEXT("cinta_a_02") }, { TEXT("pelo_centro_01"), TEXT("pelo_centro_02") } };
+	const FTransform Actor = C->GetActorTransform();
+	for (int32 c = 0; c < 4; ++c)
+	{
+		if (Malla->GetBoneIndex(Cadenas[c][1]) == INDEX_NONE)
+		{
+			continue;
+		}
+		const FVector Base = Malla->GetBoneLocation(Cadenas[c][0]);
+		const FVector Punta = Malla->GetBoneLocation(Cadenas[c][1]);
+		const FVector V = Actor.InverseTransformVector(Punta - Base);
+		if (V.ContainsNaN())
+		{
+			TelaRota = true;
+			continue;
+		}
+		const FString Clave = FString::Printf(TEXT("%s|%s"), *Estado.ToString(), Cadenas[c][1]);
+		TelaPos.FindOrAdd(Clave).Add(V);
+		if (RelojPrueba > 0.5f)
+		{
+			TelaVel.FindOrAdd(Clave).Add((V - TelaPrevia[c]).Size() / Dt);
+		}
+		TelaPrevia[c] = V;
+		// tramos: largo actual contra el de la pose de referencia
+		const FReferenceSkeleton& Ref = Malla->GetSkeletalMeshAsset()->GetRefSkeleton();
+		int32 Hijo = Ref.FindBoneIndex(Cadenas[c][1]);
+		while (Hijo != INDEX_NONE && Ref.GetBoneName(Hijo) != Cadenas[c][0])
+		{
+			const int32 Padre = Ref.GetParentIndex(Hijo);
+			const float Largo = Ref.GetRefBonePose()[Hijo].GetTranslation().Size();
+			const float Ahora = FVector::Dist(Malla->GetBoneLocation(Ref.GetBoneName(Hijo)), Malla->GetBoneLocation(Ref.GetBoneName(Padre)));
+			if (RelojPrueba > 1.f) { TelaEstira = FMath::Max(TelaEstira, FMath::Abs(Ahora - Largo)); }
+			if (FMath::Abs(Ahora - Largo) > 3.f && AvisosTela < 40 && RelojPrueba > 1.f)
+			{
+				++AvisosTela;
+				UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA_ESTIRA t=%5.2f %s %s mide %.1f (deberia %.1f) v=%.0f"), RelojPrueba, *Estado.ToString(),
+					*Ref.GetBoneName(Hijo).ToString(), Ahora, Largo, C->GetVelocity().Size());
+			}
+			Hijo = Padre;
+		}
+	}
+	// El hueso root tiene que quedarse en la capsula (en la maquina de estados no hay root motion).
+	const FVector Raiz = Malla->GetBoneLocation(TEXT("root"), EBoneSpaces::WorldSpace);
+	RaizDesvio.FindOrAdd(Estado).Add(FVector::Dist2D(Raiz, Malla->GetComponentLocation()));
+	AnotarPrueba -= Dt;
+	if (AnotarPrueba <= 0.f)
+	{
+		AnotarPrueba = 0.1f;
+		const UAnimMontage* M = Anim->GetCurrentActiveMontage();
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA t=%5.2f est=%-15s v=%4.0f dir=%5.0f vz=%5.0f off=%5.0f torso=%.2f sprint=%d frenar=%.2f esp=%d ritmo=%.2f mont=%s"),
+			RelojPrueba, *Anim->EstadoLocomocion().ToString(), Anim->Velocidad, Anim->Direccion, Anim->VelocidadVertical,
+			Anim->OffsetGiro(), Anim->PesoSoloTorso, Anim->bSprint ? 1 : 0, Anim->TiempoFrenar, Anim->bFrenarEspejo ? 1 : 0, Anim->RitmoArranque, M ? *M->GetName() : TEXT("-"));
 	}
 }
 

@@ -163,8 +163,23 @@ else:
     fis = unreal.load_asset("/Game/Characters/Mannequins/Rigs/PA_Mannequin")
     if fis:
         malla.set_editor_property("physics_asset", fis)
-    mat = material_horneado()
+    # El material y las texturas que ya estan se reusan tal cual (FILO_MATERIAL_NUEVO=1 los vuelve a armar desde los PNG).
+    mat = unreal.load_asset(f"{DESTINO}/M_Filo")
+    if not mat or os.environ.get("FILO_MATERIAL_NUEVO"):
+        mat = material_horneado()
     poner_material(malla, mat)
+    # los huesos nuevos (bufanda, cinta, pelo) se agregan al esqueleto compartido: hay que guardarlo
+    esq = unreal.load_asset(ESQUELETO)
+    nombres = []
+    try:
+        opc = unreal.AnimPoseEvaluationOptions()
+        opc.set_editor_property("optional_skeletal_mesh", malla)
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(unreal.load_asset("/Game/Personajes/Filo/Anims/Filo_Idle"), 0.0, opc)
+        nombres = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(pose)]
+    except Exception as e:
+        unreal.log_warning(f"FILO_HUESOS no se pudieron leer: {e}")
+    unreal.log(f"FILO_HUESOS_ESQUELETO {len(nombres)} cadenas={[n for n in nombres if n.split('_')[0] in ('bufanda', 'cinta', 'pelo')]}")
+    unreal.EditorAssetLibrary.save_loaded_asset(esq, only_if_is_dirty=False)
     b = malla.get_bounds()
     unreal.log(f"FILO_BOUNDS {b.box_extent}")
     unreal.EditorAssetLibrary.save_loaded_asset(malla, only_if_is_dirty=False)
