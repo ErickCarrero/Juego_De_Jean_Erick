@@ -38,6 +38,9 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   en el editor sin compilar.
 - Recuperacion: `Cancelable` (encadenar), `SalidaMovimiento` (mover el control suelta el ataque) y `Duracion`
   (fin); al soltar antes del final la animacion se mezcla en `MezclaSalida` segundos.
+- Cancelaciones: `UComponenteCombateJE::PuedeCancelarCon` es la unica tabla (en el golpe nada corta; en
+  anticipacion, carga y recuperacion temprana solo esquivar; desde `Cancelable` todo). Lo apretado antes de
+  tiempo espera `TiempoBuffer` (0.3 s); en Filo, `UKitFilo::AccionGuardada` guarda ataques y habilidades.
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)

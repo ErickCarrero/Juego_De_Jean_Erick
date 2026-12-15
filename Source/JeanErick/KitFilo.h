@@ -33,6 +33,9 @@ class UDatosArmaJE;
  * Centro = centro de la curva. Con Giro, el eje X apunta hacia donde se abomba la media luna
  * y el corte va de -Y a +Y (con bInvertir, de +Y a -Y).
  */
+/** Ataque o habilidad de Filo apretado antes de tiempo (ver UKitFilo::AccionGuardada). */
+enum class EAccionGuardadaFilo : uint8 { Nada, Ligero, Pesado, Paso, Circulo };
+
 UCLASS(NotPlaceable)
 class JEANERICK_API AEfectoTajo : public AActor
 {
@@ -237,6 +240,12 @@ private:
 	TObjectPtr<UComponenteCombateJE> Combate;
 	/** Se apreto esquivar en los cuadros del golpe: sale en cuanto termina el golpe. */
 	bool bEsquivaPendiente = false;
+	/** Ataque o habilidad apretado antes de tiempo: sale en cuanto la tabla de cancelaciones del combate
+	 *  lo deja (ComponenteCombateJE::PuedeCancelarCon), o se olvida pasado TiempoBuffer. Gana el ultimo apretado. */
+	EAccionGuardadaFilo AccionGuardada = EAccionGuardadaFilo::Nada;
+	float AccionGuardadaRestante = 0.f;
+	void GuardarAccion(EAccionGuardadaFilo Accion);
+	void IntentarAccionGuardada(float DeltaTime);
 	void PrepararCombate(ACharacter* C);
 
 	/** Respaldo si no hubiera atributos. */

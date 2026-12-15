@@ -34,6 +34,16 @@ enum class ESerieAtaqueJE : uint8
 	Atras
 };
 
+/** Lo que el jugador quiere hacer mientras hay un ataque en curso (para la tabla de cancelaciones). */
+UENUM(BlueprintType)
+enum class EAccionJE : uint8
+{
+	Ligero,
+	Pesado,
+	Esquivar,
+	Habilidad
+};
+
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
 class JEANERICK_API UComponenteCombateJE : public UActorComponent
 {
@@ -61,6 +71,17 @@ public:
 	bool Atacando() const { return FaseActual != EFaseAtaqueJE::Libre; }
 	/** Atacando y todavia no se puede cancelar. */
 	bool Ocupado() const { return Atacando() && !bCancelable; }
+	/**
+	 * Tabla de cancelaciones: si la accion puede cortar el ataque en curso AHORA.
+	 *   Libre ............................. todo
+	 *   Golpe (cuadros del corte) ......... nada (el golpe se compromete; lo apretado queda en espera)
+	 *   Anticipacion / carga del pesado ... solo esquivar
+	 *   Recuperacion antes de Cancelable .. solo esquivar
+	 *   Desde Cancelable .................. todo (ligero, pesado, esquivar, habilidades)
+	 */
+	bool PuedeCancelarCon(EAccionJE Accion) const;
+	/** Segundos que una accion apretada antes de tiempo queda en espera. */
+	static constexpr float TiempoBuffer = 0.3f;
 	/** En los cuadros del golpe: esquivar espera a que termine (el golpe se compromete). */
 	bool EnGolpe() const { return FaseActual == EFaseAtaqueJE::Golpe; }
 	bool Cargando() const { return bCargando; }
