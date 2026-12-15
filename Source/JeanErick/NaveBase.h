@@ -57,6 +57,14 @@ public:
 	/** Elige a donde viajar: el holograma cambia a ese mundo. */
 	void FijarRumbo(int32 i);
 	int32 BuscarMundo(const FString& Texto) const;
+	FLinearColor ColorTierra(int32 i) const;
+	FLinearColor ColorMar(int32 i) const;
+	FString DescripcionMundo(int32 i) const;
+	/** Muestra otro mundo en el holograma sin fijar rumbo (INDEX_NONE = volver al rumbo). */
+	void VistaPrevia(int32 i);
+	/** Camara que filma el planeta para la pantalla de rumbo de la terminal. */
+	void CapturarHolo(bool bSi);
+	class UTextureRenderTarget2D* TexturaHolo() const { return ImagenHolo; }
 
 	// ---------- Bahia de instalaciones (puente, pared izquierda) ----------
 	// Cada mejora del catalogo tiene su ranura: sin comprar se ve como holograma con su precio;
@@ -137,6 +145,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UMaterialInstanceDynamic> MatHolograma;
 	void PintarHolograma();
+	int32 Previa = INDEX_NONE;
+	UPROPERTY()
+	TObjectPtr<class USceneCaptureComponent2D> CamaraHolo;
+	UPROPERTY()
+	TObjectPtr<class UTextureRenderTarget2D> ImagenHolo;
 	int32 Mundo = 0;
 	int32 RumboElegido = 0;
 

@@ -1508,7 +1508,8 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 	{
-		Base->FijarRumbo((Base->Rumbo() + 1) % Base->NumMundos());
+		// La consola del centro abre la terminal en la pestana de rumbo.
+		AbrirTerminal(PC, true);
 		return;
 	}
 	// Sala de entrenamiento: entrar, salir y el gong que trae monstruos nuevos.
@@ -2015,8 +2016,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 		{
-			const int32 Sig = (Base->Rumbo() + 1) % Base->NumMundos();
-			Texto = FString::Printf(TEXT("[E] Cambiar rumbo a %s"), *Base->NombreMundo(Sig));
+			Texto = FString::Printf(TEXT("[E] Elegir rumbo (ahora: %s)"), *Base->NombreMundo(Base->Rumbo()));
 			Color = FColor(150, 230, 255);
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
@@ -2395,9 +2395,23 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	Despues(15.8f, [this]() { if (Terminal.IsValid()) { Terminal->MostrarConsola(true); Terminal->AgregarLinea(TEXT("> tienda"), STerminalNave::Gris); ProcesarComando(TEXT("tienda")); } });
 	Despues(16.5f, [this]() { FotoNave(TEXT("13_consola")); });
 	Despues(16.9f, [this]() { CerrarTerminal(); });
-	Despues(17.6f, [this]()
+
+	// Pestana de rumbo (como si se usara la consola del centro): planeta en vivo, ver otro mundo y fijar rumbo.
+	Despues(17.3f, [this, PCW]() { if (PCW.IsValid()) { AbrirTerminal(PCW.Get(), true); } });
+	Despues(18.3f, [this]() { FotoNave(TEXT("14_rumbo")); });
+	Despues(18.5f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(1); } });
+	Despues(19.3f, [this]() { FotoNave(TEXT("15_rumbo_viendo_otro")); });
+	Despues(19.5f, [this]() { if (Terminal.IsValid()) { Terminal->FijarRumboElegido(); } });
+	Despues(19.7f, [this]() { FotoNave(TEXT("16_rumbo_fijado")); });
+	Despues(20.1f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(4); } });
+	Despues(20.9f, [this]() { FotoNave(TEXT("17_rumbo_gas")); });
+	Despues(21.1f, [this]() { CerrarTerminal(); });
+	Despues(21.3f, [Mirar, VistaHolo]() { Mirar(VistaHolo()); });
+	Despues(22.0f, [this]() { FotoNave(TEXT("18_holograma_nuevo_rumbo")); });
+	Despues(22.6f, [this]()
 	{
-		UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE_FIN creditos=%d instaladas=%d"), Creditos, Base.IsValid() ? Base->NumInstaladas() : -1);
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE_FIN creditos=%d instaladas=%d rumbo=%s"), Creditos, Base.IsValid() ? Base->NumInstaladas() : -1,
+			Base.IsValid() ? *Base->NombreMundo(Base->Rumbo()) : TEXT("-"));
 		GEngine->Exec(GetWorld(), TEXT("quit"));
 	});
 }
@@ -2419,7 +2433,28 @@ void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
+void ANaveTiendaBlockout::RefrescarMundos()
+{
+	if (!Terminal.IsValid() || !Base.IsValid())
+	{
+		return;
+	}
+	TArray<FTarjetaMundoNave> Lista;
+	for (int32 i = 0; i < Base->NumMundos(); ++i)
+	{
+		FTarjetaMundoNave M;
+		M.Nombre = Base->NombreMundo(i);
+		M.Descripcion = Base->DescripcionMundo(i);
+		M.Tierra = Base->ColorTierra(i);
+		M.Mar = Base->ColorMar(i);
+		M.bAqui = i == Base->MundoActual();
+		M.bRumbo = i == Base->Rumbo();
+		Lista.Add(M);
+	}
+	Terminal->FijarMundos(Lista, Base->Rumbo());
+}
+
+void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 {
 	if (!GEngine || !GEngine->GameViewport || Terminal.IsValid())
 	{
@@ -2453,6 +2488,42 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
 			Yo->SonarInterfaz(Nombre);
 		}
 	};
+	Terminal->AlVerMundo = [Yo](int32 i)
+	{
+		if (Yo.IsValid() && Yo->Base.IsValid())
+		{
+			Yo->Base->VistaPrevia(i);
+		}
+	};
+	Terminal->AlFijarRumbo = [Yo](int32 i, FString& Msg)
+	{
+		if (!Yo.IsValid() || !Yo->Base.IsValid())
+		{
+			return false;
+		}
+		ANaveBase* B = Yo->Base.Get();
+		if (i == B->Rumbo())
+		{
+			Msg = FString::Printf(TEXT("El rumbo ya es %s."), *B->NombreMundo(i));
+			return false;
+		}
+		B->FijarRumbo(i);
+		B->VistaPrevia(INDEX_NONE);
+		Msg = FString::Printf(TEXT("Rumbo fijado: %s. (El viaje de verdad llega con los planetas.)"), *B->NombreMundo(i));
+		Yo->RefrescarMundos();
+		return true;
+	};
+	Terminal->AlCambiarVista = [Yo](EVistaTerminalNave V)
+	{
+		if (Yo.IsValid() && Yo->Base.IsValid())
+		{
+			Yo->Base->CapturarHolo(V == EVistaTerminalNave::Rumbo);
+			if (V != EVistaTerminalNave::Rumbo)
+			{
+				Yo->Base->VistaPrevia(INDEX_NONE);
+			}
+		}
+	};
 
 	TerminalEnPantalla = SNew(SWeakWidget).PossiblyNullContent(Terminal);
 	GEngine->GameViewport->AddViewportWidgetContent(TerminalEnPantalla.ToSharedRef(), 50);
@@ -2470,6 +2541,18 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
 	Escribir(FString::Printf(TEXT("Creditos disponibles: %d"), Creditos), 1);
 	Escribir(TEXT("Escribe 'ayuda' para ver los comandos. Tab vuelve al panel de mejoras."), 2);
 	RefrescarPanelMejoras();
+	RefrescarMundos();
+	if (Base.IsValid())
+	{
+		// Crea la imagen del planeta (la camara solo filma con la pestana de rumbo abierta).
+		Base->CapturarHolo(true);
+		Terminal->FijarImagenPlaneta(Base->TexturaHolo());
+		Base->CapturarHolo(bRumbo);
+	}
+	if (bRumbo)
+	{
+		Terminal->MostrarVista(EVistaTerminalNave::Rumbo);
+	}
 	SonarInterfaz(TEXT("S_Nave_Abrir"));
 	Terminal->Enfocar();
 }
@@ -2497,6 +2580,11 @@ void ANaveTiendaBlockout::CerrarTerminal()
 	TerminalEnPantalla.Reset();
 	Terminal.Reset();
 	bTerminalIniciada = false;
+	if (Base.IsValid())
+	{
+		Base->CapturarHolo(false);
+		Base->VistaPrevia(INDEX_NONE);
+	}
 
 	if (APlayerController* PC = JugadorTerminal.Get())
 	{
@@ -2553,6 +2641,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 				return;
 			}
 			Base->FijarRumbo(M);
+			RefrescarMundos();
 			Escribir(FString::Printf(TEXT("Rumbo fijado: %s. Mira el holograma del centro."), *Base->NombreMundo(M)), 1);
 			Escribir(TEXT("(El viaje de verdad llega cuando tengamos los planetas.)"), 2);
 			return;
@@ -2567,7 +2656,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			}
 			Escribir(FString::Printf(TEXT("  %d. %s%s"), i + 1, *Base->NombreMundo(i), *Marca), i == Base->Rumbo() ? 1 : 0);
 		}
-		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o con E en la consola del centro."), 2);
+		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o en la pestana RUMBO (Tab)."), 2);
 	}
 	else if (Orden == TEXT("tienda"))
 	{

@@ -352,7 +352,9 @@ private:
 
 	// ---------- Terminal ----------
 	FVector PosicionTerminal() const;
-	void AbrirTerminal(APlayerController* PC);
+	/** bRumbo = abre en la pestana de rumbo (consola del centro); si no, en mejoras. */
+	void AbrirTerminal(APlayerController* PC, bool bRumbo = false);
+	void RefrescarMundos();
 	void CerrarTerminal();
 	void PedirCierre();
 	void AlPresionarUsar();

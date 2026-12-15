@@ -12,6 +12,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Sound/SoundBase.h"
 #include "Misc/PackageName.h"
@@ -261,6 +263,15 @@ ANaveBase::ANaveBase()
 	AnilloHolo = CrearHolo(TEXT("AnilloHolo"), Cil.Object);
 	AnilloHolo2 = CrearHolo(TEXT("AnilloHolo2"), Cil.Object);
 	HazHolo = CrearHolo(TEXT("HazHolo"), Cil.Object);
+
+	// Camara que filma solo el planeta para la pantalla de rumbo (se enciende al abrir esa pestana).
+	CamaraHolo = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("CamaraHolo"));
+	CamaraHolo->SetupAttachment(Raiz);
+	CamaraHolo->bCaptureEveryFrame = false;
+	CamaraHolo->bCaptureOnMovement = false;
+	CamaraHolo->FOVAngle = 42.f;
+	CamaraHolo->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+	CamaraHolo->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 
 	// Pantalla grande de la terminal: texto vivo (creditos, instaladas).
 	CartelPantalla = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelPantalla"));
@@ -622,6 +633,9 @@ void ANaveBase::Armar()
 	AnilloHolo->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.004f));
 	AnilloHolo2->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 103.f));
 	AnilloHolo2->SetRelativeScale3D(FVector(1.f, 1.f, 0.004f));
+
+	CamaraHolo->SetRelativeLocation(PosHolo + FVector(-175.f, 0.f, 175.f));
+	CamaraHolo->SetRelativeRotation(FRotator::ZeroRotator);
 
 	ArmarBahia();
 }
@@ -1096,15 +1110,21 @@ namespace
 		float Umbral;
 		float Polos;
 		float Gas;
+		const TCHAR* Descripcion;
 	};
 
 	// Por ahora son de prueba: los planetas de verdad vendran con los dibujos.
 	const FMundo Mundos[] = {
-		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f },
-		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f },
-		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f },
-		{ TEXT("Veridia"),       FLinearColor(0.10f, 0.75f, 0.15f), FLinearColor(0.02f, 0.25f, 0.12f), 4.0f, -0.25f, 0.f, 0.f },
-		{ TEXT("Nebulon"),       FLinearColor(0.85f, 0.35f, 1.0f), FLinearColor(0.20f, 0.10f, 0.60f), 2.0f, 0.0f, 0.f, 1.f },
+		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f,
+			TEXT("Continentes verdes, mares azules y polos helados.") },
+		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f,
+			TEXT("Tierra naranja y mares oscuros, sin hielo.") },
+		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f,
+			TEXT("Casi todo hielo, con mares claros.") },
+		{ TEXT("Veridia"),       FLinearColor(0.10f, 0.75f, 0.15f), FLinearColor(0.02f, 0.25f, 0.12f), 4.0f, -0.25f, 0.f, 0.f,
+			TEXT("Mucha tierra verde y mares profundos.") },
+		{ TEXT("Nebulon"),       FLinearColor(0.85f, 0.35f, 1.0f), FLinearColor(0.20f, 0.10f, 0.60f), 2.0f, 0.0f, 0.f, 1.f,
+			TEXT("Gigante de gas con bandas violetas.") },
 	};
 }
 
@@ -1170,7 +1190,8 @@ void ANaveBase::FijarRumbo(int32 i)
 
 void ANaveBase::PintarHolograma()
 {
-	const FMundo& M = Mundos[FMath::Clamp(RumboElegido, 0, NumMundos() - 1)];
+	const int32 Mostrar = Previa != INDEX_NONE ? Previa : RumboElegido;
+	const FMundo& M = Mundos[FMath::Clamp(Mostrar, 0, NumMundos() - 1)];
 	if (MatHolograma)
 	{
 		MatHolograma->SetVectorParameterValue(TEXT("ColorTierra"), M.Tierra);
@@ -1181,9 +1202,51 @@ void ANaveBase::PintarHolograma()
 		MatHolograma->SetScalarParameterValue(TEXT("Gas"), M.Gas);
 	}
 	LuzHolograma->SetLightColor(M.Tierra * 0.5f + M.Mar * 0.5f);
-	const FString Texto = RumboElegido == Mundo
-		? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre)
-		: FString::Printf(TEXT("Rumbo: %s"), M.Nombre);
+	const FString Texto = Mostrar != RumboElegido
+		? FString::Printf(TEXT("Viendo: %s"), M.Nombre)
+		: (RumboElegido == Mundo ? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre) : FString::Printf(TEXT("Rumbo: %s"), M.Nombre));
 	Carteles[4]->SetText(FText::FromString(Texto));
 	Carteles[4]->SetTextRenderColor(M.Tierra.ToFColor(true));
+}
+
+FLinearColor ANaveBase::ColorTierra(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? Mundos[i].Tierra : FLinearColor::White;
+}
+
+FLinearColor ANaveBase::ColorMar(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? Mundos[i].Mar : FLinearColor::Black;
+}
+
+FString ANaveBase::DescripcionMundo(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? FString(Mundos[i].Descripcion) : FString();
+}
+
+void ANaveBase::VistaPrevia(int32 i)
+{
+	const int32 Nueva = (i >= 0 && i < NumMundos()) ? i : INDEX_NONE;
+	if (Nueva != Previa)
+	{
+		Previa = Nueva;
+		PintarHolograma();
+	}
+}
+
+void ANaveBase::CapturarHolo(bool bSi)
+{
+	if (bSi && !ImagenHolo)
+	{
+		ImagenHolo = NewObject<UTextureRenderTarget2D>(this, TEXT("ImagenHolo"));
+		ImagenHolo->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA16f;
+		ImagenHolo->ClearColor = FLinearColor::Black;
+		ImagenHolo->InitAutoFormat(512, 512);
+		ImagenHolo->UpdateResourceImmediate(true);
+		CamaraHolo->TextureTarget = ImagenHolo;
+		CamaraHolo->ClearShowOnlyComponents();
+		CamaraHolo->ShowOnlyComponent(Holograma.Get());
+		CamaraHolo->ShowOnlyComponent(AnilloHolo.Get());
+	}
+	CamaraHolo->bCaptureEveryFrame = bSi;
 }

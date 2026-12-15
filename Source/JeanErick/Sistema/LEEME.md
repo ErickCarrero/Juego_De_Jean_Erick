@@ -60,8 +60,10 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   `Forma` elige el modulo que se arma en la bahia, `Color` tine luz y tarjeta, `Orden` ordena.
 - Bahia de instalaciones (`ANaveBase`): 6 ranuras en la pared izquierda del puente. Sin comprar se ve el
   holograma girando con su precio; al comprar baja un haz, el modulo se arma y queda con materiales reales.
-- Terminal (`STerminalNave`): abre en el panel de tarjetas (flechas/raton, Enter instala, Tab consola, Esc sale).
-  La consola de texto y todos sus comandos siguen igual.
+- Terminal (`STerminalNave`): pestanas arriba RUMBO / MEJORAS / CONSOLA (clic o Tab / Shift+Tab, Esc sale).
+  Mejoras: tarjetas (flechas/raton, Enter instala). Rumbo: lista de mundos y el planeta en vivo (lo filma
+  `ANaveBase::CamaraHolo`); elegir uno lo muestra en el holograma de la nave, Enter fija el rumbo. La consola
+  del centro abre directo en Rumbo. La consola de texto y todos sus comandos siguen igual.
 - Sonidos en `/Game/Audio/Nave` (`Tools/ImportarNave.py`). Sin ellos todo funciona, solo sin sonido.
 - Capturas: `UnrealEditor.exe JeanErick.uproject -game -FotosNave -windowed -ResX=1920 -ResY=1080`
   deja fotos en `Saved/FotosNave` y se cierra solo.

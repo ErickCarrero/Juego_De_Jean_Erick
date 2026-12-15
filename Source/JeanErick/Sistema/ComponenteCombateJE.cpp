@@ -309,7 +309,8 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	}
 
 	// Seguro: ningun ataque dura mas que su animacion + la carga + la espera de la picada + un margen.
-	TiempoReal += DeltaTime;
+	// (La espera de la picada en el aire no cuenta: con saltos altos puede durar mas.)
+	TiempoReal += bEsperandoPiso ? 0.f : DeltaTime;
 	if (TiempoReal > P->Duracion / FMath::Max(RitmoBase, 0.1f) + P->CargaMaxima + 2.f)
 	{
 		Interrumpir();
@@ -352,7 +353,8 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	if (Serie == ESerieAtaqueJE::Aereo && !bGolpeAbierto && T + Avanza >= P->InicioGolpe)
 	{
 		const bool bCayendo = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling();
-		if (bCayendo)
+		// Si de verdad no llega al piso (caida sin fondo), golpea donde esta en vez de quedarse en pose.
+		if (bCayendo && EsperaPiso <= 2.5f)
 		{
 			if (!bEsperandoPiso)
 			{
@@ -362,16 +364,19 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 			}
 			Avanza = 0.f;
 			EsperaPiso += DeltaTime;
-			// La picada se compromete: saltar (o el doble salto) no la frena, sigue bajando.
+			// La picada se compromete: saltar (o el doble salto) no la frena, sigue bajando y acelera,
+			// asi desde un salto alto (resortes) llega igual de rapido al piso.
+			C->StopJumping();
 			UCharacterMovementComponent* Mov = C->GetCharacterMovement();
-			if (Mov->Velocity.Z > -1600.f)
+			const float Bajada = FMath::Max(-6000.f, -2000.f - 6000.f * EsperaPiso);
+			if (Mov->Velocity.Z > Bajada)
 			{
-				Mov->Velocity.Z = -1600.f;
+				Mov->Velocity.Z = Bajada;
 			}
-			if (EsperaPiso > 1.5f)
+			if (EsperaPiso > 2.5f)
 			{
-				Interrumpir();
-				return;
+				bEsperandoPiso = false;
+				AplicarRitmo();
 			}
 		}
 		else if (bEsperandoPiso)

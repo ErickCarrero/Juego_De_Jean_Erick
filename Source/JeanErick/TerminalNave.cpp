@@ -12,6 +12,9 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Widgets/SLeafWidget.h"
+#include "Rendering/DrawElements.h"
+#include "Engine/Texture.h"
 
 const FLinearColor STerminalNave::Verde(0.35f, 1.0f, 0.55f);
 const FLinearColor STerminalNave::Ambar(1.0f, 0.72f, 0.25f);
@@ -43,6 +46,42 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Imagen de la camara del planeta: se dibuja sin el alfa de la textura (la captura no trae alfa util). */
+	class SImagenPlaneta : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SImagenPlaneta) {}
+			SLATE_ARGUMENT(const FSlateBrush*, Imagen)
+			SLATE_ATTRIBUTE(FLinearColor, Tinte)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs)
+		{
+			Imagen = InArgs._Imagen;
+			Tinte = InArgs._Tinte;
+		}
+
+		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometria, const FSlateRect& Recorte, FSlateWindowElementList& Elementos,
+			int32 Capa, const FWidgetStyle& Estilo, bool bPadreHabilitado) const override
+		{
+			if (Imagen && Imagen->GetResourceObject())
+			{
+				FSlateDrawElement::MakeBox(Elementos, Capa, Geometria.ToPaintGeometry(), Imagen, ESlateDrawEffect::IgnoreTextureAlpha,
+					Estilo.GetColorAndOpacityTint() * Tinte.Get(FLinearColor::White));
+			}
+			return Capa;
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(300.f, 300.f); }
+
+	private:
+		const FSlateBrush* Imagen = nullptr;
+		TAttribute<FLinearColor> Tinte;
+	};
+}
+
 void STerminalNave::Construct(const FArguments& InArgs)
 {
 	EstiloLimpio = FButtonStyle()
@@ -52,43 +91,123 @@ void STerminalNave::Construct(const FArguments& InArgs)
 		.SetDisabled(FSlateNoResource())
 		.SetNormalPadding(FMargin(0.f))
 		.SetPressedPadding(FMargin(0.f));
+	BrushPlaneta.DrawAs = ESlateBrushDrawType::Image;
+	BrushPlaneta.ImageSize = FVector2D(512.f, 512.f);
 
 	const FSlateBrush* Blanco = FCoreStyle::Get().GetBrush("WhiteBrush");
 
 	ChildSlot
 	[
 		SNew(SOverlay)
-		// Velo: con las mejoras se ve la nave detras (la bahia esta a la izquierda); con la consola, mas oscuro.
+		// Velo: se ve la nave detras (la bahia a la izquierda, el planeta al centro); con la consola, mas oscuro.
 		+ SOverlay::Slot()
 		[
 			SNew(SBorder)
 			.BorderImage(Blanco)
 			.BorderBackgroundColor_Lambda([this]()
 			{
-				return FLinearColor(0.f, 0.01f, 0.02f, (bConsola ? 0.55f : 0.28f) * Apertura);
+				return FLinearColor(0.f, 0.01f, 0.02f, (EnConsola() ? 0.55f : 0.28f) * Apertura);
 			})
 		]
 		+ SOverlay::Slot()
 		[
-			SAssignNew(Vistas, SWidgetSwitcher)
-			.WidgetIndex(0)
-			+ SWidgetSwitcher::Slot()
-			[
-				CrearPanelMejoras()
-			]
-			+ SWidgetSwitcher::Slot()
-			[
-				CrearConsola()
-			]
+			CrearMarco()
 		]
 	];
 }
 
-// ---------------------------------------------------------------------------------------------
-// Panel de mejoras
-// ---------------------------------------------------------------------------------------------
+FString STerminalNave::Titulo() const
+{
+	switch (VistaActual)
+	{
+	case EVistaTerminalNave::Rumbo: return TEXT("RUMBO DE LA NAVE");
+	case EVistaTerminalNave::Consola: return TEXT("BIO-TERMINAL");
+	default: return TEXT("BAHIA DE INSTALACIONES");
+	}
+}
 
-TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
+FString STerminalNave::Subtitulo() const
+{
+	switch (VistaActual)
+	{
+	case EVistaTerminalNave::Rumbo: return TEXT("Elige un mundo para verlo en el holograma; Enter fija el rumbo");
+	case EVistaTerminalNave::Consola: return TEXT("Consola de comandos  //  escribe 'ayuda'");
+	default: return TEXT("Terminal de la nave  //  cada mejora se instala en el puente");
+	}
+}
+
+FString STerminalNave::Teclas() const
+{
+	switch (VistaActual)
+	{
+	case EVistaTerminalNave::Rumbo: return TEXT("Flechas / raton: elegir     Enter: fijar rumbo     Tab: otra pestana     Esc: salir");
+	case EVistaTerminalNave::Consola: return TEXT("Enter: ejecutar     Tab: otra pestana     Esc: salir");
+	default: return TEXT("Flechas / raton: elegir     Enter: instalar     Tab: otra pestana     Esc: salir");
+	}
+}
+
+TSharedRef<SWidget> STerminalNave::CrearPestana(EVistaTerminalNave Cual, const FString& Nombre)
+{
+	// Pestana tipo pagina web: la activa queda "hundida" (mas oscura, baja 2 px y con linea de color abajo).
+	return SNew(SButton)
+		.ButtonStyle(&EstiloLimpio)
+		.IsFocusable(false)
+		.OnClicked_Lambda([this, Cual]()
+		{
+			if (VistaActual != Cual)
+			{
+				MostrarVista(Cual);
+				Sonar(TEXT("S_Nave_Mover"));
+			}
+			return FReply::Handled();
+		})
+		[
+			SNew(SBox)
+			.MinDesiredWidth(118.f)
+			.RenderTransform_Lambda([this, Cual]()
+			{
+				return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FVector2f(0.f, VistaActual == Cual ? 2.f : 0.f)));
+			})
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				[
+					SNew(SBorder)
+					.BorderImage(&RedondoChico)
+					.BorderBackgroundColor_Lambda([this, Cual]()
+					{
+						if (VistaActual == Cual)
+						{
+							return FLinearColor(0.f, 0.02f, 0.035f, 0.95f);
+						}
+						return ConAlfa(Cian, 0.12f);
+					})
+					.HAlign(HAlign_Center)
+					.Padding(FMargin(16.f, 8.f))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(Nombre))
+						.Font(Fuente(13, true))
+						.ColorAndOpacity_Lambda([this, Cual]() { return FSlateColor(VistaActual == Cual ? Cian : TextoSuave); })
+					]
+				]
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				[
+					SNew(SBox)
+					.HeightOverride(2.f)
+					[
+						SNew(SBorder)
+						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+						.BorderBackgroundColor_Lambda([this, Cual]() { return ConAlfa(Cian, VistaActual == Cual ? 0.9f : 0.f); })
+					]
+				]
+			]
+		];
+}
+
+TSharedRef<SWidget> STerminalNave::CrearMarco()
 {
 	TSharedRef<SWidget> Panel =
 		SNew(SBox)
@@ -98,7 +217,7 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 		[
 			SNew(SBox)
 			.WidthOverride(1060.f)
-			.HeightOverride(660.f)
+			.HeightOverride(680.f)
 			[
 				// Borde que brilla (respira despacio).
 				SNew(SBorder)
@@ -112,44 +231,35 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 						SNew(SBorder)
 						.BorderImage(&Redondo)
 						.BorderBackgroundColor(ConAlfa(Fondo, 0.86f))
-						.Padding(FMargin(26.f, 20.f))
+						.Padding(FMargin(26.f, 18.f))
 						[
 							SNew(SVerticalBox)
-							// Encabezado: titulo, pestanas y creditos.
+							// Pestanas arriba, como una pagina, y los creditos a la derecha.
 							+ SVerticalBox::Slot()
 							.AutoHeight()
 							[
 								SNew(SHorizontalBox)
 								+ SHorizontalBox::Slot()
-								.FillWidth(1.f)
+								.AutoWidth()
+								.Padding(0.f, 0.f, 6.f, 0.f)
 								[
-									SNew(SVerticalBox)
-									+ SVerticalBox::Slot()
-									.AutoHeight()
-									[
-										SNew(STextBlock)
-										.Text(FText::FromString(TEXT("BAHIA DE INSTALACIONES")))
-										.Font(Fuente(24, true))
-										.ColorAndOpacity(Texto)
-									]
-									+ SVerticalBox::Slot()
-									.AutoHeight()
-									[
-										SNew(STextBlock)
-										.Text(FText::FromString(TEXT("Terminal de la nave  //  cada mejora se instala en el puente")))
-										.Font(Fuente(12))
-										.ColorAndOpacity(TextoSuave)
-									]
+									CrearPestana(EVistaTerminalNave::Rumbo, TEXT("RUMBO"))
 								]
 								+ SHorizontalBox::Slot()
 								.AutoWidth()
-								.VAlign(VAlign_Center)
-								.Padding(0.f, 0.f, 18.f, 0.f)
+								.Padding(0.f, 0.f, 6.f, 0.f)
 								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("MEJORAS   |   consola [Tab]")))
-									.Font(Fuente(12, true))
-									.ColorAndOpacity(TextoSuave)
+									CrearPestana(EVistaTerminalNave::Mejoras, TEXT("MEJORAS"))
+								]
+								+ SHorizontalBox::Slot()
+								.AutoWidth()
+								[
+									CrearPestana(EVistaTerminalNave::Consola, TEXT("CONSOLA"))
+								]
+								+ SHorizontalBox::Slot()
+								.FillWidth(1.f)
+								[
+									SNew(SBox)
 								]
 								+ SHorizontalBox::Slot()
 								.AutoWidth()
@@ -167,10 +277,28 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 									]
 								]
 							]
+							// Titulo de la pestana.
+							+ SVerticalBox::Slot()
+							.AutoHeight()
+							.Padding(0.f, 14.f, 0.f, 0.f)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return FText::FromString(Titulo()); })
+								.Font(Fuente(24, true))
+								.ColorAndOpacity(Texto)
+							]
+							+ SVerticalBox::Slot()
+							.AutoHeight()
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return FText::FromString(Subtitulo()); })
+								.Font(Fuente(12))
+								.ColorAndOpacity(TextoSuave)
+							]
 							// Linea fina.
 							+ SVerticalBox::Slot()
 							.AutoHeight()
-							.Padding(0.f, 14.f, 0.f, 14.f)
+							.Padding(0.f, 12.f, 0.f, 12.f)
 							[
 								SNew(SBox)
 								.HeightOverride(1.f)
@@ -180,27 +308,23 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 									.BorderBackgroundColor(ConAlfa(Cian, 0.35f))
 								]
 							]
-							// Tarjetas a la izquierda, detalle a la derecha.
+							// Contenido de la pestana.
 							+ SVerticalBox::Slot()
 							.FillHeight(1.f)
 							[
-								SNew(SHorizontalBox)
-								+ SHorizontalBox::Slot()
-								.FillWidth(0.56f)
-								.Padding(0.f, 0.f, 18.f, 0.f)
+								SAssignNew(Vistas, SWidgetSwitcher)
+								.WidgetIndex(1)
+								+ SWidgetSwitcher::Slot()
 								[
-									SNew(SScrollBox)
-									+ SScrollBox::Slot()
-									[
-										SAssignNew(Rejilla, SUniformGridPanel)
-										.SlotPadding(FMargin(5.f))
-										.MinDesiredSlotHeight(116.f)
-									]
+									CrearRumbo()
 								]
-								+ SHorizontalBox::Slot()
-								.FillWidth(0.44f)
+								+ SWidgetSwitcher::Slot()
 								[
-									CrearDetalle()
+									CrearPanelMejoras()
+								]
+								+ SWidgetSwitcher::Slot()
+								[
+									CrearConsola()
 								]
 							]
 							// Pie: mensaje y teclas.
@@ -225,7 +349,7 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 								.AutoWidth()
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("Flechas / raton: elegir     Enter: instalar     Tab: consola     Esc: salir")))
+									.Text_Lambda([this]() { return FText::FromString(Teclas()); })
 									.Font(Fuente(11))
 									.ColorAndOpacity(TextoSuave)
 								]
@@ -241,7 +365,7 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 						.Visibility(EVisibility::HitTestInvisible)
 						.RenderTransform_Lambda([this]()
 						{
-							return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FVector2f(0.f, FMath::Frac(Tiempo * 0.22f) * 650.f)));
+							return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FVector2f(0.f, FMath::Frac(Tiempo * 0.22f) * 670.f)));
 						})
 						[
 							SNew(SBorder)
@@ -255,6 +379,360 @@ TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
 	PanelMejoras = Panel;
 	return Panel;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Rumbo
+// ---------------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> STerminalNave::CrearRumbo()
+{
+	auto Elegido = [this]() -> const FTarjetaMundoNave* { return Mundos.IsValidIndex(SelMundo) ? &Mundos[SelMundo] : nullptr; };
+	auto ColorMundo = [Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M ? M->Tierra : Cian; };
+	auto Puede = [Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M && !M->bRumbo; };
+	return SNew(SHorizontalBox)
+		// Lista de mundos.
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.42f)
+		.Padding(0.f, 0.f, 18.f, 0.f)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
+			[
+				SAssignNew(ListaMundos, SVerticalBox)
+			]
+		]
+		// Ventana del planeta y datos.
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.58f)
+		[
+			SNew(SBorder)
+			.BorderImage(&Redondo)
+			.BorderBackgroundColor_Lambda([ColorMundo]() { return ConAlfa(ColorMundo(), 0.06f); })
+			.Padding(FMargin(20.f, 16.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Top)
+				[
+					// Planeta en vivo dentro de un marco redondo; si no hay camara, un circulo de su color.
+					SNew(SBorder)
+					.BorderImage(&Redondo)
+					.BorderBackgroundColor_Lambda([this, ColorMundo]() { return ConAlfa(ColorMundo(), 0.35f + 0.6f * DestelloRumbo); })
+					.Padding(2.f)
+					[
+						SNew(SBox)
+						.WidthOverride(280.f)
+						.HeightOverride(280.f)
+						[
+							SNew(SOverlay)
+							+ SOverlay::Slot()
+							[
+								SNew(SBorder)
+								.BorderImage(&Redondo)
+								.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.95f))
+							]
+							+ SOverlay::Slot()
+							.HAlign(HAlign_Center)
+							.VAlign(VAlign_Center)
+							[
+								SNew(SBox)
+								.WidthOverride(170.f)
+								.HeightOverride(170.f)
+								.Visibility_Lambda([this]() { return bHayImagen ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								[
+									SNew(SBorder)
+									.BorderImage(&Circulo)
+									.BorderBackgroundColor_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M ? M->Mar : FLinearColor::Gray; })
+								]
+							]
+							+ SOverlay::Slot()
+							.Padding(6.f)
+							[
+								SNew(SImagenPlaneta)
+								.Imagen(&BrushPlaneta)
+								.Tinte(FLinearColor(0.9f, 0.9f, 0.9f, 1.f))
+								.Visibility_Lambda([this]() { return bHayImagen ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							]
+						]
+					]
+				]
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				.Padding(20.f, 0.f, 0.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Elegido]()
+						{
+							const FTarjetaMundoNave* M = Elegido();
+							return FText::FromString(!M ? FString() : (M->bAqui ? FString(TEXT("AQUI ESTAS")) : (M->bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("MUNDO")))));
+						})
+						.Font(Fuente(12, true))
+						.ColorAndOpacity_Lambda([ColorMundo]() { return FSlateColor(ColorMundo()); })
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(0.f, 2.f, 0.f, 10.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return FText::FromString(M ? M->Nombre : FString()); })
+						.Font(Fuente(26, true))
+						.ColorAndOpacity(Texto)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return FText::FromString(M ? M->Descripcion : FString()); })
+						.Font(Fuente(15))
+						.ColorAndOpacity(Texto)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(0.f, 14.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("Mundo de prueba: los planetas de verdad llegan con los dibujos.")))
+						.Font(Fuente(12))
+						.ColorAndOpacity(TextoSuave)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot()
+					.FillHeight(1.f)
+					[
+						SNew(SBox)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					[
+						SNew(SButton)
+						.ButtonStyle(&EstiloLimpio)
+						.IsFocusable(false)
+						.IsEnabled_Lambda(Puede)
+						.OnClicked_Lambda([this]() { FijarRumboElegido(); return FReply::Handled(); })
+						[
+							SNew(SBorder)
+							.BorderImage(&RedondoChico)
+							.BorderBackgroundColor_Lambda([this, ColorMundo, Puede]()
+							{
+								if (!Puede()) { return FLinearColor(0.3f, 0.35f, 0.4f, 0.25f); }
+								return ConAlfa(ColorMundo(), 0.75f + 0.25f * FMath::Sin(Tiempo * 4.f));
+							})
+							.HAlign(HAlign_Center)
+							.Padding(FMargin(0.f, 12.f))
+							[
+								SNew(STextBlock)
+								.Text_Lambda([Elegido]()
+								{
+									const FTarjetaMundoNave* M = Elegido();
+									return FText::FromString(M && M->bRumbo ? TEXT("RUMBO FIJADO") : TEXT("FIJAR RUMBO   [Enter]"));
+								})
+								.Font(Fuente(16, true))
+								.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
+							]
+						]
+					]
+				]
+			]
+		];
+}
+
+void STerminalNave::ReconstruirMundos()
+{
+	if (!ListaMundos.IsValid())
+	{
+		return;
+	}
+	ListaMundos->ClearChildren();
+	BotonesMundo.Reset();
+	for (int32 i = 0; i < Mundos.Num(); ++i)
+	{
+		const FTarjetaMundoNave& M = Mundos[i];
+		TSharedPtr<SButton> Boton;
+		ListaMundos->AddSlot()
+		.AutoHeight()
+		.Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			SAssignNew(Boton, SButton)
+			.ButtonStyle(&EstiloLimpio)
+			.IsFocusable(false)
+			.OnClicked_Lambda([this, i]()
+			{
+				SeleccionarMundo(i);
+				return FReply::Handled();
+			})
+			[
+				SNew(SBorder)
+				.BorderImage(&RedondoChico)
+				.BorderBackgroundColor_Lambda([this, i]()
+				{
+					if (!Mundos.IsValidIndex(i)) { return FLinearColor::Transparent; }
+					const bool bHover = BotonesMundo.IsValidIndex(i) && BotonesMundo[i].IsValid() && BotonesMundo[i]->IsHovered();
+					const float A = SelMundo == i ? 0.8f + 0.2f * FMath::Sin(Tiempo * 5.f) : (bHover ? 0.45f : 0.16f);
+					return ConAlfa(Mundos[i].Tierra, A);
+				})
+				.Padding(2.f)
+				[
+					SNew(SBorder)
+					.BorderImage(&RedondoChico)
+					.BorderBackgroundColor_Lambda([this, i]()
+					{
+						if (!Mundos.IsValidIndex(i)) { return FLinearColor::Transparent; }
+						const FLinearColor B(0.02f, 0.05f, 0.075f, 0.95f);
+						return SelMundo == i ? FMath::Lerp(B, ConAlfa(Mundos[i].Tierra * 0.25f, 0.95f), 0.5f) : B;
+					})
+					.Padding(FMargin(12.f, 10.f))
+					[
+						SNew(SHorizontalBox)
+						// Bolita del planeta: mar con un "continente" encima.
+						+ SHorizontalBox::Slot()
+						.AutoWidth()
+						.VAlign(VAlign_Center)
+						[
+							SNew(SBox)
+							.WidthOverride(40.f)
+							.HeightOverride(40.f)
+							[
+								SNew(SOverlay)
+								+ SOverlay::Slot()
+								[
+									SNew(SBorder)
+									.BorderImage(&Circulo)
+									.BorderBackgroundColor(M.Mar)
+								]
+								+ SOverlay::Slot()
+								.HAlign(HAlign_Left)
+								.VAlign(VAlign_Top)
+								.Padding(FMargin(7.f, 8.f, 0.f, 0.f))
+								[
+									SNew(SBox)
+									.WidthOverride(18.f)
+									.HeightOverride(14.f)
+									[
+										SNew(SBorder)
+										.BorderImage(&Circulo)
+										.BorderBackgroundColor(M.Tierra)
+									]
+								]
+							]
+						]
+						+ SHorizontalBox::Slot()
+						.FillWidth(1.f)
+						.VAlign(VAlign_Center)
+						.Padding(14.f, 0.f, 0.f, 0.f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot()
+							.AutoHeight()
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(FString::Printf(TEXT("%d.  %s"), i + 1, *M.Nombre)))
+								.Font(Fuente(16, true))
+								.ColorAndOpacity(Texto)
+							]
+							+ SVerticalBox::Slot()
+							.AutoHeight()
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(M.bAqui ? FString(TEXT("AQUI ESTAS")) : (M.bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("disponible")))))
+								.Font(Fuente(11, true))
+								.ColorAndOpacity(M.bAqui || M.bRumbo ? M.Tierra : TextoSuave)
+							]
+						]
+					]
+				]
+			]
+		];
+		BotonesMundo.Add(Boton);
+	}
+}
+
+void STerminalNave::FijarMundos(const TArray<FTarjetaMundoNave>& Nuevos, int32 Elegido)
+{
+	Mundos = Nuevos;
+	SelMundo = FMath::Clamp(Elegido, 0, FMath::Max(0, Mundos.Num() - 1));
+	ReconstruirMundos();
+}
+
+void STerminalNave::FijarImagenPlaneta(UTexture* Textura)
+{
+	BrushPlaneta.SetResourceObject(Textura);
+	bHayImagen = Textura != nullptr;
+}
+
+void STerminalNave::SeleccionarMundo(int32 Indice)
+{
+	if (!Mundos.IsValidIndex(Indice) || Indice == SelMundo)
+	{
+		return;
+	}
+	SelMundo = Indice;
+	Sonar(TEXT("S_Nave_Mover"));
+	if (AlVerMundo)
+	{
+		AlVerMundo(SelMundo);
+	}
+}
+
+void STerminalNave::MoverMundo(int32 D)
+{
+	SeleccionarMundo(FMath::Clamp(SelMundo + D, 0, FMath::Max(0, Mundos.Num() - 1)));
+}
+
+void STerminalNave::FijarRumboElegido()
+{
+	if (!Mundos.IsValidIndex(SelMundo))
+	{
+		return;
+	}
+	FString Msg;
+	const bool bOk = AlFijarRumbo ? AlFijarRumbo(SelMundo, Msg) : false;
+	if (bOk)
+	{
+		DestelloRumbo = 1.f;
+		Mensaje(Msg, Instalado);
+		Sonar(TEXT("S_Nave_Abrir"));
+	}
+	else
+	{
+		Sacudida = 1.f;
+		Mensaje(Msg, Rojo);
+		Sonar(TEXT("S_Nave_NoAlcanza"));
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mejoras
+// ---------------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> STerminalNave::CrearPanelMejoras()
+{
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.56f)
+		.Padding(0.f, 0.f, 18.f, 0.f)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
+			[
+				SAssignNew(Rejilla, SUniformGridPanel)
+				.SlotPadding(FMargin(5.f))
+				.MinDesiredSlotHeight(116.f)
+			]
+		]
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.44f)
+		[
+			CrearDetalle()
+		];
+}
+
 
 TSharedRef<SWidget> STerminalNave::CrearDetalle()
 {
@@ -636,12 +1114,21 @@ void STerminalNave::Sonar(const TCHAR* Nombre) const
 	}
 }
 
-void STerminalNave::MostrarConsola(bool bNueva)
+void STerminalNave::MostrarVista(EVistaTerminalNave Nueva)
 {
-	bConsola = bNueva;
+	const bool bCambio = Nueva != VistaActual;
+	VistaActual = Nueva;
 	if (Vistas.IsValid())
 	{
-		Vistas->SetActiveWidgetIndex(bConsola ? 1 : 0);
+		Vistas->SetActiveWidgetIndex(static_cast<int32>(Nueva));
+	}
+	if (bCambio)
+	{
+		CambioVista = 0.f;
+	}
+	if (AlCambiarVista)
+	{
+		AlCambiarVista(Nueva);
 	}
 	Enfocar();
 }
@@ -652,18 +1139,24 @@ void STerminalNave::Tick(const FGeometry& Geometria, const double TiempoActual, 
 	Tiempo += Dt;
 	EdadMensaje += Dt;
 	Apertura = FMath::Min(1.f, Apertura + Dt / 0.28f);
+	CambioVista = FMath::Min(1.f, CambioVista + Dt / 0.18f);
 	Sacudida = FMath::Max(0.f, Sacudida - Dt * 3.f);
+	DestelloRumbo = FMath::Max(0.f, DestelloRumbo - Dt * 1.4f);
 	for (float& D : Destellos)
 	{
 		D = FMath::Max(0.f, D - Dt * 1.4f);
 	}
-	// Entrada: se desliza desde la derecha y aparece; al fallar una compra, tiembla un poco.
+	// Entrada: se desliza desde la derecha y aparece; al fallar, tiembla un poco; al cambiar de pestana, parpadea suave.
 	const float E = 1.f - FMath::Pow(1.f - Apertura, 3.f);
 	if (PanelMejoras.IsValid())
 	{
 		const float Temblor = FMath::Sin(Tiempo * 70.f) * 7.f * Sacudida;
 		PanelMejoras->SetRenderTransform(TOptional<FSlateRenderTransform>(FSlateRenderTransform(FVector2f(50.f * (1.f - E) + Temblor, 0.f))));
 		PanelMejoras->SetRenderOpacity(E);
+	}
+	if (Vistas.IsValid())
+	{
+		Vistas->SetRenderOpacity(0.35f + 0.65f * CambioVista);
 	}
 }
 
@@ -678,12 +1171,22 @@ FReply STerminalNave::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tec
 		}
 		return FReply::Handled();
 	}
-	if (K == EKeys::Tab || K == EKeys::Gamepad_Special_Left)
+	if (K == EKeys::Tab || K == EKeys::Gamepad_RightShoulder || K == EKeys::Gamepad_LeftShoulder)
 	{
-		MostrarConsola(!bConsola);
+		const int32 Paso = (Tecla.IsShiftDown() || K == EKeys::Gamepad_LeftShoulder) ? 2 : 1;
+		MostrarVista(static_cast<EVistaTerminalNave>((static_cast<int32>(VistaActual) + Paso) % 3));
+		Sonar(TEXT("S_Nave_Mover"));
 		return FReply::Handled();
 	}
-	if (bConsola)
+	const bool bAceptar = (K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom) && !Tecla.IsRepeat();
+	if (VistaActual == EVistaTerminalNave::Rumbo)
+	{
+		if (K == EKeys::Up || K == EKeys::W || K == EKeys::Gamepad_DPad_Up || K == EKeys::Left || K == EKeys::A) { MoverMundo(-1); return FReply::Handled(); }
+		if (K == EKeys::Down || K == EKeys::S || K == EKeys::Gamepad_DPad_Down || K == EKeys::Right || K == EKeys::D) { MoverMundo(1); return FReply::Handled(); }
+		if (bAceptar) { FijarRumboElegido(); return FReply::Handled(); }
+		return FReply::Unhandled();
+	}
+	if (VistaActual == EVistaTerminalNave::Consola)
 	{
 		return FReply::Unhandled();
 	}
@@ -691,7 +1194,7 @@ FReply STerminalNave::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tec
 	if (K == EKeys::Right || K == EKeys::D || K == EKeys::Gamepad_DPad_Right) { Mover(1, 0); return FReply::Handled(); }
 	if (K == EKeys::Up || K == EKeys::W || K == EKeys::Gamepad_DPad_Up) { Mover(0, -1); return FReply::Handled(); }
 	if (K == EKeys::Down || K == EKeys::S || K == EKeys::Gamepad_DPad_Down) { Mover(0, 1); return FReply::Handled(); }
-	if ((K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom) && !Tecla.IsRepeat())
+	if (bAceptar)
 	{
 		ComprarElegida();
 		return FReply::Handled();
@@ -700,106 +1203,80 @@ FReply STerminalNave::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tec
 }
 
 // ---------------------------------------------------------------------------------------------
-// Consola de texto (la de siempre)
+// Consola de texto (la de siempre, dentro del mismo marco)
 // ---------------------------------------------------------------------------------------------
 
 TSharedRef<SWidget> STerminalNave::CrearConsola()
 {
-	const FSlateBrush* Blanco = FCoreStyle::Get().GetBrush("WhiteBrush");
-	return SNew(SBox)
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
+	return SNew(SBorder)
+		.BorderImage(&Redondo)
+		.BorderBackgroundColor(FLinearColor(0.f, 0.015f, 0.01f, 0.9f))
+		.Padding(FMargin(20.f, 14.f))
 		[
-			SNew(SBox)
-			.WidthOverride(980.f)
-			.HeightOverride(640.f)
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.Padding(0.f, 0.f, 0.f, 8.f)
 			[
-				// Marco de la pantalla.
-				SNew(SBorder)
-				.BorderImage(Blanco)
-				.BorderBackgroundColor(FLinearColor(0.12f, 0.16f, 0.14f, 1.f))
-				.Padding(6.f)
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("BIO-TERMINAL  //  Tienda orbital de bioprospectores")))
+				.Font(FuenteTerminal(15))
+				.ColorAndOpacity(Ambar)
+			]
+			+ SVerticalBox::Slot()
+			.FillHeight(1.f)
+			[
+				SAssignNew(Scroll, SScrollBox)
+				+ SScrollBox::Slot()
 				[
-					SNew(SBorder)
-					.BorderImage(Blanco)
-					.BorderBackgroundColor(FLinearColor(0.01f, 0.03f, 0.02f, 0.97f))
-					.Padding(FMargin(22.f, 16.f))
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot()
-						.AutoHeight()
-						.Padding(0.f, 0.f, 0.f, 10.f)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("BIO-TERMINAL  //  Tienda orbital de bioprospectores")))
-							.Font(FuenteTerminal(18))
-							.ColorAndOpacity(Ambar)
-						]
-						+ SVerticalBox::Slot()
-						.FillHeight(1.f)
-						[
-							SAssignNew(Scroll, SScrollBox)
-							+ SScrollBox::Slot()
-							[
-								SAssignNew(Lineas, SVerticalBox)
-							]
-						]
-						+ SVerticalBox::Slot()
-						.AutoHeight()
-						.Padding(0.f, 10.f, 0.f, 0.f)
-						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot()
-							.AutoWidth()
-							[
-								SNew(STextBlock)
-								.Text(FText::FromString(TEXT("> ")))
-								.Font(FuenteTerminal(16))
-								.ColorAndOpacity(Verde)
-							]
-							+ SHorizontalBox::Slot()
-							.FillWidth(1.f)
-							[
-								SAssignNew(Entrada, SEditableText)
-								.Font(FuenteTerminal(16))
-								.ColorAndOpacity(Verde)
-								.HintText(FText::FromString(TEXT("escribe un comando (ayuda)")))
-								.ClearKeyboardFocusOnCommit(false)
-								.OnKeyDownHandler(this, &STerminalNave::AlPresionarTecla)
-								.OnTextCommitted_Lambda([this](const FText& Escrito, ETextCommit::Type Tipo)
-								{
-									if (Tipo != ETextCommit::OnEnter)
-									{
-										return;
-									}
-									const FString Comando = Escrito.ToString().TrimStartAndEnd();
-									Entrada->SetText(FText::GetEmpty());
-									if (!Comando.IsEmpty())
-									{
-										AgregarLinea(TEXT("> ") + Comando, Gris);
-										if (AlEscribirComando)
-										{
-											AlEscribirComando(Comando);
-										}
-									}
-									Enfocar();
-								})
-							]
-						]
-						+ SVerticalBox::Slot()
-						.AutoHeight()
-						.Padding(0.f, 8.f, 0.f, 0.f)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("Enter: ejecutar    Tab: mejoras    Esc: salir")))
-							.Font(FuenteTerminal(11))
-							.ColorAndOpacity(Gris)
-						]
-					]
+					SAssignNew(Lineas, SVerticalBox)
+				]
+			]
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.Padding(0.f, 10.f, 0.f, 0.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(TEXT("> ")))
+					.Font(FuenteTerminal(16))
+					.ColorAndOpacity(Verde)
+				]
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				[
+					SAssignNew(Entrada, SEditableText)
+					.Font(FuenteTerminal(16))
+					.ColorAndOpacity(Verde)
+					.HintText(FText::FromString(TEXT("escribe un comando (ayuda)")))
+					.ClearKeyboardFocusOnCommit(false)
+					.OnKeyDownHandler(this, &STerminalNave::AlPresionarTecla)
+					.OnTextCommitted_Lambda([this](const FText& Escrito, ETextCommit::Type Tipo)
+					{
+						if (Tipo != ETextCommit::OnEnter)
+						{
+							return;
+						}
+						const FString Comando = Escrito.ToString().TrimStartAndEnd();
+						Entrada->SetText(FText::GetEmpty());
+						if (!Comando.IsEmpty())
+						{
+							AgregarLinea(TEXT("> ") + Comando, Gris);
+							if (AlEscribirComando)
+							{
+								AlEscribirComando(Comando);
+							}
+						}
+						Enfocar();
+					})
 				]
 			]
 		];
 }
+
 
 void STerminalNave::AgregarLinea(const FString& Linea, const FLinearColor& Color)
 {
@@ -827,7 +1304,7 @@ void STerminalNave::Enfocar()
 	{
 		return;
 	}
-	if (bConsola && Entrada.IsValid())
+	if (EnConsola() && Entrada.IsValid())
 	{
 		FSlateApplication::Get().SetKeyboardFocus(Entrada, EFocusCause::SetDirectly);
 	}
@@ -849,7 +1326,8 @@ FReply STerminalNave::AlPresionarTecla(const FGeometry& Geometria, const FKeyEve
 	}
 	if (Tecla.GetKey() == EKeys::Tab)
 	{
-		MostrarConsola(false);
+		MostrarVista(Tecla.IsShiftDown() ? EVistaTerminalNave::Mejoras : EVistaTerminalNave::Rumbo);
+		Sonar(TEXT("S_Nave_Mover"));
 		return FReply::Handled();
 	}
 	return FReply::Unhandled();
