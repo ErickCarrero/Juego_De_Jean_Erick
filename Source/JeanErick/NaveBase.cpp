@@ -272,14 +272,6 @@ ANaveBase::ANaveBase()
 	CamaraHolo->FOVAngle = 42.f;
 	CamaraHolo->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
 	CamaraHolo->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-	// Solo el planeta sobre negro: sin cielo, niebla ni nubes.
-	for (const TCHAR* Bandera : { TEXT("Atmosphere"), TEXT("Fog"), TEXT("VolumetricFog"), TEXT("Cloud"), TEXT("SkyLighting") })
-	{
-		FEngineShowFlagsSetting Ajuste;
-		Ajuste.ShowFlagName = Bandera;
-		Ajuste.Enabled = false;
-		CamaraHolo->ShowFlagSettings.Add(Ajuste);
-	}
 
 	// Pantalla grande de la terminal: texto vivo (creditos, instaladas).
 	CartelPantalla = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelPantalla"));
@@ -1257,7 +1249,16 @@ void ANaveBase::CapturarHolo(bool bSi)
 		ImagenHolo->InitAutoFormat(512, 512);
 		ImagenHolo->UpdateResourceImmediate(true);
 		CamaraHolo->TextureTarget = ImagenHolo;
-		CamaraHolo->UpdateShowFlags();
+		// Solo el planeta sobre negro: sin cielo, niebla ni nubes.
+		TArray<FEngineShowFlagsSetting> Banderas;
+		for (const TCHAR* Bandera : { TEXT("Atmosphere"), TEXT("Fog"), TEXT("VolumetricFog"), TEXT("Cloud"), TEXT("SkyLighting") })
+		{
+			FEngineShowFlagsSetting Ajuste;
+			Ajuste.ShowFlagName = Bandera;
+			Ajuste.Enabled = false;
+			Banderas.Add(Ajuste);
+		}
+		CamaraHolo->SetShowFlagSettings(Banderas);
 		CamaraHolo->ClearShowOnlyComponents();
 		CamaraHolo->ShowOnlyComponent(Holograma.Get());
 		CamaraHolo->ShowOnlyComponent(AnilloHolo.Get());
