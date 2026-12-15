@@ -22,13 +22,18 @@ public class JeanErick : ModuleRules
 			"Slate",
 			"SlateCore",
 			"MotionWarping",
-			"AnimGraphRuntime"
+			"AnimGraphRuntime",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
+			"Niagara"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"JeanErick",
+			"JeanErick/Sistema",
 			"JeanErick/Variant_Platforming",
 			"JeanErick/Variant_Platforming/Animation",
 			"JeanErick/Variant_Combat",

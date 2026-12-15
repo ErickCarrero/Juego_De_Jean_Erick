@@ -4,6 +4,10 @@
 #include "MotionWarpingComponent.h"
 
 #include "MonstruoPrueba.h"
+#include "ComponenteProgresionJE.h"
+#include "AtributosJE.h"
+#include "EtiquetasJE.h"
+#include "DanoJE.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -230,6 +234,16 @@ void UKitFilo::BeginPlay()
 	Super::BeginPlay();
 	GKits.Add(this);
 	Vida = VidaMax;
+	// Atributos de GAS: los valores de siempre de Filo (vida 100, recupera 8 por segundo) quedan como base y
+	// las reliquias, cartas y pasivas suman encima.
+	Progresion = UComponenteProgresionJE::Asegurar(GetOwner());
+	if (Progresion)
+	{
+		Progresion->EtiquetaPersonaje = EtiquetasJE::Personaje_Filo;
+		Progresion->FijarBase(UAtributosJE::GetVidaMaxAttribute(), VidaMax);
+		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), VidaMax);
+		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 8.f);
+	}
 
 	MontajeCombo = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ComboAttack.AM_ComboAttack"));
 	MontajeCargado = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ChargedAttack.AM_ChargedAttack"));
@@ -436,7 +450,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	SinDano += DeltaTime;
 	if (SinDano > 4.f)
 	{
-		Vida = FMath::Min(VidaMax, Vida + 8.f * DeltaTime); // se recupera si no le pegan
+		// Se recupera si no le pegan.
+		const float Regen = Progresion ? Progresion->Valor(UAtributosJE::GetRegeneracionAttribute()) : 8.f;
+		if (VidaActual() < VidaMaxima())
+		{
+			FijarVida(FMath::Min(VidaMaxima(), VidaActual() + Regen * DeltaTime));
+		}
 	}
 	if (Muerto > 0.f)
 	{
@@ -444,7 +463,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (Muerto <= 0.f)
 		{
 			// Vuelve a la tienda con la vida llena.
-			Vida = VidaMax;
+			FijarVida(VidaMaxima());
 			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
 			{
 				Anim->Montage_Stop(0.2f);
@@ -661,7 +680,7 @@ void UKitFilo::Combo()
 	Despues(TGolpe, [this, Paso]()
 	{
 		const bool bUltimo = Paso == 2;
-		PegarEnArco(bUltimo ? 280.f : 240.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f);
+		PegarEnArco(bUltimo ? 280.f : 240.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f, 0.25f, EtiquetasJE::Ataque_Ligero);
 		if (bUltimo)
 		{
 			// El golpe de arriba abajo levanta polvo de niebla al frente.
@@ -704,7 +723,7 @@ void UKitFilo::TajoDelCombo(int32 Paso)
 	}
 }
 
-void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
+void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho, FGameplayTag Tipo)
 {
 	ACharacter* C = Personaje();
 	if (!C)
@@ -723,8 +742,8 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 		D.Z = 0.f;
 		if (D.Size() < Alcance + 60.f && FVector::DotProduct(D.GetSafeNormal(), Fwd) > Ancho)
 		{
-			It->RecibirDano(Dano, Pos);
-			if (Aturde > 0.f)
+			Danar(*It, Dano, Pos, Tipo);
+			if (Aturde > 0.f && It->EstaVivo())
 			{
 				It->Aturdir(Aturde);
 			}
@@ -732,6 +751,45 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 			AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f)),
 				FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		}
+	}
+}
+
+void UKitFilo::Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo)
+{
+	if (!Objetivo)
+	{
+		return;
+	}
+	ULibreriaCombateJE::AplicarDano(Objetivo, ULibreriaCombateJE::CalcularDano(GetOwner(), DanoBase, Tipo, Desde));
+}
+
+void UKitFilo::Avisar(FGameplayTag Evento)
+{
+	if (Progresion)
+	{
+		FInfoEventoJE Info;
+		Info.Evento = Evento;
+		Info.Dano.Causante = GetOwner();
+		Progresion->NotificarEvento(Info);
+	}
+}
+
+float UKitFilo::VidaActual() const
+{
+	return Progresion ? Progresion->Valor(UAtributosJE::GetVidaAttribute()) : Vida;
+}
+
+float UKitFilo::VidaMaxima() const
+{
+	return Progresion ? Progresion->Valor(UAtributosJE::GetVidaMaxAttribute()) : VidaMax;
+}
+
+void UKitFilo::FijarVida(float Nueva)
+{
+	Vida = FMath::Clamp(Nueva, 0.f, VidaMaxima());
+	if (Progresion)
+	{
+		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), Vida);
 	}
 }
 
@@ -829,7 +887,7 @@ void UKitFilo::PasoFantasma()
 		{
 			return;
 		}
-		Objetivo->RecibirDano(30.f, Ch->GetActorLocation());
+		Danar(Objetivo.Get(), 30.f, Ch->GetActorLocation(), EtiquetasJE::Ataque_Habilidad);
 		Objetivo->Aturdir(2.f);
 		// Una X de tajos sobre el monstruo.
 		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f) + Dir * 60.f;
@@ -986,7 +1044,7 @@ void UKitFilo::ActualizarCirculo(float Dt)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				It->RecibirDano(10.f, Centro);
+				Danar(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad);
 				It->Aturdir(0.4f);
 				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(60.f, 130.f)),
 					FRotator(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 90.f, ColorTajoClaro, 0.18f, FMath::RandBool(), 7.f);
@@ -1046,7 +1104,7 @@ void UKitFilo::TerminarCirculo()
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				It->RecibirDano(30.f, Centro);
+				Danar(*It, 30.f, Centro, EtiquetasJE::Ataque_Habilidad);
 				It->Aturdir(0.8f);
 			}
 		}
@@ -1099,7 +1157,8 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 			bGuardia = false;
 			Ocupado = 0.45f;
 			Monstruo->Aturdir(2.5f);
-			Monstruo->RecibirDano(40.f, C->GetActorLocation());
+			Danar(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque);
+			Avisar(EtiquetasJE::Evento_Parry);
 			MirarHacia(Monstruo->GetActorLocation());
 			// Contraataque con el corte de reves (diagonal hacia arriba).
 			if (!(AnimCortes.IsValidIndex(1) && TocarAnim(AnimCortes[1], 1.6f, 0.03f, 0.22f)))
@@ -1125,9 +1184,12 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 	{
 		return; // lo esquivo (o ya esta en el piso)
 	}
-	Vida -= Dano;
+	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
+	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
+	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
 	SinDano = 0.f;
-	if (Vida <= 0.f)
+	Avisar(EtiquetasJE::Evento_RecibirDano);
+	if (VidaActual() <= 0.f)
 	{
 		Morir();
 		return;
@@ -1214,7 +1276,7 @@ void UKitFilo::AtaqueFuerte()
 	Despues(12.f / 30.f / Vel, [this]() { TajoDelCombo(2); });
 	Despues(14.f / 30.f / Vel, [this]()
 	{
-		PegarEnArco(300.f, 45.f, 1.5f, 0.3f);
+		PegarEnArco(300.f, 45.f, 1.5f, 0.3f, EtiquetasJE::Ataque_Pesado);
 		if (ACharacter* Ch = Personaje())
 		{
 			AEfectoNiebla::Crear(GetWorld(), Ch->GetActorLocation() + Ch->GetActorForwardVector() * 140.f - FVector(0.f, 0.f, 70.f), 0.9f, 0.7f, 8);
@@ -1248,6 +1310,7 @@ void UKitFilo::Esquivar()
 	TocarMontaje(AMEsquivar, 1.2f);
 	Invulnerable = 0.42f;
 	CdEsquivar = 0.6f;
+	Avisar(EtiquetasJE::Evento_Esquivar);
 	Ocupado = 0.4f;
 	VentanaCombo = 0.f;
 	AEfectoNiebla::Crear(GetWorld(), C->GetActorLocation() - FVector(0.f, 0.f, 75.f), 0.5f, 0.5f, 6);
@@ -1601,7 +1664,7 @@ FString UKitFilo::TextoHabilidades() const
 {
 	auto Cd = [](float T) { return T > 0.f ? FString::Printf(TEXT("%.0fs"), FMath::CeilToFloat(T)) : FString(TEXT("listo")); };
 	return FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
-		FMath::CeilToInt(Vida), FMath::RoundToInt(VidaMax), *Cd(CdPaso), *Cd(CdCirculo));
+		FMath::CeilToInt(VidaActual()), FMath::RoundToInt(VidaMaxima()), *Cd(CdPaso), *Cd(CdCirculo));
 }
 
 void UKitFilo::CrearHud()

@@ -8,6 +8,9 @@
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
+#include "AtributosJE.h"
 
 namespace
 {
@@ -155,7 +158,19 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	{
 		VelMaxActual = VelObj;
 	}
-	Mov->MaxWalkSpeed = VelMaxActual;
+	// Velocidad y salto de los atributos (mejoras, reliquias, cartas): 1 = lo normal de Filo.
+	float MultVel = 1.f;
+	float MultSalto = 1.f;
+	if (const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(C))
+	{
+		if (ASC->GetSet<UAtributosJE>())
+		{
+			MultVel = ASC->GetNumericAttribute(UAtributosJE::GetVelocidadMovAttribute());
+			MultSalto = ASC->GetNumericAttribute(UAtributosJE::GetMultSaltoAttribute());
+		}
+	}
+	Mov->MaxWalkSpeed = VelMaxActual * MultVel;
+	Mov->JumpZVelocity = 780.f * MultSalto;
 	Mov->MaxAcceleration = Aceleracion;
 
 	// Al soltar desde mas rapido que el trote, frena mas fuerte: para en la misma distancia que la animacion.

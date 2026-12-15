@@ -258,6 +258,20 @@ void AMonstruoPrueba::RecibirDano(float Cantidad, const FVector& Desde)
 	}
 }
 
+float AMonstruoPrueba::RecibirDanoJE(const FInfoDanoJE& Info)
+{
+	if (!EstaVivo() || Info.Cantidad <= 0.f)
+	{
+		return 0.f;
+	}
+	RecibirDano(Info.Cantidad, Info.Origen);
+	if (Info.Aturdir > 0.f)
+	{
+		Aturdir(Info.Aturdir);
+	}
+	return Info.Cantidad;
+}
+
 void AMonstruoPrueba::Aturdir(float Segundos)
 {
 	if (Estado == EEstado::Muerto)

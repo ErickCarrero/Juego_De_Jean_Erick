@@ -1,4 +1,6 @@
 #include "NaveTiendaBlockout.h"
+#include "ComponenteProgresionJE.h"
+#include "AtributosJE.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -2593,7 +2595,18 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 	}
 	UCharacterMovementComponent* Mov = Personaje->GetCharacterMovement();
 
-	if (Id == TEXT("botas") && Mov)
+	// Con atributos (Filo) la mejora suma al atributo; asi no la pisa el movimiento de Filo, que fija la
+	// velocidad en cada cuadro. Sin atributos, como antes.
+	UComponenteProgresionJE* Prog = Personaje->FindComponentByClass<UComponenteProgresionJE>();
+	if (Id == TEXT("botas") && Prog)
+	{
+		Prog->AplicarModificadores({ FModificadorJE{ UAtributosJE::GetVelocidadMovAttribute(), 0.3f } });
+	}
+	else if (Id == TEXT("resortes") && Prog)
+	{
+		Prog->AplicarModificadores({ FModificadorJE{ UAtributosJE::GetMultSaltoAttribute(), 0.5f } });
+	}
+	else if (Id == TEXT("botas") && Mov)
 	{
 		Mov->MaxWalkSpeed *= 1.3f;
 	}

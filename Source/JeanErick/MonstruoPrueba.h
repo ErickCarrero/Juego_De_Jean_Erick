@@ -6,13 +6,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DanoJE.h"
 #include "MonstruoPrueba.generated.h"
 
 class UStaticMeshComponent;
 class UTextRenderComponent;
 
 UCLASS()
-class JEANERICK_API AMonstruoPrueba : public AActor
+class JEANERICK_API AMonstruoPrueba : public AActor, public IObjetivoDanoJE
 {
 	GENERATED_BODY()
 
@@ -25,6 +26,10 @@ public:
 	/** Le pegan. Desde = donde vino el golpe (para empujarlo). */
 	void RecibirDano(float Cantidad, const FVector& Desde);
 	void Aturdir(float Segundos);
+
+	// IObjetivoDanoJE: el dano comun del juego (armas, habilidades, reliquias) llega por aqui.
+	virtual float RecibirDanoJE(const FInfoDanoJE& Info) override;
+	virtual bool EstaVivoJE() const override { return EstaVivo(); }
 
 	bool EstaVivo() const { return Estado != EEstado::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstado::Aturdido; }

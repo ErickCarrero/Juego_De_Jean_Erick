@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "KitFilo.generated.h"
 
 class AMonstruoPrueba;
@@ -23,6 +24,7 @@ class UAnimSequence;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class SWidget;
+class UComponenteProgresionJE;
 
 /**
  * Tajo: una media luna de luz que se dibuja de la cola a la punta y deja una estela que se apaga.
@@ -152,7 +154,15 @@ private:
 	void EmpezarCirculo();
 	void TerminarCirculo();
 	void ActualizarCirculo(float Dt);
-	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f);
+	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f, FGameplayTag Tipo = FGameplayTag());
+	/** Dano comun del juego: aplica multiplicadores y critico de los atributos y avisa a reliquias y cartas. */
+	void Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo);
+	/** Avisa un evento (esquivar, parry, recibir dano) a reliquias y cartas. */
+	void Avisar(FGameplayTag Evento);
+	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
+	float VidaActual() const;
+	float VidaMaxima() const;
+	void FijarVida(float Nueva);
 	void TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocidad = 1.3f);
 	/** Toca una animacion de katana en el slot del cuerpo. Devuelve false si no esta (y se usa la de respaldo). */
 	bool TocarAnim(UAnimSequence* Anim, float Velocidad, float Entrada = 0.06f, float Salida = 0.2f, int32 Vueltas = 1);
@@ -210,6 +220,11 @@ private:
 
 	TSharedPtr<SWidget> Hud;
 
+	/** Atributos, reliquias, cartas y pasivas de Filo (GAS). */
+	UPROPERTY()
+	TObjectPtr<UComponenteProgresionJE> Progresion;
+
+	/** Respaldo si no hubiera atributos. */
 	float Vida = 100.f;
 	float SinDano = 0.f;
 	int32 PasoCombo = 0;
