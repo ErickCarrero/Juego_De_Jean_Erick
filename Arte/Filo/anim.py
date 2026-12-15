@@ -170,7 +170,8 @@ calibrar(iks["pie_l"], E_PieL, "foot_l", "calf_l")
 COLUMNA = ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05"]
 REPOSO = dict(cadera=(0, 0, 0), giro=0.0, torso=0.0, inclina=0.0, ladea=0.0, cabeza=None,
               mano=(0.3, 0.2, 0.96), hoja=(0.3, 0.8, -0.5), filo=(-0.6, 0.3, -0.2),
-              manoL=(-0.34, 0.06, 0.98), pieR=(0, 0, 0, 0), pieL=(0, 0, 0, 0), rel=False)
+              manoL=(-0.34, 0.06, 0.98), pieR=(0, 0, 0, 0), pieL=(0, 0, 0, 0), rel=False,
+              cadera_inc=0.0, cadera_lad=0.0, voltereta=0.0, volt_h=1.0)
 
 def completar(p, previo):
     q = dict(previo); q.update(p)
@@ -180,8 +181,12 @@ def aplicar(p, frame):
     """Pone los objetivos de la pose p y los guarda como claves en el cuadro dado."""
     giro = p["giro"]
     rel = p["rel"]
-    E_Giro.location = rest("pelvis").translation + W(*p["cadera"])
-    E_Giro.rotation_euler = (0, 0, math.radians(giro))
+    # voltereta: todo el cuerpo gira hacia adelante alrededor de un punto a la altura volt_h
+    piv = Vector((0, 0, p["volt_h"] * 100.0))
+    Tv = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(p["voltereta"]), 4, "X") @ Matrix.Translation(-piv)
+    E_Giro.location = (Tv @ (rest("pelvis").translation + W(*p["cadera"])).to_4d()).to_3d()
+    # cadera: giro (Z), inclinacion hacia adelante (X) y ladeo (Y; positivo = baja el lado derecho)
+    E_Giro.rotation_euler = (math.radians(p["voltereta"] + p["cadera_inc"]), math.radians(-p["cadera_lad"]), math.radians(giro))
     E_Giro.keyframe_insert("location", frame=frame)
     E_Giro.keyframe_insert("rotation_euler", frame=frame)
 
@@ -189,20 +194,21 @@ def aplicar(p, frame):
         return rotz(v, giro) if rel else v
     # mano derecha y espada
     rot = marco(g(D(*p["hoja"])), g(D(*p["filo"]))) @ F0.transposed()
-    poner_matriz(E_ManoR, mat_hueso_en("hand_r", rot, g(W(*p["mano"]))))
+    poner_matriz(E_ManoR, Tv @ mat_hueso_en("hand_r", rot, g(W(*p["mano"]))))
     # mano izquierda: su rotacion de reposo girada con el cuerpo
     rl = Matrix.Rotation(math.radians(giro + p["torso"] * 0.6), 3, "Z")
-    poner_matriz(E_ManoL, mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))
+    poner_matriz(E_ManoL, Tv @ mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))
     # pies
     for lado, emp, clave in (("r", E_PieR, "pieR"), ("l", E_PieL, "pieL")):
-        dr, df, du, yaw = p[clave]
+        dr, df, du, yaw = p[clave][:4]
+        cab = p[clave][4] if len(p[clave]) > 4 else 0.0   # punta del pie: + arriba, - abajo
         base = rest("foot_" + lado).translation
         pos = base + W(dr, df, du)
-        rp = Matrix.Rotation(math.radians(yaw), 3, "Z")
+        rp = Matrix.Rotation(math.radians(yaw), 3, "Z") @ Matrix.Rotation(math.radians(-cab), 3, "X")
         if p.get("pies_giran"):
             pos = rest("pelvis").translation * Vector((1, 1, 0)) + rotz(pos - rest("pelvis").translation * Vector((1, 1, 0)), giro)
             rp = Matrix.Rotation(math.radians(yaw + giro), 3, "Z")
-        poner_matriz(emp, mat_hueso_en("foot_" + lado, rp, pos))
+        poner_matriz(emp, Tv @ mat_hueso_en("foot_" + lado, rp, pos))
     for o in (E_ManoR, E_ManoL, E_PieR, E_PieL):
         o.keyframe_insert("location", frame=frame)
         o.keyframe_insert("rotation_quaternion", frame=frame)
@@ -216,13 +222,15 @@ def aplicar(p, frame):
     eje_lado = rotz(Vector((0, -1, 0)), giro)   # hacia adelante del personaje
     eje_inc = rotz(Vector((1, 0, 0)), giro)     # inclinar hacia adelante
     cab = p["cabeza"] if p["cabeza"] is not None else -0.55 * p["torso"]
+    inc = p["inclina"] - p["cadera_inc"]   # la columna hereda la inclinacion de la cadera
+    lad = p["ladea"] - p["cadera_lad"]
     for b, frac in [(n, 1.0 / len(COLUMNA)) for n in COLUMNA] + [("head", None)]:
         if frac is None:
-            d = Matrix.Rotation(math.radians(cab), 4, "Z") @ Matrix.Rotation(math.radians(-p["inclina"] * 0.5), 4, eje_inc)
+            d = Matrix.Rotation(math.radians(cab), 4, "Z") @ Matrix.Rotation(math.radians(-inc * 0.5), 4, eje_inc)
         else:
             d = (Matrix.Rotation(math.radians(p["torso"] * frac), 4, "Z")
-                 @ Matrix.Rotation(math.radians(p["inclina"] * frac), 4, eje_inc)
-                 @ Matrix.Rotation(math.radians(p["ladea"] * frac), 4, eje_lado))
+                 @ Matrix.Rotation(math.radians(inc * frac), 4, eje_inc)
+                 @ Matrix.Rotation(math.radians(lad * frac), 4, eje_lado))
         actual = PB[b].matrix.copy()
         h = actual.translation.copy()
         nueva = Matrix.Translation(h) @ d @ Matrix.Translation(-h) @ actual
@@ -238,6 +246,35 @@ def suavizar_quats():
             continue
     # (las claves se insertan en orden; los saltos se corrigen al poner cada matriz)
 
+from bpy_extras import anim_utils
+def curvas(ob):
+    ad = ob.animation_data
+    if not ad or not ad.action:
+        return []
+    cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+    return list(cb.fcurves) if cb else []
+
+def costura_ciclica(ini, fin):
+    """En las animaciones que se repiten, las curvas pasan por la costura (ultimo cuadro = primero) sin frenar:
+    las claves de adentro quedan con manijas automaticas y las de los extremos con la pendiente del ciclo."""
+    periodo = fin - ini
+    for ob in (E_Giro, E_ManoR, E_ManoL, E_PieR, E_PieL, A):
+        for fc in curvas(ob):
+            ks = [k for k in fc.keyframe_points if ini - 0.01 <= k.co.x <= fin + 0.01]
+            if len(ks) < 3:
+                continue
+            for k in ks:
+                k.interpolation = "BEZIER"
+                k.handle_left_type = "AUTO"; k.handle_right_type = "AUTO"
+            fc.update()
+            k0, k1, kp, kn = ks[0], ks[1], ks[-2], ks[-1]
+            dt = (k1.co.x - k0.co.x) + (kn.co.x - kp.co.x)
+            pend = (k1.co.y - kp.co.y) / dt if dt > 0 else 0.0
+            for k, izq, der in ((k0, kn.co.x - kp.co.x, k1.co.x - k0.co.x), (kn, kn.co.x - kp.co.x, k1.co.x - k0.co.x)):
+                k.handle_left_type = "FREE"; k.handle_right_type = "FREE"
+                k.handle_left = (k.co.x - izq / 3.0, k.co.y - pend * izq / 3.0)
+                k.handle_right = (k.co.x + der / 3.0, k.co.y + pend * der / 3.0)
+
 ANIMS = {}
 def animacion(nombre, inicio, claves, loop=False):
     previo = dict(REPOSO)
@@ -248,6 +285,8 @@ def animacion(nombre, inicio, claves, loop=False):
         aplicar(previo, inicio + frame)
         fin = inicio + frame
     ANIMS[nombre] = (inicio, fin, loop)
+    if loop:
+        costura_ciclica(inicio, fin)
 
 # ---------------------------------------------------------------- las animaciones (30 cuadros por segundo)
 LISTO = dict(REPOSO)
@@ -339,6 +378,157 @@ animacion("Filo_Guardia", 600, [
     (20, dict(GUARDIA, cadera=(0, 0, -0.09), mano=(0.18, 0.4, 1.31), manoL=(-0.28, 0.42, 1.39))),
     (40, dict(GUARDIA)),
 ], loop=True)
+
+# ================================================================ locomocion (todas con la katana en la mano)
+# pie(): parametros de un pie. apoyo "punta" deja la bola del pie en el piso (talon levantado),
+# "talon" deja el talon en el piso (punta arriba). df es donde quedaria el tobillo con el pie plano.
+BOLA = (0.149, -0.074)     # bola del pie respecto al tobillo (adelante, arriba), en reposo
+TALON = (-0.07, -0.075)
+
+def _giro_fu(v, grados):
+    a = math.radians(grados)
+    return (v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a))
+
+def pie(df, du=0.0, cab=0.0, apoyo=None, dr=0.0, yaw=0.0):
+    if apoyo == "punta":
+        o = _giro_fu(BOLA, cab)
+        return (dr, df + BOLA[0] - o[0], BOLA[1] - o[1] + du, yaw, cab)
+    if apoyo == "talon":
+        o = _giro_fu(TALON, cab)
+        return (dr, df + TALON[0] - o[0], TALON[1] - o[1] + du, yaw, cab)
+    return (dr, df, du, yaw, cab)
+
+def espejo(pp):
+    dr, df, du, yaw, cab = pp
+    return (-dr, df, du, -yaw, cab)
+
+def interp_ciclo(tabla, periodo, f):
+    """Interpola (con vuelta) una tabla [(cuadro, tupla de numeros o pie)] en el cuadro f."""
+    f = f % periodo
+    pts = sorted(tabla, key=lambda t: t[0])
+    pts = pts + [(pts[0][0] + periodo, pts[0][1])]
+    for (fa, va), (fb, vb) in zip(pts, pts[1:]):
+        if fa <= f <= fb:
+            t = 0.0 if fb == fa else (f - fa) / (fb - fa)
+            t = t * t * (3 - 2 * t)  # suave entre claves gruesas
+            return tuple(a + (b - a) * t for a, b in zip(va, vb))
+    return pts[0][1]
+
+def ciclo(nombre, inicio, periodo, base, pierna, fase_izq, extra, paso=2):
+    """Arma un ciclo: la pierna derecha sigue la tabla 'pierna'; la izquierda es la misma tabla corrida
+    'fase_izq' cuadros y en espejo. extra(f) devuelve lo demas de la pose (cadera, brazos, torso) en el cuadro f."""
+    claves = []
+    for f in range(0, periodo + 1, paso):
+        pr = interp_ciclo(pierna, periodo, f)
+        pl = espejo(interp_ciclo(pierna, periodo, f + fase_izq))
+        claves.append((f, dict(base, pieR=pr, pieL=pl, **extra(f))))
+    animacion(nombre, inicio, claves, loop=True)
+
+def onda(f, periodo, desfase=0.0):
+    return math.sin(2 * math.pi * (f / periodo) + desfase)
+
+# ---------------------------------------------------------------- quieto (respira, la katana baja al frente)
+IDLE = dict(LISTO, cadera=(0.0, 0.0, -0.05), giro=-6, torso=4, inclina=5,
+            mano=(0.3, 0.2, 0.95), hoja=(0.32, 0.78, -0.53), filo=(-0.6, 0.3, -0.2),
+            manoL=(-0.33, 0.07, 0.97), pieR=pie(-0.07, dr=0.02, yaw=18), pieL=pie(0.08, dr=-0.02, yaw=-8))
+def _idle(f):
+    r = (1 - math.cos(2 * math.pi * f / 60)) * 0.5     # 0 -> 1 -> 0 (respiracion)
+    return dict(cadera=(0.004 * onda(f, 60), 0.0, -0.05 + 0.008 * r), inclina=5 - 2.2 * r, torso=4 + 1.5 * r,
+                mano=(0.3, 0.2, 0.95 + 0.012 * r), manoL=(-0.33, 0.07, 0.97 + 0.012 * r), cabeza=-3 + 1.5 * onda(f, 60, 1.0))
+claves = []
+for f in range(0, 61, 6):
+    claves.append((f, dict(IDLE, **_idle(f))))
+animacion("Filo_Idle", 700, claves, loop=True)
+
+# ---------------------------------------------------------------- caminar (28 cuadros, ~150 cm/s)
+CAMINA_PIERNA = [
+    (0,  pie(0.30, cab=14, apoyo="talon")),
+    (4,  pie(0.13)),
+    (10, pie(-0.16)),
+    (14, pie(-0.33, cab=-18, apoyo="punta")),
+    (17, pie(-0.42, cab=-38, apoyo="punta")),
+    (20, pie(-0.30, du=0.11, cab=-30)),
+    (24, pie(0.06, du=0.10, cab=-4)),
+    (27, pie(0.27, du=0.03, cab=10)),
+]
+def _camina(f):
+    s = onda(f, 28, math.pi / 2)            # +1 cuando la pierna derecha va adelante (f=0)
+    b = math.cos(2 * math.pi * f / 14)      # +1 en los apoyos dobles (cuadros 0 y 14)
+    giro = 6 * s
+    torso = -1.5 * giro
+    return dict(cadera=(0.018 * onda(f, 28), 0.0, -0.035 - 0.015 * b), giro=giro, torso=torso, cabeza=-(giro + torso),
+                cadera_lad=-3 * onda(f, 28), inclina=5,
+                mano=(0.3, 0.17 + 0.06 * s, 0.96 + 0.01 * b), manoL=(-0.31, 0.02 + 0.16 * s, 0.98 + 0.03 * abs(s)))
+ciclo("Filo_Caminar", 800, 28, dict(IDLE), CAMINA_PIERNA, 14, _camina)
+
+# ---------------------------------------------------------------- correr (16 cuadros, ~780 cm/s): cuerpo inclinado,
+# la katana atras con la hoja hacia abajo, el brazo libre marca el paso
+CORRE_PIERNA = [
+    (0,  pie(0.34, cab=10, apoyo="talon")),
+    (1,  pie(0.10)),
+    (2,  pie(-0.16, cab=-10, apoyo="punta")),
+    (3,  pie(-0.40, cab=-40, apoyo="punta")),
+    (5,  pie(-0.52, du=0.20, cab=-62)),
+    (7,  pie(-0.38, du=0.42, cab=-72)),
+    (9,  pie(-0.06, du=0.52, cab=-48)),
+    (11, pie(0.26, du=0.44, cab=-14)),
+    (13, pie(0.46, du=0.22, cab=6)),
+    (15, pie(0.46, du=0.06, cab=12)),
+]
+CORRER = dict(IDLE, hoja=(0.32, -0.8, -0.5), filo=(0.0, -0.3, -1.0), inclina=16)
+def _corre(f):
+    s = onda(f, 16, math.pi / 2)            # +1 con la pierna derecha adelante
+    b = math.cos(2 * math.pi * f / 8)       # +1 en cada apoyo
+    giro = 10 * s
+    torso = -1.6 * giro
+    return dict(cadera=(0.02 * onda(f, 16, 0.6), 0.0, -0.075 - 0.035 * b), giro=giro, torso=torso,
+                cabeza=-(giro + torso) + 2, cadera_lad=-4 * onda(f, 16, 0.6), inclina=16 - 2 * b,
+                mano=(0.31, -0.06 - 0.13 * s, 0.98 - 0.03 * s), manoL=(-0.24, 0.0 + 0.27 * s, 1.05 + 0.08 * s))
+ciclo("Filo_Correr", 900, 16, CORRER, CORRE_PIERNA, 8, _corre, paso=1)
+
+# ---------------------------------------------------------------- saltar (despega y sube encogiendo las piernas)
+AIRE = dict(IDLE, rel=False, hoja=(0.55, -0.7, -0.35), filo=(0.0, -0.3, -1.0), cabeza=0)
+animacion("Filo_Saltar", 1000, [
+    (0, dict(AIRE, cadera=(0, 0.02, 0.03), inclina=10, pieR=pie(-0.18, du=0.08, cab=-45), pieL=pie(0.16, du=0.30, cab=-12),
+             mano=(0.36, -0.12, 1.12), manoL=(-0.28, 0.24, 1.32))),
+    (5, dict(AIRE, cadera=(0, 0.0, 0.02), inclina=6, pieR=pie(-0.08, du=0.30, cab=-35), pieL=pie(0.12, du=0.42, cab=-18),
+             mano=(0.42, -0.1, 1.2), manoL=(-0.36, 0.18, 1.3))),
+    (14, dict(AIRE, cadera=(0, 0.0, 0.03), inclina=10, pieR=pie(0.0, du=0.36, cab=-28), pieL=pie(0.1, du=0.44, cab=-16),
+              mano=(0.46, -0.06, 1.18), manoL=(-0.44, 0.1, 1.24))),
+])
+
+# ---------------------------------------------------------------- cayendo (se repite)
+CAE = dict(AIRE, cadera=(0, 0.0, 0.0), inclina=4, pieR=pie(0.1, du=0.2, cab=-16), pieL=pie(-0.12, du=0.12, cab=-32),
+           mano=(0.5, -0.06, 1.22), manoL=(-0.5, 0.06, 1.26))
+animacion("Filo_Caer", 1200, [
+    (0, dict(CAE)),
+    (12, dict(CAE, pieR=pie(0.04, du=0.16, cab=-22), pieL=pie(-0.06, du=0.17, cab=-26), mano=(0.5, -0.04, 1.27),
+              manoL=(-0.5, 0.08, 1.31), inclina=6)),
+    (24, dict(CAE)),
+], loop=True)
+
+# ---------------------------------------------------------------- doble salto: voltereta hacia adelante encogido
+TUCK = dict(AIRE, cadera=(0, 0.0, 0.06), inclina=24, pieR=pie(0.16, du=0.5, cab=-20), pieL=pie(0.12, du=0.48, cab=-22, dr=0.01),
+            mano=(0.42, 0.12, 0.98), hoja=(0.7, -0.55, -0.45), manoL=(-0.2, 0.3, 0.92))
+claves = [(0, dict(AIRE, cadera=(0, 0.0, 0.03), inclina=8, pieR=pie(0.0, du=0.3, cab=-25), pieL=pie(0.1, du=0.4, cab=-16),
+                   mano=(0.45, -0.06, 1.2), manoL=(-0.42, 0.12, 1.26))),
+          (2, dict(TUCK, voltereta=12))]
+for f in range(3, 15):
+    t = (f - 2) / 12.0
+    ang = 12 + 348 * (1 - (1 - t) ** 2.2)          # arranca rapido y frena al abrirse
+    claves.append((f, dict(TUCK if f < 13 else CAE, voltereta=ang, inclina=24 if f < 13 else 10)))
+claves.append((20, dict(CAE, voltereta=360)))
+animacion("Filo_DobleSalto", 1100, claves)
+
+# ---------------------------------------------------------------- aterrizar: amortigua y vuelve a la guardia
+animacion("Filo_Aterrizar", 1300, [
+    (0, dict(CAE, cadera=(0, 0, -0.04), pieR=pie(0.05, dr=0.03, yaw=14), pieL=pie(-0.06, dr=-0.03, yaw=-12))),
+    (3, dict(IDLE, cadera=(0, 0.02, -0.24), inclina=26, giro=-4, pieR=pie(0.06, dr=0.04, yaw=16), pieL=pie(-0.1, dr=-0.04, yaw=-14),
+             mano=(0.48, -0.12, 0.92), hoja=(0.6, -0.7, -0.3), filo=(0.0, -0.3, -1.0), manoL=(-0.36, 0.3, 0.7))),
+    (8, dict(IDLE, cadera=(0, 0.01, -0.12), inclina=12, pieR=pie(0.0, dr=0.03, yaw=17), pieL=pie(0.0, dr=-0.03, yaw=-10),
+             mano=(0.36, 0.08, 0.94), manoL=(-0.34, 0.12, 0.92))),
+    (16, dict(IDLE)),
+])
 
 # ---------------------------------------------------------------- vistas previas
 if RENDER:

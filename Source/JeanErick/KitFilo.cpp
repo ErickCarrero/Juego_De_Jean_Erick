@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "FiloAnimInstance.h"
 
 #include "MonstruoPrueba.h"
 #include "Animation/AnimInstance.h"
@@ -269,6 +270,8 @@ void UKitFilo::BeginPlay()
 		{
 			C->GetMesh()->SetSkeletalMeshAsset(Modelo);
 			C->GetMesh()->EmptyOverrideMaterials();
+			// Animacion propia de Filo (quieto, correr, saltar, voltereta...) con los ataques encima.
+			C->GetMesh()->SetAnimInstanceClass(UFiloAnimInstance::StaticClass());
 		}
 
 		// Anillo del Circulo de filos.
@@ -341,6 +344,47 @@ void UKitFilo::BeginPlay()
 		}
 	}
 	CrearHud();
+
+	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -FotoFilo): saca fotos de Filo quieto,
+	// corriendo, saltando y en la voltereta, y cierra el juego. Sirve para revisar colores y animaciones.
+	if (FParse::Param(FCommandLine::Get(), TEXT("FotoFilo")))
+	{
+		auto Foto = [this]()
+		{
+			ACharacter* C = Personaje();
+			if (APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr)
+			{
+				PC->ConsoleCommand(TEXT("HighResShot 1"));
+			}
+		};
+		Despues(3.f, [this]()
+		{
+			ACharacter* C = Personaje();
+			if (APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr)
+			{
+				PC->SetControlRotation(FRotator(-12.f, C->GetActorRotation().Yaw + 150.f, 0.f));
+			}
+		});
+		Despues(4.f, Foto);
+		Despues(4.5f, [this]()
+		{
+			ACharacter* C = Personaje();
+			APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
+			if (PC)
+			{
+				DirPrueba = -FRotator(0.f, PC->GetControlRotation().Yaw - 25.f, 0.f).Vector();
+				CorrerPrueba = 3.f;
+			}
+		});
+		Despues(5.6f, Foto);
+		Despues(6.0f, [this]() { if (ACharacter* C = Personaje()) { C->Jump(); } });
+		Despues(6.25f, Foto);
+		Despues(6.4f, [this]() { if (ACharacter* C = Personaje()) { C->StopJumping(); } });
+		Despues(6.55f, [this]() { if (ACharacter* C = Personaje()) { C->Jump(); } });
+		Despues(6.72f, Foto);
+		Despues(6.9f, [this]() { if (ACharacter* C = Personaje()) { C->StopJumping(); } });
+		Despues(9.f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
+	}
 }
 
 void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -364,6 +408,11 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return;
 	}
 	Reloj += DeltaTime;
+	if (CorrerPrueba > 0.f)
+	{
+		CorrerPrueba -= DeltaTime;
+		C->AddMovementInput(DirPrueba);
+	}
 	Ocupado = FMath::Max(0.f, Ocupado - DeltaTime);
 	VentanaCombo = FMath::Max(0.f, VentanaCombo - DeltaTime);
 	CdPaso = FMath::Max(0.f, CdPaso - DeltaTime);

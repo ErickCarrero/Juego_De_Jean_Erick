@@ -197,6 +197,9 @@ private:
 	int32 PasoCombo = 0;
 	float VentanaCombo = 0.f;
 	float Ocupado = 0.f;
+	// Prueba automatica (-FotoFilo).
+	float CorrerPrueba = 0.f;
+	FVector DirPrueba = FVector::ForwardVector;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
 	float CdCirculo = 0.f;

@@ -11,7 +11,8 @@ PROYECTO = unreal.SystemLibrary.get_project_directory()
 ARTE = os.path.join(PROYECTO, "Arte", "Filo")
 DESTINO = "/Game/Personajes/Filo"
 ESQUELETO = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
-ANIMS = ["Filo_Corte1", "Filo_Corte2", "Filo_Corte3", "Filo_Paso", "Filo_CirculoCarga", "Filo_CirculoFinal", "Filo_Guardia"]
+ANIMS = ["Filo_Corte1", "Filo_Corte2", "Filo_Corte3", "Filo_Paso", "Filo_CirculoCarga", "Filo_CirculoFinal", "Filo_Guardia",
+         "Filo_Idle", "Filo_Caminar", "Filo_Correr", "Filo_Saltar", "Filo_DobleSalto", "Filo_Caer", "Filo_Aterrizar"]
 MALLAS = ["SM_Tajo", "SM_Espadita", "SM_Anillo"]
 COMPRESION = [
     ("bone_compression_settings", "/Engine/Animation/DefaultAnimBoneCompressionSettings"),

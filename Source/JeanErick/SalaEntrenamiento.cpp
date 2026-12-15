@@ -15,7 +15,7 @@ namespace
 	constexpr float SL = ASalaEntrenamiento::Largo * 0.5f;
 	constexpr float SA = ASalaEntrenamiento::Ancho * 0.5f;
 	constexpr float SH = ASalaEntrenamiento::Alto;
-	constexpr float G = 40.f;           // grosor de las paredes
+	constexpr float GrosorSala = 40.f;           // grosor de las paredes
 	constexpr float AnchoPuerta = 260.f;
 	constexpr float AltoPuerta = 330.f;
 
@@ -120,16 +120,16 @@ void ASalaEntrenamiento::Armar()
 	}
 
 	// ---------- Piso, techo y paredes ----------
-	Caja(Piso, FVector(0.f, 0.f, -20.f), FVector(Largo + 2.f * G, Ancho + 2.f * G, 20.f));
-	Caja(Paredes, FVector(0.f, 0.f, SH), FVector(Largo + 2.f * G, Ancho + 2.f * G, 30.f));
-	Caja(Paredes, FVector(SL + G * 0.5f, 0.f, 0.f), FVector(G, Ancho + 2.f * G, SH));        // fondo
-	Caja(Paredes, FVector(0.f, -SA - G * 0.5f, 0.f), FVector(Largo, G, SH));                // izquierda
-	Caja(Paredes, FVector(0.f, SA + G * 0.5f, 0.f), FVector(Largo, G, SH));                 // derecha
+	Caja(Piso, FVector(0.f, 0.f, -20.f), FVector(Largo + 2.f * GrosorSala, Ancho + 2.f * GrosorSala, 20.f));
+	Caja(Paredes, FVector(0.f, 0.f, SH), FVector(Largo + 2.f * GrosorSala, Ancho + 2.f * GrosorSala, 30.f));
+	Caja(Paredes, FVector(SL + GrosorSala * 0.5f, 0.f, 0.f), FVector(GrosorSala, Ancho + 2.f * GrosorSala, SH));        // fondo
+	Caja(Paredes, FVector(0.f, -SA - GrosorSala * 0.5f, 0.f), FVector(Largo, GrosorSala, SH));                // izquierda
+	Caja(Paredes, FVector(0.f, SA + GrosorSala * 0.5f, 0.f), FVector(Largo, GrosorSala, SH));                 // derecha
 	// Pared de la puerta, con el hueco al centro.
 	const float Tramo = (Ancho - AnchoPuerta) * 0.5f;
-	Caja(Paredes, FVector(-SL - G * 0.5f, -(AnchoPuerta * 0.5f + Tramo * 0.5f), 0.f), FVector(G, Tramo, SH));
-	Caja(Paredes, FVector(-SL - G * 0.5f, (AnchoPuerta * 0.5f + Tramo * 0.5f), 0.f), FVector(G, Tramo, SH));
-	Caja(Paredes, FVector(-SL - G * 0.5f, 0.f, AltoPuerta), FVector(G, AnchoPuerta, SH - AltoPuerta));
+	Caja(Paredes, FVector(-SL - GrosorSala * 0.5f, -(AnchoPuerta * 0.5f + Tramo * 0.5f), 0.f), FVector(GrosorSala, Tramo, SH));
+	Caja(Paredes, FVector(-SL - GrosorSala * 0.5f, (AnchoPuerta * 0.5f + Tramo * 0.5f), 0.f), FVector(GrosorSala, Tramo, SH));
+	Caja(Paredes, FVector(-SL - GrosorSala * 0.5f, 0.f, AltoPuerta), FVector(GrosorSala, AnchoPuerta, SH - AltoPuerta));
 
 	// ---------- Tatami al centro, con orilla de madera y franja roja ----------
 	const float TX = Largo - 700.f;

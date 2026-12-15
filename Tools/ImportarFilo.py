@@ -72,6 +72,7 @@ def importar_textura(nombre, datos=False, normal=False):
     tx = unreal.load_asset(f"{DESTINO}/{nombre}")
     if normal:
         tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        tx.set_editor_property("flip_green_channel", True)  # Blender hornea normales estilo OpenGL
         tx.set_editor_property("srgb", False)
     elif datos:
         tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
@@ -111,6 +112,20 @@ def material_horneado():
     unreal.EditorAssetLibrary.save_loaded_asset(m)
     return m
 
+def poner_material(malla, mat):
+    # Ojo: cambiar el campo de cada ranura que devuelve get_editor_property no se guarda (la malla se quedaba
+    # con las ranuras vacias y en el juego salia gris). Hay que armar ranuras nuevas y guardar a la fuerza.
+    malla.modify()
+    nuevas = []
+    for r in malla.get_editor_property("materials"):
+        nombre = r.get_editor_property("material_slot_name")
+        nuevas.append(unreal.SkeletalMaterial(material_interface=mat, material_slot_name=nombre))
+        unreal.log(f"FILO_RANURA {nombre}")
+    malla.set_editor_property("materials", nuevas)
+    unreal.EditorAssetLibrary.save_loaded_asset(malla, only_if_is_dirty=False)
+    if any(r.get_editor_property("material_interface") is None for r in malla.get_editor_property("materials")):
+        unreal.log_error("FILO_ERROR la malla quedo sin material")
+
 # ---------------------------------------------------------------- importar la malla
 opciones = unreal.FbxImportUI()
 opciones.set_editor_property("import_mesh", True)
@@ -149,12 +164,8 @@ else:
     if fis:
         malla.set_editor_property("physics_asset", fis)
     mat = material_horneado()
-    ranuras = malla.get_editor_property("materials")
-    for r in ranuras:
-        r.set_editor_property("material_interface", mat)
-        unreal.log(f"FILO_RANURA {r.get_editor_property('material_slot_name')}")
-    malla.set_editor_property("materials", ranuras)
+    poner_material(malla, mat)
     b = malla.get_bounds()
     unreal.log(f"FILO_BOUNDS {b.box_extent}")
-    unreal.EditorAssetLibrary.save_loaded_asset(malla)
+    unreal.EditorAssetLibrary.save_loaded_asset(malla, only_if_is_dirty=False)
 unreal.log("FILO_FIN")
