@@ -8,6 +8,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -124,6 +125,13 @@ void UKitFilo::BeginPlay()
 		Mov->AirControl = 0.75f;
 		C->JumpMaxCount = 2;
 		VelocidadNormal = Mov->MaxWalkSpeed;
+
+		// Modelo de Filo (Ronin de humo): usa el esqueleto del maniqui, asi sirven las mismas animaciones.
+		if (USkeletalMesh* Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Personajes/Filo/SKM_Filo.SKM_Filo")))
+		{
+			C->GetMesh()->SetSkeletalMeshAsset(Modelo);
+			C->GetMesh()->EmptyOverrideMaterials();
+		}
 
 		// Escudo de la guardia (un disco de luz al frente) y el anillo del Circulo de filos.
 		UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));

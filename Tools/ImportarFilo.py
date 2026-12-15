@@ -1,0 +1,110 @@
+# Importa el modelo de Filo (Arte/Filo/SKM_Filo.fbx) como SkeletalMesh con el esqueleto del maniqui
+# y le crea materiales sencillos por ranura.
+# UnrealEditor-Cmd.exe JeanErick.uproject -run=pythonscript -script=Tools/ImportarFilo.py
+import os
+import unreal
+
+PROYECTO = unreal.SystemLibrary.get_project_directory()
+FBX = os.path.join(PROYECTO, "Arte", "Filo", "SKM_Filo.fbx")
+DESTINO = "/Game/Personajes/Filo"
+ESQUELETO = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
+
+# Usar el importador FBX clasico (permite elegir el esqueleto).
+unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX False")
+
+# nombre: (color, metalico, rugosidad, emisivo)
+MATERIALES = {
+    "TelaNegra":   ((0.018, 0.017, 0.021), 0.0, 0.85, 0.0),
+    "TelaGris":    ((0.035, 0.033, 0.040), 0.0, 0.85, 0.0),
+    "TelaRoja":    ((0.22, 0.012, 0.012), 0.0, 0.75, 0.0),
+    "CueroOscuro": ((0.03, 0.02, 0.015), 0.0, 0.55, 0.0),
+    "Cuero":       ((0.085, 0.042, 0.018), 0.0, 0.5, 0.0),
+    "Negro":       ((0.008, 0.007, 0.009), 0.0, 0.6, 0.0),
+    "Mascara":     ((0.80, 0.77, 0.71), 0.0, 0.42, 0.0),
+    "OjoRojo":     ((1.0, 0.05, 0.02), 0.0, 0.3, 40.0),
+    "FiloRojo":    ((1.0, 0.1, 0.05), 0.0, 0.3, 15.0),
+    "PinturaRoja": ((0.45, 0.02, 0.02), 0.0, 0.45, 0.0),
+    "Diente":      ((0.85, 0.8, 0.7), 0.0, 0.35, 0.0),
+    "Pelo":        ((0.012, 0.011, 0.014), 0.0, 0.38, 0.0),
+    "MetalOscuro": ((0.05, 0.05, 0.058), 1.0, 0.36, 0.0),
+    "Ornamento":   ((0.62, 0.42, 0.18), 1.0, 0.3, 0.0),
+    "Acero":       ((0.62, 0.64, 0.67), 1.0, 0.16, 0.0),
+    "Laca":        ((0.02, 0.018, 0.02), 0.0, 0.15, 0.0),
+}
+
+herramientas = unreal.AssetToolsHelpers.get_asset_tools()
+MEL = unreal.MaterialEditingLibrary
+
+def crear_material(nombre, color, metal, rug, emis):
+    ruta = f"{DESTINO}/M_Filo_{nombre}"
+    if unreal.EditorAssetLibrary.does_asset_exist(ruta):
+        unreal.EditorAssetLibrary.delete_asset(ruta)
+    m = herramientas.create_asset(f"M_Filo_{nombre}", DESTINO, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 0)
+    c.set_editor_property("constant", unreal.LinearColor(color[0], color[1], color[2], 1))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    me = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 150)
+    me.set_editor_property("r", metal)
+    MEL.connect_material_property(me, "", unreal.MaterialProperty.MP_METALLIC)
+    # rugosidad con una variacion suave de ruido para que no se vea plano
+    ru = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 250)
+    ru.set_editor_property("r", rug)
+    MEL.connect_material_property(ru, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    if emis > 0:
+        e = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 350)
+        e.set_editor_property("constant", unreal.LinearColor(color[0] * emis, color[1] * emis, color[2] * emis, 1))
+        MEL.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    unreal.EditorAssetLibrary.save_loaded_asset(m)
+    return m
+
+# ---------------------------------------------------------------- importar la malla
+opciones = unreal.FbxImportUI()
+opciones.set_editor_property("import_mesh", True)
+opciones.set_editor_property("import_as_skeletal", True)
+opciones.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+opciones.set_editor_property("import_materials", False)
+opciones.set_editor_property("import_textures", False)
+opciones.set_editor_property("import_animations", False)
+opciones.set_editor_property("create_physics_asset", False)
+opciones.set_editor_property("skeleton", unreal.load_asset(ESQUELETO))
+sk = opciones.get_editor_property("skeletal_mesh_import_data")
+sk.set_editor_property("import_morph_targets", False)
+sk.set_editor_property("update_skeleton_reference_pose", False)
+sk.set_editor_property("use_t0_as_ref_pose", False)
+
+tarea = unreal.AssetImportTask()
+tarea.set_editor_property("filename", FBX)
+tarea.set_editor_property("destination_path", DESTINO)
+tarea.set_editor_property("destination_name", "SKM_Filo")
+tarea.set_editor_property("automated", True)
+tarea.set_editor_property("replace_existing", True)
+tarea.set_editor_property("save", True)
+tarea.set_editor_property("options", opciones)
+herramientas.import_asset_tasks([tarea])
+unreal.log("FILO_IMPORT " + str(list(tarea.get_editor_property("imported_object_paths"))))
+
+malla = unreal.load_asset(f"{DESTINO}/SKM_Filo")
+if not malla:
+    unreal.log_error("FILO_ERROR no se importo la malla")
+else:
+    # el arma de fisica del maniqui sirve para colisiones de la capsula/ragdoll
+    fis = unreal.load_asset("/Game/Characters/Mannequins/Rigs/PA_Mannequin")
+    if fis:
+        malla.set_editor_property("physics_asset", fis)
+    ranuras = malla.get_editor_property("materials")
+    nuevas = []
+    for r in ranuras:
+        nombre = str(r.get_editor_property("material_slot_name"))
+        base = nombre.split(".")[0]
+        datos = MATERIALES.get(base)
+        if datos:
+            r.set_editor_property("material_interface", crear_material(base, *datos))
+        unreal.log(f"FILO_RANURA {nombre} -> {base} {bool(datos)}")
+        nuevas.append(r)
+    malla.set_editor_property("materials", nuevas)
+    b = malla.get_bounds()
+    unreal.log(f"FILO_BOUNDS {b.box_extent}")
+    unreal.EditorAssetLibrary.save_loaded_asset(malla)
+unreal.log("FILO_FIN")
