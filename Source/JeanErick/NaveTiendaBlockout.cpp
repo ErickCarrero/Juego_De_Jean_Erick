@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
 #include "MejorasNaveJE.h"
