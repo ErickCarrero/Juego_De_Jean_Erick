@@ -31,7 +31,7 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   aturdir, empuje, avance o retroceso, carga y su impacto (sonido, partículas, sacudida, pausa de golpe).
 - Fases: anticipación, golpe (busca objetivos, cada uno una vez) y recuperación. Desde "Cancelable" se encadena;
   lo que se aprieta antes queda guardado 0,4 s y sale solo. Esquivar espera a que terminen los cuadros del golpe.
-- Series: combo ligero, pesado (mantener para cargar), aéreo (picada al tocar el piso) y "atrás" (atrás + clic).
+- Series: combo ligero, pesado (mantener para cargar), aéreo (picada: golpea al tocar el piso, al caer encima de un monstruo o si algo la frena; espera 1.5 s como mucho y rebota afuera del monstruo) y "atrás" (atrás + clic).
 - La velocidad de ataque es `Velocidad del paso × VelocidadAtaque del arma × atributo VelocidadAtaque`.
 - Los enemigos se registran en `SubsistemaCombateJE` y reciben golpes por `IObjetivoDanoJE`.
 - `Tools/ImportarCombate.py` importa los sonidos (`Arte/Sonidos/Combate`) y crea `DA_Katana_Filo` para ajustarla
@@ -47,6 +47,7 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   combate limitan todas las sacudidas y pausas. Los enemigos reaccionan a cada golpe con
   `AEnemigoJE::DesplazamientoGolpe/LadeoGolpe` (se van hacia atras y se ladean, mas en los pesados).
 - Prueba de combate: `UnrealEditor.exe JeanErick.uproject -game -PruebaCombate -Build=base|dano|ritmo|movilidad|todo`
+- Prueba de la picada: `UnrealEditor.exe JeanErick.uproject -game -PruebaPicada` (picada encima, en el borde y al lado del monstruo; después esquiva y ataca; líneas PICADA_*).
   pone un monstruo delante, da los objetos de la build, hace una ronda fija de 14 s (combo, fuerte, Paso, Circulo,
   combos) y anota `BUILD_RESUMEN` (dano por tipo, criticos, bajas), `ENEMIGO_GOLPE`, `FEEDBACK`; cierra sola.
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).

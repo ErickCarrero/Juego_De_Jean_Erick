@@ -8,6 +8,7 @@
 #include "Animation/AnimMontage.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraShakeBase.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -72,7 +73,7 @@ namespace
 {
 	bool RegistrarPrueba()
 	{
-		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
+		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada"));
 		return bSi;
 	}
 }
@@ -365,10 +366,13 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	}
 
 	// Seguro: ningun ataque dura mas que su animacion + la carga + la espera de la picada + un margen.
-	// (La espera de la picada en el aire no cuenta: con saltos altos puede durar mas.)
-	TiempoReal += bEsperandoPiso ? 0.f : DeltaTime;
-	if (TiempoReal > P->Duracion / FMath::Max(RitmoBase, 0.1f) + P->CargaMaxima + 2.f)
+	TiempoReal += DeltaTime;
+	if (TiempoReal > P->Duracion / FMath::Max(RitmoBase, 0.1f) + P->CargaMaxima + EsperaPisoMaxima + 1.f)
 	{
+		if (RegistrarPrueba())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("COMBATE_SEGURO serie=%d paso=%d real=%.2fs: el ataque se corto por tiempo"), (int32)Serie, Indice, TiempoReal);
+		}
 		Interrumpir();
 		return;
 	}
@@ -406,16 +410,21 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	}
 
 	// Picada: en el momento del golpe, si sigue en el aire, espera en pose hasta tocar el piso.
+	// Si cae encima de un monstruo (o algo la frena sin dejarla "parada"), golpea ahi mismo: antes seguia
+	// empujando hacia abajo contra el monstruo y quedaba trabada en la pose sin poder hacer nada.
 	if (Serie == ESerieAtaqueJE::Aereo && !bGolpeAbierto && T + Avanza >= P->InicioGolpe)
 	{
 		const bool bCayendo = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling();
-		// Si de verdad no llega al piso (caida sin fondo), golpea donde esta en vez de quedarse en pose.
-		if (bCayendo && EsperaPiso <= 2.5f)
+		const bool bApoyada = bEsperandoPiso && PicadaApoyada(C, DeltaTime);
+		if (bCayendo && !bApoyada && EsperaPiso < EsperaPisoMaxima)
 		{
 			if (!bEsperandoPiso)
 			{
 				bEsperandoPiso = true;
 				T = P->InicioGolpe;
+				AlturaEspera = C->GetActorLocation().Z;
+				Frenado = 0.f;
+				ApoyoPicada.Reset();
 				AplicarRitmo();
 			}
 			Avanza = 0.f;
@@ -429,16 +438,30 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 			{
 				Mov->Velocity.Z = Bajada;
 			}
-			if (EsperaPiso > 2.5f)
-			{
-				bEsperandoPiso = false;
-				AplicarRitmo();
-			}
 		}
 		else if (bEsperandoPiso)
 		{
+			if (RegistrarPrueba())
+			{
+				UE_LOG(LogTemp, Display, TEXT("PICADA_ATERRIZA espera=%.2fs %s"), EsperaPiso,
+					!bCayendo ? TEXT("piso") : bApoyada ? TEXT("frenada (encima de algo)") : TEXT("tiempo maximo"));
+			}
 			bEsperandoPiso = false;
 			AplicarRitmo();
+			if (bCayendo)
+			{
+				// Sigue "en el aire" apoyada en algo: sin el empuje hacia abajo, que caiga sola y se baje del monstruo.
+				UCharacterMovementComponent* Mov = C->GetCharacterMovement();
+				Mov->Velocity = FVector(Mov->Velocity.X, Mov->Velocity.Y, FMath::Max(Mov->Velocity.Z, -300.f));
+				if (ApoyoPicada.IsValid())
+				{
+					// Encima de un monstruo: rebota hacia afuera para caer al piso y poder seguir peleando.
+					FVector Fuera = C->GetActorLocation() - ApoyoPicada->GetActorLocation();
+					Fuera.Z = 0.f;
+					Fuera = Fuera.IsNearlyZero() ? -C->GetActorForwardVector() : Fuera.GetSafeNormal();
+					C->LaunchCharacter(Fuera * 500.f + FVector(0.f, 0.f, 200.f), true, true);
+				}
+			}
 		}
 	}
 
@@ -504,6 +527,31 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	{
 		Terminar(true);
 	}
+}
+
+bool UComponenteCombateJE::PicadaApoyada(ACharacter* C, float DeltaTime)
+{
+	// Bajando a toda velocidad, si en un cuadro casi no bajo es que algo la esta frenando.
+	const float Z = C->GetActorLocation().Z;
+	const float Bajo = AlturaEspera - Z;
+	AlturaEspera = Z;
+	Frenado = Bajo < 2.f ? Frenado + DeltaTime : 0.f;
+
+	// Justo debajo de los pies hay un personaje (monstruo): golpea ahi, antes de quedar empujando contra el.
+	if (const UCapsuleComponent* Capsula = C->GetCapsuleComponent())
+	{
+		const float Radio = Capsula->GetScaledCapsuleRadius() * 0.8f;
+		const FVector Pies = C->GetActorLocation() - FVector(0.f, 0.f, Capsula->GetScaledCapsuleHalfHeight() - Radio);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(PicadaApoyada), false, C);
+		FHitResult Hit;
+		if (GetWorld()->SweepSingleByChannel(Hit, Pies, Pies - FVector(0.f, 0.f, 25.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radio), Q)
+			&& Cast<APawn>(Hit.GetActor()))
+		{
+			ApoyoPicada = Hit.GetActor();
+			return true;
+		}
+	}
+	return Frenado >= 0.05f;
 }
 
 // =====================================================================
