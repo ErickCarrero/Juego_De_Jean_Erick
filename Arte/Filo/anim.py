@@ -309,27 +309,36 @@ animacion("Filo_Paso", 300, [
     (22, dict(LISTO, cadera=(0, 0.04, -0.04), pieR=(0.04, 0.15, 0, 5), pieL=(-0.02, -0.08, 0, -5))),
 ])
 
-# Circulo de filos (carga): espada en vertical frente a la cara, piernas abiertas, respirando. Se repite.
-CARGA = dict(mano=(0.04, 0.36, 1.22), hoja=(0.0, 0.12, 1.0), filo=(0, 1, 0), torso=-10, giro=0, inclina=4,
-             manoL=(-0.06, 0.32, 1.1), cadera=(0, 0.0, -0.13), pieR=(0.16, 0.02, 0, 15), pieL=(-0.16, 0.02, 0, -15))
+# Circulo de filos (carga): agachado, con la espada abajo a la derecha y la hoja hacia atras,
+# listo para cortar de abajo hacia arriba. Se queda asi respirando mientras dura el circulo.
+CARGA = dict(mano=(0.34, -0.02, 0.7), hoja=(0.45, -0.75, -0.48), filo=(0, 0.5, 1), torso=-35, giro=-12, inclina=20,
+             manoL=(-0.25, 0.35, 0.92), cadera=(0, -0.02, -0.2), pieR=(0.06, -0.22, 0, 25), pieL=(-0.04, 0.22, 0, -10))
 animacion("Filo_CirculoCarga", 400, [
     (0, dict(CARGA)),
-    (20, dict(CARGA, cadera=(0, 0.0, -0.115), mano=(0.04, 0.37, 1.235), inclina=2)),
+    (20, dict(CARGA, cadera=(0, -0.02, -0.185), mano=(0.34, -0.01, 0.715), inclina=18, manoL=(-0.25, 0.36, 0.94))),
     (40, dict(CARGA)),
 ], loop=True)
 
-# Circulo de filos (final): giro completo cortando a todo alrededor.
+# Circulo de filos (final): el corte de abajo hacia arriba, de la derecha baja a la izquierda alta.
 animacion("Filo_CirculoFinal", 500, [
-    (0, dict(CARGA, rel=True, pies_giran=True)),
-    (5, dict(mano=(0.5, 0.0, 1.15), hoja=(0.8, -0.55, 0.1), filo=(0, 1, 0), torso=-35, giro=-25, inclina=6,
-             manoL=(-0.3, 0.3, 1.05), cadera=(0, 0, -0.15), rel=True)),
-    (8, dict(mano=(0.05, 0.75, 1.08), hoja=(0.05, 1.0, 0.0), filo=(-1, 0, 0), torso=-5, giro=60, inclina=10,
-             manoL=(-0.4, -0.15, 1.02), cadera=(0, 0, -0.18))),
-    (11, dict(giro=180)),
-    (14, dict(giro=300, torso=20)),
-    (17, dict(mano=(-0.4, 0.45, 1.05), hoja=(-0.95, 0.1, -0.1), filo=(0, -1, 0), giro=350, torso=35, inclina=8)),
-    (26, dict(LISTO, giro=360, cadera=(0, 0, -0.04), rel=True)),
+    (0, dict(CARGA)),
+    (3, dict(CARGA, mano=(0.38, -0.08, 0.64), torso=-42, cadera=(0, -0.03, -0.21))),
+    (7, dict(mano=(0.05, 0.62, 1.05), hoja=(-0.1, 0.75, 0.65), filo=(-0.6, 0, 0.8), torso=0, giro=0, inclina=6,
+             manoL=(-0.35, 0.1, 1.0), cadera=(0, 0.1, -0.08), pieR=(0.06, -0.1, 0, 15), pieL=(-0.04, 0.25, 0, -10))),
+    (10, dict(mano=(-0.32, 0.38, 1.62), hoja=(-0.45, 0.1, 0.89), filo=(-0.7, -0.3, 0.5), torso=38, giro=12, inclina=-8,
+              manoL=(-0.42, -0.15, 1.05), cadera=(0, 0.14, 0.02), pieR=(0.04, 0.05, 0.03, 10))),
+    (15, dict(mano=(-0.33, 0.33, 1.58), hoja=(-0.55, 0.0, 0.83), torso=36, cadera=(0, 0.13, 0.0))),
+    (26, dict(LISTO, cadera=(0, 0.08, -0.03), pieR=(0.02, 0.0, 0, 5), pieL=(0, 0.12, 0, -5))),
 ])
+
+# Guardia de acero: la katana de frente, horizontal, con la mano izquierda apoyada en el lomo.
+GUARDIA = dict(mano=(0.18, 0.4, 1.3), hoja=(-0.97, 0.05, 0.22), filo=(0, 1, 0.1), torso=-8, giro=0, inclina=4,
+               manoL=(-0.28, 0.42, 1.38), cadera=(0, 0, -0.1), pieR=(0.1, -0.12, 0, 15), pieL=(-0.08, 0.14, 0, -10))
+animacion("Filo_Guardia", 600, [
+    (0, dict(GUARDIA)),
+    (20, dict(GUARDIA, cadera=(0, 0, -0.09), mano=(0.18, 0.4, 1.31), manoL=(-0.28, 0.42, 1.39))),
+    (40, dict(GUARDIA)),
+], loop=True)
 
 # ---------------------------------------------------------------- vistas previas
 if RENDER:
@@ -351,7 +360,10 @@ if RENDER:
     if bg:
         bg.inputs[0].default_value = (0.55, 0.45, 0.35, 1); bg.inputs[1].default_value = 0.9
     cam = scn.camera
+    SOLO = os.environ.get("SOLO", "").split(",")
     for nombre, (ini, fin, loop) in ANIMS.items():
+        if SOLO != [""] and nombre not in SOLO:
+            continue
         cuadros = sorted(set([ini + round((fin - ini) * k / 7) for k in range(8)]))
         for vista, ang in (("f", -35.0),):
             cam.data.lens = 55

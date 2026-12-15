@@ -144,6 +144,8 @@ private:
 	void TajoDelCombo(int32 Paso);
 	void ActualizarBurbuja(float Dt);
 	void MostrarBurbuja(bool bVisible);
+	/** Donde esta la hoja durante la guardia (ahi caen los golpes bloqueados). */
+	FVector PuntoDeGuardia() const;
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();
 	AMonstruoPrueba* ObjetivoApuntado() const;
@@ -157,8 +159,6 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> MontajeCargado;
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Escudo;
-	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Anillo;
 
 	// Animaciones de katana (Arte/Filo/anim.py).
@@ -170,6 +170,8 @@ private:
 	TObjectPtr<UAnimSequence> AnimCirculoCarga;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> AnimCirculoFinal;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimGuardia;
 
 	// Burbuja de filos del Circulo: espaditas que vuelan alrededor dentro del circulo, y un aro de luz en el piso.
 	UPROPERTY()

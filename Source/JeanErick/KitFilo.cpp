@@ -22,6 +22,9 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
 #include "Widgets/Text/STextBlock.h"
 
 // =====================================================================
@@ -232,6 +235,7 @@ void UKitFilo::BeginPlay()
 	AnimPaso = Anim(TEXT("Filo_Paso"));
 	AnimCirculoCarga = Anim(TEXT("Filo_CirculoCarga"));
 	AnimCirculoFinal = Anim(TEXT("Filo_CirculoFinal"));
+	AnimGuardia = Anim(TEXT("Filo_Guardia"));
 
 	if (ACharacter* C = Personaje())
 	{
@@ -245,6 +249,21 @@ void UKitFilo::BeginPlay()
 		C->JumpMaxCount = 2;
 		VelocidadNormal = Mov->MaxWalkSpeed;
 
+		// Camara de tercera persona estilo Risk of Rain 2: detras y un poco arriba del personaje,
+		// que queda abajo de la mira; mas cerca y con un poco de retraso suave al moverse.
+		if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+		{
+			Brazo->TargetArmLength = 380.f;
+			Brazo->SocketOffset = FVector(0.f, 0.f, 75.f);
+			Brazo->bEnableCameraLag = true;
+			Brazo->CameraLagSpeed = 16.f;
+		}
+		if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+		{
+			Cam->SetFieldOfView(95.f);
+			Cam->SetRelativeRotation(FRotator(-6.f, 0.f, 0.f));
+		}
+
 		// Modelo de Filo (Ronin de humo): usa el esqueleto del maniqui, asi sirven las mismas animaciones.
 		if (USkeletalMesh* Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Personajes/Filo/SKM_Filo.SKM_Filo")))
 		{
@@ -252,21 +271,9 @@ void UKitFilo::BeginPlay()
 			C->GetMesh()->EmptyOverrideMaterials();
 		}
 
-		// Escudo de la guardia (un disco de luz al frente) y el anillo del Circulo de filos.
-		UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		// Anillo del Circulo de filos.
 		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		UMaterialInterface* Luz = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_LuzNave.MI_Nave_LuzNave"));
-		Escudo = NewObject<UStaticMeshComponent>(C, TEXT("EscudoGuardia"));
-		Escudo->SetupAttachment(C->GetRootComponent());
-		Escudo->SetStaticMesh(Cil);
-		Escudo->SetMaterial(0, Luz);
-		Escudo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Escudo->SetCastShadow(false);
-		Escudo->SetRelativeLocation(FVector(70.f, 0.f, 10.f));
-		Escudo->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-		Escudo->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
-		Escudo->SetVisibility(false);
-		Escudo->RegisterComponent();
 		for (int32 i = 0; i < 28; ++i)
 		{
 			UStaticMeshComponent* A = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("AnilloFilo%d"), i));
@@ -418,24 +425,25 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			EmpezarCirculo();
 		}
-		// Guardia: mientras mantienes el clic derecho.
-		if (bDerAhora && !bGuardia)
+		// Guardia: mientras mantienes el clic derecho pone la katana de frente y se planta.
+		if (bDerAhora && !bGuardia && Ocupado <= 0.f)
 		{
 			bGuardia = true;
 			InicioGuardia = Reloj;
 			MirarComoLaCamara();
+			TocarAnim(AnimGuardia, 1.f, 0.07f, 0.15f, 1000);
+			// Destello a lo largo de la hoja: la ventana del parry.
+			AEfectoTajo::Crear(GetWorld(), PuntoDeGuardia() - C->GetActorForwardVector() * 40.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f), 60.f, ColorDorado, VentanaParry, true, 4.f);
 		}
 		else if (!bDerAhora && bGuardia)
 		{
 			bGuardia = false;
+			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+			{
+				Anim->StopSlotAnimation(0.15f, TEXT("DefaultSlot"));
+			}
 		}
-		C->GetCharacterMovement()->MaxWalkSpeed = bGuardia ? 260.f : VelocidadNormal;
-		if (Escudo)
-		{
-			Escudo->SetVisibility(bGuardia);
-			const float Pulso = (Reloj - InicioGuardia) < VentanaParry ? 1.35f : 1.f; // brilla mas en la ventana de parry
-			Escudo->SetRelativeScale3D(FVector(1.1f * Pulso, 1.1f * Pulso, 0.02f));
-		}
+		C->GetCharacterMovement()->MaxWalkSpeed = bGuardia ? 0.f : VelocidadNormal;
 	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
@@ -713,6 +721,17 @@ void UKitFilo::PasoFantasma()
 	Ocupado = 0.35f;
 }
 
+FVector UKitFilo::PuntoDeGuardia() const
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return FVector::ZeroVector;
+	}
+	// La katana va horizontal al frente, a la altura del pecho, un poco hacia la izquierda.
+	return C->GetActorLocation() + C->GetActorForwardVector() * 50.f - C->GetActorRightVector() * 15.f + FVector(0.f, 0.f, 40.f);
+}
+
 void UKitFilo::MostrarBurbuja(bool bVisible)
 {
 	for (UStaticMeshComponent* E : Espaditas)
@@ -738,10 +757,6 @@ void UKitFilo::EmpezarCirculo()
 	FinBurbuja = 0.f;
 	TicTajos = 0.f;
 	bGuardia = false;
-	if (Escudo)
-	{
-		Escudo->SetVisibility(false);
-	}
 	C->GetCharacterMovement()->StopMovementImmediately();
 	C->GetCharacterMovement()->DisableMovement();
 	// Pose de carga (espada en vertical frente a la cara), respirando mientras dura el circulo.
@@ -880,30 +895,40 @@ void UKitFilo::TerminarCirculo()
 		return;
 	}
 	C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	// Giro final cortando a todo alrededor (cuadros 5 a 17 de la animacion).
+	// Corte final de abajo hacia arriba (cuadros 3 a 10 de la animacion): una media luna grande al
+	// frente y un anillo de tajos que suben del piso por todo el circulo.
 	const float Vel = 1.1f;
-	if (!TocarAnim(AnimCirculoFinal, Vel, 0.08f, 0.25f))
+	if (!TocarAnim(AnimCirculoFinal, Vel, 0.05f, 0.25f))
 	{
 		TocarSeccion(MontajeCargado, TEXT("Attack"), 1.2f);
 	}
 	const FVector Centro = C->GetActorLocation();
 	const float Yaw0 = C->GetActorRotation().Yaw;
-	for (int32 i = 0; i < 4; ++i)
+	Despues(4.f / 30.f / Vel, [this, Centro, Yaw0]()
 	{
-		Despues((5.f + i * 3.f) / 30.f / Vel, [this, Centro, Yaw0, i]()
+		const FVector Fwd = FRotator(0.f, Yaw0, 0.f).Vector();
+		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 10.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 250.f, ColorTajo, 0.32f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 20.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 215.f, ColorDorado, 0.28f, false, 6.f);
+		for (int32 i = 0; i < 10; ++i)
 		{
-			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 15.f), FRotator(0.f, Yaw0 + 60.f + i * 90.f, -6.f), RadioCirculo * 0.95f, ColorDorado, 0.32f, false, 8.f);
-			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 15.f), FRotator(0.f, Yaw0 + 60.f + i * 90.f, -6.f), RadioCirculo * 0.8f, ColorTajo, 0.28f, false, 5.f);
-		});
-	}
-	// Corte final: todo lo que quedo adentro recibe un golpe fuerte, justo a la mitad del giro.
-	Despues(11.f / 30.f / Vel, [this, Centro]()
+			const float Yaw = Yaw0 + i * 36.f;
+			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+			Despues(i * 0.015f, [this, Centro, Dir, Yaw, i]()
+			{
+				AEfectoTajo::Crear(GetWorld(), Centro + Dir * RadioCirculo * 0.55f - FVector(0.f, 0.f, 40.f), FRotator(0.f, Yaw, -90.f),
+					170.f, i % 2 == 0 ? ColorTajo : ColorDorado, 0.3f, false, 7.f);
+			});
+		}
+	});
+	// Golpe fuerte a todo lo que quedo adentro, justo cuando sube la espada.
+	Despues(7.f / 30.f / Vel, [this, Centro]()
 	{
 		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
 				It->RecibirDano(30.f, Centro);
+				It->Aturdir(0.8f);
 			}
 		}
 	});
@@ -943,9 +968,17 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 	}
 	if (bGuardia && bDeFrente)
 	{
+		// El golpe cae en la hoja: chispas doradas y un poco de humo donde choca.
+		const FVector Choque = PuntoDeGuardia();
+		const float YawC = C->GetActorRotation().Yaw;
+		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, 60.f), 55.f, ColorDorado, 0.18f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, -60.f), 55.f, ColorTajoClaro, 0.2f, true, 7.f);
+		AEfectoNiebla::Crear(GetWorld(), Choque, 0.35f, 0.45f, 5);
 		if (Reloj - InicioGuardia <= VentanaParry)
 		{
-			// Parry: desvias el golpe y contraatacas.
+			// Parry: desvias el golpe y contraatacas (y sueltas la guardia).
+			bGuardia = false;
+			Ocupado = 0.45f;
 			Monstruo->Aturdir(2.5f);
 			Monstruo->RecibirDano(40.f, C->GetActorLocation());
 			MirarHacia(Monstruo->GetActorLocation());
@@ -963,7 +996,7 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 		}
 		else
 		{
-			C->LaunchCharacter(-Hacia.GetSafeNormal() * 500.f, true, false);
+			C->LaunchCharacter(-Hacia.GetSafeNormal() * 380.f, true, false);
 			Mensaje(TEXT("Bloqueado"), FLinearColor(0.5f, 0.9f, 1.f), 0.7f);
 		}
 		return;
@@ -1040,6 +1073,22 @@ void UKitFilo::CrearHud()
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
 				.ColorAndOpacity(FLinearColor(0.75f, 0.92f, 1.f))
 				.Text_Lambda([Yo]() { return Yo.IsValid() ? FText::FromString(Yo->TextoHabilidades()) : FText::GetEmpty(); })
+			]
+		]
+
+		// Mira al centro de la pantalla (camara estilo Risk of Rain 2).
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SBox)
+			.WidthOverride(6.f)
+			.HeightOverride(6.f)
+			.Visibility_Lambda([Yo]() { return Yo.IsValid() && !(Yo->Bloqueado && Yo->Bloqueado()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.85f))
 			]
 		]
 
