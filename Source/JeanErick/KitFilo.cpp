@@ -10,6 +10,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/SkeletalMesh.h"
@@ -384,6 +386,10 @@ void UKitFilo::BeginPlay()
 	{
 		PrepararPrueba();
 	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaVistas")))
+	{
+		PrepararVistas();
+	}
 }
 
 void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -410,6 +416,14 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	if (bPrueba)
 	{
 		MedirPrueba(DeltaTime);
+	}
+	if (bVistas)
+	{
+		if (bVistasMover)
+		{
+			C->AddMovementInput(FVector::ForwardVector, 1.f);
+		}
+		PC->SetControlRotation(FRotator(-4.f, YawVista, 0.f));
 	}
 	Ocupado = FMath::Max(0.f, Ocupado - DeltaTime);
 	VentanaCombo = FMath::Max(0.f, VentanaCombo - DeltaTime);
@@ -1361,6 +1375,68 @@ void UKitFilo::PrepararPrueba()
 		UE_LOG(LogTemp, Display, TEXT("PRUEBA_FIN"));
 		GEngine->Exec(GetWorld(), TEXT("quit"));
 	});
+}
+
+void UKitFilo::Foto(const FString& Nombre)
+{
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / (Nombre + TEXT(".png")), false, false);
+}
+
+void UKitFilo::PrepararVistas()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	bVistas = true;
+	if (Movimiento)
+	{
+		Movimiento->bPruebaOrientar = true;
+	}
+	const FVector Centro(0.f, 0.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(400.f, 400.f, 1.f));
+	}
+	C->TeleportTo(Centro + FVector(-15000.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+	{
+		Brazo->TargetArmLength = 330.f;
+		Brazo->SocketOffset = FVector(0.f, 0.f, 0.f);
+		Brazo->bEnableCameraLag = false;
+		Brazo->bEnableCameraRotationLag = false;
+	}
+	if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+	{
+		Cam->SetFieldOfView(55.f);
+		Cam->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	auto Serie = [this](const TCHAR* Nombre, float Desde, float Paso, int32 N)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FString Archivo = FString::Printf(TEXT("%s_%02d"), Nombre, I);
+			Despues(Desde + Paso * I, [this, Archivo]() { Foto(Archivo); });
+		}
+	};
+	Despues(1.0f, [this]() { bVistasMover = true; });
+	Serie(TEXT("1_normal_lado"), 3.0f, 0.06f, 8);
+	Despues(3.6f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });
+	Serie(TEXT("5_normal_a_ninja"), 3.6f, 0.08f, 10);
+	Serie(TEXT("2_ninja_lado"), 5.0f, 0.06f, 8);
+	Despues(5.6f, [this]() { YawVista = 180.f; });
+	Serie(TEXT("3_ninja_frente"), 6.1f, 0.06f, 8);
+	Despues(6.7f, [this]() { YawVista = 0.f; });
+	Serie(TEXT("4_ninja_atras"), 7.2f, 0.06f, 8);
+	Despues(7.8f, [this]() { YawVista = 90.f; });
+	Despues(8.4f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
+	Serie(TEXT("6_ninja_a_normal"), 8.4f, 0.08f, 10);
+	Despues(10.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("VISTAS_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
 }
 
 void UKitFilo::MedirPrueba(float Dt)

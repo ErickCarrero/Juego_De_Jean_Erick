@@ -133,7 +133,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	{
 		bSprintPedido = false; // como en Risk of Rain 2: al parar se acaba el sprint
 	}
-	bSprint = bSprintPedido && bMueve && FMath::Abs(Angulo) <= 70.f && FactorVelocidad > 0.5f;
+	bSprint = bSprintPedido && bMueve && (FMath::Abs(Angulo) <= 70.f || bPruebaSprint) && FactorVelocidad > 0.5f;
 
 	// El tope de velocidad no salta: al entrar en sprint sube de a poco (el cuerpo se inclina y la zancada se
 	// alarga con la velocidad real) y al soltar baja de a poco hasta el trote. Lo demas (caminar, guardia) es directo.
@@ -182,7 +182,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		Mov->bOrientRotationToMovement = false;
 		Mov->bUseControllerDesiredRotation = false;
 	}
-	else if (bSprint)
+	else if (bSprint || bPruebaOrientar)
 	{
 		Mov->bOrientRotationToMovement = true;
 		Mov->bUseControllerDesiredRotation = false;

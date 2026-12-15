@@ -1,4 +1,4 @@
-# Animaciones de katana para Filo, hechas sobre el esqueleto del maniqui (sirven para el juego tal cual).
+﻿# Animaciones de katana para Filo, hechas sobre el esqueleto del maniqui (sirven para el juego tal cual).
 # Se arman con objetivos: mano derecha (posicion + direccion de la hoja + hacia donde mira el filo),
 # mano izquierda, pies, cadera y giro del torso. IK resuelve brazos y piernas; despues se exporta cada
 # animacion a FBX (centimetros, con hueso root) para importarla en Unreal sobre SK_Mannequin.
@@ -246,7 +246,8 @@ REPOSO = dict(cadera=(0, 0, 0), giro=0.0, torso=0.0, inclina=0.0, ladea=0.0, cab
               mano=(0.3, 0.2, 0.96), hoja=(0.3, 0.8, -0.5), filo=(-0.6, 0.3, -0.2),
               manoL=(-0.34, 0.06, 0.98), pieR=(0, 0, 0, 0), pieL=(0, 0, 0, 0), rel=False,
               cadera_inc=0.0, cadera_lad=0.0, voltereta=0.0, volt_h=1.0,
-              avance=0.0, lado_av=0.0, pies_mundo=False)
+              avance=0.0, lado_av=0.0, pies_mundo=False,
+              cabeza_alza=0.0, codo=(0.25, -0.45, -0.1), giroL=(0.0, 0.0))
 
 def completar(p, previo):
     q = dict(previo); q.update(p)
@@ -280,7 +281,13 @@ def aplicar(p, frame):
     rot = marco(g(D(*p["hoja"])), g(D(*p["filo"]))) @ F0.transposed()
     poner_matriz(E_ManoR, Tv @ mat_hueso_en("hand_r", rot, g(W(*p["mano"]))))
     # mano izquierda: su rotacion de reposo girada con el cuerpo
-    rl = Matrix.Rotation(math.radians(giro + p["torso"] * 0.6), 3, "Z")
+    rl = (Matrix.Rotation(math.radians(giro + p["torso"] * 0.6), 3, "Z")
+          @ Matrix.Rotation(math.radians(p["giroL"][0]), 3, "X") @ Matrix.Rotation(math.radians(p["giroL"][1]), 3, "Y"))
+    for lado, s in (("r", 1), ("l", -1)):
+        cr, cf, cu = p["codo"]
+        e = polos[lado][0]
+        e.location = (rest("lowerarm_" + lado).translation + W(cr * s, cf, cu)) - rest("pelvis").translation
+        e.keyframe_insert("location", frame=frame)
     poner_matriz(E_ManoL, Tv @ mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))
     # pies
     for lado, emp, clave in (("r", E_PieR, "pieR"), ("l", E_PieL, "pieL")):
@@ -317,7 +324,8 @@ def aplicar(p, frame):
     lad = p["ladea"] - p["cadera_lad"]
     for b, frac in [(n, 1.0 / len(COLUMNA)) for n in COLUMNA] + [("head", None)]:
         if frac is None:
-            d = Matrix.Rotation(math.radians(cab), 4, "Z") @ Matrix.Rotation(math.radians(-inc * 0.5), 4, eje_inc)
+            # la cabeza compensa parte de la inclinacion (y cabeza_alza mas) para mirar hacia adelante
+            d = Matrix.Rotation(math.radians(cab), 4, "Z") @ Matrix.Rotation(math.radians(-inc * 0.5 - p["cabeza_alza"]), 4, eje_inc)
         else:
             d = (Matrix.Rotation(math.radians(p["torso"] * frac), 4, "Z")
                  @ Matrix.Rotation(math.radians(inc * frac), 4, eje_inc)
@@ -349,7 +357,7 @@ def costura_ciclica(ini, fin):
     """En las animaciones que se repiten, las curvas pasan por la costura (ultimo cuadro = primero) sin frenar:
     las claves de adentro quedan con manijas automaticas y las de los extremos con la pendiente del ciclo."""
     periodo = fin - ini
-    for ob in (E_Giro, E_ManoR, E_ManoL, E_PieR, E_PieL, E_TobR, E_TobL, polos["r"][1], polos["l"][1], A):
+    for ob in (E_Giro, E_ManoR, E_ManoL, E_PieR, E_PieL, E_TobR, E_TobL, polos["r"][1], polos["l"][1], polos["r"][0], polos["l"][0], A):
         for fc in curvas(ob):
             ks = [k for k in fc.keyframe_points if ini - 0.01 <= k.co.x <= fin + 0.01]
             if len(ks) < 3:
@@ -398,7 +406,7 @@ animacion("Filo_Corte1", 0, [
     (22, dict(LISTO, cadera=(0, 0.08, -0.03), pieR=(0.02, 0.2, 0, 5))),
 ])
 
-# Corte 2: diagonal hacia arriba, de abajo-izquierda a arriba-derecha (revés).
+# Corte 2: diagonal hacia arriba, de abajo-izquierda a arriba-derecha (revÃ©s).
 animacion("Filo_Corte2", 100, [
     (0, dict(mano=(-0.35, 0.32, 1.0), hoja=(-0.8, -0.1, -0.4), filo=(0, -1, 0.3), torso=30, giro=8, inclina=8,
              cadera=(0, 0.05, -0.05))),
@@ -857,38 +865,42 @@ animacion("Filo_Golpe", 2300, [
     (14, dict(IDLE)),
 ])
 
-# ---------------------------------------------------------------- sprint ninja (16 cuadros, ~900 cm/s)
-# Distinto del trote: el torso va adelante (sin tirar todo el cuerpo), la cadera un poco mas baja y adelantada,
-# apoyo de punta debajo del cuerpo, empuje largo atras, talon al gluteo y rodilla alta; el brazo libre bombea
-# fuerte y la katana va atras con la hoja casi horizontal, siguiendo el braceo. Cada paso avanza 240 cm.
-# En el apoyo el pie retrocede 30 cm por cuadro = 900 cm/s (la velocidad del sprint): no patina.
-SPRINT_PIERNA = [
-    (0,  pie(0.24, cab=-6, apoyo="punta")),
-    (1,  pie(-0.06)),
-    (2,  pie(-0.36, cab=-16, apoyo="punta")),
-    (3,  pie(-0.62, du=0.06, cab=-50, apoyo="punta")),
-    (5,  pie(-0.70, du=0.34, cab=-74)),
-    (7,  pie(-0.50, du=0.56, cab=-86)),
-    (9,  pie(-0.12, du=0.62, cab=-60)),
-    (11, pie(0.26, du=0.50, cab=-20)),
-    (13, pie(0.48, du=0.32, cab=0)),
-    (14, pie(0.50, du=0.18, cab=0)),
-    # el pie "rasca" hacia atras antes de tocar: llega al piso yendo casi a la velocidad del cuerpo (no patina al
-    # apoyar). La pierna de adelante nunca va estirada al limite: si no, el IK no llega y el pie se arrastra.
-    (15, pie(0.44, du=0.08, cab=-4)),
+# ---------------------------------------------------------------- ninja run (Shift): 14 cuadros, 800 cm/s
+# Postura de la referencia "Ninja Run": agachado y compacto, la espalda recta y casi horizontal (la cadera se
+# inclina 24 grados y la columna el resto, sin doblarla), la cadera baja y un poco adelantada, las rodillas
+# siempre dobladas, los dos brazos estirados hacia atras con los codos apenas doblados (la katana sigue la linea
+# del brazo, hacia atras) y la cabeza alineada con la espalda pero mirando hacia adelante.
+# Zancada calculada con la escala de Filo: pierna (cadera-tobillo) 86 cm, cadera a 73 cm del piso agachado.
+# Con la pierna al 90% como maximo, el pie puede estar apoyado unos 80 cm (de 20 cm delante a 60 cm detras de
+# la cadera): a 800 cm/s eso son 3 cuadros de apoyo (26.7 cm por cuadro). A 4.3 pasos por segundo (14 cuadros por
+# ciclo) cada paso avanza 800 * 7 / 30 = 187 cm: 80 apoyado y 107 en el aire. El pie apoya debajo del centro de
+# gravedad (el torso inclinado lo lleva delante de la cadera).
+NINJA_PIERNA = [
+    (0,  pie(0.20, cab=-4, apoyo="punta")),
+    (1,  pie(-0.067)),
+    (2,  pie(-0.333, cab=-14, apoyo="punta")),
+    (3,  pie(-0.60, du=0.05, cab=-46, apoyo="punta")),
+    (5,  pie(-0.66, du=0.32, cab=-72)),
+    (7,  pie(-0.42, du=0.54, cab=-88)),
+    (9,  pie(-0.04, du=0.52, cab=-55)),
+    (11, pie(0.30, du=0.36, cab=-16)),
+    (12, pie(0.40, du=0.22, cab=-6)),
+    # el pie "rasca" hacia atras antes de tocar: llega al piso casi a la velocidad del cuerpo (no patina al apoyar)
+    (13, pie(0.36, du=0.11, cab=-4)),
 ]
-SPRINT = dict(IDLE, hoja=(0.28, -0.88, -0.38), filo=(0.0, -0.4, -1.0), inclina=24)
-def _sprint(f):
-    s = onda(f, 16, math.pi / 2)                   # +1 con la pierna derecha adelante
-    b = math.cos(2 * math.pi * (f - 1) / 8)       # +1 a mitad de cada apoyo (la cadera mas baja)
-    giro = 13 * s
-    torso = -1.7 * giro
-    return dict(cadera=(0.015 * onda(f, 16, 0.6), 0.04, -0.10 - 0.03 * b), giro=giro, torso=torso,
-                cabeza=-(giro + torso) * 0.8 + 4, cadera_lad=-4 * onda(f, 16, 0.6), inclina=24 - 2.5 * b,
-                hoja=(0.28, -0.88, -0.38 + 0.12 * s),
-                mano=(0.30, 0.04 - 0.22 * s, 0.95 + 0.05 * s * s),
-                manoL=(-0.22, 0.14 + 0.32 * s, 1.02 + 0.10 * s))
-ciclo("Filo_SprintNinja", 2400, 16, SPRINT, SPRINT_PIERNA, 8, _sprint, paso=1)
+NINJA = dict(IDLE, inclina=88, cadera_inc=30, cabeza_alza=70, codo=(0.30, -0.05, 0.55),
+             hoja=(0.18, -0.95, 0.12), filo=(0.0, 0.1, -1.0), giroL=(-70.0, 0.0))
+def _ninja(f):
+    s = onda(f, 14, math.pi / 2)                   # +1 con la pierna derecha adelante
+    b = math.cos(2 * math.pi * (f - 1) / 7)       # +1 a mitad de cada apoyo (la cadera mas baja)
+    giro = 7 * s
+    torso = -1.4 * giro
+    return dict(cadera=(0.012 * onda(f, 14, 0.6), 0.06, -0.20 - 0.025 * b), giro=giro, torso=torso,
+                cabeza=-(giro + torso) * 0.7, cadera_lad=-3 * onda(f, 14, 0.6), inclina=88 - 2 * b,
+                # brazos atras y alternados con las piernas (el de la pierna que va adelante va mas atras)
+                mano=(0.24, -0.04 - 0.06 * s, 1.06 + 0.03 * s),
+                manoL=(-0.24, -0.04 + 0.06 * s, 1.06 - 0.03 * s))
+ciclo("Filo_SprintNinja", 2400, 14, NINJA, NINJA_PIERNA, 7, _ninja, paso=1)
 
 # ---------------------------------------------------------------- vistas previas
 if RENDER:

@@ -144,6 +144,10 @@ private:
 	/** Prueba automatica (-PruebaFilo): camina, corre, frena, gira, salta, esquiva y ataca, y anota todo en el log. */
 	void PrepararPrueba();
 	void MedirPrueba(float Dt);
+	/** Capturas de validacion (-PruebaVistas): corre en linea recta y saca fotos de lado, de frente y de atras del
+	 *  Normal Run, el Ninja Run y las dos transiciones (Saved/Vistas). */
+	void PrepararVistas();
+	void Foto(const FString& Nombre);
 	void PasoFantasma();
 	void EmpezarCirculo();
 	void TerminarCirculo();
@@ -244,6 +248,9 @@ private:
 	bool bF = false, bEsq = false;
 	// Prueba automatica (-PruebaFilo).
 	bool bPrueba = false;
+	bool bVistas = false;
+	bool bVistasMover = false;
+	float YawVista = 90.f;                      // camara respecto a la direccion de carrera (+X): 90 = de lado
 	FVector DirPrueba = FVector::ZeroVector;   // respecto a la camara: X adelante, Y derecha
 	float EscalaPrueba = 1.f;
 	float GiroPrueba = 0.f;                     // grados por segundo de camara

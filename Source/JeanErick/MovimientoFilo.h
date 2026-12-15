@@ -35,11 +35,11 @@ public:
 	float VelCaminar = 300.f;
 	/** Sprint (manteniendo Shift): la velocidad de Filo_SprintNinja. No la cambies sin rehacer la animacion. */
 	UPROPERTY(EditAnywhere, Category = "Filo")
-	float VelSprint = 900.f;
-	/** Cuanto sube por segundo el tope de velocidad al entrar en sprint (de trote a sprint en ~0.65 s). */
+	float VelSprint = 800.f;
+	/** Cuanto sube por segundo el tope de velocidad al entrar en sprint (de trote a ninja run en ~0.45 s). */
 	UPROPERTY(EditAnywhere, Category = "Filo")
 	float SubidaSprint = 460.f;
-	/** Cuanto baja por segundo al soltar Shift (de sprint a trote en ~0.45 s). */
+	/** Cuanto baja por segundo al soltar Shift (de ninja run a trote en ~0.3 s). */
 	UPROPERTY(EditAnywhere, Category = "Filo")
 	float BajadaSprint = 650.f;
 	UPROPERTY(EditAnywhere, Category = "Filo")
@@ -63,6 +63,7 @@ public:
 
 	/** Para la prueba automatica: como si se mantuviera el sprint o caminar. */
 	bool bPruebaSprint = false;
+	bool bPruebaOrientar = false;   // capturas (-PruebaVistas): mira hacia donde corre aunque la camara este de lado
 	bool bPruebaCaminar = false;
 
 	/** Si devuelve true no se leen los controles (por ejemplo, con la terminal abierta). */

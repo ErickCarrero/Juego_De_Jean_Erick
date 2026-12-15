@@ -411,17 +411,17 @@ namespace ConstructorFilo
 		FBlendParameter Vel;
 		Vel.DisplayName = TEXT("Velocidad");
 		Vel.Min = 600.f;
-		Vel.Max = 900.f;
+		Vel.Max = 800.f;
 		Vel.GridNum = 1;
 		Vel.bSnapToGrid = true;
 		C->SetAxisParameter(0, Vel, false);
 		BS->InterpolationParam[0].InterpolationTime = 0.f;
 		int32 Muestras = 0;
-		// De 600 (el mismo trote de "Mover": la entrada al sprint no cambia nada) a 900 (sprint ninja). Las dos llevan
+		// De 600 (el mismo trote de "Mover": la entrada al sprint no cambia nada) a 800 (ninja run). Las dos llevan
 		// marcadores R/L en los apoyos, asi la mezcla sincroniza los pies; cada una avanza a la velocidad de su
 		// muestra, asi a cualquier velocidad intermedia la zancada va con el avance real.
 		Muestras += C->AddAnimationSample(AnimManiqui(TEXT("Unarmed/Jog"), TEXT("MF_Unarmed_Jog_Fwd")), FVector(600.f, 0.f, 0.f), false) != INDEX_NONE;
-		Muestras += C->AddAnimationSample(AnimFilo(TEXT("Filo_SprintNinja")), FVector(900.f, 0.f, 0.f), false) != INDEX_NONE;
+		Muestras += C->AddAnimationSample(AnimFilo(TEXT("Filo_SprintNinja")), FVector(800.f, 0.f, 0.f), false) != INDEX_NONE;
 		Anotar(FString::Printf(TEXT("BS_Filo_Sprint: %d muestras (de 2)"), Muestras));
 		if (Muestras != 2)
 		{
