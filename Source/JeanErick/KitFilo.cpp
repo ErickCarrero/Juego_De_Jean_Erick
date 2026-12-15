@@ -1041,6 +1041,12 @@ void UKitFilo::Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGa
 	ULibreriaCombateJE::AplicarDano(Objetivo, ULibreriaCombateJE::CalcularDano(GetOwner(), DanoBase, Tipo, Desde));
 }
 
+float UKitFilo::Enfriamiento(float Base) const
+{
+	const float Reduccion = Progresion ? FMath::Clamp(Progresion->Valor(UAtributosJE::GetReduccionEnfriamientoAttribute()), 0.f, 0.9f) : 0.f;
+	return Base * (1.f - Reduccion);
+}
+
 void UKitFilo::Avisar(FGameplayTag Evento)
 {
 	if (Progresion)
@@ -1112,8 +1118,13 @@ AEnemigoJE* UKitFilo::ObjetivoApuntado() const
 void UKitFilo::PasoFantasma()
 {
 	ACharacter* C = Personaje();
-	if (!C || CdPaso > 0.f)
+	if (!C)
 	{
+		return;
+	}
+	if (CdPaso > 0.f)
+	{
+		Mensaje(FString::Printf(TEXT("Paso fantasma en %.0fs"), FMath::CeilToFloat(CdPaso)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
 		return;
 	}
 	AEnemigoJE* M = ObjetivoApuntado();
@@ -1185,8 +1196,14 @@ void UKitFilo::PasoFantasma()
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, -40.f), 130.f, ColorTajo, 0.26f, true, 6.f);
 	});
-	CdPaso = EsperaPaso;
+	CdPaso = Enfriamiento(EsperaPaso);
 	Ocupado = 0.35f;
+	Avisar(EtiquetasJE::Evento_UsarHabilidad);
+	// El corte del paso abre el combo: el siguiente clic sale como segundo corte (y el tercero aturde).
+	if (Combate)
+	{
+		Combate->ContinuarCombo(0);
+	}
 }
 
 FVector UKitFilo::PuntoDeGuardia() const
@@ -1215,8 +1232,13 @@ void UKitFilo::MostrarBurbuja(bool bVisible)
 void UKitFilo::EmpezarCirculo()
 {
 	ACharacter* C = Personaje();
-	if (!C || CdCirculo > 0.f)
+	if (!C)
 	{
+		return;
+	}
+	if (CdCirculo > 0.f)
+	{
+		Mensaje(FString::Printf(TEXT("Circulo de filos en %.0fs"), FMath::CeilToFloat(CdCirculo)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
 		return;
 	}
 	if (Combate)
@@ -1224,6 +1246,7 @@ void UKitFilo::EmpezarCirculo()
 		Combate->Interrumpir();
 	}
 	TiempoCirculo = DuracionCirculo;
+	Avisar(EtiquetasJE::Evento_UsarHabilidad);
 	TicCirculo = 0.f;
 	TiempoBurbuja = 0.f;
 	FinBurbuja = 0.f;
@@ -1356,7 +1379,7 @@ void UKitFilo::TerminarCirculo()
 {
 	ACharacter* C = Personaje();
 	TiempoCirculo = 0.f;
-	CdCirculo = EsperaCirculo;
+	CdCirculo = Enfriamiento(EsperaCirculo);
 	FinBurbuja = 0.35f;
 	for (UStaticMeshComponent* A : Anillo)
 	{
