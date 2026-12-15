@@ -50,3 +50,18 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   knockback, aturdido, muerte y fases. Mini jefes y jefes muestran su barra arriba en la pantalla.
 - Enemigo solo con datos: pon un `EnemigoJE` en el nivel y asígnale el Data Asset. Con cuerpo propio: clase hija
   que reescribe `ActualizarCuerpo` y los `Al...` (ver `AMonstruoPrueba`).
+
+## Mejoras de la nave (Fase 5)
+
+- `MejorasNaveJE.h`: catalogo de mejoras. Las 5 de siempre (botas 120, resortes 100, linterna 80,
+  escaner 150, jaula 200) estan en `ULibreriaMejorasNaveJE::PorDefecto()` con los mismos precios y efectos.
+- Para agregar o cambiar una sin compilar: Data Asset `DatosMejoraNaveJE` en `/Game/Datos` (tipo "MejoraNave").
+  Mismo `Id` = reemplaza la de siempre; `Id` nuevo = se agrega. `Modificadores` suman a los atributos (GAS),
+  `Forma` elige el modulo que se arma en la bahia, `Color` tine luz y tarjeta, `Orden` ordena.
+- Bahia de instalaciones (`ANaveBase`): 6 ranuras en la pared izquierda del puente. Sin comprar se ve el
+  holograma girando con su precio; al comprar baja un haz, el modulo se arma y queda con materiales reales.
+- Terminal (`STerminalNave`): abre en el panel de tarjetas (flechas/raton, Enter instala, Tab consola, Esc sale).
+  La consola de texto y todos sus comandos siguen igual.
+- Sonidos en `/Game/Audio/Nave` (`Tools/ImportarNave.py`). Sin ellos todo funciona, solo sin sonido.
+- Capturas: `UnrealEditor.exe JeanErick.uproject -game -FotosNave -windowed -ResX=1920 -ResY=1080`
+  deja fotos en `Saved/FotosNave` y se cierra solo.

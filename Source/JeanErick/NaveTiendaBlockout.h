@@ -403,6 +403,19 @@ private:
 	void ProcesarComando(const FString& Comando);
 	void Escribir(const FString& Texto, int32 Tipo = 0);
 	bool AplicarMejora(const FString& Id, APawn* Quien = nullptr);
+	/** Compra e instala una mejora del catalogo (terminal de texto y panel). Mensaje = lo que se le dice al jugador. */
+	bool ComprarMejora(const FString& Id, FString& Mensaje);
+	/** Rellena las tarjetas del panel con el catalogo y los creditos actuales. */
+	void RefrescarPanelMejoras();
+	void SonarInterfaz(const TCHAR* Nombre);
+	/** Texto vivo de la pantalla grande de la terminal de la nave. */
+	void ActualizarPantallaNave();
+	FString TextoPantallaNave;
+
+	// ---------- Capturas automaticas de la nave (-FotosNave) ----------
+	void PrepararFotosNave();
+	void FotoNave(const FString& Nombre);
+	void Despues(float Segundos, TFunction<void()> Que);
 
 	// ---------- Exhibidores ----------
 	static constexpr int32 MaxExhibidores = 12;

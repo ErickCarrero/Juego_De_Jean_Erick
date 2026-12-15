@@ -7,12 +7,19 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "MejorasNaveJE.h"
 #include "NaveBase.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
 class UTextRenderComponent;
 class AMuestraVendible;
+class UAudioComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class USoundBase;
 
 UCLASS()
 class JEANERICK_API ANaveBase : public AActor
@@ -50,6 +57,25 @@ public:
 	/** Elige a donde viajar: el holograma cambia a ese mundo. */
 	void FijarRumbo(int32 i);
 	int32 BuscarMundo(const FString& Texto) const;
+
+	// ---------- Bahia de instalaciones (puente, pared izquierda) ----------
+	// Cada mejora del catalogo tiene su ranura: sin comprar se ve como holograma con su precio;
+	// al comprarla baja un haz, el modulo se arma y queda instalado de verdad.
+	static constexpr int32 MaxModulos = 6;
+	/** Marca una mejora como instalada. bAnimar = con haz, luz y sonido (al comprarla). */
+	void Instalar(FName Id, bool bAnimar);
+	bool EstaInstalada(FName Id) const;
+	int32 NumInstaladas() const;
+	int32 NumModulos() const { return Modulos.Num(); }
+	/** Centro de la ranura i (en el mundo), para camaras y avisos. */
+	FVector PosicionModulo(int32 i) const;
+	int32 IndiceModulo(FName Id) const;
+	/** Punto y giro de una camara que mira la bahia de frente (capturas). */
+	FTransform VistaBahia() const;
+	/** Texto de la pantalla grande de la terminal (creditos, instaladas). */
+	void FijarTextoPantalla(const FString& Texto);
+	/** Lugar de la terminal (para la camara de las capturas). */
+	FTransform VistaTerminal() const;
 
 	static constexpr float Largo = 1800.f;
 	static constexpr float Ancho = 900.f;
@@ -122,6 +148,73 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextRenderComponent> CartelCasillero;
+
+	// ---------- Bahia ----------
+	struct FModuloBahia
+	{
+		FMejoraNaveJE Datos;
+		bool bInstalado = false;
+		float TInstalar = -1.f;   // >= 0 mientras se instala
+	};
+	TArray<FModuloBahia> Modulos;
+	static constexpr int32 PartesPorModulo = 5;
+	void CrearBahia();
+	void ArmarBahia();
+	void FormaModulo(int32 i);
+	void PintarModulo(int32 i);
+	void AnimarBahia(float Dt);
+	FVector LocalModulo(int32 i) const;
+	USoundBase* Sonido(const TCHAR* Nombre) const;
+
+	UPROPERTY()
+	TArray<TObjectPtr<USceneComponent>> Soportes;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> PartesModulo;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> HacesModulo;
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> LucesModulo;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextRenderComponent>> NombresModulo;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextRenderComponent>> EstadosModulo;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatFantasma;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatAcento;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MatBrillo;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MatArmadura;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MatOro;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MatGrafito;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> MallaCubo;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> MallaCil;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> MallaEsf;
+
+	// ---------- Ambiente: anillos del holograma, haz del proyector, pantalla y zumbido ----------
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AnilloHolo;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AnilloHolo2;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> HazHolo;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatAnillo;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatHaz;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatOnda;
+	UPROPERTY()
+	TObjectPtr<UTextRenderComponent> CartelPantalla;
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> Zumbido;
+	void AnimarAmbiente(float Dt);
 
 	TWeakObjectPtr<AMuestraVendible> Casillas[NumCasillas];
 	TArray<int32> Orden;
