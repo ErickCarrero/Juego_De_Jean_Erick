@@ -89,3 +89,11 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Apilado: `UDatosObjetoJE::FactorApilado` (0.35): la copia n rinde 1/(1+0.35(n-1)). Topes en `UAtributosJE`
   (velocidad 1.6, salto 1.8, velocidad de ataque 1.8, enfriamiento 50%); el dano no tiene tope.
 - La nave solo vende utilidad (linterna, escaner, jaula): las botas y los resortes pasaron a la partida.
+
+## Equipo (`EquipoJE`)
+- Arma y armadura visibles: cada pieza es una Skeletal Mesh con el esqueleto del maniqui que sigue la pose del
+  cuerpo (`SetLeaderPoseComponent`); una por ranura (`ERanuraEquipoJE`), con bonos chicos (`Modificadores`).
+- `Arte/Filo/equipo.py` (Blender) separa la katana del cuerpo (islas 100% `hand_r`) y arma las de PRUEBA
+  (nodachi, casco, grebas); `Tools/ImportarEquipoFilo.py` las importa a `/Game/Personajes/Filo/Equipo`.
+  Sin ellas Filo usa `SKM_Filo` (katana pegada) y el arma no cambia de aspecto.
+- El equipo sale de la partida (`Partida->Ganar`) y se pierde con ella. Fotos: `-game -PruebaEquipo` (Saved/Vistas).

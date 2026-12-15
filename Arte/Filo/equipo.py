@@ -108,7 +108,7 @@ for v in nodachi.data.vertices:
     a = d.dot(eje)
     perp = d - eje * a
     hoja = a > 0.22                      # del mango para arriba se agranda; el mango queda en la mano
-    v.co = agarre + eje * (a if a <= 0.22 else 0.22 + (a - 0.22) * 1.3) + perp * (1.2 if hoja else 1.0)
+    v.co = agarre + eje * (a if a <= 0.22 else 0.22 + (a - 0.22) * 1.3) + perp * (1.7 if hoja else 1.0)
 print("NODACHI eje", tuple(round(x, 3) for x in eje), "largo katana", round((punta - agarre).length, 3))
 
 # ---------------------------------------------------------------- color plano para las piezas nuevas: el de la hombrera
@@ -159,7 +159,9 @@ casco = pieza("SKM_Equipo_Casco", bm, [{"head": 1.0}] * len(bm.verts))
 
 # ---------------------------------------------------------------- PRUEBA: grebas (tubos en las canillas)
 def greba(lado, bm):
-    rodilla, tobillo = hueso("calf_" + lado)
+    # Ojo: en el FBX importado la cola de cada hueso no dice nada (Blender la inventa); la canilla va de la
+    # cabeza de calf (rodilla) a la cabeza de foot (tobillo).
+    rodilla, tobillo = hueso("calf_" + lado)[0], hueso("foot_" + lado)[0]
     gi = indice_grupo(cuerpo, "calf_" + lado)
     eje_p = (tobillo - rodilla).normalized()
     dist = []
