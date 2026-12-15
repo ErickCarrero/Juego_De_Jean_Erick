@@ -2,6 +2,7 @@
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
 #include "AtributosJE.h"
+#include "EtiquetasJE.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
@@ -32,6 +33,10 @@ namespace
 		E->Ranura = Ranura;
 		E->Malla = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/Personajes/Filo/Equipo/%s.%s"), Malla, Malla)));
 		E->Modificadores = Mods;
+		if (Ranura == ERanuraEquipoJE::Arma)
+		{
+			E->Etiquetas.AddTag(EtiquetasJE::Rasgo_Filo);
+		}
 		return E;
 	}
 }

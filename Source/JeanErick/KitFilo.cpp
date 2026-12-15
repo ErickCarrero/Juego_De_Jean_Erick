@@ -641,8 +641,11 @@ void UKitFilo::PrepararPruebaCombate()
 	{
 		return;
 	}
-	UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_INICIO"));
-	// Piso plano lejos del nivel y un monstruo de prueba a 2.5 m delante.
+	// Build de la prueba (-Build=base|dano|ritmo|movilidad|todo): mismos golpes, distintos objetos de partida.
+	FString Build = TEXT("base");
+	FParse::Value(FCommandLine::Get(), TEXT("Build="), Build);
+	UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_INICIO build=%s"), *Build);
+	// Piso plano lejos del nivel y un monstruo de prueba delante.
 	const FVector Centro(0.f, 40000.f, -20000.f);
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -653,62 +656,131 @@ void UKitFilo::PrepararPruebaCombate()
 		Piso->SetActorScale3D(FVector(100.f, 100.f, 1.f));
 	}
 	const FVector Pies = Centro + FVector(0.f, 0.f, 50.f);
-	C->TeleportTo(Pies + FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	C->TeleportTo(Pies + FVector(-200.f, 0.f, C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
 	TWeakObjectPtr<AEnemigoJE> Monstruo = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + FVector(250.f, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), Params);
-	auto Mirar = [this, Monstruo]()
+
+	// Antes de cada golpe Filo se pone a 1.7 m del monstruo, mirandolo (asi la prueba no depende de por donde
+	// lo empujo el golpe anterior).
+	auto Colocar = [this, Monstruo]()
 	{
 		ACharacter* Ch = Personaje();
 		APlayerController* PC = Ch ? Cast<APlayerController>(Ch->GetController()) : nullptr;
-		if (PC && Monstruo.IsValid())
+		if (!Ch || !PC || !Monstruo.IsValid() || !Monstruo->EstaVivo())
 		{
-			FVector D = Monstruo->GetActorLocation() - Ch->GetActorLocation();
-			D.Z = 0.f;
-			PC->SetControlRotation(FRotator(-10.f, D.Rotation().Yaw, 0.f));
+			return;
 		}
+		FVector D = Ch->GetActorLocation() - Monstruo->GetActorLocation();
+		D.Z = 0.f;
+		D = D.IsNearlyZero() ? FVector(-1.f, 0.f, 0.f) : D.GetSafeNormal();
+		const FVector Donde = Monstruo->GetActorLocation() + D * 170.f;
+		Ch->TeleportTo(FVector(Donde.X, Donde.Y, Ch->GetActorLocation().Z), (-D).Rotation(), false, true);
+		Ch->GetCharacterMovement()->StopMovementImmediately();
+		PC->SetControlRotation(FRotator(-10.f, (-D).Rotation().Yaw, 0.f));
 	};
 	auto Anotar = [this, Monstruo](const TCHAR* Que)
 	{
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
-	// Objetos de partida: apilado con rendimiento decreciente y topes; se miden antes y despues.
-	Despues(0.5f, [this]()
+
+	// Medicion: dano hecho por tipo de ataque, criticos y bajas (llegan como eventos de la progresion).
+	struct FMedida
+	{
+		TMap<FString, float> PorTipo;
+		float Total = 0.f;
+		int32 Golpes = 0, Criticos = 0, Bajas = 0, Habilidades = 0;
+	};
+	TSharedRef<FMedida> Medida = MakeShared<FMedida>();
+	if (Progresion)
+	{
+		Progresion->AlEvento.AddLambda([Medida](const FInfoEventoJE& E)
+		{
+			if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Golpe.GetTag()))
+			{
+				Medida->Total += E.Dano.Cantidad;
+				Medida->PorTipo.FindOrAdd(E.Dano.Tipo.ToString()) += E.Dano.Cantidad;
+				++Medida->Golpes;
+			}
+			else if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Critico.GetTag()))
+			{
+				++Medida->Criticos;
+			}
+			else if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Matar.GetTag()))
+			{
+				++Medida->Bajas;
+			}
+		});
+	}
+
+	// Objetos de la build (copias de PRUEBA) antes de empezar.
+	Despues(0.5f, [this, Build]()
 	{
 		AnotarAtributos(TEXT("base"));
 		if (Partida)
 		{
-			for (int32 i = 0; i < 3; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Afilador"))); }
-			for (int32 i = 0; i < 2; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Reloj"))); }
-			for (int32 i = 0; i < 12; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Botas"))); }
-			for (int32 i = 0; i < 6; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Reloj"))); }
+			// Sin objetos al azar al matar: la prueba tiene que dar igual cada vez.
+			Partida->ProbObjetoAlMatar = 0.f;
+			auto Dar = [this](const TCHAR* Que, int32 N) { for (int32 i = 0; i < N; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(Que)); } };
+			const bool bTodo = Build == TEXT("todo");
+			if (Build == TEXT("dano") || bTodo) { Dar(TEXT("Afilador"), 4); Dar(TEXT("Nodachi"), 1); }
+			if (Build == TEXT("ritmo") || bTodo) { Dar(TEXT("Reloj"), 5); }
+			if (Build == TEXT("ritmo")) { Dar(TEXT("Afilador"), 1); }   // activa la sinergia "Filo a tiempo"
+			if (Build == TEXT("movilidad") || bTodo) { Dar(TEXT("Botas"), 6); Dar(TEXT("Resortes"), 3); Dar(TEXT("Grebas"), 1); }
 		}
-		AnotarAtributos(TEXT("con objetos (3 afiladores, 8 relojes, 12 botas: esperado mov=1.600 por tope, dano=1.233, enfriamiento=0.421)"));
+		AnotarAtributos(*FString::Printf(TEXT("build %s"), *Build));
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA critico=%.2f defensa=%.0f"), Progresion ? Progresion->Valor(UAtributosJE::GetProbCriticoAttribute()) : -1.f,
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f);
 	});
-	Despues(1.0f, [Mirar, Anotar]() { Mirar(); Anotar(TEXT("listo")); });
-	// Combo de tres cortes apretando cada vez durante el corte anterior (buffer).
-	Despues(1.5f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
-	Despues(1.75f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
-	Despues(2.05f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
-	Despues(3.2f, [Anotar]() { Anotar(TEXT("despues del combo")); });
-	Despues(3.6f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Pesado); });
+	Despues(1.0f, [Anotar]() { Anotar(TEXT("listo")); });
+	// Ronda fija de 14 s: combo, fuerte, Paso fantasma + combo, Circulo, y combos repetidos mientras se pueda.
+	const float Golpe = 0.27f;
+	Despues(2.0f, [this, Colocar]() { Colocar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(2.0f + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(2.0f + Golpe * 2.f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(3.6f, [Anotar]() { Anotar(TEXT("despues del combo")); });
+	Despues(3.7f, [this, Colocar]() { Colocar(); GuardarAccion(EAccionGuardadaFilo::Pesado); });
 	Despues(5.0f, [Anotar]() { Anotar(TEXT("despues del fuerte")); });
-	// Paso fantasma y combo que sigue desde el segundo corte.
-	Despues(5.5f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Paso); });
-	Despues(6.0f, [this, Mirar, Anotar]() { Anotar(TEXT("despues del paso")); Mirar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
-	Despues(6.3f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
-	Despues(7.5f, [this, Anotar]() { Anotar(TEXT("Q otra vez (en enfriamiento)")); GuardarAccion(EAccionGuardadaFilo::Paso); });
-	// Circulo de filos con el monstruo cerca.
-	Despues(8.5f, [this, Mirar, Anotar]() { Mirar(); Anotar(TEXT("circulo")); GuardarAccion(EAccionGuardadaFilo::Circulo); });
-	Despues(12.5f, [Anotar]() { Anotar(TEXT("despues del circulo")); });
-	Despues(12.8f, [this]()
+	Despues(5.2f, [this, Colocar, Medida]() { Colocar(); ++Medida->Habilidades; GuardarAccion(EAccionGuardadaFilo::Paso); });
+	Despues(5.7f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(5.7f + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.8f, [Anotar]() { Anotar(TEXT("despues del paso y combo")); });
+	Despues(7.0f, [this, Colocar, Anotar, Medida]() { Colocar(); ++Medida->Habilidades; Anotar(TEXT("circulo")); GuardarAccion(EAccionGuardadaFilo::Circulo); });
+	// Despues del circulo: combos y Q cada vez que este listo (asi el enfriamiento cuenta en el resultado).
+	for (int32 k = 0; k < 7; ++k)
 	{
+		const float T0 = 10.6f + k * 0.8f;
+		Despues(T0, [this, Colocar, Medida]()
+		{
+			Colocar();
+			if (CdPaso <= 0.f)
+			{
+				++Medida->Habilidades;
+				GuardarAccion(EAccionGuardadaFilo::Paso);
+			}
+			else
+			{
+				GuardarAccion(EAccionGuardadaFilo::Ligero);
+			}
+		});
+		Despues(T0 + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	}
+	Despues(16.4f, [this, Anotar, Medida, Build]()
+	{
+		Anotar(TEXT("fin de la ronda"));
+		TArray<FString> Partes;
+		for (const TPair<FString, float>& P : Medida->PorTipo)
+		{
+			Partes.Add(FString::Printf(TEXT("%s=%.0f"), *P.Key, P.Value));
+		}
+		UE_LOG(LogTemp, Display, TEXT("BUILD_RESUMEN build=%s dano_total=%.0f golpes=%d criticos=%d bajas=%d habilidades=%d | %s"), *Build, Medida->Total, Medida->Golpes,
+			Medida->Criticos, Medida->Bajas, Medida->Habilidades, *FString::Join(Partes, TEXT(" ")));
 		if (Partida)
 		{
 			Partida->EmpezarPartida();
 		}
 		AnotarAtributos(TEXT("partida nueva"));
 	});
-	Despues(13.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+	Despues(16.8f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
 }
 
 void UKitFilo::PrepararPruebaEquipo()
@@ -719,8 +791,12 @@ void UKitFilo::PrepararPruebaEquipo()
 		return;
 	}
 	UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA_INICIO arma_separada=%d"), Equipo && Equipo->ArmaSeparada() ? 1 : 0);
-	// Quieto en un piso plano; la camara gira alrededor (bVistas fija el giro cada cuadro).
+	// Quieto en un piso plano; la camara gira alrededor (bVistas fija el giro cada cuadro) y Filo no gira con ella.
 	bVistas = true;
+	if (Movimiento)
+	{
+		Movimiento->bPruebaOrientar = true;
+	}
 	const FVector Centro(0.f, -40000.f, -20000.f);
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -733,8 +809,8 @@ void UKitFilo::PrepararPruebaEquipo()
 	C->TeleportTo(Centro + FVector(0.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
 	if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
 	{
-		Brazo->TargetArmLength = 300.f;
-		Brazo->SocketOffset = FVector::ZeroVector;
+		Brazo->TargetArmLength = 420.f;
+		Brazo->SocketOffset = FVector(0.f, 0.f, 10.f);
 		Brazo->bEnableCameraLag = false;
 		Brazo->bEnableCameraRotationLag = false;
 	}
@@ -769,7 +845,9 @@ void UKitFilo::PrepararPruebaEquipo()
 	});
 	Vueltas(TEXT("2_equipado"), 4.2f);
 	// Un corte con la nodachi puesta (la malla sigue la animacion).
+	// (Al atacar Filo mira hacia donde mira la camara: despues se gira la camara para verlo de lado.)
 	Despues(6.4f, [this]() { YawVista = 90.f; GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.46f, [this]() { YawVista = 0.f; });
 	Despues(6.62f, [this]() { Foto(TEXT("equipo_3_corte_nodachi")); });
 	Despues(7.4f, [this]()
 	{

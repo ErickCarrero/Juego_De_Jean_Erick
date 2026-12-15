@@ -36,4 +36,9 @@ namespace EtiquetasJE
 	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Elemento_Hielo);
 	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Elemento_Rayo);
 	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Elemento_Veneno);
+
+	// Rasgos de los objetos de PRUEBA (para probar sinergias; el catalogo final definira los suyos).
+	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Rasgo_Filo);
+	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Rasgo_Tiempo);
+	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Rasgo_Movilidad);
 }

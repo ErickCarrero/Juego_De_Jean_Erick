@@ -15,13 +15,15 @@
 
 namespace
 {
-	UDatosObjetoJE* CrearPrueba(const TCHAR* Id, const TCHAR* Nombre, const TCHAR* Descripcion, const FGameplayAttribute& Atributo, float Valor)
+	UDatosObjetoJE* CrearPrueba(const TCHAR* Id, const TCHAR* Nombre, const TCHAR* Descripcion, const FGameplayAttribute& Atributo, float Valor,
+		const FGameplayTag& Rasgo)
 	{
 		UDatosReliquiaJE* R = NewObject<UDatosReliquiaJE>(GetTransientPackage(), FName(Id), RF_Transient);
 		R->Nombre = FText::FromString(Nombre);
 		R->Descripcion = FText::FromString(Descripcion);
 		R->Rareza = ERarezaJE::Comun;
 		R->Modificadores.Add(FModificadorJE(Atributo, Valor));
+		R->Etiquetas.AddTag(Rasgo);
 		return R;
 	}
 }
@@ -34,13 +36,21 @@ const TArray<UDatosObjetoJE*>& ULibreriaPartidaJE::ObjetosDePrueba()
 	if (Lista.Num() == 0)
 	{
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Botas"), TEXT("Botas de impulso (PRUEBA)"),
-			TEXT("+12% velocidad al moverte. Cada copia rinde un poco menos."), UAtributosJE::GetVelocidadMovAttribute(), 0.12f)));
+			TEXT("+12% velocidad al moverte. Cada copia rinde un poco menos."), UAtributosJE::GetVelocidadMovAttribute(), 0.12f, EtiquetasJE::Rasgo_Movilidad)));
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Resortes"), TEXT("Resortes (PRUEBA)"),
-			TEXT("+20% altura de salto. Cada copia rinde un poco menos."), UAtributosJE::GetMultSaltoAttribute(), 0.2f)));
+			TEXT("+20% altura de salto. Cada copia rinde un poco menos."), UAtributosJE::GetMultSaltoAttribute(), 0.2f, EtiquetasJE::Rasgo_Movilidad)));
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Afilador"), TEXT("Piedra de afilar (PRUEBA)"),
-			TEXT("+10% de dano. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f)));
-		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena (PRUEBA)"),
-			TEXT("-10% de enfriamiento de habilidades (tope 50%)."), UAtributosJE::GetReduccionEnfriamientoAttribute(), 0.1f)));
+			TEXT("+10% de dano. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f, EtiquetasJE::Rasgo_Filo)));
+		UDatosObjetoJE* Reloj = CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena (PRUEBA)"),
+			TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% critico."),
+			UAtributosJE::GetReduccionEnfriamientoAttribute(), 0.1f, EtiquetasJE::Rasgo_Tiempo);
+		// Sinergia de PRUEBA: el reloj con cualquier objeto de corte da critico (una vez, no por copia).
+		FSinergiaJE Sinergia;
+		Sinergia.Descripcion = FText::FromString(TEXT("Filo a tiempo: +8% de critico si tambien llevas algo de corte."));
+		Sinergia.Requiere.AddTag(EtiquetasJE::Rasgo_Filo);
+		Sinergia.Modificadores.Add(FModificadorJE(UAtributosJE::GetProbCriticoAttribute(), 0.08f));
+		Reloj->Sinergias.Add(Sinergia);
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(Reloj));
 		for (const TStrongObjectPtr<UDatosObjetoJE>& F : Fuertes)
 		{
 			Lista.Add(F.Get());
