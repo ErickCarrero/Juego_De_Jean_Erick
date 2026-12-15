@@ -412,7 +412,9 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	// Picada: en el momento del golpe, si sigue en el aire, espera en pose hasta tocar el piso.
 	// Si cae encima de un monstruo (o algo la frena sin dejarla "parada"), golpea ahi mismo: antes seguia
 	// empujando hacia abajo contra el monstruo y quedaba trabada en la pose sin poder hacer nada.
-	if (Serie == ESerieAtaqueJE::Aereo && !bGolpeAbierto && T + Avanza >= P->InicioGolpe)
+	// (Ojo: mientras espera NO abre el golpe. Antes el golpe se abria en el aire, la espera ya no se revisaba
+	// nunca mas y el ataque quedaba congelado en el piso sin poder esquivar ni atacar.)
+	if (Serie == ESerieAtaqueJE::Aereo && (bEsperandoPiso || (!bGolpeAbierto && T + Avanza >= P->InicioGolpe)))
 	{
 		const bool bCayendo = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling();
 		const bool bApoyada = bEsperandoPiso && PicadaApoyada(C, DeltaTime);
@@ -438,6 +440,10 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 			{
 				Mov->Velocity.Z = Bajada;
 			}
+			// En pose, justo antes del golpe: todavia no corta a nadie.
+			FaseActual = EFaseAtaqueJE::Anticipacion;
+			bCancelable = false;
+			return;
 		}
 		else if (bEsperandoPiso)
 		{
