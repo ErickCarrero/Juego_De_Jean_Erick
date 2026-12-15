@@ -2326,7 +2326,7 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Params);
 	if (Cam)
 	{
-		Cam->GetCameraComponent()->SetFieldOfView(72.f);
+		Cam->GetCameraComponent()->SetFieldOfView(80.f);
 		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
 	}
 	TWeakObjectPtr<ACameraActor> CamW(Cam);
@@ -2357,8 +2357,9 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	{
 		if (APawn* J = PCW.IsValid() ? PCW->GetPawn() : nullptr)
 		{
+			// Un lugar libre del puente (junto a la terminal esta la silla y no deja teletransportar).
 			const FRotator Giro = Base->GetActorRotation();
-			J->TeleportTo(Base->PosicionTerminal() + FVector(0.f, 0.f, 110.f), Giro);
+			J->TeleportTo(Base->GetActorTransform().TransformPosition(FVector(480.f, 210.f, 190.f)), Giro, false, true);
 			PCW->SetControlRotation(Giro + FRotator(-12.f, 0.f, 0.f));
 		}
 	});
@@ -2509,7 +2510,7 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 		}
 		B->FijarRumbo(i);
 		B->VistaPrevia(INDEX_NONE);
-		Msg = FString::Printf(TEXT("Rumbo fijado: %s. (El viaje de verdad llega con los planetas.)"), *B->NombreMundo(i));
+		Msg = FString::Printf(TEXT("Rumbo fijado: %s."), *B->NombreMundo(i));
 		Yo->RefrescarMundos();
 		return true;
 	};

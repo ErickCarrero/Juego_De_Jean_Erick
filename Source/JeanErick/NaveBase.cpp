@@ -41,8 +41,8 @@ namespace
 	const FVector PosHolo(-150.f, 0.f, 0.f);
 
 	// Bahia de instalaciones: ranuras en la pared izquierda del puente, mirando hacia adentro (+Y).
-	constexpr float XBahia0 = XPuente + 55.f;
-	constexpr float PasoBahia = 88.f;
+	constexpr float XBahia0 = XPuente + 48.f;
+	constexpr float PasoBahia = 82.f;
 
 	// Papel de cada pieza de un modulo instalado (que material lleva).
 	enum ERolParte : uint8 { RCuerpo, ROro, RGrafito, RAcento, ROculta };
@@ -272,6 +272,14 @@ ANaveBase::ANaveBase()
 	CamaraHolo->FOVAngle = 42.f;
 	CamaraHolo->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
 	CamaraHolo->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+	// Solo el planeta sobre negro: sin cielo, niebla ni nubes.
+	for (const TCHAR* Bandera : { TEXT("Atmosphere"), TEXT("Fog"), TEXT("VolumetricFog"), TEXT("Cloud"), TEXT("SkyLighting") })
+	{
+		FEngineShowFlagsSetting Ajuste;
+		Ajuste.ShowFlagName = Bandera;
+		Ajuste.Enabled = false;
+		CamaraHolo->ShowFlagSettings.Add(Ajuste);
+	}
 
 	// Pantalla grande de la terminal: texto vivo (creditos, instaladas).
 	CartelPantalla = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelPantalla"));
@@ -619,7 +627,7 @@ void ANaveBase::Armar()
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
 	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + 40.f, 310.f));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 26.f, AltoPuente + 190.f));
+	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 44.f, AltoPuente + 184.f));
 	Carteles[6]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 
 	// ---------- Pantalla de la terminal ----------
@@ -628,7 +636,7 @@ void ANaveBase::Armar()
 
 	// ---------- Proyector del holograma: haz suave y anillos ----------
 	HazHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 101.f + 37.f));
-	HazHolo->SetRelativeScale3D(FVector(1.0f, 1.0f, 0.74f));
+	HazHolo->SetRelativeScale3D(FVector(0.07f, 0.07f, 0.74f));
 	AnilloHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f));
 	AnilloHolo->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.004f));
 	AnilloHolo2->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 103.f));
@@ -652,22 +660,27 @@ void ANaveBase::ArmarBahia()
 	{
 		const float X = XBahia0 + i * PasoBahia;
 		const float Yw = -BA;
-		Caja(Metal, FVector(X, Yw + 14.f, AltoPuente), FVector(84.f, 12.f, 178.f));
-		Caja(LuzSuave, FVector(X, Yw + 21.f, AltoPuente + 46.f), FVector(66.f, 2.f, 108.f));
+		// Fondo oscuro con dos filos de luz a los lados: el holograma resalta encima.
+		Caja(Metal, FVector(X, Yw + 14.f, AltoPuente), FVector(78.f, 12.f, 168.f));
+		Caja(Consola, FVector(X, Yw + 21.f, AltoPuente + 40.f), FVector(64.f, 2.f, 112.f));
+		for (float S : { -1.f, 1.f })
+		{
+			Caja(Luz, FVector(X + S * 30.f, Yw + 23.f, AltoPuente + 44.f), FVector(2.f, 2.f, 104.f));
+		}
 		Caja(Consola, FVector(X, Yw + 62.f, AltoPuente), FVector(68.f, 58.f, 30.f));
 		Caja(Oro, FVector(X, Yw + 62.f, AltoPuente + 30.f), FVector(72.f, 62.f, 3.f));
 		Caja(LuzCil, FVector(X, Yw + 62.f, AltoPuente + 33.f), FVector(50.f, 50.f, 1.f));
 		Caja(Luz, FVector(X, Yw + 92.f, AltoPuente + 14.f), FVector(48.f, 1.f, 2.f));
 		for (float S : { -1.f, 1.f })
 		{
-			Caja(Oro, FVector(X + S * 42.f, Yw + 18.f, AltoPuente), FVector(4.f, 10.f, 182.f));
+			Caja(Oro, FVector(X + S * 39.f, Yw + 18.f, AltoPuente), FVector(4.f, 10.f, 168.f));
 		}
-		Caja(Metal, FVector(X, Yw + 29.f, AltoPuente + 166.f), FVector(14.f, 22.f, 8.f));
-		Caja(Metal, FVector(X, Yw + 62.f, AltoPuente + 162.f), FVector(46.f, 46.f, 12.f));
-		Caja(OroCil, FVector(X, Yw + 62.f, AltoPuente + 160.f), FVector(36.f, 36.f, 2.f));
-		Caja(LuzCil, FVector(X, Yw + 62.f, AltoPuente + 159.f), FVector(26.f, 26.f, 1.f));
+		Caja(Metal, FVector(X, Yw + 29.f, AltoPuente + 156.f), FVector(14.f, 22.f, 8.f));
+		Caja(Metal, FVector(X, Yw + 62.f, AltoPuente + 152.f), FVector(44.f, 44.f, 12.f));
+		Caja(OroCil, FVector(X, Yw + 62.f, AltoPuente + 150.f), FVector(34.f, 34.f, 2.f));
+		Caja(LuzCil, FVector(X, Yw + 62.f, AltoPuente + 149.f), FVector(24.f, 24.f, 1.f));
 	}
-	Caja(Oro, FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 18.f, AltoPuente + 178.f), FVector(PasoBahia * MaxModulos, 10.f, 5.f));
+	Caja(Oro, FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 18.f, AltoPuente + 166.f), FVector(PasoBahia * MaxModulos, 10.f, 5.f));
 
 	// Modulos segun el catalogo (las de siempre + Data Assets). Se conserva lo ya instalado.
 	TSet<FName> Ya;
@@ -719,7 +732,7 @@ void ANaveBase::FormaModulo(int32 i)
 	Soportes[i]->SetRelativeScale3D(FVector(1.f));
 	LucesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 34.f, 70.f));
 	HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 62.f));
-	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 22.f, AltoPuente + 168.f));
+	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 30.f, AltoPuente + 158.f));
 	NombresModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 92.5f, AltoPuente + 23.f));
 	EstadosModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
@@ -784,7 +797,7 @@ void ANaveBase::PintarModulo(int32 i)
 	}
 
 	LucesModulo[i]->SetLightColor(Color);
-	LucesModulo[i]->SetIntensity(bReal ? 14.f : (bHay ? 3.f : 0.f));
+	LucesModulo[i]->SetIntensity(bReal ? 6.f : (bHay ? 1.5f : 0.f));
 	if (!bHay)
 	{
 		NombresModulo[i]->SetText(FText::FromString(TEXT("RANURA LIBRE")));
@@ -847,7 +860,7 @@ FVector ANaveBase::PosicionModulo(int32 i) const
 FTransform ANaveBase::VistaBahia() const
 {
 	const FVector Centro = LocalModulo(0) + FVector(PasoBahia * (MaxModulos - 1) * 0.5f, 0.f, 50.f);
-	const FVector Ojo = Centro + FVector(-120.f, 470.f, 70.f);
+	const FVector Ojo = Centro + FVector(-50.f, 330.f, 150.f);
 	const FRotator Giro = (Centro - Ojo).Rotation();
 	return FTransform(Giro, Ojo) * GetActorTransform();
 }
@@ -893,8 +906,8 @@ void ANaveBase::AnimarBahia(float Dt)
 			const float T = M.TInstalar;
 			const float Haz = T < 1.f ? Suave(T / 0.35f) : 1.f - Suave((T - 1.f) / 0.5f);
 			HacesModulo[i]->SetVisibility(Haz > 0.01f);
-			HacesModulo[i]->SetRelativeScale3D(FVector(0.46f * FMath::Max(Haz, 0.05f), 0.46f * FMath::Max(Haz, 0.05f), 1.26f * Suave(T / 0.35f)));
-			HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 125.f - 63.f * Suave(T / 0.35f)));
+			HacesModulo[i]->SetRelativeScale3D(FVector(0.44f * FMath::Max(Haz, 0.05f), 0.44f * FMath::Max(Haz, 0.05f), 1.15f * Suave(T / 0.35f)));
+			HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 115.f - 57.5f * Suave(T / 0.35f)));
 			const float Baja = Suave((T - 0.35f) / 0.65f);
 			Soportes[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 45.f * (1.f - Baja)));
 			Soportes[i]->SetRelativeScale3D(FVector(FMath::Lerp(0.7f, 1.f, Baja)));
@@ -904,7 +917,7 @@ void ANaveBase::AnimarBahia(float Dt)
 				MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), 0.6f + 2.4f * Suave(T / 1.f));
 			}
 			const float Destello = T >= 1.f ? FMath::Exp(-(T - 1.f) * 5.f) : Suave(T);
-			LucesModulo[i]->SetIntensity(14.f + 90.f * Destello);
+			LucesModulo[i]->SetIntensity(6.f + 45.f * Destello);
 			if (T >= 1.f && T - Dt < 1.f)
 			{
 				PintarModulo(i);   // desde aqui, materiales reales
@@ -928,13 +941,13 @@ void ANaveBase::AnimarBahia(float Dt)
 			if (MatFantasma.IsValidIndex(i))
 			{
 				const float Parpadeo = FMath::Frac(Tiempo * 0.37f + i * 0.21f) < 0.03f ? 0.45f : 1.f;
-				MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), (0.32f + 0.06f * FMath::Sin(Fase * 2.3f)) * Parpadeo);
+				MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), (0.42f + 0.07f * FMath::Sin(Fase * 2.3f)) * Parpadeo);
 			}
 		}
 		else
 		{
 			// Instalado: luz que respira y piezas que se mueven segun el modulo.
-			LucesModulo[i]->SetIntensity(14.f + 3.f * FMath::Sin(Fase));
+			LucesModulo[i]->SetIntensity(6.f + 1.5f * FMath::Sin(Fase));
 			if (MatAcento.IsValidIndex(i))
 			{
 				MatAcento[i]->SetScalarParameterValue(TEXT("Fuerza"), 2.f + 0.5f * FMath::Sin(Fase * 1.7f));
@@ -977,7 +990,7 @@ void ANaveBase::AnimarAmbiente(float Dt)
 		MatAnillo->SetVectorParameterValue(TEXT("Color"), Color);
 		MatAnillo->SetScalarParameterValue(TEXT("Fuerza"), 0.45f + 0.1f * FMath::Sin(Tiempo * 7.f));
 		MatHaz->SetVectorParameterValue(TEXT("Color"), Color);
-		MatHaz->SetScalarParameterValue(TEXT("Fuerza"), 0.10f + 0.03f * FMath::Sin(Tiempo * 5.3f));
+		MatHaz->SetScalarParameterValue(TEXT("Fuerza"), 0.8f + 0.25f * FMath::Sin(Tiempo * 5.3f));
 	}
 	if (MatOnda)
 	{
@@ -1244,6 +1257,7 @@ void ANaveBase::CapturarHolo(bool bSi)
 		ImagenHolo->InitAutoFormat(512, 512);
 		ImagenHolo->UpdateResourceImmediate(true);
 		CamaraHolo->TextureTarget = ImagenHolo;
+		CamaraHolo->UpdateShowFlags();
 		CamaraHolo->ClearShowOnlyComponents();
 		CamaraHolo->ShowOnlyComponent(Holograma.Get());
 		CamaraHolo->ShowOnlyComponent(AnilloHolo.Get());

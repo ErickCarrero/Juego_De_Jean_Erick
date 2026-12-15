@@ -339,6 +339,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 									SNew(STextBlock)
 									.Text_Lambda([this]() { return FText::FromString(TextoMensaje); })
 									.Font(Fuente(14, true))
+									.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 									.ColorAndOpacity_Lambda([this]()
 									{
 										const float A = FMath::Clamp(1.f - (EdadMensaje - 2.5f) / 0.6f, 0.f, 1.f);
@@ -347,6 +348,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 								]
 								+ SHorizontalBox::Slot()
 								.AutoWidth()
+								.Padding(16.f, 0.f, 0.f, 0.f)
 								[
 									SNew(STextBlock)
 									.Text_Lambda([this]() { return FText::FromString(Teclas()); })
