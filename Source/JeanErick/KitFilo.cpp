@@ -726,7 +726,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->Alcance = 240.f;
 	Arma->VentanaCombo = 0.9f;
 	Arma->Impacto.Sonido = Sonido(TEXT("S_Impacto_Corte"));
-	Arma->Impacto.PausaGolpe = 0.035f;
+	Arma->Impacto.PausaGolpe = 0.03f;
 	Arma->Impacto.EscalaSacudida = 1.5f;
 	Arma->Sonidos.Critico = Sonido(TEXT("S_Critico"));
 	Arma->Sonidos.CargaLista = Sonido(TEXT("S_CargaLista"));
@@ -764,7 +764,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 500.f, 1));
 	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 850.f, 2);
 	Final.Empuje = 520.f;
-	Final.Impacto.PausaGolpe = 0.06f;
+	Final.Impacto.PausaGolpe = 0.05f;
 	Final.Impacto.EscalaSacudida = 3.f;
 	Final.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Final.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
@@ -794,7 +794,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Pesado.MultDanoCarga = 1.6f;
 	Pesado.Visual = 2;
 	Pesado.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
-	Pesado.Impacto.PausaGolpe = 0.07f;
+	Pesado.Impacto.PausaGolpe = 0.06f;
 	Pesado.Impacto.EscalaSacudida = 4.5f;
 	Pesado.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Arma->ComboPesado.Reset();
@@ -811,7 +811,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Picada.AnchoArco = -1.f;
 	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
 	Picada.Empuje = 600.f;
-	Picada.Impacto.PausaGolpe = 0.06f;
+	Picada.Impacto.PausaGolpe = 0.05f;
 	Picada.Impacto.EscalaSacudida = 4.f;
 	Picada.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Picada.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));

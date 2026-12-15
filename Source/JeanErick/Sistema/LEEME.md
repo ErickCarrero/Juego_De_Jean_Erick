@@ -43,6 +43,9 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   tiempo espera `TiempoBuffer` (0.3 s); en Filo, `UKitFilo::AccionGuardada` guarda ataques y habilidades.
 - Habilidades de Filo: su enfriamiento usa `ReduccionEnfriamiento` (`UKitFilo::Enfriamiento`), avisan
   `Evento.UsarHabilidad` (para objetos que reaccionen) y el Paso fantasma abre combo (`ContinuarCombo`).
+- Feedback: `IntensidadSacudida` (0.6), `SacudidaMaxima` (3 cm) y `PausaMaxima` (0.09 s) en el componente de
+  combate limitan todas las sacudidas y pausas. Los enemigos reaccionan a cada golpe con
+  `AEnemigoJE::DesplazamientoGolpe/LadeoGolpe` (se van hacia atras y se ladean, mas en los pesados).
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)
