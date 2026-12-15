@@ -2349,7 +2349,7 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	auto VistaHolo = [this]()
 	{
 		const FVector Centro = Base->PosicionConsolaCentral() + FVector(0.f, 0.f, 160.f);
-		const FVector Ojo = Base->GetActorTransform().TransformPosition(FVector(-650.f, 330.f, 260.f));
+		const FVector Ojo = Base->GetActorTransform().TransformPosition(FVector(-520.f, -190.f, 250.f));
 		return FTransform((Centro - Ojo).Rotation(), Ojo);
 	};
 
@@ -2382,7 +2382,7 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	Despues(9.0f, [this]() { FString M; ComprarMejora(TEXT("resortes"), M); UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE compra: %s"), *M); });
 	Despues(9.25f, [this]() { FotoNave(TEXT("06_instalando_haz")); });
 	Despues(9.65f, [this]() { FotoNave(TEXT("07_instalando_modulo")); });
-	Despues(10.08f, [this]() { FotoNave(TEXT("08_instalando_destello")); });
+	Despues(10.04f, [this]() { FotoNave(TEXT("08_instalando_destello")); });
 	Despues(11.2f, [this]() { FotoNave(TEXT("09_resortes_instalados")); });
 	Despues(11.5f, [this]() { FString M; ComprarMejora(TEXT("linterna"), M); ComprarMejora(TEXT("escaner"), M); });
 	Despues(13.5f, [this]() { FotoNave(TEXT("10_bahia_cuatro_instaladas")); });

@@ -91,7 +91,11 @@ void STerminalNave::Construct(const FArguments& InArgs)
 		.SetDisabled(FSlateNoResource())
 		.SetNormalPadding(FMargin(0.f))
 		.SetPressedPadding(FMargin(0.f));
-	BrushPlaneta.DrawAs = ESlateBrushDrawType::Image;
+	// La imagen del planeta y los marcos redondos se dibujan como circulo (radio = media altura).
+	BrushPlaneta.DrawAs = ESlateBrushDrawType::RoundedBox;
+	BrushPlaneta.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
+	BrushPlaneta.OutlineSettings.Width = 0.f;
+	Circulo.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
 	BrushPlaneta.ImageSize = FVector2D(512.f, 512.f);
 
 	const FSlateBrush* Blanco = FCoreStyle::Get().GetBrush("WhiteBrush");
@@ -419,9 +423,9 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 				[
 					// Planeta en vivo dentro de un marco redondo; si no hay camara, un circulo de su color.
 					SNew(SBorder)
-					.BorderImage(&Redondo)
+					.BorderImage(&Circulo)
 					.BorderBackgroundColor_Lambda([this, ColorMundo]() { return ConAlfa(ColorMundo(), 0.35f + 0.6f * DestelloRumbo); })
-					.Padding(2.f)
+					.Padding(3.f)
 					[
 						SNew(SBox)
 						.WidthOverride(280.f)
@@ -431,7 +435,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 							+ SOverlay::Slot()
 							[
 								SNew(SBorder)
-								.BorderImage(&Redondo)
+								.BorderImage(&Circulo)
 								.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.95f))
 							]
 							+ SOverlay::Slot()
@@ -449,7 +453,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 								]
 							]
 							+ SOverlay::Slot()
-							.Padding(6.f)
+							.Padding(0.f)
 							[
 								SNew(SImagenPlaneta)
 								.Imagen(&BrushPlaneta)

@@ -634,8 +634,9 @@ void ANaveBase::Armar()
 	AnilloHolo2->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 103.f));
 	AnilloHolo2->SetRelativeScale3D(FVector(1.f, 1.f, 0.004f));
 
-	CamaraHolo->SetRelativeLocation(PosHolo + FVector(-175.f, 0.f, 175.f));
-	CamaraHolo->SetRelativeRotation(FRotator::ZeroRotator);
+	// Un poco desde arriba: el plano de escaneo se ve como elipse y no como una raya.
+	CamaraHolo->SetRelativeLocation(PosHolo + FVector(-170.f, 0.f, 175.f + 46.f));
+	CamaraHolo->SetRelativeRotation(FRotator(-15.f, 0.f, 0.f));
 
 	ArmarBahia();
 }
@@ -724,7 +725,7 @@ void ANaveBase::FormaModulo(int32 i)
 	Soportes[i]->SetRelativeScale3D(FVector(1.f));
 	LucesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 34.f, 70.f));
 	HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 62.f));
-	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 30.f, AltoPuente + 158.f));
+	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 32.f, AltoPuente + 180.f));
 	NombresModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 92.5f, AltoPuente + 23.f));
 	EstadosModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
@@ -792,7 +793,7 @@ void ANaveBase::PintarModulo(int32 i)
 	LucesModulo[i]->SetIntensity(bReal ? 6.f : (bHay ? 1.5f : 0.f));
 	if (!bHay)
 	{
-		NombresModulo[i]->SetText(FText::FromString(TEXT("RANURA LIBRE")));
+		NombresModulo[i]->SetText(FText::FromString(TEXT("LIBRE")));
 		NombresModulo[i]->SetTextRenderColor(FColor(90, 110, 130));
 		EstadosModulo[i]->SetText(FText::GetEmpty());
 		return;
@@ -910,6 +911,15 @@ void ANaveBase::AnimarBahia(float Dt)
 			}
 			const float Destello = T >= 1.f ? FMath::Exp(-(T - 1.f) * 5.f) : Suave(T);
 			LucesModulo[i]->SetIntensity(6.f + 45.f * Destello);
+			if (T >= 1.f)
+			{
+				// Destello al quedar instalado: las luces del modulo brillan fuerte y el modulo "salta" un poco.
+				if (MatAcento.IsValidIndex(i))
+				{
+					MatAcento[i]->SetScalarParameterValue(TEXT("Fuerza"), 2.2f + 10.f * Destello);
+				}
+				Soportes[i]->SetRelativeScale3D(FVector(1.f + 0.14f * FMath::Exp(-(T - 1.f) * 7.f)));
+			}
 			if (T >= 1.f && T - Dt < 1.f)
 			{
 				PintarModulo(i);   // desde aqui, materiales reales
@@ -972,7 +982,7 @@ void ANaveBase::AnimarAmbiente(float Dt)
 	// Plano de escaneo que sube y baja por el planeta (su ancho sigue la forma de la esfera)
 	// y una onda que sale del proyector cada 2.2 s.
 	const float Dz = 50.f * FMath::Sin(Tiempo * 0.8f);
-	const float Radio = 55.f * FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Square(Dz / 56.f))) + 5.f;
+	const float Radio = 55.f * FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Square(Dz / 56.f))) + 2.f;
 	AnilloHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f + Dz + FMath::Sin(Tiempo * 1.5f) * 4.f));
 	AnilloHolo->SetRelativeScale3D(FVector(Radio / 50.f, Radio / 50.f, 0.004f));
 	const float Onda = FMath::Frac(Tiempo / 2.2f);
