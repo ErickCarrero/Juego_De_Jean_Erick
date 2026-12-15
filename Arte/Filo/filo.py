@@ -26,7 +26,7 @@ def noise(nodes, scale, detail=6.0):
     n.inputs["Detail"].default_value = detail
     return n
 
-def mat_metal(name, base, edge, rough=0.38, wear=0.6):
+def mat_metal(name, base, edge, rough=0.38, wear=0.6, laca=False):
     m, nt, N, L, p = nodes_mat(name)
     p.inputs["Metallic"].default_value = 1.0
     geo = N.new("ShaderNodeNewGeometry")
@@ -43,6 +43,10 @@ def mat_metal(name, base, edge, rough=0.38, wear=0.6):
     mix.inputs[6].default_value = (*base, 1); mix.inputs[7].default_value = (*edge, 1)
     L.new(mul2.outputs[0], mix.inputs[0])
     L.new(mix.outputs[2], p.inputs["Base Color"])
+    if laca:
+        # placa lacada: no es metal, solo el borde gastado deja ver el metal
+        cl = N.new("ShaderNodeClamp"); L.new(mul2.outputs[0], cl.inputs["Value"])
+        L.new(cl.outputs[0], p.inputs["Metallic"])
     # rugosidad variable (manchas y rayones suaves)
     nr = noise(N, 14.0)
     mr = N.new("ShaderNodeMapRange")
@@ -130,22 +134,22 @@ def mat_mascara():
     L.new(nb.outputs["Fac"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], p.inputs["Normal"])
     return m
 
-M_ARM = mat_metal("MetalOscuro", (0.065, 0.066, 0.075), (0.42, 0.41, 0.40), 0.36, 0.5)
+M_ARM = mat_metal("MetalOscuro", (0.10, 0.105, 0.125), (0.55, 0.53, 0.50), 0.42, 0.55, laca=True)
 M_ORO = mat_metal("Ornamento", (0.42, 0.26, 0.10), (0.85, 0.66, 0.38), 0.3, 0.4)
 M_ACERO = mat_metal("Acero", (0.62, 0.64, 0.67), (0.9, 0.9, 0.92), 0.16, 0.3)
-M_TELA = mat_tela("TelaNegra", (0.042, 0.04, 0.048))
-M_TELA2 = mat_tela("TelaGris", (0.075, 0.07, 0.08))
-M_ROJO = mat_tela("TelaRoja", (0.36, 0.022, 0.02), 0.75, 700.0, 0.15)
-M_CUERO = mat_cuero("Cuero", (0.15, 0.075, 0.032))
-M_CUERO2 = mat_cuero("CueroOscuro", (0.055, 0.038, 0.028))
+M_TELA = mat_tela("TelaNegra", (0.07, 0.066, 0.078))
+M_TELA2 = mat_tela("TelaGris", (0.14, 0.13, 0.145))
+M_ROJO = mat_tela("TelaRoja", (0.52, 0.03, 0.025), 0.75, 700.0, 0.15)
+M_CUERO = mat_cuero("Cuero", (0.24, 0.12, 0.05))
+M_CUERO2 = mat_cuero("CueroOscuro", (0.10, 0.065, 0.045))
 M_MASC = mat_mascara()
-M_PELO = mat_simple("Pelo", (0.012, 0.011, 0.014), 0.0, 0.38, coat=0.3)
+M_PELO = mat_simple("Pelo", (0.03, 0.028, 0.035), 0.0, 0.45, coat=0.3)
 M_OJO = mat_simple("OjoRojo", (1, 0.05, 0.02), 0, 0.3, (1, 0.06, 0.02), 60.0)
 M_FILO = mat_simple("FiloRojo", (1, 0.1, 0.05), 0, 0.3, (1, 0.08, 0.03), 12.0)
 M_NEGRO = mat_simple("Negro", (0.008, 0.007, 0.009), 0, 0.6)
 M_DIENTE = mat_simple("Diente", (0.85, 0.8, 0.7), 0, 0.35)
 M_PINTURA = mat_simple("PinturaRoja", (0.45, 0.02, 0.02), 0, 0.45)
-M_LACA = mat_simple("Laca", (0.02, 0.018, 0.02), 0, 0.15, coat=1.0)
+M_LACA = mat_simple("Laca", (0.06, 0.055, 0.065), 0, 0.25, coat=1.0)
 M_PISO = mat_simple("Piso", (0.012, 0.012, 0.014), 0, 0.45)
 
 # ---------------------------------------------------------------- utilidades
@@ -633,8 +637,8 @@ def hoja():
     for i in range(n + 1):
         t = i / n
         curvatura = -0.035 * (t ** 2)                     # sori: curva suave hacia el lomo
-        ancho = 0.030 * (1 - 0.25 * t)
-        grosor = 0.0045 * (1 - 0.4 * t)
+        ancho = 0.046 * (1 - 0.2 * t)
+        grosor = 0.0075 * (1 - 0.4 * t)
         c = ini + up * (largo * t) + lado * curvatura
         if t > 0.92:                                      # kissaki
             f = (t - 0.92) / 0.08
@@ -665,8 +669,8 @@ def hoja():
     for i in range(0, n + 1, 4):
         t = i / n
         c = ini + up * (largo * t * 0.96) + lado * (-0.035 * t ** 2)
-        pts.append(tuple(c + lado * 0.030 * (1 - 0.25 * t) * 0.36))
-    curva("FiloBrillo", pts, 0.0018, 0.0, M_FILO, None, extrude=False)
+        pts.append(tuple(c + lado * 0.046 * (1 - 0.2 * t) * 0.36))
+    curva("FiloBrillo", pts, 0.003, 0.0, M_FILO, None, extrude=False)
     return o
 hoja()
 

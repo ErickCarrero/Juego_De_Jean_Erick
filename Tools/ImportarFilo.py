@@ -126,6 +126,9 @@ sk.set_editor_property("import_morph_targets", False)
 sk.set_editor_property("update_skeleton_reference_pose", False)
 sk.set_editor_property("use_t0_as_ref_pose", False)
 
+# borrar la malla vieja: si no, Unreal conserva su esqueleto de referencia anterior al reimportar
+if unreal.EditorAssetLibrary.does_asset_exist(f"{DESTINO}/SKM_Filo"):
+    unreal.EditorAssetLibrary.delete_asset(f"{DESTINO}/SKM_Filo")
 tarea = unreal.AssetImportTask()
 tarea.set_editor_property("filename", FBX)
 tarea.set_editor_property("destination_path", DESTINO)

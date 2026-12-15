@@ -111,39 +111,79 @@ def regla(nombre):
     return False, None
 
 cuerpo = [o for o in piezas if o.name.startswith("Cuerpo")][0]
+# cuerpo: pesos automaticos
+sel([cuerpo, B], B)
+bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+print("GRUPOS_CUERPO", len(cuerpo.vertex_groups))
+RIGIDO = REGLAS[:2] + [REGLAS[4]]
+# fuente de pesos para la ropa: la piel sin manos ni dedos, para que nada de la cintura se pegue a la mano
+fuente = cuerpo.copy(); fuente.data = cuerpo.data.copy(); bpy.context.scene.collection.objects.link(fuente)
+MANO = ("hand", "thumb", "index", "middle", "ring", "pinky")
+gi = [g.index for g in fuente.vertex_groups if g.name.startswith(MANO)]
+import bmesh
+bm = bmesh.new(); bm.from_mesh(fuente.data)
+dl = bm.verts.layers.deform.active
+quitar = [v for v in bm.verts if sum(w for k, w in v[dl].items() if k in gi) > 0.3]
+bmesh.ops.delete(bm, geom=quitar, context="VERTS"); bm.to_mesh(fuente.data); bm.free()
+fuente.modifiers.clear()
+# fuente para el torso: solo columna, pelvis y cuello, asi la coraza no se estira con los brazos
+torso = cuerpo.copy(); torso.data = cuerpo.data.copy(); bpy.context.scene.collection.objects.link(torso)
+TOR = ("spine", "pelvis", "neck")
+ti = [g.index for g in torso.vertex_groups if g.name.startswith(TOR)]
+bm = bmesh.new(); bm.from_mesh(torso.data); dl = bm.verts.layers.deform.active
+quitar = [v for v in bm.verts if sum(w for k, w in v[dl].items() if k in ti) < 0.6]
+bmesh.ops.delete(bm, geom=quitar, context="VERTS"); bm.to_mesh(torso.data); bm.free()
+torso.modifiers.clear()
+for g in list(torso.vertex_groups):
+    if not g.name.startswith(TOR):
+        torso.vertex_groups.remove(g)
+HOMBRO = ("Hombrera", "RibeteHombro", "RemacheHombro")
 for o in piezas:
     if o is cuerpo:
         continue
-    centro = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector()) / max(1, len(o.data.vertices))
     if o.name.startswith(("Falda", "BordeFalda")):
         gp = o.vertex_groups.new(name="pelvis"); gl = o.vertex_groups.new(name="thigh_l"); gr = o.vertex_groups.new(name="thigh_r")
         for v in o.data.vertices:
-            p = v.co
+            p = o.matrix_world @ v.co
             f = max(0.0, min(1.0, (0.95 - p.z) / 0.3)) * 0.9
             lado = max(-1.0, min(1.0, p.x / 0.09))
             fl = f * (0.5 + 0.5 * lado); fr = f * (0.5 - 0.5 * lado)
             gp.add([v.index], 1 - fl - fr, "REPLACE")
             if fl > 0: gl.add([v.index], fl, "REPLACE")
             if fr > 0: gr.add([v.index], fr, "REPLACE")
+        md = o.modifiers.new("Arm", "ARMATURE"); md.object = B
+        o.parent = B
         continue
-    ok, h = regla(o.name)
-    if ok and h is None:
-        h = hueso_cercano(centro, ["upperarm_l", "upperarm_r", "clavicle_l", "clavicle_r"])
-        h = h.replace("clavicle", "upperarm")
-    if not ok:
-        h = hueso_cercano(centro)
-    g = o.vertex_groups.new(name=h)
-    g.add([v.index for v in o.data.vertices], 1.0, "REPLACE")
-
-# cuerpo: pesos automaticos
-sel([cuerpo, B], B)
-bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-print("GRUPOS_CUERPO", len(cuerpo.vertex_groups))
-for o in piezas:
-    if o is cuerpo:
+    centro = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector()) / max(1, len(o.data.vertices))
+    if o.name.startswith(HOMBRO):
+        lado = "l" if centro.x > 0 else "r"
+        g1 = o.vertex_groups.new(name="upperarm_" + lado); g2 = o.vertex_groups.new(name="clavicle_" + lado)
+        idx = [v.index for v in o.data.vertices]
+        g1.add(idx, 0.7, "REPLACE"); g2.add(idx, 0.3, "REPLACE")
+        md = o.modifiers.new("Arm", "ARMATURE"); md.object = B
+        o.parent = B
         continue
+    h = None
+    for pref, hh in RIGIDO:
+        if o.name.startswith(pref):
+            h = hh
+    if h:
+        g = o.vertex_groups.new(name=h)
+        g.add([v.index for v in o.data.vertices], 1.0, "REPLACE")
+    else:
+        # ropa y armadura: copian los pesos de la piel mas cercana, asi se doblan junto con el cuerpo
+        es_torso = 0.95 < centro.z < 1.5 and abs(centro.x) < 0.19
+        md = o.modifiers.new("DT", "DATA_TRANSFER"); md.object = torso if es_torso else fuente
+        md.use_vert_data = True; md.data_types_verts = {"VGROUP_WEIGHTS"}
+        md.vert_mapping = "POLYINTERP_NEAREST"
+        sel([o])
+        bpy.ops.object.datalayout_transfer(modifier="DT")
+        bpy.ops.object.modifier_apply(modifier="DT")
     md = o.modifiers.new("Arm", "ARMATURE"); md.object = B
     o.parent = B
+bpy.data.objects.remove(fuente, do_unlink=True)
+bpy.data.objects.remove(torso, do_unlink=True)
+print("PESOS_OK")
 
 # ---------------------------------------------------------------- llevar todo a la pose de referencia del maniqui
 sel([B]); bpy.ops.object.mode_set(mode="POSE")
@@ -231,6 +271,8 @@ for m in mats:
     em = nt.nodes.new("ShaderNodeEmission"); em.name = "TmpMetal"
     v = p.inputs["Metallic"].default_value if p else 0.0
     em.inputs["Color"].default_value = (v, v, v, 1); em.inputs["Strength"].default_value = 1.0
+    if p and p.inputs["Metallic"].links:
+        nt.links.new(p.inputs["Metallic"].links[0].from_socket, em.inputs["Color"])
     nt.links.new(em.outputs[0], out.inputs["Surface"])
 met = imagen("T_Filo_Metalico", True); hornear("EMIT", met, 1)
 for m in mats:
@@ -282,9 +324,27 @@ sel([A]); bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="
 bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---------------------------------------------------------------- exportar
+# se guarda en metros para las vistas previas, y se exporta en centimetros reales:
+# - el objeto se llama "Armature" (Unreal se lo salta) y se agrega un hueso "root" de verdad como el del maniqui
+# - escena con unidad 0.01 y todo escalado x100 y aplicado, asi el root queda con escala 1
+#   (antes el root salia con escala 100 y los huesos en metros: en el juego las animaciones encogian
+#    al personaje y le subian las piernas)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(PNG, "Filo_rig.blend"))
+scn.unit_settings.system = "METRIC"; scn.unit_settings.scale_length = 0.01
+sel([A, filo], A)
+A.name = "Armature"
+A.scale = (100, 100, 100)
+bpy.context.view_layer.update()
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.mode_set(mode="EDIT")
+eb = A.data.edit_bones
+r = eb.new("root"); r.head = (0, 0, 0); r.tail = (0, 10, 0); r.roll = 0
+for b in eb:
+    if b.parent is None and b.name != "root":
+        b.parent = r; b.use_connect = False
+bpy.ops.object.mode_set(mode="OBJECT")
 sel([A, filo], A)
 bpy.ops.export_scene.fbx(filepath=SALIDA, use_selection=True, object_types={"ARMATURE", "MESH"},
                          add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False,
                          mesh_smooth_type="FACE", use_mesh_modifiers=False, use_tspace=False)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(PNG, "Filo_rig.blend"))
 print("EXPORT_FIN")
