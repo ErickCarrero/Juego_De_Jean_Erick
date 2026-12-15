@@ -36,3 +36,17 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Los enemigos se registran en `SubsistemaCombateJE` y reciben golpes por `IObjetivoDanoJE`.
 - `Tools/ImportarCombate.py` importa los sonidos (`Arte/Sonidos/Combate`) y crea `DA_Katana_Filo` para ajustarla
   en el editor sin compilar.
+
+## Enemigos (`EnemigoJE`)
+
+- `DatosEnemigoJE` (`Content/Datos/Enemigos/`): nombre, tipo (Normal, Especial, Mini jefe, Jefe), vida, defensa,
+  aguante y duración del stagger, resistencias a empuje y aturdir, velocidad, radios, pausa entre ataques,
+  ataques y fases de jefe, malla y material.
+- Cada ataque (`FAtaqueEnemigoJE`): forma (Frontal, Área, Embestida), distancia para usarlo, alcance, arco,
+  telegrafía (segundos de aviso), daño, recuperación, enfriamiento, peso, fase mínima, si se puede bloquear y
+  color del aviso.
+- `AEnemigoJE` hace la lógica de todos: perseguir, telegrafiar (el cuerpo avisa y en el piso se dibuja la zona,
+  que se llena hasta el golpe), atacar, recuperarse, stagger al romper el aguante (los pesados restan 50% más),
+  knockback, aturdido, muerte y fases. Mini jefes y jefes muestran su barra arriba en la pantalla.
+- Enemigo solo con datos: pon un `EnemigoJE` en el nivel y asígnale el Data Asset. Con cuerpo propio: clase hija
+  que reescribe `ActualizarCuerpo` y los `Al...` (ver `AMonstruoPrueba`).

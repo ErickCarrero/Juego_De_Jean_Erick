@@ -14,7 +14,7 @@
 #include "GameplayTagContainer.h"
 #include "KitFilo.generated.h"
 
-class AMonstruoPrueba;
+class AEnemigoJE;
 class ACharacter;
 class UInputAction;
 class UMovimientoFilo;
@@ -122,9 +122,10 @@ public:
 	static TArray<UKitFilo*> Kits();
 
 	/** Un monstruo empieza a preparar un golpe: aqui entra la pasiva Instinto. */
-	void AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos);
+	void AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos);
 	/** Un monstruo te pega (aqui se resuelve el bloqueo y el parry). */
-	void RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano);
+	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
+	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
 
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;
@@ -183,7 +184,7 @@ private:
 	FVector PuntoDeGuardia() const;
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();
-	AMonstruoPrueba* ObjetivoApuntado() const;
+	AEnemigoJE* ObjetivoApuntado() const;
 	void Mensaje(const FString& Texto, const FLinearColor& Color, float Segundos = 1.2f);
 	void CrearHud();
 	FString TextoHabilidades() const;
@@ -312,7 +313,7 @@ private:
 
 	// Instinto
 	float AvisoRestante = 0.f;
-	TWeakObjectPtr<AMonstruoPrueba> AvisoDe;
+	TWeakObjectPtr<AEnemigoJE> AvisoDe;
 
 	FString TextoMensaje;
 	FLinearColor ColorMensaje = FLinearColor::White;

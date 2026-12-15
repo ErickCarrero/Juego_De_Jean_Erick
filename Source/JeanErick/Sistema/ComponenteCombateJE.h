@@ -101,6 +101,8 @@ private:
 	void Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P);
 	float Ritmo() const;
 	void AplicarRitmo();
+	/** Si el montaje quedo congelado (pausa, carga, picada), lo suelta para que no se quede trabado en una pose. */
+	void SoltarMontaje();
 	void TickCamara(float Dt);
 	void TickPausa(float Dt);
 
@@ -109,6 +111,8 @@ private:
 	int32 Indice = 0;
 	/** Tiempo de animacion recorrido en el ataque actual. */
 	float T = 0.f;
+	/** Segundos reales desde que empezo (seguro contra ataques trabados). */
+	float TiempoReal = 0.f;
 	float RitmoBase = 1.f;
 	bool bCancelable = false;
 	bool bEfectoHecho = false;

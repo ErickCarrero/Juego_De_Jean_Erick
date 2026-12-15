@@ -3,7 +3,7 @@
 #include "MovimientoFilo.h"
 #include "MotionWarpingComponent.h"
 
-#include "MonstruoPrueba.h"
+#include "EnemigoJE.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
@@ -814,7 +814,7 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		// Motion Warping del pesado: con un monstruo apuntado a menos de 7 m, el salto termina justo delante de el.
 		if (S == ESerieAtaqueJE::Pesado && K->Warping)
 		{
-			AMonstruoPrueba* Obj = K->ObjetivoApuntado();
+			AEnemigoJE* Obj = K->ObjetivoApuntado();
 			FVector Hacia = Obj ? Obj->GetActorLocation() - Ch->GetActorLocation() : FVector::ZeroVector;
 			Hacia.Z = 0.f;
 			if (Obj && Hacia.Size() < 700.f)
@@ -955,7 +955,7 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho,
 	}
 	const FVector Pos = C->GetActorLocation();
 	const FVector Fwd = C->GetActorForwardVector();
-	for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
 		if (!It->EstaVivo())
 		{
@@ -1016,7 +1016,7 @@ void UKitFilo::FijarVida(float Nueva)
 	}
 }
 
-AMonstruoPrueba* UKitFilo::ObjetivoApuntado() const
+AEnemigoJE* UKitFilo::ObjetivoApuntado() const
 {
 	ACharacter* C = Personaje();
 	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
@@ -1026,9 +1026,9 @@ AMonstruoPrueba* UKitFilo::ObjetivoApuntado() const
 	}
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
 	const FVector Mira = PC->PlayerCameraManager->GetCameraRotation().Vector();
-	AMonstruoPrueba* Mejor = nullptr;
+	AEnemigoJE* Mejor = nullptr;
 	float MejorPuntos = -1.f;
-	for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
 		if (!It->EstaVivo())
 		{
@@ -1061,7 +1061,7 @@ void UKitFilo::PasoFantasma()
 	{
 		return;
 	}
-	AMonstruoPrueba* M = ObjetivoApuntado();
+	AEnemigoJE* M = ObjetivoApuntado();
 	if (!M)
 	{
 		Mensaje(TEXT("Sin objetivo"), FLinearColor(0.7f, 0.7f, 0.7f), 0.8f);
@@ -1096,7 +1096,7 @@ void UKitFilo::PasoFantasma()
 	{
 		TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
 	}
-	TWeakObjectPtr<AMonstruoPrueba> Objetivo(M);
+	TWeakObjectPtr<AEnemigoJE> Objetivo(M);
 	// Iai: de la cadera izquierda hacia arriba a la derecha (cuadros 1 a 6 de la animacion).
 	Despues(1.f / 30.f / Vel, [this]()
 	{
@@ -1280,7 +1280,7 @@ void UKitFilo::ActualizarCirculo(float Dt)
 	if (TicCirculo <= 0.f)
 	{
 		TicCirculo = 0.25f;
-		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
@@ -1340,7 +1340,7 @@ void UKitFilo::TerminarCirculo()
 	// Golpe fuerte a todo lo que quedo adentro, justo cuando sube la espada.
 	Despues(7.f / 30.f / Vel, [this, Centro]()
 	{
-		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
@@ -1356,7 +1356,7 @@ void UKitFilo::TerminarCirculo()
 	Ocupado = 0.6f;
 }
 
-void UKitFilo::AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos)
+void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Monstruo)
@@ -1371,7 +1371,7 @@ void UKitFilo::AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos)
 	}
 }
 
-void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
+void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Monstruo)
@@ -1387,7 +1387,7 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 	{
 		return; // en el circulo nadie llega a pegarte bien
 	}
-	if (bGuardia && bDeFrente)
+	if (bGuardia && bDeFrente && !bImparable)
 	{
 		// El golpe cae en la hoja: chispas doradas y un poco de humo donde choca.
 		const FVector Choque = PuntoDeGuardia();

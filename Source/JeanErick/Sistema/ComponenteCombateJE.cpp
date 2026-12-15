@@ -90,6 +90,15 @@ void UComponenteCombateJE::AplicarRitmo()
 	}
 }
 
+void UComponenteCombateJE::SoltarMontaje()
+{
+	UAnimInstance* Anim = Animacion();
+	if (Anim && MontajeEnCurso && Anim->Montage_IsPlaying(MontajeEnCurso) && Anim->Montage_GetPlayRate(MontajeEnCurso) <= KINDA_SMALL_NUMBER)
+	{
+		Anim->Montage_Stop(0.2f, MontajeEnCurso);
+	}
+}
+
 // =====================================================================
 // Controles
 // =====================================================================
@@ -166,6 +175,7 @@ void UComponenteCombateJE::Interrumpir()
 	{
 		return;
 	}
+	SoltarMontaje();
 	FaseActual = EFaseAtaqueJE::Libre;
 	VentanaCombo = 0.f;
 	UltimoLigero = -1;
@@ -191,6 +201,7 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	Serie = S;
 	Indice = i;
 	T = 0.f;
+	TiempoReal = 0.f;
 	FaseActual = EFaseAtaqueJE::Anticipacion;
 	bCancelable = false;
 	bEfectoHecho = false;
@@ -239,6 +250,7 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 void UComponenteCombateJE::Terminar()
 {
 	const bool bEraLigero = Serie == ESerieAtaqueJE::Ligero;
+	SoltarMontaje();
 	FaseActual = EFaseAtaqueJE::Libre;
 	MontajeEnCurso = nullptr;
 	bCargando = false;
@@ -296,6 +308,14 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 		return;
 	}
 
+	// Seguro: ningun ataque dura mas que su animacion + la carga + la espera de la picada + un margen.
+	TiempoReal += DeltaTime;
+	if (TiempoReal > P->Duracion / FMath::Max(RitmoBase, 0.1f) + P->CargaMaxima + 2.f)
+	{
+		Interrumpir();
+		return;
+	}
+
 	float Avanza = (Pausa > 0.f || bCargando || bEsperandoPiso) ? 0.f : DeltaTime * RitmoBase;
 
 	// Carga del pesado: se queda en la pose de anticipacion mientras se mantiene el boton.
@@ -342,6 +362,12 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 			}
 			Avanza = 0.f;
 			EsperaPiso += DeltaTime;
+			// La picada se compromete: saltar (o el doble salto) no la frena, sigue bajando.
+			UCharacterMovementComponent* Mov = C->GetCharacterMovement();
+			if (Mov->Velocity.Z > -1600.f)
+			{
+				Mov->Velocity.Z = -1600.f;
+			}
 			if (EsperaPiso > 1.5f)
 			{
 				Interrumpir();
