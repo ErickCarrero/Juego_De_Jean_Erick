@@ -68,6 +68,15 @@ float UComponenteCombateJE::Carga() const
 	return bCargando ? FMath::Clamp(CargaT / P->CargaMaxima, 0.f, 1.f) : CargaUsada;
 }
 
+namespace
+{
+	bool RegistrarPrueba()
+	{
+		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
+		return bSi;
+	}
+}
+
 float UComponenteCombateJE::Ritmo() const
 {
 	const FPasoAtaqueJE* P = PasoEnCurso();
@@ -115,7 +124,7 @@ void UComponenteCombateJE::PedirLigero()
 	if (Atacando() && !bCancelable)
 	{
 		Buffer = EBuffer::Ligero;
-		BufferRestante = 0.4f;
+		BufferRestante = TiempoBuffer;
 		return;
 	}
 	const bool bAire = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling();
@@ -161,7 +170,7 @@ void UComponenteCombateJE::PedirPesado()
 	if (Atacando() && !bCancelable)
 	{
 		Buffer = EBuffer::Pesado;
-		BufferRestante = 0.4f;
+		BufferRestante = TiempoBuffer;
 		return;
 	}
 	if (C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling())
@@ -169,6 +178,24 @@ void UComponenteCombateJE::PedirPesado()
 		return;
 	}
 	Empezar(ESerieAtaqueJE::Pesado, 0);
+}
+
+bool UComponenteCombateJE::PuedeCancelarCon(EAccionJE Accion) const
+{
+	switch (FaseActual)
+	{
+	case EFaseAtaqueJE::Libre:
+		return true;
+	case EFaseAtaqueJE::Golpe:
+		return false;
+	default:
+		break;
+	}
+	if (bCancelable && !bCargando)
+	{
+		return true;
+	}
+	return Accion == EAccionJE::Esquivar;
 }
 
 void UComponenteCombateJE::Interrumpir()
@@ -196,6 +223,11 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 		return false;
 	}
 	const FPasoAtaqueJE& P = (*L)[i];
+	if (RegistrarPrueba())
+	{
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_INICIO serie=%d paso=%d t=%.2f (cortando serie=%d fase=%d)"), (int32)S, i, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f,
+			(int32)Serie, (int32)FaseActual);
+	}
 	if (AntesDeAtacar)
 	{
 		AntesDeAtacar(P, S);
@@ -255,8 +287,7 @@ void UComponenteCombateJE::Terminar(bool bSoltar)
 	const FPasoAtaqueJE* P = PasoEnCurso();
 	UAnimInstance* Anim = Animacion();
 	// En las pruebas automaticas queda registrado cuanto dura cada ataque en tiempo real.
-	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
-	if (bRegistrar)
+	if (RegistrarPrueba())
 	{
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_FIN serie=%d paso=%d real=%.2fs anim=%.2fs ritmo=%.2f %s"), (int32)Serie, Indice, TiempoReal, T, RitmoBase,
 			P && P->SalidaMovimiento >= 0.f && T < P->Duracion ? TEXT("salida_movimiento") : TEXT("completo"));

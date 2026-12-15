@@ -530,31 +530,34 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			Combate->FijarPesadoMantenido(bFAhora);
 		}
+		// Esquivar tiene prioridad: borra lo que estuviera guardado.
 		if (bEsqAhora && !bEsq)
 		{
 			bEsquivaPendiente = true;
+			AccionGuardada = EAccionGuardadaFilo::Nada;
 		}
-		if (bEsquivaPendiente && !(Combate && Combate->EnGolpe()))
+		if (bEsquivaPendiente && !(Combate && !Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
 		{
 			bEsquivaPendiente = false;
 			Esquivar();
 		}
 		if (bIzqAhora && !bIzq && !bGuardia)
 		{
-			Combo();
+			GuardarAccion(EAccionGuardadaFilo::Ligero);
 		}
 		if (bFAhora && !bF && !bGuardia)
 		{
-			AtaqueFuerte();
+			GuardarAccion(EAccionGuardadaFilo::Pesado);
 		}
 		if (bQAhora && !bQ)
 		{
-			PasoFantasma();
+			GuardarAccion(EAccionGuardadaFilo::Paso);
 		}
 		if (bRAhora && !bR)
 		{
-			EmpezarCirculo();
+			GuardarAccion(EAccionGuardadaFilo::Circulo);
 		}
+		IntentarAccionGuardada(DeltaTime);
 		// Guardia: mientras mantienes el clic derecho pone la katana de frente y se planta.
 		if (bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
 		{
@@ -592,6 +595,52 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	bR = bRAhora;
 	bF = bFAhora;
 	bEsq = bEsqAhora;
+}
+
+void UKitFilo::GuardarAccion(EAccionGuardadaFilo Accion)
+{
+	AccionGuardada = Accion;
+	AccionGuardadaRestante = UComponenteCombateJE::TiempoBuffer;
+}
+
+void UKitFilo::IntentarAccionGuardada(float DeltaTime)
+{
+	if (AccionGuardada == EAccionGuardadaFilo::Nada)
+	{
+		return;
+	}
+	// Mientras no se pueda, espera (la voltereta no se corta; si hay un ataque, manda la tabla de
+	// cancelaciones del combate). En guardia solo se guardan habilidades: los ataques ni se guardan.
+	const EAccionJE Tipo = AccionGuardada == EAccionGuardadaFilo::Ligero ? EAccionJE::Ligero
+		: AccionGuardada == EAccionGuardadaFilo::Pesado ? EAccionJE::Pesado : EAccionJE::Habilidad;
+	if (Ocupado > 0.f || (Combate && !Combate->PuedeCancelarCon(Tipo)))
+	{
+		AccionGuardadaRestante -= DeltaTime;
+		if (AccionGuardadaRestante <= 0.f)
+		{
+			AccionGuardada = EAccionGuardadaFilo::Nada;
+		}
+		return;
+	}
+	const EAccionGuardadaFilo Accion = AccionGuardada;
+	AccionGuardada = EAccionGuardadaFilo::Nada;
+	switch (Accion)
+	{
+	case EAccionGuardadaFilo::Ligero:
+		Combo();
+		break;
+	case EAccionGuardadaFilo::Pesado:
+		AtaqueFuerte();
+		break;
+	case EAccionGuardadaFilo::Paso:
+		PasoFantasma();
+		break;
+	case EAccionGuardadaFilo::Circulo:
+		EmpezarCirculo();
+		break;
+	default:
+		break;
+	}
 }
 
 void UKitFilo::MirarHacia(const FVector& Punto)
@@ -1644,6 +1693,8 @@ void UKitFilo::PrepararPrueba()
 	Despues(25.1f, [this]() { Combo(); });
 	Despues(25.7f, [this]() { Combo(); });
 	Despues(27.0f, [this]() { AtaqueFuerte(); });
+	// Buffer: el ligero apretado durante el fuerte espera a su punto de cancelacion (no lo corta antes).
+	Despues(27.5f, [this]() { UE_LOG(LogTemp, Display, TEXT("PRUEBA_BUFFER ligero apretado durante el fuerte t=%.2f"), GetWorld()->GetTimeSeconds()); GuardarAccion(EAccionGuardadaFilo::Ligero); });
 	Despues(29.4f, [this]() { TocarMontaje(AMGolpe, 1.f); });
 	Despues(31.6f, [this]() { UE_LOG(LogTemp, Display, TEXT("PRUEBA_MUERTE")); Morir(); });
 	Despues(35.5f, [this]()
