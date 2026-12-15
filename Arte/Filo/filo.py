@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = argv[0] if argv else os.path.dirname(__file__)
 SAMPLES = int(argv[1]) if len(argv) > 1 else 128
-VIEWS = argv[2].split(",") if len(argv) > 2 else ["frente", "lado", "atras", "tres"]
+VIEWS = argv[2].split(",") if len(argv) > 2 and argv[2] else []
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
@@ -130,14 +130,14 @@ def mat_mascara():
     L.new(nb.outputs["Fac"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], p.inputs["Normal"])
     return m
 
-M_ARM = mat_metal("MetalOscuro", (0.035, 0.036, 0.042), (0.32, 0.31, 0.30), 0.36, 0.5)
+M_ARM = mat_metal("MetalOscuro", (0.065, 0.066, 0.075), (0.42, 0.41, 0.40), 0.36, 0.5)
 M_ORO = mat_metal("Ornamento", (0.42, 0.26, 0.10), (0.85, 0.66, 0.38), 0.3, 0.4)
 M_ACERO = mat_metal("Acero", (0.62, 0.64, 0.67), (0.9, 0.9, 0.92), 0.16, 0.3)
-M_TELA = mat_tela("TelaNegra", (0.018, 0.017, 0.021))
-M_TELA2 = mat_tela("TelaGris", (0.035, 0.033, 0.04))
-M_ROJO = mat_tela("TelaRoja", (0.22, 0.012, 0.012), 0.75, 700.0, 0.15)
-M_CUERO = mat_cuero("Cuero", (0.085, 0.042, 0.018))
-M_CUERO2 = mat_cuero("CueroOscuro", (0.03, 0.02, 0.015))
+M_TELA = mat_tela("TelaNegra", (0.042, 0.04, 0.048))
+M_TELA2 = mat_tela("TelaGris", (0.075, 0.07, 0.08))
+M_ROJO = mat_tela("TelaRoja", (0.36, 0.022, 0.02), 0.75, 700.0, 0.15)
+M_CUERO = mat_cuero("Cuero", (0.15, 0.075, 0.032))
+M_CUERO2 = mat_cuero("CueroOscuro", (0.055, 0.038, 0.028))
 M_MASC = mat_mascara()
 M_PELO = mat_simple("Pelo", (0.012, 0.011, 0.014), 0.0, 0.38, coat=0.3)
 M_OJO = mat_simple("OjoRojo", (1, 0.05, 0.02), 0, 0.3, (1, 0.06, 0.02), 60.0)
@@ -525,7 +525,7 @@ curva("Correa", [(-0.16, -0.12, 1.42), (-0.05, -0.165, 1.28), (0.08, -0.16, 1.12
       0.016, 0.004, M_CUERO, None)
 
 # ---------------------------------------------------------------- falda / tela bajo el cinturon (con pliegues)
-fal = tubo("Falda", (0, 0.01, 0.99), (0, 0.03, 0.48), 0.175, 0.30, M_TELA, 96, False)
+fal = tubo("Falda", (0, 0.01, 0.99), (0, 0.025, 0.62), 0.175, 0.265, M_TELA, 96, False)
 act(fal); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.subdivide(number_cuts=8); bpy.ops.object.mode_set(mode="OBJECT")
 fal.scale = (1, 0.8, 1); aplicar_escala(fal)
 bm = bmesh.new(); bm.from_mesh(fal.data)

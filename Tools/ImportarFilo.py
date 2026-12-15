@@ -1,5 +1,5 @@
 # Importa el modelo de Filo (Arte/Filo/SKM_Filo.fbx) como SkeletalMesh con el esqueleto del maniqui
-# y le crea materiales sencillos por ranura.
+# y le pone el material M_Filo con las texturas horneadas en Blender (Arte/Filo/Texturas).
 # UnrealEditor-Cmd.exe JeanErick.uproject -run=pythonscript -script=Tools/ImportarFilo.py
 import os
 import unreal
@@ -59,6 +59,58 @@ def crear_material(nombre, color, metal, rug, emis):
     unreal.EditorAssetLibrary.save_loaded_asset(m)
     return m
 
+# ---------------------------------------------------------------- texturas horneadas en Blender -> material M_Filo
+CARPETA_TEX = os.path.join(PROYECTO, "Arte", "Filo", "Texturas")
+def importar_textura(nombre, datos=False, normal=False):
+    t = unreal.AssetImportTask()
+    t.set_editor_property("filename", os.path.join(CARPETA_TEX, nombre + ".png"))
+    t.set_editor_property("destination_path", DESTINO)
+    t.set_editor_property("automated", True)
+    t.set_editor_property("replace_existing", True)
+    t.set_editor_property("save", False)
+    herramientas.import_asset_tasks([t])
+    tx = unreal.load_asset(f"{DESTINO}/{nombre}")
+    if normal:
+        tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        tx.set_editor_property("srgb", False)
+    elif datos:
+        tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tx.set_editor_property("srgb", False)
+    unreal.EditorAssetLibrary.save_loaded_asset(tx)
+    return tx
+
+def material_horneado():
+    ruta = f"{DESTINO}/M_Filo"
+    if unreal.EditorAssetLibrary.does_asset_exist(ruta):
+        unreal.EditorAssetLibrary.delete_asset(ruta)
+    m = herramientas.create_asset("M_Filo", DESTINO, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    def muestra(tx, y, tipo):
+        n = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSample, -500, y)
+        n.set_editor_property("texture", tx)
+        n.set_editor_property("sampler_type", tipo)
+        return n
+    col = muestra(importar_textura("T_Filo_Color"), -300, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    MEL.connect_material_property(col, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    rug = muestra(importar_textura("T_Filo_Rugosidad", datos=True), 0, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    MEL.connect_material_property(rug, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+    met = muestra(importar_textura("T_Filo_Metalico", datos=True), 200, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    MEL.connect_material_property(met, "R", unreal.MaterialProperty.MP_METALLIC)
+    nor = muestra(importar_textura("T_Filo_Normal", normal=True), 400, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    MEL.connect_material_property(nor, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    ao = muestra(importar_textura("T_Filo_AO", datos=True), 600, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    MEL.connect_material_property(ao, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    emi = muestra(importar_textura("T_Filo_Emisivo"), 800, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    mul = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -200, 800)
+    k = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -350, 900)
+    k.set_editor_property("r", 25.0)
+    MEL.connect_material_expressions(emi, "RGB", mul, "A")
+    MEL.connect_material_expressions(k, "", mul, "B")
+    MEL.connect_material_property(mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    unreal.EditorAssetLibrary.save_loaded_asset(m)
+    return m
+
 # ---------------------------------------------------------------- importar la malla
 opciones = unreal.FbxImportUI()
 opciones.set_editor_property("import_mesh", True)
@@ -93,17 +145,12 @@ else:
     fis = unreal.load_asset("/Game/Characters/Mannequins/Rigs/PA_Mannequin")
     if fis:
         malla.set_editor_property("physics_asset", fis)
+    mat = material_horneado()
     ranuras = malla.get_editor_property("materials")
-    nuevas = []
     for r in ranuras:
-        nombre = str(r.get_editor_property("material_slot_name"))
-        base = nombre.split(".")[0]
-        datos = MATERIALES.get(base)
-        if datos:
-            r.set_editor_property("material_interface", crear_material(base, *datos))
-        unreal.log(f"FILO_RANURA {nombre} -> {base} {bool(datos)}")
-        nuevas.append(r)
-    malla.set_editor_property("materials", nuevas)
+        r.set_editor_property("material_interface", mat)
+        unreal.log(f"FILO_RANURA {r.get_editor_property('material_slot_name')}")
+    malla.set_editor_property("materials", ranuras)
     b = malla.get_bounds()
     unreal.log(f"FILO_BOUNDS {b.box_extent}")
     unreal.EditorAssetLibrary.save_loaded_asset(malla)

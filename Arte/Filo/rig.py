@@ -27,6 +27,13 @@ bpy.ops.object.convert(target="MESH")
 piezas = [o for o in bpy.context.selected_objects]
 for o in piezas:
     mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
+# cabeza un poco mas grande (se lee mejor desde la camara del juego)
+PIV = Vector((0, 0, 1.50))
+CAB = ("Mascara", "Ojo", "Diente", "Raya", "Labio", "CorreaMascara", "Cabeza", "PeloCasco", "Flequillo",
+       "Mono", "AtadoMono", "Mechon", "Cinta", "Nudo", "ColaCinta")
+for o in piezas:
+    if o.name.startswith(CAB):
+        o.matrix_world = Matrix.Translation(PIV) @ Matrix.Scale(1.12, 4) @ Matrix.Translation(-PIV) @ o.matrix_world
 sel(piezas)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 print("PIEZAS", len(piezas))
@@ -112,9 +119,9 @@ for o in piezas:
         gp = o.vertex_groups.new(name="pelvis"); gl = o.vertex_groups.new(name="thigh_l"); gr = o.vertex_groups.new(name="thigh_r")
         for v in o.data.vertices:
             p = v.co
-            f = max(0.0, min(1.0, (0.92 - p.z) / 0.42)) * 0.55
-            lado = max(-1.0, min(1.0, p.x / 0.12))
-            fl = f * max(0.0, lado); fr = f * max(0.0, -lado)
+            f = max(0.0, min(1.0, (0.95 - p.z) / 0.3)) * 0.9
+            lado = max(-1.0, min(1.0, p.x / 0.09))
+            fl = f * (0.5 + 0.5 * lado); fr = f * (0.5 - 0.5 * lado)
             gp.add([v.index], 1 - fl - fr, "REPLACE")
             if fl > 0: gl.add([v.index], fl, "REPLACE")
             if fr > 0: gr.add([v.index], fr, "REPLACE")
@@ -171,6 +178,90 @@ bpy.ops.object.mode_set(mode="OBJECT")
 md = filo.modifiers.new("Arm", "ARMATURE"); md.object = A
 filo.parent = A
 print("MATERIALES", [m.name for m in filo.data.materials])
+
+# ---------------------------------------------------------------- hornear texturas (lo que se ve en Cycles -> imagenes para Unreal)
+import numpy as np
+TEX = int(os.environ.get("FILO_TEX", "4096"))
+CARPETA_TEX = os.path.join(PNG, "Texturas"); os.makedirs(CARPETA_TEX, exist_ok=True)
+scn.render.engine = "CYCLES"
+try:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "OPTIX"; prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type == "OPTIX"
+    scn.cycles.device = "GPU"
+except Exception as e:
+    print("sin GPU", e)
+sel([filo]); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002)
+bpy.ops.uv.pack_islands(margin=0.002)
+bpy.ops.object.mode_set(mode="OBJECT")
+print("UV_OK")
+
+def imagen(nombre, datos):
+    im = bpy.data.images.new(nombre, TEX, TEX, alpha=False)
+    if datos:
+        im.colorspace_settings.name = "Non-Color"
+    return im
+mats = list(filo.data.materials)
+def poner_destino(im):
+    for m in mats:
+        n = m.node_tree.nodes.get("DestinoHorneo") or m.node_tree.nodes.new("ShaderNodeTexImage")
+        n.name = "DestinoHorneo"; n.image = im
+        m.node_tree.nodes.active = n
+def hornear(tipo, im, muestras=8, **kw):
+    poner_destino(im)
+    scn.cycles.samples = muestras
+    sel([filo])
+    bpy.ops.object.bake(type=tipo, margin=12, use_clear=True, **kw)
+    print("HORNEO", tipo)
+def guardar(im, nombre):
+    im.filepath_raw = os.path.join(CARPETA_TEX, nombre); im.file_format = "PNG"; im.save()
+
+col = imagen("T_Filo_Color", False); hornear("DIFFUSE", col, 4, pass_filter={"COLOR"})
+ao = imagen("T_Filo_AO", True); hornear("AO", ao, 48)
+rug = imagen("T_Filo_Rugosidad", True); hornear("ROUGHNESS", rug, 4)
+nor = imagen("T_Filo_Normal", True); hornear("NORMAL", nor, 4, normal_space="TANGENT")
+emi = imagen("T_Filo_Emisivo", False); hornear("EMIT", emi, 4)
+# metalico: cada material emite su valor de metalico
+guardados = {}
+for m in mats:
+    nt = m.node_tree; p = nt.nodes.get("Principled BSDF"); out = nt.nodes.get("Material Output")
+    guardados[m.name] = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+    em = nt.nodes.new("ShaderNodeEmission"); em.name = "TmpMetal"
+    v = p.inputs["Metallic"].default_value if p else 0.0
+    em.inputs["Color"].default_value = (v, v, v, 1); em.inputs["Strength"].default_value = 1.0
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+met = imagen("T_Filo_Metalico", True); hornear("EMIT", met, 1)
+for m in mats:
+    nt = m.node_tree; out = nt.nodes.get("Material Output")
+    if guardados[m.name]:
+        nt.links.new(guardados[m.name], out.inputs["Surface"])
+    nt.nodes.remove(nt.nodes["TmpMetal"])
+# sombra de contacto (AO) metida suave en el color, para que se lea el volumen
+c = np.array(col.pixels[:], dtype=np.float32).reshape(-1, 4)
+a = np.array(ao.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :1]
+c[:, :3] *= 0.45 + 0.55 * a
+col.pixels.foreach_set(c.ravel())
+for im, n in ((col, "T_Filo_Color.png"), (ao, "T_Filo_AO.png"), (rug, "T_Filo_Rugosidad.png"),
+              (nor, "T_Filo_Normal.png"), (emi, "T_Filo_Emisivo.png"), (met, "T_Filo_Metalico.png")):
+    guardar(im, n)
+print("TEXTURAS_OK")
+
+# material unico con las texturas horneadas (asi tambien se ve en Blender)
+mf = bpy.data.materials.new("Filo"); mf.use_nodes = True
+nt = mf.node_tree; p = nt.nodes["Principled BSDF"]
+def tex(im, x):
+    n = nt.nodes.new("ShaderNodeTexImage"); n.image = im; n.location = (-600, x); return n
+nt.links.new(tex(col, 300).outputs[0], p.inputs["Base Color"])
+nt.links.new(tex(rug, 0).outputs[0], p.inputs["Roughness"])
+nt.links.new(tex(met, -300).outputs[0], p.inputs["Metallic"])
+nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex(nor, -600).outputs[0], nm.inputs["Color"])
+nt.links.new(nm.outputs[0], p.inputs["Normal"])
+nt.links.new(tex(emi, -900).outputs[0], p.inputs["Emission Color"]); p.inputs["Emission Strength"].default_value = 20.0
+filo.data.materials.clear(); filo.data.materials.append(mf)
+for pl in filo.data.polygons:
+    pl.material_index = 0
 
 # ---------------------------------------------------------------- prueba visual: pose de referencia y una pose de brazos
 for o in list(scn.objects):
