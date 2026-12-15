@@ -233,6 +233,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Efecto")
 	TArray<FModificadorJE> Modificadores;
 
+	/** Rendimiento decreciente de los Modificadores: la copia n suma Valor / (1 + Factor * (n - 1)).
+	 *  0 = todas las copias suman igual. Con 0.35: 100%, 74%, 59%, 49%, 42%... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Efecto", meta = (ClampMin = "0"))
+	float FactorApilado = 0.35f;
+
 	/** Gameplay Effects de GAS hechos en el editor (para efectos mas complejos). Uno por copia. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Efecto")
 	TArray<TSubclassOf<UGameplayEffect>> Efectos;

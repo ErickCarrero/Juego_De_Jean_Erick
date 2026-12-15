@@ -80,3 +80,12 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Sonidos en `/Game/Audio/Nave` (`Tools/ImportarNave.py`). Sin ellos todo funciona, solo sin sonido.
 - Capturas: `UnrealEditor.exe JeanErick.uproject -game -FotosNave -windowed -ResX=1920 -ResY=1080`
   deja fotos en `Saved/FotosNave` y se cierra solo.
+
+## Partida (`PartidaJE`)
+- El poder sale solo de la partida: `UComponentePartidaJE` (lo agrega el kit) guarda lo ganado y lo quita todo
+  en `EmpezarPartida()` (al morir y al empezar el juego). Al matar hay `ProbObjetoAlMatar` (35%) de ganar un objeto.
+- Objetos: las reliquias de `/Game/Datos` mas 4 PROVISIONALES en codigo (`ULibreriaPartidaJE::ObjetosDePrueba`:
+  botas, resortes, piedra de afilar, reloj de arena). No son el catalogo final.
+- Apilado: `UDatosObjetoJE::FactorApilado` (0.35): la copia n rinde 1/(1+0.35(n-1)). Topes en `UAtributosJE`
+  (velocidad 1.6, salto 1.8, velocidad de ataque 1.8, enfriamiento 50%); el dano no tiene tope.
+- La nave solo vende utilidad (linterna, escaner, jaula): las botas y los resortes pasaron a la partida.

@@ -31,6 +31,12 @@ public:
 	/** Los atributos que una mejora puede modificar (todos menos la vida actual y el dano entrante). */
 	static const TArray<FGameplayAttribute>& Modificables();
 
+	// Topes (ver PreAttributeChange). Valores totales: 1.6 = +60% sobre la base.
+	static constexpr float TopeVelocidadMov = 1.6f;
+	static constexpr float TopeMultSalto = 1.8f;
+	static constexpr float TopeVelocidadAtaque = 1.8f;
+	static constexpr float TopeReduccionEnfriamiento = 0.5f;
+
 	/** Cuanto queda del dano despues de la defensa: 100 de defensa = la mitad del dano. */
 	static float ReducirPorDefensa(float Dano, float Defensa);
 

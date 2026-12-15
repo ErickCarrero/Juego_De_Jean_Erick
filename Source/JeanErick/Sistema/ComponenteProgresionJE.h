@@ -41,6 +41,7 @@ struct FEstadoObjetoJE
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAlCambiarObjetoJE, UDatosObjetoJE*, Objeto, int32, Copias);
+DECLARE_MULTICAST_DELEGATE_OneParam(FAlEventoProgresionJE, const FInfoEventoJE& /*Evento*/);
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
 class JEANERICK_API UComponenteProgresionJE : public UActorComponent
@@ -92,6 +93,11 @@ public:
 
 	/** Algo paso (golpe, critico, matar...): dispara las activaciones de los objetos. */
 	void NotificarEvento(const FInfoEventoJE& Evento);
+	/** Cada evento que llega a NotificarEvento (para la partida: bajas, objetos al matar...). */
+	FAlEventoProgresionJE AlEvento;
+
+	/** Cuanto rinde la copia numero Copia (1, 2, 3...) de un objeto: 1 / (1 + Factor * (Copia - 1)). */
+	static float RendimientoCopia(float Factor, int32 Copia);
 
 	/** Para la UI (inventario, reliquias en el HUD). */
 	UPROPERTY(BlueprintAssignable, Category = "Progresion")

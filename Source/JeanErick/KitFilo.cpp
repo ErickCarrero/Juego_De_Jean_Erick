@@ -6,6 +6,7 @@
 #include "EnemigoJE.h"
 #include "MonstruoPrueba.h"
 #include "ComponenteProgresionJE.h"
+#include "PartidaJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
 #include "DanoJE.h"
@@ -248,6 +249,19 @@ void UKitFilo::BeginPlay()
 		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), VidaMax);
 		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 8.f);
 	}
+	// Partida: los objetos ganados suman a los atributos; al morir se pierden y Filo vuelve a su base.
+	Partida = UComponentePartidaJE::Asegurar(GetOwner());
+	if (Partida)
+	{
+		TWeakObjectPtr<UKitFilo> Yo(this);
+		Partida->AlGanarObjeto.AddLambda([Yo](UDatosObjetoJE* Objeto, int32 Copias)
+		{
+			if (Yo.IsValid() && Objeto)
+			{
+				Yo->Mensaje(FString::Printf(TEXT("+ %s  (x%d)"), *Objeto->Nombre.ToString(), Copias), FLinearColor(1.f, 0.82f, 0.35f), 2.2f);
+			}
+		});
+	}
 
 	MontajeCombo = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ComboAttack.AM_ComboAttack"));
 	MontajeCargado = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ChargedAttack.AM_ChargedAttack"));
@@ -471,7 +485,16 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		Muerto -= DeltaTime;
 		if (Muerto <= 0.f)
 		{
-			// Vuelve a la tienda con la vida llena.
+			// Fin de la partida: se pierde lo ganado y vuelve a la tienda con la vida llena (de su base).
+			if (Partida)
+			{
+				const bool bTenia = !Partida->Resumen().IsEmpty();
+				Partida->EmpezarPartida();
+				if (bTenia)
+				{
+					Mensaje(TEXT("Partida perdida: los objetos se fueron con ella"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
+				}
+			}
 			FijarVida(VidaMaxima());
 			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
 			{
@@ -639,6 +662,19 @@ void UKitFilo::PrepararPruebaCombate()
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
+	// Objetos de partida: apilado con rendimiento decreciente y topes; se miden antes y despues.
+	Despues(0.5f, [this]()
+	{
+		AnotarAtributos(TEXT("base"));
+		if (Partida)
+		{
+			for (int32 i = 0; i < 3; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Afilador"))); }
+			for (int32 i = 0; i < 2; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Reloj"))); }
+			for (int32 i = 0; i < 12; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Botas"))); }
+			for (int32 i = 0; i < 6; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Reloj"))); }
+		}
+		AnotarAtributos(TEXT("con objetos (3 afiladores, 8 relojes, 12 botas: esperado mov=1.600 por tope, dano=1.233, enfriamiento=0.421)"));
+	});
 	Despues(1.0f, [Mirar, Anotar]() { Mirar(); Anotar(TEXT("listo")); });
 	// Combo de tres cortes apretando cada vez durante el corte anterior (buffer).
 	Despues(1.5f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
@@ -655,7 +691,27 @@ void UKitFilo::PrepararPruebaCombate()
 	// Circulo de filos con el monstruo cerca.
 	Despues(8.5f, [this, Mirar, Anotar]() { Mirar(); Anotar(TEXT("circulo")); GuardarAccion(EAccionGuardadaFilo::Circulo); });
 	Despues(12.5f, [Anotar]() { Anotar(TEXT("despues del circulo")); });
+	Despues(12.8f, [this]()
+	{
+		if (Partida)
+		{
+			Partida->EmpezarPartida();
+		}
+		AnotarAtributos(TEXT("partida nueva"));
+	});
 	Despues(13.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
+void UKitFilo::AnotarAtributos(const TCHAR* Cuando) const
+{
+	if (!Progresion)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("PARTIDA_ATRIBUTOS %s: mov=%.3f salto=%.3f dano=%.3f enfriamiento=%.3f vel_ataque=%.3f | objetos: %s"), Cuando,
+		Progresion->Valor(UAtributosJE::GetVelocidadMovAttribute()), Progresion->Valor(UAtributosJE::GetMultSaltoAttribute()),
+		Progresion->Valor(UAtributosJE::GetMultDanoAttribute()), Progresion->Valor(UAtributosJE::GetReduccionEnfriamientoAttribute()),
+		Progresion->Valor(UAtributosJE::GetVelocidadAtaqueAttribute()), Partida && !Partida->Resumen().IsEmpty() ? *Partida->Resumen() : TEXT("ninguno"));
 }
 
 void UKitFilo::GuardarAccion(EAccionGuardadaFilo Accion)
@@ -2043,8 +2099,14 @@ FString UKitFilo::TextoAviso() const
 FString UKitFilo::TextoHabilidades() const
 {
 	auto Cd = [](float T) { return T > 0.f ? FString::Printf(TEXT("%.0fs"), FMath::CeilToFloat(T)) : FString(TEXT("listo")); };
-	return FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
+	FString Texto = FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
 		FMath::CeilToInt(VidaActual()), FMath::RoundToInt(VidaMaxima()), *Cd(CdPaso), *Cd(CdCirculo));
+	const FString Objetos = Partida ? Partida->Resumen() : FString();
+	if (!Objetos.IsEmpty())
+	{
+		Texto += FString::Printf(TEXT("\nPartida %d:  %s"), Partida->Numero(), *Objetos);
+	}
+	return Texto;
 }
 
 void UKitFilo::CrearHud()

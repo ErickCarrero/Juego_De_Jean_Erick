@@ -22,16 +22,9 @@ namespace
 
 TArray<FMejoraNaveJE> ULibreriaMejorasNaveJE::PorDefecto()
 {
+	// Solo utilidad: la nave no da poder permanente. Las botas y los resortes ahora son objetos de partida
+	// (Sistema/PartidaJE: se ganan en la partida y se pierden al terminarla).
 	TArray<FMejoraNaveJE> L;
-	FMejoraNaveJE Botas = Fila(TEXT("botas"), TEXT("Botas de impulso"), 120, TEXT("Caminas 30% mas rapido."), TEXT("Movilidad"),
-		EFormaMejoraNaveJE::Botas, FLinearColor(0.3f, 0.85f, 1.f), 10);
-	Botas.Modificadores.Add(FModificadorJE(UAtributosJE::GetVelocidadMovAttribute(), 0.3f));
-	L.Add(Botas);
-
-	FMejoraNaveJE Resortes = Fila(TEXT("resortes"), TEXT("Resortes de salto"), 100, TEXT("Saltas mucho mas alto."), TEXT("Movilidad"),
-		EFormaMejoraNaveJE::Resortes, FLinearColor(0.45f, 1.f, 0.55f), 20);
-	Resortes.Modificadores.Add(FModificadorJE(UAtributosJE::GetMultSaltoAttribute(), 0.5f));
-	L.Add(Resortes);
 
 	L.Add(Fila(TEXT("linterna"), TEXT("Linterna de casco"), 80, TEXT("Una luz que va contigo a todos lados."), TEXT("Equipo"),
 		EFormaMejoraNaveJE::Linterna, FLinearColor(1.f, 0.82f, 0.45f), 30));
