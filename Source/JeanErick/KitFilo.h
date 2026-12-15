@@ -16,10 +16,16 @@
 class AMonstruoPrueba;
 class ACharacter;
 class UAnimMontage;
+class UAnimSequence;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class SWidget;
 
-/** Destello de un tajo: una hoja de luz que aparece, crece y se apaga. */
+/**
+ * Tajo: una media luna de luz que se dibuja de la cola a la punta y deja una estela que se apaga.
+ * Centro = centro de la curva. Con Giro, el eje X apunta hacia donde se abomba la media luna
+ * y el corte va de -Y a +Y (con bInvertir, de +Y a -Y).
+ */
 UCLASS(NotPlaceable)
 class JEANERICK_API AEfectoTajo : public AActor
 {
@@ -29,14 +35,63 @@ public:
 	AEfectoTajo();
 	virtual void Tick(float DeltaSeconds) override;
 
-	static void Crear(UWorld* World, const FVector& Donde, const FRotator& Giro, float Largo, bool bDorado = false, float Vida = 0.18f);
+	static AEfectoTajo* Crear(UWorld* World, const FVector& Centro, const FRotator& Giro, float Radio, const FLinearColor& Color,
+		float Vida = 0.24f, bool bInvertir = false, float Brillo = 6.f);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Hoja;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Mat;
 
-	float Largo = 200.f;
-	float Vida = 0.18f;
+	float Radio = 150.f;
+	float Vida = 0.24f;
 	float Edad = 0.f;
+	float Brillo = 6.f;
+	bool bInvertir = false;
+};
+
+/** Nube de niebla: bolas de humo que salen, crecen, suben un poco y se desvanecen. */
+UCLASS(NotPlaceable)
+class JEANERICK_API AEfectoNiebla : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AEfectoNiebla();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Tam = 1 es una nube del tamano de una persona. */
+	static AEfectoNiebla* Crear(UWorld* World, const FVector& Donde, float Tam = 1.f, float Vida = 0.9f, int32 NumBolas = 10);
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Bolas;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;
+
+	TArray<FVector> Salida;
+	TArray<float> Escala;
+	TArray<float> Retraso;
+	float Tam = 1.f;
+	float Vida = 0.9f;
+	float Edad = 0.f;
+};
+
+/** Orbita de una espadita de la burbuja del Circulo de filos. */
+struct FOrbitaFilo
+{
+	float Radio = 0.f;
+	float Alto = 0.f;
+	float Vel = 0.f;
+	float Fase = 0.f;
+	float Inclina = 0.f;
+	float GiroInclina = 0.f;
+};
+
+/** Algo que el kit hace unos instantes despues. */
+struct FPendienteFilo
+{
+	float Falta = 0.f;
+	TFunction<void()> Que;
 };
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
@@ -81,6 +136,14 @@ private:
 	void ActualizarCirculo(float Dt);
 	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f);
 	void TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocidad = 1.3f);
+	/** Toca una animacion de katana en el slot del cuerpo. Devuelve false si no esta (y se usa la de respaldo). */
+	bool TocarAnim(UAnimSequence* Anim, float Velocidad, float Entrada = 0.06f, float Salida = 0.2f, int32 Vueltas = 1);
+	/** Algo que pasa unos instantes despues (el tajo cuando la espada ya va pasando, el golpe, etc.). */
+	void Despues(float Segundos, TFunction<void()> Que);
+	/** Tajo del combo, puesto alrededor del personaje (Adelante, Derecha, Arriba en cm). */
+	void TajoDelCombo(int32 Paso);
+	void ActualizarBurbuja(float Dt);
+	void MostrarBurbuja(bool bVisible);
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();
 	AMonstruoPrueba* ObjetivoApuntado() const;
@@ -98,6 +161,33 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Anillo;
 
+	// Animaciones de katana (Arte/Filo/anim.py).
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> AnimCortes;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimPaso;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimCirculoCarga;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimCirculoFinal;
+
+	// Burbuja de filos del Circulo: espaditas que vuelan alrededor dentro del circulo, y un aro de luz en el piso.
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Espaditas;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatEspaditas;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AroPiso;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatAro;
+	TArray<FOrbitaFilo> Orbitas;
+	FVector CentroCirculo = FVector::ZeroVector;
+	float TiempoBurbuja = 0.f;   // desde que empezo el circulo
+	float FinBurbuja = 0.f;      // cuenta regresiva del final (las espaditas salen volando y se apagan)
+	float TicTajos = 0.f;
+
+	TArray<FPendienteFilo> Pendientes;
+
 	TSharedPtr<SWidget> Hud;
 
 	float Vida = 100.f;
@@ -105,7 +195,6 @@ private:
 	int32 PasoCombo = 0;
 	float VentanaCombo = 0.f;
 	float Ocupado = 0.f;
-	float GolpePendiente = -1.f;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
 	float CdCirculo = 0.f;

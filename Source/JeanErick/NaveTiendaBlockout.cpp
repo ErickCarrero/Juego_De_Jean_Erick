@@ -22,6 +22,7 @@
 #include "MuestraVendible.h"
 #include "ClienteNave.h"
 #include "NaveBase.h"
+#include "SalaEntrenamiento.h"
 #include "KitFilo.h"
 #include "MonstruoPrueba.h"
 #include "Kismet/GameplayStatics.h"
@@ -283,6 +284,22 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelComputadora = CrearCartel(TEXT("CartelComputadora"), TEXT("Computadora de mejoras"));
 	CartelEntrada = CrearCartel(TEXT("CartelEntrada"), TEXT("Entrada de clientes"));
 	CartelBodega = CrearCartel(TEXT("CartelBodega"), TEXT("Bodega / rampa (por definir)"));
+	CartelEntrenamiento = CrearCartel(TEXT("CartelEntrenamiento"), TEXT("Entrenamiento"));
+
+	// Puerta corrediza de la entrada: por cada lado, la hoja de madera, dos flejes y la jaladera.
+	for (int32 i = 0; i < 8; ++i)
+	{
+		UStaticMeshComponent* P = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("PuertaTienda%d"), i));
+		P->SetupAttachment(Raiz);
+		P->SetStaticMesh(MallaCubo);
+		const int32 Tipo = i % 4 == 0 ? DProductoA : DMetal;
+		P->SetMaterial(0, Decor[Tipo]->GetMaterial(0));
+		if (i % 4 != 0)
+		{
+			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		PuertaTienda.Add(P);
+	}
 
 	for (int32 i = 0; i < 6; ++i)
 	{
@@ -517,6 +534,10 @@ void ANaveTiendaBlockout::ArmarNave()
 	// "Bienvenidos" va por fuera, sobre la puerta.
 	ColocarCartel(CartelEntrada, TEXT("BIENVENIDOS"), FVector(-L - 10.f, 0.f, 470.f), 180.f, true);
 	ColocarCartel(CartelBodega, TEXT("BODEGA"), FVector(L - Pared, PosBodega.Y, 330.f), 180.f, bMostrarBodega);
+	// Puerta de la sala de entrenamiento: en la pared de la entrada, a la derecha (por dentro).
+	ColocarCartel(CartelEntrenamiento, TEXT("ENTRENAMIENTO"), FVector(-L + Pared, A - 210.f, 345.f), 0.f, true);
+	ColocarPuertaTienda();
+	PintarCartelTienda();
 }
 
 void ANaveTiendaBlockout::Poner(int32 Tipo, const FVector& Centro, const FVector& Tamano)
@@ -746,6 +767,30 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	Poner(DTapete, PosCompu + FVector(0.f, 0.f, 6.f), FVector(150.f, 150.f, 2.f));             // tapete
 	FarolDePared(FVector(XP, PosCompu.Y - 175.f, 230.f), FVector(-1.f, 0.f, 0.f));
 	Poner(DMadera, FVector(L - G - 4.f, PosCompu.Y, 250.f), FVector(8.f, 300.f, 80.f));
+
+	// ---------- Puerta a la sala de entrenamiento: pared de la entrada, a la derecha ----------
+	{
+		const float YE = A - 210.f;
+		const float XE = -L + G;
+		Poner(DMadera, FVector(XE + 8.f, YE - 125.f, 0.f), FVector(16.f, 22.f, 310.f));   // marco
+		Poner(DMadera, FVector(XE + 8.f, YE + 125.f, 0.f), FVector(16.f, 22.f, 310.f));
+		Poner(DMadera, FVector(XE + 10.f, YE, 300.f), FVector(20.f, 290.f, 24.f));         // dintel
+		for (int32 i = 0; i < 4; ++i)                                                       // tablas
+		{
+			Poner(DProductoA, FVector(XE + 5.f, YE - 86.f + i * 57.5f, 0.f), FVector(6.f, 55.f, 298.f));
+		}
+		for (const float Z : { 60.f, 230.f })                                                // flejes
+		{
+			Poner(DMetal, FVector(XE + 9.f, YE, Z), FVector(4.f, 232.f, 12.f));
+		}
+		// Dos espadas cruzadas sobre la puerta y un tapete rojo al frente.
+		Poner(DMetal, FVector(XE + 6.f, YE, 395.f), FVector(4.f, 200.f, 8.f));
+		Poner(DMetal, FVector(XE + 6.f, YE - 30.f, 365.f), FVector(4.f, 8.f, 70.f));
+		Poner(DMetalCil, FVector(XE + 14.f, YE - 70.f, 130.f), FVector(8.f, 8.f, 30.f));  // jaladera
+		Poner(DMadera, FVector(XE + 150.f, YE, 0.f), FVector(190.f, 230.f, 6.f));          // tarima
+		Poner(DTapete, FVector(XE + 150.f, YE, 6.f), FVector(150.f, 150.f, 2.f));
+		FarolDePared(FVector(XE, YE + 175.f, 230.f), FVector(1.f, 0.f, 0.f));
+	}
 
 	// ---------- Tablero de contratos: marco y papeles ----------
 	const float YT = -A + G + 10.f;
@@ -1123,6 +1168,11 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	FilaCaja.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
 	Clientes.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
 
+	// Con la tienda cerrada no entra nadie nuevo (los que ya estan adentro terminan y se van).
+	if (!bTiendaAbierta)
+	{
+		return;
+	}
 	TiempoProximoCliente -= DeltaSeconds;
 	if (TiempoProximoCliente > 0.f || Clientes.Num() >= MaxClientes)
 	{
@@ -1426,6 +1476,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bGAnterior = bGAbajo;
 
 	AnimarHoja(DeltaSeconds);
+	ActualizarPuertaTienda(DeltaSeconds);
 	ActualizarClientes(DeltaSeconds);
 	ActualizarJaulas(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
@@ -1475,6 +1526,29 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 	{
 		Base->FijarRumbo((Base->Rumbo() + 1) % Base->NumMundos());
+		return;
+	}
+	// Sala de entrenamiento: entrar, salir y el gong que trae monstruos nuevos.
+	if (Sala.IsValid() && CercaDe(Jugador, PosicionPuertaEntrenamiento()))
+	{
+		ViajarSala(PC, Jugador, true);
+		return;
+	}
+	if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionSalida()))
+	{
+		ViajarSala(PC, Jugador, false);
+		return;
+	}
+	if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionGong(), 220.f))
+	{
+		Sala->ReiniciarMonstruos();
+		MostrarAviso(TEXT("GONG! Monstruos nuevos"), Sala->PosicionGong() + FVector(0.f, 0.f, 250.f), FColor(255, 215, 120));
+		return;
+	}
+	// Abrir o cerrar la tienda (desde adentro o desde afuera de la puerta).
+	if (CercaDePuertaTienda(Jugador))
+	{
+		AbrirCerrarTienda();
 		return;
 	}
 	// Casillero de la nave: lo tuyo, no para vender.
@@ -1936,6 +2010,26 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
+		else if (Sala.IsValid() && CercaDe(Jugador, PosicionPuertaEntrenamiento()))
+		{
+			Texto = TEXT("[E] Ir a la sala de entrenamiento");
+			Color = FColor(255, 200, 150);
+		}
+		else if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionSalida()))
+		{
+			Texto = TEXT("[E] Volver a la tienda");
+			Color = FColor(150, 230, 255);
+		}
+		else if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionGong(), 220.f))
+		{
+			Texto = TEXT("[E] Tocar el gong (monstruos nuevos)");
+			Color = FColor(255, 215, 120);
+		}
+		else if (CercaDePuertaTienda(Jugador))
+		{
+			Texto = bTiendaAbierta ? TEXT("[E] Cerrar la tienda") : TEXT("[E] Abrir la tienda (entran clientes)");
+			Color = bTiendaAbierta ? FColor(255, 150, 120) : FColor(150, 255, 170);
+		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 		{
 			const int32 Sig = (Base->Rumbo() + 1) % Base->NumMundos();
@@ -2173,7 +2267,19 @@ void ANaveTiendaBlockout::BeginPlay()
 			Kit->RegisterComponent();
 		}
 	}
-	CrearZonaDePrueba();
+	// Sala de entrenamiento: un lugar aparte (como la nave) con monstruos de prueba.
+	if (!Sala.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Donde = GetActorTransform().TransformPosition(FVector(0.f, Ancho + 9000.f, 4000.f));
+		Sala = GetWorld()->SpawnActor<ASalaEntrenamiento>(ASalaEntrenamiento::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
+	// La tienda empieza cerrada: abre la puerta para que entren clientes.
+	bTiendaAbierta = bEmpiezaAbierta;
+	AperturaPuerta = bTiendaAbierta ? 1.f : 0.f;
+	ColocarPuertaTienda();
+	PintarCartelTienda();
 
 	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
 	if (Decor.IsValidIndex(DCriatura))
@@ -2510,30 +2616,115 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 	}
 	return true;
 }
-void ANaveTiendaBlockout::CrearZonaDePrueba()
+
+// =====================================================================
+// Puerta de la tienda y sala de entrenamiento
+// =====================================================================
+
+FVector ANaveTiendaBlockout::PosicionPuertaTienda() const
 {
-	// Plaza de piedra frente a la entrada, con 3 monstruos de prueba.
-	const FVector Centro = PuntoLocal(FVector(-Largo * 0.5f - 1900.f, 0.f, 0.f));
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Centro + FVector(0.f, 0.f, -12.f), GetActorRotation(), Params))
+	return PuntoLocal(FVector(-Largo * 0.5f + GrosorParedes * 0.5f, 0.f, 0.f));
+}
+
+bool ANaveTiendaBlockout::CercaDePuertaTienda(const APawn* Jugador) const
+{
+	const FVector P = PosicionPuertaTienda();
+	return FVector::Dist2D(Jugador->GetActorLocation(), P) < 260.f && FMath::Abs(Jugador->GetActorLocation().Z - P.Z) < 300.f;
+}
+
+void ANaveTiendaBlockout::AbrirCerrarTienda()
+{
+	bTiendaAbierta = !bTiendaAbierta;
+	if (bTiendaAbierta)
 	{
-		Piso->SetMobility(EComponentMobility::Movable);
-		UStaticMeshComponent* M = Piso->GetStaticMeshComponent();
-		M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		M->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Entrada.MI_Nave_Entrada")));
-		M->SetWorldScale3D(FVector(30.f, 30.f, 0.3f));
+		// El primer cliente llega pronto.
+		TiempoProximoCliente = FMath::Min(TiempoProximoCliente, 3.f);
 	}
-	if (ATextRenderActor* Cartel = GetWorld()->SpawnActor<ATextRenderActor>(ATextRenderActor::StaticClass(), PuntoLocal(FVector(-Largo * 0.5f - 450.f, 0.f, 330.f)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
+	PintarCartelTienda();
+	MostrarAviso(bTiendaAbierta ? TEXT("Tienda abierta") : TEXT("Tienda cerrada"), PosicionPuertaTienda() + FVector(0.f, 0.f, 300.f),
+		bTiendaAbierta ? FColor(150, 255, 170) : FColor(255, 150, 120));
+}
+
+void ANaveTiendaBlockout::PintarCartelTienda()
+{
+	if (CartelEntrada)
 	{
-		Cartel->GetTextRender()->SetText(FText::FromString(TEXT("ZONA DE PRUEBA")));
-		Cartel->GetTextRender()->SetHorizontalAlignment(EHTA_Center);
-		Cartel->GetTextRender()->SetWorldSize(60.f);
-		Cartel->GetTextRender()->SetTextRenderColor(FColor(255, 120, 90));
+		CartelEntrada->SetText(FText::FromString(bTiendaAbierta ? TEXT("ABIERTO") : TEXT("CERRADO")));
+		CartelEntrada->SetTextRenderColor(bTiendaAbierta ? FColor(120, 255, 150) : FColor(255, 110, 90));
 	}
-	const FVector Puestos[] = { FVector(-500.f, -600.f, 0.f), FVector(300.f, 500.f, 0.f), FVector(700.f, -200.f, 0.f) };
-	for (const FVector& P : Puestos)
+}
+
+void ANaveTiendaBlockout::ActualizarPuertaTienda(float DeltaSeconds)
+{
+	const float Meta = bTiendaAbierta ? 1.f : 0.f;
+	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.001f))
 	{
-		GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(), Centro + GetActorRotation().RotateVector(P) + FVector(0.f, 0.f, 20.f), GetActorRotation(), Params);
+		return;
 	}
+	// Se desliza con suavidad (arranca rapido y frena al final).
+	AperturaPuerta = FMath::FInterpTo(AperturaPuerta, Meta, DeltaSeconds, 5.f);
+	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.002f))
+	{
+		AperturaPuerta = Meta;
+	}
+	ColocarPuertaTienda();
+}
+
+void ANaveTiendaBlockout::ColocarPuertaTienda()
+{
+	if (PuertaTienda.Num() < 8)
+	{
+		return;
+	}
+	const float L = Largo * 0.5f;
+	const float G = GrosorParedes;
+	const float Puerta = FMath::Min(AnchoEntrada, Ancho - 2.f * G - 100.f);
+	const float Hoja = Puerta * 0.5f;
+	const float Alto = 368.f;
+	const float X = -L + G * 0.5f;
+	// Cada hoja se mete dentro de su tramo de pared al abrir.
+	const float Corre = (Hoja + 8.f) * AperturaPuerta;
+	for (int32 Lado = 0; Lado < 2; ++Lado)
+	{
+		const float S = Lado == 0 ? -1.f : 1.f;
+		const float Y = S * (Hoja * 0.5f + Corre);
+		auto Pon = [&](int32 i, const FVector& Centro, const FVector& Tam)
+		{
+			PuertaTienda[Lado * 4 + i]->SetRelativeLocation(Centro);
+			PuertaTienda[Lado * 4 + i]->SetRelativeScale3D(Tam / 100.f);
+		};
+		Pon(0, FVector(X, Y, Alto * 0.5f), FVector(8.f, Hoja - 2.f, Alto));
+		Pon(1, FVector(X, Y, 70.f), FVector(14.f, Hoja - 10.f, 12.f));
+		Pon(2, FVector(X, Y, Alto - 70.f), FVector(14.f, Hoja - 10.f, 12.f));
+		Pon(3, FVector(X, Y - S * (Hoja * 0.5f - 22.f), 150.f), FVector(18.f, 6.f, 50.f)); // jaladera junto a la orilla del centro
+	}
+}
+
+FVector ANaveTiendaBlockout::PosicionPuertaEntrenamiento() const
+{
+	return PuntoLocal(FVector(-Largo * 0.5f + 150.f, Ancho * 0.5f - 210.f, 0.f));
+}
+
+void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool bEntrar)
+{
+	if (!Sala.IsValid())
+	{
+		return;
+	}
+	FVector Destino;
+	FRotator Giro;
+	if (bEntrar)
+	{
+		Destino = Sala->PuntoLlegada();
+		Giro = Sala->GiroLlegada();
+	}
+	else
+	{
+		// Sales por la puerta de entrenamiento de la tienda, mirando hacia adentro.
+		Destino = PuntoLocal(FVector(-Largo * 0.5f + 330.f, Ancho * 0.5f - 210.f, 100.f));
+		Giro = FRotator(0.f, GetActorRotation().Yaw, 0.f);
+	}
+	Jugador->TeleportTo(Destino, Giro);
+	PC->SetControlRotation(Giro);
+	MostrarAviso(bEntrar ? TEXT("Sala de entrenamiento") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(255, 200, 150));
 }

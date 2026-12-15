@@ -29,6 +29,7 @@ class SWidget;
 class AMuestraVendible;
 class AClienteNave;
 class ANaveBase;
+class ASalaEntrenamiento;
 
 /** Pedido del tablero: trae Cantidad muestras de un tipo y cobra el bono. */
 struct FContratoNave
@@ -274,6 +275,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelBodega;
 
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelEntrenamiento;
+
+	/** Puerta corrediza de la entrada: dos hojas de madera con flejes de hierro. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Puerta")
+	TArray<TObjectPtr<UStaticMeshComponent>> PuertaTienda;
+
+	/** Si la tienda empieza abierta (si esta cerrada no entran clientes). */
+	UPROPERTY(EditAnywhere, Category = "Nave|Clientes")
+	bool bEmpiezaAbierta = false;
+
 	/** Lamparas interiores: 2 filas de 3, repartidas por la nave. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Luces")
 	TArray<TObjectPtr<UPointLightComponent>> Luces;
@@ -439,7 +451,20 @@ private:
 
 	TSharedPtr<STerminalNave> Terminal;
 
-	void CrearZonaDePrueba();
+	// ---------- Puerta de la tienda (abrir y cerrar) ----------
+	bool bTiendaAbierta = false;
+	float AperturaPuerta = 0.f;
+	FVector PosicionPuertaTienda() const;
+	void AbrirCerrarTienda();
+	void ActualizarPuertaTienda(float DeltaSeconds);
+	void ColocarPuertaTienda();
+	void PintarCartelTienda();
+	bool CercaDePuertaTienda(const APawn* Jugador) const;
+
+	// ---------- Sala de entrenamiento (aparte, como la nave) ----------
+	TWeakObjectPtr<ASalaEntrenamiento> Sala;
+	FVector PosicionPuertaEntrenamiento() const;
+	void ViajarSala(APlayerController* PC, APawn* Jugador, bool bEntrar);
 	TSharedPtr<SWidget> TerminalEnPantalla;
 	TWeakObjectPtr<APlayerController> JugadorTerminal;
 	TSet<FString> Compradas;

@@ -15,6 +15,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Animation/AnimSequence.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SOverlay.h"
@@ -23,44 +25,73 @@
 #include "Widgets/Text/STextBlock.h"
 
 // =====================================================================
-// Destello de tajo
+// Efectos: tajo en media luna y nube de niebla
 // =====================================================================
 
 namespace
 {
 	TArray<TWeakObjectPtr<UKitFilo>> GKits;
+
+	// Colores de Filo: tajos rojo vivo con centro blanco, final dorado, espaditas de acero palido.
+	const FLinearColor ColorTajo(1.0f, 0.30f, 0.20f);
+	const FLinearColor ColorTajoClaro(1.0f, 0.75f, 0.65f);
+	const FLinearColor ColorDorado(1.0f, 0.68f, 0.28f);
+	const FLinearColor ColorEspadita(0.75f, 0.85f, 1.0f);
+
+	const TCHAR* RutaTajo = TEXT("/Game/Personajes/Filo/Efectos/SM_Tajo.SM_Tajo");
+	const TCHAR* RutaMatTajo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Tajo.M_Filo_Tajo");
+	const TCHAR* RutaEspadita = TEXT("/Game/Personajes/Filo/Efectos/SM_Espadita.SM_Espadita");
+	const TCHAR* RutaAnillo = TEXT("/Game/Personajes/Filo/Efectos/SM_Anillo.SM_Anillo");
+	const TCHAR* RutaMatBrillo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo");
+	const TCHAR* RutaMatNiebla = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Niebla.M_Filo_Niebla");
+
+	float SalidaSuave(float T)
+	{
+		T = FMath::Clamp(T, 0.f, 1.f);
+		return 1.f - (1.f - T) * (1.f - T);
+	}
 }
 
 AEfectoTajo::AEfectoTajo()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cubo(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	Hoja = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hoja"));
 	SetRootComponent(Hoja);
-	Hoja->SetStaticMesh(Cubo.Object);
 	Hoja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Hoja->SetCastShadow(false);
+	Hoja->SetMobility(EComponentMobility::Movable);
 }
 
-void AEfectoTajo::Crear(UWorld* World, const FVector& Donde, const FRotator& Giro, float InLargo, bool bDorado, float InVida)
+AEfectoTajo* AEfectoTajo::Crear(UWorld* World, const FVector& Centro, const FRotator& Giro, float InRadio, const FLinearColor& Color,
+	float InVida, bool bInInvertir, float InBrillo)
 {
 	if (!World)
 	{
-		return;
+		return nullptr;
+	}
+	UStaticMesh* Malla = LoadObject<UStaticMesh>(nullptr, RutaTajo);
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RutaMatTajo);
+	if (!Malla || !Material)
+	{
+		return nullptr;
 	}
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AEfectoTajo* E = World->SpawnActor<AEfectoTajo>(AEfectoTajo::StaticClass(), Donde, Giro, P))
+	AEfectoTajo* E = World->SpawnActor<AEfectoTajo>(AEfectoTajo::StaticClass(), Centro, Giro, P);
+	if (!E)
 	{
-		E->Largo = InLargo;
-		E->Vida = InVida;
-		const TCHAR* Ruta = bDorado ? TEXT("/Game/Nave/Materiales/MI_Nave_Lampara.MI_Nave_Lampara") : TEXT("/Game/Nave/Materiales/MI_Nave_LuzNave.MI_Nave_LuzNave");
-		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Ruta))
-		{
-			E->Hoja->SetMaterial(0, M);
-		}
-		E->Tick(0.f);
+		return nullptr;
 	}
+	E->Hoja->SetStaticMesh(Malla);
+	E->Mat = UMaterialInstanceDynamic::Create(Material, E);
+	E->Mat->SetVectorParameterValue(TEXT("Color"), Color);
+	E->Hoja->SetMaterial(0, E->Mat);
+	E->Radio = InRadio;
+	E->Vida = FMath::Max(0.05f, InVida);
+	E->Brillo = InBrillo;
+	E->bInvertir = bInInvertir;
+	E->Tick(0.f);
+	return E;
 }
 
 void AEfectoTajo::Tick(float DeltaSeconds)
@@ -68,10 +99,90 @@ void AEfectoTajo::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Edad += DeltaSeconds;
 	const float T = FMath::Clamp(Edad / Vida, 0.f, 1.f);
-	// Sale rapido a todo lo largo y se adelgaza hasta desaparecer.
-	const float Crece = FMath::Min(1.f, T * 3.f);
-	const float Grosor = 1.f - T;
-	Hoja->SetRelativeScale3D(FVector(Largo / 100.f * (0.3f + 0.7f * Crece), 0.09f * Grosor + 0.005f, 0.02f));
+	// La cabeza recorre la media luna en el primer tercio; despues la estela se va apagando detras.
+	const float Avance = 1.75f * SalidaSuave(T);
+	const float Fuerza = Brillo * (1.f - T * T * T);
+	const float S = Radio / 100.f * (0.94f + 0.1f * SalidaSuave(T));
+	Hoja->SetRelativeScale3D(FVector(S, bInvertir ? -S : S, S));
+	if (Mat)
+	{
+		Mat->SetScalarParameterValue(TEXT("Avance"), Avance);
+		Mat->SetScalarParameterValue(TEXT("Fuerza"), Fuerza);
+	}
+	if (Edad >= Vida)
+	{
+		Destroy();
+	}
+}
+
+AEfectoNiebla::AEfectoNiebla()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Raiz")));
+}
+
+AEfectoNiebla* AEfectoNiebla::Crear(UWorld* World, const FVector& Donde, float InTam, float InVida, int32 NumBolas)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	UStaticMesh* Esfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RutaMatNiebla);
+	if (!Esfera || !Material)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AEfectoNiebla* E = World->SpawnActor<AEfectoNiebla>(AEfectoNiebla::StaticClass(), Donde, FRotator::ZeroRotator, P);
+	if (!E)
+	{
+		return nullptr;
+	}
+	E->Tam = InTam;
+	E->Vida = FMath::Max(0.1f, InVida);
+	for (int32 i = 0; i < NumBolas; ++i)
+	{
+		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(E);
+		B->SetStaticMesh(Esfera);
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		B->SetCastShadow(false);
+		B->SetupAttachment(E->GetRootComponent());
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Material, B);
+		// Humo oscuro; algunas bolas con un toque rojizo (el brillo de Filo dentro de la niebla).
+		const float Tono = FMath::FRandRange(0.f, 1.f);
+		M->SetVectorParameterValue(TEXT("Color"), Tono > 0.8f ? FLinearColor(0.22f, 0.05f, 0.05f) : FLinearColor(0.07f + 0.04f * Tono, 0.07f + 0.04f * Tono, 0.1f + 0.05f * Tono));
+		M->SetScalarParameterValue(TEXT("Fuerza"), 0.f);
+		B->SetMaterial(0, M);
+		B->RegisterComponent();
+		E->Bolas.Add(B);
+		E->Mats.Add(M);
+		// Salen hacia los lados (mas que hacia arriba), desde el cuerpo.
+		FVector D = FMath::VRand();
+		D.Z = FMath::Abs(D.Z) * 0.5f;
+		E->Salida.Add(D.GetSafeNormal() * FMath::FRandRange(40.f, 110.f) * InTam + FVector(0.f, 0.f, FMath::FRandRange(-60.f, 60.f) * InTam));
+		E->Escala.Add(FMath::FRandRange(0.7f, 1.25f));
+		E->Retraso.Add(FMath::FRandRange(0.f, 0.12f));
+	}
+	E->Tick(0.f);
+	return E;
+}
+
+void AEfectoNiebla::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Edad += DeltaSeconds;
+	for (int32 i = 0; i < Bolas.Num(); ++i)
+	{
+		const float T = FMath::Clamp((Edad - Retraso[i]) / (Vida - Retraso[i]), 0.f, 1.f);
+		const float Sale = SalidaSuave(T);
+		Bolas[i]->SetRelativeLocation(Salida[i] * Sale + FVector(0.f, 0.f, 45.f * Tam * T));
+		Bolas[i]->SetRelativeScale3D(FVector(Tam * Escala[i] * (0.3f + 0.85f * Sale)));
+		// Aparece de golpe y se desvanece despacio.
+		const float Opacidad = 0.6f * FMath::Min(1.f, T * 10.f) * FMath::Pow(1.f - T, 1.5f);
+		Mats[i]->SetScalarParameterValue(TEXT("Fuerza"), Edad < Retraso[i] ? 0.f : Opacidad);
+	}
 	if (Edad >= Vida)
 	{
 		Destroy();
@@ -113,6 +224,14 @@ void UKitFilo::BeginPlay()
 
 	MontajeCombo = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ComboAttack.AM_ComboAttack"));
 	MontajeCargado = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ChargedAttack.AM_ChargedAttack"));
+	auto Anim = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Anims/%s.%s"), Nombre, Nombre));
+	};
+	AnimCortes = { Anim(TEXT("Filo_Corte1")), Anim(TEXT("Filo_Corte2")), Anim(TEXT("Filo_Corte3")) };
+	AnimPaso = Anim(TEXT("Filo_Paso"));
+	AnimCirculoCarga = Anim(TEXT("Filo_CirculoCarga"));
+	AnimCirculoFinal = Anim(TEXT("Filo_CirculoFinal"));
 
 	if (ACharacter* C = Personaje())
 	{
@@ -163,6 +282,56 @@ void UKitFilo::BeginPlay()
 			A->RegisterComponent();
 			Anillo.Add(A);
 		}
+
+		// Burbuja de filos: espaditas de luz que orbitan dentro del circulo, en orbitas inclinadas.
+		UStaticMesh* MallaEspadita = LoadObject<UStaticMesh>(nullptr, RutaEspadita);
+		UMaterialInterface* Brillo = LoadObject<UMaterialInterface>(nullptr, RutaMatBrillo);
+		if (MallaEspadita && Brillo)
+		{
+			for (int32 i = 0; i < 22; ++i)
+			{
+				UStaticMeshComponent* E = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("EspaditaFilo%d"), i));
+				E->SetStaticMesh(MallaEspadita);
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Brillo, E);
+				M->SetVectorParameterValue(TEXT("Color"), i % 4 == 0 ? ColorTajo : ColorEspadita);
+				E->SetMaterial(0, M);
+				E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				E->SetCastShadow(false);
+				E->SetUsingAbsoluteLocation(true);
+				E->SetUsingAbsoluteRotation(true);
+				E->SetUsingAbsoluteScale(true);
+				E->SetupAttachment(C->GetRootComponent());
+				E->SetVisibility(false);
+				E->RegisterComponent();
+				Espaditas.Add(E);
+				MatEspaditas.Add(M);
+				FOrbitaFilo O;
+				O.Radio = FMath::FRandRange(0.4f, 0.85f);
+				O.Alto = FMath::FRandRange(50.f, 300.f);
+				O.Vel = FMath::FRandRange(2.2f, 3.6f) * (i % 2 == 0 ? 1.f : -1.f);
+				O.Fase = FMath::FRandRange(0.f, 2.f * PI);
+				O.Inclina = FMath::FRandRange(-30.f, 30.f);
+				O.GiroInclina = FMath::FRandRange(0.f, 360.f);
+				Orbitas.Add(O);
+			}
+		}
+		UStaticMesh* MallaAnillo = LoadObject<UStaticMesh>(nullptr, RutaAnillo);
+		if (MallaAnillo && Brillo)
+		{
+			AroPiso = NewObject<UStaticMeshComponent>(C, TEXT("AroPisoFilo"));
+			AroPiso->SetStaticMesh(MallaAnillo);
+			MatAro = UMaterialInstanceDynamic::Create(Brillo, AroPiso);
+			MatAro->SetVectorParameterValue(TEXT("Color"), ColorTajo);
+			AroPiso->SetMaterial(0, MatAro);
+			AroPiso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			AroPiso->SetCastShadow(false);
+			AroPiso->SetUsingAbsoluteLocation(true);
+			AroPiso->SetUsingAbsoluteRotation(true);
+			AroPiso->SetUsingAbsoluteScale(true);
+			AroPiso->SetupAttachment(C->GetRootComponent());
+			AroPiso->SetVisibility(false);
+			AroPiso->RegisterComponent();
+		}
 	}
 	CrearHud();
 }
@@ -200,15 +369,27 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		Vida = FMath::Min(VidaMax, Vida + 8.f * DeltaTime); // se recupera si no le pegan
 	}
 
-	// Golpe del combo: llega un instante despues del clic, cuando la espada ya va pasando.
-	if (GolpePendiente >= 0.f)
+	// Lo que estaba esperando su momento (tajos y golpes que llegan cuando la espada ya va pasando).
+	for (int32 i = 0; i < Pendientes.Num();)
 	{
-		GolpePendiente -= DeltaTime;
-		if (GolpePendiente < 0.f)
+		Pendientes[i].Falta -= DeltaTime;
+		if (Pendientes[i].Falta <= 0.f)
 		{
-			const bool bUltimo = GolpeCombo == 2;
-			PegarEnArco(bUltimo ? 270.f : 230.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f);
+			TFunction<void()> Que = MoveTemp(Pendientes[i].Que);
+			Pendientes.RemoveAt(i);
+			if (Que)
+			{
+				Que();
+			}
 		}
+		else
+		{
+			++i;
+		}
+	}
+	if (FinBurbuja > 0.f)
+	{
+		ActualizarBurbuja(DeltaTime);
 	}
 
 	// Teclas (flancos). Con la terminal abierta no se lee nada.
@@ -297,6 +478,25 @@ void UKitFilo::TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocida
 	Anim->Montage_SetNextSection(Seccion, NAME_None, Montaje);
 }
 
+bool UKitFilo::TocarAnim(UAnimSequence* Seq, float Velocidad, float Entrada, float Salida, int32 Vueltas)
+{
+	ACharacter* C = Personaje();
+	UAnimInstance* Anim = C && C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Seq)
+	{
+		return false;
+	}
+	return Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), Entrada, Salida, Velocidad, Vueltas) != nullptr;
+}
+
+void UKitFilo::Despues(float Segundos, TFunction<void()> Que)
+{
+	FPendienteFilo P;
+	P.Falta = Segundos;
+	P.Que = MoveTemp(Que);
+	Pendientes.Add(MoveTemp(P));
+}
+
 void UKitFilo::Combo()
 {
 	if (Ocupado > 0.f)
@@ -307,13 +507,74 @@ void UKitFilo::Combo()
 	PasoCombo = VentanaCombo > 0.f ? (PasoCombo + 1) % 3 : 0;
 	GolpeCombo = PasoCombo;
 	MirarComoLaCamara();
+	// Cada corte tiene su animacion de katana; el tajo de luz sale cuando la espada empieza a pasar
+	// y el golpe llega a la mitad del corte.
 	static const FName Secciones[] = { TEXT("Melee01"), TEXT("Melee02"), TEXT("Melee03") };
-	TocarSeccion(MontajeCombo, Secciones[PasoCombo], 1.5f);
-	// Se lanza un poco hacia adelante en cada corte (mas en el ultimo).
-	C->LaunchCharacter(C->GetActorForwardVector() * (PasoCombo == 2 ? 900.f : 550.f), true, false);
-	GolpePendiente = 0.12f;
-	Ocupado = PasoCombo == 2 ? 0.45f : 0.28f;
+	const float Vel = 1.3f;
+	const bool bConAnim = AnimCortes.IsValidIndex(PasoCombo) && TocarAnim(AnimCortes[PasoCombo], Vel, 0.05f, 0.22f);
+	if (!bConAnim)
+	{
+		TocarSeccion(MontajeCombo, Secciones[PasoCombo], 1.5f);
+	}
+	// Cuadros (a 30 por segundo) donde la espada empieza a cortar y donde pasa por el centro.
+	static const float CuadroTajo[] = { 4.f, 4.f, 7.f };
+	static const float CuadroGolpe[] = { 7.f, 8.f, 10.f };
+	const int32 Paso = PasoCombo;
+	const float TTajo = bConAnim ? CuadroTajo[Paso] / 30.f / Vel : 0.06f;
+	const float TGolpe = bConAnim ? CuadroGolpe[Paso] / 30.f / Vel : 0.12f;
+	// Se lanza un poco hacia adelante en cada corte (mas en el ultimo, justo cuando baja la espada).
+	Despues(TTajo * 0.6f, [this, Paso]()
+	{
+		if (ACharacter* Ch = Personaje())
+		{
+			Ch->LaunchCharacter(Ch->GetActorForwardVector() * (Paso == 2 ? 850.f : 500.f), true, false);
+		}
+	});
+	Despues(TTajo, [this, Paso]() { TajoDelCombo(Paso); });
+	Despues(TGolpe, [this, Paso]()
+	{
+		const bool bUltimo = Paso == 2;
+		PegarEnArco(bUltimo ? 280.f : 240.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f);
+		if (bUltimo)
+		{
+			// El golpe de arriba abajo levanta polvo de niebla al frente.
+			if (ACharacter* Ch = Personaje())
+			{
+				AEfectoNiebla::Crear(GetWorld(), Ch->GetActorLocation() + Ch->GetActorForwardVector() * 130.f - FVector(0.f, 0.f, 70.f), 0.7f, 0.6f, 7);
+			}
+		}
+	});
+	Ocupado = Paso == 2 ? 0.5f : TGolpe + 0.08f;
 	VentanaCombo = 0.9f;
+}
+
+void UKitFilo::TajoDelCombo(int32 Paso)
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	const FVector Pos = C->GetActorLocation();
+	const FVector Fwd = C->GetActorForwardVector();
+	const float Yaw = C->GetActorRotation().Yaw;
+	// Corte 1: horizontal, de derecha a izquierda. Corte 2: diagonal hacia arriba, de abajo-izquierda
+	// a arriba-derecha. Corte 3: vertical, de arriba abajo, mas grande.
+	switch (Paso)
+	{
+	case 0:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 200.f, ColorTajo, 0.24f, true, 7.f);
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 170.f, ColorTajoClaro, 0.2f, true, 4.f);
+		break;
+	case 1:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 200.f, ColorTajo, 0.24f, false, 7.f);
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 170.f, ColorTajoClaro, 0.2f, false, 4.f);
+		break;
+	default:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 10.f + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 230.f, ColorTajo, 0.3f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Pos + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 195.f, ColorDorado, 0.26f, false, 5.f);
+		break;
+	}
 }
 
 void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
@@ -325,11 +586,6 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 	}
 	const FVector Pos = C->GetActorLocation();
 	const FVector Fwd = C->GetActorForwardVector();
-	// Destello del corte, cruzado y un poco inclinado (alterna el lado en cada golpe).
-	const float Roll = GolpeCombo == 0 ? 25.f : (GolpeCombo == 1 ? -25.f : 0.f);
-	AEfectoTajo::Crear(GetWorld(), Pos + Fwd * 110.f + FVector(0.f, 0.f, 20.f),
-		FRotator(0.f, C->GetActorRotation().Yaw + 90.f, Roll), Alcance * 1.1f, false, 0.16f);
-
 	for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
 	{
 		if (!It->EstaVivo())
@@ -345,6 +601,9 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 			{
 				It->Aturdir(Aturde);
 			}
+			// Chispa del impacto: un tajo chico cruzado sobre el monstruo.
+			AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f)),
+				FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		}
 	}
 }
@@ -400,27 +659,70 @@ void UKitFilo::PasoFantasma()
 		Mensaje(TEXT("Sin objetivo"), FLinearColor(0.7f, 0.7f, 0.7f), 0.8f);
 		return;
 	}
-	// Rastro de luz donde estabas, y apareces detras del monstruo.
+	// Se deshace en niebla donde estaba, deja un rastro de humo y reaparece detras del monstruo
+	// saliendo de otra nube, con un corte desde la cadera.
 	const FVector Antes = C->GetActorLocation();
 	FVector Hacia = M->GetActorLocation() - Antes;
 	Hacia.Z = 0.f;
 	const FVector Dir = Hacia.GetSafeNormal();
-	for (int32 i = 0; i < 5; ++i)
+	AEfectoNiebla::Crear(GetWorld(), Antes, 1.15f, 1.0f, 12);
+	const int32 Rastro = 5;
+	for (int32 i = 1; i < Rastro; ++i)
 	{
-		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / 5.f);
-		AEfectoTajo::Crear(GetWorld(), P, FRotator(0.f, Dir.Rotation().Yaw, 90.f), 140.f, false, 0.25f + i * 0.04f);
+		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / float(Rastro)) + FVector(0.f, 0.f, -20.f);
+		AEfectoNiebla::Crear(GetWorld(), P, 0.45f, 0.45f + i * 0.06f, 4);
 	}
 	const FVector Detras = M->GetActorLocation() + Dir * 170.f;
-	C->TeleportTo(FVector(Detras.X, Detras.Y, M->GetActorLocation().Z + C->GetDefaultHalfHeight() + 5.f), (-Dir).Rotation());
+	const FVector Llegada(Detras.X, Detras.Y, M->GetActorLocation().Z + C->GetDefaultHalfHeight() + 5.f);
+	C->TeleportTo(Llegada, (-Dir).Rotation());
 	C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	MirarHacia(M->GetActorLocation());
-	TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
-	M->RecibirDano(30.f, C->GetActorLocation());
-	M->Aturdir(2.f);
-	AEfectoTajo::Crear(GetWorld(), M->GetActorLocation() + FVector(0.f, 0.f, 90.f), FRotator(0.f, Dir.Rotation().Yaw + 90.f, 40.f), 260.f, false, 0.22f);
-	AEfectoTajo::Crear(GetWorld(), M->GetActorLocation() + FVector(0.f, 0.f, 90.f), FRotator(0.f, Dir.Rotation().Yaw + 90.f, -40.f), 260.f, false, 0.26f);
+	AEfectoNiebla::Crear(GetWorld(), Llegada, 1.0f, 0.85f, 10);
+	const float Vel = 1.15f;
+	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
+	if (!bConAnim)
+	{
+		TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
+	}
+	TWeakObjectPtr<AMonstruoPrueba> Objetivo(M);
+	// Iai: de la cadera izquierda hacia arriba a la derecha (cuadros 1 a 6 de la animacion).
+	Despues(1.f / 30.f / Vel, [this]()
+	{
+		if (ACharacter* Ch = Personaje())
+		{
+			const float Yaw = Ch->GetActorRotation().Yaw;
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 210.f, ColorTajo, 0.26f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 180.f, ColorTajoClaro, 0.22f, false, 4.f);
+		}
+	});
+	Despues(4.f / 30.f / Vel, [this, Objetivo, Dir]()
+	{
+		ACharacter* Ch = Personaje();
+		if (!Ch || !Objetivo.IsValid())
+		{
+			return;
+		}
+		Objetivo->RecibirDano(30.f, Ch->GetActorLocation());
+		Objetivo->Aturdir(2.f);
+		// Una X de tajos sobre el monstruo.
+		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f) + Dir * 60.f;
+		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
+		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, -40.f), 130.f, ColorTajo, 0.26f, true, 6.f);
+	});
 	CdPaso = EsperaPaso;
-	Ocupado = 0.3f;
+	Ocupado = 0.35f;
+}
+
+void UKitFilo::MostrarBurbuja(bool bVisible)
+{
+	for (UStaticMeshComponent* E : Espaditas)
+	{
+		E->SetVisibility(bVisible);
+	}
+	if (AroPiso)
+	{
+		AroPiso->SetVisibility(bVisible);
+	}
 }
 
 void UKitFilo::EmpezarCirculo()
@@ -432,6 +734,9 @@ void UKitFilo::EmpezarCirculo()
 	}
 	TiempoCirculo = DuracionCirculo;
 	TicCirculo = 0.f;
+	TiempoBurbuja = 0.f;
+	FinBurbuja = 0.f;
+	TicTajos = 0.f;
 	bGuardia = false;
 	if (Escudo)
 	{
@@ -439,26 +744,80 @@ void UKitFilo::EmpezarCirculo()
 	}
 	C->GetCharacterMovement()->StopMovementImmediately();
 	C->GetCharacterMovement()->DisableMovement();
-	TocarSeccion(MontajeCargado, TEXT("Charge"), 1.f);
-	if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+	// Pose de carga (espada en vertical frente a la cara), respirando mientras dura el circulo.
+	if (!TocarAnim(AnimCirculoCarga, 1.f, 0.15f, 0.1f, 1000))
 	{
-		Anim->Montage_SetNextSection(TEXT("Charge"), TEXT("Charge"), MontajeCargado); // se queda en la pose
+		TocarSeccion(MontajeCargado, TEXT("Charge"), 1.f);
+		if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+		{
+			Anim->Montage_SetNextSection(TEXT("Charge"), TEXT("Charge"), MontajeCargado); // se queda en la pose
+		}
 	}
-	const FVector Centro = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
+	CentroCirculo = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
 	for (int32 i = 0; i < Anillo.Num(); ++i)
 	{
 		Anillo[i]->SetVisibility(true);
-		Anillo[i]->SetWorldLocation(Centro);
+		Anillo[i]->SetWorldLocation(CentroCirculo);
 	}
-	Mensaje(TEXT("Circulo de filos"), FLinearColor(0.5f, 0.9f, 1.f), 1.f);
+	MostrarBurbuja(true);
+	ActualizarBurbuja(0.f);
+	AEfectoNiebla::Crear(GetWorld(), CentroCirculo + FVector(0.f, 0.f, 30.f), 1.4f, 0.8f, 12);
+	Mensaje(TEXT("Circulo de filos"), FLinearColor(1.f, 0.55f, 0.45f), 1.f);
+}
+
+void UKitFilo::ActualizarBurbuja(float Dt)
+{
+	TiempoBurbuja += Dt;
+	// Aparece creciendo en 0.3 s; al final las espaditas salen volando hacia afuera y se apagan.
+	const bool bTerminando = FinBurbuja > 0.f;
+	float Fuera = 0.f;
+	if (bTerminando)
+	{
+		FinBurbuja = FMath::Max(0.f, FinBurbuja - Dt);
+		Fuera = 1.f - FinBurbuja / 0.35f;
+		if (FinBurbuja <= 0.f)
+		{
+			MostrarBurbuja(false);
+			return;
+		}
+	}
+	const float Crece = SalidaSuave(TiempoBurbuja / 0.3f);
+	const float Luz = Crece * (1.f - Fuera);
+	for (int32 i = 0; i < Espaditas.Num(); ++i)
+	{
+		const FOrbitaFilo& O = Orbitas[i];
+		const float A = O.Fase + TiempoBurbuja * O.Vel;
+		const float R = RadioCirculo * O.Radio * (0.35f + 0.65f * Crece) * (1.f + 0.6f * Fuera);
+		// Punto en un circulo inclinado (asi forman una burbuja, no un anillo plano).
+		const FQuat Inclinacion = FQuat(FVector::UpVector, FMath::DegreesToRadians(O.GiroInclina)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(O.Inclina));
+		const FVector Local(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
+		const FVector Tangente = Inclinacion.RotateVector(FVector(-FMath::Sin(A), FMath::Cos(A), 0.f) * FMath::Sign(O.Vel));
+		const FVector P = CentroCirculo + FVector(0.f, 0.f, O.Alto) + Inclinacion.RotateVector(Local);
+		Espaditas[i]->SetWorldLocation(P);
+		// Vuelan de punta, girando sobre su hoja.
+		const FRotator Giro = FRotationMatrix::MakeFromXZ(Tangente, FVector::UpVector).Rotator() + FRotator(0.f, 0.f, TiempoBurbuja * 400.f + i * 37.f);
+		Espaditas[i]->SetWorldRotation(Giro);
+		Espaditas[i]->SetWorldScale3D(FVector(1.6f * FMath::Max(0.05f, Crece)));
+		MatEspaditas[i]->SetScalarParameterValue(TEXT("Fuerza"), 3.f * Luz);
+	}
+	if (AroPiso)
+	{
+		AroPiso->SetWorldLocation(CentroCirculo + FVector(0.f, 0.f, 2.f));
+		AroPiso->SetWorldRotation(FRotator(0.f, TiempoBurbuja * 30.f, 0.f));
+		AroPiso->SetWorldScale3D(FVector(RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), 1.f));
+		if (MatAro)
+		{
+			MatAro->SetScalarParameterValue(TEXT("Fuerza"), (2.5f + 1.f * FMath::Sin(TiempoBurbuja * 9.f)) * Luz);
+		}
+	}
 }
 
 void UKitFilo::ActualizarCirculo(float Dt)
 {
-	ACharacter* C = Personaje();
 	TiempoCirculo -= Dt;
 	TicCirculo -= Dt;
-	const FVector Centro = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
+	TicTajos -= Dt;
+	const FVector Centro = CentroCirculo;
 
 	// El anillo gira despacio en el piso.
 	for (int32 i = 0; i < Anillo.Num(); ++i)
@@ -469,8 +828,23 @@ void UKitFilo::ActualizarCirculo(float Dt)
 		Anillo[i]->SetWorldRotation(FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f));
 		Anillo[i]->SetWorldScale3D(FVector(0.8f, 0.06f, 0.03f));
 	}
+	ActualizarBurbuja(Dt);
 
-	// Cada 0.25 s, todo lo que este dentro recibe un tajo desde un angulo al azar.
+	// Burbuja de tajos: medias lunas que aparecen por todo el aire dentro del circulo, sin parar.
+	while (TicTajos <= 0.f)
+	{
+		TicTajos += 0.04f;
+		FVector D = FMath::VRand();
+		D.Z = FMath::Abs(D.Z);
+		const float Dist = RadioCirculo * FMath::FRandRange(0.3f, 0.85f);
+		FVector P = Centro + D * Dist;
+		P.Z = Centro.Z + FMath::Clamp(P.Z - Centro.Z, 40.f, 330.f);
+		const bool bRojo = FMath::FRand() < 0.6f;
+		AEfectoTajo::Crear(GetWorld(), P, FRotator(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+			FMath::FRandRange(60.f, 130.f), bRojo ? ColorTajo : ColorEspadita, FMath::FRandRange(0.18f, 0.28f), FMath::RandBool(), bRojo ? 6.f : 4.f);
+	}
+
+	// Cada 0.25 s, todo lo que este dentro recibe un tajo.
 	if (TicCirculo <= 0.f)
 	{
 		TicCirculo = 0.25f;
@@ -480,8 +854,8 @@ void UKitFilo::ActualizarCirculo(float Dt)
 			{
 				It->RecibirDano(10.f, Centro);
 				It->Aturdir(0.4f);
-				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(50.f, 140.f)),
-					FRotator(0.f, FMath::FRandRange(0.f, 360.f), FMath::FRandRange(-60.f, 60.f)), 230.f, false, 0.14f);
+				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(60.f, 130.f)),
+					FRotator(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 90.f, ColorTajoClaro, 0.18f, FMath::RandBool(), 7.f);
 			}
 		}
 	}
@@ -496,16 +870,35 @@ void UKitFilo::TerminarCirculo()
 	ACharacter* C = Personaje();
 	TiempoCirculo = 0.f;
 	CdCirculo = EsperaCirculo;
+	FinBurbuja = 0.35f;
 	for (UStaticMeshComponent* A : Anillo)
 	{
 		A->SetVisibility(false);
 	}
-	if (C)
+	if (!C)
 	{
-		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		return;
+	}
+	C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	// Giro final cortando a todo alrededor (cuadros 5 a 17 de la animacion).
+	const float Vel = 1.1f;
+	if (!TocarAnim(AnimCirculoFinal, Vel, 0.08f, 0.25f))
+	{
 		TocarSeccion(MontajeCargado, TEXT("Attack"), 1.2f);
-		// Corte final: todo lo que quedo adentro recibe un golpe fuerte.
-		const FVector Centro = C->GetActorLocation();
+	}
+	const FVector Centro = C->GetActorLocation();
+	const float Yaw0 = C->GetActorRotation().Yaw;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Despues((5.f + i * 3.f) / 30.f / Vel, [this, Centro, Yaw0, i]()
+		{
+			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 15.f), FRotator(0.f, Yaw0 + 60.f + i * 90.f, -6.f), RadioCirculo * 0.95f, ColorDorado, 0.32f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 15.f), FRotator(0.f, Yaw0 + 60.f + i * 90.f, -6.f), RadioCirculo * 0.8f, ColorTajo, 0.28f, false, 5.f);
+		});
+	}
+	// Corte final: todo lo que quedo adentro recibe un golpe fuerte, justo a la mitad del giro.
+	Despues(11.f / 30.f / Vel, [this, Centro]()
+	{
 		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
@@ -513,11 +906,8 @@ void UKitFilo::TerminarCirculo()
 				It->RecibirDano(30.f, Centro);
 			}
 		}
-		for (int32 i = 0; i < 6; ++i)
-		{
-			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 20.f), FRotator(0.f, i * 30.f, 0.f), RadioCirculo * 2.f, false, 0.25f);
-		}
-	}
+	});
+	Ocupado = 0.6f;
 }
 
 void UKitFilo::AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos)
@@ -559,9 +949,16 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 			Monstruo->Aturdir(2.5f);
 			Monstruo->RecibirDano(40.f, C->GetActorLocation());
 			MirarHacia(Monstruo->GetActorLocation());
-			TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
-			AEfectoTajo::Crear(GetWorld(), Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f), FRotator(0.f, Hacia.Rotation().Yaw + 90.f, 30.f), 280.f, true, 0.3f);
-			AEfectoTajo::Crear(GetWorld(), Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f), FRotator(0.f, Hacia.Rotation().Yaw + 90.f, -30.f), 280.f, true, 0.34f);
+			// Contraataque con el corte de reves (diagonal hacia arriba).
+			if (!(AnimCortes.IsValidIndex(1) && TocarAnim(AnimCortes[1], 1.6f, 0.03f, 0.22f)))
+			{
+				TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
+			}
+			GolpeCombo = 1;
+			Despues(0.06f, [this]() { TajoDelCombo(1); });
+			const FVector Sobre = Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f);
+			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, 35.f), 120.f, ColorDorado, 0.3f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, -35.f), 120.f, ColorDorado, 0.34f, true, 8.f);
 			Mensaje(TEXT("PARRY!"), FLinearColor(1.f, 0.8f, 0.3f), 1.f);
 		}
 		else
