@@ -57,6 +57,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combate")
 	TObjectPtr<UDatosArmaJE> Arma;
 
+	/** Multiplica todas las sacudidas de camara (1 = como vienen pedidas). Ninguna pasa de SacudidaMaxima cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combate|Feedback", meta = (ClampMin = "0"))
+	float IntensidadSacudida = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combate|Feedback", meta = (ClampMin = "0"))
+	float SacudidaMaxima = 3.f;
+	/** Ninguna pausa de golpe de un ataque pasa de esto (segundos). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combate|Feedback", meta = (ClampMin = "0"))
+	float PausaMaxima = 0.09f;
+
 	// ---------- Controles ----------
 	/** Clic de ataque ligero. Si no se puede ahora, queda guardado un momento y sale en cuanto se pueda. */
 	void PedirLigero();

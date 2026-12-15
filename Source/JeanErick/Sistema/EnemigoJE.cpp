@@ -23,6 +23,8 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 AEnemigoJE::AEnemigoJE()
 {
@@ -431,9 +433,9 @@ void AEnemigoJE::ActualizarCuerpo(float Dt)
 		Escala = FMath::Max(0.01f, RestanteMuerte());
 	}
 	Malla->SetRelativeScale3D(DatosEnUso->EscalaMalla * Escala);
-	const FVector Temblor = Golpeado > 0.f ? FVector(FMath::FRandRange(-6.f, 6.f), FMath::FRandRange(-6.f, 6.f), 0.f) : FVector::ZeroVector;
-	Malla->SetRelativeLocation(Temblor);
-	Malla->SetRelativeRotation(Estado == EEstadoEnemigoJE::Stagger ? FRotator(-18.f, 0.f, 8.f * FMath::Sin(Tiempo * 14.f)) : FRotator::ZeroRotator);
+	Escala *= 1.f - 0.07f * FuerzaGolpeado();
+	Malla->SetRelativeLocation(DesplazamientoGolpe());
+	Malla->SetRelativeRotation((Estado == EEstadoEnemigoJE::Stagger ? FRotator(-18.f, 0.f, 8.f * FMath::Sin(Tiempo * 14.f)) : FRotator::ZeroRotator) + LadeoGolpe());
 }
 
 // =====================================================================
@@ -574,6 +576,35 @@ void AEnemigoJE::TerminarAtaque()
 // Recibir
 // =====================================================================
 
+float AEnemigoJE::FuerzaGolpeado() const
+{
+	if (Golpeado <= 0.f || GolpeadoTotal <= 0.f)
+	{
+		return 0.f;
+	}
+	// Sube de golpe y vuelve suave: t^2 de la fraccion que queda.
+	const float A = FMath::Clamp(Golpeado / GolpeadoTotal, 0.f, 1.f);
+	return A * A * PesoGolpe;
+}
+
+FVector AEnemigoJE::DesplazamientoGolpe() const
+{
+	const float F = FuerzaGolpeado();
+	return F > 0.f ? GetActorTransform().InverseTransformVectorNoScale(DirGolpe) * 14.f * F : FVector::ZeroVector;
+}
+
+FRotator AEnemigoJE::LadeoGolpe() const
+{
+	const float F = FuerzaGolpeado();
+	if (F <= 0.f)
+	{
+		return FRotator::ZeroRotator;
+	}
+	// Se inclina alejandose del golpe: hacia atras si le pegan de frente, de costado si le pegan al lado.
+	const FVector L = GetActorTransform().InverseTransformVectorNoScale(DirGolpe);
+	return FRotator(-L.X * 12.f * F, 0.f, L.Y * 12.f * F);
+}
+
 float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 {
 	if (!EstaVivo() || !DatosEnUso || Info.Cantidad <= 0.f)
@@ -583,13 +614,24 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
 	Vida -= Hecho;
 	SinDano = 0.f;
-	Golpeado = FMath::Max(Golpeado, 0.15f + Info.Empuje / 4000.f);
 	FVector Dir = GetActorLocation() - Info.Origen;
 	Dir.Z = 0.f;
+	// Reaccion: corta en los ligeros, mas larga y marcada en los que empujan (pesados, finales de combo).
+	GolpeadoTotal = 0.16f + FMath::Min(Info.Empuje, 800.f) / 4000.f;
+	Golpeado = GolpeadoTotal;
+	DirGolpe = Dir.GetSafeNormal();
+	PesoGolpe = FMath::Clamp(0.45f + Info.Empuje / 1000.f + (Info.bCritico ? 0.2f : 0.f), 0.45f, 1.f);
 	const float Fuerza = Info.Empuje > 0.f ? Info.Empuje : FMath::Min(600.f, 150.f + Hecho * 8.f);
 	Empuje = Dir.GetSafeNormal() * Fuerza * (1.f - DatosEnUso->ResistenciaEmpuje);
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
+	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
+	if (bRegistrar)
+	{
+		UE_LOG(LogTemp, Display, TEXT("ENEMIGO_GOLPE t=%.2f dano=%.1f%s tipo=%s vida=%.0f aguante=%.0f reaccion=%.2fs peso=%.2f"),
+			GetWorld()->GetTimeSeconds(), Hecho, Info.bCritico ? TEXT(" CRITICO") : TEXT(""), *Info.Tipo.ToString(), Vida, AguanteActual,
+			GolpeadoTotal, PesoGolpe);
+	}
 	if (Vida <= 0.f)
 	{
 		Morir();
@@ -619,6 +661,10 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 
 void AEnemigoJE::Stagger()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("ENEMIGO_STAGGER t=%.2f"), GetWorld()->GetTimeSeconds());
+	}
 	AguanteActual = DatosEnUso->Aguante;
 	Estado = EEstadoEnemigoJE::Stagger;
 	Reloj = DatosEnUso->DuracionStagger;

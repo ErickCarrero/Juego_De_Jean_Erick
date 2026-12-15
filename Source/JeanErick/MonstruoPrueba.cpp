@@ -75,12 +75,14 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		Inflado = FMath::Max(0.01f, RestanteMuerte());
 	}
 	const float Resp = 1.f + FMath::Sin(Tiempo * 3.f) * 0.03f;
-	const FVector Temblor = Golpeado > 0.f ? FVector(FMath::FRandRange(-6.f, 6.f), FMath::FRandRange(-6.f, 6.f), 0.f) : FVector::ZeroVector;
+	// Reaccion al golpe: se va hacia atras, se ladea y se aplasta un poco (en vez de temblar al azar).
+	const FVector Temblor = DesplazamientoGolpe();
+	Inflado *= 1.f - 0.07f * FuerzaGolpeado();
 	const bool bTambalea = Estado == EEstadoEnemigoJE::Stagger;
 	const FRotator Ladeo = bTambalea ? FRotator(-14.f, 0.f, 10.f * FMath::Sin(Tiempo * 12.f)) : FRotator::ZeroRotator;
 	Cuerpo->SetRelativeScale3D(FVector(1.6f, 1.4f, 1.3f * Resp) * Inflado);
 	Cuerpo->SetRelativeLocation(FVector(0.f, 0.f, 75.f) + Temblor);
-	Cuerpo->SetRelativeRotation(Ladeo);
+	Cuerpo->SetRelativeRotation(Ladeo + LadeoGolpe());
 	Cabeza->SetRelativeLocation(FVector(55.f * Inflado, 0.f, (bTambalea ? 100.f : 120.f) * Inflado) + Temblor);
 	const float Ojo = EstaPreparando() ? 0.22f : 0.13f;
 	OjoIzq->SetRelativeScale3D(FVector(Ojo));

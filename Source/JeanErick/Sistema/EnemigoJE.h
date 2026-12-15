@@ -269,6 +269,12 @@ protected:
 	float RestanteMuerte() const;
 	const FAtaqueEnemigoJE* AtaqueActual() const;
 	const UDatosEnemigoJE* D() const { return DatosEnUso; }
+	/** Reaccion corta a cada golpe (estremecerse): el cuerpo se va hacia atras, se ladea y se aplasta un
+	 *  poco, y vuelve. Es solo visual (no corta lo que el enemigo estaba haciendo; para eso esta el aguante). */
+	float FuerzaGolpeado() const;
+	/** Desplazamiento del cuerpo (en el espacio del actor) y ladeo por el ultimo golpe. */
+	FVector DesplazamientoGolpe() const;
+	FRotator LadeoGolpe() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
 	TObjectPtr<USceneComponent> Raiz;
@@ -286,8 +292,12 @@ protected:
 	EEstadoEnemigoJE Estado = EEstadoEnemigoJE::Quieto;
 	float Tiempo = 0.f;
 	float Reloj = 0.f;
-	/** Segundos que le quedan de "recien golpeado" (para temblar o parpadear). */
+	/** Segundos que le quedan de "recien golpeado" (para la reaccion del cuerpo). */
 	float Golpeado = 0.f;
+	float GolpeadoTotal = 0.15f;
+	/** De donde vino el ultimo golpe hacia el enemigo (mundo, horizontal) y que tan fuerte fue (0 a 1). */
+	FVector DirGolpe = FVector::ZeroVector;
+	float PesoGolpe = 0.f;
 	FVector Casa = FVector::ZeroVector;
 	FVector Empuje = FVector::ZeroVector;
 	int32 FaseJefe = 0;

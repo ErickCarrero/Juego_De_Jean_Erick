@@ -4,6 +4,7 @@
 #include "MotionWarpingComponent.h"
 
 #include "EnemigoJE.h"
+#include "MonstruoPrueba.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
@@ -408,6 +409,10 @@ void UKitFilo::BeginPlay()
 	{
 		PrepararVistas();
 	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
+	{
+		PrepararPruebaCombate();
+	}
 }
 
 void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -597,6 +602,62 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	bEsq = bEsqAhora;
 }
 
+void UKitFilo::PrepararPruebaCombate()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_INICIO"));
+	// Piso plano lejos del nivel y un monstruo de prueba a 2.5 m delante.
+	const FVector Centro(0.f, 40000.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(100.f, 100.f, 1.f));
+	}
+	const FVector Pies = Centro + FVector(0.f, 0.f, 50.f);
+	C->TeleportTo(Pies + FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	TWeakObjectPtr<AEnemigoJE> Monstruo = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + FVector(250.f, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), Params);
+	auto Mirar = [this, Monstruo]()
+	{
+		ACharacter* Ch = Personaje();
+		APlayerController* PC = Ch ? Cast<APlayerController>(Ch->GetController()) : nullptr;
+		if (PC && Monstruo.IsValid())
+		{
+			FVector D = Monstruo->GetActorLocation() - Ch->GetActorLocation();
+			D.Z = 0.f;
+			PC->SetControlRotation(FRotator(-10.f, D.Rotation().Yaw, 0.f));
+		}
+	};
+	auto Anotar = [this, Monstruo](const TCHAR* Que)
+	{
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
+			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
+	};
+	Despues(1.0f, [Mirar, Anotar]() { Mirar(); Anotar(TEXT("listo")); });
+	// Combo de tres cortes apretando cada vez durante el corte anterior (buffer).
+	Despues(1.5f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(1.75f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(2.05f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(3.2f, [Anotar]() { Anotar(TEXT("despues del combo")); });
+	Despues(3.6f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Pesado); });
+	Despues(5.0f, [Anotar]() { Anotar(TEXT("despues del fuerte")); });
+	// Paso fantasma y combo que sigue desde el segundo corte.
+	Despues(5.5f, [this, Mirar]() { Mirar(); GuardarAccion(EAccionGuardadaFilo::Paso); });
+	Despues(6.0f, [this, Mirar, Anotar]() { Anotar(TEXT("despues del paso")); Mirar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.3f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(7.5f, [this, Anotar]() { Anotar(TEXT("Q otra vez (en enfriamiento)")); GuardarAccion(EAccionGuardadaFilo::Paso); });
+	// Circulo de filos con el monstruo cerca.
+	Despues(8.5f, [this, Mirar, Anotar]() { Mirar(); Anotar(TEXT("circulo")); GuardarAccion(EAccionGuardadaFilo::Circulo); });
+	Despues(12.5f, [Anotar]() { Anotar(TEXT("despues del circulo")); });
+	Despues(13.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
 void UKitFilo::GuardarAccion(EAccionGuardadaFilo Accion)
 {
 	AccionGuardada = Accion;
@@ -726,7 +787,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->Alcance = 240.f;
 	Arma->VentanaCombo = 0.9f;
 	Arma->Impacto.Sonido = Sonido(TEXT("S_Impacto_Corte"));
-	Arma->Impacto.PausaGolpe = 0.035f;
+	Arma->Impacto.PausaGolpe = 0.03f;
 	Arma->Impacto.EscalaSacudida = 1.5f;
 	Arma->Sonidos.Critico = Sonido(TEXT("S_Critico"));
 	Arma->Sonidos.CargaLista = Sonido(TEXT("S_CargaLista"));
@@ -764,7 +825,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 500.f, 1));
 	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 850.f, 2);
 	Final.Empuje = 520.f;
-	Final.Impacto.PausaGolpe = 0.06f;
+	Final.Impacto.PausaGolpe = 0.05f;
 	Final.Impacto.EscalaSacudida = 3.f;
 	Final.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Final.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
@@ -794,7 +855,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Pesado.MultDanoCarga = 1.6f;
 	Pesado.Visual = 2;
 	Pesado.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
-	Pesado.Impacto.PausaGolpe = 0.07f;
+	Pesado.Impacto.PausaGolpe = 0.06f;
 	Pesado.Impacto.EscalaSacudida = 4.5f;
 	Pesado.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Arma->ComboPesado.Reset();
@@ -811,7 +872,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Picada.AnchoArco = -1.f;
 	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
 	Picada.Empuje = 600.f;
-	Picada.Impacto.PausaGolpe = 0.06f;
+	Picada.Impacto.PausaGolpe = 0.05f;
 	Picada.Impacto.EscalaSacudida = 4.f;
 	Picada.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
 	Picada.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));

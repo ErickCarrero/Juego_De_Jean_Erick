@@ -160,6 +160,9 @@ private:
 	/** Capturas de validacion (-PruebaVistas): corre en linea recta y saca fotos de lado, de frente y de atras del
 	 *  Normal Run, el Ninja Run y las dos transiciones (Saved/Vistas). */
 	void PrepararVistas();
+	/** Prueba de combate (-PruebaCombate): pone un monstruo de prueba delante y usa combo, fuerte, Paso fantasma
+	 *  y Circulo; el log anota dano, reacciones, stagger, enfriamientos y feedback. Cierra sola. */
+	void PrepararPruebaCombate();
 	void Foto(const FString& Nombre);
 	void PasoFantasma();
 	void EmpezarCirculo();

@@ -72,7 +72,7 @@ namespace
 {
 	bool RegistrarPrueba()
 	{
-		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
+		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
 		return bSi;
 	}
 }
@@ -554,7 +554,7 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 
 	// Pausa de golpe: corta, mas larga en pesados cargados y criticos, nunca exagerada.
 	float PausaS = (I.PausaGolpe > 0.f ? I.PausaGolpe : D.PausaGolpe) * (1.f + 0.6f * CargaUsada) + (Info.bCritico ? 0.015f : 0.f);
-	PausaGolpe(Objetivo, FMath::Min(PausaS, 0.12f));
+	PausaGolpe(Objetivo, FMath::Min(PausaS, PausaMaxima));
 
 	// Sacudida: la clase del arma si tiene; si no, la propia (EscalaSacudida = cm).
 	const bool bPropia = I.Sacudida != nullptr || I.EscalaSacudida > 0.f;
@@ -599,6 +599,10 @@ void UComponenteCombateJE::PausaGolpe(AActor* Objetivo, float Segundos)
 		return;
 	}
 	Pausa = FMath::Max(Pausa, Segundos);
+	if (RegistrarPrueba())
+	{
+		UE_LOG(LogTemp, Display, TEXT("FEEDBACK pausa=%.3fs"), Segundos);
+	}
 	if (Objetivo)
 	{
 		Objetivo->CustomTimeDilation = 0.05f;
@@ -632,6 +636,12 @@ void UComponenteCombateJE::TickPausa(float Dt)
 void UComponenteCombateJE::Sacudir(float Amplitud, float Segundos)
 {
 	ACharacter* C = Personaje();
+	// Poca sacudida: se siente el golpe sin marear (todas pasan por aqui, tambien las de las habilidades).
+	Amplitud = FMath::Min(Amplitud * IntensidadSacudida, SacudidaMaxima);
+	if (RegistrarPrueba())
+	{
+		UE_LOG(LogTemp, Display, TEXT("FEEDBACK sacudida=%.2fcm %.2fs"), Amplitud, Segundos);
+	}
 	if (!C || !C->IsLocallyControlled() || Amplitud <= 0.f)
 	{
 		return;
