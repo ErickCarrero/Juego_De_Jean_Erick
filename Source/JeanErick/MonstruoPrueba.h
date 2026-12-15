@@ -21,6 +21,7 @@ public:
 	AMonstruoPrueba();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Le pegan. Desde = donde vino el golpe (para empujarlo). */

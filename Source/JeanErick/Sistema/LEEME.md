@@ -23,3 +23,16 @@ Efectos especiales ("al matar, explota"): crea un Blueprint hijo de `EfectoObjet
 **Activaciones** con el evento `Evento.Matar`, la probabilidad y el enfriamiento.
 
 Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
+
+## Combate por armas (`ComponenteCombateJE`, `SubsistemaCombateJE`)
+
+- Un arma es un `DatosArmaJE` (`Content/Datos/Armas/`). Cada ataque (`FPasoAtaqueJE`) tiene montaje y sección,
+  tiempos en segundos de animación (efecto, inicio y fin del golpe, cancelable, duración), daño, alcance, arco,
+  aturdir, empuje, avance o retroceso, carga y su impacto (sonido, partículas, sacudida, pausa de golpe).
+- Fases: anticipación, golpe (busca objetivos, cada uno una vez) y recuperación. Desde "Cancelable" se encadena;
+  lo que se aprieta antes queda guardado 0,4 s y sale solo. Esquivar espera a que terminen los cuadros del golpe.
+- Series: combo ligero, pesado (mantener para cargar), aéreo (picada al tocar el piso) y "atrás" (atrás + clic).
+- La velocidad de ataque es `Velocidad del paso × VelocidadAtaque del arma × atributo VelocidadAtaque`.
+- Los enemigos se registran en `SubsistemaCombateJE` y reciben golpes por `IObjetivoDanoJE`.
+- `Tools/ImportarCombate.py` importa los sonidos (`Arte/Sonidos/Combate`) y crea `DA_Katana_Filo` para ajustarla
+  en el editor sin compilar.

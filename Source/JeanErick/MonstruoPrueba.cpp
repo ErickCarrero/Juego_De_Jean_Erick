@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "SubsistemaCombateJE.h"
 
 #include "KitFilo.h"
 #include "Components/StaticMeshComponent.h"
@@ -68,6 +69,19 @@ void AMonstruoPrueba::BeginPlay()
 	Vida = VidaMax;
 	Reloj = FMath::FRandRange(0.f, 1.f);
 	ActualizarBarra();
+	if (USubsistemaCombateJE* Sub = USubsistemaCombateJE::De(this))
+	{
+		Sub->Registrar(this);
+	}
+}
+
+void AMonstruoPrueba::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (USubsistemaCombateJE* Sub = USubsistemaCombateJE::De(this))
+	{
+		Sub->Quitar(this);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AMonstruoPrueba::PegarAlSuelo()
@@ -265,7 +279,15 @@ float AMonstruoPrueba::RecibirDanoJE(const FInfoDanoJE& Info)
 		return 0.f;
 	}
 	RecibirDano(Info.Cantidad, Info.Origen);
-	if (Info.Aturdir > 0.f)
+	if (Info.Empuje > 0.f)
+	{
+		// Golpes con empuje propio (pesados): lo mandan mas lejos y tiembla mas.
+		FVector Dir = GetActorLocation() - Info.Origen;
+		Dir.Z = 0.f;
+		Empuje = Dir.GetSafeNormal() * Info.Empuje;
+		Golpeado = FMath::Max(Golpeado, 0.15f + Info.Empuje / 4000.f);
+	}
+	if (Info.Aturdir > 0.f && EstaVivo())
 	{
 		Aturdir(Info.Aturdir);
 	}

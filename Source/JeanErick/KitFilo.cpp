@@ -8,6 +8,9 @@
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
 #include "DanoJE.h"
+#include "ComponenteCombateJE.h"
+#include "DatosJE.h"
+#include "Misc/PackageName.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -290,6 +293,7 @@ void UKitFilo::BeginPlay()
 			Warping = NewObject<UMotionWarpingComponent>(C, TEXT("MotionWarpingFilo"));
 			Warping->RegisterComponent();
 		}
+		PrepararCombate(C);
 
 		// Camara de tercera persona estilo Risk of Rain 2: detras y un poco arriba del personaje,
 		// que queda abajo de la mira; mas cerca y con un poco de retraso suave al moverse.
@@ -520,9 +524,19 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	}
 	else if (Muerto <= 0.f)
 	{
-		// Esquivar corta cualquier ataque (menos el circulo).
+		// Esquivar corta cualquier ataque (menos el circulo), salvo en los cuadros del golpe: ahi espera a que
+		// el golpe termine (el ataque se compromete) y sale solo.
+		if (Combate)
+		{
+			Combate->FijarPesadoMantenido(bFAhora);
+		}
 		if (bEsqAhora && !bEsq)
 		{
+			bEsquivaPendiente = true;
+		}
+		if (bEsquivaPendiente && !(Combate && Combate->EnGolpe()))
+		{
+			bEsquivaPendiente = false;
 			Esquivar();
 		}
 		if (bIzqAhora && !bIzq && !bGuardia)
@@ -542,9 +556,13 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			EmpezarCirculo();
 		}
 		// Guardia: mientras mantienes el clic derecho pone la katana de frente y se planta.
-		if (bDerAhora && !bGuardia && Ocupado <= 0.f)
+		if (bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
 		{
 			bGuardia = true;
+			if (Combate)
+			{
+				Combate->Interrumpir();
+			}
 			InicioGuardia = Reloj;
 			if (Movimiento)
 			{
@@ -630,68 +648,273 @@ void UKitFilo::Despues(float Segundos, TFunction<void()> Que)
 	Pendientes.Add(MoveTemp(P));
 }
 
-void UKitFilo::Combo()
+// =====================================================================
+// Combate con la katana (datos del arma + lo visual propio de Filo)
+// =====================================================================
+
+void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 {
-	if (Ocupado > 0.f)
+	if (!Arma)
 	{
 		return;
 	}
-	ACharacter* C = Personaje();
-	PasoCombo = VentanaCombo > 0.f ? (PasoCombo + 1) % 3 : 0;
-	GolpeCombo = PasoCombo;
-	MirarComoLaCamara();
-	if (Movimiento)
+	auto Montaje = [](const TCHAR* Nombre)
 	{
-		Movimiento->CortarSprint();
+		return LoadObject<UAnimMontage>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Montajes/%s.%s"), Nombre, Nombre));
+	};
+	auto Sonido = [](const TCHAR* Nombre)
+	{
+		return TSoftObjectPtr<USoundBase>(FSoftObjectPath(FString::Printf(TEXT("/Game/Audio/Combate/%s.%s"), Nombre, Nombre)));
+	};
+	UAnimMontage* Combo = Montaje(TEXT("AM_Filo_Combo"));
+	UAnimMontage* Fuerte = Montaje(TEXT("AM_Filo_Fuerte"));
+	const float F = 1.f / 30.f; // las animaciones de Filo estan a 30 cuadros por segundo
+
+	Arma->Nombre = FText::FromString(TEXT("Katana de Filo"));
+	Arma->Descripcion = FText::FromString(TEXT("Hoja rapida: combo de tres cortes, corte fuerte cargable, corte en retirada y picada desde el aire."));
+	Arma->DanoBase = 20.f;
+	Arma->VelocidadAtaque = 1.f;
+	Arma->Alcance = 240.f;
+	Arma->VentanaCombo = 0.9f;
+	Arma->Impacto.Sonido = Sonido(TEXT("S_Impacto_Corte"));
+	Arma->Impacto.PausaGolpe = 0.035f;
+	Arma->Impacto.EscalaSacudida = 1.5f;
+	Arma->Sonidos.Critico = Sonido(TEXT("S_Critico"));
+	Arma->Sonidos.CargaLista = Sonido(TEXT("S_CargaLista"));
+	Arma->Sonidos.Bloqueo = Sonido(TEXT("S_Bloqueo"));
+	Arma->Sonidos.Parry = Sonido(TEXT("S_Parry"));
+
+	// Combo ligero: mismos cuadros que antes (tajo en 4/4/7, golpe en 7/8/10), ahora con ventana de golpe,
+	// punto de cancelacion y recuperacion.
+	auto Corte = [&](FName Seccion, float CuadroTajo, float CuadroGolpe, float Cancelar, float Dur, float MultDano, float Alcance, float Aturdir, float Avance, int32 Visual)
+	{
+		FPasoAtaqueJE P;
+		P.Montaje = Combo;
+		P.Seccion = Seccion;
+		P.Velocidad = 1.3f;
+		P.TiempoEfecto = CuadroTajo * F;
+		P.InicioGolpe = CuadroGolpe * F - 0.03f;
+		P.FinGolpe = CuadroGolpe * F + 0.06f;
+		P.Cancelable = Cancelar;
+		P.Duracion = Dur;
+		P.MultDano = MultDano;
+		P.Alcance = Alcance;
+		P.AnchoArco = 0.25f;
+		P.Aturdir = Aturdir;
+		P.Avance = Avance;
+		P.Tipo = EtiquetasJE::Ataque_Ligero;
+		P.Visual = Visual;
+		P.SonidoAire = Sonido(TEXT("S_Aire_Ligero"));
+		return P;
+	};
+	Arma->ComboLigero.Reset();
+	Arma->ComboLigero.Add(Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.1f, 0.75f, 1.f, 240.f, 0.f, 500.f, 0));
+	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.1f, 0.8f, 1.f, 240.f, 0.f, 500.f, 1));
+	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.65f, 0.95f, 1.75f, 280.f, 1.2f, 850.f, 2);
+	Final.Empuje = 520.f;
+	Final.Impacto.PausaGolpe = 0.06f;
+	Final.Impacto.EscalaSacudida = 3.f;
+	Final.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Final.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Arma->ComboLigero.Add(Final);
+
+	// Pesado: salto con corte en diagonal (golpe en el cuadro 14). Mantener el boton lo carga en la pose de
+	// anticipacion (cuadro 9): hasta 60% mas de dano, mas empuje y mas peso en el impacto.
+	FPasoAtaqueJE Pesado;
+	Pesado.Montaje = Fuerte;
+	Pesado.Velocidad = 1.15f;
+	Pesado.TiempoEfecto = 12.f * F;
+	Pesado.InicioGolpe = 14.f * F - 0.03f;
+	Pesado.FinGolpe = 14.f * F + 0.07f;
+	Pesado.Cancelable = 27.f * F;
+	Pesado.Duracion = 1.1f;
+	Pesado.MultDano = 2.25f;
+	Pesado.Alcance = 300.f;
+	Pesado.AnchoArco = 0.3f;
+	Pesado.Aturdir = 1.5f;
+	Pesado.Empuje = 700.f;
+	Pesado.Tipo = EtiquetasJE::Ataque_Pesado;
+	Pesado.CargaInicio = 9.f * F;
+	Pesado.CargaMaxima = 0.8f;
+	Pesado.MultDanoCarga = 1.6f;
+	Pesado.Visual = 2;
+	Pesado.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Pesado.Impacto.PausaGolpe = 0.07f;
+	Pesado.Impacto.EscalaSacudida = 4.5f;
+	Pesado.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Arma->ComboPesado.Reset();
+	Arma->ComboPesado.Add(Pesado);
+
+	// Corte en retirada (atras + clic): salta hacia atras y corta hacia adelante con el reves.
+	FPasoAtaqueJE Atras = Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.12f, 0.8f, 1.1f, 230.f, 0.f, 0.f, 1);
+	Atras.Retroceso = 750.f;
+	Arma->AtaqueAtras.Reset();
+	Arma->AtaqueAtras.Add(Atras);
+
+	// Picada (clic en el aire): baja en picada con el corte vertical y golpea todo alrededor al caer.
+	FPasoAtaqueJE Picada = Corte(TEXT("Corte3"), 7.f, 10.f, 0.6f, 0.9f, 1.5f, 260.f, 0.8f, 0.f, 3);
+	Picada.AnchoArco = -1.f;
+	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
+	Picada.Empuje = 600.f;
+	Picada.Impacto.PausaGolpe = 0.06f;
+	Picada.Impacto.EscalaSacudida = 4.f;
+	Picada.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Picada.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Arma->AtaqueAereo.Reset();
+	Arma->AtaqueAereo.Add(Picada);
+}
+
+void UKitFilo::PrepararCombate(ACharacter* C)
+{
+	Combate = C->FindComponentByClass<UComponenteCombateJE>();
+	if (!Combate)
+	{
+		Combate = NewObject<UComponenteCombateJE>(C, TEXT("CombateFilo"));
+		Combate->RegisterComponent();
 	}
-	// Cada corte es una seccion del montaje AM_Filo_Combo (Corte1, Corte2, Corte3); el tajo de luz sale cuando
-	// la espada empieza a pasar y el golpe llega a la mitad del corte. Si Filo va corriendo, el montaje solo
-	// mueve el torso y las piernas siguen (lo hace el ABP).
-	static const FName Secciones[] = { TEXT("Melee01"), TEXT("Melee02"), TEXT("Melee03") };
-	static const FName SeccionesFilo[] = { TEXT("Corte1"), TEXT("Corte2"), TEXT("Corte3") };
-	const float Vel = 1.3f;
-	bool bConAnim = TocarMontaje(AMCombo, Vel, SeccionesFilo[PasoCombo]);
-	if (!bConAnim)
+	// El arma editable en el editor si existe; si no, la katana armada en codigo con los mismos valores.
+	UDatosArmaJE* Katana = nullptr;
+	if (FPackageName::DoesPackageExist(TEXT("/Game/Datos/Armas/DA_Katana_Filo")))
 	{
-		bConAnim = AnimCortes.IsValidIndex(PasoCombo) && TocarAnim(AnimCortes[PasoCombo], Vel, 0.05f, 0.22f);
+		Katana = LoadObject<UDatosArmaJE>(nullptr, TEXT("/Game/Datos/Armas/DA_Katana_Filo.DA_Katana_Filo"));
 	}
-	if (!bConAnim)
+	if (!Katana)
 	{
-		TocarSeccion(MontajeCombo, Secciones[PasoCombo], 1.5f);
+		Katana = NewObject<UDatosArmaJE>(this, TEXT("KatanaFilo"));
+		LlenarKatana(Katana);
 	}
-	// Cuadros (a 30 por segundo) donde la espada empieza a cortar y donde pasa por el centro.
-	static const float CuadroTajo[] = { 4.f, 4.f, 7.f };
-	static const float CuadroGolpe[] = { 7.f, 8.f, 10.f };
-	const int32 Paso = PasoCombo;
-	const float TTajo = bConAnim ? CuadroTajo[Paso] / 30.f / Vel : 0.06f;
-	const float TGolpe = bConAnim ? CuadroGolpe[Paso] / 30.f / Vel : 0.12f;
-	// Quieto, se lanza un poco hacia adelante en cada corte (mas en el ultimo, justo cuando baja la espada).
-	// Corriendo no: las piernas siguen su camino.
-	const bool bQuieto = !Movimiento || Movimiento->DireccionPedida().IsNearlyZero();
-	Despues(TTajo * 0.6f, [this, Paso, bQuieto]()
+	Combate->Arma = Katana;
+
+	TWeakObjectPtr<UKitFilo> Yo(this);
+	Combate->DireccionPedida = [Yo]()
 	{
-		ACharacter* Ch = Personaje();
-		if (Ch && bQuieto)
+		return Yo.IsValid() && Yo->Movimiento ? Yo->Movimiento->DireccionPedida() : FVector::ZeroVector;
+	};
+	Combate->AntesDeAtacar = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
 		{
-			Ch->LaunchCharacter(Ch->GetActorForwardVector() * (Paso == 2 ? 850.f : 500.f), true, false);
+			return;
 		}
-	});
-	Despues(TTajo, [this, Paso]() { TajoDelCombo(Paso); });
-	Despues(TGolpe, [this, Paso]()
-	{
-		const bool bUltimo = Paso == 2;
-		PegarEnArco(bUltimo ? 280.f : 240.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f, 0.25f, EtiquetasJE::Ataque_Ligero);
-		if (bUltimo)
+		K->MirarComoLaCamara();
+		if (K->Movimiento)
 		{
-			// El golpe de arriba abajo levanta polvo de niebla al frente.
-			if (ACharacter* Ch = Personaje())
+			K->Movimiento->CortarSprint();
+			if (S == ESerieAtaqueJE::Pesado)
 			{
-				AEfectoNiebla::Crear(GetWorld(), Ch->GetActorLocation() + Ch->GetActorForwardVector() * 130.f - FVector(0.f, 0.f, 70.f), 0.7f, 0.6f, 7);
+				K->Movimiento->BloquearGiro(0.85f);
+			}
+			else if (S == ESerieAtaqueJE::Atras)
+			{
+				K->Movimiento->BloquearGiro(0.5f);
 			}
 		}
-	});
-	Ocupado = Paso == 2 ? 0.5f : TGolpe + 0.08f;
-	VentanaCombo = 0.9f;
+		// Motion Warping del pesado: con un monstruo apuntado a menos de 7 m, el salto termina justo delante de el.
+		if (S == ESerieAtaqueJE::Pesado && K->Warping)
+		{
+			AMonstruoPrueba* Obj = K->ObjetivoApuntado();
+			FVector Hacia = Obj ? Obj->GetActorLocation() - Ch->GetActorLocation() : FVector::ZeroVector;
+			Hacia.Z = 0.f;
+			if (Obj && Hacia.Size() < 700.f)
+			{
+				const FVector Donde = Obj->GetActorLocation() - Hacia.GetSafeNormal() * 120.f;
+				K->Warping->AddOrUpdateWarpTargetFromLocationAndRotation(TEXT("Objetivo"), FVector(Donde.X, Donde.Y, Ch->GetActorLocation().Z), Hacia.Rotation());
+			}
+			else
+			{
+				K->Warping->RemoveWarpTarget(TEXT("Objetivo"));
+			}
+		}
+	};
+	Combate->AlEfecto = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		if (UKitFilo* K = Yo.Get())
+		{
+			const int32 V = FMath::Clamp(P.Visual, 0, 2);
+			K->GolpeCombo = V;
+			K->TajoDelCombo(V);
+		}
+	};
+	Combate->AlAbrirGolpe = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
+		{
+			return;
+		}
+		const FVector Pos = Ch->GetActorLocation();
+		const FVector Fwd = Ch->GetActorForwardVector();
+		if (S == ESerieAtaqueJE::Aereo)
+		{
+			// Aterriza: anillo de niebla y tajos que suben del piso alrededor.
+			AEfectoNiebla::Crear(K->GetWorld(), Pos - FVector(0.f, 0.f, 80.f), 1.3f, 0.8f, 12);
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const float Yaw = Ch->GetActorRotation().Yaw + i * 60.f;
+				AEfectoTajo::Crear(K->GetWorld(), Pos + FRotator(0.f, Yaw, 0.f).Vector() * 140.f - FVector(0.f, 0.f, 60.f), FRotator(0.f, Yaw, -90.f),
+					130.f, i % 2 == 0 ? ColorTajo : ColorDorado, 0.26f, false, 6.f);
+			}
+		}
+		else if (S == ESerieAtaqueJE::Pesado)
+		{
+			AEfectoNiebla::Crear(K->GetWorld(), Pos + Fwd * 140.f - FVector(0.f, 0.f, 70.f), 0.9f + 0.4f * K->Combate->Carga(), 0.7f, 8);
+		}
+		else if (P.Visual == 2)
+		{
+			// El golpe de arriba abajo levanta polvo de niebla al frente.
+			AEfectoNiebla::Crear(K->GetWorld(), Pos + Fwd * 130.f - FVector(0.f, 0.f, 70.f), 0.7f, 0.6f, 7);
+		}
+	};
+	Combate->AlImpactar = [Yo](AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P)
+	{
+		UKitFilo* K = Yo.Get();
+		if (!K || !Objetivo)
+		{
+			return;
+		}
+		// Chispa del impacto: un tajo chico cruzado sobre el objetivo (dorado y doble si es critico o pesado).
+		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f));
+		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
+		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
+		if (bFuerte)
+		{
+			AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+				120.f, ColorDorado, 0.2f, true, 6.f);
+		}
+		if (Info.bCritico)
+		{
+			K->Mensaje(TEXT("Critico"), FLinearColor(1.f, 0.8f, 0.3f), 0.5f);
+		}
+	};
+	Combate->AlCargaLista = [Yo]()
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
+		{
+			return;
+		}
+		// Destello dorado en la hoja: la carga esta completa, suelta para el golpe maximo.
+		const FVector Hoja = Ch->GetActorLocation() + FVector(0.f, 0.f, 40.f);
+		const float Yaw = Ch->GetActorRotation().Yaw;
+		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, 60.f), 70.f, ColorDorado, 0.22f, false, 9.f);
+		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, -60.f), 70.f, ColorDorado, 0.22f, true, 9.f);
+		K->Combate->Sacudir(1.f, 0.1f);
+	};
+}
+
+void UKitFilo::Combo()
+{
+	// Los tiempos, el dano y el feedback del combo vienen del arma (LlenarKatana o DA_Katana_Filo).
+	if (Ocupado > 0.f || !Combate)
+	{
+		return;
+	}
+	Combate->PedirLigero();
 }
 
 void UKitFilo::TajoDelCombo(int32 Paso)
@@ -846,6 +1069,10 @@ void UKitFilo::PasoFantasma()
 	}
 	// Se deshace en niebla donde estaba, deja un rastro de humo y reaparece detras del monstruo
 	// saliendo de otra nube, con un corte desde la cadera.
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
 	const FVector Antes = C->GetActorLocation();
 	FVector Hacia = M->GetActorLocation() - Antes;
 	Hacia.Z = 0.f;
@@ -889,6 +1116,15 @@ void UKitFilo::PasoFantasma()
 		}
 		Danar(Objetivo.Get(), 30.f, Ch->GetActorLocation(), EtiquetasJE::Ataque_Habilidad);
 		Objetivo->Aturdir(2.f);
+		if (Combate)
+		{
+			Combate->PausaGolpe(Objetivo.Get(), 0.05f);
+			Combate->Sacudir(2.5f);
+			if (Combate->Arma)
+			{
+				Combate->Sonar(Combate->Arma->Impacto.Sonido, Objetivo->GetActorLocation(), 1.f);
+			}
+		}
 		// Una X de tajos sobre el monstruo.
 		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f) + Dir * 60.f;
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
@@ -927,6 +1163,10 @@ void UKitFilo::EmpezarCirculo()
 	if (!C || CdCirculo > 0.f)
 	{
 		return;
+	}
+	if (Combate)
+	{
+		Combate->Interrumpir();
 	}
 	TiempoCirculo = DuracionCirculo;
 	TicCirculo = 0.f;
@@ -1108,6 +1348,10 @@ void UKitFilo::TerminarCirculo()
 				It->Aturdir(0.8f);
 			}
 		}
+		if (Combate)
+		{
+			Combate->Sacudir(5.f, 0.22f);
+		}
 	});
 	Ocupado = 0.6f;
 }
@@ -1171,11 +1415,29 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, 35.f), 120.f, ColorDorado, 0.3f, false, 8.f);
 			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, -35.f), 120.f, ColorDorado, 0.34f, true, 8.f);
 			Mensaje(TEXT("PARRY!"), FLinearColor(1.f, 0.8f, 0.3f), 1.f);
+			if (Combate)
+			{
+				Combate->Interrumpir();
+				Combate->PausaGolpe(Monstruo, 0.09f);
+				Combate->Sacudir(4.f, 0.18f);
+				if (Combate->Arma)
+				{
+					Combate->Sonar(Combate->Arma->Sonidos.Parry, Choque);
+				}
+			}
 		}
 		else
 		{
 			C->LaunchCharacter(-Hacia.GetSafeNormal() * 380.f, true, false);
 			Mensaje(TEXT("Bloqueado"), FLinearColor(0.5f, 0.9f, 1.f), 0.7f);
+			if (Combate)
+			{
+				Combate->Sacudir(1.5f);
+				if (Combate->Arma)
+				{
+					Combate->Sonar(Combate->Arma->Sonidos.Bloqueo, Choque);
+				}
+			}
 		}
 		return;
 	}
@@ -1195,7 +1457,12 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 		return;
 	}
 	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
-	// Reaccion al golpe: el torso se sacude (si va corriendo, las piernas siguen).
+	// Reaccion al golpe: el torso se sacude (si va corriendo, las piernas siguen). Corta el ataque en curso.
+	if (Combate)
+	{
+		Combate->Interrumpir();
+		Combate->Sacudir(3.f, 0.16f);
+	}
 	TocarMontaje(AMGolpe, 1.f);
 }
 
@@ -1207,6 +1474,11 @@ void UKitFilo::Morir()
 		return;
 	}
 	Muerto = 2.8f;
+	bEsquivaPendiente = false;
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
 	bGuardia = false;
 	VentanaCombo = 0.f;
 	if (Movimiento)
@@ -1240,48 +1512,11 @@ bool UKitFilo::TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccio
 
 void UKitFilo::AtaqueFuerte()
 {
-	ACharacter* C = Personaje();
-	if (!C || Ocupado > 0.f || !AMFuerte || C->GetCharacterMovement()->IsFalling())
+	if (Ocupado > 0.f || !Combate)
 	{
 		return;
 	}
-	MirarComoLaCamara();
-	if (Movimiento)
-	{
-		Movimiento->CortarSprint();
-		Movimiento->BloquearGiro(0.85f);
-	}
-	// Motion Warping: con un monstruo apuntado a menos de 7 m, el salto termina justo delante de el
-	// (y mirandolo); si no hay, salta lo que dice la animacion (1.6 m).
-	if (Warping)
-	{
-		AMonstruoPrueba* Obj = ObjetivoApuntado();
-		FVector Hacia = Obj ? Obj->GetActorLocation() - C->GetActorLocation() : FVector::ZeroVector;
-		Hacia.Z = 0.f;
-		if (Obj && Hacia.Size() < 700.f)
-		{
-			const FVector Donde = Obj->GetActorLocation() - Hacia.GetSafeNormal() * 120.f;
-			Warping->AddOrUpdateWarpTargetFromLocationAndRotation(TEXT("Objetivo"), FVector(Donde.X, Donde.Y, C->GetActorLocation().Z), Hacia.Rotation());
-		}
-		else
-		{
-			Warping->RemoveWarpTarget(TEXT("Objetivo"));
-		}
-	}
-	const float Vel = 1.15f;
-	TocarMontaje(AMFuerte, Vel);
-	VentanaCombo = 0.f;
-	Ocupado = 27.f / 30.f / Vel;
-	// La hoja pasa por el frente en el cuadro 14: tajo grande y golpe fuerte que aturde.
-	Despues(12.f / 30.f / Vel, [this]() { TajoDelCombo(2); });
-	Despues(14.f / 30.f / Vel, [this]()
-	{
-		PegarEnArco(300.f, 45.f, 1.5f, 0.3f, EtiquetasJE::Ataque_Pesado);
-		if (ACharacter* Ch = Personaje())
-		{
-			AEfectoNiebla::Crear(GetWorld(), Ch->GetActorLocation() + Ch->GetActorForwardVector() * 140.f - FVector(0.f, 0.f, 70.f), 0.9f, 0.7f, 8);
-		}
-	});
+	Combate->PedirPesado();
 }
 
 void UKitFilo::Esquivar()
@@ -1306,6 +1541,10 @@ void UKitFilo::Esquivar()
 	if (bGuardia)
 	{
 		bGuardia = false;
+	}
+	if (Combate)
+	{
+		Combate->Interrumpir();
 	}
 	TocarMontaje(AMEsquivar, 1.2f);
 	Invulnerable = 0.42f;

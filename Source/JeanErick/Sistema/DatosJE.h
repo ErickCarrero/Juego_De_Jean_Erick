@@ -344,47 +344,124 @@ struct JEANERICK_API FImpactoJE
 	float PausaGolpe = 0.f;
 };
 
-/** Un ataque de un combo: animacion, dano, alcance y feedback. */
+/**
+ * Un ataque: animacion, tiempos, dano, alcance y feedback.
+ * Los tiempos van en segundos DE LA ANIMACION a velocidad 1 (desde el inicio de la seccion); el componente de combate
+ * los recorre al mismo ritmo que el montaje, asi el golpe siempre cae cuando la hoja pasa, aunque cambie la velocidad.
+ *   0 ... InicioGolpe        ANTICIPACION (prepara el arma)
+ *   InicioGolpe ... FinGolpe GOLPE (aqui se busca a quien pegar; cada objetivo una vez)
+ *   FinGolpe ... Duracion    RECUPERACION (desde Cancelable ya se puede encadenar el siguiente)
+ */
 USTRUCT(BlueprintType)
 struct JEANERICK_API FPasoAtaqueJE
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacion")
 	TObjectPtr<UAnimMontage> Montaje;
 
 	/** Seccion del montaje (vacio = desde el principio). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacion")
 	FName Seccion;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0.1"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacion", meta = (ClampMin = "0.1"))
 	float Velocidad = 1.f;
 
+	// ---------- Tiempos (segundos de animacion) ----------
+	/** Cuando sale el efecto visual del corte (la estela). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float TiempoEfecto = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float InicioGolpe = 0.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float FinGolpe = 0.3f;
+
+	/** Desde aqui se puede encadenar otro ataque (o lo que se apreto antes sale solo). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float Cancelable = 0.35f;
+
+	/** Fin de la recuperacion: el personaje queda libre. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiempos", meta = (ClampMin = "0"))
+	float Duracion = 0.7f;
+
+	// ---------- Dano ----------
 	/** Multiplica el dano base del arma. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
 	float MultDano = 1.f;
 
 	/** Alcance en cm (0 = el del arma). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
 	float Alcance = 0.f;
 
 	/** Ancho del arco: 1 = solo justo al frente, 0 = media vuelta, -1 = todo alrededor. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "-1", ClampMax = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "-1", ClampMax = "1"))
 	float AnchoArco = 0.25f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
 	float Aturdir = 0.f;
 
-	/** Cuanto avanza el personaje al atacar quieto (cm/s). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
-	float Avance = 0.f;
+	/** Empuje al enemigo en cm/s (0 = el normal del enemigo). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
+	float Empuje = 0.f;
 
 	/** Ataque.Ligero, Ataque.Pesado, Ataque.Aereo... */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano")
 	FGameplayTag Tipo;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	// ---------- Movimiento ----------
+	/** Impulso hacia adelante al atacar quieto (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float Avance = 0.f;
+
+	/** Impulso hacia atras al empezar (ataques en retirada), cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float Retroceso = 0.f;
+
+	// ---------- Carga (mantener el boton) ----------
+	/** Momento de la animacion donde se queda cargando mientras mantienes (-1 = no se carga). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carga")
+	float CargaInicio = -1.f;
+
+	/** Segundos reales para la carga completa. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carga", meta = (ClampMin = "0"))
+	float CargaMaxima = 0.8f;
+
+	/** Multiplicador de dano con la carga completa. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carga", meta = (ClampMin = "1"))
+	float MultDanoCarga = 1.6f;
+
+	// ---------- Presentacion ----------
+	/** Variante del efecto visual que dibuja el personaje (cada personaje decide que significa). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	int32 Visual = 0;
+
+	/** Sonido del arma cortando el aire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	TSoftObjectPtr<USoundBase> SonidoAire;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
 	FImpactoJE Impacto;
+};
+
+/** Sonidos de combate que no dependen de un ataque. */
+USTRUCT(BlueprintType)
+struct JEANERICK_API FSonidosArmaJE
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sonido")
+	TSoftObjectPtr<USoundBase> Critico;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sonido")
+	TSoftObjectPtr<USoundBase> CargaLista;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sonido")
+	TSoftObjectPtr<USoundBase> Bloqueo;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sonido")
+	TSoftObjectPtr<USoundBase> Parry;
 };
 
 /** Arma: cada una trae sus animaciones, combos, dano, alcance, habilidades y efectos. */
@@ -432,14 +509,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combos")
 	TArray<FPasoAtaqueJE> ComboPesado;
 
+	/** Ataque en el aire (cae en picada y golpea al tocar el piso). Usa el primero. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combos")
 	TArray<FPasoAtaqueJE> AtaqueAereo;
+
+	/** Ataque ligero con el control hacia atras: corte en retirada. Usa el primero. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combos")
+	TArray<FPasoAtaqueJE> AtaqueAtras;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
+	FSonidosArmaJE Sonidos;
 
 	/** Habilidades especiales que trae el arma. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
 	TArray<TObjectPtr<UDatosHabilidadJE>> Habilidades;
 
-	/** Impacto por defecto si el paso del combo no trae uno propio. */
+	/** Impacto por defecto: lo que no traiga el paso del combo (sonido, particulas, sacudida) sale de aqui. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
 	FImpactoJE Impacto;
 };

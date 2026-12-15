@@ -25,6 +25,8 @@ class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class SWidget;
 class UComponenteProgresionJE;
+class UComponenteCombateJE;
+class UDatosArmaJE;
 
 /**
  * Tajo: una media luna de luz que se dibuja de la cola a la punta y deja una estela que se apaga.
@@ -110,6 +112,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	/** Llena un arma con la katana de Filo: combo de 3 cortes, ataque fuerte cargable, corte en retirada y picada.
+	 *  Se usa si no existe /Game/Datos/Armas/DA_Katana_Filo (y para crear ese asset desde Python). */
+	UFUNCTION(BlueprintCallable, Category = "Filo")
+	static void LlenarKatana(UDatosArmaJE* Arma);
 
 	/** Todos los Filo en juego (para que los monstruos les avisen y les peguen). */
 	static TArray<UKitFilo*> Kits();
@@ -223,6 +230,13 @@ private:
 	/** Atributos, reliquias, cartas y pasivas de Filo (GAS). */
 	UPROPERTY()
 	TObjectPtr<UComponenteProgresionJE> Progresion;
+
+	/** Combos, ventanas, carga y feedback de impacto con la katana (Sistema/ComponenteCombateJE). */
+	UPROPERTY()
+	TObjectPtr<UComponenteCombateJE> Combate;
+	/** Se apreto esquivar en los cuadros del golpe: sale en cuanto termina el golpe. */
+	bool bEsquivaPendiente = false;
+	void PrepararCombate(ACharacter* C);
 
 	/** Respaldo si no hubiera atributos. */
 	float Vida = 100.f;
