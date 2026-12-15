@@ -171,9 +171,16 @@ private:
 	float CargaT = 0.f;
 	float CargaUsada = 0.f;
 
-	// Aereo: se queda en el aire en pose hasta tocar el piso.
+	// Aereo: se queda en el aire en pose hasta tocar el piso (o algo que lo frene, como un monstruo).
 	bool bEsperandoPiso = false;
 	float EsperaPiso = 0.f;
+	float AlturaEspera = 0.f;
+	float Frenado = 0.f;
+	TWeakObjectPtr<AActor> ApoyoPicada;
+	/** Lo maximo que la picada espera en el aire antes de golpear donde este. */
+	static constexpr float EsperaPisoMaxima = 1.5f;
+	/** Algo (piso, monstruo, borde) lo esta frenando: la picada golpea ahi. */
+	bool PicadaApoyada(ACharacter* C, float DeltaTime);
 
 	// Pausa de golpe.
 	float Pausa = 0.f;

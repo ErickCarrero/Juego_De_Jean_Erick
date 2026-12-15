@@ -428,7 +428,7 @@ void UKitFilo::BeginPlay()
 	{
 		PrepararVistas();
 	}
-	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
 	{
 		PrepararPruebaCombate();
 	}
@@ -682,6 +682,61 @@ void UKitFilo::PrepararPruebaCombate()
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
+
+	// -PruebaPicada: salta y cae en picada encima del monstruo, en su borde y en el piso; despues de cada una
+	// prueba que se pueda esquivar y volver a atacar (antes quedaba trabada en la pose encima del monstruo).
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("PICADA_PRUEBA_INICIO"));
+		const float PisoZ = Pies.Z;
+		auto Estado = [this, PisoZ](const TCHAR* Que)
+		{
+			ACharacter* Ch = Personaje();
+			if (!Ch)
+			{
+				return;
+			}
+			UE_LOG(LogTemp, Display, TEXT("PICADA_ESTADO t=%.2f %s | en_aire=%d atacando=%d fase=%d altura=%.0f esquivando=%d"), GetWorld()->GetTimeSeconds(), Que,
+				Ch->GetCharacterMovement()->IsFalling() ? 1 : 0, Combate && Combate->Atacando() ? 1 : 0, Combate ? (int32)Combate->Fase() : -1,
+				Ch->GetActorLocation().Z - Ch->GetSimpleCollisionHalfHeight() - PisoZ, Ocupado > 0.f ? 1 : 0);
+		};
+		struct FCaso { const TCHAR* Que; float Lado; float Atras; };
+		static const FCaso Casos[] = { { TEXT("encima"), 0.f, 0.f }, { TEXT("borde"), 70.f, 40.f }, { TEXT("piso"), 0.f, 260.f } };
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float T0 = 1.5f + k * 3.f;
+			const FCaso Caso = Casos[k];
+			Despues(T0, [this, Monstruo, Caso, Estado]()
+			{
+				ACharacter* Ch = Personaje();
+				if (!Ch || !Monstruo.IsValid())
+				{
+					return;
+				}
+				// Arriba del monstruo (o al lado), mirandolo, y en el aire: el clic hace la picada.
+				const FVector M = Monstruo->GetActorLocation();
+				const FVector Donde = M + FVector(-Caso.Atras, Caso.Lado, 320.f);
+				Ch->TeleportTo(Donde, FRotator::ZeroRotator, false, true);
+				Ch->GetCharacterMovement()->StopMovementImmediately();
+				Ch->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				if (Monstruo->EstaVivo() == false)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("PICADA_PRUEBA monstruo muerto"));
+				}
+				Estado(*FString::Printf(TEXT("salto %s"), Caso.Que));
+			});
+			Despues(T0 + 0.1f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+			Despues(T0 + 0.5f, [Estado]() { Estado(TEXT("cayendo")); });
+			Despues(T0 + 1.2f, [Estado]() { Estado(TEXT("despues de la picada")); });
+			// Esquivar y volver a atacar: los dos tienen que salir.
+			Despues(T0 + 1.3f, [this]() { bEsquivaPendiente = true; });
+			Despues(T0 + 1.45f, [Estado]() { Estado(TEXT("esquiva apretada")); });
+			Despues(T0 + 2.2f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+			Despues(T0 + 2.4f, [Estado]() { Estado(TEXT("ataque apretado")); });
+		}
+		Despues(10.5f, [this]() { UE_LOG(LogTemp, Display, TEXT("PICADA_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+		return;
+	}
 
 	// Medicion: dano hecho por tipo de ataque, criticos y bajas (llegan como eventos de la progresion).
 	struct FMedida
