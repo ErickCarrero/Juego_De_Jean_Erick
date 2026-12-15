@@ -46,8 +46,9 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Feedback: `IntensidadSacudida` (0.6), `SacudidaMaxima` (3 cm) y `PausaMaxima` (0.09 s) en el componente de
   combate limitan todas las sacudidas y pausas. Los enemigos reaccionan a cada golpe con
   `AEnemigoJE::DesplazamientoGolpe/LadeoGolpe` (se van hacia atras y se ladean, mas en los pesados).
-- Prueba de combate: `UnrealEditor.exe JeanErick.uproject -game -PruebaCombate` pone un monstruo delante, usa
-  combo, fuerte, Paso fantasma y Circulo, anota `ENEMIGO_GOLPE`, `FEEDBACK`, `COMBATE_PRUEBA` y cierra sola.
+- Prueba de combate: `UnrealEditor.exe JeanErick.uproject -game -PruebaCombate -Build=base|dano|ritmo|movilidad|todo`
+  pone un monstruo delante, da los objetos de la build, hace una ronda fija de 14 s (combo, fuerte, Paso, Circulo,
+  combos) y anota `BUILD_RESUMEN` (dano por tipo, criticos, bajas), `ENEMIGO_GOLPE`, `FEEDBACK`; cierra sola.
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
 
 ## Enemigos (`EnemigoJE`)
@@ -97,3 +98,4 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   (nodachi, casco, grebas); `Tools/ImportarEquipoFilo.py` las importa a `/Game/Personajes/Filo/Equipo`.
   Sin ellas Filo usa `SKM_Filo` (katana pegada) y el arma no cambia de aspecto.
 - El equipo sale de la partida (`Partida->Ganar`) y se pierde con ella. Fotos: `-game -PruebaEquipo` (Saved/Vistas).
+- Sinergia de PRUEBA: el Reloj de arena con cualquier objeto `Rasgo.Filo` (piedra de afilar, nodachi) da +8% critico.

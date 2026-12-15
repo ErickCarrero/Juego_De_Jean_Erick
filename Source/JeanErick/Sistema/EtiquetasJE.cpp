@@ -27,4 +27,7 @@ namespace EtiquetasJE
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Elemento_Hielo, "Elemento.Hielo", "Efectos de hielo.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Elemento_Rayo, "Elemento.Rayo", "Efectos de rayo.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Elemento_Veneno, "Elemento.Veneno", "Efectos de veneno.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Rasgo_Filo, "Rasgo.Filo", "Objetos que mejoran el corte (prueba).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Rasgo_Tiempo, "Rasgo.Tiempo", "Objetos de tiempo y enfriamiento (prueba).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Rasgo_Movilidad, "Rasgo.Movilidad", "Objetos de movimiento (prueba).");
 }
