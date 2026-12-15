@@ -245,115 +245,211 @@ def espejo(o):
     md.mirror_object = None
     return o
 
-# ---------------------------------------------------------------- cuerpo base (skin)
-def cuerpo():
-    vs = {
-        "pelvis": ((0, 0.0, 0.98), (0.14, 0.10)),
-        "cintura": ((0, 0.0, 1.10), (0.12, 0.09)),
-        "pecho": ((0, 0.0, 1.30), (0.16, 0.11)),
-        "cuello": ((0, 0.0, 1.50), (0.055, 0.055)),
-        "clav": ((0.10, 0.0, 1.43), (0.07, 0.06)),
-        "hombro": ((0.20, 0.0, 1.42), (0.058, 0.058)),
-        "codo": ((0.285, 0.015, 1.15), (0.045, 0.045)),
-        "muneca": ((0.325, -0.02, 0.93), (0.034, 0.03)),
-        "mano": ((0.335, -0.03, 0.85), (0.038, 0.022)),
-        "cadera": ((0.10, 0.0, 0.93), (0.085, 0.085)),
-        "rodilla": ((0.12, -0.01, 0.52), (0.06, 0.06)),
-        "tobillo": ((0.13, 0.0, 0.10), (0.042, 0.042)),
-        "pie": ((0.135, -0.12, 0.035), (0.04, 0.03)),
-    }
-    lados = ["clav", "hombro", "codo", "muneca", "mano", "cadera", "rodilla", "tobillo", "pie"]
-    nombres, cos, rad = [], [], []
-    for k, (c, r) in vs.items():
-        if k in lados:
-            for s, suf in ((1, "L"), (-1, "R")):
-                nombres.append(k + suf); cos.append((c[0] * s, c[1], c[2])); rad.append(r)
-        else:
-            nombres.append(k); cos.append(c); rad.append(r)
-    idx = {n: i for i, n in enumerate(nombres)}
-    ed = [("pelvis", "cintura"), ("cintura", "pecho"), ("pecho", "cuello")]
-    for s in "LR":
-        ed += [("pecho", "clav" + s), ("clav" + s, "hombro" + s), ("hombro" + s, "codo" + s),
-               ("codo" + s, "muneca" + s), ("muneca" + s, "mano" + s),
-               ("pelvis", "cadera" + s), ("cadera" + s, "rodilla" + s),
-               ("rodilla" + s, "tobillo" + s), ("tobillo" + s, "pie" + s)]
-    me = bpy.data.meshes.new("Cuerpo")
-    me.from_pydata(cos, [(idx[a], idx[b]) for a, b in ed], [])
-    o = bpy.data.objects.new("Cuerpo", me)
-    scn.collection.objects.link(o); o.parent = ROOT
-    sk = o.modifiers.new("Skin", "SKIN")
-    for i, r in enumerate(rad):
-        me.skin_vertices[0].data[i].radius = r
-    me.skin_vertices[0].data[idx["pelvis"]].use_root = True
-    subsurf(o, 2)
-    o.data.materials.append(M_TELA)
-    return o, {n: Vector(cos[i]) for n, i in idx.items()}
+# ---------------------------------------------------------------- cuerpo base continuo (skin) con manos de dedos
+EJE = Vector((0.03, -0.38, -1.0)).normalized()          # eje del mango de la katana
+G_R = Vector((-0.335, -0.04, 0.84))                     # centro del agarre (mano derecha)
 
-C, P = cuerpo()
+def cuerpo():
+    V, R, E, NM = [], [], [], {}
+    def nv(n, co, r):
+        NM[n] = len(V); V.append(Vector(co)); R.append(r)
+    def ed(a, b):
+        E.append((NM[a], NM[b]))
+    nv("pelvis", (0, 0, 0.98), 0.14); nv("cintura", (0, 0, 1.10), 0.12)
+    nv("pecho", (0, 0, 1.30), 0.15); nv("cuello", (0, 0, 1.50), 0.055)
+    ed("pelvis", "cintura"); ed("cintura", "pecho"); ed("pecho", "cuello")
+    manos = {}
+    for s, L in ((1, "L"), (-1, "R")):
+        P_ = lambda x, y, z: (x * s, y, z)
+        nv("clav" + L, P_(0.10, 0, 1.43), 0.065)
+        nv("hombro" + L, P_(0.20, 0, 1.42), 0.062)
+        nv("deltoide" + L, P_(0.232, 0.0, 1.36), 0.064)
+        nv("biceps" + L, P_(0.252, 0.008, 1.26), 0.055)
+        nv("codo" + L, P_(0.27, 0.016, 1.15), 0.045)
+        if L == "R":
+            b = Vector((-1, 0, 0)); b = (b - EJE * b.dot(EJE)).normalized()
+            c = EJE.cross(b).normalized()
+            W = G_R + b * 0.03 - EJE * 0.045
+        else:
+            W = Vector((0.33, -0.02, 0.90))
+        codo = V[NM["codo" + L]]
+        nv("antebrazo" + L, codo + (W - codo) * 0.35 + Vector((0.006 * s, -0.004, 0)), 0.05)
+        nv("muneca" + L, W, 0.031)
+        for a_, b_ in (("pecho", "clav"), ("clav", "hombro"), ("hombro", "deltoide"), ("deltoide", "biceps"),
+                       ("biceps", "codo"), ("codo", "antebrazo"), ("antebrazo", "muneca")):
+            ed(a_ if a_ == "pecho" else a_ + L, b_ + L)
+        # ---- mano
+        dedos = []
+        if L == "R":   # puño cerrado alrededor del mango
+            a = EJE
+            nv("palmaA" + L, G_R + b * 0.03 - a * 0.012 - c * 0.008, 0.021)
+            nv("palmaB" + L, G_R + b * 0.03 + a * 0.03 - c * 0.008, 0.019)
+            for i, lg in enumerate((1.0, 1.06, 1.0, 0.85)):
+                ci = G_R + a * (-0.022 + i * 0.019)
+                rr = 0.027
+                pts = [ci + (b * math.cos(math.radians(f)) + c * math.sin(math.radians(f))) * rr
+                       for f in (10, 85, 150, 205 * lg)]
+                dedos.append(("palmaA" if i < 2 else "palmaB", pts, (0.0105, 0.0095, 0.0085, 0.0072)))
+            pul = [G_R + b * 0.02 - c * 0.024 - a * 0.03,
+                   G_R + (b * math.cos(math.radians(-70)) + c * math.sin(math.radians(-70))) * 0.03 - a * 0.034,
+                   G_R + (b * math.cos(math.radians(-130)) + c * math.sin(math.radians(-130))) * 0.028 - a * 0.026,
+                   G_R + (b * math.cos(math.radians(-175)) + c * math.sin(math.radians(-175))) * 0.026 - a * 0.014]
+            dedos.append(("palmaA", pul, (0.013, 0.011, 0.0095, 0.008)))
+        else:          # mano relajada, dedos un poco doblados
+            a = Vector((0, 0, -1)); b = Vector((1, 0, 0)); c = Vector((0, -1, 0))
+            nv("palmaA" + L, W + a * 0.045 + c * 0.012, 0.02)
+            nv("palmaB" + L, W + a * 0.045 - c * 0.012, 0.019)
+            for i, lg in enumerate((1.0, 1.08, 1.0, 0.82)):
+                k = W + a * 0.085 + c * (0.024 - i * 0.016) + b * 0.002
+                j1 = k + (a * 0.03 - b * 0.008) * lg
+                j2 = j1 + (a * 0.023 - b * 0.013) * lg
+                tp = j2 + (a * 0.017 - b * 0.014) * lg
+                dedos.append(("palmaA" if i < 2 else "palmaB", [k, j1, j2, tp], (0.0105, 0.0095, 0.0085, 0.0072)))
+            t0 = W + a * 0.03 + c * 0.026 - b * 0.008
+            t1 = t0 + a * 0.026 + c * 0.012 - b * 0.012
+            t2 = t1 + a * 0.02 + c * 0.004 - b * 0.012
+            dedos.append(("palmaA", [t0, t1, t2], (0.013, 0.0105, 0.0085)))
+        ed("muneca" + L, "palmaA" + L); ed("muneca" + L, "palmaB" + L)
+        for j, (pal, pts, rs) in enumerate(dedos):
+            prev = pal + L
+            for k, (p, r) in enumerate(zip(pts, rs)):
+                n = f"dedo{L}{j}_{k}"; nv(n, p, r); ed(prev, n); prev = n
+        manos[L] = (W, (W - V[NM["antebrazo" + L]]).normalized(), b, c, a)
+        # ---- pierna
+        nv("cadera" + L, P_(0.10, 0.0, 0.93), 0.095)
+        nv("muslo" + L, P_(0.114, -0.006, 0.73), 0.09)
+        nv("rodilla" + L, P_(0.12, -0.01, 0.52), 0.062)
+        nv("pantorrilla" + L, P_(0.126, 0.01, 0.37), 0.066)
+        nv("tobillo" + L, P_(0.13, 0.0, 0.12), 0.045)
+        nv("talon" + L, P_(0.13, 0.03, 0.045), 0.042)
+        nv("empeine" + L, P_(0.133, -0.07, 0.05), 0.044)
+        nv("dedosPie" + L, P_(0.135, -0.15, 0.036), 0.034)
+        ed("pelvis", "cadera" + L)
+        for a_, b_ in (("cadera", "muslo"), ("muslo", "rodilla"), ("rodilla", "pantorrilla"),
+                       ("pantorrilla", "tobillo"), ("tobillo", "talon"), ("tobillo", "empeine"), ("empeine", "dedosPie")):
+            ed(a_ + L, b_ + L)
+    me = bpy.data.meshes.new("Cuerpo")
+    me.from_pydata([tuple(v) for v in V], E, [])
+    o = bpy.data.objects.new("Cuerpo", me)
+    scn.collection.objects.link(o)
+    o.modifiers.new("Skin", "SKIN")
+    for i, r in enumerate(R):
+        me.skin_vertices[0].data[i].radius = (r, r)
+    me.skin_vertices[0].data[NM["pelvis"]].use_root = True
+    subsurf(o, 2)
+    act(o)
+    bpy.ops.object.modifier_apply(modifier="Skin")
+    bpy.ops.object.modifier_apply(modifier="Sub")
+    o.parent = ROOT
+    for m in (M_TELA, M_TELA2, M_CUERO2):
+        o.data.materials.append(m)
+    for pl in o.data.polygons:
+        p = pl.center
+        pl.use_smooth = True
+        idx = 0
+        if p.z < 0.95 and abs(p.x) > 0.03 and p.z < 0.9:
+            idx = 1
+        if p.z < 0.21:
+            idx = 2
+        for L, (W, d, *_r) in manos.items():
+            if (p - W).dot(d) > 0.004 and (p - W).length < 0.16:
+                idx = 2
+        pl.material_index = idx
+    o.data.update()
+    return o, {n: V[i] for n, i in NM.items()}, manos
+
+C, P, MANOS = cuerpo()
+P["manoR"] = G_R - Vector((0, -0.01, -0.01))
+P["manoL"] = P["munecaL"]
 
 # ---------------------------------------------------------------- cabeza
 HC = Vector((0, 0.0, 1.635))
 cab = esfera("Cabeza", HC, 0.115, (0.88, 0.98, 1.08), M_NEGRO)
 
-# mascara: media esfera frontal con grosor, mandibula marcada
-MC = HC + Vector((0, -0.012, -0.008)); MR = (0.106, 0.116, 0.132)
-mas = esfera("Mascara", MC, 1.0, MR, M_MASC, 64, 32)
-aplicar_escala(mas)
+# mascara esculpida: cejas enojadas, nariz, pomulos, huecos de ojos y sonrisa con dientes
+MC = HC + Vector((0, -0.008, -0.006)); MR = (0.108, 0.12, 0.134)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=160, ring_count=80, radius=1, location=(0, 0, 0))
+mas = bpy.context.object; mas.name = "Mascara"
+def gs(u, s):
+    return math.exp(-(u / s) ** 2)
+def zceja(ax):
+    return 0.10 + 0.32 * ax
+def ojo_dentro(nx, nz):
+    for s in (1, -1):
+        cx, cz = 0.37 * s, zceja(0.37) - 0.15
+        ang = math.radians(20 * s)
+        dx, dz = nx - cx, nz - cz
+        u = dx * math.cos(ang) + dz * math.sin(ang)
+        w = -dx * math.sin(ang) + dz * math.cos(ang)
+        if (u / 0.19) ** 2 + (w / (0.07 if w < 0 else 0.05)) ** 2 < 1:
+            return True
+    return False
+def boca_sup(nx): return -0.40 + 0.40 * nx * nx
+def boca_inf(nx): return -0.62 + 0.85 * nx * nx
+def boca_dentro(nx, nz):
+    return abs(nx) < 0.56 and boca_inf(nx) < nz < boca_sup(nx)
 bm = bmesh.new(); bm.from_mesh(mas.data)
-for v in bm.verts:   # mandibula angulosa y menton
-    w = mas.matrix_world @ v.co
-    dz = w.z - MC.z
-    if dz < -0.03:
-        f = min(1, (-0.03 - dz) / 0.09)
-        v.co.x *= 1 - 0.28 * f
-        v.co.y += 0.012 * f
+for v in bm.verts:
+    x, y, z = v.co
+    if y > 0:
+        continue
+    ax = abs(x)
+    zb = zceja(ax)
+    d = 0.0
+    d += 0.085 * gs(z - zb, 0.07) * max(0.0, 1 - ax * 1.15)           # arco de cejas
+    d -= 0.06 * gs(ax - 0.37, 0.2) * gs(z - (zb - 0.15), 0.12)        # cuencas
+    d += 0.09 * gs(x, 0.075) * gs(z + 0.06, 0.17)                       # nariz
+    d += 0.045 * gs(ax - 0.52, 0.17) * gs(z + 0.2, 0.15)               # pomulos
+    d += 0.05 * gs(x, 0.42) * gs(z + 0.52, 0.2)                         # hocico
+    d -= 0.03 * gs(x, 0.12) * gs(z - 0.42, 0.18)                        # frente hundida al centro
+    v.co.y -= d
+    if z < -0.2:                                                        # mandibula mas angosta
+        f = min(1.0, (-0.2 - z) / 0.65)
+        v.co.x *= 1 - 0.3 * f
+bm.verts.ensure_lookup_table()
+caras = [f for f in bm.faces if (lambda c: c.y > -0.22 or c.z > 0.7 or ojo_dentro(c.x / (1 - 0.3 * min(1, max(0, (-0.2 - c.z) / 0.65))), c.z)
+         or boca_dentro(c.x / (1 - 0.3 * min(1, max(0, (-0.2 - c.z) / 0.65))), c.z))(f.calc_center_median())]
+bmesh.ops.delete(bm, geom=caras, context="FACES")
+for v in bm.verts:
+    v.co = Vector((v.co.x * MR[0], v.co.y * MR[1], v.co.z * MR[2])) + MC
 bm.to_mesh(mas.data); bm.free()
-borrar_verts(mas, lambda v: v.y > HC.y - 0.035 or v.z > HC.z + 0.085)
-solid(mas, 0.008); subsurf(mas, 2)
+link(mas, M_MASC)
+md = mas.modifiers.new("Sol", "SOLIDIFY"); md.thickness = 0.006; md.offset = -1
+subsurf(mas, 1)
 
-def sy(x, z, extra=0.0):
-    """y de la cara frontal de la mascara en (x, z)"""
-    k = 1 - (x / MR[0]) ** 2 - ((z - MC.z) / MR[2]) ** 2
-    return MC.y - MR[1] * math.sqrt(max(k, 0.02)) - 0.004 - extra
+def sup(nx, nz, fuera=0.0):
+    """punto aproximado en la superficie de la mascara (coords normalizadas)"""
+    k = max(0.02, 1 - nx * nx - nz * nz)
+    return Vector((nx * MR[0] * (1 - 0.3 * min(1, max(0, (-0.2 - nz) / 0.65))), MC.y - MR[1] * (math.sqrt(k) + fuera), MC.z + nz * MR[2]))
 
-def en_cara(nombre, x, z, r, esc, mat, rot=(0, 0, 0), extra=0.0, seg=24):
-    o = esfera(nombre, (x, sy(x, z, extra), z), r, esc, mat, seg, 12)
-    o.rotation_euler = rot
-    return o
-
-ZO = HC.z + 0.02
-en_cara("Nariz", 0, HC.z - 0.008, 0.014, (0.55, 0.6, 1.5), M_MASC, extra=-0.002)
+# ojos rojos detras de los huecos
 for s in (1, -1):
-    rot = (0, math.radians(-24 * s), math.radians(-math.degrees(math.atan2(0.04 * s, 0.1))))
-    en_cara("Cuenca", 0.042 * s, ZO, 0.027, (1.2, 0.3, 0.55), M_NEGRO, rot, extra=-0.004)
-    en_cara("Ojo", 0.042 * s, ZO - 0.001, 0.019, (1.25, 0.4, 0.36), M_OJO, rot, extra=0.0015)
-    # ceja enojada en relieve
-    x = 0.04 * s; z = ZO + 0.028
-    c = cubo("Ceja", (x, sy(x, z, 0.001), z), (0.052, 0.01, 0.008), M_NEGRO,
-             (0, math.radians(-28 * s), 0), 0.002)
-    # rayas rojas bajo los ojos
+    cz = zceja(0.37) - 0.15
+    p = sup(0.37 * s, cz, -0.09)
+    o = esfera("Ojo", p, 0.02, (1.3, 0.35, 0.5), M_OJO, 24, 12)
+    o.rotation_euler = (0, math.radians(-20 * s), 0)
+    # rayas rojas pintadas bajo el ojo
     for k in range(2):
-        x = 0.05 * s + 0.007 * s * k; z = ZO - 0.035 - 0.012 * k
-        cubo("Raya", (x, sy(x, z, 0.0), z), (0.0045, 0.006, 0.042 - 0.012 * k), M_PINTURA,
-             (0, math.radians(5 * s), 0), 0.0015)
-# boca: sonrisa ancha con dientes en zigzag
-ZB = HC.z - 0.058
-en_cara("Boca", 0, ZB, 0.045, (1.0, 0.25, 0.3), M_NEGRO, extra=-0.008, seg=32)
-for i in range(11):
-    x = -0.036 + i * 0.0072
-    for arriba in (True, False):
-        z = ZB + (0.006 if arriba else -0.006)
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.0042, radius2=0, depth=0.011,
-                                        location=(x, sy(x, z, 0.0005), z),
-                                        rotation=(math.pi if arriba else 0, 0, 0))
+        nx = 0.40 * s + 0.07 * s * k
+        pts = [sup(nx, cz - 0.1, 0.06), sup(nx + 0.01 * s, cz - 0.3 - 0.06 * k, 0.05), sup(nx + 0.02 * s, cz - 0.48 + 0.12 * k, 0.04)]
+        curva("Raya", [tuple(q) for q in pts], 0.0032, 0.0, M_PINTURA, None, extrude=False)
+# dientes en la sonrisa
+for i in range(13):
+    nx = -0.48 + i * 0.08
+    pt = sup(nx, boca_sup(nx) - 0.01, -0.02)
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.0048, radius2=0, depth=0.013, location=pt, rotation=(math.pi, 0, 0))
+    o = bpy.context.object; o.name = "Diente"; link(o, M_DIENTE, smooth=False)
+    nx2 = nx + 0.04
+    if abs(nx2) < 0.5:
+        pt = sup(nx2, boca_inf(nx2) + 0.01, -0.02)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.0045, radius2=0, depth=0.011, location=pt)
         o = bpy.context.object; o.name = "Diente"; link(o, M_DIENTE, smooth=False)
-for arriba in (1, -1):
-    pts = []
-    for i in range(9):
-        x = -0.046 + i * 0.0115
-        z = ZB + arriba * (0.014 - 0.006 * (x / 0.046) ** 2) + 0.01 * (x / 0.046) ** 2
-        pts.append((x, sy(x, z, 0.002), z))
-    curva("Labio", pts, 0.0035, 0.0, M_PINTURA, None, extrude=False)
+# borde rojo de la boca
+for fn in (boca_sup, boca_inf):
+    pts = [tuple(sup(nx, fn(nx) + (0.025 if fn is boca_sup else -0.025), 0.05)) for nx in [-0.56 + i * 0.07 for i in range(17)]]
+    curva("Labio", pts, 0.0022, 0.0, M_PINTURA, None, extrude=False)
+# correa de la mascara
+toro("CorreaMascara", HC + Vector((0, 0.01, 0.02)), 0.112, 0.006, (0.92, 1.0, 1.0), M_CUERO2)
 
 # pelo: casco + flequillo + moño + mechones largos
 pelo = esfera("PeloCasco", HC + Vector((0, 0.008, 0.012)), 0.124, (0.92, 1.0, 1.06), M_PELO, 48, 24)
@@ -473,9 +569,6 @@ for ang in (-36, 36, -92, 92, 150, -150):
 
 # ---------------------------------------------------------------- piernas: pantalon, grebas, botas
 for s in (1, -1):
-    tubo("Pantalon", (0.10 * s, 0.0, 0.92), (0.122 * s, -0.005, 0.50), 0.095, 0.088, M_TELA2)
-    o = tubo("PantalonBajo", (0.122 * s, -0.005, 0.52), (0.13 * s, 0.0, 0.20), 0.09, 0.07, M_TELA2)
-    subsurf(o, 1)
     # rodillera
     o = esfera("Rodillera", (0.122 * s, -0.07, 0.52), 0.06, (0.9, 0.55, 1.0), M_ARM)
     esfera("RemacheRod", (0.122 * s, -0.104, 0.52), 0.008, (1, 1, 1), M_ORO)
@@ -488,15 +581,11 @@ for s in (1, -1):
     for z in (0.40, 0.25):
         toro("CorreaGreba", (0.13 * s, 0.0, z), 0.074, 0.006, (1, 1, 1), M_CUERO2)
     # bota
-    tubo("CañaBota", (0.13 * s, 0.0, 0.20), (0.132 * s, -0.005, 0.05), 0.068, 0.062, M_CUERO2)
-    o = esfera("Pie", (0.135 * s, -0.06, 0.045), 0.05, (0.95, 2.0, 0.9), M_CUERO2)
     cubo("Suela", (0.135 * s, -0.06, 0.008), (0.095, 0.2, 0.016), M_NEGRO, bev=0.006)
     
 # ---------------------------------------------------------------- brazos: manga, hombreras, brazales, guantes
 for s, lado in ((1, "L"), (-1, "R")):
     h, cd, mu, ma = P["hombro" + lado], P["codo" + lado], P["muneca" + lado], P["mano" + lado]
-    tubo("Manga", h + Vector((0, 0, 0.02)), cd, 0.072, 0.06, M_TELA)
-    tubo("MangaBaja", cd, mu + (cd - mu) * 0.4, 0.058, 0.05, M_TELA)
     # hombrera de 3 laminas
     for k in range(3):
         o = esfera("Hombrera", h + Vector((0.025 * s + 0.018 * s * k, 0, 0.045 - 0.05 * k)), 0.105 - 0.008 * k,
@@ -517,9 +606,6 @@ for s, lado in ((1, "L"), (-1, "R")):
     for t in (0.3, 0.55):
         p = mu + (cd - mu) * t
         tubo("CordonRojo", p, p + (cd - mu).normalized() * 0.008, 0.055, 0.055, M_ROJO)
-    # guante
-    g = esfera("Guante", ma + Vector((0, 0, -0.01)), 0.045, (0.75, 0.62, 1.15), M_CUERO2)
-    esfera("Puno", ma + Vector((0.004 * s, -0.012, -0.03)), 0.04, (0.85, 0.85, 0.9), M_CUERO2)
 
 # ---------------------------------------------------------------- katana en la mano derecha
 manoR = P["manoR"]
