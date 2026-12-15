@@ -12,7 +12,7 @@ AL = unreal.AnimationLibrary
 APE = unreal.AnimPoseExtensions
 PISTA = "Pasos"
 # animacion: si es un ciclo (se repite)
-CON_MARCAS = {"Filo_Correr": True, "Filo_ArrancarCorrer": False, "Filo_ArrancarCaminar": False}
+CON_MARCAS = {"Filo_Correr": True, "Filo_SprintNinja": True, "Filo_ArrancarCorrer": False, "Filo_ArrancarCaminar": False}
 
 
 def pisadas(anim, malla, bucle):

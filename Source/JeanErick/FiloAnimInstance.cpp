@@ -15,6 +15,7 @@ namespace
 	const FName EstFrenar(TEXT("Frenar"));
 	const FName EstGirarIzq(TEXT("GirarIzq"));
 	const FName EstGirarDer(TEXT("GirarDer"));
+	const FName EstSprint(TEXT("Sprint"));
 	const FName MaquinaLocomocion(TEXT("Locomocion"));
 
 	/** Interpola un angulo (grados) por el camino mas corto. */
@@ -235,8 +236,10 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	bR_MoverQuieto = !bQuiereMoverse && Velocidad < 40.f;
 	bR_Frenar = bEnSuelo && !bQuiereMoverse && Velocidad > 280.f && FMath::Abs(Direccion) < 50.f;
 	bR_FrenarMover = bQuiereMoverse;
-	bR_Sprint = bSprint && bQuiereMoverse;
-	bR_SalirSprint = !bSprint && bQuiereMoverse;
+	// El sprint empieza desde el trote (las dos mezclas arrancan con el mismo trote) y no se sale hasta volver a
+	// velocidad de trote: la mezcla del sprint baja sola de la zancada ninja al trote mientras frena.
+	bR_Sprint = bSprint && bQuiereMoverse && Velocidad > 540.f;
+	bR_SalirSprint = !bSprint && bQuiereMoverse && Velocidad < 630.f;
 
 	// Frenar con distance matching: con frenado parejo al personaje le faltan v^2/(2*frenado) cm para parar; se busca
 	// el cuadro de la animacion al que le falta lo mismo. Sirve para cualquier velocidad y cualquier frenado.
@@ -325,7 +328,15 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Factor = bEnSuelo ? FMath::Clamp(Velocidad / 600.f, 0.f, 1.3f) : 0.f;
 	const bool bAnimConInclinacion = Estado == EstFrenar || Estado == EstArrancarCorrer || Estado == EstArrancarCaminar;
 	const float LadoObj = FMath::Clamp(AcelLocal.Y / 2400.f * 11.f, -13.f, 13.f) * Factor;
-	const float FrenteObj = FMath::Clamp(AcelLocal.X / 2400.f * 6.f, -6.f, 6.f) * Factor * (bAnimConInclinacion ? 0.25f : 1.f);
+	// En sprint la inclinacion por acelerar va al torso (InclinacionSprint), no a todo el cuerpo.
+	const float FrenteObj = FMath::Clamp(AcelLocal.X / 2400.f * 6.f, -6.f, 6.f) * Factor * (bAnimConInclinacion ? 0.25f : 1.f)
+		* (1.f - IntensidadSprint);
+	const float IntensidadObj = bEnSuelo ? FMath::Clamp((Velocidad - 600.f) / 300.f, 0.f, 1.f) : IntensidadSprint;
+	IntensidadSprint = FMath::FInterpTo(IntensidadSprint, IntensidadObj, Dt, 10.f);
+	const bool bEnEstadoSprint = Estado == EstSprint;
+	const float InclSprintObj = bEnEstadoSprint ? FMath::Clamp(AcelLocal.X / 600.f * 4.f, -4.f, 5.f) * FMath::Max(IntensidadSprint, 0.3f) : 0.f;
+	InclinacionSprint = FMath::FInterpTo(InclinacionSprint, InclSprintObj, Dt, 5.f);
+	PesoBrazoSprint = 0.9f * (1.f - FMath::SmoothStep(0.f, 0.7f, IntensidadSprint));
 	InclinaLado = FMath::FInterpTo(InclinaLado, LadoObj, Dt, 8.f);
 	InclinaFrente = FMath::FInterpTo(InclinaFrente, FrenteObj, Dt, 8.f);
 	// Espacio de la malla: +Y adelante, +X izquierda, +Z arriba.
@@ -333,7 +344,9 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const FQuat QLado(FVector(0.f, 1.f, 0.f), FMath::DegreesToRadians(-InclinaLado));
 	const FQuat QFrente(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-InclinaFrente));
 	GiroRaiz = (QGiro * QLado * QFrente).Rotator();
-	GiroTorso = FQuat(FVector::UpVector, FMath::DegreesToRadians(-OffsetRaiz * 0.3f)).Rotator();
+	// Se aplica en dos huesos de la columna: cada uno lleva la mitad de la inclinacion del sprint.
+	GiroTorso = (FQuat(FVector::UpVector, FMath::DegreesToRadians(-OffsetRaiz * 0.3f))
+		* FQuat(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-InclinacionSprint * 0.5f))).Rotator();
 
 	// ---------------------------------------------------------------- capa de ataques
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.

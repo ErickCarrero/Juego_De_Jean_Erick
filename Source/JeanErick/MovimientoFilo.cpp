@@ -105,11 +105,13 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 
 	const bool bLibre = !(Bloqueado && Bloqueado());
+	// Sprint mientras se mantiene Shift.
 	const bool bTecla = bLibre && Pulsada(C, AccionSprint);
-	if (bTecla && !bSprintTecla)
+	if (!bTecla)
 	{
-		bSprintPedido = !bSprintPedido;
+		bSprintCortado = false;
 	}
+	bSprintPedido = bTecla && !bSprintCortado;
 	bSprintTecla = bTecla;
 	bCaminar = (bLibre && Pulsada(C, AccionCaminar)) || bPruebaCaminar;
 	if (bPruebaSprint)
@@ -133,7 +135,27 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	bSprint = bSprintPedido && bMueve && FMath::Abs(Angulo) <= 70.f && FactorVelocidad > 0.5f;
 
-	Mov->MaxWalkSpeed = (bSprint ? VelSprint : (bCaminar ? VelCaminar : VelTrote)) * FactorVelocidad;
+	// El tope de velocidad no salta: al entrar en sprint sube de a poco (el cuerpo se inclina y la zancada se
+	// alarga con la velocidad real) y al soltar baja de a poco hasta el trote. Lo demas (caminar, guardia) es directo.
+	const float VelObj = (bSprint ? VelSprint : (bCaminar ? VelCaminar : VelTrote)) * FactorVelocidad;
+	if (VelMaxActual < 0.f)
+	{
+		VelMaxActual = VelObj;
+	}
+	else if (bSprint && VelObj > VelMaxActual)
+	{
+		const float T = FMath::Clamp((VelMaxActual - VelTrote) / FMath::Max(VelSprint - VelTrote, 1.f), 0.f, 1.f);
+		VelMaxActual = FMath::Min(VelObj, VelMaxActual + SubidaSprint * (0.55f + 0.9f * T * (1.f - T) + 0.25f * T) * DeltaTime);
+	}
+	else if (!bSprint && VelObj < VelMaxActual && VelMaxActual > VelTrote * FactorVelocidad && !bCaminar && FactorVelocidad > 0.5f)
+	{
+		VelMaxActual = FMath::Max(VelObj, VelMaxActual - BajadaSprint * DeltaTime);
+	}
+	else
+	{
+		VelMaxActual = VelObj;
+	}
+	Mov->MaxWalkSpeed = VelMaxActual;
 	Mov->MaxAcceleration = Aceleracion;
 
 	// Al soltar desde mas rapido que el trote, frena mas fuerte: para en la misma distancia que la animacion.

@@ -102,17 +102,29 @@ E_ManoR = empty("E_ManoR"); E_ManoR.rotation_mode = "QUATERNION"
 E_ManoL = empty("E_ManoL"); E_ManoL.rotation_mode = "QUATERNION"
 E_PieR = empty("E_PieR"); E_PieR.rotation_mode = "QUATERNION"
 E_PieL = empty("E_PieL"); E_PieL.rotation_mode = "QUATERNION"
+# tobillos: las piernas se resuelven con un IK analitico de dos huesos (cadera -> rodilla -> tobillo) en cada
+# cuadro (hornear_piernas), con la rodilla hacia el polo, y el pie con el giro de E_Pie. El IK de Blender con el
+# pie dentro de la cadena se trababa en poses agachadas o con el pie atras: la rodilla quedaba de lado o hacia
+# atras y el tobillo bajo el piso (la deformacion de la pierna en el Circulo).
+E_TobR = empty("E_TobR"); E_TobL = empty("E_TobL")
+TOB = {"r": E_TobR, "l": E_TobL}
 polos = {}
 for lado, s in (("r", 1), ("l", -1)):
     codo = rest("lowerarm_" + lado).translation
     p = empty("E_Codo" + lado, E_Giro)
     p.matrix_parent_inverse = Matrix.Identity(4)
     p.location = (codo + W(0.25 * s, -0.45, -0.1)) - E_Giro.location
-    rod = rest("calf_" + lado).translation
-    q = empty("E_Rodilla" + lado, E_Giro)
-    q.matrix_parent_inverse = Matrix.Identity(4)
-    q.location = (rod + W(0.05 * s, 0.6, 0.0)) - E_Giro.location
+    # rodilla: el polo va delante del pie, hacia donde apunta el pie (ver polo_rodilla); asi la rodilla siempre
+    # queda sobre la punta del pie y no se tuerce cuando la cadera gira distinto que el pie
+    q = empty("E_Rodilla" + lado)
     polos[lado] = (p, q)
+
+def polo_rodilla(lado, pos_pie, yaw, T=None):
+    s = 1 if lado == "r" else -1
+    v = pos_pie + Matrix.Rotation(math.radians(yaw), 3, "Z") @ W(0.05 * s, 0.6, 0.0)
+    return (T @ v.to_4d()).to_3d() if T is not None else v
+for lado in ("r", "l"):
+    polos[lado][1].location = polo_rodilla(lado, rest("foot_" + lado).translation, 0.0)
 
 def con(pb, tipo, **kw):
     c = pb.constraints.new(tipo)
@@ -124,8 +136,8 @@ con(PB["pelvis"], "COPY_TRANSFORMS", target=E_Cadera)
 iks = {}
 iks["mano_r"] = con(PB["hand_r"], "IK", target=E_ManoR, pole_target=polos["r"][0], chain_count=3, use_rotation=True, use_tail=True)
 iks["mano_l"] = con(PB["hand_l"], "IK", target=E_ManoL, pole_target=polos["l"][0], chain_count=3, use_rotation=True, use_tail=True)
-iks["pie_r"] = con(PB["foot_r"], "IK", target=E_PieR, pole_target=polos["r"][1], chain_count=3, use_rotation=True, use_tail=True)
-iks["pie_l"] = con(PB["foot_l"], "IK", target=E_PieL, pole_target=polos["l"][1], chain_count=3, use_rotation=True, use_tail=True)
+for lado in ("r", "l"):
+    TOB[lado].location = rest("foot_" + lado).translation
 
 def mat_hueso_en(b, rot, pos_cabeza):
     """Matriz del objetivo IK: el hueso con esa rotacion y su cabeza en pos (el IK usa la cola)."""
@@ -163,8 +175,70 @@ def calibrar(ik, emp, b, medio):
     print("POLO", b, round(mejor, 1), "error", round(err, 2))
 calibrar(iks["mano_r"], E_ManoR, "hand_r", "lowerarm_r")
 calibrar(iks["mano_l"], E_ManoL, "hand_l", "lowerarm_l")
-calibrar(iks["pie_r"], E_PieR, "foot_r", "calf_r")
-calibrar(iks["pie_l"], E_PieL, "foot_l", "calf_l")
+
+# ---------------------------------------------------------------- piernas: IK analitico de dos huesos
+def _orto(v, eje):
+    w = v - eje * v.dot(eje)
+    return w.normalized() if w.length > 1e-6 else None
+
+def _base(u, b):
+    return Matrix((u, b, u.cross(b))).transposed()
+
+def polo_efectivo(cad, obj, polo):
+    """El polo guardado marca hacia donde mira el pie (un punto delante del pie). La rodilla apunta hacia alli
+    desde la mitad de la pierna: asi no se abre hacia afuera con el pie atras y levantado (pierna de correr)
+    ni se dobla al reves cuando el pie queda delante o detras de la cadera."""
+    fwd = polo - obj
+    fwd = fwd.normalized() if fwd.length > 1e-6 else Vector((0, -1, 0))
+    return (cad + obj) * 0.5 + fwd * 60.0
+
+PIERNA0 = {}
+for lado in ("r", "l"):
+    cad0 = rest("thigh_" + lado).translation; rod0 = rest("calf_" + lado).translation; tob0 = rest("foot_" + lado).translation
+    polo0 = polo_efectivo(cad0, tob0, polo_rodilla(lado, tob0, 0.0))
+    eje0 = (tob0 - cad0).normalized()
+    dob0 = _orto(polo0 - cad0, eje0)
+    u1 = (rod0 - cad0).normalized(); u2 = (tob0 - rod0).normalized()
+    PIERNA0[lado] = dict(L1=(rod0 - cad0).length, L2=(tob0 - rod0).length,
+                         B1=_base(u1, _orto(dob0, u1)), B2=_base(u2, _orto(dob0, u2)),
+                         R1=rest("thigh_" + lado).to_3x3(), R2=rest("calf_" + lado).to_3x3(), R3=rest("foot_" + lado).to_3x3())
+ULT_PIERNA = {}
+ESTIRA_MAX = 0.995   # nunca la pierna del todo recta (la rodilla no se traba ni se dobla al reves)
+
+def hornear_piernas(ini, fin):
+    Ainv = A.matrix_world.inverted()
+    for f in range(ini, fin + 1):
+        scn.frame_set(f)
+        for lado in ("r", "l"):
+            k = PIERNA0[lado]
+            bt, bc, bf = PB["thigh_" + lado], PB["calf_" + lado], PB["foot_" + lado]
+            cad = bt.matrix.translation.copy()
+            obj = Ainv @ TOB[lado].matrix_world.translation
+            polo = polo_efectivo(cad, obj, Ainv @ polos[lado][1].matrix_world.translation)
+            d = obj - cad
+            dist = min(max(d.length, abs(k["L1"] - k["L2"]) + 0.5), (k["L1"] + k["L2"]) * ESTIRA_MAX)
+            eje = d.normalized()
+            dob = _orto(polo - cad, eje) or _orto(Vector((0, -1, 0)), eje)
+            a = (k["L1"] ** 2 - k["L2"] ** 2 + dist ** 2) / (2 * dist)
+            h = math.sqrt(max(k["L1"] ** 2 - a * a, 0.0))
+            rod = cad + eje * a + dob * h
+            tob = cad + eje * dist
+            u1 = (rod - cad).normalized(); u2 = (tob - rod).normalized()
+            G1 = _base(u1, _orto(dob, u1)) @ k["B1"].transposed()
+            G2 = _base(u2, _orto(dob, u2)) @ k["B2"].transposed()
+            rpie = (Ainv @ bpy.data.objects["E_Pie" + lado.upper()].matrix_world).to_3x3().normalized()
+            for b, rot, pos in ((bt, G1 @ k["R1"], cad), (bc, G2 @ k["R2"], rod), (bf, rpie, tob)):
+                m = rot.to_4x4(); m.translation = pos
+                b.matrix = m
+                bpy.context.view_layer.update()
+                b.rotation_mode = "QUATERNION"
+                q = b.rotation_quaternion.copy()
+                u = ULT_PIERNA.get(b.name)
+                if u is not None and q.dot(u) < 0:
+                    q.negate(); b.rotation_quaternion = q
+                ULT_PIERNA[b.name] = q.copy()
+                b.keyframe_insert("rotation_quaternion", frame=f)
+                b.keyframe_insert("location", frame=f)
 
 # ---------------------------------------------------------------- poses
 COLUMNA = ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05"]
@@ -215,10 +289,17 @@ def aplicar(p, frame):
         base = rest("foot_" + lado).translation
         pos = base + W(dr, df, du)
         rp = Matrix.Rotation(math.radians(yaw), 3, "Z") @ Matrix.Rotation(math.radians(-cab), 3, "X")
+        yaw_pie = yaw
         if p.get("pies_giran"):
             pos = rest("pelvis").translation * Vector((1, 1, 0)) + rotz(pos - rest("pelvis").translation * Vector((1, 1, 0)), giro)
             rp = Matrix.Rotation(math.radians(yaw + giro), 3, "Z")
+            yaw_pie = yaw + giro
         poner_matriz(emp, Tp @ mat_hueso_en("foot_" + lado, rp, pos))
+        TOB[lado].location = (Tp @ pos.to_4d()).to_3d()
+        TOB[lado].keyframe_insert("location", frame=frame)
+        q = polos[lado][1]
+        q.location = polo_rodilla(lado, pos, yaw_pie, Tp)
+        q.keyframe_insert("location", frame=frame)
     for o in (E_ManoR, E_ManoL, E_PieR, E_PieL):
         o.keyframe_insert("location", frame=frame)
         o.keyframe_insert("rotation_quaternion", frame=frame)
@@ -268,7 +349,7 @@ def costura_ciclica(ini, fin):
     """En las animaciones que se repiten, las curvas pasan por la costura (ultimo cuadro = primero) sin frenar:
     las claves de adentro quedan con manijas automaticas y las de los extremos con la pendiente del ciclo."""
     periodo = fin - ini
-    for ob in (E_Giro, E_ManoR, E_ManoL, E_PieR, E_PieL, A):
+    for ob in (E_Giro, E_ManoR, E_ManoL, E_PieR, E_PieL, E_TobR, E_TobL, polos["r"][1], polos["l"][1], A):
         for fc in curvas(ob):
             ks = [k for k in fc.keyframe_points if ini - 0.01 <= k.co.x <= fin + 0.01]
             if len(ks) < 3:
@@ -297,6 +378,7 @@ def animacion(nombre, inicio, claves, loop=False):
     ANIMS[nombre] = (inicio, fin, loop)
     if loop:
         costura_ciclica(inicio, fin)
+    hornear_piernas(inicio, fin)
 
 # ---------------------------------------------------------------- las animaciones (30 cuadros por segundo)
 LISTO = dict(REPOSO)
@@ -774,6 +856,39 @@ animacion("Filo_Golpe", 2300, [
     (6, dict(IDLE, inclina=-6, giro=4, torso=6, cadera=(0, -0.03, -0.07), cabeza=4)),
     (14, dict(IDLE)),
 ])
+
+# ---------------------------------------------------------------- sprint ninja (16 cuadros, ~900 cm/s)
+# Distinto del trote: el torso va adelante (sin tirar todo el cuerpo), la cadera un poco mas baja y adelantada,
+# apoyo de punta debajo del cuerpo, empuje largo atras, talon al gluteo y rodilla alta; el brazo libre bombea
+# fuerte y la katana va atras con la hoja casi horizontal, siguiendo el braceo. Cada paso avanza 240 cm.
+# En el apoyo el pie retrocede 30 cm por cuadro = 900 cm/s (la velocidad del sprint): no patina.
+SPRINT_PIERNA = [
+    (0,  pie(0.24, cab=-6, apoyo="punta")),
+    (1,  pie(-0.06)),
+    (2,  pie(-0.36, cab=-16, apoyo="punta")),
+    (3,  pie(-0.62, du=0.06, cab=-50, apoyo="punta")),
+    (5,  pie(-0.70, du=0.34, cab=-74)),
+    (7,  pie(-0.50, du=0.56, cab=-86)),
+    (9,  pie(-0.12, du=0.62, cab=-60)),
+    (11, pie(0.26, du=0.50, cab=-20)),
+    (13, pie(0.48, du=0.32, cab=0)),
+    (14, pie(0.50, du=0.18, cab=0)),
+    # el pie "rasca" hacia atras antes de tocar: llega al piso yendo casi a la velocidad del cuerpo (no patina al
+    # apoyar). La pierna de adelante nunca va estirada al limite: si no, el IK no llega y el pie se arrastra.
+    (15, pie(0.44, du=0.08, cab=-4)),
+]
+SPRINT = dict(IDLE, hoja=(0.28, -0.88, -0.38), filo=(0.0, -0.4, -1.0), inclina=24)
+def _sprint(f):
+    s = onda(f, 16, math.pi / 2)                   # +1 con la pierna derecha adelante
+    b = math.cos(2 * math.pi * (f - 1) / 8)       # +1 a mitad de cada apoyo (la cadera mas baja)
+    giro = 13 * s
+    torso = -1.7 * giro
+    return dict(cadera=(0.015 * onda(f, 16, 0.6), 0.04, -0.10 - 0.03 * b), giro=giro, torso=torso,
+                cabeza=-(giro + torso) * 0.8 + 4, cadera_lad=-4 * onda(f, 16, 0.6), inclina=24 - 2.5 * b,
+                hoja=(0.28, -0.88, -0.38 + 0.12 * s),
+                mano=(0.30, 0.04 - 0.22 * s, 0.95 + 0.05 * s * s),
+                manoL=(-0.22, 0.14 + 0.32 * s, 1.02 + 0.10 * s))
+ciclo("Filo_SprintNinja", 2400, 16, SPRINT, SPRINT_PIERNA, 8, _sprint, paso=1)
 
 # ---------------------------------------------------------------- vistas previas
 if RENDER:

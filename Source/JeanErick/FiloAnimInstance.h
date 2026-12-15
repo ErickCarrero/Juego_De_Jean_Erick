@@ -87,6 +87,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	FRotator GiroTorso = FRotator::ZeroRotator;
 
+	// ------------------------------------------------------------ sprint ninja
+	/** 0 = trote, 1 = sprint ninja a toda velocidad. Sale de la velocidad real, asi la zancada va con el avance. */
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Sprint")
+	float IntensidadSprint = 0.f;
+	/** Inclinacion extra del torso (grados) al acelerar o frenar en sprint: solo el torso, no la capsula ni las piernas. */
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Sprint")
+	float InclinacionSprint = 0.f;
+	/** Cuanto pesa la pose fija del brazo de la katana en el sprint: se suelta al acelerar para que bracee. */
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Sprint")
+	float PesoBrazoSprint = 0.9f;
+
 	// ------------------------------------------------------------ Foot IK
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|IK")
 	FVector PieIzqIK = FVector::ZeroVector;

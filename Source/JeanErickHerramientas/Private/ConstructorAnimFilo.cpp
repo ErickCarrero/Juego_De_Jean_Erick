@@ -411,14 +411,17 @@ namespace ConstructorFilo
 		FBlendParameter Vel;
 		Vel.DisplayName = TEXT("Velocidad");
 		Vel.Min = 600.f;
-		Vel.Max = 780.f;
+		Vel.Max = 900.f;
 		Vel.GridNum = 1;
 		Vel.bSnapToGrid = true;
 		C->SetAxisParameter(0, Vel, false);
 		BS->InterpolationParam[0].InterpolationTime = 0.f;
 		int32 Muestras = 0;
+		// De 600 (el mismo trote de "Mover": la entrada al sprint no cambia nada) a 900 (sprint ninja). Las dos llevan
+		// marcadores R/L en los apoyos, asi la mezcla sincroniza los pies; cada una avanza a la velocidad de su
+		// muestra, asi a cualquier velocidad intermedia la zancada va con el avance real.
 		Muestras += C->AddAnimationSample(AnimManiqui(TEXT("Unarmed/Jog"), TEXT("MF_Unarmed_Jog_Fwd")), FVector(600.f, 0.f, 0.f), false) != INDEX_NONE;
-		Muestras += C->AddAnimationSample(AnimFilo(TEXT("Filo_Correr")), FVector(780.f, 0.f, 0.f), false) != INDEX_NONE;
+		Muestras += C->AddAnimationSample(AnimFilo(TEXT("Filo_SprintNinja")), FVector(900.f, 0.f, 0.f), false) != INDEX_NONE;
 		Anotar(FString::Printf(TEXT("BS_Filo_Sprint: %d muestras (de 2)"), Muestras));
 		if (Muestras != 2)
 		{
@@ -636,7 +639,7 @@ namespace ConstructorFilo
 			Unir(Salida(P), S->GetPoseSinkPinInsideState());
 		};
 		// Moverse (trote o caminar en 8 direcciones) con el brazo de la katana encima.
-		auto ConBrazo = [&](const TCHAR* Estado, UBlendSpace* BS, bool b2D, int32 X, int32 Y)
+		auto ConBrazo = [&](const TCHAR* Estado, UBlendSpace* BS, bool b2D, int32 X, int32 Y, const TCHAR* VarPesoBrazo = nullptr)
 		{
 			UAnimStateNode* S = M.Estado(Estado, X, Y, false);
 			UEdGraph* G = S->BoundGraph;
@@ -652,6 +655,10 @@ namespace ConstructorFilo
 			}
 			UAnimGraphNode_SequencePlayer* PBrazo = Secuencia(G, Brazo, true, -700, 150);
 			UAnimGraphNode_LayeredBoneBlend* L = Capa(G, TEXT("clavicle_r"), 0.9f, false, -350, 0);
+			if (VarPesoBrazo)
+			{
+				Unir(Variable(G, VarPesoBrazo, -700, 300), Pin(L, TEXT("BlendWeights_0")));
+			}
 			Unir(Salida(Mez), Pin(L, TEXT("BasePose")));
 			Unir(Salida(PBrazo), Pin(L, TEXT("BlendPoses_0")));
 			Unir(Salida(L), S->GetPoseSinkPinInsideState());
@@ -661,7 +668,8 @@ namespace ConstructorFilo
 		Simple(TEXT("ArrancarCorrer"), TEXT("Filo_ArrancarCorrer"), false, 350, -250, 1.f, GrupoPasos, TEXT("RitmoArranque"));
 		Simple(TEXT("ArrancarCaminar"), TEXT("Filo_ArrancarCaminar"), false, 350, 250, 1.f, GrupoPasos, TEXT("RitmoArranque"));
 		ConBrazo(TEXT("Mover"), BSMover, true, 700, 0);
-		ConBrazo(TEXT("Sprint"), BSSprint, false, 1050, 0);
+		// Sprint: el brazo de la katana va fijo con el trote y bracea con la animacion ninja a medida que acelera.
+		ConBrazo(TEXT("Sprint"), BSSprint, false, 1050, 0, TEXT("PesoBrazoSprint"));
 		{
 			// Frenar: la animacion avanza segun lo que frena el personaje (TiempoFrenar), asi los pies no patinan.
 			UAnimStateNode* S = M.Estado(TEXT("Frenar"), 700, 400);

@@ -1311,7 +1311,8 @@ void UKitFilo::PrepararPrueba()
 	Despues(10.15f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = true; } });
 	Despues(11.6f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = false; } });
 	Despues(15.0f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });
-	Despues(17.0f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
+	// Suelta el sprint todavia corriendo (16.55): baja de a poco de 900 al trote antes de frenar.
+	Despues(16.55f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
 	Despues(18.9f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
 	Despues(19.2f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->StopJumping(); } });
 	Despues(19.4f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });

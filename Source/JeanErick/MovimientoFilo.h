@@ -33,9 +33,15 @@ public:
 	float VelTrote = 600.f;
 	UPROPERTY(EditAnywhere, Category = "Filo")
 	float VelCaminar = 300.f;
-	/** Sprint: la velocidad de Filo_Correr. */
+	/** Sprint (manteniendo Shift): la velocidad de Filo_SprintNinja. No la cambies sin rehacer la animacion. */
 	UPROPERTY(EditAnywhere, Category = "Filo")
-	float VelSprint = 780.f;
+	float VelSprint = 900.f;
+	/** Cuanto sube por segundo el tope de velocidad al entrar en sprint (de trote a sprint en ~0.65 s). */
+	UPROPERTY(EditAnywhere, Category = "Filo")
+	float SubidaSprint = 460.f;
+	/** Cuanto baja por segundo al soltar Shift (de sprint a trote en ~0.45 s). */
+	UPROPERTY(EditAnywhere, Category = "Filo")
+	float BajadaSprint = 650.f;
 	UPROPERTY(EditAnywhere, Category = "Filo")
 	float Aceleracion = 2400.f;
 	UPROPERTY(EditAnywhere, Category = "Filo")
@@ -51,7 +57,7 @@ public:
 	/** Mientras tanto no gira solo hacia la camara (esquivar, ataques que miran al objetivo). */
 	void BloquearGiro(float Segundos) { GiroBloqueado = FMath::Max(GiroBloqueado, Segundos); }
 	/** Corta el sprint (al atacar o bloquear). */
-	void CortarSprint() { bSprintPedido = false; bSprint = false; }
+	void CortarSprint() { bSprintPedido = false; bSprint = false; bSprintCortado = true; }
 	/** Direccion del control de movimiento en el mundo (cero si no hay). */
 	FVector DireccionPedida() const;
 
@@ -78,6 +84,10 @@ private:
 	bool bSprint = false;
 	bool bSprintPedido = false;
 	bool bSprintTecla = false;
+	/** Un ataque corto el sprint: no vuelve hasta soltar Shift y apretarlo de nuevo. */
+	bool bSprintCortado = false;
+	/** Tope de velocidad que se acerca de a poco al del modo actual (sprint progresivo). */
+	float VelMaxActual = -1.f;
 	bool bCaminar = false;
 	bool bFrenando = false;
 	bool bMapaPuesto = false;
