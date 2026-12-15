@@ -2370,26 +2370,26 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	Despues(4.7f, [this, Mirar]() { Mirar(Base->VistaTerminal()); });
 	Despues(5.4f, [this]() { FotoNave(TEXT("03_puente_terminal")); });
 
-	// Panel de mejoras abierto y compra de las botas.
+	// Panel de mejoras abierto y compra de la primera (linterna). Con 300 creditos despues no alcanza la jaula.
+	Despues(5.7f, [this]() { Creditos = 300; });
 	Despues(5.8f, [this, PCW, VolverAlJugador]() { VolverAlJugador(); if (PCW.IsValid()) { AbrirTerminal(PCW.Get()); } });
 	Despues(6.8f, [this]() { FotoNave(TEXT("04_panel_mejoras")); });
 	Despues(7.0f, [this]() { if (Terminal.IsValid()) { Terminal->Seleccionar(0); Terminal->ComprarElegida(); } });
 	Despues(7.25f, [this]() { FotoNave(TEXT("05_panel_compra")); });
 	Despues(7.6f, [this]() { CerrarTerminal(); });
 
-	// Instalacion de los resortes vista desde la bahia.
+	// Instalacion del escaner vista desde la bahia.
 	Despues(8.2f, [this, Mirar]() { Mirar(Base->VistaBahia()); });
-	Despues(9.0f, [this]() { FString M; ComprarMejora(TEXT("resortes"), M); UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE compra: %s"), *M); });
+	Despues(9.0f, [this]() { FString M; ComprarMejora(TEXT("escaner"), M); UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE compra: %s"), *M); });
 	Despues(9.25f, [this]() { FotoNave(TEXT("06_instalando_haz")); });
 	Despues(9.65f, [this]() { FotoNave(TEXT("07_instalando_modulo")); });
 	Despues(10.04f, [this]() { FotoNave(TEXT("08_instalando_destello")); });
-	Despues(11.2f, [this]() { FotoNave(TEXT("09_resortes_instalados")); });
-	Despues(11.5f, [this]() { FString M; ComprarMejora(TEXT("linterna"), M); ComprarMejora(TEXT("escaner"), M); });
-	Despues(13.5f, [this]() { FotoNave(TEXT("10_bahia_cuatro_instaladas")); });
+	Despues(11.2f, [this]() { FotoNave(TEXT("09_escaner_instalado")); });
+	Despues(13.5f, [this]() { FotoNave(TEXT("10_bahia_dos_instaladas")); });
 
 	// Sin creditos para la jaula: aviso en rojo; luego la consola de siempre.
 	Despues(14.0f, [this, PCW, VolverAlJugador]() { VolverAlJugador(); if (PCW.IsValid()) { AbrirTerminal(PCW.Get()); } });
-	Despues(14.6f, [this]() { if (Terminal.IsValid()) { Terminal->Seleccionar(4); } });
+	Despues(14.6f, [this]() { if (Terminal.IsValid()) { Terminal->Seleccionar(2); } });
 	Despues(15.0f, [this]() { FotoNave(TEXT("11_panel_sin_creditos")); });
 	Despues(15.2f, [this]() { if (Terminal.IsValid()) { Terminal->ComprarElegida(); } });
 	Despues(15.35f, [this]() { FotoNave(TEXT("12_panel_no_alcanza")); });
@@ -2620,7 +2620,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	{
 		Escribir(TEXT("Comandos:"), 1);
 		Escribir(TEXT("  tienda            lista de mejoras y precios"));
-		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar botas)"));
+		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar linterna)"));
 		Escribir(TEXT("  creditos          cuantos creditos tienes"));
 		Escribir(TEXT("  mejoras           lo que ya compraste"));
 		Escribir(TEXT("  contratos         trabajos disponibles"));

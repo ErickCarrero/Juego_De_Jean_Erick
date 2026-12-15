@@ -231,7 +231,14 @@ bool UComponenteProgresionJE::Adquirir(UDatosObjetoJE* Objeto)
 		}
 	}
 	++E->Copias;
-	const FActiveGameplayEffectHandle H = AplicarModificadores(Objeto->Modificadores);
+	// Rendimiento decreciente: cada copia nueva suma un poco menos que la anterior.
+	TArray<FModificadorJE> DeEstaCopia = Objeto->Modificadores;
+	const float Rinde = RendimientoCopia(Objeto->FactorApilado, E->Copias);
+	for (FModificadorJE& M : DeEstaCopia)
+	{
+		M.Valor *= Rinde;
+	}
+	const FActiveGameplayEffectHandle H = AplicarModificadores(DeEstaCopia);
 	if (H.IsValid())
 	{
 		E->Efectos.Add(H);
@@ -353,8 +360,14 @@ void UComponenteProgresionJE::RecalcularSinergias()
 	}
 }
 
+float UComponenteProgresionJE::RendimientoCopia(float Factor, int32 Copia)
+{
+	return 1.f / (1.f + FMath::Max(0.f, Factor) * FMath::Max(0, Copia - 1));
+}
+
 void UComponenteProgresionJE::NotificarEvento(const FInfoEventoJE& Evento)
 {
+	AlEvento.Broadcast(Evento);
 	const UWorld* World = GetWorld();
 	const float Ahora = World ? World->GetTimeSeconds() : 0.f;
 	// Copia: un efecto podria dar o quitar objetos mientras recorremos.

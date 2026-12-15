@@ -74,10 +74,23 @@ void UAtributosJE::PreAttributeChange(const FGameplayAttribute& Attribute, float
 	}
 	else if (Attribute == GetReduccionEnfriamientoAttribute())
 	{
-		NewValue = FMath::Clamp(NewValue, 0.f, 0.9f);
+		NewValue = FMath::Clamp(NewValue, 0.f, TopeReduccionEnfriamiento);
 	}
-	else if (Attribute == GetMultDanoAttribute() || Attribute == GetVelocidadAtaqueAttribute()
-		|| Attribute == GetVelocidadMovAttribute() || Attribute == GetMultSaltoAttribute() || Attribute == GetMultCriticoAttribute())
+	// Topes de lo que rompe el control o las animaciones si sube sin limite (el dano no tiene tope: lo frena
+	// el rendimiento decreciente de los objetos).
+	else if (Attribute == GetVelocidadMovAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.1f, TopeVelocidadMov);
+	}
+	else if (Attribute == GetMultSaltoAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.1f, TopeMultSalto);
+	}
+	else if (Attribute == GetVelocidadAtaqueAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.1f, TopeVelocidadAtaque);
+	}
+	else if (Attribute == GetMultDanoAttribute() || Attribute == GetMultCriticoAttribute())
 	{
 		NewValue = FMath::Max(0.1f, NewValue);
 	}

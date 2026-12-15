@@ -25,6 +25,7 @@ class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class SWidget;
 class UComponenteProgresionJE;
+class UComponentePartidaJE;
 class UComponenteCombateJE;
 class UDatosArmaJE;
 
@@ -239,6 +240,11 @@ private:
 	/** Atributos, reliquias, cartas y pasivas de Filo (GAS). */
 	UPROPERTY()
 	TObjectPtr<UComponenteProgresionJE> Progresion;
+	/** Lo ganado en la partida actual (se pierde al morir o al empezar otra). */
+	UPROPERTY()
+	TObjectPtr<UComponentePartidaJE> Partida;
+	/** Anota en el log los atributos que cambian los objetos de partida (pruebas). */
+	void AnotarAtributos(const TCHAR* Cuando) const;
 
 	/** Combos, ventanas, carga y feedback de impacto con la katana (Sistema/ComponenteCombateJE). */
 	UPROPERTY()
