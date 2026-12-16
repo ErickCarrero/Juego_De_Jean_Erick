@@ -1,0 +1,111 @@
+// Veta-9, el planeta de las minas (prototipo del primer mundo).
+// Una colonia minera industrial abandonada donde algo salio mal: la nave baja por un pozo hasta una
+// caverna enorme. Arriba esta la zona industrial (taladro, rieles y vagonetas, ascensor roto, luces de
+// emergencia que fallan, el campamento de una expedicion anterior). Una bajada lleva a la gruta de
+// abajo, cada vez menos industrial y mas biologica: hongos y cristales que brillan, raices y un charco
+// luminoso, con plataformas inestables que se caen al pisarlas.
+// La tienda (ANaveTiendaBlockout) la crea al empezar el juego; el viaje lo hace AViajeNave.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "PlanetaMinas.generated.h"
+
+class ANaveExterior;
+class AMonstruoPrueba;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UTextRenderComponent;
+
+UCLASS()
+class JEANERICK_API APlanetaMinas : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	APlanetaMinas();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Donde queda el jugador al bajar de la nave (pie de la rampa). */
+	FVector PuntoLlegada() const;
+	FRotator GiroLlegada() const;
+	/** Donde se presiona E para subir a la nave. */
+	FVector PosicionRampa() const;
+
+	/** La nave aterrizada (solo se ve cuando estas en este planeta). */
+	ANaveExterior* Nave() const { return NaveAterrizada.Get(); }
+	void MostrarNave(bool bSi);
+	/** Transformacion de la nave apoyada en la plataforma. */
+	FTransform LugarNave() const;
+	/** Camara del aterrizaje: desde el suelo, mirando hacia el pozo. */
+	FTransform VistaAterrizaje() const;
+	/** Camaras para las capturas automaticas (0..NumVistas-1). */
+	static constexpr int32 NumVistas = 8;
+	void ComprobarPozo() const;
+	FVector DesfaseGruta() const { return bPozo ? FVector(12500, 0, -3000) : FVector::ZeroVector; }
+	FTransform Vista(int32 i) const;
+	FString NombreVista(int32 i) const;
+
+private:
+	struct FLote
+	{
+		UInstancedStaticMeshComponent* M = nullptr;
+		UMaterialInstanceDynamic* Mat = nullptr;
+	};
+	FLote Lote(const TCHAR* Nombre, UStaticMesh* Malla, const FLinearColor& Color, float Brillo, float Metal, float Rugosidad, bool bColision);
+	void Armar();
+	void ArmarCueva();
+	void ArmarPlataforma();
+	void ArmarColonia();
+	void ArmarGruta();
+	void ArmarLuces();
+	UPointLightComponent* Luz(const FVector& Donde, const FLinearColor& Color, float Candelas, float Radio, bool bSombra = false);
+	UTextRenderComponent* Cartel(const FVector& Donde, float Giro, const FString& Texto, float Tam, const FColor& Color);
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> Raiz;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Lotes;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsLatido;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatEmergencia;
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> LucesEmergencia;
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> LucesFalla;
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> LucesBio;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextRenderComponent>> Carteles;
+
+	// Mallas hechas en Blender (Arte/Minas). Si existen, reemplazan las figuras simples.
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Piezas3D;
+	bool bMallas3D = false;
+	bool bPozo = false;
+	void PonerMallas3D();
+
+	// Plataformas inestables: tiemblan al pisarlas y se caen; vuelven a los segundos.
+	struct FPlataforma
+	{
+		TObjectPtr<UStaticMeshComponent> Pieza;
+		FVector Origen;
+		FVector Tam;
+		float TPisada = -1.f;
+		float TCaida = -1.f;
+	};
+	TArray<FPlataforma> Plataformas;
+	void ActualizarPlataformas(float Dt);
+
+	TWeakObjectPtr<ANaveExterior> NaveAterrizada;
+	TArray<TWeakObjectPtr<AMonstruoPrueba>> Monstruos;
+	float Tiempo = 0.f;
+};

@@ -494,6 +494,18 @@ private:
 	TWeakObjectPtr<ASalaEntrenamiento> Sala;
 	FVector PosicionPuertaEntrenamiento() const;
 	void ViajarSala(APlayerController* PC, APawn* Jugador, bool bEntrar);
+
+	// ---------- Viaje entre mundos (Veta-9, el planeta de las minas) ----------
+	TWeakObjectPtr<class APlanetaMinas> Planeta;
+	TWeakObjectPtr<class AViajeNave> Viaje;
+	bool Viajando() const;
+	/** La nave despega hacia el mundo i (debe tener lugar para bajar). Devuelve el mensaje para la terminal. */
+	bool Despegar(int32 Destino, FString& Msg);
+	/** Bajar de la nave por la escotilla, o subir por la rampa en Veta-9. */
+	void SalirANaveMinas(APlayerController* PC, APawn* Jugador, bool bBajar);
+	/** Capturas automaticas del viaje y del planeta (-game -FotosViaje). */
+	void PrepararFotosViaje();
+	void FotoViaje(const FString& Nombre);
 	TSharedPtr<SWidget> TerminalEnPantalla;
 	TWeakObjectPtr<APlayerController> JugadorTerminal;
 	TSet<FString> Compradas;

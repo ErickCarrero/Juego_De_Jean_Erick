@@ -54,7 +54,7 @@ namespace
 	bool EnPruebaAutomatica()
 	{
 		static const bool b = HayParametro(TEXT("PruebaFilo")) || HayParametro(TEXT("PruebaCombate")) || HayParametro(TEXT("PruebaPicada"))
-			|| HayParametro(TEXT("PruebaEquipo")) || HayParametro(TEXT("PruebaVistas")) || HayParametro(TEXT("FotosNave"));
+			|| HayParametro(TEXT("PruebaEquipo")) || HayParametro(TEXT("PruebaVistas")) || HayParametro(TEXT("FotosNave")) || HayParametro(TEXT("FotosViaje"));
 		return b;
 	}
 

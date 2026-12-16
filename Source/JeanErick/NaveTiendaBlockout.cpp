@@ -29,6 +29,8 @@
 #include "ClienteNave.h"
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
+#include "PlanetaMinas.h"
+#include "ViajeNave.h"
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
@@ -1482,7 +1484,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
-	if (bUsar && !Terminal.IsValid() && !UInterfazJE::HayMenu(this))
+	if (bUsar && !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this))
 	{
 		Interactuar(PC, Jugador);
 	}
@@ -1549,7 +1551,20 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
 	{
-		Viajar(PC, Jugador, false);
+		// La escotilla da al mundo donde esta la nave: la tienda o Veta-9.
+		if (Base->MundoActual() == ANaveBase::MundoMinas && Planeta.IsValid())
+		{
+			SalirANaveMinas(PC, Jugador, true);
+		}
+		else
+		{
+			Viajar(PC, Jugador, false);
+		}
+		return;
+	}
+	if (Planeta.IsValid() && Base.IsValid() && Base->MundoActual() == ANaveBase::MundoMinas && CercaDe(Jugador, Planeta->PosicionRampa(), 260.f))
+	{
+		SalirANaveMinas(PC, Jugador, false);
 		return;
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
@@ -2086,7 +2101,12 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
 		{
-			Texto = TEXT("[E] Volver a la tienda");
+			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Veta-9") : TEXT("[E] Volver a la tienda");
+			Color = FColor(150, 230, 255);
+		}
+		else if (Planeta.IsValid() && Base.IsValid() && Base->MundoActual() == ANaveBase::MundoMinas && CercaDe(Jugador, Planeta->PosicionRampa(), 260.f))
+		{
+			Texto = TEXT("[E] Subir a la nave");
 			Color = FColor(150, 230, 255);
 		}
 		else if (Sala.IsValid() && CercaDe(Jugador, PosicionPuertaEntrenamiento()))
@@ -2670,8 +2690,14 @@ void ANaveTiendaBlockout::BeginPlay()
 		{
 			UKitFilo* Kit = NewObject<UKitFilo>(Jugador, TEXT("KitFilo"));
 			TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
-			Kit->Bloqueado = [Yo]() { return Yo.IsValid() && Yo->Terminal.IsValid(); };
-			Kit->PuntoReaparecer = [Yo]() { return Yo.IsValid() ? Yo->PuntoLocal(FVector(-Yo->Largo * 0.5f + 300.f, 0.f, 120.f)) : FVector::ZeroVector; };
+			Kit->Bloqueado = [Yo]() { return Yo.IsValid() && (Yo->Terminal.IsValid() || Yo->Viajando()); };
+			Kit->PuntoReaparecer = [Yo]()
+			{
+				if (!Yo.IsValid()) return FVector::ZeroVector;
+				// En Veta-9 se reaparece junto a la nave.
+				if (Yo->Base.IsValid() && Yo->Planeta.IsValid() && Yo->Base->MundoActual() == ANaveBase::MundoMinas) return Yo->Planeta->PuntoLlegada();
+				return Yo->PuntoLocal(FVector(-Yo->Largo * 0.5f + 300.f, 0.f, 120.f));
+			};
 			Kit->RegisterComponent();
 		}
 	}
@@ -2682,6 +2708,21 @@ void ANaveTiendaBlockout::BeginPlay()
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		const FVector Donde = GetActorTransform().TransformPosition(FVector(0.f, Ancho + 9000.f, 4000.f));
 		Sala = GetWorld()->SpawnActor<ASalaEntrenamiento>(ASalaEntrenamiento::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
+	// Veta-9 (planeta de las minas) y la escena del viaje: lugares aparte, lejos de todo.
+	if (!Planeta.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Donde = GetActorTransform().TransformPosition(FVector(-6000.f, -(Ancho + 30000.f), 4000.f));
+		Planeta = GetWorld()->SpawnActor<APlanetaMinas>(APlanetaMinas::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
+	if (!Viaje.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Donde = GetActorTransform().TransformPosition(FVector(30000.f, 30000.f, 30000.f));
+		Viaje = GetWorld()->SpawnActor<AViajeNave>(AViajeNave::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
 	// La tienda empieza cerrada: abre la puerta para que entren clientes.
 	bTiendaAbierta = bEmpiezaAbierta;
@@ -2756,6 +2797,10 @@ void ANaveTiendaBlockout::BeginPlay()
 	if (FParse::Param(FCommandLine::Get(), TEXT("FotosNave")))
 	{
 		PrepararFotosNave();
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("FotosViaje")))
+	{
+		PrepararFotosViaje();
 	}
 }
 
@@ -2886,7 +2931,7 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 	Despues(19.3f, [this]() { FotoNave(TEXT("15_rumbo_viendo_otro")); });
 	Despues(19.5f, [this]() { if (Terminal.IsValid()) { Terminal->FijarRumboElegido(); } });
 	Despues(19.7f, [this]() { FotoNave(TEXT("16_rumbo_fijado")); });
-	Despues(20.1f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(4); } });
+	Despues(20.1f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(5); } });
 	Despues(20.9f, [this]() { FotoNave(TEXT("17_rumbo_gas")); });
 	Despues(21.1f, [this]() { CerrarTerminal(); });
 	Despues(21.3f, [Mirar, VistaHolo]() { Mirar(VistaHolo()); });
@@ -2987,12 +3032,14 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 		ANaveBase* B = Yo->Base.Get();
 		if (i == B->Rumbo())
 		{
-			Msg = FString::Printf(TEXT("El rumbo ya es %s."), *B->NombreMundo(i));
-			return false;
+			// Enter otra vez sobre el rumbo fijado: despegar.
+			return Yo->Despegar(i, Msg);
 		}
 		B->FijarRumbo(i);
 		B->VistaPrevia(INDEX_NONE);
-		Msg = FString::Printf(TEXT("Rumbo fijado: %s."), *B->NombreMundo(i));
+		Msg = i == B->MundoActual() ? FString::Printf(TEXT("Rumbo fijado: %s (ya estas aqui)."), *B->NombreMundo(i))
+			: B->MundoJugable(i) ? FString::Printf(TEXT("Rumbo fijado: %s. Enter otra vez para despegar."), *B->NombreMundo(i))
+			: FString::Printf(TEXT("Rumbo fijado: %s. Todavia no hay donde aterrizar ahi."), *B->NombreMundo(i));
 		Yo->RefrescarMundos();
 		return true;
 	};
@@ -3109,9 +3156,16 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
 		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
 		Escribir(TEXT("  mundos            a donde puede viajar la nave"));
-		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo kharos o rumbo 2)"));
+		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo veta o rumbo 2)"));
+		Escribir(TEXT("  despegar          viaja al rumbo fijado"));
 		Escribir(TEXT("  limpiar           borra la pantalla"));
 		Escribir(TEXT("  salir             cierra la terminal (o Esc)"));
+	}
+	else if (Orden == TEXT("despegar") && Base.IsValid())
+	{
+		FString Msg;
+		const bool bSi = Despegar(Base->Rumbo(), Msg);
+		Escribir(Msg, bSi ? 1 : 3);
 	}
 	else if ((Orden == TEXT("mundos") || Orden == TEXT("rumbo") || Orden == TEXT("viajar")) && Base.IsValid())
 	{
@@ -3126,7 +3180,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			Base->FijarRumbo(M);
 			RefrescarMundos();
 			Escribir(FString::Printf(TEXT("Rumbo fijado: %s. Mira el holograma del centro."), *Base->NombreMundo(M)), 1);
-			Escribir(TEXT("(El viaje de verdad llega cuando tengamos los planetas.)"), 2);
+			Escribir(Base->MundoJugable(M) ? TEXT("Escribe 'despegar' para viajar.") : TEXT("(Todavia no hay donde aterrizar ahi.)"), 2);
 			return;
 		}
 		Escribir(TEXT("MUNDOS"), 1);
@@ -3513,4 +3567,236 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 	Jugador->TeleportTo(Destino, Giro);
 	PC->SetControlRotation(Giro);
 	MostrarAviso(bEntrar ? TEXT("Sala de entrenamiento") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(255, 200, 150));
+}
+
+// =====================================================================
+// Viaje entre mundos: despegar desde la terminal, bajar y subir en Veta-9
+// =====================================================================
+
+bool ANaveTiendaBlockout::Viajando() const
+{
+	return Viaje.IsValid() && Viaje->EnCurso();
+}
+
+bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
+{
+	if (!Base.IsValid() || !Viaje.IsValid())
+	{
+		Msg = TEXT("La nave no responde.");
+		return false;
+	}
+	if (Viajando())
+	{
+		Msg = TEXT("Ya estamos viajando.");
+		return false;
+	}
+	if (Destino == Base->MundoActual())
+	{
+		Msg = FString::Printf(TEXT("Ya estas en %s. Elige otro rumbo."), *Base->NombreMundo(Destino));
+		return false;
+	}
+	if (!Base->MundoJugable(Destino))
+	{
+		Msg = FString::Printf(TEXT("Todavia no hay donde aterrizar en %s."), *Base->NombreMundo(Destino));
+		return false;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC)
+	{
+		Msg = TEXT("No hay piloto.");
+		return false;
+	}
+	if (Terminal.IsValid())
+	{
+		PedirCierre();
+	}
+	const int32 Origen = Base->MundoActual();
+	FDatosViajeNave D;
+	D.Destino = Base->NombreMundo(Destino);
+	D.VistaInterior = Base->VistaTerminal();
+	if (Origen == ANaveBase::MundoMinas)
+	{
+		D.PlanetaOrigen = Planeta;
+	}
+	if (Destino == ANaveBase::MundoMinas && Planeta.IsValid())
+	{
+		D.Subtitulo = TEXT("Colonia minera abandonada");
+		D.Planeta = Planeta;
+		D.Llegada = Planeta->PuntoLlegada();
+		D.GiroLlegada = Planeta->GiroLlegada();
+	}
+	else
+	{
+		D.Subtitulo = TEXT("Tu tienda te espera: sal por la escotilla");
+		D.Llegada = Base->PuntoLlegada();
+		D.GiroLlegada = Base->GiroLlegada();
+	}
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	D.AlTerminar = [Yo, Destino]()
+	{
+		if (Yo.IsValid() && Yo->Base.IsValid())
+		{
+			Yo->Base->FijarMundoActual(Destino);
+			Yo->RefrescarMundos();
+		}
+	};
+	// Lo que cargas viaja contigo; el jugador va adentro de la nave durante el vuelo.
+	if (APawn* Jugador = PC->GetPawn())
+	{
+		Jugador->TeleportTo(Base->PuntoLlegada(), Base->GiroLlegada());
+	}
+	Viaje->Iniciar(PC, D);
+	Msg = FString::Printf(TEXT("Despegando hacia %s..."), *D.Destino);
+	return true;
+}
+
+void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador, bool bBajar)
+{
+	if (!Planeta.IsValid() || !Base.IsValid() || !PC || !Jugador)
+	{
+		return;
+	}
+	const FVector Destino = bBajar ? Planeta->PuntoLlegada() : Base->PuntoLlegada();
+	const FRotator Giro = bBajar ? Planeta->GiroLlegada() : Base->GiroLlegada();
+	Jugador->TeleportTo(Destino, Giro);
+	PC->SetControlRotation(Giro);
+	if (PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.4f, FLinearColor::Black, false, false);
+	}
+	MostrarAviso(bBajar ? TEXT("Veta-9") : TEXT("Tu nave"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
+}
+
+void ANaveTiendaBlockout::FotoViaje(const FString& Nombre)
+{
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("FotosViaje") / (Nombre + TEXT(".png")), true, false);
+	UE_LOG(LogTemp, Display, TEXT("FOTO_VIAJE %s"), *Nombre);
+}
+
+void ANaveTiendaBlockout::PrepararFotosViaje()
+{
+	// UnrealEditor.exe JeanErick.uproject -game -FotosViaje: despega a Veta-9, recorre el planeta con una camara,
+	// vuelve a subir, regresa a Puerto Madera y sale a la tienda. Fotos en Saved/FotosViaje; el juego se cierra solo.
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !Base.IsValid() || !Planeta.IsValid() || !Viaje.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("FOTOS_VIAJE: falta jugador, nave, planeta o viaje"));
+		return;
+	}
+	TWeakObjectPtr<APlayerController> PCW(PC);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Params);
+	if (Cam)
+	{
+		Cam->GetCameraComponent()->SetFieldOfView(80.f);
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	TWeakObjectPtr<ACameraActor> CamW(Cam);
+
+	Despues(1.0f, [this, PCW]()
+	{
+		if (PCW.IsValid() && PCW->GetPawn()) { Viajar(PCW.Get(), PCW->GetPawn(), true); }
+		Base->FijarRumbo(ANaveBase::MundoMinas);
+	});
+	Despues(1.6f, [this]() { FString M; const bool bSi = Despegar(ANaveBase::MundoMinas, M); UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE despegar=%d %s"), bSi, *M); });
+	const float T0 = 1.6f;
+	const TPair<float, const TCHAR*> Tomas[] = {
+		{ 0.9f, TEXT("01_despegue_interior") }, { 3.0f, TEXT("02_salto") }, { 5.0f, TEXT("03_salto_rapido") },
+		{ 6.8f, TEXT("04_llegada_pozo") }, { 8.6f, TEXT("05_bajando") }, { 10.5f, TEXT("06_rampa") } };
+	for (const auto& Toma : Tomas)
+	{
+		const FString Nombre = Toma.Value;
+		Despues(T0 + Toma.Key, [this, Nombre]() { FotoViaje(Nombre); });
+	}
+	Despues(T0 + 12.4f, [this, PCW]()
+	{
+		FotoViaje(TEXT("07_jugador_en_veta9"));
+		Planeta->ComprobarPozo();
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE llegada mundo=%d jugador=%s rampa=%s"), Base->MundoActual(),
+			PCW.IsValid() && PCW->GetPawn() ? *PCW->GetPawn()->GetActorLocation().ToString() : TEXT("-"), *Planeta->PosicionRampa().ToString());
+	});
+	float T = T0 + 13.2f;
+	for (int32 i = 0; i < APlanetaMinas::NumVistas; ++i)
+	{
+		Despues(T, [this, CamW, PCW, i]()
+		{
+			if (CamW.IsValid() && PCW.IsValid())
+			{
+				if (i==3 && PCW->GetPawn() && !Planeta->DesfaseGruta().IsZero())
+				{
+					PCW->GetPawn()->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(4490,-196,114)), Planeta->GiroLlegada());
+				}
+				CamW->SetActorTransform(Planeta->Vista(i));
+				PCW->SetViewTargetWithBlend(CamW.Get(), 0.f);
+			}
+		});
+		Despues(T + 0.9f, [this, i]() { FotoViaje(FString::Printf(TEXT("%02d_veta9_%s"), 8 + i, *Planeta->NombreVista(i))); });
+		T += 1.3f;
+	}
+	// Simular una caída en cada mitad del pozo y comprobar la recuperación.
+	if (!Planeta->DesfaseGruta().IsZero())
+	{
+		for (int32 Lado : {-1, 1})
+		{
+			Despues(T, [this, PCW, Lado]()
+			{
+				if (!PCW.IsValid() || !PCW->GetPawn()) return;
+				const FVector Inicio(8450 + 1700*Lado, 0, -3670);
+				PCW->GetPawn()->TeleportTo(Planeta->GetActorTransform().TransformPosition(Inicio),Planeta->GiroLlegada());
+			});
+			Despues(T+.55f, [this, PCW, Lado]()
+			{
+				if (!PCW.IsValid() || !PCW->GetPawn()) return;
+				const FVector Pos = Planeta->GetActorTransform().InverseTransformPosition(PCW->GetPawn()->GetActorLocation());
+				const FVector Meta = Lado<0 ? FVector(3890,0,96) : FVector(13000,0,-2904);
+				UE_LOG(LogTemp, Display, TEXT("POZO rescate lado=%d correcto=%d %s"), Lado, FVector::Dist(Pos,Meta)<90, *Pos.ToString());
+			});
+			T+=.8f;
+		}
+	}
+	// Prueba de una plataforma inestable: el jugador se para encima y debe caer.
+	Despues(T, [this, PCW]()
+	{
+		if (!PCW.IsValid() || !PCW->GetPawn()) return;
+		PCW->SetViewTargetWithBlend(PCW->GetPawn(), 0.f);
+		const FVector Encima = Planeta->GetActorTransform().TransformPosition(Planeta->DesfaseGruta() + FVector(6150.f, -50.f, -700.f + 170.f + 120.f));
+		PCW->GetPawn()->TeleportTo(Encima, Planeta->GiroLlegada());
+	});
+	Despues(T + 0.6f, [this]() { FotoViaje(TEXT("14_plataforma_tiembla")); });
+	Despues(T + 2.2f, [this, PCW]()
+	{
+		const float Z = PCW.IsValid() && PCW->GetPawn() ? PCW->GetPawn()->GetActorLocation().Z - Planeta->GetActorLocation().Z : 0.f;
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE plataforma z_jugador=%.0f (cayo si < -400)"), Z - Planeta->DesfaseGruta().Z);
+		FotoViaje(TEXT("15_plataforma_cayo"));
+	});
+	T += 2.6f;
+	// Volver: subir por la rampa, rumbo a Puerto Madera y despegar.
+	Despues(T, [this, PCW]()
+	{
+		if (!PCW.IsValid() || !PCW->GetPawn()) return;
+		PCW->GetPawn()->TeleportTo(Planeta->PosicionRampa() + FVector(0.f, 0.f, 100.f), Planeta->GiroLlegada());
+		Interactuar(PCW.Get(), PCW->GetPawn());
+		Base->FijarRumbo(ANaveBase::MundoPuerto);
+	});
+	Despues(T + 0.8f, [this]() { FotoViaje(TEXT("16_de_vuelta_en_la_nave")); });
+	Despues(T + 1.0f, [this]() { FString M; const bool bSi = Despegar(ANaveBase::MundoPuerto, M); UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE volver=%d %s"), bSi, *M); });
+	Despues(T + 4.0f, [this]() { FotoViaje(TEXT("17_salto_de_vuelta")); });
+	Despues(T + 8.0f, [this, PCW]()
+	{
+		FotoViaje(TEXT("18_llegada_puerto"));
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE vuelta mundo=%d"), Base->MundoActual());
+		if (PCW.IsValid() && PCW->GetPawn())
+		{
+			PCW->GetPawn()->TeleportTo(Base->PosicionEscotilla() + FVector(0.f, 0.f, 100.f), Base->GiroLlegada());
+			Interactuar(PCW.Get(), PCW->GetPawn());
+		}
+	});
+	Despues(T + 9.0f, [this, PCW]()
+	{
+		FotoViaje(TEXT("19_tienda"));
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE_FIN mundo=%d jugador=%s"), Base->MundoActual(),
+			PCW.IsValid() && PCW->GetPawn() ? *PCW->GetPawn()->GetActorLocation().ToString() : TEXT("-"));
+	});
+	Despues(T + 9.6f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
 }

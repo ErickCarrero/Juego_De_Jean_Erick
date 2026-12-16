@@ -54,6 +54,12 @@ public:
 	FString NombreMundo(int32 i) const;
 	int32 MundoActual() const { return Mundo; }
 	int32 Rumbo() const { return RumboElegido; }
+	/** Mundos que ya tienen lugar para bajar. */
+	static constexpr int32 MundoPuerto = 0;
+	static constexpr int32 MundoMinas = 1;
+	bool MundoJugable(int32 i) const;
+	/** La nave llego a otro mundo: cambia el cartel de la escotilla y el holograma. */
+	void FijarMundoActual(int32 i);
 	/** Elige a donde viajar: el holograma cambia a ese mundo. */
 	void FijarRumbo(int32 i);
 	int32 BuscarMundo(const FString& Texto) const;

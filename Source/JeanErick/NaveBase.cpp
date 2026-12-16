@@ -1150,10 +1150,13 @@ namespace
 		const TCHAR* Descripcion;
 	};
 
-	// Por ahora son de prueba: los planetas de verdad vendran con los dibujos.
+	// Puerto Madera (la tienda) y Veta-9 (las minas) ya se pueden visitar; los demas son de prueba
+	// y vendran con los dibujos.
 	const FMundo Mundos[] = {
 		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f,
-			TEXT("Continentes verdes, mares azules y polos helados.") },
+			TEXT("Continentes verdes, mares azules y polos helados. Aqui esta tu tienda.") },
+		{ TEXT("Veta-9"),        FLinearColor(0.55f, 0.30f, 0.12f), FLinearColor(0.02f, 0.75f, 0.70f), 3.6f, -0.05f, 0.f, 0.f,
+			TEXT("Colonia minera abandonada. Cavernas enormes y algo que brilla abajo.") },
 		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f,
 			TEXT("Tierra naranja y mares oscuros, sin hielo.") },
 		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f,
@@ -1308,6 +1311,22 @@ int32 ANaveBase::BuscarMundo(const FString& Texto) const
 		}
 	}
 	return INDEX_NONE;
+}
+
+bool ANaveBase::MundoJugable(int32 i) const
+{
+	return i == MundoPuerto || i == MundoMinas;
+}
+
+void ANaveBase::FijarMundoActual(int32 i)
+{
+	if (i < 0 || i >= NumMundos())
+	{
+		return;
+	}
+	Mundo = i;
+	Carteles[1]->SetText(FText::FromString(i == MundoMinas ? TEXT("SALIR A VETA-9") : TEXT("A LA TIENDA")));
+	PintarHolograma();
 }
 
 void ANaveBase::FijarRumbo(int32 i)

@@ -1,0 +1,1068 @@
+#include "PlanetaMinas.h"
+
+#include "NaveExterior.h"
+#include "MonstruoPrueba.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PawnMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+
+namespace
+{
+	// Medidas (locales; Z = 0 es el piso de arriba). +X va hacia lo profundo.
+	constexpr float XFondo = -9600.f;       // pared de atras (detras de la nave)
+	constexpr float XBajada = 2200.f;       // donde empieza la bajada
+	constexpr float XGruta = 3600.f;        // donde empieza la gruta de abajo
+	constexpr float XFin = 7450.f;          // pared del fondo de la gruta
+	constexpr float YArriba = 2250.f;       // medio ancho de la zona de arriba
+	constexpr float YGruta = 2850.f;        // medio ancho de la gruta
+	constexpr float ZGruta = -700.f;        // piso de la gruta
+	constexpr float ZTecho = 1800.f;
+	constexpr float ZTapa = 6250.f;         // cielo estrellado sobre el pozo
+	// Pozo de aterrizaje (hueco en el techo sobre la plataforma).
+	constexpr float PozoX0 = -7450.f;
+	constexpr float PozoX1 = -4550.f;
+	constexpr float PozoY = 1350.f;
+	const FVector Plataforma(-6000.f, 0.f, 0.f);
+	// Las luces de la cueva necesitan mas fuerza que las de cuartos chicos (en candelas, a mucha distancia).
+	constexpr float PotenciaLuz = 8.f;
+
+	const FVector PuestosMonstruos[] = {
+		FVector(-1350.f, 450.f, 0.f), FVector(1150.f, -490.f, 0.f),
+		FVector(4700.f, -900.f, ZGruta), FVector(5600.f, 1000.f, ZGruta), FVector(6500.f, -100.f, ZGruta) };
+
+	UStaticMesh* Malla(const TCHAR* Nombre)
+	{
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Nombre, Nombre));
+	}
+
+	void Caja(UInstancedStaticMeshComponent* L, const FVector& Centro, const FVector& Tam, const FRotator& Giro = FRotator::ZeroRotator)
+	{
+		L->AddInstance(FTransform(Giro, Centro, Tam / 100.f));
+	}
+
+	// Pieza recta entre dos puntos (vigas, rieles, tubos).
+	void Trazo(UInstancedStaticMeshComponent* L, const FVector& P, const FVector& Q, float Ancho, float Alto)
+	{
+		const FVector D = Q - P;
+		L->AddInstance(FTransform(D.Rotation(), (P + Q) * 0.5f, FVector(D.Size(), Ancho, Alto) / 100.f));
+	}
+
+	// Cilindro de pie (o girado), con su centro en Centro.
+	void Cil(UInstancedStaticMeshComponent* L, const FVector& Centro, float Diametro, float Alto, const FRotator& Giro = FRotator::ZeroRotator)
+	{
+		L->AddInstance(FTransform(Giro, Centro, FVector(Diametro, Diametro, Alto) / 100.f));
+	}
+
+	// Cilindro entre dos puntos.
+	void CilEntre(UInstancedStaticMeshComponent* L, const FVector& P, const FVector& Q, float Diametro)
+	{
+		const FVector D = Q - P;
+		const FQuat Giro = FQuat::FindBetweenNormals(FVector::UpVector, D.GetSafeNormal());
+		L->AddInstance(FTransform(Giro, (P + Q) * 0.5f, FVector(Diametro, Diametro, D.Size()) / 100.f));
+	}
+}
+
+APlanetaMinas::APlanetaMinas()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Raiz = CreateDefaultSubobject<USceneComponent>(TEXT("Raiz"));
+	SetRootComponent(Raiz);
+}
+
+APlanetaMinas::FLote APlanetaMinas::Lote(const TCHAR* Nombre, UStaticMesh* M, const FLinearColor& Color, float Brillo, float Metal, float Rugosidad, bool bColision)
+{
+	FLote R;
+	UInstancedStaticMeshComponent* L = NewObject<UInstancedStaticMeshComponent>(this, Nombre);
+	L->SetMobility(EComponentMobility::Movable);
+	L->SetupAttachment(Raiz);
+	L->SetStaticMesh(M);
+	if (bColision)
+	{
+		L->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	else
+	{
+		L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		L->SetCanEverAffectNavigation(false);
+	}
+	if (Brillo > 0.f)
+	{
+		L->SetCastShadow(false);
+	}
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito")))
+	{
+		L->SetMaterial(0, Base);
+		if (UMaterialInstanceDynamic* Mid = L->CreateDynamicMaterialInstance(0))
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), Color);
+			Mid->SetScalarParameterValue(TEXT("Metallic"), Metal);
+			Mid->SetScalarParameterValue(TEXT("Roughness"), Rugosidad);
+			Mid->SetVectorParameterValue(TEXT("EmissiveColor"), Color);
+			Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), Brillo);
+			R.Mat = Mid;
+		}
+	}
+	L->RegisterComponent();
+	Lotes.Add(L);
+	R.M = L;
+	return R;
+}
+
+UPointLightComponent* APlanetaMinas::Luz(const FVector& Donde, const FLinearColor& Color, float Candelas, float Radio, bool bSombra)
+{
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+	L->SetupAttachment(Raiz);
+	L->SetRelativeLocation(Donde);
+	L->SetIntensityUnits(ELightUnits::Candelas);
+	L->SetIntensity(Candelas * PotenciaLuz);
+	L->SetLightColor(Color);
+	L->SetAttenuationRadius(Radio);
+	L->SetSourceRadius(30.f);
+	L->SetCastShadows(bSombra);
+	L->RegisterComponent();
+	return L;
+}
+
+UTextRenderComponent* APlanetaMinas::Cartel(const FVector& Donde, float Giro, const FString& Texto, float Tam, const FColor& Color)
+{
+	UTextRenderComponent* T = NewObject<UTextRenderComponent>(this);
+	T->SetupAttachment(Raiz);
+	T->SetRelativeLocation(Donde);
+	T->SetRelativeRotation(FRotator(0.f, Giro, 0.f));
+	T->SetHorizontalAlignment(EHTA_Center);
+	T->SetVerticalAlignment(EVRTA_TextCenter);
+	T->SetWorldSize(Tam);
+	T->SetTextRenderColor(Color);
+	T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	T->SetText(FText::FromString(Texto));
+	T->RegisterComponent();
+	Carteles.Add(T);
+	return T;
+}
+
+void APlanetaMinas::BeginPlay()
+{
+	Super::BeginPlay();
+	Armar();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.Owner = this;
+	const FTransform T = LugarNave();
+	NaveAterrizada = GetWorld()->SpawnActor<ANaveExterior>(ANaveExterior::StaticClass(), T.GetLocation(), T.Rotator(), Params);
+	if (NaveAterrizada.IsValid())
+	{
+		NaveAterrizada->FijarRampa(1.f);
+		NaveAterrizada->FijarColision(true);
+	}
+	// La nave empieza en Puerto Madera: aqui no hay nada aterrizado hasta que viajes.
+	MostrarNave(false);
+
+	for (const FVector& P : PuestosMonstruos)
+	{
+		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),
+			GetActorTransform().TransformPosition(P + FVector(0.f, 0.f, 40.f) + (P.X >= XGruta ? DesfaseGruta() : FVector::ZeroVector)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
+		{
+			Monstruos.Add(M);
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("VETA9 lista en %s lotes=%d luces=%d monstruos=%d"), *GetActorLocation().ToString(), Lotes.Num(),
+		LucesEmergencia.Num() + LucesFalla.Num() + LucesBio.Num(), Monstruos.Num());
+}
+
+void APlanetaMinas::Armar()
+{
+	bMallas3D = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Cueva.SM_M_Cueva")) != nullptr;
+	bPozo = bMallas3D && LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Pozo.SM_M_Pozo")) != nullptr;
+	ArmarCueva();
+	ArmarPlataforma();
+	ArmarColonia();
+	ArmarGruta();
+	ArmarLuces();
+	if (bMallas3D)
+	{
+		PonerMallas3D();
+	}
+
+	// Ambiente de la cueva: mas oscuro, frio y con vineta (solo adentro de esta caja).
+	UBoxComponent* Volumen = NewObject<UBoxComponent>(this, TEXT("VolumenCueva"));
+	Volumen->SetupAttachment(Raiz);
+	Volumen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Volumen->SetRelativeLocation(FVector((XFondo + XFin) * 0.5f, 0.f, (ZGruta + ZTapa) * 0.5f));
+	Volumen->SetBoxExtent(FVector((XFin - XFondo) * 0.5f + 100.f, 4900.f, (ZTapa - ZGruta) * 0.5f + 200.f));
+	if (bPozo)
+	{
+		Volumen->SetRelativeLocation(FVector(5400,0,0));
+		Volumen->SetBoxExtent(FVector(15200,6200,6800));
+	}
+	Volumen->RegisterComponent();
+	UPostProcessComponent* Post = NewObject<UPostProcessComponent>(this, TEXT("AmbienteCueva"));
+	Post->SetupAttachment(Volumen);
+	Post->bUnbound = false;
+	Post->BlendRadius = 300.f;
+	Post->Priority = 5.f;
+	FPostProcessSettings& S = Post->Settings;
+	S.bOverride_AutoExposureBias = true;
+	S.AutoExposureBias = 0.6f;
+	S.bOverride_VignetteIntensity = true;
+	S.VignetteIntensity = 0.55f;
+	S.bOverride_BloomIntensity = true;
+	S.BloomIntensity = 1.2f;
+	S.bOverride_ColorSaturation = true;
+	S.ColorSaturation = FVector4(1.f, 1.f, 1.f, 1.1f);
+	S.bOverride_SceneColorTint = true;
+	S.SceneColorTint = FLinearColor(0.93f, 0.98f, 1.05f);
+	Post->RegisterComponent();
+}
+
+void APlanetaMinas::PonerMallas3D()
+{
+	// Las figuras simples quedan escondidas y sin choque; las mallas de Blender
+	// traen su propio choque (la forma exacta). El cielo forma parte de la colonia.
+	for (UInstancedStaticMeshComponent* L : Lotes)
+	{
+		if (L)
+		{
+			L->SetVisibility(false);
+			L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+	struct FPieza { const TCHAR* Nombre; bool bChoque; bool bSombra; };
+	const FPieza Lista[] = { { TEXT("Colonia"), true, true }, { TEXT("Explanada"), true, true },
+		{ TEXT("Rayos"), false, false }, { TEXT("Cueva"), true, true }, { TEXT("Industria"), true, true },
+		{ TEXT("Gruta"), true, true }, { TEXT("Brillo"), false, false },
+		{ TEXT("Pozo"), true, true }, { TEXT("Vapor"), false, false } };
+	for (const FPieza& P : Lista)
+	{
+		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Minas/SM_M_%s.SM_M_%s"), P.Nombre, P.Nombre));
+		if (!M)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("VETA9 falta la malla SM_M_%s"), P.Nombre);
+			continue;
+		}
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("Malla%s"), P.Nombre));
+		C->SetupAttachment(Raiz);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(M);
+		const FName Pieza(P.Nombre);
+		if (Pieza == TEXT("Cueva") || Pieza == TEXT("Industria") || Pieza == TEXT("Gruta") || Pieza == TEXT("Brillo"))
+		{
+			C->SetRelativeLocation(DesfaseGruta());
+		}
+		if (P.bChoque)
+		{
+			C->SetCollisionProfileName(TEXT("BlockAll"));
+		}
+		else
+		{
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCanEverAffectNavigation(false);
+		}
+		C->SetCastShadow(P.bSombra);
+		C->RegisterComponent();
+		Piezas3D.Add(C);
+	}
+	if (bPozo)
+	{
+		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
+		for (FPlataforma& Pl : Plataformas)
+		{
+			Pl.Origen += DesfaseGruta();
+			if (Pl.Pieza) Pl.Pieza->SetRelativeLocation(Pl.Origen);
+		}
+		// Balizas del camino, luz fría del derrumbe y rebote turquesa del fondo.
+		for (int32 i = 0; i <= 12; i+=2)
+		{
+			const float A = PI * i / 12.f;
+			Luz(FVector(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),330-300*FMath::Clamp(i-1,0,10)),
+				FLinearColor(1,.44f,.10f),22,1150);
+		}
+		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),445,10500,true);
+		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),415,8000);
+		Luz(FVector(6410,2400,800),FLinearColor(1,.53f,.22f),85,3900);
+		Luz(FVector(3100,580,480),FLinearColor(1,.46f,.17f),38,1650);
+		Luz(FVector(13900,0,-2500),FLinearColor(.29f,.72f,1),48,1800);
+	}
+	if (UStaticMesh* Losa = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Losa.SM_M_Losa")))
+	{
+		for (FPlataforma& Pl : Plataformas)
+		{
+			if (Pl.Pieza)
+			{
+				Pl.Pieza->SetStaticMesh(Losa);
+				Pl.Pieza->SetRelativeScale3D(FVector::OneVector);
+			}
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("VETA9 mallas 3D puestas: %d"), Piezas3D.Num());
+}
+
+void APlanetaMinas::ArmarCueva()
+{
+	UStaticMesh* Cubo = Malla(TEXT("Cube"));
+	UStaticMesh* Cono = Malla(TEXT("Cone"));
+	FRandomStream Azar(909);
+
+	const FLinearColor ColorRoca(.045f, .038f, .036f);
+	FLote Roca = Lote(TEXT("Roca"), Cubo, ColorRoca, 0.f, 0.f, .92f, true);
+	FLote RocaOscura = Lote(TEXT("RocaOscura"), Cubo, FLinearColor(.035f, .03f, .03f), 0.f, 0.f, .95f, true);
+	FLote PisoArriba = Lote(TEXT("PisoArriba"), Cubo, FLinearColor(.045f, .038f, .034f), 0.f, 0.f, .9f, true);
+	FLote PisoGruta = Lote(TEXT("PisoGruta"), Cubo, FLinearColor(.03f, .045f, .05f), 0.f, 0.f, .85f, true);
+	FLote Picos = Lote(TEXT("Estalactitas"), Cono, ColorRoca, 0.f, 0.f, .92f, false);
+	FLote Cielo = Lote(TEXT("CieloPozo"), Cubo, FLinearColor::Black, 0.f, 0.f, 1.f, false);
+	if (UMaterialInterface* Espacio = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Espacio.MI_Nave_Espacio")))
+	{
+		Cielo.M->SetMaterial(0, Espacio);
+	}
+	Cielo.M->SetCastShadow(true);
+
+	// ---------- Pisos ----------
+	Caja(PisoArriba.M, FVector((XFondo + XBajada) * 0.5f, 0.f, -50.f), FVector(XBajada - XFondo + 20.f, YArriba * 2.f + 40.f, 100.f));
+	{
+		// Bajada: rampa que lleva de la zona de arriba a la gruta.
+		const FVector P(XBajada, 0.f, 0.f);
+		const FVector Q(XGruta, 0.f, ZGruta);
+		const FVector D = Q - P;
+		const float Pitch = FMath::RadiansToDegrees(FMath::Atan2(D.Z, D.X));
+		const FVector Normal = FRotator(Pitch, 0.f, 0.f).Quaternion().GetUpVector();
+		Caja(PisoArriba.M, (P + Q) * 0.5f - Normal * 50.f, FVector(D.Size() + 60.f, YArriba * 2.f + 40.f, 100.f), FRotator(Pitch, 0.f, 0.f));
+	}
+	Caja(PisoGruta.M, FVector((XGruta + XFin) * 0.5f, 0.f, ZGruta - 50.f), FVector(XFin - XGruta + 40.f, YGruta * 2.f + 40.f, 100.f));
+
+	// ---------- Paredes ----------
+	const float AltoPared = ZTecho - ZGruta + 300.f;
+	const float ZPared = (ZTecho + ZGruta) * 0.5f;
+	for (float S : { -1.f, 1.f })
+	{
+		Caja(Roca.M, FVector((XFondo + XGruta) * 0.5f, S * (YArriba + 60.f), ZPared), FVector(XGruta - XFondo, 120.f, AltoPared));
+		Caja(Roca.M, FVector((XGruta + XFin) * 0.5f, S * (YGruta + 60.f), ZPared), FVector(XFin - XGruta + 120.f, 120.f, AltoPared));
+		Caja(Roca.M, FVector(XGruta, S * (YArriba + YGruta) * 0.5f, ZPared), FVector(120.f, YGruta - YArriba + 120.f, AltoPared));
+	}
+	Caja(Roca.M, FVector(XFondo - 60.f, 0.f, ZPared), FVector(120.f, YArriba * 2.f + 240.f, AltoPared));
+	Caja(Roca.M, FVector(XFin + 60.f, 0.f, ZPared), FVector(120.f, YGruta * 2.f + 240.f, AltoPared));
+
+	// ---------- Techo, con el hueco del pozo sobre la plataforma ----------
+	const float ZT = ZTecho + 60.f;
+	Caja(Roca.M, FVector((PozoX1 + XFin) * 0.5f + 60.f, 0.f, ZT), FVector(XFin - PozoX1 + 120.f, YGruta * 2.f + 240.f, 120.f));
+	for (float S : { -1.f, 1.f })
+	{
+		Caja(Roca.M, FVector((XFondo + PozoX1) * 0.5f, S * (PozoY + YArriba + 120.f) * 0.5f, ZT), FVector(PozoX1 - XFondo + 120.f, YArriba - PozoY + 120.f, 120.f));
+	}
+	Caja(Roca.M, FVector((XFondo + PozoX0) * 0.5f, 0.f, ZT), FVector(PozoX0 - XFondo + 120.f, PozoY * 2.f, 120.f));
+	// Paredes del pozo hasta el cielo.
+	const float AltoPozo = ZTapa - ZTecho;
+	const float ZPozo = (ZTapa + ZTecho) * 0.5f;
+	for (float S : { -1.f, 1.f })
+	{
+		Caja(RocaOscura.M, FVector((PozoX0 + PozoX1) * 0.5f, S * (PozoY + 60.f), ZPozo), FVector(PozoX1 - PozoX0 + 240.f, 120.f, AltoPozo));
+	}
+	Caja(RocaOscura.M, FVector(PozoX0 - 60.f, 0.f, ZPozo), FVector(120.f, PozoY * 2.f, AltoPozo));
+	Caja(RocaOscura.M, FVector(PozoX1 + 60.f, 0.f, ZPozo), FVector(120.f, PozoY * 2.f, AltoPozo));
+	Caja(Cielo.M, FVector((PozoX0 + PozoX1) * 0.5f, 0.f, ZTapa + 40.f), FVector(PozoX1 - PozoX0 + 300.f, PozoY * 2.f + 300.f, 80.f));
+	// Salientes de roca en las paredes del pozo (para que no se vea liso al bajar).
+	for (int32 i = 0; i < 40; ++i)
+	{
+		const float Z = Azar.FRandRange(ZTecho + 200.f, ZTapa - 300.f);
+		const int32 Lado = Azar.RandRange(0, 3);
+		FVector P;
+		if (Lado < 2)
+		{
+			P = FVector(Azar.FRandRange(PozoX0, PozoX1), (Lado == 0 ? -1.f : 1.f) * PozoY, Z);
+		}
+		else
+		{
+			P = FVector(Lado == 2 ? PozoX0 : PozoX1, Azar.FRandRange(-PozoY, PozoY), Z);
+		}
+		Caja(RocaOscura.M, P, FVector(Azar.FRandRange(200.f, 500.f), Azar.FRandRange(120.f, 260.f), Azar.FRandRange(150.f, 400.f)),
+			FRotator(Azar.FRandRange(-25.f, 25.f), Azar.FRandRange(0.f, 360.f), Azar.FRandRange(-25.f, 25.f)));
+	}
+
+	// ---------- Rocas al pie de las paredes (formas de bloque, estilo facetado) ----------
+	auto Penas = [&](float X0, float X1, float Y, float Z, int32 N)
+	{
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float X = FMath::Lerp(X0, X1, (i + Azar.FRandRange(0.f, 1.f)) / N);
+			const float T = Azar.FRandRange(180.f, 520.f);
+			Caja(Roca.M, FVector(X, Y - FMath::Sign(Y) * Azar.FRandRange(0.f, 120.f), Z + T * 0.25f),
+				FVector(T * Azar.FRandRange(.8f, 1.6f), T, T * Azar.FRandRange(.6f, 1.3f)),
+				FRotator(Azar.FRandRange(-20.f, 20.f), Azar.FRandRange(0.f, 360.f), Azar.FRandRange(-20.f, 20.f)));
+		}
+	};
+	for (float S : { -1.f, 1.f })
+	{
+		Penas(XFondo, XBajada, S * YArriba, 0.f, 10);
+		Penas(XGruta, XFin, S * YGruta, ZGruta, 9);
+	}
+	for (int32 i = 0; i < 6; ++i)
+	{
+		Caja(Roca.M, FVector(XFin - Azar.FRandRange(0.f, 150.f), Azar.FRandRange(-YGruta, YGruta), ZGruta + 80.f),
+			FVector(Azar.FRandRange(300.f, 600.f), Azar.FRandRange(300.f, 700.f), Azar.FRandRange(200.f, 700.f)), FRotator(0.f, Azar.FRandRange(0.f, 90.f), Azar.FRandRange(-15.f, 15.f)));
+	}
+	// Rocas sueltas en el medio para cubrirse.
+	for (const FVector& P : { FVector(400.f, -1300.f, 0.f), FVector(2000.f, 1500.f, 0.f), FVector(-300.f, -1800.f, 0.f),
+		FVector(4300.f, 1900.f, ZGruta), FVector(6100.f, -1700.f, ZGruta), FVector(5000.f, 300.f, ZGruta) })
+	{
+		const float T = Azar.FRandRange(220.f, 380.f);
+		Caja(Roca.M, P + FVector(0.f, 0.f, T * 0.3f), FVector(T * 1.3f, T, T), FRotator(Azar.FRandRange(-15.f, 15.f), Azar.FRandRange(0.f, 360.f), Azar.FRandRange(-15.f, 15.f)));
+	}
+
+	// ---------- Estalactitas (techo) y estalagmitas (piso) ----------
+	for (int32 i = 0; i < 70; ++i)
+	{
+		const float X = Azar.FRandRange(XFondo + 100.f, XFin - 100.f);
+		const float YMax = X < XGruta ? YArriba : YGruta;
+		const float Y = Azar.FRandRange(-YMax + 100.f, YMax - 100.f);
+		if (X > PozoX0 - 100.f && X < PozoX1 + 100.f && FMath::Abs(Y) < PozoY + 100.f)
+		{
+			continue;
+		}
+		const float Largo = Azar.FRandRange(150.f, X > XGruta ? 700.f : 450.f);
+		const float Ancho = Largo * Azar.FRandRange(.25f, .45f);
+		Picos.M->AddInstance(FTransform(FRotator(180.f, Azar.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, ZTecho - Largo * 0.5f + 10.f), FVector(Ancho, Ancho, Largo) / 100.f));
+	}
+	for (int32 i = 0; i < 26; ++i)
+	{
+		const bool bGruta = i % 2 == 0;
+		const float X = bGruta ? Azar.FRandRange(XGruta + 200.f, XFin - 200.f) : Azar.FRandRange(XFondo + 200.f, XBajada);
+		const float YMax = (bGruta ? YGruta : YArriba) - 150.f;
+		const float Y = FMath::Sign(Azar.FRandRange(-1.f, 1.f)) * Azar.FRandRange(YMax * 0.55f, YMax);
+		const float Largo = Azar.FRandRange(120.f, 380.f);
+		const float Ancho = Largo * .4f;
+		Picos.M->AddInstance(FTransform(FRotator(0.f, Azar.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, (bGruta ? ZGruta : 0.f) + Largo * 0.5f - 10.f), FVector(Ancho, Ancho, Largo) / 100.f));
+	}
+}
+
+void APlanetaMinas::ArmarPlataforma()
+{
+	UStaticMesh* Cubo = Malla(TEXT("Cube"));
+	UStaticMesh* CilM = Malla(TEXT("Cylinder"));
+	FLote Losa = Lote(TEXT("Plataforma"), CilM, FLinearColor(.05f, .055f, .06f), 0.f, .7f, .5f, true);
+	FLote Ambar = Lote(TEXT("Ambar"), Cubo, FLinearColor(1.f, .42f, .06f), 1.6f, 0.f, .5f, false);
+	FLote Negro = Lote(TEXT("RayasNegras"), Cubo, FLinearColor(.02f, .02f, .02f), 0.f, 0.f, .7f, false);
+	FLote Torre = Lote(TEXT("TorresLuz"), Cubo, FLinearColor(.16f, .15f, .13f), 0.f, .8f, .45f, true);
+	FLote Foco = Lote(TEXT("Focos"), Cubo, FLinearColor(1.f, .9f, .7f), 6.f, 0.f, .4f, false);
+
+	// Losa redonda con anillo de advertencia (rayas ambar y negras).
+	Cil(Losa.M, Plataforma + FVector(0.f, 0.f, 6.f), 3000.f, 12.f);
+	for (int32 i = 0; i < 48; ++i)
+	{
+		const float A = i * 2.f * PI / 48.f;
+		const FVector P = Plataforma + FVector(1420.f * FMath::Cos(A), 1420.f * FMath::Sin(A), 13.f);
+		Caja(i % 2 ? Ambar.M : Negro.M, P, FVector(70.f, 186.f, 2.f), FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f + 25.f, 0.f));
+	}
+	// Marca de aterrizaje en el centro.
+	for (float G : { 0.f, 90.f })
+	{
+		Caja(Ambar.M, Plataforma + FVector(0.f, 0.f, 13.f), FVector(900.f, 50.f, 2.f), FRotator(0.f, G + 45.f, 0.f));
+	}
+	// Cuatro torres de luz alrededor (focos que alumbran la nave).
+	for (const FVector& D : { FVector(1300.f, 1250.f, 0.f), FVector(1300.f, -1250.f, 0.f), FVector(-1300.f, 1250.f, 0.f), FVector(-1300.f, -1250.f, 0.f) })
+	{
+		const FVector B = Plataforma + D * FVector(1.f, 1.f, 0.f) * 1.15f;
+		Caja(Torre.M, B + FVector(0.f, 0.f, 350.f), FVector(40.f, 40.f, 700.f));
+		Caja(Torre.M, B + FVector(0.f, 0.f, 20.f), FVector(140.f, 140.f, 40.f));
+		Trazo(Torre.M, B + FVector(0.f, 0.f, 40.f), B + FVector(0.f, 0.f, 500.f) + D.GetSafeNormal() * 0.f + FVector(-FMath::Sign(D.X) * 80.f, 0.f, 0.f), 14.f, 14.f);
+		const FVector Cabeza = B + FVector(0.f, 0.f, 720.f);
+		Caja(Torre.M, Cabeza, FVector(120.f, 60.f, 50.f), (Plataforma - B).Rotation() + FRotator(-25.f, 0.f, 0.f));
+		Caja(Foco.M, Cabeza + (Plataforma - B).GetSafeNormal() * 32.f, FVector(10.f, 50.f, 36.f), (Plataforma - B).Rotation() + FRotator(-25.f, 0.f, 0.f));
+	}
+	if (!bMallas3D) Cartel(Plataforma + FVector(-1450.f, 0.f, 260.f), 0.f, TEXT("PLATAFORMA 1"), 70.f, FColor(255, 160, 60));
+}
+
+void APlanetaMinas::ArmarColonia()
+{
+	UStaticMesh* Cubo = Malla(TEXT("Cube"));
+	UStaticMesh* CilM = Malla(TEXT("Cylinder"));
+	UStaticMesh* Cono = Malla(TEXT("Cone"));
+	FRandomStream Azar(1977);
+
+	const FLinearColor Oxido(.22f, .085f, .035f);
+	FLote Maquina = Lote(TEXT("Maquina"), Cubo, FLinearColor(.55f, .36f, .05f), 0.f, .6f, .55f, true);    // amarillo minero gastado
+	FLote MaquinaCil = Lote(TEXT("MaquinaCil"), CilM, FLinearColor(.55f, .36f, .05f), 0.f, .6f, .55f, true);
+	FLote Acero = Lote(TEXT("Acero"), Cubo, FLinearColor(.12f, .12f, .13f), 0.f, .85f, .5f, true);
+	FLote AceroCil = Lote(TEXT("AceroCil"), CilM, FLinearColor(.12f, .12f, .13f), 0.f, .85f, .5f, false);
+	FLote Herrumbre = Lote(TEXT("Herrumbre"), Cubo, Oxido, 0.f, .5f, .8f, true);
+	FLote HerrumbreCil = Lote(TEXT("HerrumbreCil"), CilM, Oxido, 0.f, .5f, .8f, false);
+	FLote Broca = Lote(TEXT("Broca"), Cono, FLinearColor(.25f, .25f, .27f), 0.f, .9f, .35f, false);
+	FLote Lona = Lote(TEXT("Lona"), Cubo, FLinearColor(.5f, .2f, .05f), 0.f, 0.f, .9f, false);
+	FLote LonaAzul = Lote(TEXT("LonaAzul"), Cubo, FLinearColor(.05f, .14f, .3f), 0.f, 0.f, .9f, false);
+	FLote Madera = Lote(TEXT("MaderaCajas"), Cubo, FLinearColor(.2f, .11f, .05f), 0.f, 0.f, .85f, true);
+	FLote Emergencia = Lote(TEXT("LamparasEmergencia"), Cubo, FLinearColor(1.f, .05f, .02f), 6.f, 0.f, .4f, false);
+	MatEmergencia = Emergencia.Mat;
+	FLote Pantallas = Lote(TEXT("Pantallas"), Cubo, FLinearColor(.2f, 1.f, .4f), 1.5f, 0.f, .4f, false);
+	MatsLatido.Add(Pantallas.Mat);
+
+	// ---------- Taladro de excavacion gigante, hundido en la pared izquierda ----------
+	{
+		const FVector B(1000.f, -1500.f, 0.f);
+		// Orugas.
+		for (float S : { -1.f, 1.f })
+		{
+			Caja(Acero.M, B + FVector(S * 330.f, 0.f, 90.f), FVector(180.f, 700.f, 180.f));
+			for (int32 k = -2; k <= 2; ++k)
+			{
+				Cil(AceroCil.M, B + FVector(S * 330.f, k * 140.f, 90.f), 150.f, 190.f, FRotator(0.f, 0.f, 90.f));
+			}
+		}
+		Caja(Maquina.M, B + FVector(0.f, 0.f, 330.f), FVector(760.f, 640.f, 300.f));
+		Caja(Maquina.M, B + FVector(0.f, 180.f, 560.f), FVector(420.f, 260.f, 200.f));       // cabina
+		Caja(Acero.M, B + FVector(0.f, 312.f, 575.f), FVector(360.f, 8.f, 120.f));            // vidrio roto (oscuro)
+		Caja(Herrumbre.M, B + FVector(-250.f, 0.f, 520.f), FVector(160.f, 400.f, 120.f));
+		// Brazo y broca contra la pared.
+		MaquinaCil.M->AddInstance(FTransform(FRotator(0.f, 0.f, 90.f), B + FVector(0.f, -520.f, 380.f), FVector(2.6f, 2.6f, 4.8f)));
+		HerrumbreCil.M->AddInstance(FTransform(FRotator(0.f, 0.f, 90.f), B + FVector(0.f, -760.f, 380.f), FVector(3.0f, 3.0f, .4f)));
+		Broca.M->AddInstance(FTransform(FRotator(0.f, 0.f, 90.f), B + FVector(0.f, -960.f, 380.f), FVector(2.6f, 2.6f, 4.2f)));
+		// Cartel de peligro.
+		Caja(Maquina.M, B + FVector(0.f, 330.f, 360.f), FVector(300.f, 6.f, 110.f));
+		if (!bMallas3D) Cartel(B + FVector(0.f, 336.f, 365.f), 90.f, TEXT("EXCAVADORA 7"), 34.f, FColor(20, 15, 10));
+	}
+
+	// ---------- Rieles y vagonetas ----------
+	{
+		const float Y = 650.f;
+		for (float S : { -1.f, 1.f })
+		{
+			Trazo(Acero.M, FVector(-100.f, Y + S * 70.f, 8.f), FVector(XBajada + 40.f, Y + S * 70.f, 8.f), 10.f, 14.f);
+		}
+		for (float X = -80.f; X < XBajada; X += 90.f)
+		{
+			Caja(Madera.M, FVector(X, Y, 3.f), FVector(26.f, 200.f, 8.f));
+		}
+		// Rieles que siguen por la bajada (torcidos).
+		const FVector P(XBajada, Y, 8.f);
+		const FVector Q(XGruta - 200.f, Y + 200.f, ZGruta + 108.f);
+		for (float S : { -1.f, 1.f })
+		{
+			Trazo(Acero.M, P + FVector(0.f, S * 70.f, 0.f), Q + FVector(0.f, S * 70.f, 0.f), 10.f, 14.f);
+		}
+		auto Vagoneta = [&](const FVector& Donde, const FRotator& Giro)
+		{
+			const FTransform T(Giro, Donde);
+			auto En = [&T](const FVector& L) { return T.TransformPosition(L); };
+			Caja(Herrumbre.M, En(FVector(0.f, 0.f, 120.f)), FVector(260.f, 170.f, 20.f), Giro);
+			Caja(Herrumbre.M, En(FVector(-125.f, 0.f, 175.f)), FVector(14.f, 170.f, 110.f), Giro);
+			Caja(Herrumbre.M, En(FVector(125.f, 0.f, 175.f)), FVector(14.f, 170.f, 110.f), Giro);
+			Caja(Herrumbre.M, En(FVector(0.f, 80.f, 175.f)), FVector(260.f, 14.f, 110.f), Giro);
+			Caja(Herrumbre.M, En(FVector(0.f, -80.f, 175.f)), FVector(260.f, 14.f, 110.f), Giro);
+			for (float SX : { -1.f, 1.f })
+			{
+				for (float SY : { -1.f, 1.f })
+				{
+					AceroCil.M->AddInstance(FTransform(Giro.Quaternion() * FRotator(0.f, 0.f, 90.f).Quaternion(), En(FVector(SX * 85.f, SY * 72.f, 55.f)), FVector(.8f, .8f, .14f)));
+				}
+			}
+			// Mineral adentro.
+			Caja(Herrumbre.M, En(FVector(0.f, 0.f, 200.f)), FVector(200.f, 120.f, 70.f), Giro + FRotator(4.f, 0.f, 3.f));
+		};
+		Vagoneta(FVector(300.f, Y, 10.f), FRotator::ZeroRotator);
+		Vagoneta(FVector(1500.f, Y + 300.f, 40.f), FRotator(0.f, 25.f, 80.f));     // volcada
+	}
+
+	// ---------- Ascensor roto (torre hasta el techo y la jaula caida) ----------
+	{
+		const FVector B(1700.f, 1700.f, 0.f);
+		for (float SX : { -1.f, 1.f })
+		{
+			for (float SY : { -1.f, 1.f })
+			{
+				Caja(Acero.M, B + FVector(SX * 200.f, SY * 200.f, ZTecho * 0.5f), FVector(30.f, 30.f, ZTecho));
+			}
+		}
+		for (float Z = 300.f; Z < ZTecho; Z += 300.f)
+		{
+			for (float S : { -1.f, 1.f })
+			{
+				Trazo(Acero.M, B + FVector(-200.f, S * 200.f, Z - 300.f), B + FVector(200.f, S * 200.f, Z), 12.f, 12.f);
+				Trazo(Acero.M, B + FVector(S * 200.f, -200.f, Z), B + FVector(S * 200.f, 200.f, Z - 300.f), 12.f, 12.f);
+			}
+		}
+		// Jaula caida e inclinada.
+		const FVector J = B + FVector(-450.f, -200.f, 150.f);
+		const FRotator G(18.f, 30.f, -12.f);
+		const FTransform T(G, J);
+		for (float SX : { -1.f, 1.f })
+		{
+			for (float SY : { -1.f, 1.f })
+			{
+				Caja(Herrumbre.M, T.TransformPosition(FVector(SX * 140.f, SY * 140.f, 0.f)), FVector(16.f, 16.f, 300.f), G);
+			}
+			Caja(Herrumbre.M, T.TransformPosition(FVector(0.f, SX * 140.f, -150.f)), FVector(300.f, 16.f, 16.f), G);
+			Caja(Herrumbre.M, T.TransformPosition(FVector(0.f, SX * 140.f, 150.f)), FVector(300.f, 16.f, 16.f), G);
+			for (int32 k = -2; k <= 2; ++k)
+			{
+				Caja(Herrumbre.M, T.TransformPosition(FVector(k * 55.f, SX * 140.f, 0.f)), FVector(6.f, 6.f, 300.f), G);
+			}
+		}
+		Caja(Acero.M, T.TransformPosition(FVector(0.f, 0.f, -150.f)), FVector(290.f, 290.f, 14.f), G);
+		// Cable cortado colgando.
+		Trazo(Acero.M, B + FVector(0.f, 0.f, ZTecho - 20.f), B + FVector(30.f, 10.f, 700.f), 6.f, 6.f);
+		if (!bMallas3D) Cartel(B + FVector(-230.f, 0.f, 420.f), 180.f, TEXT("ASCENSOR 3\nFUERA DE SERVICIO"), 40.f, FColor(255, 90, 50));
+	}
+
+	// ---------- Andamio con pasarela (se sube por una rampa) ----------
+	{
+		const FVector B(-200.f, -1650.f, 0.f);
+		Caja(Acero.M, B + FVector(0.f, 0.f, 400.f), FVector(1000.f, 300.f, 20.f));
+		for (float X : { -480.f, 0.f, 480.f })
+		{
+			for (float S : { -1.f, 1.f })
+			{
+				Caja(Acero.M, B + FVector(X, S * 140.f, 200.f), FVector(16.f, 16.f, 400.f));
+				Caja(Acero.M, B + FVector(X, S * 140.f, 470.f), FVector(10.f, 10.f, 120.f));
+			}
+		}
+		for (float S : { -1.f, 1.f })
+		{
+			Trazo(Herrumbre.M, B + FVector(-500.f, S * 140.f, 520.f), B + FVector(500.f, S * 140.f, 520.f), 8.f, 8.f);
+		}
+		// Rampa de subida.
+		const FVector P = B + FVector(500.f, 0.f, 400.f);
+		const FVector Q = B + FVector(1300.f, 0.f, 0.f);
+		const FVector D = Q - P;
+		Caja(Acero.M, (P + Q) * 0.5f + FVector(0.f, 0.f, -10.f), FVector(D.Size() + 20.f, 260.f, 20.f), D.Rotation());
+		// Cajas de la expedicion arriba.
+		Caja(Madera.M, B + FVector(-300.f, 30.f, 460.f), FVector(110.f, 110.f, 100.f));
+		Caja(Madera.M, B + FVector(-170.f, -40.f, 450.f), FVector(90.f, 90.f, 80.f));
+	}
+
+	// ---------- Tubos por las paredes ----------
+	for (float S : { -1.f, 1.f })
+	{
+		for (float Z : { 900.f, 1020.f })
+		{
+			CilEntre(HerrumbreCil.M, FVector(XFondo + 100.f, S * (YArriba - 50.f), Z), FVector(XBajada + 400.f, S * (YArriba - 50.f), Z), 50.f);
+		}
+		for (float X = XFondo + 400.f; X < XBajada; X += 800.f)
+		{
+			Caja(Acero.M, FVector(X, S * (YArriba - 40.f), 960.f), FVector(20.f, 60.f, 220.f));
+		}
+	}
+	// Tubo roto que cuelga.
+	CilEntre(HerrumbreCil.M, FVector(600.f, YArriba - 50.f, 900.f), FVector(800.f, YArriba - 400.f, 150.f), 50.f);
+
+	// ---------- Campamento de la expedicion anterior (cerca de la plataforma) ----------
+	{
+		const FVector C(-300.f, 1550.f, 0.f);
+		// Carpa (dos lonas en A) y otra desarmada.
+		for (float S : { -1.f, 1.f })
+		{
+			Caja(Lona.M, C + FVector(0.f, S * 95.f, 115.f), FVector(320.f, 8.f, 260.f), FRotator(0.f, 0.f, S * 42.f));
+		}
+		Caja(LonaAzul.M, C + FVector(500.f, -100.f, 10.f), FVector(300.f, 260.f, 6.f), FRotator(0.f, 20.f, 3.f));
+		Caja(Acero.M, C + FVector(500.f, -100.f, 60.f), FVector(8.f, 8.f, 120.f), FRotator(40.f, 0.f, 0.f));
+		// Cajas de suministros, una abierta.
+		Caja(Madera.M, C + FVector(-300.f, -260.f, 50.f), FVector(120.f, 100.f, 100.f));
+		Caja(Madera.M, C + FVector(-290.f, -250.f, 145.f), FVector(90.f, 90.f, 90.f), FRotator(0.f, 20.f, 0.f));
+		Caja(Madera.M, C + FVector(-160.f, -360.f, 40.f), FVector(110.f, 110.f, 80.f), FRotator(0.f, -15.f, 0.f));
+		// Generador portatil y su pantalla parpadeante.
+		Caja(Maquina.M, C + FVector(260.f, -330.f, 60.f), FVector(160.f, 100.f, 120.f));
+		Caja(Pantallas.M, C + FVector(260.f, -279.f, 90.f), FVector(80.f, 2.f, 40.f));
+		// Bandera de la expedicion.
+		Caja(Acero.M, C + FVector(-120.f, 200.f, 200.f), FVector(8.f, 8.f, 400.f));
+		Caja(Lona.M, C + FVector(-60.f, 200.f, 350.f), FVector(110.f, 4.f, 80.f), FRotator(0.f, 0.f, 4.f));
+		if (!bMallas3D) Cartel(C + FVector(0.f, -230.f, 230.f), -90.f, TEXT("EXPEDICION HALCON - DIA 12\nEl ascensor cayo. Algo brilla alla abajo.\nNo vayan solos."), 24.f, FColor(255, 230, 190));
+	}
+
+	// ---------- Lamparas de emergencia (cajas rojas en las paredes) ----------
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float X = FMath::Lerp(XFondo + 500.f, XBajada + 600.f, i / 7.f);
+		const float S = i % 2 ? 1.f : -1.f;
+		const FVector P(X, S * (YArriba - 70.f), 1250.f);
+		Caja(Emergencia.M, P, FVector(40.f, 30.f, 40.f));
+		Caja(Acero.M, P + FVector(0.f, S * 20.f, 0.f), FVector(60.f, 10.f, 60.f));
+		LucesEmergencia.Add(Luz(bMallas3D ? FVector(X, S * 1870.f, 1240.f) : P - FVector(0.f, S * 80.f, 0.f), FLinearColor(1.f, .08f, .03f), 30.f, 1600.f));
+	}
+
+	// Carteles grandes.
+	if (!bMallas3D) Cartel(FVector(XBajada - 200.f, 0.f, 1500.f), 180.f, TEXT("VETA-9  COLONIA MINERA"), 120.f, FColor(255, 170, 70));
+	if (!bMallas3D) Cartel(FVector(XBajada + 100.f, -YArriba + 80.f, 500.f), 90.f, TEXT("PELIGRO: DERRUMBES\nNIVEL INFERIOR CERRADO"), 40.f, FColor(255, 70, 40));
+	(void)Azar;
+}
+
+void APlanetaMinas::ArmarGruta()
+{
+	UStaticMesh* Cubo = Malla(TEXT("Cube"));
+	UStaticMesh* CilM = Malla(TEXT("Cylinder"));
+	UStaticMesh* Esf = Malla(TEXT("Sphere"));
+	FRandomStream Azar(4242);
+
+	const FLinearColor Cian(.05f, .9f, .85f);
+	const FLinearColor Violeta(.55f, .12f, 1.f);
+	const FLinearColor Verde(.25f, 1.f, .2f);
+	FLote Tallo = Lote(TEXT("Tallos"), CilM, FLinearColor(.32f, .3f, .24f), 0.f, 0.f, .8f, true);
+	FLote SombreroCian = Lote(TEXT("SombreroCian"), Esf, Cian, 2.f, 0.f, .5f, true);
+	FLote SombreroVioleta = Lote(TEXT("SombreroVioleta"), Esf, Violeta, 2.f, 0.f, .5f, true);
+	FLote CristalCian = Lote(TEXT("CristalCian"), Cubo, Cian, 4.f, .2f, .15f, false);
+	FLote CristalVioleta = Lote(TEXT("CristalVioleta"), Cubo, Violeta, 4.f, .2f, .15f, false);
+	FLote Musgo = Lote(TEXT("Musgo"), CilM, FLinearColor(.05f, .3f, .08f), 0.35f, 0.f, .9f, false);
+	FLote Lianas = Lote(TEXT("Lianas"), CilM, FLinearColor(.2f, .7f, .35f), 1.2f, 0.f, .8f, false);
+	FLote Costillas = Lote(TEXT("Costillas"), CilM, FLinearColor(.45f, .4f, .32f), 0.f, 0.f, .7f, false);
+	FLote Charco = Lote(TEXT("Charco"), CilM, FLinearColor(.02f, .5f, .6f), 3.f, 0.f, .05f, false);
+	FLote Huevos = Lote(TEXT("Huevos"), Esf, FLinearColor(.9f, .35f, .6f), 1.5f, 0.f, .4f, false);
+	for (UMaterialInstanceDynamic* M : { SombreroCian.Mat, SombreroVioleta.Mat, CristalCian.Mat, CristalVioleta.Mat, Musgo.Mat, Lianas.Mat, Charco.Mat, Huevos.Mat })
+	{
+		MatsLatido.Add(M);
+	}
+
+	auto Hongo = [&](const FVector& Base, float Alto, bool bCian)
+	{
+		const float Grosor = Alto * 0.16f;
+		Cil(Tallo.M, Base + FVector(0.f, 0.f, Alto * 0.5f), Grosor, Alto, FRotator(Azar.FRandRange(-6.f, 6.f), 0.f, Azar.FRandRange(-6.f, 6.f)));
+		const float Ancho = Alto * Azar.FRandRange(.8f, 1.15f);
+		(bCian ? SombreroCian : SombreroVioleta).M->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0.f, 0.f, Alto), FVector(Ancho, Ancho, Ancho * .38f) / 100.f));
+	};
+	auto Cristales = [&](const FVector& Base, float Tam, bool bCian)
+	{
+		const int32 N = Azar.RandRange(3, 6);
+		for (int32 k = 0; k < N; ++k)
+		{
+			const float L = Tam * Azar.FRandRange(.5f, 1.2f);
+			const FRotator G(Azar.FRandRange(-35.f, 35.f), Azar.FRandRange(0.f, 360.f), Azar.FRandRange(-35.f, 35.f));
+			(bCian ? CristalCian : CristalVioleta).M->AddInstance(FTransform(G, Base + G.RotateVector(FVector(0.f, 0.f, L * 0.4f)), FVector(L * .22f, L * .22f, L) / 100.f));
+		}
+	};
+
+	// La bajada ya empieza a tener vida: cristales en las orillas.
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float T = Azar.FRandRange(0.f, 1.f);
+		const float S = i % 2 ? 1.f : -1.f;
+		Cristales(FVector(FMath::Lerp(XBajada, XGruta, T), S * Azar.FRandRange(1500.f, 2000.f), FMath::Lerp(0.f, ZGruta, T)), Azar.FRandRange(120.f, 220.f), i % 3 != 0);
+	}
+	// Hongos grandes y chicos en la gruta.
+	const FVector HongosGrandes[] = { FVector(4200.f, -2200.f, 0.f), FVector(5200.f, 2200.f, 0.f), FVector(6800.f, -2100.f, 0.f), FVector(7000.f, 1900.f, 0.f), FVector(5900.f, -600.f, 0.f) };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(HongosGrandes); ++i)
+	{
+		const FVector B = HongosGrandes[i] + FVector(0.f, 0.f, ZGruta);
+		Hongo(B, Azar.FRandRange(500.f, 900.f), i % 2 == 0);
+		LucesBio.Add(Luz(B + FVector(0.f, 0.f, 350.f), i % 2 == 0 ? Cian : Violeta, 60.f, 1800.f));
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const FVector D(Azar.FRandRange(-500.f, 500.f), Azar.FRandRange(-500.f, 500.f), 0.f);
+			Hongo(B + D, Azar.FRandRange(60.f, 180.f), (Azar.FRand() < 0.5f));
+		}
+	}
+	for (int32 i = 0; i < 14; ++i)
+	{
+		const FVector B(Azar.FRandRange(XGruta + 200.f, XFin - 200.f), FMath::Sign(Azar.FRandRange(-1.f, 1.f)) * Azar.FRandRange(1200.f, YGruta - 150.f), ZGruta);
+		Cristales(B, Azar.FRandRange(150.f, 380.f), (Azar.FRand() < 0.5f));
+	}
+	// Musgo luminoso en el piso.
+	for (int32 i = 0; i < 40; ++i)
+	{
+		const float R = Azar.FRandRange(150.f, 500.f);
+		Cil(Musgo.M, FVector(Azar.FRandRange(XGruta, XFin - 100.f), Azar.FRandRange(-YGruta + 100.f, YGruta - 100.f), ZGruta + 1.f), R, 2.f);
+	}
+	// Lianas que cuelgan del techo.
+	for (int32 i = 0; i < 45; ++i)
+	{
+		const FVector Arriba(Azar.FRandRange(XGruta - 400.f, XFin - 100.f), Azar.FRandRange(-YGruta + 100.f, YGruta - 100.f), ZTecho);
+		const float Largo = Azar.FRandRange(500.f, 1500.f);
+		CilEntre(Lianas.M, Arriba, Arriba - FVector(Azar.FRandRange(-80.f, 80.f), Azar.FRandRange(-80.f, 80.f), Largo), Azar.FRandRange(8.f, 18.f));
+	}
+	// Costillas enormes de algo que vivia aqui (arcos sobre el centro de la gruta).
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float X = 4600.f + i * 450.f;
+		const float Radio = 1500.f - i * 80.f;
+		const int32 Seg = 9;
+		for (int32 k = 0; k < Seg; ++k)
+		{
+			const float A0 = PI * k / Seg;
+			const float A1 = PI * (k + 1) / Seg;
+			const FVector P(X, Radio * FMath::Cos(A0), ZGruta + Radio * 0.9f * FMath::Sin(A0));
+			const FVector Q(X + 40.f, Radio * FMath::Cos(A1), ZGruta + Radio * 0.9f * FMath::Sin(A1));
+			CilEntre(Costillas.M, P, Q, 90.f - k * 3.f);
+		}
+	}
+	// Charco luminoso y nido de huevos.
+	Cil(Charco.M, FVector(6100.f, 1300.f, ZGruta + 2.f), 1100.f, 3.f);
+	LucesBio.Add(Luz(FVector(6100.f, 1300.f, ZGruta + 200.f), Cian, 50.f, 1500.f));
+	for (int32 i = 0; i < 9; ++i)
+	{
+		const float A = i * 2.f * PI / 9.f;
+		const float T = Azar.FRandRange(70.f, 120.f);
+		Huevos.M->AddInstance(FTransform(FRotator(Azar.FRandRange(-15.f, 15.f), 0.f, Azar.FRandRange(-15.f, 15.f)),
+			FVector(6900.f + 180.f * FMath::Cos(A), -900.f + 180.f * FMath::Sin(A), ZGruta + T * 0.5f), FVector(T * .8f, T * .8f, T) / 100.f));
+	}
+	LucesBio.Add(Luz(FVector(6900.f, -900.f, ZGruta + 150.f), FLinearColor(1.f, .35f, .6f), 40.f, 1000.f));
+
+	// ---------- Plataformas inestables hacia la repisa del fondo ----------
+	{
+		FLote Repisa = Lote(TEXT("Repisa"), Cubo, FLinearColor(.06f, .055f, .05f), 0.f, 0.f, .9f, true);
+		const FVector R(7000.f, 0.f, ZGruta);
+		Caja(Repisa.M, R + FVector(0.f, 0.f, 260.f), FVector(800.f, 1300.f, 520.f));
+		Cristales(R + FVector(100.f, -300.f, 520.f), 300.f, true);
+		Cristales(R + FVector(150.f, 350.f, 520.f), 260.f, false);
+		LucesBio.Add(Luz(R + FVector(100.f, 0.f, 800.f), Cian, 45.f, 1400.f));
+		Cartel(R + DesfaseGruta() + FVector(-420.f, 0.f, 620.f), 180.f, TEXT("VETA PROFUNDA"), 50.f, FColor(120, 255, 230));
+
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito"));
+		const FVector Pasos[] = { FVector(6150.f, -50.f, ZGruta + 170.f), FVector(6400.f, 200.f, ZGruta + 300.f), FVector(6620.f, -60.f, ZGruta + 430.f) };
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Pasos); ++i)
+		{
+			UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("PlataformaInestable%d"), i));
+			P->SetupAttachment(Raiz);
+			P->SetMobility(EComponentMobility::Movable);
+			P->SetStaticMesh(Cubo);
+			P->SetCollisionProfileName(TEXT("BlockAll"));
+			const FVector Tam(240.f, 240.f, 30.f);
+			P->SetRelativeLocation(Pasos[i]);
+			P->SetRelativeScale3D(Tam / 100.f);
+			if (Base)
+			{
+				P->SetMaterial(0, Base);
+				if (UMaterialInstanceDynamic* Mid = P->CreateDynamicMaterialInstance(0))
+				{
+					Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(.2f, .09f, .04f));
+					Mid->SetScalarParameterValue(TEXT("Metallic"), .6f);
+					Mid->SetScalarParameterValue(TEXT("Roughness"), .7f);
+					Mid->SetVectorParameterValue(TEXT("EmissiveColor"), FLinearColor(1.f, .3f, .05f));
+					Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.f);
+				}
+			}
+			P->RegisterComponent();
+			FPlataforma Pl;
+			Pl.Pieza = P;
+			Pl.Origen = Pasos[i];
+			Pl.Tam = Tam;
+			Plataformas.Add(Pl);
+		}
+	}
+}
+
+void APlanetaMinas::ArmarLuces()
+{
+	if (bMallas3D)
+	{
+		// Sol local del boquete y rebote del cielo sobre los actores móviles.
+		Luz(FVector(-1800, -3450, 4850), FLinearColor(1.f,.68f,.39f), 1480.f, 12100.f, true);
+		Luz(FVector(-3900, 2700, 2100), FLinearColor(.56f,.7f,1.f), 90.f, 6200.f);
+		Luz(FVector(1700, 0, 660), FLinearColor(1.f,.38f,.08f), 28.f, 1450.f);
+	}
+	// Focos de la plataforma: luz calida y fuerte sobre la nave.
+	for (const FVector& D : { FVector(1.f, 1.f, 0.f), FVector(1.f, -1.f, 0.f), FVector(-1.f, 1.f, 0.f), FVector(-1.f, -1.f, 0.f) })
+	{
+		Luz(Plataforma + D * FVector(1150.f, 1000.f, 0.f) + FVector(0.f, 0.f, 650.f), FLinearColor(1.f, .85f, .65f), bMallas3D ? 12.f : 55.f, 2600.f, !bMallas3D);
+	}
+	// Luz fria que cae por el pozo.
+	Luz(Plataforma + FVector(0.f, 0.f, 4200.f), FLinearColor(.5f, .65f, 1.f), 140.f, 4500.f);
+	// Lamparas de trabajo de la colonia; algunas fallan.
+	const FVector Trabajo[] = { FVector(700.f, -500.f, 1300.f), FVector(1600.f, 400.f, 1300.f), FVector(300.f, 1200.f, 1300.f), FVector(2100.f, -1200.f, 1300.f) };
+	UStaticMesh* Cubo = Malla(TEXT("Cube"));
+	FLote Lampara = Lote(TEXT("LamparaTrabajo"), Cubo, FLinearColor(1.f, .8f, .5f), 5.f, 0.f, .4f, false);
+	FLote Cable = Lote(TEXT("Cables"), Cubo, FLinearColor(.02f, .02f, .02f), 0.f, 0.f, .8f, false);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Trabajo); ++i)
+	{
+		Caja(Lampara.M, Trabajo[i], FVector(70.f, 70.f, 20.f));
+		Caja(Cable.M, Trabajo[i] + FVector(0.f, 0.f, (ZTecho - Trabajo[i].Z) * 0.5f), FVector(4.f, 4.f, ZTecho - Trabajo[i].Z));
+		UPointLightComponent* L = Luz(Trabajo[i] - FVector(0.f, 0.f, 60.f), FLinearColor(1.f, .78f, .5f), bMallas3D ? 14.f : 70.f, 2300.f, i == 0);
+		if (!bMallas3D && i % 2 == 1)
+		{
+			LucesFalla.Add(L);
+		}
+	}
+	// Bajada: luz de los cristales.
+	LucesBio.Add(Luz(FVector((XBajada + XGruta) * 0.5f, 0.f, 600.f), FLinearColor(.2f, .8f, .9f), 35.f, 2200.f));
+}
+
+void APlanetaMinas::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Tiempo += DeltaSeconds;
+
+	// Luces de emergencia: giran como balizas (latido) y a veces se cortan.
+	for (int32 i = 0; i < LucesEmergencia.Num(); ++i)
+	{
+		const float Fase = Tiempo * 3.2f + i * 1.3f;
+		float V = FMath::Pow(FMath::Max(0.f, FMath::Sin(Fase)), 3.f);
+		if (FMath::Frac(Tiempo * 0.37f + i * 0.23f) < 0.06f)
+		{
+			V = 0.f;
+		}
+		LucesEmergencia[i]->SetIntensity(45.f * PotenciaLuz * V);
+	}
+	if (MatEmergencia)
+	{
+		MatEmergencia->SetScalarParameterValue(TEXT("EmissiveStrength"), 2.f + 8.f * FMath::Pow(FMath::Max(0.f, FMath::Sin(Tiempo * 3.2f)), 3.f));
+	}
+	// Lamparas que fallan: parpadeo electrico irregular.
+	for (int32 i = 0; i < LucesFalla.Num(); ++i)
+	{
+		const float Ruido = FMath::PerlinNoise1D(Tiempo * 4.f + i * 17.f);
+		const bool bCorte = Ruido < -0.25f || FMath::Frac(Tiempo * 1.7f + i * 0.5f) < 0.04f;
+		LucesFalla[i]->SetIntensity(bCorte ? 3.f * PotenciaLuz : 70.f * PotenciaLuz * (0.85f + 0.15f * FMath::Sin(Tiempo * 50.f)));
+	}
+	// Todo lo vivo late despacio.
+	const float Latido = 0.75f + 0.25f * FMath::Sin(Tiempo * 1.4f);
+	for (int32 i = 0; i < MatsLatido.Num(); ++i)
+	{
+		if (MatsLatido[i])
+		{
+			static const float BrilloBase[] = { 1.5f, 1.2f, 1.2f, 4.f, 4.f, 0.2f, 1.2f, 3.f, 1.5f };
+			const float Fuerza = i == 0 ? 1.5f * (FMath::Frac(Tiempo * 2.f) < 0.85f ? 1.f : 0.2f) : BrilloBase[FMath::Min(i, 8)] * Latido;
+			MatsLatido[i]->SetScalarParameterValue(TEXT("EmissiveStrength"), Fuerza);
+		}
+	}
+	for (int32 i = 0; i < LucesBio.Num(); ++i)
+	{
+		LucesBio[i]->SetIntensity(50.f * PotenciaLuz * (0.8f + 0.2f * FMath::Sin(Tiempo * 1.4f + i)));
+	}
+	ActualizarPlataformas(DeltaSeconds);
+}
+
+void APlanetaMinas::ActualizarPlataformas(float Dt)
+{
+	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0);
+	const FVector Local = Jugador ? GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()) : FVector(1e9f);
+	// Una caída al vacío devuelve al extremo más cercano de la ruta.
+	if (bPozo && Local.X > 2350 && Local.X < 14700 && FMath::Abs(Local.Y)<6000 && Local.Z < -3600)
+	{
+		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
+		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
+		{
+			if (auto* Movimiento = Jugador->GetMovementComponent()) Movimiento->StopMovementImmediately();
+		}
+	}
+	for (FPlataforma& P : Plataformas)
+	{
+		if (!P.Pieza)
+		{
+			continue;
+		}
+		UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(P.Pieza->GetMaterial(0));
+		if (P.TCaida >= 0.f)
+		{
+			// Cayendo, y luego vuelve a su lugar.
+			P.TCaida += Dt;
+			const float Caida = FMath::Min(P.TCaida, 0.6f);
+			P.Pieza->SetRelativeLocation(P.Origen - FVector(0.f, 0.f, 900.f * Caida * Caida));
+			P.Pieza->SetRelativeRotation(FRotator(25.f * Caida, 0.f, 18.f * Caida));
+			if (P.TCaida > 4.f)
+			{
+				P.TCaida = -1.f;
+				P.TPisada = -1.f;
+				P.Pieza->SetRelativeLocation(P.Origen);
+				P.Pieza->SetRelativeRotation(FRotator::ZeroRotator);
+				if (Mid) { Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.f); }
+			}
+			continue;
+		}
+		const FVector D = Local - P.Origen;
+		const bool bEncima = FMath::Abs(D.X) < P.Tam.X * 0.5f + 30.f && FMath::Abs(D.Y) < P.Tam.Y * 0.5f + 30.f && D.Z > 0.f && D.Z < 140.f;
+		if (bEncima && P.TPisada < 0.f)
+		{
+			P.TPisada = 0.f;
+		}
+		if (P.TPisada >= 0.f)
+		{
+			// Tiembla cada vez mas y brilla naranja antes de caer.
+			P.TPisada += Dt;
+			const float A = FMath::Clamp(P.TPisada / 0.9f, 0.f, 1.f);
+			P.Pieza->SetRelativeLocation(P.Origen + FVector(FMath::Sin(Tiempo * 60.f) * 4.f * A, FMath::Cos(Tiempo * 53.f) * 4.f * A, -6.f * A));
+			if (Mid) { Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), 3.f * A * (0.6f + 0.4f * FMath::Sin(Tiempo * 30.f))); }
+			if (P.TPisada > 0.9f)
+			{
+				P.TCaida = 0.f;
+			}
+		}
+	}
+}
+
+void APlanetaMinas::MostrarNave(bool bSi)
+{
+	if (NaveAterrizada.IsValid())
+	{
+		NaveAterrizada->SetActorHiddenInGame(!bSi);
+		NaveAterrizada->FijarColision(bSi);
+		NaveAterrizada->SetActorTickEnabled(bSi);
+	}
+}
+
+FTransform APlanetaMinas::LugarNave() const
+{
+	// La nave mira hacia atras (-X): la rampa baja hacia la colonia.
+	return FTransform(FRotator(0.f, 180.f, 0.f), Plataforma + FVector(0.f, 0.f, 12.f)) * GetActorTransform();
+}
+
+FVector APlanetaMinas::PuntoLlegada() const
+{
+	return NaveAterrizada.IsValid() ? NaveAterrizada->PieRampa() + FVector(0.f, 0.f, 10.f)
+		: GetActorTransform().TransformPosition(Plataforma + FVector(1900.f, 0.f, 110.f));
+}
+
+FRotator APlanetaMinas::GiroLlegada() const
+{
+	return FRotator(0.f, GetActorRotation().Yaw, 0.f);
+}
+
+FVector APlanetaMinas::PosicionRampa() const
+{
+	return GetActorTransform().TransformPosition(Plataforma + FVector(1550.f, 0.f, 0.f));
+}
+
+FTransform APlanetaMinas::VistaAterrizaje() const
+{
+	if (bMallas3D) return Vista(1);
+	const FVector Ojo = Plataforma + FVector(2300.f, -600.f, 200.f);
+	const FVector Mira = Plataforma + FVector(0.f, 0.f, 1500.f);
+	return FTransform((Mira - Ojo).Rotation(), Ojo) * GetActorTransform();
+}
+
+FTransform APlanetaMinas::Vista(int32 i) const
+{
+	FVector Ojo, Mira;
+	switch (i)
+	{
+	case 0: Ojo = FVector(-2650.f, 1600.f, 700.f); Mira = Plataforma + FVector(0.f, 0.f, 300.f); break;          // nave en la plataforma
+	case 1: Ojo = FVector(-8270.f, 3800.f, 490.f); Mira = FVector(0.f, -2740.f, 1250.f); break;                        // colonia
+	case 2: Ojo = FVector(-3900.f, 700.f, 350.f); Mira = FVector(400.f, -2200.f, 970.f); break;                   // taladro
+	case 3: Ojo = FVector(3990,170,704); Mira = FVector(8700,-185,-2030); break;
+	case 6: Ojo = FVector(7890,-4130,-762); Mira = FVector(9170,510,-1400); break;
+	case 7: Ojo = FVector(13300,0,-2440); Mira = FVector(7940,-1430,-940); break;
+	case 4: Ojo = FVector(3900.f, -1800.f, 100.f); Mira = FVector(6200.f, 800.f, -300.f); break;                  // gruta
+	default: Ojo = FVector(5300.f, 800.f, -350.f); Mira = FVector(7000.f, 0.f, -100.f); break;                    // plataformas y repisa
+	}
+	if (i==4 || i==5) { Ojo+=DesfaseGruta(); Mira+=DesfaseGruta(); }
+	return FTransform((Mira - Ojo).Rotation(), Ojo) * GetActorTransform();
+}
+
+FString APlanetaMinas::NombreVista(int32 i) const
+{
+	static const TCHAR* Nombres[] = { TEXT("plataforma"), TEXT("colonia"), TEXT("taladro"), TEXT("pozo"), TEXT("gruta"), TEXT("repisa"), TEXT("pasarela"), TEXT("retorno") };
+	return Nombres[FMath::Clamp(i, 0, NumVistas - 1)];
+}
+
+void APlanetaMinas::ComprobarPozo() const
+{
+	if (bPozo)
+	{
+		// Verificar las colisiones importadas, además de las caras del .blend.
+		int32 Fallos = 0;
+		for (int32 I=0; I<=480; ++I)
+		{
+			const float A = PI*I/480.f;
+			const float H = -300.f*FMath::Clamp(I/40-1 + FMath::Max(0.f, (I%40-12)/28.f), 0.f, 10.f);
+			const FVector Centro(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),H);
+			const FVector Suelo = GetActorTransform().TransformPosition(Centro);
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, Suelo+FVector(0,0,225), Suelo-FVector(0,0,100), ECC_Visibility)
+				|| FMath::Abs(Hit.ImpactPoint.Z-Suelo.Z)>42 || Hit.ImpactNormal.Z<.70)
+			{
+				if (++Fallos<=5) UE_LOG(LogTemp,Warning,TEXT("POZO tramo %d z=%.1f impacto=%.1f"),I,Suelo.Z,Hit.ImpactPoint.Z);
+			}
+		}
+		UE_LOG(LogTemp,Display,TEXT("POZO ruta muestras=481 fallos=%d"),Fallos);
+	}
+}
