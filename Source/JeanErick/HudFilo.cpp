@@ -212,6 +212,14 @@ namespace
 						FVector2f(0.5f + 0.38f * FMath::Cos(B), 0.5f + 0.38f * FMath::Sin(B)) }, 0.9f);
 				}
 				break;
+			case EIconoHabilidadFilo::Picada:     // espada hacia abajo con el golpe en el piso
+				Linea(FPuntos{ FVector2f(0.5f, 0.12f), FVector2f(0.5f, 0.64f) }, 1.5f);
+				Linea(FPuntos{ FVector2f(0.38f, 0.24f), FVector2f(0.62f, 0.24f) }, 1.f);
+				Linea(FPuntos{ FVector2f(0.36f, 0.52f), FVector2f(0.5f, 0.68f), FVector2f(0.64f, 0.52f) }, 1.f);
+				Linea(FPuntos{ FVector2f(0.14f, 0.84f), FVector2f(0.86f, 0.84f) }, 0.8f);
+				Linea(FPuntos{ FVector2f(0.22f, 0.74f), FVector2f(0.3f, 0.8f) }, 0.6f);
+				Linea(FPuntos{ FVector2f(0.78f, 0.74f), FVector2f(0.7f, 0.8f) }, 0.6f);
+				break;
 			case EIconoHabilidadFilo::Esquivar:   // voltereta
 				Linea(Arco(0.48f, 0.56f, 0.27f, 150.f, 375.f), 1.f);
 				Linea(FPuntos{ FVector2f(0.6f, 0.56f), FVector2f(0.74f, 0.68f), FVector2f(0.87f, 0.52f) }, 1.f);
@@ -1337,7 +1345,7 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 		{
 			TArray<FString> Partes;
 			TeclasDeAccionJE(ControlDelKit(Kit.Get()), Habilidades[i].Accion, false).ParseIntoArray(Partes, TEXT(" / "));
-			Teclas[i] = Partes.Num() > 0 ? Partes[0] : FString(TEXT("-"));
+			Teclas[i] = (Habilidades[i].Prefijo ? FString(Habilidades[i].Prefijo) : FString()) + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
 		}
 	}
 

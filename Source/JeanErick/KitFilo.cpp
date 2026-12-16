@@ -418,7 +418,7 @@ void UKitFilo::BeginPlay()
 	{
 		PrepararVistas();
 	}
-	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF")))
 	{
 		PrepararPruebaCombate();
 	}
@@ -466,6 +466,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	CdPaso = FMath::Max(0.f, CdPaso - DeltaTime);
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
+	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
 	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
 	AvisoRestante = FMath::Max(0.f, AvisoRestante - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
@@ -542,7 +543,11 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
 	const bool bQAhora = bLibre && UMovimientoFilo::Pulsada(C, IAPaso);
 	const bool bRAhora = bLibre && UMovimientoFilo::Pulsada(C, IACirculo);
-	const bool bFAhora = bLibre && UMovimientoFilo::Pulsada(C, IAFuerte);
+	const bool bFAhora = bLibre && (UMovimientoFilo::Pulsada(C, IAFuerte) || bPruebaMantenerF);
+	if (!PruebaMover.IsNearlyZero())
+	{
+		C->AddMovementInput(PruebaMover);
+	}
 	const bool bEsqAhora = bLibre && UMovimientoFilo::Pulsada(C, IAEsquivar);
 
 	const bool bEnCirculo = TiempoCirculo > 0.f;
@@ -619,6 +624,13 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			Movimiento->FactorVelocidad = bGuardia ? 0.f : (Combate && Combate->Atacando() ? FactorAlAtacar : 1.f);
 		}
 	}
+	// Katana envainada: sale al atacar (o al ponerse en guardia / el circulo) y vuelve a la vaina despues de un rato.
+	if (Equipo)
+	{
+		const bool bUsa = (Combate && Combate->Atacando()) || bGuardia || TiempoCirculo > 0.f;
+		SinUsarKatana = bUsa ? 0.f : SinUsarKatana + DeltaTime;
+		Equipo->Envainar(SinUsarKatana > TiempoParaEnvainar);
+	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
 	bQ = bQAhora;
@@ -676,6 +688,47 @@ void UKitFilo::PrepararPruebaCombate()
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
 
+	// -PruebaCargaF: mantiene la F 3 s quieto y 3 s caminando, anotando donde queda Filo.
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF")))
+	{
+		auto Pos = [this](const TCHAR* Que)
+		{
+			ACharacter* Ch = Personaje();
+			if (!Ch) { return; }
+			const FVector L = Ch->GetActorLocation();
+			UE_LOG(LogTemp, Display, TEXT("CARGAF t=%.2f %s | pos=(%.0f,%.0f,%.0f) vel=%.0f aire=%d atacando=%d fase=%d carga=%.2f"), GetWorld()->GetTimeSeconds(), Que,
+				L.X, L.Y, L.Z, Ch->GetVelocity().Size(), Ch->GetCharacterMovement()->IsFalling() ? 1 : 0,
+				Combate && Combate->Atacando() ? 1 : 0, Combate ? (int32)Combate->Fase() : -1, Combate ? Combate->Carga() : -1.f);
+		};
+		if (Monstruo.IsValid()) { Monstruo->Destroy(); }   // sin nadie que lo empuje: solo la F
+		Despues(1.5f, [this, Pos]() { Pos(TEXT("antes")); bPruebaMantenerF = true; });
+		for (int32 i = 1; i <= 40; ++i) { Despues(1.5f + 0.1f * i, [Pos]() { Pos(TEXT("quieto")); }); }
+		Despues(5.6f, [this, Pos]() { bPruebaMantenerF = false; Pos(TEXT("suelta")); });
+		Despues(6.5f, [this, Pos]() { Pos(TEXT("antes2")); bPruebaMantenerF = true; if (ACharacter* Ch = Personaje()) { PruebaMover = Ch->GetActorForwardVector(); } });
+		for (int32 i = 1; i <= 16; ++i) { Despues(6.5f + 0.25f * i, [Pos]() { Pos(TEXT("caminando")); }); }
+		Despues(10.6f, [this, Pos]() { bPruebaMantenerF = false; PruebaMover = FVector::ZeroVector; Pos(TEXT("suelta2")); });
+		Despues(11.5f, [Pos]() { Pos(TEXT("final")); });
+		// En el aire: salto, tres clics (combo aereo), F (picada); despues otro salto con F: tiene que estar en enfriamiento.
+		auto Aire = [this, Pos](const TCHAR* Que)
+		{
+			Pos(*FString::Printf(TEXT("%s serie=%d cd_picada=%.1f envainada=%d"), Que, Combate ? (int32)Combate->SerieActual() : -1, CdPicada,
+				Equipo && Equipo->EstaEnvainada() ? 1 : 0));
+		};
+		Despues(12.0f, [this, Aire]() { Aire(TEXT("aire_antes")); if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+		Despues(12.35f, [this, Aire]() { GuardarAccion(EAccionGuardadaFilo::Ligero); Aire(TEXT("aire_clic1")); });
+		Despues(12.65f, [this, Aire]() { GuardarAccion(EAccionGuardadaFilo::Ligero); Aire(TEXT("aire_clic2")); });
+		Despues(12.95f, [this, Aire]() { GuardarAccion(EAccionGuardadaFilo::Ligero); Aire(TEXT("aire_clic3")); });
+		Despues(13.25f, [this, Aire]() { Aire(TEXT("aire_combo")); GuardarAccion(EAccionGuardadaFilo::Pesado); });
+		Despues(13.35f, [Aire]() { Aire(TEXT("aire_picada")); });
+		Despues(14.6f, [Aire]() { Aire(TEXT("aire_aterrizo")); });
+		Despues(15.0f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+		Despues(15.3f, [this, Aire]() { GuardarAccion(EAccionGuardadaFilo::Pesado); Aire(TEXT("aire_F_en_enfriamiento")); });
+		Despues(15.4f, [Aire]() { Aire(TEXT("aire_F_en_enfriamiento_despues")); });
+		Despues(17.5f, [Aire]() { Aire(TEXT("aire_final")); });
+		Despues(18.f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
+		return;
+	}
+
 	// -PruebaPicada: salta y cae en picada encima del monstruo, en su borde y en el piso; despues de cada una
 	// prueba que se pueda esquivar y volver a atacar (antes quedaba trabada en la pose encima del monstruo).
 	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
@@ -718,7 +771,7 @@ void UKitFilo::PrepararPruebaCombate()
 				}
 				Estado(*FString::Printf(TEXT("salto %s"), Caso.Que));
 			});
-			Despues(T0 + 0.1f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+			Despues(T0 + 0.1f, [this]() { CdPicada = 0.f; GuardarAccion(EAccionGuardadaFilo::Pesado); });
 			Despues(T0 + 0.5f, [Estado]() { Estado(TEXT("cayendo")); });
 			Despues(T0 + 1.2f, [Estado]() { Estado(TEXT("despues de la picada")); });
 			// Esquivar y volver a atacar: los dos tienen que salir.
@@ -1149,7 +1202,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Arma->AtaqueAtras.Reset();
 	Arma->AtaqueAtras.Add(Atras);
 
-	// Picada (clic en el aire): baja en picada con el corte vertical y golpea todo alrededor al caer.
+	// Picada (F en el aire, con enfriamiento): baja en picada con el corte vertical y golpea todo alrededor al caer.
 	FPasoAtaqueJE Picada = Corte(TEXT("Corte3"), 7.f, 10.f, 0.5f, 0.8f, 1.5f, 260.f, 0.8f, 0.f, 3);
 	Picada.AnchoArco = -1.f;
 	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
@@ -2025,7 +2078,31 @@ void UKitFilo::AtaqueFuerte()
 	{
 		return;
 	}
+	ACharacter* C = Personaje();
+	if (C && C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling())
+	{
+		// En el aire la F es la picada.
+		Picada();
+		return;
+	}
 	Combate->PedirPesado();
+}
+
+void UKitFilo::Picada()
+{
+	if (Ocupado > 0.f || !Combate)
+	{
+		return;
+	}
+	if (CdPicada > 0.f)
+	{
+		Mensaje(FString::Printf(TEXT("Picada en %.0fs"), FMath::CeilToFloat(CdPicada)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		return;
+	}
+	if (Combate->PedirPicada())
+	{
+		CdPicada = Enfriamiento(EsperaPicada);
+	}
 }
 
 void UKitFilo::Esquivar()
@@ -2429,6 +2506,9 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
 	Poner(EIconoHabilidadFilo::Paso, TEXT("Paso fantasma"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
 	Poner(EIconoHabilidadFilo::Circulo, TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
+	Poner(EIconoHabilidadFilo::Picada, TEXT("Picada (F en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
+		Combate && Combate->Atacando() && Combate->SerieActual() == ESerieAtaqueJE::Aereo);
+	Salida.Last().Prefijo = TEXT("Aire ");
 }
 
 void UKitFilo::CrearHud()

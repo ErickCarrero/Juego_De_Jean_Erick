@@ -73,7 +73,7 @@ namespace
 {
 	bool RegistrarPrueba()
 	{
-		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada"));
+		static const bool bSi = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF"));
 		return bSi;
 	}
 }
@@ -95,17 +95,28 @@ float UComponenteCombateJE::Ritmo() const
 void UComponenteCombateJE::AplicarRitmo()
 {
 	UAnimInstance* Anim = Animacion();
-	if (Anim && MontajeEnCurso && Anim->Montage_IsPlaying(MontajeEnCurso))
+	if (Anim && MontajeEnCurso && Anim->Montage_IsActive(MontajeEnCurso))
 	{
 		const bool bDetenido = Pausa > 0.f || bCargando || bEsperandoPiso;
-		Anim->Montage_SetPlayRate(MontajeEnCurso, bDetenido ? 0.f : RitmoBase);
+		// Detenido con Montage_Pause y no con ritmo 0: con ritmo 0 un buen rato (la carga de la F, la espera de la
+		// picada) el motor despues saltaba de golpe al final del montaje y aplicaba todo su movimiento de raiz en
+		// un cuadro (Filo salia lanzado a cientos de m/s y la animacion del corte no se veia).
+		if (bDetenido)
+		{
+			Anim->Montage_Pause(MontajeEnCurso);
+		}
+		else
+		{
+			Anim->Montage_SetPlayRate(MontajeEnCurso, RitmoBase);
+			Anim->Montage_Resume(MontajeEnCurso);
+		}
 	}
 }
 
 void UComponenteCombateJE::SoltarMontaje()
 {
 	UAnimInstance* Anim = Animacion();
-	if (Anim && MontajeEnCurso && Anim->Montage_IsPlaying(MontajeEnCurso) && Anim->Montage_GetPlayRate(MontajeEnCurso) <= KINDA_SMALL_NUMBER)
+	if (Anim && MontajeEnCurso && Anim->Montage_IsActive(MontajeEnCurso) && !Anim->Montage_IsPlaying(MontajeEnCurso))
 	{
 		Anim->Montage_Stop(0.2f, MontajeEnCurso);
 	}
@@ -128,13 +139,10 @@ void UComponenteCombateJE::PedirLigero()
 		BufferRestante = TiempoBuffer;
 		return;
 	}
+	// En el aire el clic hace el mismo combo de cortes (la picada es la habilidad especial de la F en el aire).
 	const bool bAire = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling();
-	if (bAire && Arma->AtaqueAereo.Num() > 0)
+	if (bAire && Atacando() && Serie == ESerieAtaqueJE::Aereo)
 	{
-		if (!(Atacando() && Serie == ESerieAtaqueJE::Aereo))
-		{
-			Empezar(ESerieAtaqueJE::Aereo, 0);
-		}
 		return;
 	}
 	const int32 N = Arma->ComboLigero.Num();
@@ -179,6 +187,29 @@ void UComponenteCombateJE::PedirPesado()
 		return;
 	}
 	Empezar(ESerieAtaqueJE::Pesado, 0);
+}
+
+bool UComponenteCombateJE::PedirPicada()
+{
+	ACharacter* C = Personaje();
+	if (!Arma || !C || Arma->AtaqueAereo.Num() == 0 || !C->GetCharacterMovement() || !C->GetCharacterMovement()->IsFalling())
+	{
+		return false;
+	}
+	if (Atacando() && Serie == ESerieAtaqueJE::Aereo)
+	{
+		return false;
+	}
+	// Corta lo que estuviera haciendo en el aire (un corte del combo) salvo en sus cuadros de golpe.
+	if (Atacando() && FaseActual == EFaseAtaqueJE::Golpe)
+	{
+		return false;
+	}
+	if (Atacando())
+	{
+		Terminar(true);
+	}
+	return Empezar(ESerieAtaqueJE::Aereo, 0);
 }
 
 void UComponenteCombateJE::ContinuarCombo(int32 Paso)
@@ -292,6 +323,18 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 		// Picada: cae rapido hacia donde mira.
 		C->LaunchCharacter(Fwd * 300.f + FVector(0.f, 0.f, -1600.f), true, true);
 	}
+	else if (S == ESerieAtaqueJE::Ligero && C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling())
+	{
+		// Combo en el aire: los primeros cortes del salto lo sostienen un momento (no sube: deja de caer) y frenan
+		// el avance, asi los cortes conectan con quien esta al lado. Despues cae normal.
+		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
+		if (GolpesAire < GolpesAireMaximos)
+		{
+			const float Sosten = GolpesAire == 0 ? 260.f : 160.f;
+			Mov->Velocity = FVector(Mov->Velocity.X * 0.35f, Mov->Velocity.Y * 0.35f, FMath::Max(Mov->Velocity.Z, Sosten));
+		}
+		++GolpesAire;
+	}
 	return true;
 }
 
@@ -306,12 +349,20 @@ void UComponenteCombateJE::Terminar(bool bSoltar)
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_FIN serie=%d paso=%d real=%.2fs anim=%.2fs ritmo=%.2f %s"), (int32)Serie, Indice, TiempoReal, T, RitmoBase,
 			P && P->SalidaMovimiento >= 0.f && T < P->Duracion ? TEXT("salida_movimiento") : TEXT("completo"));
 	}
-	if (bSoltar && P && Anim && MontajeEnCurso && Anim->Montage_IsPlaying(MontajeEnCurso))
+	if (bSoltar && P && Anim && MontajeEnCurso && Anim->Montage_IsActive(MontajeEnCurso))
 	{
 		// La cola de la animacion (volver a la guardia) ya no hace falta: mezcla hacia la locomocion.
 		Anim->Montage_Stop(P->MezclaSalida, MontajeEnCurso);
 	}
 	SoltarMontaje();
+	if (ACharacter* CT = Personaje())
+	{
+		if (UCharacterMovementComponent* MovT = CT->GetCharacterMovement())
+		{
+			const FVector Tope = FVector(MovT->Velocity.X, MovT->Velocity.Y, 0.f).GetClampedToMaxSize(VelocidadMaximaAtacando);
+			MovT->Velocity = FVector(Tope.X, Tope.Y, MovT->Velocity.Z);
+		}
+	}
 	FaseActual = EFaseAtaqueJE::Libre;
 	MontajeEnCurso = nullptr;
 	bCargando = false;
@@ -332,6 +383,13 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	TickPausa(DeltaTime);
 	TickCamara(DeltaTime);
+	if (const ACharacter* Ch = Personaje())
+	{
+		if (Ch->GetCharacterMovement() && Ch->GetCharacterMovement()->IsMovingOnGround())
+		{
+			GolpesAire = 0;
+		}
+	}
 
 	// Aceptar una entrada vigente al inicio del cuadro aunque este cruce el final de la ventana.
 	const bool Vigente = BufferRestante > 0.f;
@@ -477,6 +535,16 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 		}
 	}
 
+	// Red de seguridad: ningun ataque lanza a Filo mas rapido que esto por el piso (la picada solo cae).
+	if (UCharacterMovementComponent* MovL = C->GetCharacterMovement())
+	{
+		const FVector Plano(MovL->Velocity.X, MovL->Velocity.Y, 0.f);
+		if (Plano.SizeSquared() > FMath::Square(VelocidadMaximaAtacando))
+		{
+			const FVector Tope = Plano.GetClampedToMaxSize(VelocidadMaximaAtacando);
+			MovL->Velocity = FVector(Tope.X, Tope.Y, MovL->Velocity.Z);
+		}
+	}
 	const float TAntes = T;
 	T += Avanza;
 

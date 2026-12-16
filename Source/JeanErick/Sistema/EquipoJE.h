@@ -73,12 +73,20 @@ public:
 	/** Filo del arma que se ve, en el mundo: Base = donde termina el mango, Punta = la punta. Se mide una vez por malla
 	 *  (los vertices respecto de hand_r en la pose de referencia), asi una nodachi mas larga corta mas lejos. */
 	bool LineaHoja(FVector& Base, FVector& Punta) const;
+	/** Katana a la cintura (true) o en la mano (false). Sin animacion de desenvainar: cambia en el acto. */
+	void Envainar(bool bEnvainada);
+	bool EstaEnvainada() const { return bEnvainada; }
+	/** Donde queda la empunadura envainada, desde la pelvis (cm: adelante, derecha, arriba). */
+	FVector Vaina = FVector(16.f, -26.f, 4.f);
 
 private:
 	void PrepararCuerpo(const TCHAR* Cuerpo, const TCHAR* Arma);
 	USkeletalMeshComponent* CrearMalla(USkeletalMesh* Malla, FName Nombre);
 	USkeletalMeshComponent* CuerpoPrincipal() const;
 	void ActualizarArmaBase();
+	/** Pone (o saca) de la vaina cada malla de arma segun bEnvainada. */
+	void AplicarVaina(USkeletalMeshComponent* Arma);
+	bool bEnvainada = false;
 
 	UPROPERTY()
 	TMap<ERanuraEquipoJE, TObjectPtr<UDatosEquipoJE>> Puesto;

@@ -70,6 +70,10 @@ public:
 	/** Clic de ataque ligero. Si no se puede ahora, queda guardado un momento y sale en cuanto se pueda. */
 	void PedirLigero();
 	void PedirPesado();
+	/** Picada (habilidad especial, solo en el aire): baja en picada y golpea alrededor al caer. true si empezo. */
+	bool PedirPicada();
+	/** Cortes del combo ligero que quedan sosteniendo a Filo en el aire en este salto. */
+	static constexpr int32 GolpesAireMaximos = 4;
 	/** Si el boton pesado sigue apretado (para cargar). Llamar cada cuadro. */
 	void FijarPesadoMantenido(bool bMantenido) { bPesadoMantenido = bMantenido; }
 	/** Corta el ataque actual (esquivar, habilidades, recibir un golpe). */
@@ -214,6 +218,10 @@ private:
 	TWeakObjectPtr<AActor> ApoyoPicada;
 	/** Lo maximo que la picada espera en el aire antes de golpear donde este. */
 	static constexpr float EsperaPisoMaxima = 1.5f;
+	/** Velocidad por el piso que ningun ataque supera (cm/s). */
+	static constexpr float VelocidadMaximaAtacando = 1400.f;
+	/** Cortes ligeros hechos en el aire desde que despego (los primeros lo sostienen un poco). */
+	int32 GolpesAire = 0;
 	/** Algo (piso, monstruo, borde) lo esta frenando: la picada golpea ahi. */
 	bool PicadaApoyada(ACharacter* C, float DeltaTime);
 

@@ -201,6 +201,62 @@ bool UComponenteEquipoJE::LineaHoja(FVector& Base, FVector& Punta) const
 	return true;
 }
 
+void UComponenteEquipoJE::Envainar(bool bNueva)
+{
+	if (bNueva == bEnvainada)
+	{
+		return;
+	}
+	bEnvainada = bNueva;
+	AplicarVaina(ArmaBase);
+	if (const TObjectPtr<USkeletalMeshComponent>* M = Mallas.Find(ERanuraEquipoJE::Arma))
+	{
+		AplicarVaina(M->Get());
+	}
+}
+
+void UComponenteEquipoJE::AplicarVaina(USkeletalMeshComponent* Arma)
+{
+	USkeletalMeshComponent* Cuerpo = CuerpoPrincipal();
+	const USkeletalMesh* Malla = Arma ? Arma->GetSkeletalMeshAsset() : nullptr;
+	if (!Cuerpo || !Malla)
+	{
+		return;
+	}
+	if (!bEnvainada)
+	{
+		// En la mano: vuelve a seguir la pose del cuerpo hueso por hueso.
+		Arma->AttachToComponent(Cuerpo, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		Arma->SetRelativeTransform(FTransform::Identity);
+		Arma->SetLeaderPoseComponent(Cuerpo);
+		return;
+	}
+	// A la cintura, del lado izquierdo: deja de seguir la pose (queda en la pose de referencia) y se cuelga de la
+	// pelvis con la empunadura adelante y la punta hacia atras y abajo.
+	const FReferenceSkeleton& Ref = Malla->GetRefSkeleton();
+	const int32 Mano = Ref.FindBoneIndex(HuesoArmaJE);
+	static const FName Pelvis(TEXT("pelvis"));
+	const int32 IPelvis = Ref.FindBoneIndex(Pelvis);
+	if (Mano == INDEX_NONE || IPelvis == INDEX_NONE)
+	{
+		return;
+	}
+	const FTransform ManoRef = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Mano);
+	const FTransform PelvisActor = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, IPelvis) * Cuerpo->GetRelativeTransform();
+	const FHojaLocalJE H = MedirHoja(Malla);
+	const FVector Hoja = H.bOk ? H.Punta.GetSafeNormal() : FVector(-1.f, 0.f, 0.f);
+	// En el espacio del personaje (X adelante, Y derecha, Z arriba).
+	const FVector Empunadura = PelvisActor.GetLocation() + FVector(Vaina.X, Vaina.Y, Vaina.Z);
+	const FVector Hacia = FVector(-0.86f, -0.12f, -0.5f).GetSafeNormal();
+	const FQuat RotHoja = FRotationMatrix::MakeFromXZ(Hoja, FVector::UpVector).ToQuat();
+	const FQuat RotDeseada = FRotationMatrix::MakeFromXZ(Hacia, FVector(0.f, -1.f, 0.f)).ToQuat();
+	const FTransform ManoActor(RotDeseada * RotHoja.Inverse(), Empunadura);
+	const FTransform Componente = ManoRef.Inverse() * ManoActor;
+	Arma->SetLeaderPoseComponent(nullptr);
+	Arma->AttachToComponent(Cuerpo, FAttachmentTransformRules::KeepWorldTransform, Pelvis);
+	Arma->SetRelativeTransform(Componente * PelvisActor.Inverse());
+}
+
 USkeletalMeshComponent* UComponenteEquipoJE::CuerpoPrincipal() const
 {
 	const ACharacter* C = Cast<ACharacter>(GetOwner());
@@ -290,6 +346,10 @@ bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 		if (USkeletalMesh* Malla = Equipo->Malla.LoadSynchronous())
 		{
 			Mallas.Add(Equipo->Ranura, CrearMalla(Malla, Equipo->GetFName()));
+			if (Equipo->Ranura == ERanuraEquipoJE::Arma && bEnvainada)
+			{
+				AplicarVaina(Mallas[Equipo->Ranura]);
+			}
 		}
 		else
 		{

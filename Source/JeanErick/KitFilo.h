@@ -109,7 +109,7 @@ struct FPendienteFilo
 };
 
 /** Icono de una habilidad en el HUD (se dibujan con lineas en HudFilo.cpp). */
-enum class EIconoHabilidadFilo : uint8 { Combo, Fuerte, Guardia, Esquivar, Paso, Circulo };
+enum class EIconoHabilidadFilo : uint8 { Combo, Fuerte, Guardia, Esquivar, Paso, Circulo, Picada };
 
 /** Lo que el HUD y la pantalla de controles muestran de una habilidad. */
 struct FHabilidadHudFilo
@@ -121,6 +121,8 @@ struct FHabilidadHudFilo
 	float Restante = 0.f;
 	float Espera = 0.f;
 	bool bActiva = false;
+	/** Antes de la tecla en el HUD (la picada es la F en el aire: "Aire F"). */
+	const TCHAR* Prefijo = nullptr;
 };
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
@@ -158,6 +160,8 @@ public:
 	float VidaMax = 100.f;
 	float EsperaPaso = 5.f;
 	float EsperaCirculo = 12.f;
+	/** Picada (F en el aire): habilidad especial con enfriamiento, para que no se pueda repetir sin parar. */
+	float EsperaPicada = 6.f;
 	float EsperaEsquivar = 0.6f;
 	float DuracionCirculo = 3.f;
 	float RadioCirculo = 450.f;
@@ -201,6 +205,7 @@ private:
 	/** Ataque fuerte: salta hacia adelante (root motion) y corta en diagonal; con un monstruo apuntado cerca,
 	 *  Motion Warping hace que el salto termine justo delante de el. */
 	void AtaqueFuerte();
+	void Picada();
 	/** Esquivar: voltereta hacia donde apunta el control (o hacia adelante), invulnerable un momento. */
 	void Esquivar();
 	void Morir();
@@ -352,8 +357,15 @@ private:
 	TObjectPtr<UMotionWarpingComponent> Warping;
 	float Invulnerable = 0.f;
 	float CdEsquivar = 0.f;
+	float CdPicada = 0.f;
+	/** Katana envainada: se saca al atacar y se guarda un rato despues. */
+	float SinUsarKatana = 10.f;
+	static constexpr float TiempoParaEnvainar = 1.2f;
 	float Muerto = 0.f;
 	bool bF = false, bEsq = false;
+	// Solo pruebas automaticas: F mantenida y direccion de caminar forzadas.
+	bool bPruebaMantenerF = false;
+	FVector PruebaMover = FVector::ZeroVector;
 	// Prueba automatica (-PruebaFilo).
 	bool bPrueba = false;
 	bool bVistas = false;
