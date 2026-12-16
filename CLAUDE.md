@@ -1,0 +1,161 @@
+# CLAUDE.md: Juego de Jean y Erick
+
+Guía para Claude (y para quien llegue nuevo) sobre este repositorio. Escribe y responde en **español**.
+El proyecto es de dos desarrolladores, Fred y Jean, que trabajan juntos con Claude.
+
+## Qué juego es
+
+Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Proyecto: `JeanErick`
+(la raíz del repo es la carpeta de `JeanErick.uproject`).
+
+- **Ambientación decidida:** "Bioprospectores" (sci-fi): una tripulación con nave en órbita viaja a planetas
+  con su propia ecología, captura o mata criaturas y saca materiales. Nombres provisionales: Bioprospectores,
+  Jaula Estelar, Fauna & Cía.
+- **Tono:** comedia + terror en los planetas; la tienda y la nave son acogedoras, sin terror.
+- **Inspiración:** mezcla original de Lethal Company, Risk of Rain 2, Zombie Catcher, Moonlighter y algo de
+  Monster Hunter. **No se copian nombres, personajes, arte ni niveles de esos juegos.**
+- **Estilo visual:** estilizado, más cerca de Risk of Rain 2. Materiales creíbles (madera, cemento, faroles).
+- **Jugadores:** hasta 4 (coop online es la meta, pero hoy **no hay multijugador** implementado).
+- **Bucle:** expedición a un planeta (capturar o matar criaturas, conseguir materiales) → volver a la nave →
+  vender en la tienda a clientes NPC (exhibidores + mostrador) → cumplir la cuota de dinero → mejorar.
+  Tablero de contratos con encargos de clientes NPC (recolectar, cazar, matar X, captura limpia).
+- **Tienda y base están separadas:** la tienda vende a NPC; la nave es la base personal (terminal de mejoras,
+  casillero, soporte de armadura, estante de armas).
+- **Planetas pedidos:** minas, mazmorras, ciber, espacio, apocalíptico, alienígenas, zombis, radiactivo.
+  Prototipo propuesto: Minas.
+- **Personajes:** cada uno con 2-3 habilidades de ataque, una de movimiento y una pasiva que ayuda al equipo.
+  Hoy hay uno jugable, **Filo** (espadachín veloz con katana): pasiva *Instinto* (aviso de ataque), combo de 3
+  cortes (el 3º aturde), *Paso fantasma* (aparece detrás del objetivo, corta y lo aturde), *Guardia de acero*
+  (parry/contraataque) y *Círculo de filos* (zona que corta a quien entra). Propuesta para la segunda:
+  Rastreadora (pasiva: ver huellas).
+- **Combate:** objetivo ≈ 85% Risk of Rain 2 + 15% Monster Hunter. Ataques ligeros/pesados, combos,
+  cancelaciones, carga, picada aérea, enemigos que telegrafían, stagger. Poco hitstop y poca sacudida.
+
+## Reglas del proyecto (respetarlas siempre)
+
+1. **No subir nada a `main` sin el acuerdo de Fred y Jean.** Trabaja en una rama propia y abre un Pull Request.
+   Tampoco hagas `push` sin que la persona con la que trabajas lo pida.
+2. **El poder sale solo de los objetos de la partida.** Nada permanente sube el daño o las estadísticas: todo se
+   pierde al morir o al empezar una partida nueva (`EmpezarPartida()`). Excepción decidida: las mejoras de
+   utilidad de la nave (linterna, escáner, jaula) sí son permanentes.
+3. **No inventes el catálogo final** de objetos, armas o enemigos. Lo que agregues para probar va marcado como
+   **PRUEBA / PROVISIONAL**. El catálogo real lo deciden Fred y Jean.
+4. **Nombres, arte y sonido originales.** Nada copiado de otros juegos.
+5. **No rompas sistemas que ya funcionan.** Después de un cambio, compila y corre la prueba que corresponda.
+6. **No editen el mismo mapa (`.umap`) ni el mismo `.uasset` al mismo tiempo:** Git no puede juntar binarios.
+   Avísense antes de tocar un nivel o un asset compartido.
+7. **Decisiones de diseño grandes** (que cambien el objetivo del juego) se consultan, no se asumen.
+
+## Cómo está organizado el código
+
+```
+Source/JeanErick/              Módulo del juego (archivos sueltos, sin Public/Private). Macro: JEANERICK_API
+  NaveTiendaBlockout.*         Actor central: arma la nave-tienda y al empezar crea NaveBase, la sala de
+                               entrenamiento, el empleado, y le agrega UKitFilo al jugador. Maneja la tecla E.
+  NaveBase.*                   Nave/base del jugador: bahía de mejoras (6 ranuras), casillero, equipo.
+  TerminalNave.*               Terminal en Slate: pestañas RUMBO / MEJORAS / CONSOLA.
+  ClienteNave.*, MuestraVendible.*   Clientes NPC y objetos vendibles (prueba).
+  KitFilo.*                    Personaje Filo: habilidades, HUD y las pruebas automáticas.
+  MovimientoFilo.*             Movimiento estilo RoR2 (mira hacia la cámara, sprint con Shift/L3).
+  FiloAnimInstance.*, AnimNode_BloqueoPies.*   Animación de Filo y bloqueo de pies.
+  MonstruoPrueba.*             Monstruo de PRUEBA (hijo de AEnemigoJE).
+  SalaEntrenamiento.*          Sala de entrenamiento.
+  Sistema/                     Base común sobre GAS. LEE Sistema/LEEME.md antes de tocarla.
+    AtributosJE                Atributos GAS (Vida, Defensa, MultDano, críticos, velocidades, topes...).
+    DanoJE                     FInfoDanoJE, IObjetivoDanoJE, ULibreriaCombateJE (cálculo y aplicación de daño).
+    DatosJE                    Data Assets: reliquias, cartas, pasivas, habilidades, armas, personajes.
+    ComponenteProgresionJE     Única lógica de objetos: adquirir, apilar, sinergias, activaciones por evento.
+    ComponenteCombateJE, SubsistemaCombateJE   Combate por armas (pasos de ataque, cancelaciones, feedback).
+    EnemigoJE                  Lógica de todos los enemigos (UDatosEnemigoJE + AEnemigoJE).
+    PartidaJE                  Lo ganado en la partida; se borra al morir.
+    EquipoJE                   Arma y armadura visibles (leader pose), una pieza por ranura.
+    MejorasNaveJE              Catálogo de mejoras de la nave.
+    EtiquetasJE                Gameplay Tags nativas (Evento.*, Ataque.*, Estado.*, ...).
+  Variant_Combat/, Variant_Platforming/, Variant_SideScrolling/   Plantillas de Epic (no son del juego).
+Source/JeanErickHerramientas/  Módulo de editor (UncookedOnly): nodo de AnimGraph y constructor de anims de Filo.
+Tools/*.py                     Scripts de Python del editor para importar arte y crear assets.
+Arte/                          Fuentes: Blender (Filo.blend + scripts .py), FBX, texturas y sonidos .wav.
+Content/                       Assets de Unreal (por Git LFS).
+Config/                        DefaultGame.ini define qué Data Assets se escanean en /Game/Datos.
+```
+
+Ideas clave:
+
+- **Todo es data-driven.** Un objeto, arma, enemigo o mejora nueva es un **Data Asset** en `Content/Datos/`
+  (`/Game/Datos`), no código nuevo. Los tipos escaneados están en `Config/DefaultGame.ini`.
+- **UI en C++ + Slate**, sin UMG ni Blueprints propios (salvo los de la plantilla ThirdPerson).
+- La katana en juego sale de `/Game/Datos/Armas/DA_Katana_Filo`. Si cambias `UKitFilo::LlenarKatana`, corre
+  `Tools/ActualizarKatana.py` (pisa los ajustes manuales del asset).
+- Cancelaciones: la única tabla es `UComponenteCombateJE::PuedeCancelarCon`.
+- Mapa por defecto: `/Game/ThirdPerson/Lvl_ThirdPerson`.
+- Plugins: GameplayAbilities, StateTree, GameplayStateTree, ModelingToolsEditorMode.
+
+## Preparar el entorno
+
+1. **Unreal Engine 5.9** (Epic Games Launcher).
+2. **Visual Studio 2022** con los componentes de `.vsconfig` (Desarrollo de escritorio con C++, Desarrollo de
+   juegos con C++, Windows 11 SDK). Al abrir el repo, VS ofrece instalar lo que falte.
+3. **Git + Git LFS:**
+   ```
+   git lfs install
+   git clone https://github.com/ErickCarrero/Juego_De_Jean_Erick.git
+   ```
+   Si después de clonar los `.uasset` pesan unos pocos bytes, falta `git lfs pull`.
+4. No pongas el proyecto dentro de OneDrive (rompe la compilación y los archivos de LFS).
+
+## Compilar
+
+Con Unreal cerrado. Desde la carpeta del `.uproject` (ajusta la ruta del motor si está en otro lugar):
+
+```
+"C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" JeanErickEditor Win64 Development -Project="%CD%\JeanErick.uproject" -WaitMutex
+```
+
+Tiene que terminar en `Result: Succeeded`. También sirve: clic derecho en `JeanErick.uproject` >
+*Generate Visual Studio project files* y compilar `JeanErickEditor Win64 Development` desde VS o VS Code.
+
+Notas de UE 5.9: `USceneCaptureComponent::UpdateShowFlags` es protegido (usa `SetShowFlagSettings`).
+
+## Pruebas automáticas (línea de comandos)
+
+Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el log
+(`Saved/Logs/JeanErick.log`) y se cierran solas:
+
+```
+"C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "%CD%\JeanErick.uproject" -game <PRUEBA>
+```
+
+| Parámetro | Qué prueba | Qué mirar en el log |
+|---|---|---|
+| `-PruebaFilo` | Camina, corre, frena, gira, salta, esquiva y ataca; estado de la animación y patinaje de pies | `PRUEBA_*` |
+| `-PruebaCombate -Build=base\|dano\|ritmo\|movilidad\|todo` | Monstruo delante, objetos de la build, ronda de 14 s | `BUILD_RESUMEN`, `ENEMIGO_GOLPE`, `FEEDBACK`, `COMBATE_PRUEBA_*` |
+| `-PruebaPicada` | Picada aérea encima, en el borde y al lado del monstruo | `PICADA_*` |
+| `-PruebaEquipo` | Fotos del equipo visible | `EQUIPO_PRUEBA_*`, fotos en `Saved/Vistas` |
+| `-PruebaVistas` | Fotos de Filo | `Saved/Vistas` |
+| `-FotosNave -windowed -ResX=1920 -ResY=1080` | Capturas de la nave | fotos en `Saved/FotosNave` |
+
+Regla: después de cada cambio, compila y corre al menos la prueba del sistema que tocaste
+(`-PruebaFilo` es la básica). Lo que una prueba automática no cubre (sensación, cámara), pídeselo al humano
+que lo pruebe a mano con Play.
+
+Scripts de Python del editor (commandlet): pasa `-script` con la **ruta completa**; con ruta relativa lo busca
+en la carpeta del motor.
+
+## Arte y assets
+
+- Filo se hace en Blender (`Arte/Filo/*.py` generan malla, rig, anims, equipo y efectos) y se importa con
+  `Tools/Importar*.py`. `SKM_Filo` usa una textura horneada con un solo material (`M_Filo`).
+- Sonidos: `Arte/Sonidos/Combate` → `/Game/Audio/Combate` (`Tools/ImportarCombate.py`),
+  `Arte/Sonidos/Nave` → `/Game/Audio/Nave` (`Tools/ImportarNave.py`). Sin ellos el juego funciona en silencio.
+- Equipo de PRUEBA en `/Game/Personajes/Filo/Equipo` (`Tools/ImportarEquipoFilo.py`).
+
+## Pendiente / abierto
+
+- Multijugador (replicación) no está hecho; los atributos ya son replicables.
+- Captura de monstruos, planetas reales y el catálogo final de objetos: pendientes de diseño.
+- Fallar la cuota: ¿game over o pago parcial? Sin decidir.
+- La cinta del pelo de Filo atraviesa el casco de PRUEBA.
+- La picada aérea casi nunca cae justo encima del monstruo en la prueba automática (se mueve); probarla a mano.
+- Las carpetas `Variant_*` son de la plantilla de Epic; se pueden borrar más adelante si nadie las usa.
+
+Más detalle del sistema de combate, enemigos, mejoras, partida y equipo: `Source/JeanErick/Sistema/LEEME.md`.
