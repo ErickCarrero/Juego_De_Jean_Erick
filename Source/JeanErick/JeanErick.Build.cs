@@ -20,13 +20,20 @@ public class JeanErick : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
-			"SlateCore"
+			"SlateCore",
+			"MotionWarping",
+			"AnimGraphRuntime",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
+			"Niagara"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"JeanErick",
+			"JeanErick/Sistema",
 			"JeanErick/Variant_Platforming",
 			"JeanErick/Variant_Platforming/Animation",
 			"JeanErick/Variant_Combat",

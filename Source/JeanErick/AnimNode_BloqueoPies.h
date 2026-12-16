@@ -1,0 +1,71 @@
+// Bloqueo de pies (foot locking) para el Animation Blueprint de Filo.
+//
+// Cuando la animacion apoya un pie (la bola del pie llega al piso y casi no se mueve en el mundo), el pie queda
+// clavado en ese punto del mundo aunque la animacion lo siga moviendo: en las mezclas entre estados, al arrancar,
+// al frenar, al girar en el sitio o al moverse de costado desde quieto. Cuando la animacion lo levanta (o se aleja
+// demasiado), se suelta suave y vuelve a la animacion. Mueve los huesos ik_foot_l/ik_foot_r; despues tiene que ir un
+// Leg IK que lleve las piernas hasta ellos. Clava solo en horizontal: la altura la siguen poniendo la animacion y el
+// ajuste al terreno.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "BoneContainer.h"
+#include "BoneControllers/AnimNode_SkeletalControlBase.h"
+#include "AnimNode_BloqueoPies.generated.h"
+
+USTRUCT(BlueprintInternalUseOnly)
+struct JEANERICK_API FAnimNode_BloqueoPies : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	/** Pie, bola del pie y hueso objetivo del IK, izquierdo. */
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference PieIzq;
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference BolaIzq;
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference ObjetivoIzq;
+	/** Pie, bola del pie y hueso objetivo del IK, derecho. */
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference PieDer;
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference BolaDer;
+	UPROPERTY(EditAnywhere, Category = "Pies")
+	FBoneReference ObjetivoDer;
+
+	/** El pie se apoya si la bola esta por debajo de esta altura (cm, en el espacio de la malla)... */
+	UPROPERTY(EditAnywhere, Category = "Apoyo")
+	float AltoApoyo = 2.f;
+	/** ...y en el mundo se mueve a menos de esta velocidad (cm/s). Un pie que pasa rozando el piso va mucho mas rapido. */
+	UPROPERTY(EditAnywhere, Category = "Apoyo")
+	float VelocidadApoyo = 260.f;
+	/** Se suelta si la animacion lo lleva a mas de esta distancia (cm) del punto clavado. */
+	UPROPERTY(EditAnywhere, Category = "Apoyo")
+	float DistanciaSoltar = 50.f;
+	/** Segundos que tarda en volver a la animacion al soltarse. */
+	UPROPERTY(EditAnywhere, Category = "Apoyo")
+	float TiempoSoltar = 0.12f;
+	/** Apagado en el aire y en los ataques que mueven el cuerpo (root motion). */
+	UPROPERTY(EditAnywhere, Category = "Apoyo", meta = (PinShownByDefault))
+	bool bActivo = true;
+
+	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+
+private:
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+
+	struct FPie
+	{
+		bool bClavado = false;
+		bool bHayAnterior = false;
+		FVector Clavo = FVector::ZeroVector;        // donde quedo clavada la bola (mundo)
+		FVector Anterior = FVector::ZeroVector;     // donde la puso la animacion el cuadro anterior (mundo)
+		float Soltando = 0.f;                       // 1 -> 0 mientras vuelve a la animacion
+		FVector DesfaseAlSoltar = FVector::ZeroVector;
+	};
+	FPie Pies[2];
+	float Dt = 0.f;
+};

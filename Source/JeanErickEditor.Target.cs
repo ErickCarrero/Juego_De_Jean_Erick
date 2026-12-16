@@ -12,5 +12,6 @@ public class JeanErickEditorTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V8;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
 		ExtraModuleNames.Add("JeanErick");
+		ExtraModuleNames.Add("JeanErickHerramientas");
 	}
 }

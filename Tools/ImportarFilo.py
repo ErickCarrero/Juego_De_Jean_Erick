@@ -72,6 +72,7 @@ def importar_textura(nombre, datos=False, normal=False):
     tx = unreal.load_asset(f"{DESTINO}/{nombre}")
     if normal:
         tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        tx.set_editor_property("flip_green_channel", True)  # Blender hornea normales estilo OpenGL
         tx.set_editor_property("srgb", False)
     elif datos:
         tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
@@ -111,6 +112,20 @@ def material_horneado():
     unreal.EditorAssetLibrary.save_loaded_asset(m)
     return m
 
+def poner_material(malla, mat):
+    # Ojo: cambiar el campo de cada ranura que devuelve get_editor_property no se guarda (la malla se quedaba
+    # con las ranuras vacias y en el juego salia gris). Hay que armar ranuras nuevas y guardar a la fuerza.
+    malla.modify()
+    nuevas = []
+    for r in malla.get_editor_property("materials"):
+        nombre = r.get_editor_property("material_slot_name")
+        nuevas.append(unreal.SkeletalMaterial(material_interface=mat, material_slot_name=nombre))
+        unreal.log(f"FILO_RANURA {nombre}")
+    malla.set_editor_property("materials", nuevas)
+    unreal.EditorAssetLibrary.save_loaded_asset(malla, only_if_is_dirty=False)
+    if any(r.get_editor_property("material_interface") is None for r in malla.get_editor_property("materials")):
+        unreal.log_error("FILO_ERROR la malla quedo sin material")
+
 # ---------------------------------------------------------------- importar la malla
 opciones = unreal.FbxImportUI()
 opciones.set_editor_property("import_mesh", True)
@@ -148,13 +163,24 @@ else:
     fis = unreal.load_asset("/Game/Characters/Mannequins/Rigs/PA_Mannequin")
     if fis:
         malla.set_editor_property("physics_asset", fis)
-    mat = material_horneado()
-    ranuras = malla.get_editor_property("materials")
-    for r in ranuras:
-        r.set_editor_property("material_interface", mat)
-        unreal.log(f"FILO_RANURA {r.get_editor_property('material_slot_name')}")
-    malla.set_editor_property("materials", ranuras)
+    # El material y las texturas que ya estan se reusan tal cual (FILO_MATERIAL_NUEVO=1 los vuelve a armar desde los PNG).
+    mat = unreal.load_asset(f"{DESTINO}/M_Filo")
+    if not mat or os.environ.get("FILO_MATERIAL_NUEVO"):
+        mat = material_horneado()
+    poner_material(malla, mat)
+    # los huesos nuevos (bufanda, cinta, pelo) se agregan al esqueleto compartido: hay que guardarlo
+    esq = unreal.load_asset(ESQUELETO)
+    nombres = []
+    try:
+        opc = unreal.AnimPoseEvaluationOptions()
+        opc.set_editor_property("optional_skeletal_mesh", malla)
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(unreal.load_asset("/Game/Personajes/Filo/Anims/Filo_Idle"), 0.0, opc)
+        nombres = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(pose)]
+    except Exception as e:
+        unreal.log_warning(f"FILO_HUESOS no se pudieron leer: {e}")
+    unreal.log(f"FILO_HUESOS_ESQUELETO {len(nombres)} cadenas={[n for n in nombres if n.split('_')[0] in ('bufanda', 'cinta', 'pelo')]}")
+    unreal.EditorAssetLibrary.save_loaded_asset(esq, only_if_is_dirty=False)
     b = malla.get_bounds()
     unreal.log(f"FILO_BOUNDS {b.box_extent}")
-    unreal.EditorAssetLibrary.save_loaded_asset(malla)
+    unreal.EditorAssetLibrary.save_loaded_asset(malla, only_if_is_dirty=False)
 unreal.log("FILO_FIN")

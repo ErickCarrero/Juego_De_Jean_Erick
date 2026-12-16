@@ -1,0 +1,240 @@
+#include "PartidaJE.h"
+#include "ComponenteProgresionJE.h"
+#include "AtributosJE.h"
+#include "DatosJE.h"
+#include "EtiquetasJE.h"
+#include "EquipoJE.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
+
+// =====================================================================
+// Objetos de partida
+// =====================================================================
+
+namespace
+{
+	UDatosObjetoJE* CrearPrueba(const TCHAR* Id, const TCHAR* Nombre, const TCHAR* Descripcion, const FGameplayAttribute& Atributo, float Valor,
+		const FGameplayTag& Rasgo)
+	{
+		UDatosReliquiaJE* R = NewObject<UDatosReliquiaJE>(GetTransientPackage(), FName(Id), RF_Transient);
+		R->Nombre = FText::FromString(Nombre);
+		R->Descripcion = FText::FromString(Descripcion);
+		R->Rareza = ERarezaJE::Comun;
+		R->Modificadores.Add(FModificadorJE(Atributo, Valor));
+		R->Etiquetas.AddTag(Rasgo);
+		return R;
+	}
+}
+
+const TArray<UDatosObjetoJE*>& ULibreriaPartidaJE::ObjetosDePrueba()
+{
+	// PROVISIONALES: valores chicos para probar el apilado y los topes. Se reemplazan por Data Assets.
+	static TArray<TStrongObjectPtr<UDatosObjetoJE>> Fuertes;
+	static TArray<UDatosObjetoJE*> Lista;
+	if (Lista.Num() == 0)
+	{
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Botas"), TEXT("Botas de impulso (PRUEBA)"),
+			TEXT("+12% velocidad al moverte. Cada copia rinde un poco menos."), UAtributosJE::GetVelocidadMovAttribute(), 0.12f, EtiquetasJE::Rasgo_Movilidad)));
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Resortes"), TEXT("Resortes (PRUEBA)"),
+			TEXT("+20% altura de salto. Cada copia rinde un poco menos."), UAtributosJE::GetMultSaltoAttribute(), 0.2f, EtiquetasJE::Rasgo_Movilidad)));
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Afilador"), TEXT("Piedra de afilar (PRUEBA)"),
+			TEXT("+10% de dano. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f, EtiquetasJE::Rasgo_Filo)));
+		UDatosObjetoJE* Reloj = CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena (PRUEBA)"),
+			TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% critico."),
+			UAtributosJE::GetReduccionEnfriamientoAttribute(), 0.1f, EtiquetasJE::Rasgo_Tiempo);
+		// Sinergia de PRUEBA: el reloj con cualquier objeto de corte da critico (una vez, no por copia).
+		FSinergiaJE Sinergia;
+		Sinergia.Descripcion = FText::FromString(TEXT("Filo a tiempo: +8% de critico si tambien llevas algo de corte."));
+		Sinergia.Requiere.AddTag(EtiquetasJE::Rasgo_Filo);
+		Sinergia.Modificadores.Add(FModificadorJE(UAtributosJE::GetProbCriticoAttribute(), 0.08f));
+		Reloj->Sinergias.Add(Sinergia);
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(Reloj));
+		for (const TStrongObjectPtr<UDatosObjetoJE>& F : Fuertes)
+		{
+			Lista.Add(F.Get());
+		}
+	}
+	return Lista;
+}
+
+TArray<UDatosObjetoJE*> ULibreriaPartidaJE::ObjetosDePartida()
+{
+	TArray<UDatosObjetoJE*> L = UComponenteProgresionJE::CargarTodos(TEXT("Reliquia"));
+	L.Append(UComponenteProgresionJE::CargarTodos(TEXT("Equipo")));
+	L.Append(ObjetosDePrueba());
+	L.Append(UDatosEquipoJE::DePrueba());
+	return L;
+}
+
+UDatosObjetoJE* ULibreriaPartidaJE::Buscar(const FString& Nombre)
+{
+	for (UDatosObjetoJE* O : ObjetosDePartida())
+	{
+		if (O && (O->GetName().Equals(Nombre, ESearchCase::IgnoreCase) || O->GetName().Equals(TEXT("PRUEBA_") + Nombre, ESearchCase::IgnoreCase)))
+		{
+			return O;
+		}
+	}
+	return nullptr;
+}
+
+// =====================================================================
+// Componente
+// =====================================================================
+
+UComponentePartidaJE::UComponentePartidaJE()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+}
+
+UComponentePartidaJE* UComponentePartidaJE::Asegurar(AActor* Actor)
+{
+	if (!Actor)
+	{
+		return nullptr;
+	}
+	UComponenteProgresionJE::Asegurar(Actor);
+	UComponentePartidaJE* P = Actor->FindComponentByClass<UComponentePartidaJE>();
+	if (!P)
+	{
+		P = NewObject<UComponentePartidaJE>(Actor, TEXT("PartidaJE"));
+		P->RegisterComponent();
+	}
+	return P;
+}
+
+UComponenteProgresionJE* UComponentePartidaJE::Progresion() const
+{
+	return GetOwner() ? GetOwner()->FindComponentByClass<UComponenteProgresionJE>() : nullptr;
+}
+
+void UComponentePartidaJE::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UComponenteProgresionJE* Prog = Progresion())
+	{
+		ManejadorEvento = Prog->AlEvento.AddUObject(this, &UComponentePartidaJE::AlEvento);
+	}
+	EmpezarPartida();
+}
+
+void UComponentePartidaJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UComponenteProgresionJE* Prog = Progresion())
+	{
+		Prog->AlEvento.Remove(ManejadorEvento);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void UComponentePartidaJE::EmpezarPartida()
+{
+	// Se quita solo lo ganado en la partida (lo que el personaje trae de base no se toca).
+	if (UComponenteProgresionJE* Prog = Progresion())
+	{
+		for (int32 i = 0; i < Ganados.Num(); ++i)
+		{
+			for (int32 c = 0; c < CopiasGanadas[i]; ++c)
+			{
+				Prog->Quitar(Ganados[i]);
+			}
+		}
+	}
+	const FString Antes = Resumen();
+	Ganados.Reset();
+	CopiasGanadas.Reset();
+	BajasPartida = 0;
+	++NumeroPartida;
+	UE_LOG(LogTemp, Display, TEXT("PARTIDA_NUEVA numero=%d (se pierde: %s)"), NumeroPartida, Antes.IsEmpty() ? TEXT("nada") : *Antes);
+	AlEmpezarPartida.Broadcast(NumeroPartida);
+}
+
+bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
+{
+	UComponenteProgresionJE* Prog = Progresion();
+	// El equipo va a su ranura (reemplaza al anterior); se pierde igual al empezar otra partida.
+	if (UDatosEquipoJE* Equipo = Cast<UDatosEquipoJE>(Objeto))
+	{
+		UComponenteEquipoJE* E = GetOwner() ? GetOwner()->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+		if (!E || !E->Equipar(Equipo))
+		{
+			return false;
+		}
+		UE_LOG(LogTemp, Display, TEXT("PARTIDA_EQUIPO %s"), *Equipo->Nombre.ToString());
+		AlGanarObjeto.Broadcast(Objeto, 1);
+		return true;
+	}
+	if (!Prog || !Objeto || !Prog->Adquirir(Objeto))
+	{
+		return false;
+	}
+	int32 i = Ganados.IndexOfByKey(Objeto);
+	if (i == INDEX_NONE)
+	{
+		i = Ganados.Add(Objeto);
+		CopiasGanadas.Add(0);
+	}
+	++CopiasGanadas[i];
+	UE_LOG(LogTemp, Display, TEXT("PARTIDA_OBJETO %s x%d"), *Objeto->Nombre.ToString(), CopiasGanadas[i]);
+	AlGanarObjeto.Broadcast(Objeto, CopiasGanadas[i]);
+	return true;
+}
+
+int32 UComponentePartidaJE::Copias(const UDatosObjetoJE* Objeto) const
+{
+	const int32 i = Ganados.IndexOfByKey(Objeto);
+	return i == INDEX_NONE ? 0 : CopiasGanadas[i];
+}
+
+UDatosObjetoJE* UComponentePartidaJE::ElegirAlAzar() const
+{
+	const UComponenteProgresionJE* Prog = Progresion();
+	TArray<UDatosObjetoJE*> Candidatos;
+	float Total = 0.f;
+	for (UDatosObjetoJE* O : ULibreriaPartidaJE::ObjetosDePartida())
+	{
+		if (O && O->PesoAparicion > 0.f && O->Rareza != ERarezaJE::Unica && (!Prog || Prog->PuedeAdquirir(O)))
+		{
+			Candidatos.Add(O);
+			Total += O->PesoAparicion;
+		}
+	}
+	float Tiro = FMath::FRand() * Total;
+	for (UDatosObjetoJE* O : Candidatos)
+	{
+		Tiro -= O->PesoAparicion;
+		if (Tiro <= 0.f)
+		{
+			return O;
+		}
+	}
+	return Candidatos.Num() > 0 ? Candidatos.Last() : nullptr;
+}
+
+FString UComponentePartidaJE::Resumen() const
+{
+	TArray<FString> Partes;
+	for (int32 i = 0; i < Ganados.Num(); ++i)
+	{
+		if (Ganados[i])
+		{
+			Partes.Add(FString::Printf(TEXT("%s x%d"), *Ganados[i]->Nombre.ToString(), CopiasGanadas[i]));
+		}
+	}
+	return FString::Join(Partes, TEXT(", "));
+}
+
+void UComponentePartidaJE::AlEvento(const FInfoEventoJE& Evento)
+{
+	if (!Evento.Evento.MatchesTagExact(EtiquetasJE::Evento_Matar.GetTag()))
+	{
+		return;
+	}
+	++BajasPartida;
+	if (FMath::FRand() < ProbObjetoAlMatar)
+	{
+		Ganar(ElegirAlAzar());
+	}
+}

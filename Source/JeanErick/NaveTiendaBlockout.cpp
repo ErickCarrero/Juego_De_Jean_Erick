@@ -1,4 +1,8 @@
 #include "NaveTiendaBlockout.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "ComponenteProgresionJE.h"
+#include "AtributosJE.h"
+#include "MejorasNaveJE.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -22,6 +26,7 @@
 #include "MuestraVendible.h"
 #include "ClienteNave.h"
 #include "NaveBase.h"
+#include "SalaEntrenamiento.h"
 #include "KitFilo.h"
 #include "MonstruoPrueba.h"
 #include "Kismet/GameplayStatics.h"
@@ -39,6 +44,13 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Misc/PackageName.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -283,6 +295,22 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelComputadora = CrearCartel(TEXT("CartelComputadora"), TEXT("Computadora de mejoras"));
 	CartelEntrada = CrearCartel(TEXT("CartelEntrada"), TEXT("Entrada de clientes"));
 	CartelBodega = CrearCartel(TEXT("CartelBodega"), TEXT("Bodega / rampa (por definir)"));
+	CartelEntrenamiento = CrearCartel(TEXT("CartelEntrenamiento"), TEXT("Entrenamiento"));
+
+	// Puerta corrediza de la entrada: por cada lado, la hoja de madera, dos flejes y la jaladera.
+	for (int32 i = 0; i < 8; ++i)
+	{
+		UStaticMeshComponent* P = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("PuertaTienda%d"), i));
+		P->SetupAttachment(Raiz);
+		P->SetStaticMesh(MallaCubo);
+		const int32 Tipo = i % 4 == 0 ? DProductoA : DMetal;
+		P->SetMaterial(0, Decor[Tipo]->GetMaterial(0));
+		if (i % 4 != 0)
+		{
+			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		PuertaTienda.Add(P);
+	}
 
 	for (int32 i = 0; i < 6; ++i)
 	{
@@ -517,6 +545,10 @@ void ANaveTiendaBlockout::ArmarNave()
 	// "Bienvenidos" va por fuera, sobre la puerta.
 	ColocarCartel(CartelEntrada, TEXT("BIENVENIDOS"), FVector(-L - 10.f, 0.f, 470.f), 180.f, true);
 	ColocarCartel(CartelBodega, TEXT("BODEGA"), FVector(L - Pared, PosBodega.Y, 330.f), 180.f, bMostrarBodega);
+	// Puerta de la sala de entrenamiento: en la pared de la entrada, a la derecha (por dentro).
+	ColocarCartel(CartelEntrenamiento, TEXT("ENTRENAMIENTO"), FVector(-L + Pared, A - 210.f, 345.f), 0.f, true);
+	ColocarPuertaTienda();
+	PintarCartelTienda();
 }
 
 void ANaveTiendaBlockout::Poner(int32 Tipo, const FVector& Centro, const FVector& Tamano)
@@ -747,6 +779,30 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 	FarolDePared(FVector(XP, PosCompu.Y - 175.f, 230.f), FVector(-1.f, 0.f, 0.f));
 	Poner(DMadera, FVector(L - G - 4.f, PosCompu.Y, 250.f), FVector(8.f, 300.f, 80.f));
 
+	// ---------- Puerta a la sala de entrenamiento: pared de la entrada, a la derecha ----------
+	{
+		const float YE = A - 210.f;
+		const float XE = -L + G;
+		Poner(DMadera, FVector(XE + 8.f, YE - 125.f, 0.f), FVector(16.f, 22.f, 310.f));   // marco
+		Poner(DMadera, FVector(XE + 8.f, YE + 125.f, 0.f), FVector(16.f, 22.f, 310.f));
+		Poner(DMadera, FVector(XE + 10.f, YE, 300.f), FVector(20.f, 290.f, 24.f));         // dintel
+		for (int32 i = 0; i < 4; ++i)                                                       // tablas
+		{
+			Poner(DProductoA, FVector(XE + 5.f, YE - 86.f + i * 57.5f, 0.f), FVector(6.f, 55.f, 298.f));
+		}
+		for (const float Z : { 60.f, 230.f })                                                // flejes
+		{
+			Poner(DMetal, FVector(XE + 9.f, YE, Z), FVector(4.f, 232.f, 12.f));
+		}
+		// Dos espadas cruzadas sobre la puerta y un tapete rojo al frente.
+		Poner(DMetal, FVector(XE + 6.f, YE, 395.f), FVector(4.f, 200.f, 8.f));
+		Poner(DMetal, FVector(XE + 6.f, YE - 30.f, 365.f), FVector(4.f, 8.f, 70.f));
+		Poner(DMetalCil, FVector(XE + 14.f, YE - 70.f, 130.f), FVector(8.f, 8.f, 30.f));  // jaladera
+		Poner(DMadera, FVector(XE + 150.f, YE, 0.f), FVector(190.f, 230.f, 6.f));          // tarima
+		Poner(DTapete, FVector(XE + 150.f, YE, 6.f), FVector(150.f, 150.f, 2.f));
+		FarolDePared(FVector(XE, YE + 175.f, 230.f), FVector(1.f, 0.f, 0.f));
+	}
+
 	// ---------- Tablero de contratos: marco y papeles ----------
 	const float YT = -A + G + 10.f;
 	Poner(DMadera, FVector(0.f, YT, 350.f), FVector(530.f, 26.f, 14.f));
@@ -825,34 +881,6 @@ void ANaveTiendaBlockout::ArmarDecoracion()
 
 namespace
 {
-	struct FMejora
-	{
-		const TCHAR* Id;
-		const TCHAR* Nombre;
-		int32 Precio;
-		const TCHAR* Descripcion;
-	};
-
-	const FMejora Mejoras[] = {
-		{ TEXT("botas"),    TEXT("Botas de impulso"),  120, TEXT("Caminas 30% mas rapido.") },
-		{ TEXT("resortes"), TEXT("Resortes de salto"), 100, TEXT("Saltas mucho mas alto.") },
-		{ TEXT("linterna"), TEXT("Linterna de casco"),  80, TEXT("Una luz que va contigo a todos lados.") },
-		{ TEXT("escaner"),  TEXT("Escaner biologico"), 150, TEXT("Detecta especimenes cercanos (comando: escanear).") },
-		{ TEXT("jaula"),    TEXT("Jaula reforzada"),   200, TEXT("En la bodega lo vivo crece hasta el triple (sin ella, el doble).") },
-	};
-
-	const FMejora* BuscarMejora(const FString& Id)
-	{
-		for (const FMejora& M : Mejoras)
-		{
-			if (Id.Equals(M.Id, ESearchCase::IgnoreCase))
-			{
-				return &M;
-			}
-		}
-		return nullptr;
-	}
-
 	/** Especies de clientes: como se ven y que muestra buscan primero. */
 	struct FEspecie
 	{
@@ -1123,6 +1151,11 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	FilaCaja.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
 	Clientes.RemoveAll([](const TWeakObjectPtr<AClienteNave>& C) { return !C.IsValid(); });
 
+	// Con la tienda cerrada no entra nadie nuevo (los que ya estan adentro terminan y se van).
+	if (!bTiendaAbierta)
+	{
+		return;
+	}
 	TiempoProximoCliente -= DeltaSeconds;
 	if (TiempoProximoCliente > 0.f || Clientes.Num() >= MaxClientes)
 	{
@@ -1426,9 +1459,11 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bGAnterior = bGAbajo;
 
 	AnimarHoja(DeltaSeconds);
+	ActualizarPuertaTienda(DeltaSeconds);
 	ActualizarClientes(DeltaSeconds);
 	ActualizarJaulas(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
+	ActualizarPantallaNave();
 }
 
 FVector ANaveTiendaBlockout::PosicionVentas() const
@@ -1474,7 +1509,31 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 	{
-		Base->FijarRumbo((Base->Rumbo() + 1) % Base->NumMundos());
+		// La consola del centro abre la terminal en la pestana de rumbo.
+		AbrirTerminal(PC, true);
+		return;
+	}
+	// Sala de entrenamiento: entrar, salir y el gong que trae monstruos nuevos.
+	if (Sala.IsValid() && CercaDe(Jugador, PosicionPuertaEntrenamiento()))
+	{
+		ViajarSala(PC, Jugador, true);
+		return;
+	}
+	if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionSalida()))
+	{
+		ViajarSala(PC, Jugador, false);
+		return;
+	}
+	if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionGong(), 220.f))
+	{
+		Sala->ReiniciarMonstruos();
+		MostrarAviso(TEXT("GONG! Monstruos nuevos"), Sala->PosicionGong() + FVector(0.f, 0.f, 250.f), FColor(255, 215, 120));
+		return;
+	}
+	// Abrir o cerrar la tienda (desde adentro o desde afuera de la puerta).
+	if (CercaDePuertaTienda(Jugador))
+	{
+		AbrirCerrarTienda();
 		return;
 	}
 	// Casillero de la nave: lo tuyo, no para vender.
@@ -1936,10 +1995,29 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
+		else if (Sala.IsValid() && CercaDe(Jugador, PosicionPuertaEntrenamiento()))
+		{
+			Texto = TEXT("[E] Ir a la sala de entrenamiento");
+			Color = FColor(255, 200, 150);
+		}
+		else if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionSalida()))
+		{
+			Texto = TEXT("[E] Volver a la tienda");
+			Color = FColor(150, 230, 255);
+		}
+		else if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionGong(), 220.f))
+		{
+			Texto = TEXT("[E] Tocar el gong (monstruos nuevos)");
+			Color = FColor(255, 215, 120);
+		}
+		else if (CercaDePuertaTienda(Jugador))
+		{
+			Texto = bTiendaAbierta ? TEXT("[E] Cerrar la tienda") : TEXT("[E] Abrir la tienda (entran clientes)");
+			Color = bTiendaAbierta ? FColor(255, 150, 120) : FColor(150, 255, 170);
+		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 		{
-			const int32 Sig = (Base->Rumbo() + 1) % Base->NumMundos();
-			Texto = FString::Printf(TEXT("[E] Cambiar rumbo a %s"), *Base->NombreMundo(Sig));
+			Texto = FString::Printf(TEXT("[E] Elegir rumbo (ahora: %s)"), *Base->NombreMundo(Base->Rumbo()));
 			Color = FColor(150, 230, 255);
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
@@ -2173,7 +2251,19 @@ void ANaveTiendaBlockout::BeginPlay()
 			Kit->RegisterComponent();
 		}
 	}
-	CrearZonaDePrueba();
+	// Sala de entrenamiento: un lugar aparte (como la nave) con monstruos de prueba.
+	if (!Sala.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Donde = GetActorTransform().TransformPosition(FVector(0.f, Ancho + 9000.f, 4000.f));
+		Sala = GetWorld()->SpawnActor<ASalaEntrenamiento>(ASalaEntrenamiento::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
+	// La tienda empieza cerrada: abre la puerta para que entren clientes.
+	bTiendaAbierta = bEmpiezaAbierta;
+	AperturaPuerta = bTiendaAbierta ? 1.f : 0.f;
+	ColocarPuertaTienda();
+	PintarCartelTienda();
 
 	// En el juego las jaulas empiezan vacias: el bicho de adorno es solo para el editor.
 	if (Decor.IsValidIndex(DCriatura))
@@ -2203,6 +2293,129 @@ void ANaveTiendaBlockout::BeginPlay()
 	{
 		Teclas->BindAction(AccionUsar, ETriggerEvent::Started, this, &ANaveTiendaBlockout::AlPresionarUsar);
 	}
+
+	// Capturas automaticas de la nave (UnrealEditor.exe JeanErick.uproject -game -FotosNave): bahia, compra con
+	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
+	if (FParse::Param(FCommandLine::Get(), TEXT("FotosNave")))
+	{
+		PrepararFotosNave();
+	}
+}
+
+void ANaveTiendaBlockout::Despues(float Segundos, TFunction<void()> Que)
+{
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([Que]() { Que(); }), Segundos, false);
+}
+
+void ANaveTiendaBlockout::FotoNave(const FString& Nombre)
+{
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("FotosNave") / (Nombre + TEXT(".png")), true, false);
+	UE_LOG(LogTemp, Display, TEXT("FOTO_NAVE %s"), *Nombre);
+}
+
+void ANaveTiendaBlockout::PrepararFotosNave()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !Base.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("FOTOS_NAVE: falta jugador o nave"));
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Params);
+	if (Cam)
+	{
+		Cam->GetCameraComponent()->SetFieldOfView(80.f);
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	TWeakObjectPtr<ACameraActor> CamW(Cam);
+	TWeakObjectPtr<APlayerController> PCW(PC);
+	auto Mirar = [CamW, PCW](const FTransform& T)
+	{
+		if (CamW.IsValid() && PCW.IsValid())
+		{
+			CamW->SetActorTransform(T);
+			PCW->SetViewTargetWithBlend(CamW.Get(), 0.f);
+		}
+	};
+	auto VolverAlJugador = [PCW]()
+	{
+		if (PCW.IsValid() && PCW->GetPawn())
+		{
+			PCW->SetViewTargetWithBlend(PCW->GetPawn(), 0.f);
+		}
+	};
+	auto VistaHolo = [this]()
+	{
+		const FVector Centro = Base->PosicionConsolaCentral() + FVector(0.f, 0.f, 160.f);
+		const FVector Ojo = Base->GetActorTransform().TransformPosition(FVector(-520.f, -190.f, 250.f));
+		return FTransform((Centro - Ojo).Rotation(), Ojo);
+	};
+
+	Despues(0.8f, [this, PCW]()
+	{
+		if (APawn* J = PCW.IsValid() ? PCW->GetPawn() : nullptr)
+		{
+			// Un lugar libre del puente (junto a la terminal esta la silla y no deja teletransportar).
+			const FRotator Giro = Base->GetActorRotation();
+			J->TeleportTo(Base->GetActorTransform().TransformPosition(FVector(480.f, 210.f, 190.f)), Giro, false, true);
+			PCW->SetControlRotation(Giro + FRotator(-12.f, 0.f, 0.f));
+		}
+	});
+	Despues(2.5f, [this, Mirar]() { Mirar(Base->VistaBahia()); });
+	Despues(3.2f, [this]() { FotoNave(TEXT("01_bahia_hologramas")); });
+	Despues(3.6f, [this, Mirar, VistaHolo]() { Mirar(VistaHolo()); });
+	Despues(4.3f, [this]() { FotoNave(TEXT("02_holograma_planeta")); });
+	Despues(4.7f, [this, Mirar]() { Mirar(Base->VistaTerminal()); });
+	Despues(5.4f, [this]() { FotoNave(TEXT("03_puente_terminal")); });
+
+	// Panel de mejoras abierto y compra de la primera (linterna). Con 300 creditos despues no alcanza la jaula.
+	Despues(5.7f, [this]() { Creditos = 300; });
+	Despues(5.8f, [this, PCW, VolverAlJugador]() { VolverAlJugador(); if (PCW.IsValid()) { AbrirTerminal(PCW.Get()); } });
+	Despues(6.8f, [this]() { FotoNave(TEXT("04_panel_mejoras")); });
+	Despues(7.0f, [this]() { if (Terminal.IsValid()) { Terminal->Seleccionar(0); Terminal->ComprarElegida(); } });
+	Despues(7.25f, [this]() { FotoNave(TEXT("05_panel_compra")); });
+	Despues(7.6f, [this]() { CerrarTerminal(); });
+
+	// Instalacion del escaner vista desde la bahia.
+	Despues(8.2f, [this, Mirar]() { Mirar(Base->VistaBahia()); });
+	Despues(9.0f, [this]() { FString M; ComprarMejora(TEXT("escaner"), M); UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE compra: %s"), *M); });
+	Despues(9.25f, [this]() { FotoNave(TEXT("06_instalando_haz")); });
+	Despues(9.65f, [this]() { FotoNave(TEXT("07_instalando_modulo")); });
+	Despues(10.04f, [this]() { FotoNave(TEXT("08_instalando_destello")); });
+	Despues(11.2f, [this]() { FotoNave(TEXT("09_escaner_instalado")); });
+	Despues(13.5f, [this]() { FotoNave(TEXT("10_bahia_dos_instaladas")); });
+
+	// Sin creditos para la jaula: aviso en rojo; luego la consola de siempre.
+	Despues(14.0f, [this, PCW, VolverAlJugador]() { VolverAlJugador(); if (PCW.IsValid()) { AbrirTerminal(PCW.Get()); } });
+	Despues(14.6f, [this]() { if (Terminal.IsValid()) { Terminal->Seleccionar(2); } });
+	Despues(15.0f, [this]() { FotoNave(TEXT("11_panel_sin_creditos")); });
+	Despues(15.2f, [this]() { if (Terminal.IsValid()) { Terminal->ComprarElegida(); } });
+	Despues(15.35f, [this]() { FotoNave(TEXT("12_panel_no_alcanza")); });
+	Despues(15.8f, [this]() { if (Terminal.IsValid()) { Terminal->MostrarConsola(true); Terminal->AgregarLinea(TEXT("> tienda"), STerminalNave::Gris); ProcesarComando(TEXT("tienda")); } });
+	Despues(16.5f, [this]() { FotoNave(TEXT("13_consola")); });
+	Despues(16.9f, [this]() { CerrarTerminal(); });
+
+	// Pestana de rumbo (como si se usara la consola del centro): planeta en vivo, ver otro mundo y fijar rumbo.
+	Despues(17.3f, [this, PCW]() { if (PCW.IsValid()) { AbrirTerminal(PCW.Get(), true); } });
+	Despues(18.3f, [this]() { FotoNave(TEXT("14_rumbo")); });
+	Despues(18.5f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(1); } });
+	Despues(19.3f, [this]() { FotoNave(TEXT("15_rumbo_viendo_otro")); });
+	Despues(19.5f, [this]() { if (Terminal.IsValid()) { Terminal->FijarRumboElegido(); } });
+	Despues(19.7f, [this]() { FotoNave(TEXT("16_rumbo_fijado")); });
+	Despues(20.1f, [this]() { if (Terminal.IsValid()) { Terminal->SeleccionarMundo(4); } });
+	Despues(20.9f, [this]() { FotoNave(TEXT("17_rumbo_gas")); });
+	Despues(21.1f, [this]() { CerrarTerminal(); });
+	Despues(21.3f, [Mirar, VistaHolo]() { Mirar(VistaHolo()); });
+	Despues(22.0f, [this]() { FotoNave(TEXT("18_holograma_nuevo_rumbo")); });
+	Despues(22.6f, [this]()
+	{
+		UE_LOG(LogTemp, Display, TEXT("FOTOS_NAVE_FIN creditos=%d instaladas=%d rumbo=%s"), Creditos, Base.IsValid() ? Base->NumInstaladas() : -1,
+			Base.IsValid() ? *Base->NombreMundo(Base->Rumbo()) : TEXT("-"));
+		GEngine->Exec(GetWorld(), TEXT("quit"));
+	});
 }
 
 void ANaveTiendaBlockout::AlPresionarUsar()
@@ -2222,7 +2435,28 @@ void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
+void ANaveTiendaBlockout::RefrescarMundos()
+{
+	if (!Terminal.IsValid() || !Base.IsValid())
+	{
+		return;
+	}
+	TArray<FTarjetaMundoNave> Lista;
+	for (int32 i = 0; i < Base->NumMundos(); ++i)
+	{
+		FTarjetaMundoNave M;
+		M.Nombre = Base->NombreMundo(i);
+		M.Descripcion = Base->DescripcionMundo(i);
+		M.Tierra = Base->ColorTierra(i);
+		M.Mar = Base->ColorMar(i);
+		M.bAqui = i == Base->MundoActual();
+		M.bRumbo = i == Base->Rumbo();
+		Lista.Add(M);
+	}
+	Terminal->FijarMundos(Lista, Base->Rumbo());
+}
+
+void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 {
 	if (!GEngine || !GEngine->GameViewport || Terminal.IsValid())
 	{
@@ -2245,6 +2479,53 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
 			Yo->PedirCierre();
 		}
 	};
+	Terminal->AlComprar = [Yo](FName Id, FString& Msg)
+	{
+		return Yo.IsValid() && Yo->ComprarMejora(Id.ToString(), Msg);
+	};
+	Terminal->AlSonar = [Yo](const TCHAR* Nombre)
+	{
+		if (Yo.IsValid())
+		{
+			Yo->SonarInterfaz(Nombre);
+		}
+	};
+	Terminal->AlVerMundo = [Yo](int32 i)
+	{
+		if (Yo.IsValid() && Yo->Base.IsValid())
+		{
+			Yo->Base->VistaPrevia(i);
+		}
+	};
+	Terminal->AlFijarRumbo = [Yo](int32 i, FString& Msg)
+	{
+		if (!Yo.IsValid() || !Yo->Base.IsValid())
+		{
+			return false;
+		}
+		ANaveBase* B = Yo->Base.Get();
+		if (i == B->Rumbo())
+		{
+			Msg = FString::Printf(TEXT("El rumbo ya es %s."), *B->NombreMundo(i));
+			return false;
+		}
+		B->FijarRumbo(i);
+		B->VistaPrevia(INDEX_NONE);
+		Msg = FString::Printf(TEXT("Rumbo fijado: %s."), *B->NombreMundo(i));
+		Yo->RefrescarMundos();
+		return true;
+	};
+	Terminal->AlCambiarVista = [Yo](EVistaTerminalNave V)
+	{
+		if (Yo.IsValid() && Yo->Base.IsValid())
+		{
+			Yo->Base->CapturarHolo(V == EVistaTerminalNave::Rumbo);
+			if (V != EVistaTerminalNave::Rumbo)
+			{
+				Yo->Base->VistaPrevia(INDEX_NONE);
+			}
+		}
+	};
 
 	TerminalEnPantalla = SNew(SWeakWidget).PossiblyNullContent(Terminal);
 	GEngine->GameViewport->AddViewportWidgetContent(TerminalEnPantalla.ToSharedRef(), 50);
@@ -2253,14 +2534,28 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC)
 	JugadorTerminal = PC;
 	PC->SetShowMouseCursor(true);
 	FInputModeUIOnly Modo;
-	Modo.SetWidgetToFocus(Terminal->GetEntrada());
+	Modo.SetWidgetToFocus(Terminal);
 	Modo.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	PC->SetInputMode(Modo);
 
 	Escribir(TEXT("Conectando con la tienda orbital... listo."), 2);
 	Escribir(TEXT("Bienvenido, bioprospector."));
 	Escribir(FString::Printf(TEXT("Creditos disponibles: %d"), Creditos), 1);
-	Escribir(TEXT("Escribe 'ayuda' para ver los comandos."), 2);
+	Escribir(TEXT("Escribe 'ayuda' para ver los comandos. Tab vuelve al panel de mejoras."), 2);
+	RefrescarPanelMejoras();
+	RefrescarMundos();
+	if (Base.IsValid())
+	{
+		// Crea la imagen del planeta (la camara solo filma con la pestana de rumbo abierta).
+		Base->CapturarHolo(true);
+		Terminal->FijarImagenPlaneta(Base->TexturaHolo());
+		Base->CapturarHolo(bRumbo);
+	}
+	if (bRumbo)
+	{
+		Terminal->MostrarVista(EVistaTerminalNave::Rumbo);
+	}
+	SonarInterfaz(TEXT("S_Nave_Abrir"));
 	Terminal->Enfocar();
 }
 
@@ -2287,6 +2582,11 @@ void ANaveTiendaBlockout::CerrarTerminal()
 	TerminalEnPantalla.Reset();
 	Terminal.Reset();
 	bTerminalIniciada = false;
+	if (Base.IsValid())
+	{
+		Base->CapturarHolo(false);
+		Base->VistaPrevia(INDEX_NONE);
+	}
 
 	if (APlayerController* PC = JugadorTerminal.Get())
 	{
@@ -2321,7 +2621,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	{
 		Escribir(TEXT("Comandos:"), 1);
 		Escribir(TEXT("  tienda            lista de mejoras y precios"));
-		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar botas)"));
+		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar linterna)"));
 		Escribir(TEXT("  creditos          cuantos creditos tienes"));
 		Escribir(TEXT("  mejoras           lo que ya compraste"));
 		Escribir(TEXT("  contratos         trabajos disponibles"));
@@ -2343,6 +2643,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 				return;
 			}
 			Base->FijarRumbo(M);
+			RefrescarMundos();
 			Escribir(FString::Printf(TEXT("Rumbo fijado: %s. Mira el holograma del centro."), *Base->NombreMundo(M)), 1);
 			Escribir(TEXT("(El viaje de verdad llega cuando tengamos los planetas.)"), 2);
 			return;
@@ -2357,40 +2658,25 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			}
 			Escribir(FString::Printf(TEXT("  %d. %s%s"), i + 1, *Base->NombreMundo(i), *Marca), i == Base->Rumbo() ? 1 : 0);
 		}
-		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o con E en la consola del centro."), 2);
+		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o en la pestana RUMBO (Tab)."), 2);
 	}
 	else if (Orden == TEXT("tienda"))
 	{
 		Escribir(TEXT("MEJORAS DISPONIBLES"), 1);
-		for (const FMejora& M : Mejoras)
+		for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
 		{
-			const bool bYa = Compradas.Contains(M.Id);
-			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), M.Id, M.Precio, M.Nombre, bYa ? TEXT("  [COMPRADA]") : TEXT("")), bYa ? 2 : 0);
-			Escribir(FString::Printf(TEXT("            %s"), M.Descripcion), 2);
+			const FString Id = M.Id.ToString();
+			const bool bYa = Compradas.Contains(Id);
+			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), *Id, M.Precio, *M.Nombre.ToString(), bYa ? TEXT("  [COMPRADA]") : TEXT("")), bYa ? 2 : 0);
+			Escribir(FString::Printf(TEXT("            %s"), *M.Descripcion.ToString()), 2);
 		}
+		Escribir(TEXT("(Tab abre el panel de mejoras con tarjetas.)"), 2);
 	}
 	else if (Orden == TEXT("comprar"))
 	{
-		const FMejora* M = BuscarMejora(Arg);
-		if (!M)
-		{
-			Escribir(TEXT("No existe esa mejora. Escribe 'tienda' para ver la lista."), 3);
-		}
-		else if (Compradas.Contains(M->Id))
-		{
-			Escribir(FString::Printf(TEXT("Ya tienes %s."), M->Nombre), 1);
-		}
-		else if (Creditos < M->Precio)
-		{
-			Escribir(FString::Printf(TEXT("No alcanza: cuesta %d y tienes %d creditos."), M->Precio, Creditos), 3);
-		}
-		else
-		{
-			Creditos -= M->Precio;
-			Compradas.Add(M->Id);
-			AplicarMejora(M->Id);
-			Escribir(FString::Printf(TEXT("Compraste %s. Te quedan %d creditos."), M->Nombre, Creditos), 1);
-		}
+		FString Msg;
+		const bool bOk = ComprarMejora(Arg, Msg);
+		Escribir(Msg, bOk ? 1 : 3);
 	}
 	else if (Orden == TEXT("creditos"))
 	{
@@ -2403,11 +2689,11 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		{
 			Escribir(TEXT("Todavia no has comprado nada."), 2);
 		}
-		for (const FMejora& M : Mejoras)
+		for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
 		{
-			if (Compradas.Contains(M.Id))
+			if (Compradas.Contains(M.Id.ToString()))
 			{
-				Escribir(FString::Printf(TEXT("  * %s"), M.Nombre));
+				Escribir(FString::Printf(TEXT("  * %s"), *M.Nombre.ToString()));
 			}
 		}
 	}
@@ -2477,6 +2763,122 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	}
 }
 
+namespace
+{
+	/** Lo que hace la mejora, en palabras, para la tarjeta. */
+	FString EfectoDe(const FMejoraNaveJE& M)
+	{
+		TArray<FString> Lineas;
+		for (const FModificadorJE& Mod : M.Modificadores)
+		{
+			const FString A = Mod.Atributo.GetName();
+			const float V = Mod.Valor;
+			const TCHAR* Signo = V >= 0.f ? TEXT("+") : TEXT("");
+			if (A == TEXT("VelocidadMov")) { Lineas.Add(FString::Printf(TEXT("Velocidad al caminar %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("MultSalto")) { Lineas.Add(FString::Printf(TEXT("Altura de salto %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("MultDano")) { Lineas.Add(FString::Printf(TEXT("Dano %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("ProbCritico")) { Lineas.Add(FString::Printf(TEXT("Probabilidad de critico %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("VelocidadAtaque")) { Lineas.Add(FString::Printf(TEXT("Velocidad de ataque %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("ReduccionEnfriamiento")) { Lineas.Add(FString::Printf(TEXT("Enfriamientos %s%d%% mas cortos"), Signo, FMath::RoundToInt(V * 100.f))); }
+			else { Lineas.Add(FString::Printf(TEXT("%s %s%g"), *A, Signo, V)); }
+		}
+		switch (M.Forma)
+		{
+		case EFormaMejoraNaveJE::Linterna: Lineas.Add(TEXT("Luz de casco que va contigo")); break;
+		case EFormaMejoraNaveJE::Escaner: Lineas.Add(TEXT("Activa el comando 'escanear' en la consola")); break;
+		case EFormaMejoraNaveJE::Jaula: Lineas.Add(TEXT("Crecimiento en la bodega: hasta x3 (antes x2)")); break;
+		default: break;
+		}
+		return Lineas.Num() > 0 ? FString::Join(Lineas, TEXT("\n")) : FString(TEXT("-"));
+	}
+}
+
+bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
+{
+	FMejoraNaveJE M;
+	if (!ULibreriaMejorasNaveJE::Buscar(Id, M))
+	{
+		Mensaje = TEXT("No existe esa mejora. Escribe 'tienda' para ver la lista.");
+		return false;
+	}
+	const FString Clave = M.Id.ToString();
+	const FString Nombre = M.Nombre.ToString();
+	if (Compradas.Contains(Clave))
+	{
+		Mensaje = FString::Printf(TEXT("Ya tienes %s."), *Nombre);
+		return false;
+	}
+	if (Creditos < M.Precio)
+	{
+		Mensaje = FString::Printf(TEXT("No alcanza: cuesta %d y tienes %d creditos."), M.Precio, Creditos);
+		return false;
+	}
+	Creditos -= M.Precio;
+	Compradas.Add(Clave);
+	AplicarMejora(Clave);
+	if (Base.IsValid())
+	{
+		Base->Instalar(M.Id, true);
+	}
+	Mensaje = FString::Printf(TEXT("Compraste %s. Te quedan %d creditos."), *Nombre, Creditos);
+	RefrescarPanelMejoras();
+	ActualizarPantallaNave();
+	return true;
+}
+
+void ANaveTiendaBlockout::RefrescarPanelMejoras()
+{
+	if (!Terminal.IsValid())
+	{
+		return;
+	}
+	TArray<FTarjetaMejoraNave> Tarjetas;
+	int32 Ranura = 0;
+	for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
+	{
+		FTarjetaMejoraNave T;
+		T.Id = M.Id;
+		T.Nombre = M.Nombre.ToString();
+		T.Descripcion = M.Descripcion.ToString();
+		T.Categoria = M.Categoria.ToString();
+		T.Efecto = EfectoDe(M);
+		T.Precio = M.Precio;
+		T.Color = M.Color;
+		T.Ranura = Base.IsValid() && Base->IndiceModulo(M.Id) != INDEX_NONE ? Base->IndiceModulo(M.Id) : Ranura;
+		T.bInstalada = Compradas.Contains(M.Id.ToString());
+		Tarjetas.Add(T);
+		++Ranura;
+	}
+	Terminal->FijarMejoras(Tarjetas, Creditos);
+}
+
+void ANaveTiendaBlockout::SonarInterfaz(const TCHAR* Nombre)
+{
+	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
+	if (!FPackageName::DoesPackageExist(Paquete))
+	{
+		return;
+	}
+	if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
+	{
+		UGameplayStatics::PlaySound2D(this, S, 0.7f);
+	}
+}
+
+void ANaveTiendaBlockout::ActualizarPantallaNave()
+{
+	if (!Base.IsValid())
+	{
+		return;
+	}
+	const FString Texto = FString::Printf(TEXT("BIO-TERMINAL\n%d cr   |   bahia %d/%d\n[E] mejoras"), Creditos, Base->NumInstaladas(), Base->NumModulos());
+	if (Texto != TextoPantallaNave)
+	{
+		TextoPantallaNave = Texto;
+		Base->FijarTextoPantalla(Texto);
+	}
+}
+
 bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 {
 	APlayerController* PC = JugadorTerminal.Get();
@@ -2487,7 +2889,16 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 	}
 	UCharacterMovementComponent* Mov = Personaje->GetCharacterMovement();
 
-	if (Id == TEXT("botas") && Mov)
+	// Con atributos (Filo) la mejora suma sus modificadores del catalogo; asi no la pisa el movimiento de
+	// Filo, que fija la velocidad en cada cuadro. Sin atributos, como antes.
+	UComponenteProgresionJE* Prog = Personaje->FindComponentByClass<UComponenteProgresionJE>();
+	FMejoraNaveJE Datos;
+	const bool bEnCatalogo = ULibreriaMejorasNaveJE::Buscar(Id, Datos);
+	if (Prog && bEnCatalogo && Datos.Modificadores.Num() > 0)
+	{
+		Prog->AplicarModificadores(Datos.Modificadores);
+	}
+	else if (Id == TEXT("botas") && Mov)
 	{
 		Mov->MaxWalkSpeed *= 1.3f;
 	}
@@ -2495,9 +2906,9 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 	{
 		Mov->JumpZVelocity *= 1.5f;
 	}
-	else if (Id == TEXT("linterna"))
+	if (Id == TEXT("linterna") || (bEnCatalogo && Datos.Forma == EFormaMejoraNaveJE::Linterna))
 	{
-		USpotLightComponent* Luz = NewObject<USpotLightComponent>(Personaje, TEXT("LinternaCasco"));
+		USpotLightComponent* Luz = NewObject<USpotLightComponent>(Personaje, MakeUniqueObjectName(Personaje, USpotLightComponent::StaticClass(), TEXT("LinternaCasco")));
 		Luz->SetupAttachment(Personaje->GetRootComponent());
 		Luz->SetRelativeLocation(FVector(40.f, 0.f, 60.f));
 		Luz->SetIntensityUnits(ELightUnits::Candelas);
@@ -2510,30 +2921,115 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 	}
 	return true;
 }
-void ANaveTiendaBlockout::CrearZonaDePrueba()
+
+// =====================================================================
+// Puerta de la tienda y sala de entrenamiento
+// =====================================================================
+
+FVector ANaveTiendaBlockout::PosicionPuertaTienda() const
 {
-	// Plaza de piedra frente a la entrada, con 3 monstruos de prueba.
-	const FVector Centro = PuntoLocal(FVector(-Largo * 0.5f - 1900.f, 0.f, 0.f));
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Centro + FVector(0.f, 0.f, -12.f), GetActorRotation(), Params))
+	return PuntoLocal(FVector(-Largo * 0.5f + GrosorParedes * 0.5f, 0.f, 0.f));
+}
+
+bool ANaveTiendaBlockout::CercaDePuertaTienda(const APawn* Jugador) const
+{
+	const FVector P = PosicionPuertaTienda();
+	return FVector::Dist2D(Jugador->GetActorLocation(), P) < 260.f && FMath::Abs(Jugador->GetActorLocation().Z - P.Z) < 300.f;
+}
+
+void ANaveTiendaBlockout::AbrirCerrarTienda()
+{
+	bTiendaAbierta = !bTiendaAbierta;
+	if (bTiendaAbierta)
 	{
-		Piso->SetMobility(EComponentMobility::Movable);
-		UStaticMeshComponent* M = Piso->GetStaticMeshComponent();
-		M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		M->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Entrada.MI_Nave_Entrada")));
-		M->SetWorldScale3D(FVector(30.f, 30.f, 0.3f));
+		// El primer cliente llega pronto.
+		TiempoProximoCliente = FMath::Min(TiempoProximoCliente, 3.f);
 	}
-	if (ATextRenderActor* Cartel = GetWorld()->SpawnActor<ATextRenderActor>(ATextRenderActor::StaticClass(), PuntoLocal(FVector(-Largo * 0.5f - 450.f, 0.f, 330.f)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
+	PintarCartelTienda();
+	MostrarAviso(bTiendaAbierta ? TEXT("Tienda abierta") : TEXT("Tienda cerrada"), PosicionPuertaTienda() + FVector(0.f, 0.f, 300.f),
+		bTiendaAbierta ? FColor(150, 255, 170) : FColor(255, 150, 120));
+}
+
+void ANaveTiendaBlockout::PintarCartelTienda()
+{
+	if (CartelEntrada)
 	{
-		Cartel->GetTextRender()->SetText(FText::FromString(TEXT("ZONA DE PRUEBA")));
-		Cartel->GetTextRender()->SetHorizontalAlignment(EHTA_Center);
-		Cartel->GetTextRender()->SetWorldSize(60.f);
-		Cartel->GetTextRender()->SetTextRenderColor(FColor(255, 120, 90));
+		CartelEntrada->SetText(FText::FromString(bTiendaAbierta ? TEXT("ABIERTO") : TEXT("CERRADO")));
+		CartelEntrada->SetTextRenderColor(bTiendaAbierta ? FColor(120, 255, 150) : FColor(255, 110, 90));
 	}
-	const FVector Puestos[] = { FVector(-500.f, -600.f, 0.f), FVector(300.f, 500.f, 0.f), FVector(700.f, -200.f, 0.f) };
-	for (const FVector& P : Puestos)
+}
+
+void ANaveTiendaBlockout::ActualizarPuertaTienda(float DeltaSeconds)
+{
+	const float Meta = bTiendaAbierta ? 1.f : 0.f;
+	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.001f))
 	{
-		GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(), Centro + GetActorRotation().RotateVector(P) + FVector(0.f, 0.f, 20.f), GetActorRotation(), Params);
+		return;
 	}
+	// Se desliza con suavidad (arranca rapido y frena al final).
+	AperturaPuerta = FMath::FInterpTo(AperturaPuerta, Meta, DeltaSeconds, 5.f);
+	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.002f))
+	{
+		AperturaPuerta = Meta;
+	}
+	ColocarPuertaTienda();
+}
+
+void ANaveTiendaBlockout::ColocarPuertaTienda()
+{
+	if (PuertaTienda.Num() < 8)
+	{
+		return;
+	}
+	const float L = Largo * 0.5f;
+	const float G = GrosorParedes;
+	const float Puerta = FMath::Min(AnchoEntrada, Ancho - 2.f * G - 100.f);
+	const float Hoja = Puerta * 0.5f;
+	const float Alto = 368.f;
+	const float X = -L + G * 0.5f;
+	// Cada hoja se mete dentro de su tramo de pared al abrir.
+	const float Corre = (Hoja + 8.f) * AperturaPuerta;
+	for (int32 Lado = 0; Lado < 2; ++Lado)
+	{
+		const float S = Lado == 0 ? -1.f : 1.f;
+		const float Y = S * (Hoja * 0.5f + Corre);
+		auto Pon = [&](int32 i, const FVector& Centro, const FVector& Tam)
+		{
+			PuertaTienda[Lado * 4 + i]->SetRelativeLocation(Centro);
+			PuertaTienda[Lado * 4 + i]->SetRelativeScale3D(Tam / 100.f);
+		};
+		Pon(0, FVector(X, Y, Alto * 0.5f), FVector(8.f, Hoja - 2.f, Alto));
+		Pon(1, FVector(X, Y, 70.f), FVector(14.f, Hoja - 10.f, 12.f));
+		Pon(2, FVector(X, Y, Alto - 70.f), FVector(14.f, Hoja - 10.f, 12.f));
+		Pon(3, FVector(X, Y - S * (Hoja * 0.5f - 22.f), 150.f), FVector(18.f, 6.f, 50.f)); // jaladera junto a la orilla del centro
+	}
+}
+
+FVector ANaveTiendaBlockout::PosicionPuertaEntrenamiento() const
+{
+	return PuntoLocal(FVector(-Largo * 0.5f + 150.f, Ancho * 0.5f - 210.f, 0.f));
+}
+
+void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool bEntrar)
+{
+	if (!Sala.IsValid())
+	{
+		return;
+	}
+	FVector Destino;
+	FRotator Giro;
+	if (bEntrar)
+	{
+		Destino = Sala->PuntoLlegada();
+		Giro = Sala->GiroLlegada();
+	}
+	else
+	{
+		// Sales por la puerta de entrenamiento de la tienda, mirando hacia adentro.
+		Destino = PuntoLocal(FVector(-Largo * 0.5f + 330.f, Ancho * 0.5f - 210.f, 100.f));
+		Giro = FRotator(0.f, GetActorRotation().Yaw, 0.f);
+	}
+	Jugador->TeleportTo(Destino, Giro);
+	PC->SetControlRotation(Giro);
+	MostrarAviso(bEntrar ? TEXT("Sala de entrenamiento") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(255, 200, 150));
 }

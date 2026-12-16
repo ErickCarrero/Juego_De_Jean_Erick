@@ -11,15 +11,33 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "KitFilo.generated.h"
 
-class AMonstruoPrueba;
+class AEnemigoJE;
 class ACharacter;
+class UInputAction;
+class UMovimientoFilo;
+class UMotionWarpingComponent;
 class UAnimMontage;
+class UAnimSequence;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class SWidget;
+class UComponenteProgresionJE;
+class UComponentePartidaJE;
+class UComponenteEquipoJE;
+class UComponenteCombateJE;
+class UDatosArmaJE;
 
-/** Destello de un tajo: una hoja de luz que aparece, crece y se apaga. */
+/**
+ * Tajo: una media luna de luz que se dibuja de la cola a la punta y deja una estela que se apaga.
+ * Centro = centro de la curva. Con Giro, el eje X apunta hacia donde se abomba la media luna
+ * y el corte va de -Y a +Y (con bInvertir, de +Y a -Y).
+ */
+/** Ataque o habilidad de Filo apretado antes de tiempo (ver UKitFilo::AccionGuardada). */
+enum class EAccionGuardadaFilo : uint8 { Nada, Ligero, Pesado, Paso, Circulo };
+
 UCLASS(NotPlaceable)
 class JEANERICK_API AEfectoTajo : public AActor
 {
@@ -29,14 +47,63 @@ public:
 	AEfectoTajo();
 	virtual void Tick(float DeltaSeconds) override;
 
-	static void Crear(UWorld* World, const FVector& Donde, const FRotator& Giro, float Largo, bool bDorado = false, float Vida = 0.18f);
+	static AEfectoTajo* Crear(UWorld* World, const FVector& Centro, const FRotator& Giro, float Radio, const FLinearColor& Color,
+		float Vida = 0.24f, bool bInvertir = false, float Brillo = 6.f);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Hoja;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Mat;
 
-	float Largo = 200.f;
-	float Vida = 0.18f;
+	float Radio = 150.f;
+	float Vida = 0.24f;
 	float Edad = 0.f;
+	float Brillo = 6.f;
+	bool bInvertir = false;
+};
+
+/** Nube de niebla: bolas de humo que salen, crecen, suben un poco y se desvanecen. */
+UCLASS(NotPlaceable)
+class JEANERICK_API AEfectoNiebla : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AEfectoNiebla();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Tam = 1 es una nube del tamano de una persona. */
+	static AEfectoNiebla* Crear(UWorld* World, const FVector& Donde, float Tam = 1.f, float Vida = 0.9f, int32 NumBolas = 10);
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Bolas;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;
+
+	TArray<FVector> Salida;
+	TArray<float> Escala;
+	TArray<float> Retraso;
+	float Tam = 1.f;
+	float Vida = 0.9f;
+	float Edad = 0.f;
+};
+
+/** Orbita de una espadita de la burbuja del Circulo de filos. */
+struct FOrbitaFilo
+{
+	float Radio = 0.f;
+	float Alto = 0.f;
+	float Vel = 0.f;
+	float Fase = 0.f;
+	float Inclina = 0.f;
+	float GiroInclina = 0.f;
+};
+
+/** Algo que el kit hace unos instantes despues. */
+struct FPendienteFilo
+{
+	float Falta = 0.f;
+	TFunction<void()> Que;
 };
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
@@ -51,13 +118,19 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	/** Llena un arma con la katana de Filo: combo de 3 cortes, ataque fuerte cargable, corte en retirada y picada.
+	 *  Se usa si no existe /Game/Datos/Armas/DA_Katana_Filo (y para crear ese asset desde Python). */
+	UFUNCTION(BlueprintCallable, Category = "Filo")
+	static void LlenarKatana(UDatosArmaJE* Arma);
+
 	/** Todos los Filo en juego (para que los monstruos les avisen y les peguen). */
 	static TArray<UKitFilo*> Kits();
 
 	/** Un monstruo empieza a preparar un golpe: aqui entra la pasiva Instinto. */
-	void AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos);
+	void AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos);
 	/** Un monstruo te pega (aqui se resuelve el bloqueo y el parry). */
-	void RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano);
+	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
+	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
 
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;
@@ -75,15 +148,56 @@ public:
 private:
 	ACharacter* Personaje() const;
 	void Combo();
+	/** Ataque fuerte: salta hacia adelante (root motion) y corta en diagonal; con un monstruo apuntado cerca,
+	 *  Motion Warping hace que el salto termine justo delante de el. */
+	void AtaqueFuerte();
+	/** Esquivar: voltereta hacia donde apunta el control (o hacia adelante), invulnerable un momento. */
+	void Esquivar();
+	void Morir();
+	/** Toca un montaje (en la seccion dada). Devuelve false si no esta. */
+	bool TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccion = NAME_None);
+	/** Prueba automatica (-PruebaFilo): camina, corre, frena, gira, salta, esquiva y ataca, y anota todo en el log. */
+	void PrepararPrueba();
+	void MedirPrueba(float Dt);
+	/** Capturas de validacion (-PruebaVistas): corre en linea recta y saca fotos de lado, de frente y de atras del
+	 *  Normal Run, el Ninja Run y las dos transiciones (Saved/Vistas). */
+	void PrepararVistas();
+	/** Prueba de combate (-PruebaCombate): pone un monstruo de prueba delante y usa combo, fuerte, Paso fantasma
+	 *  y Circulo; el log anota dano, reacciones, stagger, enfriamientos y feedback. Cierra sola. */
+	void PrepararPruebaCombate();
+	/** Fotos del equipo (-PruebaEquipo): Filo sin nada, con nodachi + casco + grebas, y otra vez tras una partida
+	 *  nueva, de frente, de lado y de atras (Saved/Vistas/equipo_*). */
+	void PrepararPruebaEquipo();
+	void Foto(const FString& Nombre);
 	void PasoFantasma();
 	void EmpezarCirculo();
 	void TerminarCirculo();
 	void ActualizarCirculo(float Dt);
-	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f);
+	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f, FGameplayTag Tipo = FGameplayTag());
+	/** Dano comun del juego: aplica multiplicadores y critico de los atributos y avisa a reliquias y cartas. */
+	void Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo);
+	/** Avisa un evento (esquivar, parry, recibir dano) a reliquias y cartas. */
+	void Avisar(FGameplayTag Evento);
+	/** Enfriamiento real de una habilidad: la base menos el atributo ReduccionEnfriamiento (tope 90%). */
+	float Enfriamiento(float Base) const;
+	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
+	float VidaActual() const;
+	float VidaMaxima() const;
+	void FijarVida(float Nueva);
 	void TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocidad = 1.3f);
+	/** Toca una animacion de katana en el slot del cuerpo. Devuelve false si no esta (y se usa la de respaldo). */
+	bool TocarAnim(UAnimSequence* Anim, float Velocidad, float Entrada = 0.06f, float Salida = 0.2f, int32 Vueltas = 1);
+	/** Algo que pasa unos instantes despues (el tajo cuando la espada ya va pasando, el golpe, etc.). */
+	void Despues(float Segundos, TFunction<void()> Que);
+	/** Tajo del combo, puesto alrededor del personaje (Adelante, Derecha, Arriba en cm). */
+	void TajoDelCombo(int32 Paso);
+	void ActualizarBurbuja(float Dt);
+	void MostrarBurbuja(bool bVisible);
+	/** Donde esta la hoja durante la guardia (ahi caen los golpes bloqueados). */
+	FVector PuntoDeGuardia() const;
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();
-	AMonstruoPrueba* ObjetivoApuntado() const;
+	AEnemigoJE* ObjetivoApuntado() const;
 	void Mensaje(const FString& Texto, const FLinearColor& Color, float Segundos = 1.2f);
 	void CrearHud();
 	FString TextoHabilidades() const;
@@ -94,18 +208,127 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> MontajeCargado;
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Escudo;
-	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Anillo;
+
+	// Animaciones de katana (Arte/Filo/anim.py).
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> AnimCortes;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimPaso;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimCirculoCarga;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimCirculoFinal;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimGuardia;
+
+	// Burbuja de filos del Circulo: espaditas que vuelan alrededor dentro del circulo, y un aro de luz en el piso.
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Espaditas;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatEspaditas;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AroPiso;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatAro;
+	TArray<FOrbitaFilo> Orbitas;
+	FVector CentroCirculo = FVector::ZeroVector;
+	float TiempoBurbuja = 0.f;   // desde que empezo el circulo
+	float FinBurbuja = 0.f;      // cuenta regresiva del final (las espaditas salen volando y se apagan)
+	float TicTajos = 0.f;
+
+	TArray<FPendienteFilo> Pendientes;
 
 	TSharedPtr<SWidget> Hud;
 
+	/** Atributos, reliquias, cartas y pasivas de Filo (GAS). */
+	UPROPERTY()
+	TObjectPtr<UComponenteProgresionJE> Progresion;
+	/** Lo ganado en la partida actual (se pierde al morir o al empezar otra). */
+	UPROPERTY()
+	TObjectPtr<UComponentePartidaJE> Partida;
+	/** Arma y armadura visibles de la partida (Sistema/EquipoJE). */
+	UPROPERTY()
+	TObjectPtr<UComponenteEquipoJE> Equipo;
+	/** Anota en el log los atributos que cambian los objetos de partida (pruebas). */
+	void AnotarAtributos(const TCHAR* Cuando) const;
+
+	/** Combos, ventanas, carga y feedback de impacto con la katana (Sistema/ComponenteCombateJE). */
+	UPROPERTY()
+	TObjectPtr<UComponenteCombateJE> Combate;
+	/** Se apreto esquivar en los cuadros del golpe: sale en cuanto termina el golpe. */
+	bool bEsquivaPendiente = false;
+	/** Ataque o habilidad apretado antes de tiempo: sale en cuanto la tabla de cancelaciones del combate
+	 *  lo deja (ComponenteCombateJE::PuedeCancelarCon), o se olvida pasado TiempoBuffer. Gana el ultimo apretado. */
+	EAccionGuardadaFilo AccionGuardada = EAccionGuardadaFilo::Nada;
+	float AccionGuardadaRestante = 0.f;
+	void GuardarAccion(EAccionGuardadaFilo Accion);
+	void IntentarAccionGuardada(float DeltaTime);
+	void PrepararCombate(ACharacter* C);
+
+	/** Respaldo si no hubiera atributos. */
 	float Vida = 100.f;
 	float SinDano = 0.f;
 	int32 PasoCombo = 0;
 	float VentanaCombo = 0.f;
 	float Ocupado = 0.f;
-	float GolpePendiente = -1.f;
+	// Montajes de combate (los arma Tools/ConstruirAnimFilo.py) y controles de Enhanced Input.
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMCombo;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMFuerte;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMEsquivar;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMGolpe;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMMuerte;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IALigero;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAFuerte;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAGuardia;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAPaso;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IACirculo;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IAEsquivar;
+	UPROPERTY()
+	TObjectPtr<UMovimientoFilo> Movimiento;
+	UPROPERTY()
+	TObjectPtr<UMotionWarpingComponent> Warping;
+	float Invulnerable = 0.f;
+	float CdEsquivar = 0.f;
+	float Muerto = 0.f;
+	bool bF = false, bEsq = false;
+	// Prueba automatica (-PruebaFilo).
+	bool bPrueba = false;
+	bool bVistas = false;
+	bool bVistasMover = false;
+	float YawVista = 90.f;                      // camara respecto a la direccion de carrera (+X): 90 = de lado
+	FVector DirPrueba = FVector::ZeroVector;   // respecto a la camara: X adelante, Y derecha
+	float EscalaPrueba = 1.f;
+	float GiroPrueba = 0.f;                     // grados por segundo de camara
+	float RelojPrueba = 0.f;
+	float AnotarPrueba = 0.f;
+	TMap<FName, TArray<float>> Desliz;          // por estado: cuanto se corrio el pie (cm) en cada apoyo
+	bool bContacto[2] = { false, false };
+	FVector InicioContacto[2];
+	float TiempoContacto[2] = { 0.f, 0.f };
+	FName EstadoContacto[2];
+	FName EstadoPrevioPrueba;
+	float AltoMinimo = 1000.f;
+	float PisoPruebaZ = 0.f;
+	TArray<float> AltosApoyo;                    // altura de la bola del pie mas baja, en el piso (para calibrar)
+	TMap<FName, TArray<float>> RaizDesvio;      // por estado: cuanto se separa el hueso root de la capsula (cm)
+	TMap<FString, TArray<FVector>> TelaPos;      // por estado y cadena: punta respecto de la base (espacio del personaje)
+	TMap<FString, TArray<float>> TelaVel;        // por estado y cadena: velocidad de la punta respecto de la base
+	FVector TelaPrevia[4];
+	float TelaEstira = 0.f;
+	bool TelaRota = false;
+	int32 AvisosTela = 0;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
 	float CdCirculo = 0.f;
@@ -117,7 +340,7 @@ private:
 
 	// Instinto
 	float AvisoRestante = 0.f;
-	TWeakObjectPtr<AMonstruoPrueba> AvisoDe;
+	TWeakObjectPtr<AEnemigoJE> AvisoDe;
 
 	FString TextoMensaje;
 	FLinearColor ColorMensaje = FLinearColor::White;

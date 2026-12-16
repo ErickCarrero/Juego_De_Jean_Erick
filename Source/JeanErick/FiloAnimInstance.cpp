@@ -1,0 +1,386 @@
+﻿#include "FiloAnimInstance.h"
+
+#include "MovimientoFilo.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+namespace
+{
+	const FName EstQuieto(TEXT("Quieto"));
+	const FName EstArrancarCorrer(TEXT("ArrancarCorrer"));
+	const FName EstArrancarCaminar(TEXT("ArrancarCaminar"));
+	const FName EstFrenar(TEXT("Frenar"));
+	const FName EstGirarIzq(TEXT("GirarIzq"));
+	const FName EstGirarDer(TEXT("GirarDer"));
+	const FName EstSprint(TEXT("Sprint"));
+	const FName MaquinaLocomocion(TEXT("Locomocion"));
+
+	/** Interpola un angulo (grados) por el camino mas corto. */
+	float AnguloHacia(float Actual, float Objetivo, float Dt, float Velocidad)
+	{
+		const float D = FMath::FindDeltaAngleDegrees(Actual, Objetivo);
+		return FRotator::NormalizeAxis(Actual + D * FMath::Clamp(Dt * Velocidad, 0.f, 1.f));
+	}
+}
+
+void UFiloAnimInstance::FDistanciaRaiz::Cargar(const TCHAR* Nombre)
+{
+	Dist.Reset();
+	Largo = 0.f;
+	const UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Anims/%s.%s"), Nombre, Nombre));
+	if (!A)
+	{
+		return;
+	}
+	Largo = A->GetPlayLength();
+	const int32 N = FMath::Max(2, FMath::CeilToInt(Largo / Paso) + 1);
+	FVector Previa = A->ExtractRootTrackTransform(FAnimExtractContext(0.0), nullptr).GetTranslation();
+	float Acumulada = 0.f;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector P = A->ExtractRootTrackTransform(FAnimExtractContext(FMath::Min<double>(i * Paso, Largo)), nullptr).GetTranslation();
+		Acumulada += FVector::Dist2D(P, Previa);
+		Previa = P;
+		Dist.Add(Acumulada);
+	}
+}
+
+float UFiloAnimInstance::FDistanciaRaiz::En(float T) const
+{
+	if (!Dist.Num())
+	{
+		return 0.f;
+	}
+	const float I = FMath::Clamp(T / Paso, 0.f, float(Dist.Num() - 1));
+	const int32 A = FMath::FloorToInt(I);
+	const int32 B = FMath::Min(A + 1, Dist.Num() - 1);
+	return FMath::Lerp(Dist[A], Dist[B], I - A);
+}
+
+float UFiloAnimInstance::FDistanciaRaiz::TiempoPara(float D) const
+{
+	if (!Dist.Num() || D <= Dist[0])
+	{
+		return 0.f;
+	}
+	for (int32 i = 1; i < Dist.Num(); ++i)
+	{
+		if (Dist[i] >= D)
+		{
+			const float Tramo = Dist[i] - Dist[i - 1];
+			const float F = Tramo > KINDA_SMALL_NUMBER ? (D - Dist[i - 1]) / Tramo : 0.f;
+			return FMath::Min((i - 1 + F) * Paso, Largo);
+		}
+	}
+	return Largo;
+}
+
+void UFiloAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+	bYawListo = false;
+	OffsetRaiz = 0.f;
+	Estado = NAME_None;
+	DistArrancarCorrer.Cargar(TEXT("Filo_ArrancarCorrer"));
+	DistArrancarCaminar.Cargar(TEXT("Filo_ArrancarCaminar"));
+	DistFrenar.Cargar(TEXT("Filo_FrenarCorrer"));
+	if (const APawn* P = TryGetPawnOwner())
+	{
+		PosPrevia = P->GetActorLocation();
+	}
+}
+
+void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
+{
+	Super::NativeUpdateAnimation(Dt);
+	ACharacter* C = Cast<ACharacter>(TryGetPawnOwner());
+	UCharacterMovementComponent* Mov = C ? C->GetCharacterMovement() : nullptr;
+	if (!Mov || Dt <= 0.f)
+	{
+		return;
+	}
+	const UMovimientoFilo* MF = C->FindComponentByClass<UMovimientoFilo>();
+
+	// ---------------------------------------------------------------- estado actual de la maquina
+	const int32 Maquina = GetStateMachineIndex(MaquinaLocomocion);
+	const FName Ahora = Maquina != INDEX_NONE ? GetCurrentStateName(Maquina) : NAME_None;
+	if (Ahora != Estado)
+	{
+		Estado = Ahora;
+		TiempoEstado = 0.f;
+	}
+	else
+	{
+		TiempoEstado += Dt;
+	}
+
+	// ---------------------------------------------------------------- velocidad y direccion
+	const FVector V = C->GetVelocity();
+	const FRotator Rot = C->GetActorRotation();
+	Velocidad = V.Size2D();
+	VelocidadVertical = V.Z;
+	if (Velocidad > 15.f)
+	{
+		const FVector L = Rot.UnrotateVector(FVector(V.X, V.Y, 0.f));
+		Direccion = AnguloHacia(Direccion, FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)), Dt, 14.f);
+	}
+	bEnSuelo = !Mov->IsFalling();
+	const FVector Acc = Mov->GetCurrentAcceleration();
+	bQuiereMoverse = Acc.SizeSquared2D() > 1.f;
+	float DirPedido = 0.f;
+	if (bQuiereMoverse)
+	{
+		const FVector L = Rot.UnrotateVector(Acc);
+		DirPedido = FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X));
+	}
+	const bool bPedidoAdelante = bQuiereMoverse && FMath::Abs(DirPedido) < 40.f;
+	const float Analogo = Mov->GetMaxAcceleration() > 0.f ? FMath::Clamp(Acc.Size() / Mov->GetMaxAcceleration(), 0.f, 1.f) : 1.f;
+	const float VelObjetivo = Mov->GetMaxSpeed() * Analogo;
+	const bool bCaminando = VelObjetivo < 420.f;
+	bSprint = MF && MF->EnSprint();
+	const bool bMontaje = IsAnyMontagePlaying();
+
+	// ---------------------------------------------------------------- salto, doble salto y caida
+	const int32 Saltos = C->JumpCurrentCount;
+	if (!bEnSuelo)
+	{
+		TiempoAire += Dt;
+		VelZAire = FMath::Min(VelZAire, VelocidadVertical);
+	}
+	bool bSaltoNuevo = false;
+	bool bDobleNuevo = false;
+	if (Saltos > SaltosPrevios)
+	{
+		if (Saltos >= 2 && TiempoAire > 0.05f)
+		{
+			bDobleNuevo = true;
+		}
+		else
+		{
+			bSaltoNuevo = true;
+		}
+	}
+	SaltosPrevios = Saltos;
+	SaltoRestante = bSaltoNuevo ? 0.25f : SaltoRestante - Dt;
+	DobleSaltoRestante = bDobleNuevo ? 0.2f : DobleSaltoRestante - Dt;
+	const bool bCaidaFuerte = VelZAire < -550.f;
+
+	bR_Saltar = !bEnSuelo && SaltoRestante > 0.f && VelocidadVertical > 0.f;
+	bR_Caer = !bEnSuelo && SaltoRestante <= 0.f && DobleSaltoRestante <= 0.f && (TiempoAire > 0.15f || VelocidadVertical < -250.f);
+	bR_SaltoBucle = TiempoEstado > 0.3f && VelocidadVertical > 0.f;
+	bR_HaciaCaida = VelocidadVertical < -100.f;
+	bR_DobleSalto = DobleSaltoRestante > 0.f;
+	bR_DobleSaltoCaida = TiempoEstado > 0.5f;
+	bR_Aterrizar = bEnSuelo && bCaidaFuerte;
+	bR_AterrizarSuaveMover = bEnSuelo && !bCaidaFuerte && bQuiereMoverse;
+	bR_AterrizarSuaveQuieto = bEnSuelo && !bCaidaFuerte && !bQuiereMoverse;
+	bR_AterrizajeMover = bQuiereMoverse && TiempoEstado > 0.06f;
+	bR_AterrizajeQuieto = TiempoEstado > 0.4f;
+	if (bEnSuelo)
+	{
+		TiempoAire = 0.f;
+		if (Estado != FName(TEXT("Aterrizar")))
+		{
+			VelZAire = 0.f;
+		}
+	}
+
+	// ---------------------------------------------------------------- arrancar, moverse, frenar, sprint
+	// Arrancar con distance matching: la animacion avanza lo mismo que avanza el personaje (no un tiempo fijo), asi
+	// el pie de apoyo no patina aunque el personaje acelere distinto que la animacion.
+	const FVector Pos = C->GetActorLocation();
+	// Fisica de bufanda, cinta y pelo: al aparecer (la pose todavia no es la de la animacion) y en un salto de
+	// posicion (teletransporte, Paso fantasma, reaparecer) se reinicia en la pose actual, si no sale volando.
+	TiempoVivo += Dt;
+	if (TiempoVivo < 0.6f || FVector::Dist(Pos, PosPrevia) > 150.f)
+	{
+		ResetDynamics(ETeleportType::ResetPhysics);
+	}
+	const float Avance = FVector::Dist2D(Pos, PosPrevia);
+	PosPrevia = Pos;
+	const bool bArrancando = Estado == EstArrancarCorrer || Estado == EstArrancarCaminar;
+	if (bArrancando)
+	{
+		bArranqueCaminando = Estado == EstArrancarCaminar;
+	}
+	const FDistanciaRaiz& DistArranque = bArranqueCaminando ? DistArrancarCaminar : DistArrancarCorrer;
+	// Sigue igual mientras la animacion de arrancar se mezcla con la siguiente (si no, patina en la mezcla).
+	if (bArrancando || (TiempoArranque > 0.f && TiempoArranque < DistArranque.Largo && TiempoEstado < 0.3f))
+	{
+		if (bArrancando && TiempoEstado <= 0.f)
+		{
+			TiempoArranque = 0.f;
+		}
+		RitmoArranque = 1.f;
+		if (DistArranque.Valida())
+		{
+			const float Destino = DistArranque.TiempoPara(DistArranque.En(TiempoArranque) + Avance);
+			RitmoArranque = FMath::Clamp((Destino - TiempoArranque) / Dt, 0.6f, 1.8f);
+		}
+		TiempoArranque += RitmoArranque * Dt;
+	}
+	else
+	{
+		RitmoArranque = 1.f;
+		TiempoArranque = 0.f;
+	}
+	bR_ArrancarCorrer = bEnSuelo && bPedidoAdelante && !bCaminando && Velocidad < 200.f;
+	bR_ArrancarCaminar = bEnSuelo && bPedidoAdelante && bCaminando && Velocidad < 150.f;
+	bR_QuietoMover = bEnSuelo && ((bQuiereMoverse && !bPedidoAdelante) || Velocidad > 220.f);
+	const float LargoArranque = DistArranque.Largo > 0.f ? DistArranque.Largo : 0.4f;
+	bR_ArranqueMover = TiempoArranque > LargoArranque - 0.12f || !bQuiereMoverse || (!bPedidoAdelante && TiempoEstado > 0.08f)
+		|| (TiempoEstado > 0.15f && Velocidad > 0.95f * VelObjetivo);
+	bR_MoverQuieto = !bQuiereMoverse && Velocidad < 40.f;
+	bR_Frenar = bEnSuelo && !bQuiereMoverse && Velocidad > 280.f && FMath::Abs(Direccion) < 50.f;
+	bR_FrenarMover = bQuiereMoverse;
+	// El sprint empieza desde el trote (las dos mezclas arrancan con el mismo trote) y no se sale hasta volver a
+	// velocidad de trote: la mezcla del sprint baja sola de la zancada ninja al trote mientras frena.
+	bR_Sprint = bSprint && bQuiereMoverse && Velocidad > 540.f;
+	bR_SalirSprint = !bSprint && bQuiereMoverse && Velocidad < 630.f;
+
+	// Frenar con distance matching: con frenado parejo al personaje le faltan v^2/(2*frenado) cm para parar; se busca
+	// el cuadro de la animacion al que le falta lo mismo. Sirve para cualquier velocidad y cualquier frenado.
+	if (bEnSuelo && !bQuiereMoverse)
+	{
+		if (Velocidad > 5.f && DistFrenar.Valida())
+		{
+			const float Freno = FMath::Max(Mov->BrakingDecelerationWalking, 1.f);
+			const float Falta = FMath::Square(Velocidad) / (2.f * Freno);
+			TiempoFrenar = FMath::Max(TiempoFrenar, DistFrenar.TiempoPara(DistFrenar.Total() - Falta));
+		}
+		else
+		{
+			TiempoFrenar += Dt;
+		}
+	}
+	else
+	{
+		TiempoFrenar = 0.f;
+	}
+	const float LargoFrenar = DistFrenar.Largo > 0.f ? DistFrenar.Largo : 0.6f;
+	TiempoFrenar = FMath::Clamp(TiempoFrenar, 0.f, LargoFrenar);
+	bR_FrenarQuieto = !bQuiereMoverse && Velocidad < 5.f && TiempoFrenar > LargoFrenar - 0.1f;
+	// La animacion de frenar arranca con el pie derecho adelante (por apoyar) y el izquierdo atras: si cuando empieza a
+	// frenar va adelante el izquierdo, se usa en espejo.
+	if (Estado != EstFrenar)
+	{
+		const USkeletalMeshComponent* Malla = GetSkelMeshComponent();
+		const FVector Frente = C->GetActorForwardVector();
+		const float Izq = FVector::DotProduct(Malla->GetSocketLocation(TEXT("ball_l")) - Pos, Frente);
+		const float Der = FVector::DotProduct(Malla->GetSocketLocation(TEXT("ball_r")) - Pos, Frente);
+		bFrenarEspejo = Izq > Der;
+	}
+
+	// ---------------------------------------------------------------- giro en el sitio
+	// Quieto, el personaje gira con la camara pero las piernas se quedan: el hueso root gira al reves
+	// (OffsetRaiz) y el torso mira hacia la camara. Pasados 70 grados da dos pasos (GirarIzq/GirarDer).
+	const float Yaw = Rot.Yaw;
+	if (!bYawListo)
+	{
+		YawPrevio = Yaw;
+		bYawListo = true;
+	}
+	const float DeltaYaw = FMath::FindDeltaAngleDegrees(YawPrevio, Yaw);
+	YawPrevio = Yaw;
+	const bool bEnGiro = Estado == EstGirarIzq || Estado == EstGirarDer;
+	const bool bQuietoEnSitio = bEnSuelo && !bQuiereMoverse && Velocidad < 20.f && !bMontaje && (Estado == EstQuieto || bEnGiro);
+	if (bQuietoEnSitio)
+	{
+		OffsetRaiz -= DeltaYaw;
+		if (bEnGiro)
+		{
+			OffsetRaiz = FMath::FInterpTo(OffsetRaiz, 0.f, Dt, 5.f);
+		}
+	}
+	else
+	{
+		OffsetRaiz = FMath::FInterpTo(OffsetRaiz, 0.f, Dt, bMontaje ? 18.f : 9.f);
+	}
+	OffsetRaiz = FMath::Clamp(OffsetRaiz, -130.f, 130.f);
+	bR_GirarIzq = false;
+	bR_GirarDer = false;
+	if (Estado == EstQuieto && bQuietoEnSitio && TiempoEstado > 0.1f)
+	{
+		// La animacion de giro empieza con el cuerpo girado 90 grados: el offset se corre lo mismo en este cuadro.
+		if (OffsetRaiz < -70.f)
+		{
+			OffsetRaiz += 90.f;
+			bR_GirarDer = true;
+		}
+		else if (OffsetRaiz > 70.f)
+		{
+			OffsetRaiz -= 90.f;
+			bR_GirarIzq = true;
+		}
+	}
+	bR_GiroQuieto = TiempoEstado > 0.48f;
+	bR_GiroMover = bQuiereMoverse;
+
+	// ---------------------------------------------------------------- inclinacion (curvas, arranques y frenadas)
+	const FVector VelPlano(V.X, V.Y, 0.f);
+	const FVector Acel = (VelPlano - VelPrevia) / Dt;
+	VelPrevia = VelPlano;
+	AcelSuave = FMath::VInterpTo(AcelSuave, Acel, Dt, 7.f);
+	const FVector AcelLocal = Rot.UnrotateVector(AcelSuave);
+	const float Factor = bEnSuelo ? FMath::Clamp(Velocidad / 600.f, 0.f, 1.3f) : 0.f;
+	const bool bAnimConInclinacion = Estado == EstFrenar || Estado == EstArrancarCorrer || Estado == EstArrancarCaminar;
+	const float LadoObj = FMath::Clamp(AcelLocal.Y / 2400.f * 11.f, -13.f, 13.f) * Factor;
+	// En sprint la inclinacion por acelerar va al torso (InclinacionSprint), no a todo el cuerpo.
+	const float FrenteObj = FMath::Clamp(AcelLocal.X / 2400.f * 6.f, -6.f, 6.f) * Factor * (bAnimConInclinacion ? 0.25f : 1.f)
+		* (1.f - IntensidadSprint);
+	const float IntensidadObj = bEnSuelo ? FMath::Clamp((Velocidad - 600.f) / 200.f, 0.f, 1.f) : IntensidadSprint;
+	IntensidadSprint = FMath::FInterpTo(IntensidadSprint, IntensidadObj, Dt, 10.f);
+	const bool bEnEstadoSprint = Estado == EstSprint;
+	const float InclSprintObj = bEnEstadoSprint ? FMath::Clamp(AcelLocal.X / 600.f * 4.f, -4.f, 5.f) * FMath::Max(IntensidadSprint, 0.3f) : 0.f;
+	InclinacionSprint = FMath::FInterpTo(InclinacionSprint, InclSprintObj, Dt, 5.f);
+	PesoBrazoSprint = 0.9f * (1.f - FMath::SmoothStep(0.f, 0.7f, IntensidadSprint));
+	InclinaLado = FMath::FInterpTo(InclinaLado, LadoObj, Dt, 8.f);
+	InclinaFrente = FMath::FInterpTo(InclinaFrente, FrenteObj, Dt, 8.f);
+	// Espacio de la malla: +Y adelante, +X izquierda, +Z arriba.
+	const FQuat QGiro(FVector::UpVector, FMath::DegreesToRadians(OffsetRaiz));
+	const FQuat QLado(FVector(0.f, 1.f, 0.f), FMath::DegreesToRadians(-InclinaLado));
+	const FQuat QFrente(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-InclinaFrente));
+	GiroRaiz = (QGiro * QLado * QFrente).Rotator();
+	// Se aplica en dos huesos de la columna: cada uno lleva la mitad de la inclinacion del sprint.
+	GiroTorso = (FQuat(FVector::UpVector, FMath::DegreesToRadians(-OffsetRaiz * 0.3f))
+		* FQuat(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-InclinacionSprint * 0.5f))).Rotator();
+
+	// ---------------------------------------------------------------- capa de ataques
+	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
+	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
+	const float PesoObj = (!bRaizMontaje && (bQuiereMoverse || !bEnSuelo || (!bMontaje && Velocidad > 60.f))) ? 1.f : 0.f;
+	PesoSoloTorso = FMath::FInterpTo(PesoSoloTorso, PesoObj, Dt, 9.f);
+
+	// ---------------------------------------------------------------- Foot IK
+	// Se mide el piso debajo de cada pie: si un pie queda mas abajo (escalon, rampa) baja la cadera y la pierna
+	// se estira; si queda mas arriba, la pierna se dobla. En el aire se apaga.
+	USkeletalMeshComponent* Malla = GetSkelMeshComponent();
+	UWorld* Mundo = GetWorld();
+	if (Malla && Mundo)
+	{
+		const float BaseZ = Malla->GetComponentLocation().Z;
+		auto Medir = [&](FName Hueso, float& Z)
+		{
+			const FVector P = Malla->GetSocketLocation(Hueso);
+			float Obj = 0.f;
+			FHitResult Golpe;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(PiesFilo), false, C);
+			if (bEnSuelo && Mundo->LineTraceSingleByChannel(Golpe, FVector(P.X, P.Y, BaseZ + 55.f), FVector(P.X, P.Y, BaseZ - 60.f), ECC_Visibility, Q))
+			{
+				Obj = FMath::Clamp(Golpe.ImpactPoint.Z - BaseZ, -45.f, 45.f);
+			}
+			Z = FMath::FInterpTo(Z, Obj, Dt, 15.f);
+		};
+		Medir(TEXT("foot_l"), IzqZ);
+		Medir(TEXT("foot_r"), DerZ);
+		PelvisZ = FMath::FInterpTo(PelvisZ, FMath::Min3(IzqZ, DerZ, 0.f), Dt, 12.f);
+		PieIzqIK = FVector(0.f, 0.f, IzqZ);
+		PieDerIK = FVector(0.f, 0.f, DerZ);
+		PelvisIK = FVector(0.f, 0.f, PelvisZ);
+	}
+	AlfaPiesIK = FMath::FInterpTo(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, Dt, 10.f);
+	bBloquearPies = bEnSuelo && GetRootMotionMontageInstance() == nullptr;
+}

@@ -50,6 +50,118 @@ for o in nuevos:
         bpy.data.objects.remove(o, do_unlink=True)
 for b in A.data.bones:
     b.use_deform = not (b.name.startswith("ik_") or b.name == "root")
+
+# ---------------------------------------------------------------- cadenas con fisica (bufanda, cinta y pelo)
+# Huesos nuevos que siguen la forma de cada pieza que cuelga; en Unreal los mueve la fisica (AnimDynamics).
+# Las articulaciones salen de la geometria: se proyectan los vertices sobre el eje ancla -> punta y se toma el
+# centro de cada tramo.
+def centro_de(objs):
+    pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+    return sum(pts, Vector()) / max(1, len(pts))
+CAB_C = centro_de([o for o in piezas if o.name.startswith("PeloCasco")])
+NUDO = centro_de([o for o in piezas if o.name.startswith("Nudo")])
+CUELLO = Vector((0.0, 0.0, 1.45))
+def es_mechon(o, lado):
+    if not o.name.startswith("Mechon"):
+        return False
+    x = centro_de([o]).x
+    return x > 0.05 if lado == "izq" else (x < -0.05 if lado == "der" else abs(x) <= 0.05)
+# nombre, que piezas, hueso padre, ancla (de donde cuelga), cantidad de huesos
+CADENAS = [
+    ("bufanda_frente", lambda o: o.name.startswith("ColaBufanda") and not o.name.startswith("ColaBufandaAtras"), "spine_05", CUELLO, 4),
+    ("bufanda_atras", lambda o: o.name.startswith("ColaBufandaAtras"), "spine_05", CUELLO, 3),
+    ("cinta_a", lambda o: o.name.startswith("ColaCinta1"), "head", NUDO, 2),
+    ("cinta_b", lambda o: o.name.startswith("ColaCinta2"), "head", NUDO, 2),
+    ("pelo_izq", lambda o: es_mechon(o, "izq"), "head", CAB_C + Vector((0, 0, 0.12)), 2),
+    ("pelo_centro", lambda o: es_mechon(o, "centro"), "head", CAB_C + Vector((0, 0, 0.12)), 2),
+    ("pelo_der", lambda o: es_mechon(o, "der"), "head", CAB_C + Vector((0, 0, 0.12)), 2),
+]
+def articulaciones(objs, ancla, n):
+    pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+    punta = max(pts, key=lambda p: (p - ancla).length)
+    eje = (punta - ancla).normalized()
+    s = [(p - ancla).dot(eje) for p in pts]
+    s0, s1 = min(s), max(s)
+    banda = (s1 - s0) / (2 * n)
+    arts = []
+    for k in range(n + 1):
+        c = s0 + (s1 - s0) * k / n
+        lo, hi = (s0, s0 + banda) if k == 0 else ((s1 - banda, s1) if k == n else (c - banda / 2, c + banda / 2))
+        sel_p = [p for p, si in zip(pts, s) if lo <= si <= hi]
+        arts.append(sum(sel_p, Vector()) / max(1, len(sel_p)))
+    return arts
+from mathutils.bvhtree import BVHTree
+def bvh_de(objs):
+    vs, ps = [], []
+    for o in objs:
+        base = len(vs)
+        vs += [o.matrix_world @ v.co for v in o.data.vertices]
+        ps += [[base + i for i in pl.vertices] for pl in o.data.polygons]
+    return BVHTree.FromPolygons(vs, ps)
+CADENA_DE = {}   # pieza -> (huesos de la cadena, articulaciones, padre)
+FORMA_CADENA = {}   # cadena -> (huesos, articulaciones, padre, bvh de sus piezas)
+sel([A]); bpy.ops.object.mode_set(mode="EDIT")
+for nombre, cond, padre, ancla, n in CADENAS:
+    objs = [o for o in piezas if cond(o)]
+    if not objs:
+        print("CADENA_SIN_PIEZAS", nombre)
+        continue
+    arts = articulaciones(objs, ancla, n)
+    huesos = []
+    previo = A.data.edit_bones[padre]
+    # todos los huesos de una cadena con el mismo giro (el eje Z hacia el mismo lado): si no, la fisica ve una
+    # torsion entre tramos que no existe (con roll 0, los huesos que apuntan hacia abajo pueden salir dados vuelta)
+    giro = (arts[-1] - arts[0]).normalized().cross(Vector((1, 0, 0))).normalized()
+    for k in range(n):
+        eb = A.data.edit_bones.new(f"{nombre}_{k + 1:02d}")
+        eb.head = arts[k]; eb.tail = arts[k + 1]
+        eb.align_roll(giro)
+        eb.parent = previo; eb.use_connect = k > 0
+        eb.use_deform = True
+        previo = eb
+        huesos.append(eb.name)
+    for o in objs:
+        CADENA_DE[o.name] = (huesos, arts, padre)
+    FORMA_CADENA[nombre] = (huesos, arts, padre, bvh_de(objs))
+    zs = [A.data.edit_bones[h].z_axis.copy() for h in huesos]
+    print("CADENA", nombre, len(objs), "piezas", [tuple(round(x, 3) for x in a) for a in arts],
+          "giro_entre_tramos", [round(math.degrees(zs[i].angle(zs[i + 1])), 1) for i in range(len(zs) - 1)])
+bpy.ops.object.mode_set(mode="OBJECT")
+# lo demas que va rigido a la cabeza (para no confundir el casco de pelo o la cinta con un mechon)
+OTROS_CABEZA = bvh_de([o for o in piezas if o.name.startswith(CAB) and o.name not in CADENA_DE])
+OTROS_TODO = bvh_de([o for o in piezas if o.name not in CADENA_DE])
+
+def pesos_punto(p, huesos, arts, padre):
+    """Pesos de un punto de la cadena: el hueso del tramo mas cercano, mezclado cerca de las articulaciones;
+    la base se queda pegada al hueso padre."""
+    n = len(huesos)
+    mejor, dm, tm = 0, 1e9, 0.0
+    for k in range(n):
+        a, b = arts[k], arts[k + 1]
+        ab = b - a
+        t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+        d = (a + ab * t - p).length
+        if d < dm:
+            mejor, dm, tm = k, d, t
+    w = {huesos[mejor]: 1.0}
+    if tm > 0.6 and mejor + 1 < n:
+        x = (tm - 0.6) / 0.8
+        w = {huesos[mejor]: 1 - x, huesos[mejor + 1]: x}
+    elif tm < 0.4 and mejor > 0:
+        x = (0.4 - tm) / 0.8
+        w = {huesos[mejor]: 1 - x, huesos[mejor - 1]: x}
+    elif mejor == 0 and tm < 0.3:
+        x = (0.3 - tm) / 0.3 * 0.8
+        w = {huesos[0]: 1 - x, padre: x}
+    return {h: peso for h, peso in w.items() if peso > 0.001}
+
+def pesos_cadena(o, huesos, arts, padre):
+    """Cada vertice va al hueso del tramo mas cercano, mezclado cerca de las articulaciones; la base se queda
+    pegada al hueso padre."""
+    grupos = {h: o.vertex_groups.new(name=h) for h in huesos + [padre]}
+    for v in o.data.vertices:
+        for h, peso in pesos_punto(o.matrix_world @ v.co, huesos, arts, padre).items():
+            grupos[h].add([v.index], peso, "REPLACE")
 sel([A]); bpy.ops.object.duplicate()
 B = bpy.context.object; B.name = "PoseFilo"
 
@@ -141,6 +253,11 @@ HOMBRO = ("Hombrera", "RibeteHombro", "RemacheHombro")
 for o in piezas:
     if o is cuerpo:
         continue
+    if o.name in CADENA_DE:
+        pesos_cadena(o, *CADENA_DE[o.name])
+        md = o.modifiers.new("Arm", "ARMATURE"); md.object = B
+        o.parent = B
+        continue
     if o.name.startswith(("Falda", "BordeFalda")):
         gp = o.vertex_groups.new(name="pelvis"); gl = o.vertex_groups.new(name="thigh_l"); gr = o.vertex_groups.new(name="thigh_r")
         for v in o.data.vertices:
@@ -219,109 +336,161 @@ md = filo.modifiers.new("Arm", "ARMATURE"); md.object = A
 filo.parent = A
 print("MATERIALES", [m.name for m in filo.data.materials])
 
-# ---------------------------------------------------------------- hornear texturas (lo que se ve en Cycles -> imagenes para Unreal)
-import numpy as np
-TEX = int(os.environ.get("FILO_TEX", "4096"))
-CARPETA_TEX = os.path.join(PNG, "Texturas"); os.makedirs(CARPETA_TEX, exist_ok=True)
-scn.render.engine = "CYCLES"
-try:
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"; prefs.get_devices()
-    for d in prefs.devices:
-        d.use = d.type == "OPTIX"
-    scn.cycles.device = "GPU"
-except Exception as e:
-    print("sin GPU", e)
-sel([filo]); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002)
-bpy.ops.uv.pack_islands(margin=0.002)
-bpy.ops.object.mode_set(mode="OBJECT")
-print("UV_OK")
+# ---------------------------------------------------------------- reusar la malla, UV, material, pesos y texturas del rig anterior
+# FILO_REUSAR=<Filo_rig.blend anterior>: se queda la malla de antes tal cual (forma, UV, material y pesos) y solo los
+# vertices de las piezas que cuelgan pasan a los huesos de su cadena. Asi no se hornea de nuevo: las texturas y el
+# resto del cuerpo quedan exactamente iguales.
+REUSAR = os.environ.get("FILO_REUSAR")
+if REUSAR:
+    with bpy.data.libraries.load(REUSAR, link=False) as (src, dst):
+        dst.objects = ["SKM_Filo"]
+    viejo = dst.objects[0]
+    scn.collection.objects.link(viejo)
+    arm_vieja = viejo.parent
+    viejo.parent = None
+    viejo.modifiers.clear()
+    viejo.matrix_world = Matrix.Identity(4)
+    if arm_vieja:
+        bpy.data.objects.remove(arm_vieja, do_unlink=True)
+    vg = viejo.vertex_groups
+    nombre_g = {g.index: g.name for g in vg}
+    grupo = {}
+    def g_de(h):
+        if h not in grupo:
+            grupo[h] = vg.get(h) or vg.new(name=h)
+        return grupo[h]
+    cuenta = {}
+    for v in viejo.data.vertices:
+        pes = {nombre_g[g.group]: g.weight for g in v.groups}
+        mejor, dmin = None, 0.004
+        for nombre, (huesos, arts, padre, bvh) in FORMA_CADENA.items():
+            # pelo y cinta iban rigidos a la cabeza; la bufanda copiaba los pesos del torso
+            if padre == "head" and pes.get("head", 0.0) < 0.99:
+                continue
+            d = bvh.find_nearest(v.co)[3]
+            if d is not None and d < dmin:
+                mejor, dmin = nombre, d
+        if not mejor:
+            continue
+        huesos, arts, padre, _ = FORMA_CADENA[mejor]
+        d_otro = (OTROS_CABEZA if padre == "head" else OTROS_TODO).find_nearest(v.co)[3]
+        if d_otro is not None and d_otro < dmin:
+            continue
+        for h in pes:
+            g_de(h).remove([v.index])
+        for h, peso in pesos_punto(v.co, huesos, arts, padre).items():
+            g_de(h).add([v.index], peso, "REPLACE")
+        cuenta[mejor] = cuenta.get(mejor, 0) + 1
+    bpy.data.objects.remove(filo, do_unlink=True)
+    viejo.name = "SKM_Filo"; viejo.data.name = "SKM_Filo"
+    filo = viejo
+    md = filo.modifiers.new("Arm", "ARMATURE"); md.object = A
+    filo.parent = A
+    print("REUSAR_OK vertices", len(filo.data.vertices), "por cadena", cuenta)
+else:
+    # ---------------------------------------------------------------- hornear texturas (lo que se ve en Cycles -> imagenes para Unreal)
+    import numpy as np
+    TEX = int(os.environ.get("FILO_TEX", "4096"))
+    CARPETA_TEX = os.path.join(PNG, "Texturas"); os.makedirs(CARPETA_TEX, exist_ok=True)
+    scn.render.engine = "CYCLES"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "OPTIX"; prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type == "OPTIX"
+        scn.cycles.device = "GPU"
+    except Exception as e:
+        print("sin GPU", e)
+    sel([filo]); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002)
+    bpy.ops.uv.pack_islands(margin=0.002)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("UV_OK")
 
-def imagen(nombre, datos):
-    im = bpy.data.images.new(nombre, TEX, TEX, alpha=False)
-    if datos:
-        im.colorspace_settings.name = "Non-Color"
-    return im
-mats = list(filo.data.materials)
-def poner_destino(im):
+    def imagen(nombre, datos):
+        im = bpy.data.images.new(nombre, TEX, TEX, alpha=False)
+        if datos:
+            im.colorspace_settings.name = "Non-Color"
+        return im
+    mats = list(filo.data.materials)
+    def poner_destino(im):
+        for m in mats:
+            n = m.node_tree.nodes.get("DestinoHorneo") or m.node_tree.nodes.new("ShaderNodeTexImage")
+            n.name = "DestinoHorneo"; n.image = im
+            m.node_tree.nodes.active = n
+    def hornear(tipo, im, muestras=8, **kw):
+        poner_destino(im)
+        scn.cycles.samples = muestras
+        sel([filo])
+        bpy.ops.object.bake(type=tipo, margin=12, use_clear=True, **kw)
+        print("HORNEO", tipo)
+    def guardar(im, nombre):
+        im.filepath_raw = os.path.join(CARPETA_TEX, nombre); im.file_format = "PNG"; im.save()
+
+    col = imagen("T_Filo_Color", False); hornear("DIFFUSE", col, 4, pass_filter={"COLOR"})
+    ao = imagen("T_Filo_AO", True); hornear("AO", ao, 48)
+    rug = imagen("T_Filo_Rugosidad", True); hornear("ROUGHNESS", rug, 4)
+    nor = imagen("T_Filo_Normal", True); hornear("NORMAL", nor, 4, normal_space="TANGENT")
+    emi = imagen("T_Filo_Emisivo", False); hornear("EMIT", emi, 4)
+    # metalico: cada material emite su valor de metalico
+    guardados = {}
     for m in mats:
-        n = m.node_tree.nodes.get("DestinoHorneo") or m.node_tree.nodes.new("ShaderNodeTexImage")
-        n.name = "DestinoHorneo"; n.image = im
-        m.node_tree.nodes.active = n
-def hornear(tipo, im, muestras=8, **kw):
-    poner_destino(im)
-    scn.cycles.samples = muestras
-    sel([filo])
-    bpy.ops.object.bake(type=tipo, margin=12, use_clear=True, **kw)
-    print("HORNEO", tipo)
-def guardar(im, nombre):
-    im.filepath_raw = os.path.join(CARPETA_TEX, nombre); im.file_format = "PNG"; im.save()
+        nt = m.node_tree; p = nt.nodes.get("Principled BSDF"); out = nt.nodes.get("Material Output")
+        guardados[m.name] = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+        em = nt.nodes.new("ShaderNodeEmission"); em.name = "TmpMetal"
+        v = p.inputs["Metallic"].default_value if p else 0.0
+        em.inputs["Color"].default_value = (v, v, v, 1); em.inputs["Strength"].default_value = 1.0
+        if p and p.inputs["Metallic"].links:
+            nt.links.new(p.inputs["Metallic"].links[0].from_socket, em.inputs["Color"])
+        nt.links.new(em.outputs[0], out.inputs["Surface"])
+    met = imagen("T_Filo_Metalico", True); hornear("EMIT", met, 1)
+    for m in mats:
+        nt = m.node_tree; out = nt.nodes.get("Material Output")
+        if guardados[m.name]:
+            nt.links.new(guardados[m.name], out.inputs["Surface"])
+        nt.nodes.remove(nt.nodes["TmpMetal"])
+    # sombra de contacto (AO) metida suave en el color, para que se lea el volumen
+    c = np.array(col.pixels[:], dtype=np.float32).reshape(-1, 4)
+    a = np.array(ao.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :1]
+    c[:, :3] *= 0.45 + 0.55 * a
+    col.pixels.foreach_set(c.ravel())
+    for im, n in ((col, "T_Filo_Color.png"), (ao, "T_Filo_AO.png"), (rug, "T_Filo_Rugosidad.png"),
+                  (nor, "T_Filo_Normal.png"), (emi, "T_Filo_Emisivo.png"), (met, "T_Filo_Metalico.png")):
+        guardar(im, n)
+    print("TEXTURAS_OK")
 
-col = imagen("T_Filo_Color", False); hornear("DIFFUSE", col, 4, pass_filter={"COLOR"})
-ao = imagen("T_Filo_AO", True); hornear("AO", ao, 48)
-rug = imagen("T_Filo_Rugosidad", True); hornear("ROUGHNESS", rug, 4)
-nor = imagen("T_Filo_Normal", True); hornear("NORMAL", nor, 4, normal_space="TANGENT")
-emi = imagen("T_Filo_Emisivo", False); hornear("EMIT", emi, 4)
-# metalico: cada material emite su valor de metalico
-guardados = {}
-for m in mats:
-    nt = m.node_tree; p = nt.nodes.get("Principled BSDF"); out = nt.nodes.get("Material Output")
-    guardados[m.name] = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
-    em = nt.nodes.new("ShaderNodeEmission"); em.name = "TmpMetal"
-    v = p.inputs["Metallic"].default_value if p else 0.0
-    em.inputs["Color"].default_value = (v, v, v, 1); em.inputs["Strength"].default_value = 1.0
-    if p and p.inputs["Metallic"].links:
-        nt.links.new(p.inputs["Metallic"].links[0].from_socket, em.inputs["Color"])
-    nt.links.new(em.outputs[0], out.inputs["Surface"])
-met = imagen("T_Filo_Metalico", True); hornear("EMIT", met, 1)
-for m in mats:
-    nt = m.node_tree; out = nt.nodes.get("Material Output")
-    if guardados[m.name]:
-        nt.links.new(guardados[m.name], out.inputs["Surface"])
-    nt.nodes.remove(nt.nodes["TmpMetal"])
-# sombra de contacto (AO) metida suave en el color, para que se lea el volumen
-c = np.array(col.pixels[:], dtype=np.float32).reshape(-1, 4)
-a = np.array(ao.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :1]
-c[:, :3] *= 0.45 + 0.55 * a
-col.pixels.foreach_set(c.ravel())
-for im, n in ((col, "T_Filo_Color.png"), (ao, "T_Filo_AO.png"), (rug, "T_Filo_Rugosidad.png"),
-              (nor, "T_Filo_Normal.png"), (emi, "T_Filo_Emisivo.png"), (met, "T_Filo_Metalico.png")):
-    guardar(im, n)
-print("TEXTURAS_OK")
+    # material unico con las texturas horneadas (asi tambien se ve en Blender)
+    mf = bpy.data.materials.new("Filo"); mf.use_nodes = True
+    nt = mf.node_tree; p = nt.nodes["Principled BSDF"]
+    def tex(im, x):
+        n = nt.nodes.new("ShaderNodeTexImage"); n.image = im; n.location = (-600, x); return n
+    nt.links.new(tex(col, 300).outputs[0], p.inputs["Base Color"])
+    nt.links.new(tex(rug, 0).outputs[0], p.inputs["Roughness"])
+    nt.links.new(tex(met, -300).outputs[0], p.inputs["Metallic"])
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex(nor, -600).outputs[0], nm.inputs["Color"])
+    nt.links.new(nm.outputs[0], p.inputs["Normal"])
+    nt.links.new(tex(emi, -900).outputs[0], p.inputs["Emission Color"]); p.inputs["Emission Strength"].default_value = 20.0
+    filo.data.materials.clear(); filo.data.materials.append(mf)
+    for pl in filo.data.polygons:
+        pl.material_index = 0
 
-# material unico con las texturas horneadas (asi tambien se ve en Blender)
-mf = bpy.data.materials.new("Filo"); mf.use_nodes = True
-nt = mf.node_tree; p = nt.nodes["Principled BSDF"]
-def tex(im, x):
-    n = nt.nodes.new("ShaderNodeTexImage"); n.image = im; n.location = (-600, x); return n
-nt.links.new(tex(col, 300).outputs[0], p.inputs["Base Color"])
-nt.links.new(tex(rug, 0).outputs[0], p.inputs["Roughness"])
-nt.links.new(tex(met, -300).outputs[0], p.inputs["Metallic"])
-nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex(nor, -600).outputs[0], nm.inputs["Color"])
-nt.links.new(nm.outputs[0], p.inputs["Normal"])
-nt.links.new(tex(emi, -900).outputs[0], p.inputs["Emission Color"]); p.inputs["Emission Strength"].default_value = 20.0
-filo.data.materials.clear(); filo.data.materials.append(mf)
-for pl in filo.data.polygons:
-    pl.material_index = 0
-
-# ---------------------------------------------------------------- prueba visual: pose de referencia y una pose de brazos
-for o in list(scn.objects):
-    if o.type == "MESH" and o is not filo and o.name != "Piso":
-        o.hide_render = True
-cam = scn.camera; cam.data.lens = 60
-cam.location = (0, -6.2, 1.0)
-cam.rotation_euler = (Vector((0, 0, 0.95)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-scn.cycles.samples = 48; scn.render.resolution_x = 900; scn.render.resolution_y = 1100
-scn.render.filepath = os.path.join(PNG, "rig_ref.png"); bpy.ops.render.render(write_still=True)
-sel([A]); bpy.ops.object.mode_set(mode="POSE")
-A.pose.bones["upperarm_l"].rotation_mode = "XYZ"; A.pose.bones["upperarm_l"].rotation_euler = (0, 0, math.radians(50))
-A.pose.bones["lowerarm_r"].rotation_mode = "XYZ"; A.pose.bones["lowerarm_r"].rotation_euler = (0, 0, math.radians(-60))
-A.pose.bones["thigh_l"].rotation_mode = "XYZ"; A.pose.bones["thigh_l"].rotation_euler = (0, 0, math.radians(40))
-bpy.ops.object.mode_set(mode="OBJECT")
-scn.render.filepath = os.path.join(PNG, "rig_pose.png"); bpy.ops.render.render(write_still=True)
-sel([A]); bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT"); bpy.ops.pose.transforms_clear()
-bpy.ops.object.mode_set(mode="OBJECT")
+    # ---------------------------------------------------------------- prueba visual: pose de referencia y una pose de brazos
+    for o in list(scn.objects):
+        if o.type == "MESH" and o is not filo and o.name != "Piso":
+            o.hide_render = True
+    cam = scn.camera; cam.data.lens = 60
+    cam.location = (0, -6.2, 1.0)
+    cam.rotation_euler = (Vector((0, 0, 0.95)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scn.cycles.samples = 48; scn.render.resolution_x = 900; scn.render.resolution_y = 1100
+    scn.render.filepath = os.path.join(PNG, "rig_ref.png"); bpy.ops.render.render(write_still=True)
+    sel([A]); bpy.ops.object.mode_set(mode="POSE")
+    A.pose.bones["upperarm_l"].rotation_mode = "XYZ"; A.pose.bones["upperarm_l"].rotation_euler = (0, 0, math.radians(50))
+    A.pose.bones["lowerarm_r"].rotation_mode = "XYZ"; A.pose.bones["lowerarm_r"].rotation_euler = (0, 0, math.radians(-60))
+    A.pose.bones["thigh_l"].rotation_mode = "XYZ"; A.pose.bones["thigh_l"].rotation_euler = (0, 0, math.radians(40))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    scn.render.filepath = os.path.join(PNG, "rig_pose.png"); bpy.ops.render.render(write_still=True)
+    sel([A]); bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT"); bpy.ops.pose.transforms_clear()
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---------------------------------------------------------------- exportar
 # se guarda en metros para las vistas previas, y se exporta en centimetros reales:

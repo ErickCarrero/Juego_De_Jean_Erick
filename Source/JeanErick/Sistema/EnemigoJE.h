@@ -1,0 +1,349 @@
+// Enemigos: datos (UDatosEnemigoJE) + una clase base (AEnemigoJE) con la logica comun de todos:
+// quieto, perseguir, TELEGRAFIAR (el ataque se ve venir: el cuerpo avisa y en el piso se dibuja la zona que va a
+// golpear), atacar, recuperarse, aguante y STAGGER, knockback, aturdido, muerte y fases de jefe.
+//
+// Tipos: Normal, Especial, Mini jefe y Jefe. Los mini jefes y jefes muestran su barra de vida arriba en la pantalla.
+// Un enemigo nuevo es un Data Asset (vida, aguante, ataques, fases, malla). Si ademas necesita un cuerpo o
+// efectos propios, se hace una clase hija y se reescriben las funciones Al... (como AMonstruoPrueba).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Engine/DataAsset.h"
+#include "DanoJE.h"
+#include "EnemigoJE.generated.h"
+
+class UStaticMeshComponent;
+class UTextRenderComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UStaticMesh;
+class APawn;
+class SWidget;
+
+UENUM(BlueprintType)
+enum class ETipoEnemigoJE : uint8
+{
+	Normal,
+	Especial,
+	MiniJefe UMETA(DisplayName = "Mini jefe"),
+	Jefe
+};
+
+UENUM(BlueprintType)
+enum class EFormaAtaqueEnemigoJE : uint8
+{
+	/** Golpe al frente en arco. */
+	Frontal,
+	/** Todo alrededor. */
+	Area,
+	/** Se lanza hacia adelante y golpea lo que encuentre en el camino. */
+	Embestida
+};
+
+USTRUCT(BlueprintType)
+struct JEANERICK_API FAtaqueEnemigoJE
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	FName Nombre;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	EFormaAtaqueEnemigoJE Forma = EFormaAtaqueEnemigoJE::Frontal;
+
+	/** Se acerca hasta esta distancia (cm) antes de empezar el ataque. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float DistanciaParaUsar = 190.f;
+
+	/** Hasta donde llega el golpe (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float AlcanceGolpe = 290.f;
+
+	/** Frontal: 1 = solo justo al frente, 0 = media vuelta. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "-1", ClampMax = "1"))
+	float AnchoArco = 0.3f;
+
+	/** Embestida: cuanto recorre (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float DistanciaEmbestida = 700.f;
+
+	/** Segundos de aviso antes de pegar (cuanto se ve venir). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0.1"))
+	float Telegrafo = 0.75f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float Dano = 18.f;
+
+	/** Segundos que queda vulnerable despues de pegar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float Recuperacion = 1.1f;
+
+	/** Segundos antes de poder repetir este ataque. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float Enfriamiento = 0.f;
+
+	/** Que tan seguido lo elige entre los que puede usar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float Peso = 1.f;
+
+	/** Solo desde esta fase (jefes; 0 = desde el inicio). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	int32 FaseMinima = 0;
+
+	/** Si la guardia lo puede bloquear y hacer parry. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	bool bBloqueable = true;
+
+	/** Color del aviso en el piso (rojo = normal; violeta = imparable, por ejemplo). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
+	FLinearColor ColorAviso = FLinearColor(1.f, 0.25f, 0.12f);
+};
+
+/** Fase de jefe: se activa al bajar de cierta vida. */
+USTRUCT(BlueprintType)
+struct JEANERICK_API FFaseEnemigoJE
+{
+	GENERATED_BODY()
+
+	/** Vida (0 a 1) a la que empieza esta fase. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fase", meta = (ClampMin = "0", ClampMax = "1"))
+	float UmbralVida = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fase", meta = (ClampMin = "0.1"))
+	float MultVelocidad = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fase", meta = (ClampMin = "0"))
+	float MultDano = 1.2f;
+
+	/** < 1 = avisa menos tiempo (mas dificil). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fase", meta = (ClampMin = "0.2"))
+	float MultTelegrafo = 0.85f;
+
+	/** Texto que aparece en la barra de jefe al entrar a la fase. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fase")
+	FText Aviso;
+};
+
+UCLASS(BlueprintType)
+class JEANERICK_API UDatosEnemigoJE : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("Enemigo"), GetFName()); }
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Datos")
+	FText Nombre;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Datos")
+	ETipoEnemigoJE Tipo = ETipoEnemigoJE::Normal;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "1"))
+	float VidaMax = 300.f;
+
+	/** Armadura: 100 = recibe la mitad del dano. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida")
+	float Defensa = 0.f;
+
+	/** Dano que aguanta antes de tambalearse (stagger). 0 = nunca se tambalea. Los pesados restan 50% mas. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0"))
+	float Aguante = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0"))
+	float DuracionStagger = 1.4f;
+
+	/** 0 = lo empujan normal, 1 = no se mueve. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0", ClampMax = "1"))
+	float ResistenciaEmpuje = 0.f;
+
+	/** 0 = se aturde normal, 1 = nunca. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0", ClampMax = "1"))
+	float ResistenciaAturdir = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float Velocidad = 260.f;
+
+	/** Que tan rapido gira hacia su objetivo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float Giro = 6.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float RadioDeteccion = 1400.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float RadioOlvido = 2200.f;
+
+	/** Pausa (al azar entre min y max) despues de cada ataque antes de elegir el siguiente. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
+	FVector2D PausaEntreAtaques = FVector2D(0.4f, 1.0f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
+	TArray<FAtaqueEnemigoJE> Ataques;
+
+	/** Fases de jefe, de mayor a menor vida (ej. 0.6 y 0.3). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
+	TArray<FFaseEnemigoJE> Fases;
+
+	/** Vuelve a aparecer en su lugar al morir (munecos de entrenamiento). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muerte")
+	bool bReaparece = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muerte", meta = (ClampMin = "0"))
+	float TiempoMuerte = 5.f;
+
+	// ---------- Presentacion (para enemigos hechos solo con datos) ----------
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	TSoftObjectPtr<UStaticMesh> Malla;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	TSoftObjectPtr<UMaterialInterface> Material;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	FVector EscalaMalla = FVector(1.f);
+
+	/** Altura de la barra de vida sobre el enemigo (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	float AlturaBarra = 215.f;
+};
+
+UENUM()
+enum class EEstadoEnemigoJE : uint8
+{
+	Quieto,
+	Persiguiendo,
+	Telegrafiando,
+	Atacando,
+	Recuperando,
+	Stagger,
+	Aturdido,
+	Muerto
+};
+
+UCLASS(Blueprintable)
+class JEANERICK_API AEnemigoJE : public AActor, public IObjetivoDanoJE
+{
+	GENERATED_BODY()
+
+public:
+	AEnemigoJE();
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Datos del enemigo. Vacio = los que define la clase en LlenarDatosPorDefecto. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemigo")
+	TObjectPtr<UDatosEnemigoJE> Datos;
+
+	// IObjetivoDanoJE
+	virtual float RecibirDanoJE(const FInfoDanoJE& Info) override;
+	virtual bool EstaVivoJE() const override { return EstaVivo(); }
+
+	void Aturdir(float Segundos);
+	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
+	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
+	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
+	float VidaActual() const { return Vida; }
+	float VidaMaxima() const;
+	FText NombreVisible() const;
+	ETipoEnemigoJE Tipo() const;
+
+protected:
+	/** Datos por defecto de la clase (si no se asigno un Data Asset). */
+	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const;
+
+	// ---------- Para las clases hijas (cuerpo y efectos propios) ----------
+	/** Cada cuadro, despues de la logica: mover el cuerpo segun Estado, ProgresoTelegrafo(), etc. */
+	virtual void ActualizarCuerpo(float Dt);
+	virtual void AlRecibirGolpe(const FInfoDanoJE& Info) {}
+	virtual void AlEmpezarAtaque(const FAtaqueEnemigoJE& Ataque) {}
+	virtual void AlGolpear(const FAtaqueEnemigoJE& Ataque) {}
+	virtual void AlStagger() {}
+	virtual void AlMorir() {}
+	virtual void AlReaparecer() {}
+	virtual void AlCambiarFase(int32 NuevaFase) {}
+
+	/** 0 a 1 durante el aviso del ataque. */
+	float ProgresoTelegrafo() const;
+	/** 1 al morir, baja a 0 hasta desaparecer o reaparecer. */
+	float RestanteMuerte() const;
+	const FAtaqueEnemigoJE* AtaqueActual() const;
+	const UDatosEnemigoJE* D() const { return DatosEnUso; }
+	/** Reaccion corta a cada golpe (estremecerse): el cuerpo se va hacia atras, se ladea y se aplasta un
+	 *  poco, y vuelve. Es solo visual (no corta lo que el enemigo estaba haciendo; para eso esta el aguante). */
+	float FuerzaGolpeado() const;
+	/** Desplazamiento del cuerpo (en el espacio del actor) y ladeo por el ultimo golpe. */
+	FVector DesplazamientoGolpe() const;
+	FRotator LadeoGolpe() const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<USceneComponent> Raiz;
+	/** Malla del Data Asset (enemigos hechos solo con datos). */
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<UStaticMeshComponent> Malla;
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<UTextRenderComponent> Barra;
+	/** Aviso en el piso: el borde de la zona y el relleno que crece hasta el golpe. */
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<UStaticMeshComponent> AvisoBorde;
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<UStaticMeshComponent> AvisoRelleno;
+
+	EEstadoEnemigoJE Estado = EEstadoEnemigoJE::Quieto;
+	float Tiempo = 0.f;
+	float Reloj = 0.f;
+	/** Segundos que le quedan de "recien golpeado" (para la reaccion del cuerpo). */
+	float Golpeado = 0.f;
+	float GolpeadoTotal = 0.15f;
+	/** De donde vino el ultimo golpe hacia el enemigo (mundo, horizontal) y que tan fuerte fue (0 a 1). */
+	FVector DirGolpe = FVector::ZeroVector;
+	float PesoGolpe = 0.f;
+	FVector Casa = FVector::ZeroVector;
+	FVector Empuje = FVector::ZeroVector;
+	int32 FaseJefe = 0;
+
+private:
+	APawn* BuscarObjetivo() const;
+	int32 ElegirAtaque(float Distancia) const;
+	float DistanciaDeseada() const;
+	void EmpezarAtaque(int32 i);
+	void Golpear();
+	void GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A);
+	void TerminarAtaque();
+	void Morir();
+	void Reaparecer();
+	void PegarAlSuelo();
+	void ActualizarBarra();
+	void ActualizarAviso();
+	void MostrarAviso(bool bVisible);
+	void Stagger();
+	void RevisarFase();
+	float MultFase(int32 Que) const;
+	void CrearBarraJefe();
+	void QuitarBarraJefe();
+
+	UPROPERTY()
+	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatBorde;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatRelleno;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Cubo;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Cilindro;
+
+	float Vida = 300.f;
+	float AguanteActual = 0.f;
+	float SinDano = 0.f;
+	int32 Elegido = INDEX_NONE;
+	float TelegrafoTotal = 1.f;
+	TArray<float> ListoEn;
+	TWeakObjectPtr<APawn> Objetivo;
+	FVector InicioEmbestida = FVector::ZeroVector;
+	float AvanceEmbestida = 0.f;
+	TArray<TWeakObjectPtr<APawn>> GolpeadosEmbestida;
+	float TextoFaseRestante = 0.f;
+	FText TextoFase;
+	TSharedPtr<SWidget> BarraJefe;
+};

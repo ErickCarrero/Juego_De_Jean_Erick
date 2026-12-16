@@ -29,6 +29,7 @@ class SWidget;
 class AMuestraVendible;
 class AClienteNave;
 class ANaveBase;
+class ASalaEntrenamiento;
 
 /** Pedido del tablero: trae Cantidad muestras de un tipo y cobra el bono. */
 struct FContratoNave
@@ -274,6 +275,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelBodega;
 
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
+	TObjectPtr<UTextRenderComponent> CartelEntrenamiento;
+
+	/** Puerta corrediza de la entrada: dos hojas de madera con flejes de hierro. */
+	UPROPERTY(VisibleAnywhere, Category = "Nave|Puerta")
+	TArray<TObjectPtr<UStaticMeshComponent>> PuertaTienda;
+
+	/** Si la tienda empieza abierta (si esta cerrada no entran clientes). */
+	UPROPERTY(EditAnywhere, Category = "Nave|Clientes")
+	bool bEmpiezaAbierta = false;
+
 	/** Lamparas interiores: 2 filas de 3, repartidas por la nave. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Luces")
 	TArray<TObjectPtr<UPointLightComponent>> Luces;
@@ -340,7 +352,9 @@ private:
 
 	// ---------- Terminal ----------
 	FVector PosicionTerminal() const;
-	void AbrirTerminal(APlayerController* PC);
+	/** bRumbo = abre en la pestana de rumbo (consola del centro); si no, en mejoras. */
+	void AbrirTerminal(APlayerController* PC, bool bRumbo = false);
+	void RefrescarMundos();
 	void CerrarTerminal();
 	void PedirCierre();
 	void AlPresionarUsar();
@@ -391,6 +405,19 @@ private:
 	void ProcesarComando(const FString& Comando);
 	void Escribir(const FString& Texto, int32 Tipo = 0);
 	bool AplicarMejora(const FString& Id, APawn* Quien = nullptr);
+	/** Compra e instala una mejora del catalogo (terminal de texto y panel). Mensaje = lo que se le dice al jugador. */
+	bool ComprarMejora(const FString& Id, FString& Mensaje);
+	/** Rellena las tarjetas del panel con el catalogo y los creditos actuales. */
+	void RefrescarPanelMejoras();
+	void SonarInterfaz(const TCHAR* Nombre);
+	/** Texto vivo de la pantalla grande de la terminal de la nave. */
+	void ActualizarPantallaNave();
+	FString TextoPantallaNave;
+
+	// ---------- Capturas automaticas de la nave (-FotosNave) ----------
+	void PrepararFotosNave();
+	void FotoNave(const FString& Nombre);
+	void Despues(float Segundos, TFunction<void()> Que);
 
 	// ---------- Exhibidores ----------
 	static constexpr int32 MaxExhibidores = 12;
@@ -439,7 +466,20 @@ private:
 
 	TSharedPtr<STerminalNave> Terminal;
 
-	void CrearZonaDePrueba();
+	// ---------- Puerta de la tienda (abrir y cerrar) ----------
+	bool bTiendaAbierta = false;
+	float AperturaPuerta = 0.f;
+	FVector PosicionPuertaTienda() const;
+	void AbrirCerrarTienda();
+	void ActualizarPuertaTienda(float DeltaSeconds);
+	void ColocarPuertaTienda();
+	void PintarCartelTienda();
+	bool CercaDePuertaTienda(const APawn* Jugador) const;
+
+	// ---------- Sala de entrenamiento (aparte, como la nave) ----------
+	TWeakObjectPtr<ASalaEntrenamiento> Sala;
+	FVector PosicionPuertaEntrenamiento() const;
+	void ViajarSala(APlayerController* PC, APawn* Jugador, bool bEntrar);
 	TSharedPtr<SWidget> TerminalEnPantalla;
 	TWeakObjectPtr<APlayerController> JugadorTerminal;
 	TSet<FString> Compradas;

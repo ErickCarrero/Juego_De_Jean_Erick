@@ -11,6 +11,12 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Components/StaticMeshComponent.h"
+#include "Sound/SoundBase.h"
+#include "Misc/PackageName.h"
 
 namespace
 {
@@ -33,6 +39,76 @@ namespace
 	const FVector PosArmadura(-470.f, BA - 140.f, 0.f);
 	const FVector PosArmas(-20.f, BA, 0.f);
 	const FVector PosHolo(-150.f, 0.f, 0.f);
+
+	// Bahia de instalaciones: ranuras en la pared izquierda del puente, mirando hacia adentro (+Y).
+	constexpr float XBahia0 = XPuente + 48.f;
+	constexpr float PasoBahia = 82.f;
+
+	// Papel de cada pieza de un modulo instalado (que material lleva).
+	enum ERolParte : uint8 { RCuerpo, ROro, RGrafito, RAcento, ROculta };
+	struct FParte
+	{
+		int32 Malla;      // 0 cubo, 1 cilindro, 2 esfera
+		FVector Centro;   // relativo a la base del modulo (encima del pedestal)
+		FVector Tam;      // cm
+		FRotator Giro;
+		ERolParte Rol;
+	};
+	TArray<FParte> PartesDe(EFormaMejoraNaveJE Forma)
+	{
+		const FRotator Z = FRotator::ZeroRotator;
+		switch (Forma)
+		{
+		case EFormaMejoraNaveJE::Botas:
+			return {
+				{ 0, FVector(-14.f, -2.f, 30.f), FVector(18.f, 20.f, 40.f), Z, RCuerpo },
+				{ 0, FVector(14.f, -2.f, 30.f), FVector(18.f, 20.f, 40.f), Z, RCuerpo },
+				{ 0, FVector(0.f, 6.f, 6.f), FVector(54.f, 36.f, 12.f), Z, RGrafito },
+				{ 0, FVector(0.f, -14.f, 16.f), FVector(46.f, 4.f, 10.f), Z, RAcento },
+				{ 0, FVector(0.f, 1.f, 46.f), FVector(52.f, 24.f, 5.f), Z, ROro } };
+		case EFormaMejoraNaveJE::Resortes:
+			return {
+				{ 1, FVector(0.f, 0.f, 6.f), FVector(48.f, 48.f, 12.f), Z, RGrafito },
+				{ 1, FVector(0.f, 0.f, 40.f), FVector(20.f, 20.f, 56.f), Z, ROro },
+				{ 1, FVector(0.f, 0.f, 72.f), FVector(44.f, 44.f, 8.f), Z, RCuerpo },
+				{ 1, FVector(0.f, 0.f, 30.f), FVector(32.f, 32.f, 3.f), Z, RAcento },
+				{ 1, FVector(0.f, 0.f, 52.f), FVector(32.f, 32.f, 3.f), Z, RAcento } };
+		case EFormaMejoraNaveJE::Linterna:
+			return {
+				{ 2, FVector(0.f, 0.f, 42.f), FVector(44.f, 44.f, 46.f), Z, RCuerpo },
+				{ 0, FVector(0.f, 19.f, 44.f), FVector(30.f, 8.f, 11.f), Z, RAcento },
+				{ 0, FVector(17.f, 4.f, 66.f), FVector(13.f, 22.f, 12.f), Z, RGrafito },
+				{ 1, FVector(17.f, 16.f, 66.f), FVector(10.f, 10.f, 4.f), FRotator(0.f, 0.f, 90.f), RAcento },
+				{ 1, FVector(0.f, 0.f, 9.f), FVector(16.f, 16.f, 18.f), Z, ROro } };
+		case EFormaMejoraNaveJE::Escaner:
+			return {
+				{ 1, FVector(0.f, 0.f, 36.f), FVector(9.f, 9.f, 56.f), Z, RGrafito },
+				{ 2, FVector(0.f, 4.f, 68.f), FVector(50.f, 12.f, 50.f), Z, RCuerpo },
+				{ 0, FVector(0.f, 0.f, 8.f), FVector(40.f, 34.f, 16.f), Z, RGrafito },
+				{ 2, FVector(0.f, 14.f, 68.f), FVector(9.f, 9.f, 9.f), Z, RAcento },
+				{ 1, FVector(0.f, 0.f, 17.f), FVector(30.f, 30.f, 3.f), Z, ROro } };
+		case EFormaMejoraNaveJE::Jaula:
+			return {
+				{ 0, FVector(0.f, 0.f, 4.f), FVector(58.f, 48.f, 8.f), Z, RGrafito },
+				{ 0, FVector(0.f, 0.f, 76.f), FVector(58.f, 48.f, 6.f), Z, ROro },
+				{ 0, FVector(0.f, 0.f, 40.f), FVector(52.f, 42.f, 64.f), Z, RAcento },
+				{ 2, FVector(0.f, 0.f, 28.f), FVector(22.f, 22.f, 20.f), Z, RCuerpo },
+				{ 0, FVector(0.f, 0.f, 82.f), FVector(20.f, 20.f, 6.f), Z, RCuerpo } };
+		default:
+			return {
+				{ 0, FVector(0.f, 0.f, 30.f), FVector(46.f, 38.f, 60.f), Z, RCuerpo },
+				{ 0, FVector(0.f, 0.f, 44.f), FVector(50.f, 42.f, 5.f), Z, ROro },
+				{ 0, FVector(0.f, 0.f, 64.f), FVector(32.f, 26.f, 8.f), Z, RGrafito },
+				{ 0, FVector(0.f, 20.f, 26.f), FVector(28.f, 2.f, 26.f), Z, RAcento },
+				{ 0, FVector::ZeroVector, FVector(1.f), Z, ROculta } };
+		}
+	}
+
+	float Suave(float T)
+	{
+		T = FMath::Clamp(T, 0.f, 1.f);
+		return T * T * (3.f - 2.f * T);
+	}
 
 	FVector Casilla(int32 i)
 	{
@@ -153,6 +229,113 @@ ANaveBase::ANaveBase()
 	Cartel(TEXT("CartelMundo"), 24.f)->SetText(FText::FromString(TEXT("")));
 	CartelCasillero = Cartel(TEXT("CartelCasillero"), 26.f);
 	CartelCasillero->SetText(FText::FromString(TEXT("CASILLERO")));
+	// Carteles[6]: titulo de la bahia.
+	Cartel(TEXT("CartelBahia"), 20.f)->SetText(FText::FromString(TEXT("BAHIA DE INSTALACIONES")));
+
+	MallaCubo = Cubo.Object;
+	MallaCil = Cil.Object;
+	MallaEsf = Esf.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Brillo(TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MArm(TEXT("/Game/Nave/Materiales/MI_Nave_Armadura.MI_Nave_Armadura"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MOro(TEXT("/Game/Nave/Materiales/MI_Nave_Oro.MI_Nave_Oro"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MGraf(TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito"));
+	MatBrillo = Brillo.Object;
+	MatArmadura = MArm.Object;
+	MatOro = MOro.Object;
+	MatGrafito = MGraf.Object;
+	CrearBahia();
+
+	// Ambiente: dos anillos que giran alrededor del planeta y el haz del proyector.
+	auto CrearHolo = [this](const TCHAR* Nombre, UStaticMesh* Malla)
+	{
+		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nombre);
+		C->SetupAttachment(Raiz);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Malla);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		if (MatBrillo)
+		{
+			C->SetMaterial(0, MatBrillo);
+		}
+		return C;
+	};
+	AnilloHolo = CrearHolo(TEXT("AnilloHolo"), Cil.Object);
+	AnilloHolo2 = CrearHolo(TEXT("AnilloHolo2"), Cil.Object);
+	HazHolo = CrearHolo(TEXT("HazHolo"), Cil.Object);
+
+	// Camara que filma solo el planeta para la pantalla de rumbo (se enciende al abrir esa pestana).
+	CamaraHolo = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("CamaraHolo"));
+	CamaraHolo->SetupAttachment(Raiz);
+	CamaraHolo->bCaptureEveryFrame = false;
+	CamaraHolo->bCaptureOnMovement = false;
+	CamaraHolo->FOVAngle = 38.f;
+	CamaraHolo->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+	CamaraHolo->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+
+	// Pantalla grande de la terminal: texto vivo (creditos, instaladas).
+	CartelPantalla = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CartelPantalla"));
+	CartelPantalla->SetupAttachment(Raiz);
+	CartelPantalla->SetHorizontalAlignment(EHTA_Center);
+	CartelPantalla->SetVerticalAlignment(EVRTA_TextCenter);
+	CartelPantalla->SetWorldSize(13.f);
+	CartelPantalla->SetTextRenderColor(FColor(120, 255, 170));
+	CartelPantalla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CartelPantalla->SetText(FText::FromString(TEXT("BIO-TERMINAL\n[E] abrir")));
+
+	// Zumbido de fondo de la nave (si el sonido existe).
+	Zumbido = CreateDefaultSubobject<UAudioComponent>(TEXT("Zumbido"));
+	Zumbido->SetupAttachment(Raiz);
+	Zumbido->bAutoActivate = false;
+	Zumbido->bAllowSpatialization = false;
+}
+
+void ANaveBase::CrearBahia()
+{
+	for (int32 i = 0; i < MaxModulos; ++i)
+	{
+		USceneComponent* S = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Modulo%d"), i));
+		S->SetupAttachment(Raiz);
+		S->SetMobility(EComponentMobility::Movable);
+		Soportes.Add(S);
+		for (int32 k = 0; k < PartesPorModulo; ++k)
+		{
+			UStaticMeshComponent* P = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Modulo%d_Parte%d"), i, k));
+			P->SetupAttachment(S);
+			P->SetMobility(EComponentMobility::Movable);
+			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			P->SetCastShadow(false);
+			PartesModulo.Add(P);
+		}
+		UStaticMeshComponent* H = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Modulo%d_Haz"), i));
+		H->SetupAttachment(Raiz);
+		H->SetMobility(EComponentMobility::Movable);
+		H->SetStaticMesh(MallaCil);
+		H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		H->SetCastShadow(false);
+		H->SetVisibility(false);
+		HacesModulo.Add(H);
+
+		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Modulo%d_Luz"), i));
+		L->SetupAttachment(Raiz);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(3.f);
+		L->SetAttenuationRadius(240.f);
+		L->SetCastShadows(false);
+		LucesModulo.Add(L);
+
+		for (int32 j = 0; j < 2; ++j)
+		{
+			UTextRenderComponent* T = CreateDefaultSubobject<UTextRenderComponent>(*FString::Printf(TEXT("Modulo%d_%s"), i, j == 0 ? TEXT("Nombre") : TEXT("Estado")));
+			T->SetupAttachment(Raiz);
+			T->SetHorizontalAlignment(EHTA_Center);
+			T->SetVerticalAlignment(EVRTA_TextCenter);
+			T->SetWorldSize(j == 0 ? 10.f : 9.f);
+			T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			(j == 0 ? NombresModulo : EstadosModulo).Add(T);
+		}
+	}
 }
 
 UInstancedStaticMeshComponent* ANaveBase::Pieza(const TCHAR* Nombre, UStaticMesh* Malla, const TCHAR* Material, bool bColision)
@@ -436,6 +619,392 @@ void ANaveBase::Armar()
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
 	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + 40.f, 310.f));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 46.f, AltoPuente + 212.f));
+	Carteles[6]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+
+	// ---------- Pantalla de la terminal ----------
+	CartelPantalla->SetRelativeLocation(PosConsola + FVector(17.f, 0.f, 155.f));
+	CartelPantalla->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+
+	// ---------- Proyector del holograma: haz suave y anillos ----------
+	HazHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 101.f + 37.f));
+	HazHolo->SetRelativeScale3D(FVector(0.07f, 0.07f, 0.74f));
+	HazHolo->SetVisibility(false);
+	AnilloHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f));
+	AnilloHolo->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.004f));
+	AnilloHolo2->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 103.f));
+	AnilloHolo2->SetRelativeScale3D(FVector(1.f, 1.f, 0.004f));
+
+	// Un poco desde arriba: el plano de escaneo se ve como elipse y no como una raya.
+	CamaraHolo->SetRelativeLocation(PosHolo + FVector(-170.f, 0.f, 175.f + 46.f));
+	CamaraHolo->SetRelativeRotation((FVector(170.f, 0.f, -46.f)).Rotation());
+
+	ArmarBahia();
+}
+
+FVector ANaveBase::LocalModulo(int32 i) const
+{
+	return FVector(XBahia0 + i * PasoBahia, -BA + 62.f, AltoPuente + 34.f);
+}
+
+void ANaveBase::ArmarBahia()
+{
+	// Ranuras fijas (piezas instanciadas): panel con luz atras, marco dorado, pedestal y emisor arriba.
+	for (int32 i = 0; i < MaxModulos; ++i)
+	{
+		const float X = XBahia0 + i * PasoBahia;
+		const float Yw = -BA;
+		// Fondo oscuro con dos filos de luz a los lados: el holograma resalta encima.
+		Caja(Metal, FVector(X, Yw + 14.f, AltoPuente), FVector(78.f, 12.f, 168.f));
+		Caja(Consola, FVector(X, Yw + 21.f, AltoPuente + 40.f), FVector(64.f, 2.f, 112.f));
+		for (float S : { -1.f, 1.f })
+		{
+			Caja(Luz, FVector(X + S * 30.f, Yw + 23.f, AltoPuente + 44.f), FVector(2.f, 2.f, 104.f));
+		}
+		Caja(Consola, FVector(X, Yw + 62.f, AltoPuente), FVector(68.f, 58.f, 30.f));
+		Caja(Oro, FVector(X, Yw + 62.f, AltoPuente + 30.f), FVector(72.f, 62.f, 3.f));
+		Caja(LuzCil, FVector(X, Yw + 62.f, AltoPuente + 33.f), FVector(50.f, 50.f, 1.f));
+		Caja(Luz, FVector(X, Yw + 92.f, AltoPuente + 14.f), FVector(48.f, 1.f, 2.f));
+		for (float S : { -1.f, 1.f })
+		{
+			Caja(Oro, FVector(X + S * 39.f, Yw + 18.f, AltoPuente), FVector(4.f, 10.f, 168.f));
+		}
+		Caja(Metal, FVector(X, Yw + 29.f, AltoPuente + 156.f), FVector(14.f, 22.f, 8.f));
+		Caja(Metal, FVector(X, Yw + 62.f, AltoPuente + 152.f), FVector(44.f, 44.f, 12.f));
+		Caja(OroCil, FVector(X, Yw + 62.f, AltoPuente + 150.f), FVector(34.f, 34.f, 2.f));
+		Caja(LuzCil, FVector(X, Yw + 62.f, AltoPuente + 149.f), FVector(24.f, 24.f, 1.f));
+	}
+	Caja(Oro, FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 18.f, AltoPuente + 166.f), FVector(PasoBahia * MaxModulos, 10.f, 5.f));
+
+	// Modulos segun el catalogo (las de siempre + Data Assets). Se conserva lo ya instalado.
+	TSet<FName> Ya;
+	for (const FModuloBahia& M : Modulos)
+	{
+		if (M.bInstalado)
+		{
+			Ya.Add(M.Datos.Id);
+		}
+	}
+	Modulos.Reset();
+	for (const FMejoraNaveJE& D : ULibreriaMejorasNaveJE::Catalogo())
+	{
+		if (Modulos.Num() >= MaxModulos)
+		{
+			break;
+		}
+		FModuloBahia M;
+		M.Datos = D;
+		M.bInstalado = Ya.Contains(D.Id);
+		Modulos.Add(M);
+	}
+	if (MatBrillo && MatFantasma.Num() != MaxModulos)
+	{
+		MatFantasma.Reset();
+		MatAcento.Reset();
+		for (int32 i = 0; i < MaxModulos; ++i)
+		{
+			MatFantasma.Add(UMaterialInstanceDynamic::Create(MatBrillo, this));
+			MatAcento.Add(UMaterialInstanceDynamic::Create(MatBrillo, this));
+		}
+	}
+	for (int32 i = 0; i < MaxModulos; ++i)
+	{
+		FormaModulo(i);
+		PintarModulo(i);
+	}
+}
+
+void ANaveBase::FormaModulo(int32 i)
+{
+	if (!Soportes.IsValidIndex(i))
+	{
+		return;
+	}
+	const FVector Local = LocalModulo(i);
+	Soportes[i]->SetRelativeLocation(Local);
+	Soportes[i]->SetRelativeRotation(FRotator::ZeroRotator);
+	Soportes[i]->SetRelativeScale3D(FVector(1.f));
+	LucesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 34.f, 70.f));
+	HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 62.f));
+	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 32.f, AltoPuente + 177.f));
+	NombresModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 92.5f, AltoPuente + 23.f));
+	EstadosModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+
+	const bool bHay = Modulos.IsValidIndex(i);
+	const TArray<FParte> Partes = PartesDe(bHay ? Modulos[i].Datos.Forma : EFormaMejoraNaveJE::Generica);
+	UStaticMesh* Mallas[] = { MallaCubo, MallaCil, MallaEsf };
+	for (int32 k = 0; k < PartesPorModulo; ++k)
+	{
+		UStaticMeshComponent* P = PartesModulo[i * PartesPorModulo + k];
+		const bool bUsa = bHay && Partes.IsValidIndex(k) && Partes[k].Rol != ROculta;
+		P->SetVisibility(bUsa);
+		if (!bUsa)
+		{
+			continue;
+		}
+		const FParte& F = Partes[k];
+		P->SetStaticMesh(Mallas[FMath::Clamp(F.Malla, 0, 2)]);
+		P->SetRelativeLocation(F.Centro);
+		P->SetRelativeRotation(F.Giro);
+		P->SetRelativeScale3D(F.Tam / 100.f);
+	}
+}
+
+void ANaveBase::PintarModulo(int32 i)
+{
+	if (!Soportes.IsValidIndex(i))
+	{
+		return;
+	}
+	const bool bHay = Modulos.IsValidIndex(i);
+	const FLinearColor Color = bHay ? Modulos[i].Datos.Color : FLinearColor(0.3f, 0.4f, 0.5f);
+	// Mientras se instala sigue siendo holograma hasta el destello (1 s).
+	const bool bReal = bHay && Modulos[i].bInstalado && (Modulos[i].TInstalar < 0.f || Modulos[i].TInstalar >= 1.f);
+	if (MatFantasma.IsValidIndex(i))
+	{
+		MatFantasma[i]->SetVectorParameterValue(TEXT("Color"), Color);
+		MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), 0.35f);
+		MatAcento[i]->SetVectorParameterValue(TEXT("Color"), Color);
+		MatAcento[i]->SetScalarParameterValue(TEXT("Fuerza"), 2.2f);
+		HacesModulo[i]->SetMaterial(0, MatFantasma[i]);
+	}
+	const TArray<FParte> Partes = PartesDe(bHay ? Modulos[i].Datos.Forma : EFormaMejoraNaveJE::Generica);
+	for (int32 k = 0; k < PartesPorModulo && Partes.IsValidIndex(k); ++k)
+	{
+		UMaterialInterface* M = MatFantasma.IsValidIndex(i) ? MatFantasma[i].Get() : nullptr;
+		if (bReal)
+		{
+			switch (Partes[k].Rol)
+			{
+			case RCuerpo: M = MatArmadura; break;
+			case ROro: M = MatOro; break;
+			case RGrafito: M = MatGrafito; break;
+			default: M = MatAcento.IsValidIndex(i) ? MatAcento[i].Get() : nullptr; break;
+			}
+		}
+		if (M)
+		{
+			PartesModulo[i * PartesPorModulo + k]->SetMaterial(0, M);
+		}
+		PartesModulo[i * PartesPorModulo + k]->SetCastShadow(bReal);
+	}
+
+	LucesModulo[i]->SetLightColor(Color);
+	LucesModulo[i]->SetIntensity(bReal ? 6.f : (bHay ? 1.5f : 0.f));
+	if (!bHay)
+	{
+		NombresModulo[i]->SetText(FText::FromString(TEXT("LIBRE")));
+		NombresModulo[i]->SetTextRenderColor(FColor(90, 110, 130));
+		EstadosModulo[i]->SetText(FText::GetEmpty());
+		return;
+	}
+	const FMejoraNaveJE& D = Modulos[i].Datos;
+	NombresModulo[i]->SetText(FText::FromString(D.Id.ToString().ToUpper()));
+	NombresModulo[i]->SetTextRenderColor(bReal ? FColor(255, 225, 160) : Color.ToFColor(true));
+	EstadosModulo[i]->SetText(FText::FromString(bReal ? TEXT("INSTALADO") : (Modulos[i].TInstalar >= 0.f ? TEXT("INSTALANDO") : FString::Printf(TEXT("%d cr"), D.Precio))));
+	EstadosModulo[i]->SetTextRenderColor(bReal ? FColor(140, 255, 170) : FColor(200, 220, 235));
+}
+
+int32 ANaveBase::IndiceModulo(FName Id) const
+{
+	return Modulos.IndexOfByPredicate([Id](const FModuloBahia& M) { return M.Datos.Id == Id; });
+}
+
+void ANaveBase::Instalar(FName Id, bool bAnimar)
+{
+	const int32 i = IndiceModulo(Id);
+	if (i == INDEX_NONE || Modulos[i].bInstalado)
+	{
+		return;
+	}
+	Modulos[i].bInstalado = true;
+	Modulos[i].TInstalar = bAnimar ? 0.f : -1.f;
+	if (bAnimar)
+	{
+		if (USoundBase* S = Sonido(TEXT("S_Nave_Instalar")))
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, S, PosicionModulo(i), 0.9f);
+		}
+	}
+	PintarModulo(i);
+}
+
+bool ANaveBase::EstaInstalada(FName Id) const
+{
+	const int32 i = IndiceModulo(Id);
+	return i != INDEX_NONE && Modulos[i].bInstalado;
+}
+
+int32 ANaveBase::NumInstaladas() const
+{
+	int32 N = 0;
+	for (const FModuloBahia& M : Modulos)
+	{
+		N += M.bInstalado ? 1 : 0;
+	}
+	return N;
+}
+
+FVector ANaveBase::PosicionModulo(int32 i) const
+{
+	return GetActorTransform().TransformPosition(LocalModulo(FMath::Clamp(i, 0, MaxModulos - 1)) + FVector(0.f, 0.f, 40.f));
+}
+
+FTransform ANaveBase::VistaBahia() const
+{
+	const FVector Centro = LocalModulo(0) + FVector(PasoBahia * (MaxModulos - 1) * 0.5f, 0.f, 50.f);
+	const FVector Ojo = Centro + FVector(-50.f, 330.f, 150.f);
+	const FRotator Giro = (Centro - Ojo).Rotation();
+	return FTransform(Giro, Ojo) * GetActorTransform();
+}
+
+FTransform ANaveBase::VistaTerminal() const
+{
+	const FVector Mira = PosConsola + FVector(0.f, -120.f, 120.f);
+	const FVector Ojo = PosConsola + FVector(-430.f, 140.f, 230.f);
+	return FTransform((Mira - Ojo).Rotation(), Ojo) * GetActorTransform();
+}
+
+void ANaveBase::FijarTextoPantalla(const FString& Texto)
+{
+	CartelPantalla->SetText(FText::FromString(Texto));
+}
+
+USoundBase* ANaveBase::Sonido(const TCHAR* Nombre) const
+{
+	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
+	if (!FPackageName::DoesPackageExist(Paquete))
+	{
+		return nullptr;
+	}
+	return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre));
+}
+
+void ANaveBase::AnimarBahia(float Dt)
+{
+	for (int32 i = 0; i < MaxModulos; ++i)
+	{
+		if (!Modulos.IsValidIndex(i))
+		{
+			continue;
+		}
+		FModuloBahia& M = Modulos[i];
+		const FVector Local = LocalModulo(i);
+		const float Fase = Tiempo * 2.1f + i * 1.3f;
+		if (M.TInstalar >= 0.f)
+		{
+			// Instalacion: el haz baja (0-0.35 s), el modulo se arma bajando (0.35-1.0 s),
+			// destello y queda instalado (1.0 s); el haz se cierra (1.0-1.5 s).
+			M.TInstalar += Dt;
+			const float T = M.TInstalar;
+			const float Haz = T < 1.f ? Suave(T / 0.35f) : 1.f - Suave((T - 1.f) / 0.5f);
+			HacesModulo[i]->SetVisibility(Haz > 0.01f);
+			HacesModulo[i]->SetRelativeScale3D(FVector(0.44f * FMath::Max(Haz, 0.05f), 0.44f * FMath::Max(Haz, 0.05f), 1.15f * Suave(T / 0.35f)));
+			HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 115.f - 57.5f * Suave(T / 0.35f)));
+			const float Baja = Suave((T - 0.35f) / 0.65f);
+			Soportes[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 45.f * (1.f - Baja)));
+			Soportes[i]->SetRelativeScale3D(FVector(FMath::Lerp(0.7f, 1.f, Baja)));
+			Soportes[i]->SetRelativeRotation(FRotator(0.f, 180.f * (1.f - Baja), 0.f));
+			if (MatFantasma.IsValidIndex(i))
+			{
+				MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), 0.6f + 2.4f * Suave(T / 1.f));
+			}
+			const float Destello = T >= 1.f ? FMath::Exp(-(T - 1.f) * 5.f) : Suave(T);
+			LucesModulo[i]->SetIntensity(6.f + 45.f * Destello);
+			if (T >= 1.f)
+			{
+				// Destello al quedar instalado: las luces del modulo brillan fuerte y el modulo "salta" un poco.
+				if (MatAcento.IsValidIndex(i))
+				{
+					MatAcento[i]->SetScalarParameterValue(TEXT("Fuerza"), 2.2f + 10.f * Destello);
+				}
+				Soportes[i]->SetRelativeScale3D(FVector(1.f + 0.14f * FMath::Exp(-(T - 1.f) * 7.f)));
+			}
+			if (T >= 1.f && T - Dt < 1.f)
+			{
+				PintarModulo(i);   // desde aqui, materiales reales
+			}
+			if (T >= 1.6f)
+			{
+				M.TInstalar = -1.f;
+				HacesModulo[i]->SetVisibility(false);
+				Soportes[i]->SetRelativeLocation(Local);
+				Soportes[i]->SetRelativeScale3D(FVector(1.f));
+				Soportes[i]->SetRelativeRotation(FRotator::ZeroRotator);
+				PintarModulo(i);
+			}
+			continue;
+		}
+		if (!M.bInstalado)
+		{
+			// Holograma de lo que se puede instalar: gira lento, flota y parpadea un poco.
+			Soportes[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 8.f + 3.f * FMath::Sin(Fase)));
+			Soportes[i]->SetRelativeRotation(FRotator(0.f, Tiempo * 25.f + i * 40.f, 0.f));
+			if (MatFantasma.IsValidIndex(i))
+			{
+				const float Parpadeo = FMath::Frac(Tiempo * 0.37f + i * 0.21f) < 0.03f ? 0.45f : 1.f;
+				MatFantasma[i]->SetScalarParameterValue(TEXT("Fuerza"), (0.42f + 0.07f * FMath::Sin(Fase * 2.3f)) * Parpadeo);
+			}
+		}
+		else
+		{
+			// Instalado: luz que respira y piezas que se mueven segun el modulo.
+			LucesModulo[i]->SetIntensity(6.f + 1.5f * FMath::Sin(Fase));
+			if (MatAcento.IsValidIndex(i))
+			{
+				MatAcento[i]->SetScalarParameterValue(TEXT("Fuerza"), 2.f + 0.5f * FMath::Sin(Fase * 1.7f));
+			}
+			if (M.Datos.Forma == EFormaMejoraNaveJE::Escaner)
+			{
+				// La antena barre de lado a lado.
+				Soportes[i]->SetRelativeRotation(FRotator(0.f, 35.f * FMath::Sin(Tiempo * 0.9f + i), 0.f));
+			}
+			else if (M.Datos.Forma == EFormaMejoraNaveJE::Resortes)
+			{
+				Soportes[i]->SetRelativeScale3D(FVector(1.f, 1.f, 1.f + 0.04f * FMath::Sin(Tiempo * 3.f)));
+			}
+		}
+	}
+}
+
+void ANaveBase::AnimarAmbiente(float Dt)
+{
+	if (!MatAnillo && MatBrillo)
+	{
+		MatAnillo = UMaterialInstanceDynamic::Create(MatBrillo, this);
+		MatHaz = UMaterialInstanceDynamic::Create(MatBrillo, this);
+		MatOnda = UMaterialInstanceDynamic::Create(MatBrillo, this);
+		AnilloHolo->SetMaterial(0, MatAnillo);
+		AnilloHolo2->SetMaterial(0, MatOnda);
+		HazHolo->SetMaterial(0, MatHaz);
+	}
+	const FLinearColor Color = LuzHolograma->GetLightColor();
+	// Plano de escaneo que sube y baja por el planeta (su ancho sigue la forma de la esfera)
+	// y una onda que sale del proyector cada 2.2 s.
+	const float Dz = 50.f * FMath::Sin(Tiempo * 0.8f);
+	const float Radio = 55.f * FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Square(Dz / 56.f))) + 2.f;
+	AnilloHolo->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f + Dz + FMath::Sin(Tiempo * 1.5f) * 4.f));
+	AnilloHolo->SetRelativeScale3D(FVector(Radio / 50.f, Radio / 50.f, 0.004f));
+	const float Onda = FMath::Frac(Tiempo / 2.2f);
+	AnilloHolo2->SetRelativeScale3D(FVector(FMath::Lerp(0.5f, 1.9f, Onda), FMath::Lerp(0.5f, 1.9f, Onda), 0.004f));
+	if (MatAnillo)
+	{
+		MatAnillo->SetVectorParameterValue(TEXT("Color"), Color);
+		MatAnillo->SetScalarParameterValue(TEXT("Fuerza"), 0.45f + 0.1f * FMath::Sin(Tiempo * 7.f));
+		MatHaz->SetVectorParameterValue(TEXT("Color"), Color);
+		MatHaz->SetScalarParameterValue(TEXT("Fuerza"), 0.8f + 0.25f * FMath::Sin(Tiempo * 5.3f));
+	}
+	if (MatOnda)
+	{
+		MatOnda->SetVectorParameterValue(TEXT("Color"), Color);
+		MatOnda->SetScalarParameterValue(TEXT("Fuerza"), 0.7f * FMath::Square(1.f - Onda));
+	}
+	const float Pulso = 1.f + 0.04f * FMath::Sin(Tiempo * 1.5f);
+	LuzHolograma->SetIntensity(8.f * Pulso);
+	// El texto de la pantalla parpadea suave, como un monitor.
+	const float Brillo = 0.85f + 0.15f * FMath::Sin(Tiempo * 6.f) * (FMath::Frac(Tiempo * 0.23f) < 0.05f ? 3.f : 0.3f);
+	CartelPantalla->SetTextRenderColor((FLinearColor(0.45f, 1.f, 0.65f) * FMath::Clamp(Brillo, 0.4f, 1.f)).ToFColor(true));
 }
 
 void ANaveBase::Tick(float DeltaSeconds)
@@ -445,6 +1014,8 @@ void ANaveBase::Tick(float DeltaSeconds)
 	// El planeta gira despacio y flota un poquito.
 	Holograma->SetRelativeRotation(FRotator(0.f, Tiempo * 12.f, 15.f));
 	Holograma->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f + FMath::Sin(Tiempo * 1.5f) * 4.f));
+	AnimarBahia(DeltaSeconds);
+	AnimarAmbiente(DeltaSeconds);
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		FVector Dir = Cam->GetCameraLocation() - Carteles[4]->GetComponentLocation();
@@ -555,15 +1126,21 @@ namespace
 		float Umbral;
 		float Polos;
 		float Gas;
+		const TCHAR* Descripcion;
 	};
 
 	// Por ahora son de prueba: los planetas de verdad vendran con los dibujos.
 	const FMundo Mundos[] = {
-		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f },
-		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f },
-		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f },
-		{ TEXT("Veridia"),       FLinearColor(0.10f, 0.75f, 0.15f), FLinearColor(0.02f, 0.25f, 0.12f), 4.0f, -0.25f, 0.f, 0.f },
-		{ TEXT("Nebulon"),       FLinearColor(0.85f, 0.35f, 1.0f), FLinearColor(0.20f, 0.10f, 0.60f), 2.0f, 0.0f, 0.f, 1.f },
+		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f,
+			TEXT("Continentes verdes, mares azules y polos helados.") },
+		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f,
+			TEXT("Tierra naranja y mares oscuros, sin hielo.") },
+		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f,
+			TEXT("Casi todo hielo, con mares claros.") },
+		{ TEXT("Veridia"),       FLinearColor(0.10f, 0.75f, 0.15f), FLinearColor(0.02f, 0.25f, 0.12f), 4.0f, -0.25f, 0.f, 0.f,
+			TEXT("Mucha tierra verde y mares profundos.") },
+		{ TEXT("Nebulon"),       FLinearColor(0.85f, 0.35f, 1.0f), FLinearColor(0.20f, 0.10f, 0.60f), 2.0f, 0.0f, 0.f, 1.f,
+			TEXT("Gigante de gas con bandas violetas.") },
 	};
 }
 
@@ -573,6 +1150,16 @@ void ANaveBase::BeginPlay()
 	UE_LOG(LogTemp, Display, TEXT("NaveBase: llegada en %s"), *PuntoLlegada().ToString());
 	MatHolograma = Holograma->CreateDynamicMaterialInstance(0);
 	PintarHolograma();
+	if (Modulos.Num() == 0)
+	{
+		ArmarBahia();
+	}
+	if (USoundBase* S = Sonido(TEXT("S_Nave_Zumbido")))
+	{
+		Zumbido->SetSound(S);
+		Zumbido->SetVolumeMultiplier(0.35f);
+		Zumbido->Play();
+	}
 }
 
 FVector ANaveBase::PosicionConsolaCentral() const
@@ -619,7 +1206,8 @@ void ANaveBase::FijarRumbo(int32 i)
 
 void ANaveBase::PintarHolograma()
 {
-	const FMundo& M = Mundos[FMath::Clamp(RumboElegido, 0, NumMundos() - 1)];
+	const int32 Mostrar = Previa != INDEX_NONE ? Previa : RumboElegido;
+	const FMundo& M = Mundos[FMath::Clamp(Mostrar, 0, NumMundos() - 1)];
 	if (MatHolograma)
 	{
 		MatHolograma->SetVectorParameterValue(TEXT("ColorTierra"), M.Tierra);
@@ -630,9 +1218,60 @@ void ANaveBase::PintarHolograma()
 		MatHolograma->SetScalarParameterValue(TEXT("Gas"), M.Gas);
 	}
 	LuzHolograma->SetLightColor(M.Tierra * 0.5f + M.Mar * 0.5f);
-	const FString Texto = RumboElegido == Mundo
-		? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre)
-		: FString::Printf(TEXT("Rumbo: %s"), M.Nombre);
+	const FString Texto = Mostrar != RumboElegido
+		? FString::Printf(TEXT("Viendo: %s"), M.Nombre)
+		: (RumboElegido == Mundo ? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre) : FString::Printf(TEXT("Rumbo: %s"), M.Nombre));
 	Carteles[4]->SetText(FText::FromString(Texto));
 	Carteles[4]->SetTextRenderColor(M.Tierra.ToFColor(true));
+}
+
+FLinearColor ANaveBase::ColorTierra(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? Mundos[i].Tierra : FLinearColor::White;
+}
+
+FLinearColor ANaveBase::ColorMar(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? Mundos[i].Mar : FLinearColor::Black;
+}
+
+FString ANaveBase::DescripcionMundo(int32 i) const
+{
+	return (i >= 0 && i < NumMundos()) ? FString(Mundos[i].Descripcion) : FString();
+}
+
+void ANaveBase::VistaPrevia(int32 i)
+{
+	const int32 Nueva = (i >= 0 && i < NumMundos()) ? i : INDEX_NONE;
+	if (Nueva != Previa)
+	{
+		Previa = Nueva;
+		PintarHolograma();
+	}
+}
+
+void ANaveBase::CapturarHolo(bool bSi)
+{
+	if (bSi && !ImagenHolo)
+	{
+		ImagenHolo = NewObject<UTextureRenderTarget2D>(this, TEXT("ImagenHolo"));
+		ImagenHolo->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA16f;
+		ImagenHolo->ClearColor = FLinearColor::Black;
+		ImagenHolo->InitAutoFormat(512, 512);
+		ImagenHolo->UpdateResourceImmediate(true);
+		CamaraHolo->TextureTarget = ImagenHolo;
+		// Solo el planeta sobre negro: sin cielo, niebla ni nubes.
+		TArray<FEngineShowFlagsSetting> Banderas;
+		for (const TCHAR* Bandera : { TEXT("Atmosphere"), TEXT("Fog"), TEXT("VolumetricFog"), TEXT("Cloud"), TEXT("SkyLighting") })
+		{
+			FEngineShowFlagsSetting Ajuste;
+			Ajuste.ShowFlagName = Bandera;
+			Ajuste.Enabled = false;
+			Banderas.Add(Ajuste);
+		}
+		CamaraHolo->SetShowFlagSettings(Banderas);
+		CamaraHolo->ClearShowOnlyComponents();
+		CamaraHolo->ShowOnlyComponent(Holograma.Get());
+	}
+	CamaraHolo->bCaptureEveryFrame = bSi;
 }

@@ -1,13 +1,29 @@
 #include "KitFilo.h"
+#include "FiloAnimInstance.h"
+#include "MovimientoFilo.h"
+#include "MotionWarpingComponent.h"
 
+#include "EnemigoJE.h"
 #include "MonstruoPrueba.h"
+#include "ComponenteProgresionJE.h"
+#include "PartidaJE.h"
+#include "EquipoJE.h"
+#include "AtributosJE.h"
+#include "EtiquetasJE.h"
+#include "DanoJE.h"
+#include "ComponenteCombateJE.h"
+#include "DatosJE.h"
+#include "Misc/PackageName.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -15,52 +31,86 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Animation/AnimSequence.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
 #include "Widgets/Text/STextBlock.h"
 
 // =====================================================================
-// Destello de tajo
+// Efectos: tajo en media luna y nube de niebla
 // =====================================================================
 
 namespace
 {
 	TArray<TWeakObjectPtr<UKitFilo>> GKits;
+
+	// Colores de Filo: tajos rojo vivo con centro blanco, final dorado, espaditas de acero palido.
+	const FLinearColor ColorTajo(1.0f, 0.30f, 0.20f);
+	const FLinearColor ColorTajoClaro(1.0f, 0.75f, 0.65f);
+	const FLinearColor ColorDorado(1.0f, 0.68f, 0.28f);
+	const FLinearColor ColorEspadita(0.75f, 0.85f, 1.0f);
+
+	const TCHAR* RutaTajo = TEXT("/Game/Personajes/Filo/Efectos/SM_Tajo.SM_Tajo");
+	const TCHAR* RutaMatTajo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Tajo.M_Filo_Tajo");
+	const TCHAR* RutaEspadita = TEXT("/Game/Personajes/Filo/Efectos/SM_Espadita.SM_Espadita");
+	const TCHAR* RutaAnillo = TEXT("/Game/Personajes/Filo/Efectos/SM_Anillo.SM_Anillo");
+	const TCHAR* RutaMatBrillo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo");
+	const TCHAR* RutaMatNiebla = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Niebla.M_Filo_Niebla");
+
+	float SalidaSuave(float T)
+	{
+		T = FMath::Clamp(T, 0.f, 1.f);
+		return 1.f - (1.f - T) * (1.f - T);
+	}
 }
 
 AEfectoTajo::AEfectoTajo()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cubo(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	Hoja = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hoja"));
 	SetRootComponent(Hoja);
-	Hoja->SetStaticMesh(Cubo.Object);
 	Hoja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Hoja->SetCastShadow(false);
+	Hoja->SetMobility(EComponentMobility::Movable);
 }
 
-void AEfectoTajo::Crear(UWorld* World, const FVector& Donde, const FRotator& Giro, float InLargo, bool bDorado, float InVida)
+AEfectoTajo* AEfectoTajo::Crear(UWorld* World, const FVector& Centro, const FRotator& Giro, float InRadio, const FLinearColor& Color,
+	float InVida, bool bInInvertir, float InBrillo)
 {
 	if (!World)
 	{
-		return;
+		return nullptr;
+	}
+	UStaticMesh* Malla = LoadObject<UStaticMesh>(nullptr, RutaTajo);
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RutaMatTajo);
+	if (!Malla || !Material)
+	{
+		return nullptr;
 	}
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AEfectoTajo* E = World->SpawnActor<AEfectoTajo>(AEfectoTajo::StaticClass(), Donde, Giro, P))
+	AEfectoTajo* E = World->SpawnActor<AEfectoTajo>(AEfectoTajo::StaticClass(), Centro, Giro, P);
+	if (!E)
 	{
-		E->Largo = InLargo;
-		E->Vida = InVida;
-		const TCHAR* Ruta = bDorado ? TEXT("/Game/Nave/Materiales/MI_Nave_Lampara.MI_Nave_Lampara") : TEXT("/Game/Nave/Materiales/MI_Nave_LuzNave.MI_Nave_LuzNave");
-		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Ruta))
-		{
-			E->Hoja->SetMaterial(0, M);
-		}
-		E->Tick(0.f);
+		return nullptr;
 	}
+	E->Hoja->SetStaticMesh(Malla);
+	E->Mat = UMaterialInstanceDynamic::Create(Material, E);
+	E->Mat->SetVectorParameterValue(TEXT("Color"), Color);
+	E->Hoja->SetMaterial(0, E->Mat);
+	E->Radio = InRadio;
+	E->Vida = FMath::Max(0.05f, InVida);
+	E->Brillo = InBrillo;
+	E->bInvertir = bInInvertir;
+	E->Tick(0.f);
+	return E;
 }
 
 void AEfectoTajo::Tick(float DeltaSeconds)
@@ -68,10 +118,90 @@ void AEfectoTajo::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Edad += DeltaSeconds;
 	const float T = FMath::Clamp(Edad / Vida, 0.f, 1.f);
-	// Sale rapido a todo lo largo y se adelgaza hasta desaparecer.
-	const float Crece = FMath::Min(1.f, T * 3.f);
-	const float Grosor = 1.f - T;
-	Hoja->SetRelativeScale3D(FVector(Largo / 100.f * (0.3f + 0.7f * Crece), 0.09f * Grosor + 0.005f, 0.02f));
+	// La cabeza recorre la media luna en el primer tercio; despues la estela se va apagando detras.
+	const float Avance = 1.75f * SalidaSuave(T);
+	const float Fuerza = Brillo * (1.f - T * T * T);
+	const float S = Radio / 100.f * (0.94f + 0.1f * SalidaSuave(T));
+	Hoja->SetRelativeScale3D(FVector(S, bInvertir ? -S : S, S));
+	if (Mat)
+	{
+		Mat->SetScalarParameterValue(TEXT("Avance"), Avance);
+		Mat->SetScalarParameterValue(TEXT("Fuerza"), Fuerza);
+	}
+	if (Edad >= Vida)
+	{
+		Destroy();
+	}
+}
+
+AEfectoNiebla::AEfectoNiebla()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Raiz")));
+}
+
+AEfectoNiebla* AEfectoNiebla::Crear(UWorld* World, const FVector& Donde, float InTam, float InVida, int32 NumBolas)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	UStaticMesh* Esfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RutaMatNiebla);
+	if (!Esfera || !Material)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AEfectoNiebla* E = World->SpawnActor<AEfectoNiebla>(AEfectoNiebla::StaticClass(), Donde, FRotator::ZeroRotator, P);
+	if (!E)
+	{
+		return nullptr;
+	}
+	E->Tam = InTam;
+	E->Vida = FMath::Max(0.1f, InVida);
+	for (int32 i = 0; i < NumBolas; ++i)
+	{
+		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(E);
+		B->SetStaticMesh(Esfera);
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		B->SetCastShadow(false);
+		B->SetupAttachment(E->GetRootComponent());
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Material, B);
+		// Humo oscuro; algunas bolas con un toque rojizo (el brillo de Filo dentro de la niebla).
+		const float Tono = FMath::FRandRange(0.f, 1.f);
+		M->SetVectorParameterValue(TEXT("Color"), Tono > 0.8f ? FLinearColor(0.22f, 0.05f, 0.05f) : FLinearColor(0.07f + 0.04f * Tono, 0.07f + 0.04f * Tono, 0.1f + 0.05f * Tono));
+		M->SetScalarParameterValue(TEXT("Fuerza"), 0.f);
+		B->SetMaterial(0, M);
+		B->RegisterComponent();
+		E->Bolas.Add(B);
+		E->Mats.Add(M);
+		// Salen hacia los lados (mas que hacia arriba), desde el cuerpo.
+		FVector D = FMath::VRand();
+		D.Z = FMath::Abs(D.Z) * 0.5f;
+		E->Salida.Add(D.GetSafeNormal() * FMath::FRandRange(40.f, 110.f) * InTam + FVector(0.f, 0.f, FMath::FRandRange(-60.f, 60.f) * InTam));
+		E->Escala.Add(FMath::FRandRange(0.7f, 1.25f));
+		E->Retraso.Add(FMath::FRandRange(0.f, 0.12f));
+	}
+	E->Tick(0.f);
+	return E;
+}
+
+void AEfectoNiebla::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Edad += DeltaSeconds;
+	for (int32 i = 0; i < Bolas.Num(); ++i)
+	{
+		const float T = FMath::Clamp((Edad - Retraso[i]) / (Vida - Retraso[i]), 0.f, 1.f);
+		const float Sale = SalidaSuave(T);
+		Bolas[i]->SetRelativeLocation(Salida[i] * Sale + FVector(0.f, 0.f, 45.f * Tam * T));
+		Bolas[i]->SetRelativeScale3D(FVector(Tam * Escala[i] * (0.3f + 0.85f * Sale)));
+		// Aparece de golpe y se desvanece despacio.
+		const float Opacidad = 0.6f * FMath::Min(1.f, T * 10.f) * FMath::Pow(1.f - T, 1.5f);
+		Mats[i]->SetScalarParameterValue(TEXT("Fuerza"), Edad < Retraso[i] ? 0.f : Opacidad);
+	}
 	if (Edad >= Vida)
 	{
 		Destroy();
@@ -110,44 +240,116 @@ void UKitFilo::BeginPlay()
 	Super::BeginPlay();
 	GKits.Add(this);
 	Vida = VidaMax;
+	// Atributos de GAS: los valores de siempre de Filo (vida 100, recupera 8 por segundo) quedan como base y
+	// las reliquias, cartas y pasivas suman encima.
+	Progresion = UComponenteProgresionJE::Asegurar(GetOwner());
+	if (Progresion)
+	{
+		Progresion->EtiquetaPersonaje = EtiquetasJE::Personaje_Filo;
+		Progresion->FijarBase(UAtributosJE::GetVidaMaxAttribute(), VidaMax);
+		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), VidaMax);
+		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 8.f);
+	}
+	// Partida: los objetos ganados suman a los atributos; al morir se pierden y Filo vuelve a su base.
+	Partida = UComponentePartidaJE::Asegurar(GetOwner());
+	if (Partida)
+	{
+		TWeakObjectPtr<UKitFilo> Yo(this);
+		Partida->AlGanarObjeto.AddLambda([Yo](UDatosObjetoJE* Objeto, int32 Copias)
+		{
+			if (Yo.IsValid() && Objeto)
+			{
+				Yo->Mensaje(FString::Printf(TEXT("+ %s  (x%d)"), *Objeto->Nombre.ToString(), Copias), FLinearColor(1.f, 0.82f, 0.35f), 2.2f);
+			}
+		});
+	}
 
 	MontajeCombo = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ComboAttack.AM_ComboAttack"));
 	MontajeCargado = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ChargedAttack.AM_ChargedAttack"));
+	auto Anim = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Anims/%s.%s"), Nombre, Nombre));
+	};
+	AnimCortes = { Anim(TEXT("Filo_Corte1")), Anim(TEXT("Filo_Corte2")), Anim(TEXT("Filo_Corte3")) };
+	AnimPaso = Anim(TEXT("Filo_Paso"));
+	AnimCirculoCarga = Anim(TEXT("Filo_CirculoCarga"));
+	AnimCirculoFinal = Anim(TEXT("Filo_CirculoFinal"));
+	AnimGuardia = Anim(TEXT("Filo_Guardia"));
+	auto Montaje = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UAnimMontage>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Montajes/%s.%s"), Nombre, Nombre));
+	};
+	AMCombo = Montaje(TEXT("AM_Filo_Combo"));
+	AMFuerte = Montaje(TEXT("AM_Filo_Fuerte"));
+	AMEsquivar = Montaje(TEXT("AM_Filo_Esquivar"));
+	AMGolpe = Montaje(TEXT("AM_Filo_Golpe"));
+	AMMuerte = Montaje(TEXT("AM_Filo_Muerte"));
+	IALigero = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueLigero"));
+	IAFuerte = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueFuerte"));
+	IAGuardia = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Guardia"));
+	IAPaso = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_PasoFantasma"));
+	IACirculo = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Circulo"));
+	IAEsquivar = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Esquivar"));
 
 	if (ACharacter* C = Personaje())
 	{
-		// Rapido y agil: corre mas, acelera al instante, doble salto y buen control en el aire.
-		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
-		Mov->MaxWalkSpeed = 780.f;
-		Mov->MaxAcceleration = 4200.f;
-		Mov->BrakingDecelerationWalking = 3000.f;
-		Mov->JumpZVelocity = 780.f;
-		Mov->AirControl = 0.75f;
-		C->JumpMaxCount = 2;
-		VelocidadNormal = Mov->MaxWalkSpeed;
+		// Movimiento (C++ con Enhanced Input): mira a la camara, trote, caminar, sprint, doble salto.
+		Movimiento = C->FindComponentByClass<UMovimientoFilo>();
+		if (!Movimiento)
+		{
+			Movimiento = NewObject<UMovimientoFilo>(C, TEXT("MovimientoFilo"));
+			Movimiento->RegisterComponent();
+		}
+		TWeakObjectPtr<UKitFilo> Yo(this);
+		Movimiento->Bloqueado = [Yo]() { return Yo.IsValid() && ((Yo->Bloqueado && Yo->Bloqueado()) || Yo->Muerto > 0.f); };
+		// Motion Warping: ajusta el root motion del ataque fuerte para llegar al monstruo.
+		Warping = C->FindComponentByClass<UMotionWarpingComponent>();
+		if (!Warping)
+		{
+			Warping = NewObject<UMotionWarpingComponent>(C, TEXT("MotionWarpingFilo"));
+			Warping->RegisterComponent();
+		}
+		PrepararCombate(C);
+
+		// Camara de tercera persona estilo Risk of Rain 2: detras y un poco arriba del personaje,
+		// que queda abajo de la mira; mas cerca y con un poco de retraso suave al moverse.
+		if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+		{
+			Brazo->TargetArmLength = 380.f;
+			Brazo->SocketOffset = FVector(0.f, 0.f, 75.f);
+			Brazo->bEnableCameraLag = true;
+			Brazo->CameraLagSpeed = 16.f;
+		}
+		if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+		{
+			Cam->SetFieldOfView(95.f);
+			Cam->SetRelativeRotation(FRotator(-6.f, 0.f, 0.f));
+		}
 
 		// Modelo de Filo (Ronin de humo): usa el esqueleto del maniqui, asi sirven las mismas animaciones.
 		if (USkeletalMesh* Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Personajes/Filo/SKM_Filo.SKM_Filo")))
 		{
 			C->GetMesh()->SetSkeletalMeshAsset(Modelo);
 			C->GetMesh()->EmptyOverrideMaterials();
+			// Animation Blueprint de Filo (maquina de estados, Blend Spaces, capa de ataques, Foot IK...).
+			// Su clase base es UFiloAnimInstance; lo arma Tools/ConstruirAnimFilo.py.
+			if (UClass* ABP = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Personajes/Filo/Animacion/ABP_Filo.ABP_Filo_C")))
+			{
+				C->GetMesh()->SetAnimInstanceClass(ABP);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error, TEXT("Filo: falta ABP_Filo (corre Tools/ConstruirAnimFilo.py)"));
+			}
 		}
+		// Equipo visible: si estan importados el cuerpo sin katana y la katana aparte, la katana pasa a ser una
+		// malla que sigue la pose (asi se puede cambiar de arma); si no, Filo queda como siempre.
+		Equipo = UComponenteEquipoJE::Asegurar(C, TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"),
+			TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana"));
 
-		// Escudo de la guardia (un disco de luz al frente) y el anillo del Circulo de filos.
-		UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		// Anillo del Circulo de filos.
 		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		UMaterialInterface* Luz = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_LuzNave.MI_Nave_LuzNave"));
-		Escudo = NewObject<UStaticMeshComponent>(C, TEXT("EscudoGuardia"));
-		Escudo->SetupAttachment(C->GetRootComponent());
-		Escudo->SetStaticMesh(Cil);
-		Escudo->SetMaterial(0, Luz);
-		Escudo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Escudo->SetCastShadow(false);
-		Escudo->SetRelativeLocation(FVector(70.f, 0.f, 10.f));
-		Escudo->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-		Escudo->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
-		Escudo->SetVisibility(false);
-		Escudo->RegisterComponent();
 		for (int32 i = 0; i < 28; ++i)
 		{
 			UStaticMeshComponent* A = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("AnilloFilo%d"), i));
@@ -163,8 +365,77 @@ void UKitFilo::BeginPlay()
 			A->RegisterComponent();
 			Anillo.Add(A);
 		}
+
+		// Burbuja de filos: espaditas de luz que orbitan dentro del circulo, en orbitas inclinadas.
+		UStaticMesh* MallaEspadita = LoadObject<UStaticMesh>(nullptr, RutaEspadita);
+		UMaterialInterface* Brillo = LoadObject<UMaterialInterface>(nullptr, RutaMatBrillo);
+		if (MallaEspadita && Brillo)
+		{
+			for (int32 i = 0; i < 22; ++i)
+			{
+				UStaticMeshComponent* E = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("EspaditaFilo%d"), i));
+				E->SetStaticMesh(MallaEspadita);
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Brillo, E);
+				M->SetVectorParameterValue(TEXT("Color"), i % 4 == 0 ? ColorTajo : ColorEspadita);
+				E->SetMaterial(0, M);
+				E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				E->SetCastShadow(false);
+				E->SetUsingAbsoluteLocation(true);
+				E->SetUsingAbsoluteRotation(true);
+				E->SetUsingAbsoluteScale(true);
+				E->SetupAttachment(C->GetRootComponent());
+				E->SetVisibility(false);
+				E->RegisterComponent();
+				Espaditas.Add(E);
+				MatEspaditas.Add(M);
+				FOrbitaFilo O;
+				O.Radio = FMath::FRandRange(0.4f, 0.85f);
+				O.Alto = FMath::FRandRange(50.f, 300.f);
+				O.Vel = FMath::FRandRange(2.2f, 3.6f) * (i % 2 == 0 ? 1.f : -1.f);
+				O.Fase = FMath::FRandRange(0.f, 2.f * PI);
+				O.Inclina = FMath::FRandRange(-30.f, 30.f);
+				O.GiroInclina = FMath::FRandRange(0.f, 360.f);
+				Orbitas.Add(O);
+			}
+		}
+		UStaticMesh* MallaAnillo = LoadObject<UStaticMesh>(nullptr, RutaAnillo);
+		if (MallaAnillo && Brillo)
+		{
+			AroPiso = NewObject<UStaticMeshComponent>(C, TEXT("AroPisoFilo"));
+			AroPiso->SetStaticMesh(MallaAnillo);
+			MatAro = UMaterialInstanceDynamic::Create(Brillo, AroPiso);
+			MatAro->SetVectorParameterValue(TEXT("Color"), ColorTajo);
+			AroPiso->SetMaterial(0, MatAro);
+			AroPiso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			AroPiso->SetCastShadow(false);
+			AroPiso->SetUsingAbsoluteLocation(true);
+			AroPiso->SetUsingAbsoluteRotation(true);
+			AroPiso->SetUsingAbsoluteScale(true);
+			AroPiso->SetupAttachment(C->GetRootComponent());
+			AroPiso->SetVisibility(false);
+			AroPiso->RegisterComponent();
+		}
 	}
 	CrearHud();
+
+	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,
+	// salta, esquiva y ataca solo, anota en el log el estado de la animacion y cuanto patinan los pies, y cierra.
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo")))
+	{
+		PrepararPrueba();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaVistas")))
+	{
+		PrepararVistas();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
+	{
+		PrepararPruebaCombate();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaEquipo")))
+	{
+		PrepararPruebaEquipo();
+	}
 }
 
 void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -188,78 +459,520 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return;
 	}
 	Reloj += DeltaTime;
+	if (bPrueba)
+	{
+		MedirPrueba(DeltaTime);
+	}
+	if (bVistas)
+	{
+		if (bVistasMover)
+		{
+			C->AddMovementInput(FVector::ForwardVector, 1.f);
+		}
+		PC->SetControlRotation(FRotator(-4.f, YawVista, 0.f));
+	}
 	Ocupado = FMath::Max(0.f, Ocupado - DeltaTime);
 	VentanaCombo = FMath::Max(0.f, VentanaCombo - DeltaTime);
 	CdPaso = FMath::Max(0.f, CdPaso - DeltaTime);
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
+	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
+	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
 	AvisoRestante = FMath::Max(0.f, AvisoRestante - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	SinDano += DeltaTime;
 	if (SinDano > 4.f)
 	{
-		Vida = FMath::Min(VidaMax, Vida + 8.f * DeltaTime); // se recupera si no le pegan
-	}
-
-	// Golpe del combo: llega un instante despues del clic, cuando la espada ya va pasando.
-	if (GolpePendiente >= 0.f)
-	{
-		GolpePendiente -= DeltaTime;
-		if (GolpePendiente < 0.f)
+		// Se recupera si no le pegan.
+		const float Regen = Progresion ? Progresion->Valor(UAtributosJE::GetRegeneracionAttribute()) : 8.f;
+		if (VidaActual() < VidaMaxima())
 		{
-			const bool bUltimo = GolpeCombo == 2;
-			PegarEnArco(bUltimo ? 270.f : 230.f, bUltimo ? 35.f : 20.f, bUltimo ? 1.2f : 0.f);
+			FijarVida(FMath::Min(VidaMaxima(), VidaActual() + Regen * DeltaTime));
+		}
+	}
+	if (Muerto > 0.f)
+	{
+		Muerto -= DeltaTime;
+		if (Muerto <= 0.f)
+		{
+			// Fin de la partida: se pierde lo ganado y vuelve a la tienda con la vida llena (de su base).
+			if (Partida)
+			{
+				const bool bTenia = !Partida->Resumen().IsEmpty();
+				Partida->EmpezarPartida();
+				if (bTenia)
+				{
+					Mensaje(TEXT("Partida perdida: los objetos se fueron con ella"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
+				}
+			}
+			FijarVida(VidaMaxima());
+			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+			{
+				Anim->Montage_Stop(0.2f);
+			}
+			C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+			if (PuntoReaparecer)
+			{
+				C->TeleportTo(PuntoReaparecer(), C->GetActorRotation());
+			}
+			if (Movimiento)
+			{
+				Movimiento->FactorVelocidad = 1.f;
+			}
 		}
 	}
 
-	// Teclas (flancos). Con la terminal abierta no se lee nada.
-	const bool bLibre = !(Bloqueado && Bloqueado());
-	const bool bIzqAhora = bLibre && PC->IsInputKeyDown(EKeys::LeftMouseButton);
-	const bool bDerAhora = bLibre && PC->IsInputKeyDown(EKeys::RightMouseButton);
-	const bool bQAhora = bLibre && PC->IsInputKeyDown(EKeys::Q);
-	const bool bRAhora = bLibre && PC->IsInputKeyDown(EKeys::R);
+	// Lo que estaba esperando su momento (tajos y golpes que llegan cuando la espada ya va pasando).
+	for (int32 i = 0; i < Pendientes.Num();)
+	{
+		Pendientes[i].Falta -= DeltaTime;
+		if (Pendientes[i].Falta <= 0.f)
+		{
+			TFunction<void()> Que = MoveTemp(Pendientes[i].Que);
+			Pendientes.RemoveAt(i);
+			if (Que)
+			{
+				Que();
+			}
+		}
+		else
+		{
+			++i;
+		}
+	}
+	if (FinBurbuja > 0.f)
+	{
+		ActualizarBurbuja(DeltaTime);
+	}
+
+	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
+	// o muerto no se lee nada.
+	const bool bLibre = !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	const bool bIzqAhora = bLibre && UMovimientoFilo::Pulsada(C, IALigero);
+	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
+	const bool bQAhora = bLibre && UMovimientoFilo::Pulsada(C, IAPaso);
+	const bool bRAhora = bLibre && UMovimientoFilo::Pulsada(C, IACirculo);
+	const bool bFAhora = bLibre && UMovimientoFilo::Pulsada(C, IAFuerte);
+	const bool bEsqAhora = bLibre && UMovimientoFilo::Pulsada(C, IAEsquivar);
 
 	const bool bEnCirculo = TiempoCirculo > 0.f;
 	if (bEnCirculo)
 	{
 		ActualizarCirculo(DeltaTime);
 	}
-	else
+	else if (Muerto <= 0.f)
 	{
+		// Esquivar corta cualquier ataque (menos el circulo), salvo en los cuadros del golpe: ahi espera a que
+		// el golpe termine (el ataque se compromete) y sale solo.
+		if (Combate)
+		{
+			Combate->FijarPesadoMantenido(bFAhora);
+		}
+		// Esquivar tiene prioridad: borra lo que estuviera guardado.
+		if (bEsqAhora && !bEsq)
+		{
+			bEsquivaPendiente = true;
+			AccionGuardada = EAccionGuardadaFilo::Nada;
+		}
+		if (bEsquivaPendiente && !(Combate && !Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
+		{
+			bEsquivaPendiente = false;
+			Esquivar();
+		}
 		if (bIzqAhora && !bIzq && !bGuardia)
 		{
-			Combo();
+			GuardarAccion(EAccionGuardadaFilo::Ligero);
+		}
+		if (bFAhora && !bF && !bGuardia)
+		{
+			GuardarAccion(EAccionGuardadaFilo::Pesado);
 		}
 		if (bQAhora && !bQ)
 		{
-			PasoFantasma();
+			GuardarAccion(EAccionGuardadaFilo::Paso);
 		}
 		if (bRAhora && !bR)
 		{
-			EmpezarCirculo();
+			GuardarAccion(EAccionGuardadaFilo::Circulo);
 		}
-		// Guardia: mientras mantienes el clic derecho.
-		if (bDerAhora && !bGuardia)
+		IntentarAccionGuardada(DeltaTime);
+		// Guardia: mientras mantienes el clic derecho pone la katana de frente y se planta.
+		if (bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
 		{
 			bGuardia = true;
+			if (Combate)
+			{
+				Combate->Interrumpir();
+			}
 			InicioGuardia = Reloj;
+			if (Movimiento)
+			{
+				Movimiento->CortarSprint();
+			}
 			MirarComoLaCamara();
+			TocarAnim(AnimGuardia, 1.f, 0.07f, 0.15f, 1000);
+			// Destello a lo largo de la hoja: la ventana del parry.
+			AEfectoTajo::Crear(GetWorld(), PuntoDeGuardia() - C->GetActorForwardVector() * 40.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f), 60.f, ColorDorado, VentanaParry, true, 4.f);
 		}
 		else if (!bDerAhora && bGuardia)
 		{
 			bGuardia = false;
+			if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+			{
+				Anim->StopSlotAnimation(0.15f, TEXT("DefaultSlot"));
+			}
 		}
-		C->GetCharacterMovement()->MaxWalkSpeed = bGuardia ? 260.f : VelocidadNormal;
-		if (Escudo)
+		if (Movimiento)
 		{
-			Escudo->SetVisibility(bGuardia);
-			const float Pulso = (Reloj - InicioGuardia) < VentanaParry ? 1.35f : 1.f; // brilla mas en la ventana de parry
-			Escudo->SetRelativeScale3D(FVector(1.1f * Pulso, 1.1f * Pulso, 0.02f));
+			Movimiento->FactorVelocidad = bGuardia ? 0.f : 1.f;
 		}
 	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
 	bQ = bQAhora;
 	bR = bRAhora;
+	bF = bFAhora;
+	bEsq = bEsqAhora;
+}
+
+void UKitFilo::PrepararPruebaCombate()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	// Build de la prueba (-Build=base|dano|ritmo|movilidad|todo): mismos golpes, distintos objetos de partida.
+	FString Build = TEXT("base");
+	FParse::Value(FCommandLine::Get(), TEXT("Build="), Build);
+	UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_INICIO build=%s"), *Build);
+	// Piso plano lejos del nivel y un monstruo de prueba delante.
+	const FVector Centro(0.f, 40000.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(100.f, 100.f, 1.f));
+	}
+	const FVector Pies = Centro + FVector(0.f, 0.f, 50.f);
+	C->TeleportTo(Pies + FVector(-200.f, 0.f, C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	TWeakObjectPtr<AEnemigoJE> Monstruo = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + FVector(250.f, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), Params);
+
+	// Antes de cada golpe Filo se pone a 1.7 m del monstruo, mirandolo (asi la prueba no depende de por donde
+	// lo empujo el golpe anterior).
+	auto Colocar = [this, Monstruo]()
+	{
+		ACharacter* Ch = Personaje();
+		APlayerController* PC = Ch ? Cast<APlayerController>(Ch->GetController()) : nullptr;
+		if (!Ch || !PC || !Monstruo.IsValid() || !Monstruo->EstaVivo())
+		{
+			return;
+		}
+		FVector D = Ch->GetActorLocation() - Monstruo->GetActorLocation();
+		D.Z = 0.f;
+		D = D.IsNearlyZero() ? FVector(-1.f, 0.f, 0.f) : D.GetSafeNormal();
+		const FVector Donde = Monstruo->GetActorLocation() + D * 170.f;
+		Ch->TeleportTo(FVector(Donde.X, Donde.Y, Ch->GetActorLocation().Z), (-D).Rotation(), false, true);
+		Ch->GetCharacterMovement()->StopMovementImmediately();
+		PC->SetControlRotation(FRotator(-10.f, (-D).Rotation().Yaw, 0.f));
+	};
+	auto Anotar = [this, Monstruo](const TCHAR* Que)
+	{
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
+			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
+	};
+
+	// -PruebaPicada: salta y cae en picada encima del monstruo, en su borde y en el piso; despues de cada una
+	// prueba que se pueda esquivar y volver a atacar (antes quedaba trabada en la pose encima del monstruo).
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("PICADA_PRUEBA_INICIO"));
+		const float PisoZ = Pies.Z;
+		auto Estado = [this, PisoZ](const TCHAR* Que)
+		{
+			ACharacter* Ch = Personaje();
+			if (!Ch)
+			{
+				return;
+			}
+			UE_LOG(LogTemp, Display, TEXT("PICADA_ESTADO t=%.2f %s | en_aire=%d atacando=%d fase=%d altura=%.0f esquivando=%d"), GetWorld()->GetTimeSeconds(), Que,
+				Ch->GetCharacterMovement()->IsFalling() ? 1 : 0, Combate && Combate->Atacando() ? 1 : 0, Combate ? (int32)Combate->Fase() : -1,
+				Ch->GetActorLocation().Z - Ch->GetSimpleCollisionHalfHeight() - PisoZ, Ocupado > 0.f ? 1 : 0);
+		};
+		struct FCaso { const TCHAR* Que; float Lado; float Atras; };
+		static const FCaso Casos[] = { { TEXT("encima"), 0.f, 0.f }, { TEXT("borde"), 70.f, 40.f }, { TEXT("piso"), 0.f, 260.f } };
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float T0 = 1.5f + k * 3.f;
+			const FCaso Caso = Casos[k];
+			Despues(T0, [this, Monstruo, Caso, Estado]()
+			{
+				ACharacter* Ch = Personaje();
+				if (!Ch || !Monstruo.IsValid())
+				{
+					return;
+				}
+				// Bien alto sobre el monstruo (o al lado), asi la picada llega a esperar en el aire antes de tocarlo.
+				const FVector M = Monstruo->GetActorLocation();
+				const FVector Donde = M + FVector(-Caso.Atras, Caso.Lado, 900.f);
+				Ch->TeleportTo(Donde, FRotator::ZeroRotator, false, true);
+				Ch->GetCharacterMovement()->StopMovementImmediately();
+				Ch->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				if (Monstruo->EstaVivo() == false)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("PICADA_PRUEBA monstruo muerto"));
+				}
+				Estado(*FString::Printf(TEXT("salto %s"), Caso.Que));
+			});
+			Despues(T0 + 0.1f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+			Despues(T0 + 0.5f, [Estado]() { Estado(TEXT("cayendo")); });
+			Despues(T0 + 1.2f, [Estado]() { Estado(TEXT("despues de la picada")); });
+			// Esquivar y volver a atacar: los dos tienen que salir.
+			Despues(T0 + 1.3f, [this]() { bEsquivaPendiente = true; });
+			Despues(T0 + 1.45f, [Estado]() { Estado(TEXT("esquiva apretada")); });
+			Despues(T0 + 2.2f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+			Despues(T0 + 2.4f, [Estado]() { Estado(TEXT("ataque apretado")); });
+		}
+		Despues(10.5f, [this]() { UE_LOG(LogTemp, Display, TEXT("PICADA_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+		return;
+	}
+
+	// Medicion: dano hecho por tipo de ataque, criticos y bajas (llegan como eventos de la progresion).
+	struct FMedida
+	{
+		TMap<FString, float> PorTipo;
+		float Total = 0.f;
+		int32 Golpes = 0, Criticos = 0, Bajas = 0, Habilidades = 0;
+	};
+	TSharedRef<FMedida> Medida = MakeShared<FMedida>();
+	if (Progresion)
+	{
+		Progresion->AlEvento.AddLambda([Medida](const FInfoEventoJE& E)
+		{
+			if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Golpe.GetTag()))
+			{
+				Medida->Total += E.Dano.Cantidad;
+				Medida->PorTipo.FindOrAdd(E.Dano.Tipo.ToString()) += E.Dano.Cantidad;
+				++Medida->Golpes;
+			}
+			else if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Critico.GetTag()))
+			{
+				++Medida->Criticos;
+			}
+			else if (E.Evento.MatchesTagExact(EtiquetasJE::Evento_Matar.GetTag()))
+			{
+				++Medida->Bajas;
+			}
+		});
+	}
+
+	// Objetos de la build (copias de PRUEBA) antes de empezar.
+	Despues(0.5f, [this, Build]()
+	{
+		AnotarAtributos(TEXT("base"));
+		if (Partida)
+		{
+			// Sin objetos al azar al matar: la prueba tiene que dar igual cada vez.
+			Partida->ProbObjetoAlMatar = 0.f;
+			auto Dar = [this](const TCHAR* Que, int32 N) { for (int32 i = 0; i < N; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(Que)); } };
+			const bool bTodo = Build == TEXT("todo");
+			if (Build == TEXT("dano") || bTodo) { Dar(TEXT("Afilador"), 4); Dar(TEXT("Nodachi"), 1); }
+			if (Build == TEXT("ritmo") || bTodo) { Dar(TEXT("Reloj"), 5); }
+			if (Build == TEXT("ritmo")) { Dar(TEXT("Afilador"), 1); }   // activa la sinergia "Filo a tiempo"
+			if (Build == TEXT("movilidad") || bTodo) { Dar(TEXT("Botas"), 6); Dar(TEXT("Resortes"), 3); Dar(TEXT("Grebas"), 1); }
+		}
+		AnotarAtributos(*FString::Printf(TEXT("build %s"), *Build));
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA critico=%.2f defensa=%.0f"), Progresion ? Progresion->Valor(UAtributosJE::GetProbCriticoAttribute()) : -1.f,
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f);
+	});
+	Despues(1.0f, [Anotar]() { Anotar(TEXT("listo")); });
+	// Ronda fija de 14 s: combo, fuerte, Paso fantasma + combo, Circulo, y combos repetidos mientras se pueda.
+	const float Golpe = 0.27f;
+	Despues(2.0f, [this, Colocar]() { Colocar(); GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(2.0f + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(2.0f + Golpe * 2.f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(3.6f, [Anotar]() { Anotar(TEXT("despues del combo")); });
+	Despues(3.7f, [this, Colocar]() { Colocar(); GuardarAccion(EAccionGuardadaFilo::Pesado); });
+	Despues(5.0f, [Anotar]() { Anotar(TEXT("despues del fuerte")); });
+	Despues(5.2f, [this, Colocar, Medida]() { Colocar(); ++Medida->Habilidades; GuardarAccion(EAccionGuardadaFilo::Paso); });
+	Despues(5.7f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(5.7f + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.8f, [Anotar]() { Anotar(TEXT("despues del paso y combo")); });
+	Despues(7.0f, [this, Colocar, Anotar, Medida]() { Colocar(); ++Medida->Habilidades; Anotar(TEXT("circulo")); GuardarAccion(EAccionGuardadaFilo::Circulo); });
+	// Despues del circulo: combos y Q cada vez que este listo (asi el enfriamiento cuenta en el resultado).
+	for (int32 k = 0; k < 7; ++k)
+	{
+		const float T0 = 10.6f + k * 0.8f;
+		Despues(T0, [this, Colocar, Medida]()
+		{
+			Colocar();
+			if (CdPaso <= 0.f)
+			{
+				++Medida->Habilidades;
+				GuardarAccion(EAccionGuardadaFilo::Paso);
+			}
+			else
+			{
+				GuardarAccion(EAccionGuardadaFilo::Ligero);
+			}
+		});
+		Despues(T0 + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	}
+	Despues(16.4f, [this, Anotar, Medida, Build]()
+	{
+		Anotar(TEXT("fin de la ronda"));
+		TArray<FString> Partes;
+		for (const TPair<FString, float>& P : Medida->PorTipo)
+		{
+			Partes.Add(FString::Printf(TEXT("%s=%.0f"), *P.Key, P.Value));
+		}
+		UE_LOG(LogTemp, Display, TEXT("BUILD_RESUMEN build=%s dano_total=%.0f golpes=%d criticos=%d bajas=%d habilidades=%d | %s"), *Build, Medida->Total, Medida->Golpes,
+			Medida->Criticos, Medida->Bajas, Medida->Habilidades, *FString::Join(Partes, TEXT(" ")));
+		if (Partida)
+		{
+			Partida->EmpezarPartida();
+		}
+		AnotarAtributos(TEXT("partida nueva"));
+	});
+	Despues(16.8f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
+void UKitFilo::PrepararPruebaEquipo()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA_INICIO arma_separada=%d"), Equipo && Equipo->ArmaSeparada() ? 1 : 0);
+	// Quieto en un piso plano; la camara gira alrededor (bVistas fija el giro cada cuadro) y Filo no gira con ella.
+	bVistas = true;
+	if (Movimiento)
+	{
+		Movimiento->bPruebaOrientar = true;
+	}
+	const FVector Centro(0.f, -40000.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(40.f, 40.f, 1.f));
+	}
+	C->TeleportTo(Centro + FVector(0.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+	{
+		Brazo->TargetArmLength = 420.f;
+		Brazo->SocketOffset = FVector(0.f, 0.f, 10.f);
+		Brazo->bEnableCameraLag = false;
+		Brazo->bEnableCameraRotationLag = false;
+	}
+	if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+	{
+		Cam->SetFieldOfView(50.f);
+		Cam->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	auto Vueltas = [this](const FString& Nombre, float Desde)
+	{
+		// De frente (camara del lado +X mirando a Filo), de lado y de atras.
+		Despues(Desde, [this]() { YawVista = 180.f; });
+		Despues(Desde + 0.5f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_frente")); });
+		Despues(Desde + 0.7f, [this]() { YawVista = 90.f; });
+		Despues(Desde + 1.2f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_lado")); });
+		Despues(Desde + 1.4f, [this]() { YawVista = 0.f; });
+		Despues(Desde + 1.9f, [this, Nombre]() { Foto(TEXT("equipo_") + Nombre + TEXT("_atras")); });
+	};
+	Vueltas(TEXT("1_base"), 1.5f);
+	Despues(3.8f, [this]()
+	{
+		if (Partida)
+		{
+			for (UDatosObjetoJE* O : UDatosEquipoJE::DePrueba())
+			{
+				Partida->Ganar(O);
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA puesto: %s | defensa=%.0f dano=%.2f vel_ataque=%.2f mov=%.2f"), Equipo ? *Equipo->Resumen() : TEXT("-"),
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f, Progresion ? Progresion->Valor(UAtributosJE::GetMultDanoAttribute()) : -1.f,
+			Progresion ? Progresion->Valor(UAtributosJE::GetVelocidadAtaqueAttribute()) : -1.f, Progresion ? Progresion->Valor(UAtributosJE::GetVelocidadMovAttribute()) : -1.f);
+	});
+	Vueltas(TEXT("2_equipado"), 4.2f);
+	// Un corte con la nodachi puesta (la malla sigue la animacion).
+	// (Al atacar Filo mira hacia donde mira la camara: despues se gira la camara para verlo de lado.)
+	Despues(6.4f, [this]() { YawVista = 90.f; GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(6.46f, [this]() { YawVista = 0.f; });
+	Despues(6.62f, [this]() { Foto(TEXT("equipo_3_corte_nodachi")); });
+	Despues(7.4f, [this]()
+	{
+		if (Partida)
+		{
+			Partida->EmpezarPartida();
+		}
+		UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA partida nueva: equipo='%s' defensa=%.0f"), Equipo ? *Equipo->Resumen() : TEXT("-"),
+			Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : -1.f);
+	});
+	Vueltas(TEXT("4_partida_nueva"), 7.8f);
+	Despues(10.2f, [this]() { UE_LOG(LogTemp, Display, TEXT("EQUIPO_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
+void UKitFilo::AnotarAtributos(const TCHAR* Cuando) const
+{
+	if (!Progresion)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("PARTIDA_ATRIBUTOS %s: mov=%.3f salto=%.3f dano=%.3f enfriamiento=%.3f vel_ataque=%.3f | objetos: %s"), Cuando,
+		Progresion->Valor(UAtributosJE::GetVelocidadMovAttribute()), Progresion->Valor(UAtributosJE::GetMultSaltoAttribute()),
+		Progresion->Valor(UAtributosJE::GetMultDanoAttribute()), Progresion->Valor(UAtributosJE::GetReduccionEnfriamientoAttribute()),
+		Progresion->Valor(UAtributosJE::GetVelocidadAtaqueAttribute()), Partida && !Partida->Resumen().IsEmpty() ? *Partida->Resumen() : TEXT("ninguno"));
+}
+
+void UKitFilo::GuardarAccion(EAccionGuardadaFilo Accion)
+{
+	AccionGuardada = Accion;
+	AccionGuardadaRestante = UComponenteCombateJE::TiempoBuffer;
+}
+
+void UKitFilo::IntentarAccionGuardada(float DeltaTime)
+{
+	if (AccionGuardada == EAccionGuardadaFilo::Nada)
+	{
+		return;
+	}
+	// Mientras no se pueda, espera (la voltereta no se corta; si hay un ataque, manda la tabla de
+	// cancelaciones del combate). En guardia solo se guardan habilidades: los ataques ni se guardan.
+	const EAccionJE Tipo = AccionGuardada == EAccionGuardadaFilo::Ligero ? EAccionJE::Ligero
+		: AccionGuardada == EAccionGuardadaFilo::Pesado ? EAccionJE::Pesado : EAccionJE::Habilidad;
+	if (Ocupado > 0.f || (Combate && !Combate->PuedeCancelarCon(Tipo)))
+	{
+		AccionGuardadaRestante -= DeltaTime;
+		if (AccionGuardadaRestante <= 0.f)
+		{
+			AccionGuardada = EAccionGuardadaFilo::Nada;
+		}
+		return;
+	}
+	const EAccionGuardadaFilo Accion = AccionGuardada;
+	AccionGuardada = EAccionGuardadaFilo::Nada;
+	switch (Accion)
+	{
+	case EAccionGuardadaFilo::Ligero:
+		Combo();
+		break;
+	case EAccionGuardadaFilo::Pesado:
+		AtaqueFuerte();
+		break;
+	case EAccionGuardadaFilo::Paso:
+		PasoFantasma();
+		break;
+	case EAccionGuardadaFilo::Circulo:
+		EmpezarCirculo();
+		break;
+	default:
+		break;
+	}
 }
 
 void UKitFilo::MirarHacia(const FVector& Punto)
@@ -297,26 +1010,301 @@ void UKitFilo::TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocida
 	Anim->Montage_SetNextSection(Seccion, NAME_None, Montaje);
 }
 
-void UKitFilo::Combo()
+bool UKitFilo::TocarAnim(UAnimSequence* Seq, float Velocidad, float Entrada, float Salida, int32 Vueltas)
 {
-	if (Ocupado > 0.f)
+	ACharacter* C = Personaje();
+	UAnimInstance* Anim = C && C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Seq)
+	{
+		return false;
+	}
+	return Anim->PlaySlotAnimationAsDynamicMontage(Seq, TEXT("DefaultSlot"), Entrada, Salida, Velocidad, Vueltas) != nullptr;
+}
+
+void UKitFilo::Despues(float Segundos, TFunction<void()> Que)
+{
+	FPendienteFilo P;
+	P.Falta = Segundos;
+	P.Que = MoveTemp(Que);
+	Pendientes.Add(MoveTemp(P));
+}
+
+// =====================================================================
+// Combate con la katana (datos del arma + lo visual propio de Filo)
+// =====================================================================
+
+void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
+{
+	if (!Arma)
 	{
 		return;
 	}
-	ACharacter* C = Personaje();
-	PasoCombo = VentanaCombo > 0.f ? (PasoCombo + 1) % 3 : 0;
-	GolpeCombo = PasoCombo;
-	MirarComoLaCamara();
-	static const FName Secciones[] = { TEXT("Melee01"), TEXT("Melee02"), TEXT("Melee03") };
-	TocarSeccion(MontajeCombo, Secciones[PasoCombo], 1.5f);
-	// Se lanza un poco hacia adelante en cada corte (mas en el ultimo).
-	C->LaunchCharacter(C->GetActorForwardVector() * (PasoCombo == 2 ? 900.f : 550.f), true, false);
-	GolpePendiente = 0.12f;
-	Ocupado = PasoCombo == 2 ? 0.45f : 0.28f;
-	VentanaCombo = 0.9f;
+	auto Montaje = [](const TCHAR* Nombre)
+	{
+		return LoadObject<UAnimMontage>(nullptr, *FString::Printf(TEXT("/Game/Personajes/Filo/Montajes/%s.%s"), Nombre, Nombre));
+	};
+	auto Sonido = [](const TCHAR* Nombre)
+	{
+		return TSoftObjectPtr<USoundBase>(FSoftObjectPath(FString::Printf(TEXT("/Game/Audio/Combate/%s.%s"), Nombre, Nombre)));
+	};
+	UAnimMontage* Combo = Montaje(TEXT("AM_Filo_Combo"));
+	UAnimMontage* Fuerte = Montaje(TEXT("AM_Filo_Fuerte"));
+	const float F = 1.f / 30.f; // las animaciones de Filo estan a 30 cuadros por segundo
+
+	Arma->Nombre = FText::FromString(TEXT("Katana de Filo"));
+	Arma->Descripcion = FText::FromString(TEXT("Hoja rapida: combo de tres cortes, corte fuerte cargable, corte en retirada y picada desde el aire."));
+	Arma->DanoBase = 20.f;
+	Arma->VelocidadAtaque = 1.f;
+	Arma->Alcance = 240.f;
+	Arma->VentanaCombo = 0.9f;
+	Arma->Impacto.Sonido = Sonido(TEXT("S_Impacto_Corte"));
+	Arma->Impacto.PausaGolpe = 0.03f;
+	Arma->Impacto.EscalaSacudida = 1.5f;
+	Arma->Sonidos.Critico = Sonido(TEXT("S_Critico"));
+	Arma->Sonidos.CargaLista = Sonido(TEXT("S_CargaLista"));
+	Arma->Sonidos.Bloqueo = Sonido(TEXT("S_Bloqueo"));
+	Arma->Sonidos.Parry = Sonido(TEXT("S_Parry"));
+
+	// Combo ligero: mismos cuadros que antes (tajo en 4/4/7, golpe en 7/8/10), ahora con ventana de golpe,
+	// punto de cancelacion y recuperacion. Recuperacion corta: se encadena 0.07 s despues del golpe, moverse
+	// suelta el ataque un poco despues y la cola de la animacion se mezcla con la locomocion.
+	auto Corte = [&](FName Seccion, float CuadroTajo, float CuadroGolpe, float Cancelar, float Dur, float MultDano, float Alcance, float Aturdir, float Avance, int32 Visual)
+	{
+		FPasoAtaqueJE P;
+		P.Montaje = Combo;
+		P.Seccion = Seccion;
+		P.Velocidad = 1.4f;
+		P.TiempoEfecto = CuadroTajo * F;
+		P.InicioGolpe = CuadroGolpe * F - 0.03f;
+		P.FinGolpe = CuadroGolpe * F + 0.06f;
+		P.Cancelable = Cancelar;
+		P.Duracion = Dur;
+		P.SalidaMovimiento = Cancelar + 0.05f;
+		P.MezclaSalida = 0.16f;
+		P.MultDano = MultDano;
+		P.Alcance = Alcance;
+		P.AnchoArco = 0.25f;
+		P.Aturdir = Aturdir;
+		P.Avance = Avance;
+		P.Tipo = EtiquetasJE::Ataque_Ligero;
+		P.Visual = Visual;
+		P.SonidoAire = Sonido(TEXT("S_Aire_Ligero"));
+		return P;
+	};
+	Arma->ComboLigero.Reset();
+	Arma->ComboLigero.Add(Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.07f, 0.6f, 1.f, 240.f, 0.f, 500.f, 0));
+	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 500.f, 1));
+	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 850.f, 2);
+	Final.Empuje = 520.f;
+	Final.Impacto.PausaGolpe = 0.05f;
+	Final.Impacto.EscalaSacudida = 3.f;
+	Final.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Final.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Arma->ComboLigero.Add(Final);
+
+	// Pesado: salto con corte en diagonal (golpe en el cuadro 14). Mantener el boton lo carga en la pose de
+	// anticipacion (cuadro 9): hasta 60% mas de dano, mas empuje y mas peso en el impacto.
+	FPasoAtaqueJE Pesado;
+	Pesado.Montaje = Fuerte;
+	Pesado.Velocidad = 1.2f;
+	Pesado.TiempoEfecto = 12.f * F;
+	Pesado.InicioGolpe = 14.f * F - 0.03f;
+	Pesado.FinGolpe = 14.f * F + 0.07f;
+	// Recuperacion moderada: sigue siendo el ataque lento, pero suelta antes que la animacion completa.
+	Pesado.Cancelable = 24.f * F;
+	Pesado.Duracion = 1.f;
+	Pesado.SalidaMovimiento = 26.f * F;
+	Pesado.MezclaSalida = 0.22f;
+	Pesado.MultDano = 2.25f;
+	Pesado.Alcance = 300.f;
+	Pesado.AnchoArco = 0.3f;
+	Pesado.Aturdir = 1.5f;
+	Pesado.Empuje = 700.f;
+	Pesado.Tipo = EtiquetasJE::Ataque_Pesado;
+	Pesado.CargaInicio = 9.f * F;
+	Pesado.CargaMaxima = 0.8f;
+	Pesado.MultDanoCarga = 1.6f;
+	Pesado.Visual = 2;
+	Pesado.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Pesado.Impacto.PausaGolpe = 0.06f;
+	Pesado.Impacto.EscalaSacudida = 4.5f;
+	Pesado.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Arma->ComboPesado.Reset();
+	Arma->ComboPesado.Add(Pesado);
+
+	// Corte en retirada (atras + clic): salta hacia atras y corta hacia adelante con el reves.
+	FPasoAtaqueJE Atras = Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.1f, 0.7f, 1.1f, 230.f, 0.f, 0.f, 1);
+	Atras.Retroceso = 750.f;
+	Arma->AtaqueAtras.Reset();
+	Arma->AtaqueAtras.Add(Atras);
+
+	// Picada (clic en el aire): baja en picada con el corte vertical y golpea todo alrededor al caer.
+	FPasoAtaqueJE Picada = Corte(TEXT("Corte3"), 7.f, 10.f, 0.5f, 0.8f, 1.5f, 260.f, 0.8f, 0.f, 3);
+	Picada.AnchoArco = -1.f;
+	Picada.Tipo = EtiquetasJE::Ataque_Aereo;
+	Picada.Empuje = 600.f;
+	Picada.Impacto.PausaGolpe = 0.05f;
+	Picada.Impacto.EscalaSacudida = 4.f;
+	Picada.Impacto.Sonido = Sonido(TEXT("S_Impacto_Pesado"));
+	Picada.SonidoAire = Sonido(TEXT("S_Aire_Pesado"));
+	Arma->AtaqueAereo.Reset();
+	Arma->AtaqueAereo.Add(Picada);
 }
 
-void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
+void UKitFilo::PrepararCombate(ACharacter* C)
+{
+	Combate = C->FindComponentByClass<UComponenteCombateJE>();
+	if (!Combate)
+	{
+		Combate = NewObject<UComponenteCombateJE>(C, TEXT("CombateFilo"));
+		Combate->RegisterComponent();
+	}
+	// El arma editable en el editor si existe; si no, la katana armada en codigo con los mismos valores.
+	UDatosArmaJE* Katana = nullptr;
+	if (FPackageName::DoesPackageExist(TEXT("/Game/Datos/Armas/DA_Katana_Filo")))
+	{
+		Katana = LoadObject<UDatosArmaJE>(nullptr, TEXT("/Game/Datos/Armas/DA_Katana_Filo.DA_Katana_Filo"));
+	}
+	if (!Katana)
+	{
+		Katana = NewObject<UDatosArmaJE>(this, TEXT("KatanaFilo"));
+		LlenarKatana(Katana);
+	}
+	Combate->Arma = Katana;
+
+	TWeakObjectPtr<UKitFilo> Yo(this);
+	Combate->DireccionPedida = [Yo]()
+	{
+		return Yo.IsValid() && Yo->Movimiento ? Yo->Movimiento->DireccionPedida() : FVector::ZeroVector;
+	};
+	Combate->AntesDeAtacar = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
+		{
+			return;
+		}
+		K->MirarComoLaCamara();
+		if (K->Movimiento)
+		{
+			K->Movimiento->CortarSprint();
+			if (S == ESerieAtaqueJE::Pesado)
+			{
+				K->Movimiento->BloquearGiro(0.85f);
+			}
+			else if (S == ESerieAtaqueJE::Atras)
+			{
+				K->Movimiento->BloquearGiro(0.5f);
+			}
+		}
+		// Motion Warping del pesado: con un monstruo apuntado a menos de 7 m, el salto termina justo delante de el.
+		if (S == ESerieAtaqueJE::Pesado && K->Warping)
+		{
+			AEnemigoJE* Obj = K->ObjetivoApuntado();
+			FVector Hacia = Obj ? Obj->GetActorLocation() - Ch->GetActorLocation() : FVector::ZeroVector;
+			Hacia.Z = 0.f;
+			if (Obj && Hacia.Size() < 700.f)
+			{
+				const FVector Donde = Obj->GetActorLocation() - Hacia.GetSafeNormal() * 120.f;
+				K->Warping->AddOrUpdateWarpTargetFromLocationAndRotation(TEXT("Objetivo"), FVector(Donde.X, Donde.Y, Ch->GetActorLocation().Z), Hacia.Rotation());
+			}
+			else
+			{
+				K->Warping->RemoveWarpTarget(TEXT("Objetivo"));
+			}
+		}
+	};
+	Combate->AlEfecto = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		if (UKitFilo* K = Yo.Get())
+		{
+			const int32 V = FMath::Clamp(P.Visual, 0, 2);
+			K->GolpeCombo = V;
+			K->TajoDelCombo(V);
+		}
+	};
+	Combate->AlAbrirGolpe = [Yo](const FPasoAtaqueJE& P, ESerieAtaqueJE S)
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
+		{
+			return;
+		}
+		const FVector Pos = Ch->GetActorLocation();
+		const FVector Fwd = Ch->GetActorForwardVector();
+		if (S == ESerieAtaqueJE::Aereo)
+		{
+			// Aterriza: anillo de niebla y tajos que suben del piso alrededor.
+			AEfectoNiebla::Crear(K->GetWorld(), Pos - FVector(0.f, 0.f, 80.f), 1.3f, 0.8f, 12);
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const float Yaw = Ch->GetActorRotation().Yaw + i * 60.f;
+				AEfectoTajo::Crear(K->GetWorld(), Pos + FRotator(0.f, Yaw, 0.f).Vector() * 140.f - FVector(0.f, 0.f, 60.f), FRotator(0.f, Yaw, -90.f),
+					130.f, i % 2 == 0 ? ColorTajo : ColorDorado, 0.26f, false, 6.f);
+			}
+		}
+		else if (S == ESerieAtaqueJE::Pesado)
+		{
+			AEfectoNiebla::Crear(K->GetWorld(), Pos + Fwd * 140.f - FVector(0.f, 0.f, 70.f), 0.9f + 0.4f * K->Combate->Carga(), 0.7f, 8);
+		}
+		else if (P.Visual == 2)
+		{
+			// El golpe de arriba abajo levanta polvo de niebla al frente.
+			AEfectoNiebla::Crear(K->GetWorld(), Pos + Fwd * 130.f - FVector(0.f, 0.f, 70.f), 0.7f, 0.6f, 7);
+		}
+	};
+	Combate->AlImpactar = [Yo](AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P)
+	{
+		UKitFilo* K = Yo.Get();
+		if (!K || !Objetivo)
+		{
+			return;
+		}
+		// Chispa del impacto: un tajo chico cruzado sobre el objetivo (dorado y doble si es critico o pesado).
+		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f));
+		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
+		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
+		if (bFuerte)
+		{
+			AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+				120.f, ColorDorado, 0.2f, true, 6.f);
+		}
+		if (Info.bCritico)
+		{
+			K->Mensaje(TEXT("Critico"), FLinearColor(1.f, 0.8f, 0.3f), 0.5f);
+		}
+	};
+	Combate->AlCargaLista = [Yo]()
+	{
+		UKitFilo* K = Yo.Get();
+		ACharacter* Ch = K ? K->Personaje() : nullptr;
+		if (!Ch)
+		{
+			return;
+		}
+		// Destello dorado en la hoja: la carga esta completa, suelta para el golpe maximo.
+		const FVector Hoja = Ch->GetActorLocation() + FVector(0.f, 0.f, 40.f);
+		const float Yaw = Ch->GetActorRotation().Yaw;
+		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, 60.f), 70.f, ColorDorado, 0.22f, false, 9.f);
+		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, -60.f), 70.f, ColorDorado, 0.22f, true, 9.f);
+		K->Combate->Sacudir(1.f, 0.1f);
+	};
+}
+
+void UKitFilo::Combo()
+{
+	// Los tiempos, el dano y el feedback del combo vienen del arma (LlenarKatana o DA_Katana_Filo).
+	if (Ocupado > 0.f || !Combate)
+	{
+		return;
+	}
+	Combate->PedirLigero();
+}
+
+void UKitFilo::TajoDelCombo(int32 Paso)
 {
 	ACharacter* C = Personaje();
 	if (!C)
@@ -325,12 +1313,36 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 	}
 	const FVector Pos = C->GetActorLocation();
 	const FVector Fwd = C->GetActorForwardVector();
-	// Destello del corte, cruzado y un poco inclinado (alterna el lado en cada golpe).
-	const float Roll = GolpeCombo == 0 ? 25.f : (GolpeCombo == 1 ? -25.f : 0.f);
-	AEfectoTajo::Crear(GetWorld(), Pos + Fwd * 110.f + FVector(0.f, 0.f, 20.f),
-		FRotator(0.f, C->GetActorRotation().Yaw + 90.f, Roll), Alcance * 1.1f, false, 0.16f);
+	const float Yaw = C->GetActorRotation().Yaw;
+	// Corte 1: horizontal, de derecha a izquierda. Corte 2: diagonal hacia arriba, de abajo-izquierda
+	// a arriba-derecha. Corte 3: vertical, de arriba abajo, mas grande.
+	switch (Paso)
+	{
+	case 0:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 200.f, ColorTajo, 0.24f, true, 7.f);
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 170.f, ColorTajoClaro, 0.2f, true, 4.f);
+		break;
+	case 1:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 200.f, ColorTajo, 0.24f, false, 7.f);
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 170.f, ColorTajoClaro, 0.2f, false, 4.f);
+		break;
+	default:
+		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 10.f + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 230.f, ColorTajo, 0.3f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Pos + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 195.f, ColorDorado, 0.26f, false, 5.f);
+		break;
+	}
+}
 
-	for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho, FGameplayTag Tipo)
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	const FVector Pos = C->GetActorLocation();
+	const FVector Fwd = C->GetActorForwardVector();
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
 		if (!It->EstaVivo())
 		{
@@ -340,16 +1352,64 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho)
 		D.Z = 0.f;
 		if (D.Size() < Alcance + 60.f && FVector::DotProduct(D.GetSafeNormal(), Fwd) > Ancho)
 		{
-			It->RecibirDano(Dano, Pos);
-			if (Aturde > 0.f)
+			Danar(*It, Dano, Pos, Tipo);
+			if (Aturde > 0.f && It->EstaVivo())
 			{
 				It->Aturdir(Aturde);
 			}
+			// Chispa del impacto: un tajo chico cruzado sobre el monstruo.
+			AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f)),
+				FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		}
 	}
 }
 
-AMonstruoPrueba* UKitFilo::ObjetivoApuntado() const
+void UKitFilo::Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo)
+{
+	if (!Objetivo)
+	{
+		return;
+	}
+	ULibreriaCombateJE::AplicarDano(Objetivo, ULibreriaCombateJE::CalcularDano(GetOwner(), DanoBase, Tipo, Desde));
+}
+
+float UKitFilo::Enfriamiento(float Base) const
+{
+	const float Reduccion = Progresion ? FMath::Clamp(Progresion->Valor(UAtributosJE::GetReduccionEnfriamientoAttribute()), 0.f, 0.9f) : 0.f;
+	return Base * (1.f - Reduccion);
+}
+
+void UKitFilo::Avisar(FGameplayTag Evento)
+{
+	if (Progresion)
+	{
+		FInfoEventoJE Info;
+		Info.Evento = Evento;
+		Info.Dano.Causante = GetOwner();
+		Progresion->NotificarEvento(Info);
+	}
+}
+
+float UKitFilo::VidaActual() const
+{
+	return Progresion ? Progresion->Valor(UAtributosJE::GetVidaAttribute()) : Vida;
+}
+
+float UKitFilo::VidaMaxima() const
+{
+	return Progresion ? Progresion->Valor(UAtributosJE::GetVidaMaxAttribute()) : VidaMax;
+}
+
+void UKitFilo::FijarVida(float Nueva)
+{
+	Vida = FMath::Clamp(Nueva, 0.f, VidaMaxima());
+	if (Progresion)
+	{
+		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), Vida);
+	}
+}
+
+AEnemigoJE* UKitFilo::ObjetivoApuntado() const
 {
 	ACharacter* C = Personaje();
 	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
@@ -359,9 +1419,9 @@ AMonstruoPrueba* UKitFilo::ObjetivoApuntado() const
 	}
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
 	const FVector Mira = PC->PlayerCameraManager->GetCameraRotation().Vector();
-	AMonstruoPrueba* Mejor = nullptr;
+	AEnemigoJE* Mejor = nullptr;
 	float MejorPuntos = -1.f;
-	for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
 		if (!It->EstaVivo())
 		{
@@ -390,75 +1450,216 @@ AMonstruoPrueba* UKitFilo::ObjetivoApuntado() const
 void UKitFilo::PasoFantasma()
 {
 	ACharacter* C = Personaje();
-	if (!C || CdPaso > 0.f)
+	if (!C)
 	{
 		return;
 	}
-	AMonstruoPrueba* M = ObjetivoApuntado();
+	if (CdPaso > 0.f)
+	{
+		Mensaje(FString::Printf(TEXT("Paso fantasma en %.0fs"), FMath::CeilToFloat(CdPaso)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		return;
+	}
+	AEnemigoJE* M = ObjetivoApuntado();
 	if (!M)
 	{
 		Mensaje(TEXT("Sin objetivo"), FLinearColor(0.7f, 0.7f, 0.7f), 0.8f);
 		return;
 	}
-	// Rastro de luz donde estabas, y apareces detras del monstruo.
+	// Se deshace en niebla donde estaba, deja un rastro de humo y reaparece detras del monstruo
+	// saliendo de otra nube, con un corte desde la cadera.
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
 	const FVector Antes = C->GetActorLocation();
 	FVector Hacia = M->GetActorLocation() - Antes;
 	Hacia.Z = 0.f;
 	const FVector Dir = Hacia.GetSafeNormal();
-	for (int32 i = 0; i < 5; ++i)
+	AEfectoNiebla::Crear(GetWorld(), Antes, 1.15f, 1.0f, 12);
+	const int32 Rastro = 5;
+	for (int32 i = 1; i < Rastro; ++i)
 	{
-		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / 5.f);
-		AEfectoTajo::Crear(GetWorld(), P, FRotator(0.f, Dir.Rotation().Yaw, 90.f), 140.f, false, 0.25f + i * 0.04f);
+		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / float(Rastro)) + FVector(0.f, 0.f, -20.f);
+		AEfectoNiebla::Crear(GetWorld(), P, 0.45f, 0.45f + i * 0.06f, 4);
 	}
 	const FVector Detras = M->GetActorLocation() + Dir * 170.f;
-	C->TeleportTo(FVector(Detras.X, Detras.Y, M->GetActorLocation().Z + C->GetDefaultHalfHeight() + 5.f), (-Dir).Rotation());
+	const FVector Llegada(Detras.X, Detras.Y, M->GetActorLocation().Z + C->GetDefaultHalfHeight() + 5.f);
+	C->TeleportTo(Llegada, (-Dir).Rotation());
 	C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	MirarHacia(M->GetActorLocation());
-	TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
-	M->RecibirDano(30.f, C->GetActorLocation());
-	M->Aturdir(2.f);
-	AEfectoTajo::Crear(GetWorld(), M->GetActorLocation() + FVector(0.f, 0.f, 90.f), FRotator(0.f, Dir.Rotation().Yaw + 90.f, 40.f), 260.f, false, 0.22f);
-	AEfectoTajo::Crear(GetWorld(), M->GetActorLocation() + FVector(0.f, 0.f, 90.f), FRotator(0.f, Dir.Rotation().Yaw + 90.f, -40.f), 260.f, false, 0.26f);
-	CdPaso = EsperaPaso;
-	Ocupado = 0.3f;
+	AEfectoNiebla::Crear(GetWorld(), Llegada, 1.0f, 0.85f, 10);
+	const float Vel = 1.15f;
+	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
+	if (!bConAnim)
+	{
+		TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
+	}
+	TWeakObjectPtr<AEnemigoJE> Objetivo(M);
+	// Iai: de la cadera izquierda hacia arriba a la derecha (cuadros 1 a 6 de la animacion).
+	Despues(1.f / 30.f / Vel, [this]()
+	{
+		if (ACharacter* Ch = Personaje())
+		{
+			const float Yaw = Ch->GetActorRotation().Yaw;
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 210.f, ColorTajo, 0.26f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 180.f, ColorTajoClaro, 0.22f, false, 4.f);
+		}
+	});
+	Despues(4.f / 30.f / Vel, [this, Objetivo, Dir]()
+	{
+		ACharacter* Ch = Personaje();
+		if (!Ch || !Objetivo.IsValid())
+		{
+			return;
+		}
+		Danar(Objetivo.Get(), 30.f, Ch->GetActorLocation(), EtiquetasJE::Ataque_Habilidad);
+		Objetivo->Aturdir(2.f);
+		if (Combate)
+		{
+			Combate->PausaGolpe(Objetivo.Get(), 0.05f);
+			Combate->Sacudir(2.5f);
+			if (Combate->Arma)
+			{
+				Combate->Sonar(Combate->Arma->Impacto.Sonido, Objetivo->GetActorLocation(), 1.f);
+			}
+		}
+		// Una X de tajos sobre el monstruo.
+		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f) + Dir * 60.f;
+		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
+		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, -40.f), 130.f, ColorTajo, 0.26f, true, 6.f);
+	});
+	CdPaso = Enfriamiento(EsperaPaso);
+	Ocupado = 0.35f;
+	Avisar(EtiquetasJE::Evento_UsarHabilidad);
+	// El corte del paso abre el combo: el siguiente clic sale como segundo corte (y el tercero aturde).
+	if (Combate)
+	{
+		Combate->ContinuarCombo(0);
+	}
+}
+
+FVector UKitFilo::PuntoDeGuardia() const
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return FVector::ZeroVector;
+	}
+	// La katana va horizontal al frente, a la altura del pecho, un poco hacia la izquierda.
+	return C->GetActorLocation() + C->GetActorForwardVector() * 50.f - C->GetActorRightVector() * 15.f + FVector(0.f, 0.f, 40.f);
+}
+
+void UKitFilo::MostrarBurbuja(bool bVisible)
+{
+	for (UStaticMeshComponent* E : Espaditas)
+	{
+		E->SetVisibility(bVisible);
+	}
+	if (AroPiso)
+	{
+		AroPiso->SetVisibility(bVisible);
+	}
 }
 
 void UKitFilo::EmpezarCirculo()
 {
 	ACharacter* C = Personaje();
-	if (!C || CdCirculo > 0.f)
+	if (!C)
 	{
 		return;
 	}
-	TiempoCirculo = DuracionCirculo;
-	TicCirculo = 0.f;
-	bGuardia = false;
-	if (Escudo)
+	if (CdCirculo > 0.f)
 	{
-		Escudo->SetVisibility(false);
+		Mensaje(FString::Printf(TEXT("Circulo de filos en %.0fs"), FMath::CeilToFloat(CdCirculo)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		return;
 	}
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
+	TiempoCirculo = DuracionCirculo;
+	Avisar(EtiquetasJE::Evento_UsarHabilidad);
+	TicCirculo = 0.f;
+	TiempoBurbuja = 0.f;
+	FinBurbuja = 0.f;
+	TicTajos = 0.f;
+	bGuardia = false;
 	C->GetCharacterMovement()->StopMovementImmediately();
 	C->GetCharacterMovement()->DisableMovement();
-	TocarSeccion(MontajeCargado, TEXT("Charge"), 1.f);
-	if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+	// Pose de carga (espada en vertical frente a la cara), respirando mientras dura el circulo.
+	if (!TocarAnim(AnimCirculoCarga, 1.f, 0.15f, 0.1f, 1000))
 	{
-		Anim->Montage_SetNextSection(TEXT("Charge"), TEXT("Charge"), MontajeCargado); // se queda en la pose
+		TocarSeccion(MontajeCargado, TEXT("Charge"), 1.f);
+		if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
+		{
+			Anim->Montage_SetNextSection(TEXT("Charge"), TEXT("Charge"), MontajeCargado); // se queda en la pose
+		}
 	}
-	const FVector Centro = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
+	CentroCirculo = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
 	for (int32 i = 0; i < Anillo.Num(); ++i)
 	{
 		Anillo[i]->SetVisibility(true);
-		Anillo[i]->SetWorldLocation(Centro);
+		Anillo[i]->SetWorldLocation(CentroCirculo);
 	}
-	Mensaje(TEXT("Circulo de filos"), FLinearColor(0.5f, 0.9f, 1.f), 1.f);
+	MostrarBurbuja(true);
+	ActualizarBurbuja(0.f);
+	AEfectoNiebla::Crear(GetWorld(), CentroCirculo + FVector(0.f, 0.f, 30.f), 1.4f, 0.8f, 12);
+	Mensaje(TEXT("Circulo de filos"), FLinearColor(1.f, 0.55f, 0.45f), 1.f);
+}
+
+void UKitFilo::ActualizarBurbuja(float Dt)
+{
+	TiempoBurbuja += Dt;
+	// Aparece creciendo en 0.3 s; al final las espaditas salen volando hacia afuera y se apagan.
+	const bool bTerminando = FinBurbuja > 0.f;
+	float Fuera = 0.f;
+	if (bTerminando)
+	{
+		FinBurbuja = FMath::Max(0.f, FinBurbuja - Dt);
+		Fuera = 1.f - FinBurbuja / 0.35f;
+		if (FinBurbuja <= 0.f)
+		{
+			MostrarBurbuja(false);
+			return;
+		}
+	}
+	const float Crece = SalidaSuave(TiempoBurbuja / 0.3f);
+	const float Luz = Crece * (1.f - Fuera);
+	for (int32 i = 0; i < Espaditas.Num(); ++i)
+	{
+		const FOrbitaFilo& O = Orbitas[i];
+		const float A = O.Fase + TiempoBurbuja * O.Vel;
+		const float R = RadioCirculo * O.Radio * (0.35f + 0.65f * Crece) * (1.f + 0.6f * Fuera);
+		// Punto en un circulo inclinado (asi forman una burbuja, no un anillo plano).
+		const FQuat Inclinacion = FQuat(FVector::UpVector, FMath::DegreesToRadians(O.GiroInclina)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(O.Inclina));
+		const FVector Local(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
+		const FVector Tangente = Inclinacion.RotateVector(FVector(-FMath::Sin(A), FMath::Cos(A), 0.f) * FMath::Sign(O.Vel));
+		const FVector P = CentroCirculo + FVector(0.f, 0.f, O.Alto) + Inclinacion.RotateVector(Local);
+		Espaditas[i]->SetWorldLocation(P);
+		// Vuelan de punta, girando sobre su hoja.
+		const FRotator Giro = FRotationMatrix::MakeFromXZ(Tangente, FVector::UpVector).Rotator() + FRotator(0.f, 0.f, TiempoBurbuja * 400.f + i * 37.f);
+		Espaditas[i]->SetWorldRotation(Giro);
+		Espaditas[i]->SetWorldScale3D(FVector(1.6f * FMath::Max(0.05f, Crece)));
+		MatEspaditas[i]->SetScalarParameterValue(TEXT("Fuerza"), 3.f * Luz);
+	}
+	if (AroPiso)
+	{
+		AroPiso->SetWorldLocation(CentroCirculo + FVector(0.f, 0.f, 2.f));
+		AroPiso->SetWorldRotation(FRotator(0.f, TiempoBurbuja * 30.f, 0.f));
+		AroPiso->SetWorldScale3D(FVector(RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), 1.f));
+		if (MatAro)
+		{
+			MatAro->SetScalarParameterValue(TEXT("Fuerza"), (2.5f + 1.f * FMath::Sin(TiempoBurbuja * 9.f)) * Luz);
+		}
+	}
 }
 
 void UKitFilo::ActualizarCirculo(float Dt)
 {
-	ACharacter* C = Personaje();
 	TiempoCirculo -= Dt;
 	TicCirculo -= Dt;
-	const FVector Centro = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
+	TicTajos -= Dt;
+	const FVector Centro = CentroCirculo;
 
 	// El anillo gira despacio en el piso.
 	for (int32 i = 0; i < Anillo.Num(); ++i)
@@ -469,19 +1670,34 @@ void UKitFilo::ActualizarCirculo(float Dt)
 		Anillo[i]->SetWorldRotation(FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f));
 		Anillo[i]->SetWorldScale3D(FVector(0.8f, 0.06f, 0.03f));
 	}
+	ActualizarBurbuja(Dt);
 
-	// Cada 0.25 s, todo lo que este dentro recibe un tajo desde un angulo al azar.
+	// Burbuja de tajos: medias lunas que aparecen por todo el aire dentro del circulo, sin parar.
+	while (TicTajos <= 0.f)
+	{
+		TicTajos += 0.04f;
+		FVector D = FMath::VRand();
+		D.Z = FMath::Abs(D.Z);
+		const float Dist = RadioCirculo * FMath::FRandRange(0.3f, 0.85f);
+		FVector P = Centro + D * Dist;
+		P.Z = Centro.Z + FMath::Clamp(P.Z - Centro.Z, 40.f, 330.f);
+		const bool bRojo = FMath::FRand() < 0.6f;
+		AEfectoTajo::Crear(GetWorld(), P, FRotator(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+			FMath::FRandRange(60.f, 130.f), bRojo ? ColorTajo : ColorEspadita, FMath::FRandRange(0.18f, 0.28f), FMath::RandBool(), bRojo ? 6.f : 4.f);
+	}
+
+	// Cada 0.25 s, todo lo que este dentro recibe un tajo.
 	if (TicCirculo <= 0.f)
 	{
 		TicCirculo = 0.25f;
-		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				It->RecibirDano(10.f, Centro);
+				Danar(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad);
 				It->Aturdir(0.4f);
-				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(50.f, 140.f)),
-					FRotator(0.f, FMath::FRandRange(0.f, 360.f), FMath::FRandRange(-60.f, 60.f)), 230.f, false, 0.14f);
+				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(60.f, 130.f)),
+					FRotator(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 90.f, ColorTajoClaro, 0.18f, FMath::RandBool(), 7.f);
 			}
 		}
 	}
@@ -495,32 +1711,62 @@ void UKitFilo::TerminarCirculo()
 {
 	ACharacter* C = Personaje();
 	TiempoCirculo = 0.f;
-	CdCirculo = EsperaCirculo;
+	CdCirculo = Enfriamiento(EsperaCirculo);
+	FinBurbuja = 0.35f;
 	for (UStaticMeshComponent* A : Anillo)
 	{
 		A->SetVisibility(false);
 	}
-	if (C)
+	if (!C)
 	{
-		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		return;
+	}
+	C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	// Corte final de abajo hacia arriba (cuadros 3 a 10 de la animacion): una media luna grande al
+	// frente y un anillo de tajos que suben del piso por todo el circulo.
+	const float Vel = 1.1f;
+	if (!TocarAnim(AnimCirculoFinal, Vel, 0.05f, 0.25f))
+	{
 		TocarSeccion(MontajeCargado, TEXT("Attack"), 1.2f);
-		// Corte final: todo lo que quedo adentro recibe un golpe fuerte.
-		const FVector Centro = C->GetActorLocation();
-		for (TActorIterator<AMonstruoPrueba> It(GetWorld()); It; ++It)
+	}
+	const FVector Centro = C->GetActorLocation();
+	const float Yaw0 = C->GetActorRotation().Yaw;
+	Despues(4.f / 30.f / Vel, [this, Centro, Yaw0]()
+	{
+		const FVector Fwd = FRotator(0.f, Yaw0, 0.f).Vector();
+		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 10.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 250.f, ColorTajo, 0.32f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 20.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 215.f, ColorDorado, 0.28f, false, 6.f);
+		for (int32 i = 0; i < 10; ++i)
+		{
+			const float Yaw = Yaw0 + i * 36.f;
+			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+			Despues(i * 0.015f, [this, Centro, Dir, Yaw, i]()
+			{
+				AEfectoTajo::Crear(GetWorld(), Centro + Dir * RadioCirculo * 0.55f - FVector(0.f, 0.f, 40.f), FRotator(0.f, Yaw, -90.f),
+					170.f, i % 2 == 0 ? ColorTajo : ColorDorado, 0.3f, false, 7.f);
+			});
+		}
+	});
+	// Golpe fuerte a todo lo que quedo adentro, justo cuando sube la espada.
+	Despues(7.f / 30.f / Vel, [this, Centro]()
+	{
+		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				It->RecibirDano(30.f, Centro);
+				Danar(*It, 30.f, Centro, EtiquetasJE::Ataque_Habilidad);
+				It->Aturdir(0.8f);
 			}
 		}
-		for (int32 i = 0; i < 6; ++i)
+		if (Combate)
 		{
-			AEfectoTajo::Crear(GetWorld(), Centro + FVector(0.f, 0.f, 20.f), FRotator(0.f, i * 30.f, 0.f), RadioCirculo * 2.f, false, 0.25f);
+			Combate->Sacudir(5.f, 0.22f);
 		}
-	}
+	});
+	Ocupado = 0.6f;
 }
 
-void UKitFilo::AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos)
+void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Monstruo)
@@ -535,7 +1781,7 @@ void UKitFilo::AvisoDeAtaque(AMonstruoPrueba* Monstruo, float Segundos)
 	}
 }
 
-void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
+void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Monstruo)
@@ -551,38 +1797,493 @@ void UKitFilo::RecibirGolpe(AMonstruoPrueba* Monstruo, float Dano)
 	{
 		return; // en el circulo nadie llega a pegarte bien
 	}
-	if (bGuardia && bDeFrente)
+	if (bGuardia && bDeFrente && !bImparable)
 	{
+		// El golpe cae en la hoja: chispas doradas y un poco de humo donde choca.
+		const FVector Choque = PuntoDeGuardia();
+		const float YawC = C->GetActorRotation().Yaw;
+		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, 60.f), 55.f, ColorDorado, 0.18f, false, 9.f);
+		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, -60.f), 55.f, ColorTajoClaro, 0.2f, true, 7.f);
+		AEfectoNiebla::Crear(GetWorld(), Choque, 0.35f, 0.45f, 5);
 		if (Reloj - InicioGuardia <= VentanaParry)
 		{
-			// Parry: desvias el golpe y contraatacas.
+			// Parry: desvias el golpe y contraatacas (y sueltas la guardia).
+			bGuardia = false;
+			Ocupado = 0.45f;
 			Monstruo->Aturdir(2.5f);
-			Monstruo->RecibirDano(40.f, C->GetActorLocation());
+			Danar(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque);
+			Avisar(EtiquetasJE::Evento_Parry);
 			MirarHacia(Monstruo->GetActorLocation());
-			TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
-			AEfectoTajo::Crear(GetWorld(), Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f), FRotator(0.f, Hacia.Rotation().Yaw + 90.f, 30.f), 280.f, true, 0.3f);
-			AEfectoTajo::Crear(GetWorld(), Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f), FRotator(0.f, Hacia.Rotation().Yaw + 90.f, -30.f), 280.f, true, 0.34f);
+			// Contraataque con el corte de reves (diagonal hacia arriba).
+			if (!(AnimCortes.IsValidIndex(1) && TocarAnim(AnimCortes[1], 1.6f, 0.03f, 0.22f)))
+			{
+				TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
+			}
+			GolpeCombo = 1;
+			Despues(0.06f, [this]() { TajoDelCombo(1); });
+			const FVector Sobre = Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f);
+			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, 35.f), 120.f, ColorDorado, 0.3f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, -35.f), 120.f, ColorDorado, 0.34f, true, 8.f);
 			Mensaje(TEXT("PARRY!"), FLinearColor(1.f, 0.8f, 0.3f), 1.f);
+			if (Combate)
+			{
+				Combate->Interrumpir();
+				Combate->PausaGolpe(Monstruo, 0.09f);
+				Combate->Sacudir(4.f, 0.18f);
+				if (Combate->Arma)
+				{
+					Combate->Sonar(Combate->Arma->Sonidos.Parry, Choque);
+				}
+			}
 		}
 		else
 		{
-			C->LaunchCharacter(-Hacia.GetSafeNormal() * 500.f, true, false);
+			C->LaunchCharacter(-Hacia.GetSafeNormal() * 380.f, true, false);
 			Mensaje(TEXT("Bloqueado"), FLinearColor(0.5f, 0.9f, 1.f), 0.7f);
+			if (Combate)
+			{
+				Combate->Sacudir(1.5f);
+				if (Combate->Arma)
+				{
+					Combate->Sonar(Combate->Arma->Sonidos.Bloqueo, Choque);
+				}
+			}
 		}
 		return;
 	}
 
-	Vida -= Dano;
-	SinDano = 0.f;
-	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
-	if (Vida <= 0.f)
+	if (Invulnerable > 0.f || Muerto > 0.f)
 	{
-		Vida = VidaMax;
-		if (PuntoReaparecer)
+		return; // lo esquivo (o ya esta en el piso)
+	}
+	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
+	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
+	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
+	SinDano = 0.f;
+	Avisar(EtiquetasJE::Evento_RecibirDano);
+	if (VidaActual() <= 0.f)
+	{
+		Morir();
+		return;
+	}
+	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
+	// Reaccion al golpe: el torso se sacude (si va corriendo, las piernas siguen). Corta el ataque en curso.
+	if (Combate)
+	{
+		Combate->Interrumpir();
+		Combate->Sacudir(3.f, 0.16f);
+	}
+	TocarMontaje(AMGolpe, 1.f);
+}
+
+void UKitFilo::Morir()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	Muerto = 2.8f;
+	bEsquivaPendiente = false;
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
+	bGuardia = false;
+	VentanaCombo = 0.f;
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+		Movimiento->FactorVelocidad = 0.f;
+	}
+	C->GetCharacterMovement()->StopMovementImmediately();
+	TocarMontaje(AMMuerte, 1.f);
+	Mensaje(TEXT("Caiste... vuelves a la tienda"), FLinearColor(1.f, 0.4f, 0.4f), 2.5f);
+}
+
+bool UKitFilo::TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccion)
+{
+	ACharacter* C = Personaje();
+	UAnimInstance* Anim = C && C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Montaje)
+	{
+		return false;
+	}
+	if (Anim->Montage_Play(Montaje, Velocidad) <= 0.f)
+	{
+		return false;
+	}
+	if (!Seccion.IsNone())
+	{
+		Anim->Montage_JumpToSection(Seccion, Montaje);
+	}
+	return true;
+}
+
+void UKitFilo::AtaqueFuerte()
+{
+	if (Ocupado > 0.f || !Combate)
+	{
+		return;
+	}
+	Combate->PedirPesado();
+}
+
+void UKitFilo::Esquivar()
+{
+	ACharacter* C = Personaje();
+	if (!C || CdEsquivar > 0.f || !AMEsquivar || C->GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
+	// Hacia donde apunta el control; sin control, hacia adelante.
+	FVector Dir = Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector;
+	if (Dir.IsNearlyZero())
+	{
+		Dir = C->GetActorForwardVector();
+	}
+	C->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+	if (Movimiento)
+	{
+		Movimiento->CortarSprint();
+		Movimiento->BloquearGiro(0.5f);
+	}
+	if (bGuardia)
+	{
+		bGuardia = false;
+	}
+	if (Combate)
+	{
+		Combate->Interrumpir();
+	}
+	TocarMontaje(AMEsquivar, 1.2f);
+	Invulnerable = 0.42f;
+	CdEsquivar = 0.6f;
+	Avisar(EtiquetasJE::Evento_Esquivar);
+	Ocupado = 0.4f;
+	VentanaCombo = 0.f;
+	AEfectoNiebla::Crear(GetWorld(), C->GetActorLocation() - FVector(0.f, 0.f, 75.f), 0.5f, 0.5f, 6);
+}
+
+void UKitFilo::PrepararPrueba()
+{
+	bPrueba = true;
+	RelojPrueba = 0.f;
+	ACharacter* C = Personaje();
+	UE_LOG(LogTemp, Display, TEXT("PRUEBA_INICIO"));
+	// Piso de prueba grande y plano, lejos del nivel (sin paredes que frenen al personaje).
+	if (C)
+	{
+		const FVector Centro(0.f, 0.f, -20000.f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
 		{
-			C->TeleportTo(PuntoReaparecer(), C->GetActorRotation());
+			Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Piso->SetActorScale3D(FVector(400.f, 400.f, 1.f));
 		}
-		Mensaje(TEXT("Caiste... vuelves a la tienda"), FLinearColor(1.f, 0.4f, 0.4f), 2.f);
+		PisoPruebaZ = Centro.Z + 50.f;
+		C->TeleportTo(Centro + FVector(0.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+		if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
+		{
+			PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+		}
+	}
+	struct FPaso
+	{
+		float T;
+		FVector Dir;
+		float Escala;
+		float Giro;
+		const TCHAR* Que;
+	};
+	// Movimiento pedido (respecto a la camara) y giro de camara en cada momento.
+	static const FPaso Pasos[] = {
+		{ 3.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 3.5f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote adelante (arrancar)") },
+		{ 5.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar (frenar)") },
+		{ 6.2f, FVector(0, 1, 0), 1.f, 0.f, TEXT("derecha") },
+		{ 7.4f, FVector(-1, 0, 0), 1.f, 0.f, TEXT("atras") },
+		{ 8.6f, FVector(-1, -1, 0), 1.f, 0.f, TEXT("atras izquierda") },
+		{ 9.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 10.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("caminar adelante (arrancar caminando)") },
+		{ 11.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 12.2f, FVector(0, 0, 0), 1.f, 260.f, TEXT("camara a la derecha (girar en el sitio)") },
+		{ 12.6f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 13.4f, FVector(0, 0, 0), 1.f, -260.f, TEXT("camara a la izquierda") },
+		{ 13.8f, FVector(0, 0, 0), 1.f, 0.f, TEXT("quieto") },
+		{ 14.6f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote + sprint") },
+		{ 16.0f, FVector(1, 0, 0), 1.f, 90.f, TEXT("sprint en curva") },
+		{ 17.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar desde sprint (frenar)") },
+		{ 18.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote y salto (doble)") },
+		{ 22.0f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar") },
+		{ 23.0f, FVector(0, 1, 0), 1.f, 0.f, TEXT("trote a la derecha y esquivar") },
+		{ 24.2f, FVector(1, 0, 0), 1.f, 0.f, TEXT("trote y combo") },
+		{ 26.4f, FVector(0, 0, 0), 1.f, 0.f, TEXT("soltar y ataque fuerte") },
+		{ 28.5f, FVector(0.5f, 0, 0), 0.5f, 0.f, TEXT("palanca a medias (caminar) y golpe") },
+		{ 30.5f, FVector(0, 0, 0), 1.f, 0.f, TEXT("fin") },
+	};
+	for (const FPaso& P : Pasos)
+	{
+		Despues(P.T, [this, P]()
+		{
+			DirPrueba = P.Dir.GetSafeNormal();
+			EscalaPrueba = P.Escala;
+			GiroPrueba = P.Giro;
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_PASO t=%.1f %s"), RelojPrueba, P.Que);
+		});
+	}
+	Despues(10.15f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = true; } });
+	Despues(11.6f, [this]() { if (Movimiento) { Movimiento->bPruebaCaminar = false; } });
+	Despues(15.0f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });
+	// Suelta el sprint todavia corriendo (16.55): baja de a poco de 900 al trote antes de frenar.
+	Despues(16.55f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
+	Despues(18.9f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+	Despues(19.2f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->StopJumping(); } });
+	Despues(19.4f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
+	Despues(19.6f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->StopJumping(); } });
+	Despues(23.4f, [this]() { Esquivar(); });
+	Despues(24.6f, [this]() { Combo(); });
+	Despues(25.1f, [this]() { Combo(); });
+	Despues(25.7f, [this]() { Combo(); });
+	Despues(27.0f, [this]() { AtaqueFuerte(); });
+	// Buffer: el ligero apretado durante el fuerte espera a su punto de cancelacion (no lo corta antes).
+	Despues(27.5f, [this]() { UE_LOG(LogTemp, Display, TEXT("PRUEBA_BUFFER ligero apretado durante el fuerte t=%.2f"), GetWorld()->GetTimeSeconds()); GuardarAccion(EAccionGuardadaFilo::Ligero); });
+	Despues(29.4f, [this]() { TocarMontaje(AMGolpe, 1.f); });
+	Despues(31.6f, [this]() { UE_LOG(LogTemp, Display, TEXT("PRUEBA_MUERTE")); Morir(); });
+	Despues(35.5f, [this]()
+	{
+		auto Cuantil = [](TArray<float> V, float Q)
+		{
+			if (V.Num() == 0)
+			{
+				return 0.f;
+			}
+			V.Sort();
+			return V[FMath::Clamp(FMath::FloorToInt(Q * (V.Num() - 1)), 0, V.Num() - 1)];
+		};
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_ALTOS bola mas baja sobre el piso: p10=%.1f p50=%.1f p90=%.1f; malla sobre el piso: %.1f"), Cuantil(AltosApoyo, 0.1f), Cuantil(AltosApoyo, 0.5f), Cuantil(AltosApoyo, 0.9f),
+			Personaje() ? Personaje()->GetMesh()->GetComponentLocation().Z - PisoPruebaZ : 0.f);
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_RESUMEN cuanto se corre el pie en cada apoyo (cm) por estado; raiz: separacion del hueso root (cm); bola del pie mas baja: %.1f cm"), AltoMinimo);
+		for (const TPair<FName, TArray<float>>& Par : Desliz)
+		{
+			const TArray<float>* R = RaizDesvio.Find(Par.Key);
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_PIES %-16s mediana=%5.1f p75=%5.1f p90=%5.1f apoyos=%3d  raiz_mediana=%5.1f raiz_max=%5.1f"), *Par.Key.ToString(),
+				Cuantil(Par.Value, 0.5f), Cuantil(Par.Value, 0.75f), Cuantil(Par.Value, 0.9f), Par.Value.Num(),
+				R ? Cuantil(*R, 0.5f) : 0.f, R ? Cuantil(*R, 1.f) : 0.f);
+		}
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA estirado maximo de un tramo: %.2f cm%s"), TelaEstira, TelaRota ? TEXT(" (HUBO NaN)") : TEXT(""));
+		for (const TPair<FString, TArray<FVector>>& Par : TelaPos)
+		{
+			FVector Media = FVector::ZeroVector;
+			for (const FVector& V : Par.Value)
+			{
+				Media += V;
+			}
+			Media /= FMath::Max(1, Par.Value.Num());
+			const TArray<float>* Vel = TelaVel.Find(Par.Key);
+			UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA %-36s adelante=%6.1f lado=%6.1f arriba=%6.1f  vel_mediana=%5.0f vel_p90=%5.0f cuadros=%d"), *Par.Key,
+				Media.X, Media.Y, Media.Z, Vel ? Cuantil(*Vel, 0.5f) : 0.f, Vel ? Cuantil(*Vel, 0.9f) : 0.f, Par.Value.Num());
+		}
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_FIN"));
+		GEngine->Exec(GetWorld(), TEXT("quit"));
+	});
+}
+
+void UKitFilo::Foto(const FString& Nombre)
+{
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / (Nombre + TEXT(".png")), false, false);
+}
+
+void UKitFilo::PrepararVistas()
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return;
+	}
+	bVistas = true;
+	if (Movimiento)
+	{
+		Movimiento->bPruebaOrientar = true;
+	}
+	const FVector Centro(0.f, 0.f, -20000.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AStaticMeshActor* Piso = GetWorld()->SpawnActor<AStaticMeshActor>(Centro, FRotator::ZeroRotator, Params))
+	{
+		Piso->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Piso->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Piso->SetActorScale3D(FVector(400.f, 400.f, 1.f));
+	}
+	C->TeleportTo(Centro + FVector(-15000.f, 0.f, 50.f + C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
+	if (USpringArmComponent* Brazo = C->FindComponentByClass<USpringArmComponent>())
+	{
+		Brazo->TargetArmLength = 330.f;
+		Brazo->SocketOffset = FVector(0.f, 0.f, 0.f);
+		Brazo->bEnableCameraLag = false;
+		Brazo->bEnableCameraRotationLag = false;
+	}
+	if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
+	{
+		Cam->SetFieldOfView(55.f);
+		Cam->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	auto Serie = [this](const TCHAR* Nombre, float Desde, float Paso, int32 N)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FString Archivo = FString::Printf(TEXT("%s_%02d"), Nombre, I);
+			Despues(Desde + Paso * I, [this, Archivo]() { Foto(Archivo); });
+		}
+	};
+	Despues(1.0f, [this]() { bVistasMover = true; });
+	Serie(TEXT("1_normal_lado"), 3.0f, 0.06f, 8);
+	Despues(3.6f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });
+	Serie(TEXT("5_normal_a_ninja"), 3.6f, 0.08f, 10);
+	Serie(TEXT("2_ninja_lado"), 5.0f, 0.06f, 8);
+	Despues(5.6f, [this]() { YawVista = 180.f; });
+	Serie(TEXT("3_ninja_frente"), 6.1f, 0.06f, 8);
+	Despues(6.7f, [this]() { YawVista = 0.f; });
+	Serie(TEXT("4_ninja_atras"), 7.2f, 0.06f, 8);
+	Despues(7.8f, [this]() { YawVista = 90.f; });
+	Despues(8.4f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = false; } });
+	Serie(TEXT("6_ninja_a_normal"), 8.4f, 0.08f, 10);
+	Despues(10.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("VISTAS_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+}
+
+void UKitFilo::MedirPrueba(float Dt)
+{
+	ACharacter* C = Personaje();
+	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
+	if (!PC || Dt <= 0.f)
+	{
+		return;
+	}
+	RelojPrueba += Dt;
+	if (!DirPrueba.IsNearlyZero())
+	{
+		const FRotator Vista(0.f, PC->GetControlRotation().Yaw, 0.f);
+		C->AddMovementInput(Vista.RotateVector(DirPrueba), EscalaPrueba);
+	}
+	if (GiroPrueba != 0.f)
+	{
+		PC->SetControlRotation(PC->GetControlRotation() + FRotator(0.f, GiroPrueba * Dt, 0.f));
+	}
+	USkeletalMeshComponent* Malla = C->GetMesh();
+	const UFiloAnimInstance* Anim = Malla ? Cast<UFiloAnimInstance>(Malla->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	// Apoyos: desde que la bola del pie baja a menos de 5 cm del piso hasta que sube de 8 cm. Lo que el pie se
+	// corrio en el mundo mientras estaba apoyado es lo que patina.
+	const float BaseZ = PisoPruebaZ;
+	const FName Bolas[2] = { TEXT("ball_l"), TEXT("ball_r") };
+	const FName Estado = Anim->IsAnyMontagePlaying() ? FName(TEXT("(montaje)")) : Anim->EstadoLocomocion();
+	const bool bSuelo = C->GetCharacterMovement()->IsMovingOnGround();
+	if (bSuelo)
+	{
+		AltosApoyo.Add(FMath::Min(Malla->GetSocketLocation(Bolas[0]).Z, Malla->GetSocketLocation(Bolas[1]).Z) - BaseZ);
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector P = Malla->GetSocketLocation(Bolas[i]);
+		const float Alto = P.Z - BaseZ;
+		if (bSuelo)
+		{
+			AltoMinimo = FMath::Min(AltoMinimo, Alto);
+		}
+		if (!bContacto[i])
+		{
+			if (bSuelo && Alto < 2.5f && RelojPrueba > 0.3f)
+			{
+				bContacto[i] = true;
+				InicioContacto[i] = P;
+				TiempoContacto[i] = 0.f;
+				EstadoContacto[i] = Estado;
+			}
+		}
+		else
+		{
+			TiempoContacto[i] += Dt;
+			if (Alto > 4.f || !bSuelo)
+			{
+				bContacto[i] = false;
+				// Un pie que pasa rozando el piso mientras avanza (va a mas de 4 m/s) no esta apoyado: no cuenta.
+				const float D = FVector::Dist2D(P, InicioContacto[i]);
+				if (TiempoContacto[i] > 0.05f && D / TiempoContacto[i] < 400.f)
+				{
+					Desliz.FindOrAdd(EstadoContacto[i]).Add(D);
+					if (D > 6.f)
+					{
+						UE_LOG(LogTemp, Display, TEXT("PRUEBA_APOYO t=%5.2f %s pie=%d se corrio %.1f cm en %.2f s (ahora %s, v=%.0f)"), RelojPrueba, *EstadoContacto[i].ToString(), i, D, TiempoContacto[i], *Estado.ToString(), Anim->Velocidad);
+					}
+				}
+			}
+		}
+	}
+	if (Anim->EstadoLocomocion() != EstadoPrevioPrueba)
+	{
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA_ESTADO t=%5.2f %s -> %s v=%.0f"), RelojPrueba, *EstadoPrevioPrueba.ToString(), *Anim->EstadoLocomocion().ToString(), Anim->Velocidad);
+		EstadoPrevioPrueba = Anim->EstadoLocomocion();
+	}
+	// Tela (bufanda, cinta, pelo): donde queda la punta respecto de donde nace, en el espacio del personaje
+	// (X adelante, Z arriba), que tan rapido se mueve y si algun tramo se estira (no deberia: las uniones son fijas).
+	static const TCHAR* const Cadenas[4][2] = { { TEXT("bufanda_frente_01"), TEXT("bufanda_frente_04") }, { TEXT("bufanda_atras_01"), TEXT("bufanda_atras_03") },
+		{ TEXT("cinta_a_01"), TEXT("cinta_a_02") }, { TEXT("pelo_centro_01"), TEXT("pelo_centro_02") } };
+	const FTransform Actor = C->GetActorTransform();
+	for (int32 c = 0; c < 4; ++c)
+	{
+		if (Malla->GetBoneIndex(Cadenas[c][1]) == INDEX_NONE)
+		{
+			continue;
+		}
+		const FVector Base = Malla->GetBoneLocation(Cadenas[c][0]);
+		const FVector Punta = Malla->GetBoneLocation(Cadenas[c][1]);
+		const FVector V = Actor.InverseTransformVector(Punta - Base);
+		if (V.ContainsNaN())
+		{
+			TelaRota = true;
+			continue;
+		}
+		const FString Clave = FString::Printf(TEXT("%s|%s"), *Estado.ToString(), Cadenas[c][1]);
+		TelaPos.FindOrAdd(Clave).Add(V);
+		if (RelojPrueba > 0.5f)
+		{
+			TelaVel.FindOrAdd(Clave).Add((V - TelaPrevia[c]).Size() / Dt);
+		}
+		TelaPrevia[c] = V;
+		// tramos: largo actual contra el de la pose de referencia
+		const FReferenceSkeleton& Ref = Malla->GetSkeletalMeshAsset()->GetRefSkeleton();
+		int32 Hijo = Ref.FindBoneIndex(Cadenas[c][1]);
+		while (Hijo != INDEX_NONE && Ref.GetBoneName(Hijo) != Cadenas[c][0])
+		{
+			const int32 Padre = Ref.GetParentIndex(Hijo);
+			const float Largo = Ref.GetRefBonePose()[Hijo].GetTranslation().Size();
+			const float Ahora = FVector::Dist(Malla->GetBoneLocation(Ref.GetBoneName(Hijo)), Malla->GetBoneLocation(Ref.GetBoneName(Padre)));
+			if (RelojPrueba > 1.f) { TelaEstira = FMath::Max(TelaEstira, FMath::Abs(Ahora - Largo)); }
+			if (FMath::Abs(Ahora - Largo) > 3.f && AvisosTela < 40 && RelojPrueba > 1.f)
+			{
+				++AvisosTela;
+				UE_LOG(LogTemp, Display, TEXT("PRUEBA_TELA_ESTIRA t=%5.2f %s %s mide %.1f (deberia %.1f) v=%.0f"), RelojPrueba, *Estado.ToString(),
+					*Ref.GetBoneName(Hijo).ToString(), Ahora, Largo, C->GetVelocity().Size());
+			}
+			Hijo = Padre;
+		}
+	}
+	// El hueso root tiene que quedarse en la capsula (en la maquina de estados no hay root motion).
+	const FVector Raiz = Malla->GetBoneLocation(TEXT("root"), EBoneSpaces::WorldSpace);
+	RaizDesvio.FindOrAdd(Estado).Add(FVector::Dist2D(Raiz, Malla->GetComponentLocation()));
+	AnotarPrueba -= Dt;
+	if (AnotarPrueba <= 0.f)
+	{
+		AnotarPrueba = 0.1f;
+		const UAnimMontage* M = Anim->GetCurrentActiveMontage();
+		UE_LOG(LogTemp, Display, TEXT("PRUEBA t=%5.2f est=%-15s v=%4.0f dir=%5.0f vz=%5.0f off=%5.0f torso=%.2f sprint=%d frenar=%.2f esp=%d ritmo=%.2f mont=%s"),
+			RelojPrueba, *Anim->EstadoLocomocion().ToString(), Anim->Velocidad, Anim->Direccion, Anim->VelocidadVertical,
+			Anim->OffsetGiro(), Anim->PesoSoloTorso, Anim->bSprint ? 1 : 0, Anim->TiempoFrenar, Anim->bFrenarEspejo ? 1 : 0, Anim->RitmoArranque, M ? *M->GetName() : TEXT("-"));
 	}
 }
 
@@ -613,8 +2314,19 @@ FString UKitFilo::TextoAviso() const
 FString UKitFilo::TextoHabilidades() const
 {
 	auto Cd = [](float T) { return T > 0.f ? FString::Printf(TEXT("%.0fs"), FMath::CeilToFloat(T)) : FString(TEXT("listo")); };
-	return FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
-		FMath::CeilToInt(Vida), FMath::RoundToInt(VidaMax), *Cd(CdPaso), *Cd(CdCirculo));
+	FString Texto = FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
+		FMath::CeilToInt(VidaActual()), FMath::RoundToInt(VidaMaxima()), *Cd(CdPaso), *Cd(CdCirculo));
+	const FString Objetos = Partida ? Partida->Resumen() : FString();
+	if (!Objetos.IsEmpty())
+	{
+		Texto += FString::Printf(TEXT("\nPartida %d:  %s"), Partida->Numero(), *Objetos);
+	}
+	const FString Puesto = Equipo ? Equipo->Resumen() : FString();
+	if (!Puesto.IsEmpty())
+	{
+		Texto += FString::Printf(TEXT("\nEquipo:  %s"), *Puesto);
+	}
+	return Texto;
 }
 
 void UKitFilo::CrearHud()
@@ -643,6 +2355,22 @@ void UKitFilo::CrearHud()
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
 				.ColorAndOpacity(FLinearColor(0.75f, 0.92f, 1.f))
 				.Text_Lambda([Yo]() { return Yo.IsValid() ? FText::FromString(Yo->TextoHabilidades()) : FText::GetEmpty(); })
+			]
+		]
+
+		// Mira al centro de la pantalla (camara estilo Risk of Rain 2).
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SBox)
+			.WidthOverride(6.f)
+			.HeightOverride(6.f)
+			.Visibility_Lambda([Yo]() { return Yo.IsValid() && !(Yo->Bloqueado && Yo->Bloqueado()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.85f))
 			]
 		]
 
