@@ -614,7 +614,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		}
 		if (Movimiento)
 		{
-			Movimiento->FactorVelocidad = bGuardia ? 0.f : 1.f;
+			// Atacando se mueve a menos de la mitad: puede acomodarse, pero el corte pesa y no se patina por el mapa.
+			// En cuanto el ataque se suelta (moverse lo corta desde SalidaMovimiento) vuelve a la velocidad normal.
+			Movimiento->FactorVelocidad = bGuardia ? 0.f : (Combate && Combate->Atacando() ? FactorAlAtacar : 1.f);
 		}
 	}
 	bIzq = bIzqAhora;
@@ -1779,7 +1781,8 @@ void UKitFilo::ActualizarCirculo(float Dt)
 			{
 				// Tic del circulo: mismo camino de dano, sin pausa ni sacudida (son muchos y seguidos).
 				Golpear(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad, FImpactoJE(), false);
-				It->Aturdir(0.4f);
+				// Sin aturdir en cada tic (lo dejaba trabado todo el circulo): cada tajo solo le da el tiron corto
+				// de cualquier golpe. El golpe final sigue aturdiendo.
 			}
 		}
 	}
@@ -1950,7 +1953,13 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		Morir();
 		return;
 	}
-	C->LaunchCharacter(-Hacia.GetSafeNormal() * 700.f + FVector(0.f, 0.f, 200.f), true, true);
+	// Empujon segun el golpe: uno flojo apenas lo mueve, uno fuerte (o imparable) lo tira como antes (700).
+	const float Empujon = bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano);
+	C->LaunchCharacter(-Hacia.GetSafeNormal() * Empujon + FVector(0.f, 0.f, Empujon * 0.28f), true, true);
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("FILO_GOLPEADO dano=%.1f empujon=%.0f imparable=%d"), Dano, Empujon, bImparable ? 1 : 0);
+	}
 	// Reaccion al golpe: el torso se sacude (si va corriendo, las piernas siguen). Corta el ataque en curso.
 	if (Combate)
 	{

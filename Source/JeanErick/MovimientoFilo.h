@@ -101,6 +101,14 @@ private:
 	float Recorrido = 0.f;
 	float Caida = 0.f;
 	int32 PasoActual = 0;
+	// Pasos por contacto real del pie (bola del pie que baja al piso), con histeresis para no repetir.
+	bool bPieArriba[2] = { false, false };
+	float PisoPie[2] = { 0.f, 0.f };
+	bool bPisoPieListo = false;
+	double UltimoPie[2] = { -1.0, -1.0 };
+	double UltimoPaso = -1.0;
+	/** El pie I toco el piso este cuadro (y se lleva la cuenta de su altura). false si no hay malla con pies. */
+	bool PieToca(ACharacter* C, int32 I, float Dt);
 	FVector Adelanto = FVector::ZeroVector;
 	UPROPERTY(Transient)
 	TObjectPtr<class UAudioComponent> CanalPaso;

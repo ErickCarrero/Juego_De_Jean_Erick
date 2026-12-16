@@ -9,6 +9,9 @@
 #include "EnhancedPlayerInput.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Character.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -127,10 +130,39 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	if (Mov->IsFalling()) Caida=FMath::Max(Caida,float(-C->GetVelocity().Z));
 	else if (Mov->IsMovingOnGround())
 	{
-		Recorrido += Rapidez*FMath::Min(DeltaTime,0.06f);
-		const float Zancada=FMath::GetMappedRangeValueClamped(FVector2D(80,800),FVector2D(70,188),Rapidez);
-		if (Caida>320.f || (Rapidez>75.f && Recorrido>=Zancada))
+		// El paso suena cuando un pie de la animacion toca el piso (tambien en ataques, giros y frenadas); si la malla
+		// no tiene pies, por distancia como antes. Caer de alto siempre suena.
+		const bool bPieIzq = PieToca(C, 0, DeltaTime);
+		const bool bPieDer = PieToca(C, 1, DeltaTime);
+		bool bPaso = Caida > 320.f;
+		if (bPisoPieListo)
 		{
+			// Un pie no puede volver a sonar antes de 0.22 s, ni dos pasos en 0.1 s (los pies que arrastran al
+			// caminar de lado rebotan cerca del piso).
+			const double Ahora = C->GetWorld()->GetTimeSeconds();
+			const bool bIzqVale = bPieIzq && Ahora - UltimoPie[0] > 0.22;
+			const bool bDerVale = bPieDer && Ahora - UltimoPie[1] > 0.22;
+			if ((bIzqVale || bDerVale) && Rapidez > 20.f && Ahora - UltimoPaso > 0.1)
+			{
+				bPaso = true;
+				UltimoPaso = Ahora;
+				UltimoPie[bIzqVale ? 0 : 1] = Ahora;
+			}
+		}
+		else
+		{
+			Recorrido += Rapidez*FMath::Min(DeltaTime,0.06f);
+			const float Zancada=FMath::GetMappedRangeValueClamped(FVector2D(80,800),FVector2D(70,188),Rapidez);
+			bPaso = bPaso || (Rapidez>75.f && Recorrido>=Zancada);
+		}
+		if (bPaso)
+		{
+			static const bool bPrueba = FParse::Param(FCommandLine::Get(), TEXT("PruebaFilo"));
+			if (bPrueba)
+			{
+				UE_LOG(LogTemp, Display, TEXT("PRUEBA_SONIDO_PASO t=%.2f pie=%s v=%.0f"), C->GetWorld()->GetTimeSeconds(),
+					bPieIzq ? TEXT("izq") : bPieDer ? TEXT("der") : TEXT("-"), Rapidez);
+			}
 			if (FOpcionesJE::Get().bPasos && C->IsLocallyControlled() && !UInterfazJE::HayMenu(this))
 				Apoyo(C, Caida>320.f ? 1.25f : FMath::Clamp(Rapidez/710.f,.35f,1.f));
 			Recorrido=0.f;
@@ -258,6 +290,35 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		Mov->bOrientRotationToMovement = false;
 		Mov->bUseControllerDesiredRotation = true;
 	}
+}
+
+bool UMovimientoFilo::PieToca(ACharacter* C, int32 I, float Dt)
+{
+	static const FName Pies[2] = { TEXT("ball_l"), TEXT("ball_r") };
+	const USkeletalMeshComponent* Malla = C->GetMesh();
+	if (!Malla || !Malla->DoesSocketExist(Pies[I]))
+	{
+		bPisoPieListo = false;
+		return false;
+	}
+	// Altura sobre la base de la capsula; el "piso" de cada pie es lo mas bajo que llego hace poco (sube despacio).
+	const float Alto = Malla->GetSocketLocation(Pies[I]).Z - (C->GetActorLocation().Z - C->GetSimpleCollisionHalfHeight());
+	if (!bPisoPieListo)
+	{
+		PisoPie[0] = PisoPie[1] = Alto;
+		bPisoPieListo = true;
+	}
+	PisoPie[I] = Alto < PisoPie[I] ? Alto : PisoPie[I] + (Alto - PisoPie[I]) * FMath::Min(1.f, Dt * 0.5f);
+	if (Alto > PisoPie[I] + 8.f)
+	{
+		bPieArriba[I] = true;
+	}
+	else if (bPieArriba[I] && Alto < PisoPie[I] + 3.f)
+	{
+		bPieArriba[I] = false;
+		return true;
+	}
+	return false;
 }
 
 // Una voz reutilizable. Golpe grave y roce corto, con resonancia propia de cada piso.

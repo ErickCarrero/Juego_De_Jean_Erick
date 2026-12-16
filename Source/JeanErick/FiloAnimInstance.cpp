@@ -235,7 +235,9 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	bR_ArranqueMover = TiempoArranque > LargoArranque - 0.12f || !bQuiereMoverse || (!bPedidoAdelante && TiempoEstado > 0.08f)
 		|| (TiempoEstado > 0.15f && Velocidad > 0.95f * VelObjetivo);
 	bR_MoverQuieto = !bQuiereMoverse && Velocidad < 40.f;
-	bR_Frenar = bEnSuelo && !bQuiereMoverse && Velocidad > 280.f && FMath::Abs(Direccion) < 50.f;
+	// Solo al soltar trotando o en sprint: la animacion de frenar es de carrera (al caminar, 18 cm de frenada, el pie
+	// de esa animacion patinaba ~50 cm); caminando se para con la mezcla normal hacia quieto.
+	bR_Frenar = bEnSuelo && !bQuiereMoverse && Velocidad > 420.f && FMath::Abs(Direccion) < 50.f;
 	bR_FrenarMover = bQuiereMoverse;
 	// El sprint empieza desde el trote (las dos mezclas arrancan con el mismo trote) y no se sale hasta volver a
 	// velocidad de trote: la mezcla del sprint baja sola de la zancada ninja al trote mientras frena.
