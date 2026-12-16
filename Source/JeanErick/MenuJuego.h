@@ -19,7 +19,9 @@ enum class EPantallaMenu : uint8
 	Objetos,
 	ConfirmarReinicio,
 	ConfirmarMenu,
-	ConfirmarSalir
+	ConfirmarSalir,
+	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
+	Estadisticas
 };
 
 class JEANERICK_API SMenuJuego : public SCompoundWidget
@@ -52,6 +54,7 @@ private:
 	TSharedRef<SWidget> CrearOpciones();
 	TSharedRef<SWidget> CrearControles();
 	TSharedRef<SWidget> CrearObjetos();
+	TSharedRef<SWidget> CrearEstadisticas();
 	TSharedRef<SWidget> CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion);
 	/** Panel centrado con titulo, contenido y boton Volver. */
 	TSharedRef<SWidget> CrearPanel(const FString& Titulo, float Ancho, TSharedRef<SWidget> Contenido);

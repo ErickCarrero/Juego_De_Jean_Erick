@@ -74,6 +74,13 @@ public:
 
 private:
 	TSharedRef<SWidget> CrearVida();
+	/** Debajo de la vida: nivel del personaje y su barra de experiencia. */
+	TSharedRef<SWidget> CrearNivel();
+	/** Arriba a la derecha (estilo RoR2): shift, tiempo, nivel de los enemigos, bajas y objetivos. */
+	TSharedRef<SWidget> CrearShift();
+	/** Efectos activos (lo que suman los items y los estados de Filo), debajo del nivel. */
+	void RefrescarEfectos();
+	void RefrescarObjetivos();
 	TSharedRef<SWidget> CrearHabilidades();
 	TSharedRef<SWidget> CrearHabilidad(int32 i);
 	TSharedRef<SWidget> CrearMuerte();
@@ -103,6 +110,11 @@ private:
 		float Edad = 0.f;
 	};
 	TSharedPtr<SWrapBox> FilaObjetos;
+	TSharedPtr<SWrapBox> FilaEfectos;
+	FString ClaveEfectos;
+	TSharedPtr<SVerticalBox> ListaObjetivos;
+	FString ClaveObjetivos;
+	float RefrescoEfectos = 0.f;
 	/** Registro de la izquierda: "Conseguiste Botas (2)". */
 	TSharedPtr<SVerticalBox> Registro;
 	TArray<FAvisoVivo> AvisosVivos;

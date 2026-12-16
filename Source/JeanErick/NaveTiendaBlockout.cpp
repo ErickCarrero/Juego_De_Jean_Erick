@@ -1910,6 +1910,19 @@ FString ANaveTiendaBlockout::TextoContrato() const
 		ContratoActivo + 1, C.Cantidad, *C.Muestra, C.Entregadas, C.Cantidad, C.Bono);
 }
 
+bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const
+{
+	if (!Contratos.IsValidIndex(ContratoActivo))
+	{
+		return false;
+	}
+	const FContratoNave& C = Contratos[ContratoActivo];
+	Texto = FString::Printf(TEXT("Traer %d x %s al mostrador"), C.Cantidad, *C.Muestra);
+	Entregadas = C.Entregadas;
+	Pedidas = C.Cantidad;
+	return true;
+}
+
 void ANaveTiendaBlockout::CrearHud()
 {
 	if (!GEngine || !GEngine->GameViewport || HudContrato.IsValid())
@@ -1986,7 +1999,7 @@ void ANaveTiendaBlockout::CrearHud()
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(32.f, 92.f, 0.f, 0.f))
+		.Padding(FMargin(36.f, 215.f, 0.f, 0.f))
 		[
 			SNew(SBorder)
 			.BorderImage(EstiloUI::Redondo())
@@ -2019,7 +2032,8 @@ void ANaveTiendaBlockout::CrearHud()
 			.Padding(FMargin(14.f, 8.f))
 			.Visibility_Lambda([Yo]()
 			{
-				return Yo.IsValid() && !Yo->TextoContrato().IsEmpty() && !Yo->Terminal.IsValid() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+				// El contrato ahora va en los objetivos del panel de arriba a la derecha (HUD de Filo).
+				return EVisibility::Collapsed;
 			})
 			[
 				SNew(STextBlock)

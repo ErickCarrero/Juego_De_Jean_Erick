@@ -13,6 +13,8 @@
 #include "InputAction.h"
 #include "InterfazEstilo.h"
 #include "PartidaJE.h"
+#include "EngineUtils.h"
+#include "NaveTiendaBlockout.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -474,7 +476,6 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 
 	const UComponentePartidaJE* Partida = Kit ? Kit->DatosPartida() : nullptr;
 	const UComponenteEquipoJE* Equipo = Kit ? Kit->DatosEquipo() : nullptr;
-	const UComponenteProgresionJE* Prog = Kit ? Kit->DatosProgresion() : nullptr;
 
 	int32 Total = 0;
 	UDatosObjetoJE* PrimerObjeto = nullptr;
@@ -557,21 +558,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		const FString Base = R == ERanuraEquipoJE::Arma ? TEXT("Katana") : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
-	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 8.f))[ Titulo(TEXT("ESTADÍSTICAS")) ];
-	if (Prog)
-	{
-		auto Porc = [Prog](const FGameplayAttribute& A) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Prog->Valor(A) * 100.f)); };
-		auto Entero = [Prog](const FGameplayAttribute& A) { return FString::FromInt(FMath::RoundToInt(Prog->Valor(A))); };
-		Fila(TEXT("Vida máxima"), Entero(UAtributosJE::GetVidaMaxAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Recuperación"), Entero(UAtributosJE::GetRegeneracionAttribute()) + TEXT(" por s"), EstiloUI::Claro);
-		Fila(TEXT("Defensa"), Entero(UAtributosJE::GetDefensaAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Daño"), Porc(UAtributosJE::GetMultDanoAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Prob. de crítico"), Porc(UAtributosJE::GetProbCriticoAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Velocidad de ataque"), Porc(UAtributosJE::GetVelocidadAtaqueAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Velocidad"), Porc(UAtributosJE::GetVelocidadMovAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Salto"), Porc(UAtributosJE::GetMultSaltoAttribute()), EstiloUI::Claro);
-		Fila(TEXT("Menos enfriamiento"), Porc(UAtributosJE::GetReduccionEnfriamientoAttribute()), EstiloUI::Claro);
-	}
+	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("Estadísticas: pestaña ESTADÍSTICAS de la pausa"), 12, EstiloUI::Suave, false) ];
 
 	TSharedRef<SVerticalBox> Izquierda = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 12.f))
@@ -580,7 +567,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(FString::Printf(TEXT("ÍTEMS (%d)"), Total), 18, EstiloUI::Cian) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				EstiloUI::Texto(FString::Printf(TEXT("Filo   ·   Partida %d   ·   Bajas %d"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
+				EstiloUI::Texto(FString::Printf(TEXT("Filo   ·   Shift %d   ·   Bajas %d"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
 			]
 		];
 	if (Total == 0)
@@ -667,15 +654,27 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 
 		+ SOverlay::Slot()[ CrearBordes() ]
 
-		// Vida, arriba a la izquierda.
+		// Vida arriba a la izquierda; debajo el nivel y debajo los efectos activos (estilo RoR2).
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(36.f, 22.f, 0.f, 0.f))
 		[
-			SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Ambar)
-				.Padding(FMargin(5,0,0,0)).Visibility_Lambda(SiJugando)
+			SNew(SVerticalBox).Visibility_Lambda(SiJugando)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Ambar)
+					.Padding(FMargin(5,0,0,0))
+					[
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro)
+						.Padding(FMargin(15.f,7.f,14.f,9.f))[ CrearVida() ]
+					]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 0.f))[ CrearNivel() ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 0.f))
+			[
+				SNew(SBox).WidthOverride(460.f)
 				[
-					SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro)
-					.Padding(FMargin(15.f,7.f,14.f,9.f))[ CrearVida() ]
+					SAssignNew(FilaEfectos, SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(5.f, 5.f))
 				]
+			]
 		]
 
 		// Items recogidos, arriba al centro.
@@ -684,30 +683,16 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 			SNew(SBox).Visibility_Lambda(SinPanel)[ CrearItems() ]
 		]
 
-		// Habilidades, abajo al centro.
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 26.f))
+		// Movimientos y ataques, abajo a la derecha (estilo RoR2).
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 32.f, 26.f))
 		[
 			SNew(SBox).Visibility_Lambda(SinPanel)[ CrearHabilidades() ]
 		]
 
-		// Partida, arriba a la derecha. El contrato activo lo pone la nave justo debajo.
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, 24.f, 32.f, 0.f))
+		// Shift, tiempo, nivel de los enemigos, bajas y objetivos, arriba a la derecha (estilo RoR2).
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, 22.f, 32.f, 0.f))
 		[
-			SNew(SBorder)
-			.BorderImage(EstiloUI::Redondo())
-			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.89f))
-			.Padding(FMargin(14.f, 8.f))
-			.Visibility_Lambda(SiJugando)
-			[
-				SNew(STextBlock)
-				.Font(EstiloUI::Letra(13))
-				.ColorAndOpacity(EstiloUI::Claro)
-				.Text_Lambda([this]()
-				{
-					const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
-					return FText::FromString(FString::Printf(TEXT("VIAJE  %02d     /     BAJAS  %02d      ·      TAB   Inventario"), P ? P->Numero() : 0, P ? P->Bajas() : 0));
-				})
-			]
+			SNew(SBox).Visibility_Lambda(SiJugando)[ CrearShift() ]
 		]
 
 		// Registro de lo conseguido, a la izquierda.
@@ -830,6 +815,250 @@ TSharedRef<SWidget> SHudFilo::CrearVida()
 				})
 			]
 		];
+}
+
+TSharedRef<SWidget> SHudFilo::CrearNivel()
+{
+	auto Partida = [this]() { return Kit.IsValid() ? Kit->DatosPartida() : nullptr; };
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Ambar).Padding(1.5f)
+			[
+				SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro).Padding(FMargin(8.f, 2.f))
+				[
+					SNew(STextBlock).Font(EstiloUI::Letra(14)).ColorAndOpacity(EstiloUI::Ambar)
+					.Text_Lambda([Partida]()
+					{
+						const UComponentePartidaJE* P = Partida();
+						return FText::FromString(FString::Printf(TEXT("NV  %d"), P ? P->Nivel() : 1));
+					})
+				]
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f, 0.f, 0.f))
+		[
+			// Barra de experiencia: fina, se llena hasta el siguiente nivel.
+			SNew(SBox).WidthOverride(310.f).HeightOverride(7.f)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()[ SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Suave, 0.3f)) ]
+				+ SOverlay::Slot().HAlign(HAlign_Left)
+				[
+					SNew(SBox)
+					.WidthOverride_Lambda([Partida]() { const UComponentePartidaJE* P = Partida(); return FOptionalSize(310.f * (P ? P->FraccionNivel() : 0.f)); })
+					[
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Cian)
+					]
+				]
+			]
+		];
+}
+
+TSharedRef<SWidget> SHudFilo::CrearShift()
+{
+	auto Partida = [this]() { return Kit.IsValid() ? Kit->DatosPartida() : nullptr; };
+	auto Dato = [](const FString& Nombre, TFunction<FString()> Valor, const FLinearColor& Color)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ EstiloUI::Texto(Nombre, 11, EstiloUI::Suave) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(FMargin(6.f, 0.f, 0.f, 0.f))
+			[
+				SNew(STextBlock).Font(EstiloUI::Letra(15)).ColorAndOpacity(Color).Text_Lambda([Valor]() { return FText::FromString(Valor()); })
+			];
+	};
+	return SNew(SBox).WidthOverride(300.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.89f)).Padding(FMargin(14.f, 8.f, 14.f, 10.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock).Font(EstiloUI::Titular(17, 160)).ColorAndOpacity(EstiloUI::Ambar)
+							.Text_Lambda([Partida]() { const UComponentePartidaJE* P = Partida(); return FText::FromString(FString::Printf(TEXT("SHIFT %d"), P ? P->Numero() : 1)); })
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							// Tiempo de la partida, grande como en RoR2 (se detiene en la pausa).
+							SNew(STextBlock).Font(EstiloUI::Letra(26)).ColorAndOpacity(EstiloUI::Claro)
+							.Text_Lambda([Partida]()
+							{
+								const UComponentePartidaJE* P = Partida();
+								const int32 S = P ? FMath::FloorToInt(P->Tiempo()) : 0;
+								return FText::FromString(FString::Printf(TEXT("%02d:%02d"), S / 60, S % 60));
+							})
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)
+						[
+							Dato(TEXT("ENEMIGOS NV"), [Partida]() { const UComponentePartidaJE* P = Partida(); return FString::FromInt(P ? P->NivelEnemigos() : 1); }, EstiloUI::Rojo)
+						]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[
+							Dato(TEXT("BAJAS"), [Partida]() { const UComponentePartidaJE* P = Partida(); return FString::FromInt(P ? P->Bajas() : 0); }, EstiloUI::Claro)
+						]
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 0.f))
+			[
+				SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f)).Padding(FMargin(14.f, 8.f, 14.f, 10.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 6.f))[ EstiloUI::Texto(TEXT("OBJETIVO"), 14, EstiloUI::Claro) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SAssignNew(ListaObjetivos, SVerticalBox) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 8.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("TAB  Inventario"), 11, EstiloUI::Suave, false) ]
+				]
+			]
+		];
+}
+
+void SHudFilo::RefrescarObjetivos()
+{
+	struct FObjetivo { FString Texto; bool bHecho; };
+	TArray<FObjetivo> Lista;
+	FString Texto;
+	int32 Hechas = 0, Pedidas = 0;
+	bool bContrato = false;
+	if (Kit.IsValid() && Kit->GetWorld())
+	{
+		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
+		{
+			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
+		}
+	}
+	if (bContrato)
+	{
+		Lista.Add({ FString::Printf(TEXT("%s  (%d/%d)"), *Texto, Hechas, Pedidas), Hechas >= Pedidas });
+	}
+	else
+	{
+		Lista.Add({ TEXT("Acepta un contrato en el tablero de la nave"), false });
+	}
+	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
+	Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
+
+	FString Clave;
+	for (const FObjetivo& O : Lista)
+	{
+		Clave += O.Texto + (O.bHecho ? TEXT("1|") : TEXT("0|"));
+	}
+	if (Clave == ClaveObjetivos || !ListaObjetivos.IsValid())
+	{
+		return;
+	}
+	ClaveObjetivos = Clave;
+	ListaObjetivos->ClearChildren();
+	for (const FObjetivo& O : Lista)
+	{
+		ListaObjetivos->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 9.f, 0.f))
+			[
+				// Casilla: vacia o llena.
+				SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Claro).Padding(1.5f)
+				[
+					SNew(SBox).WidthOverride(11.f).HeightOverride(11.f)
+					[
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(O.bHecho ? EstiloUI::Cian : EstiloUI::Oscuro)
+					]
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Text(FText::FromString(O.Texto)).Font(EstiloUI::Letra(12, false)).AutoWrapText(true)
+				.ColorAndOpacity(O.bHecho ? EstiloUI::Suave : EstiloUI::Claro)
+			]
+		];
+	}
+}
+
+void SHudFilo::RefrescarEfectos()
+{
+	struct FEfecto { FString Sigla; FString Valor; FLinearColor Color; bool bMalo; };
+	TArray<FEfecto> Lista;
+	const UComponenteProgresionJE* Prog = Kit.IsValid() ? Kit->DatosProgresion() : nullptr;
+	if (Prog)
+	{
+		// Lo que suman los items y el equipo sobre lo propio de Filo.
+		auto Suma = [&](const FGameplayAttribute& A, const TCHAR* Sigla, bool bPorciento, const TCHAR* Unidad = TEXT(""), bool bMenosEsMejor = false)
+		{
+			const float D = Prog->Valor(A) - Prog->Base(A);
+			if (FMath::Abs(D) < (bPorciento ? 0.005f : 0.5f))
+			{
+				return;
+			}
+			const bool bMalo = bMenosEsMejor ? D < 0.f : D < 0.f;
+			const FString V = bPorciento ? FString::Printf(TEXT("%+d%%"), FMath::RoundToInt(D * 100.f)) : FString::Printf(TEXT("%+d%s"), FMath::RoundToInt(D), Unidad);
+			Lista.Add({ Sigla, V, bMalo ? EstiloUI::Rojo : EstiloUI::Cian, bMalo });
+		};
+		Suma(UAtributosJE::GetVidaMaxAttribute(), TEXT("VIDA"), false);
+		Suma(UAtributosJE::GetRegeneracionAttribute(), TEXT("REG"), false, TEXT("/s"));
+		Suma(UAtributosJE::GetDefensaAttribute(), TEXT("DEF"), false);
+		Suma(UAtributosJE::GetMultDanoAttribute(), TEXT("DAÑO"), true);
+		Suma(UAtributosJE::GetProbCriticoAttribute(), TEXT("CRÍT"), true);
+		Suma(UAtributosJE::GetMultCriticoAttribute(), TEXT("C.x"), true);
+		Suma(UAtributosJE::GetVelocidadAtaqueAttribute(), TEXT("ATQ"), true);
+		Suma(UAtributosJE::GetVelocidadMovAttribute(), TEXT("VEL"), true);
+		Suma(UAtributosJE::GetMultSaltoAttribute(), TEXT("SALTO"), true);
+		Suma(UAtributosJE::GetReduccionEnfriamientoAttribute(), TEXT("ENFR"), true);
+	}
+	if (Kit.IsValid())
+	{
+		// Estados del momento.
+		if (Kit->EnGuardia()) { Lista.Add({ TEXT("GUAR"), TEXT("Guardia"), EstiloUI::Cian, false }); }
+		if (Kit->EsInvulnerable()) { Lista.Add({ TEXT("INV"), TEXT("Esquiva"), EstiloUI::Claro, false }); }
+		if (Kit->EnCirculo()) { Lista.Add({ TEXT("CÍRC"), TEXT("Círculo"), EstiloUI::Ambar, false }); }
+		if (Kit->HayAviso()) { Lista.Add({ TEXT("!"), TEXT("Peligro"), EstiloUI::Rojo, true }); }
+		if (FraccionVida() <= 0.3f) { Lista.Add({ TEXT("VIDA"), TEXT("Baja"), EstiloUI::Rojo, true }); }
+	}
+
+	FString Clave;
+	for (const FEfecto& E : Lista)
+	{
+		Clave += E.Sigla + E.Valor + TEXT("|");
+	}
+	if (Clave == ClaveEfectos || !FilaEfectos.IsValid())
+	{
+		return;
+	}
+	ClaveEfectos = Clave;
+	FilaEfectos->ClearChildren();
+	for (const FEfecto& E : Lista)
+	{
+		FilaEfectos->AddSlot()
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(E.Color).Padding(1.5f)
+				[
+					SNew(SBox).WidthOverride(48.f).HeightOverride(30.f)
+					[
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico())
+						.BorderBackgroundColor(EstiloUI::Alfa(E.bMalo ? FLinearColor(0.18f, 0.01f, 0.01f) : EstiloUI::Oscuro, 0.9f))
+						.HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[ EstiloUI::Texto(E.Sigla, 10, E.Color) ]
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 1.f, 0.f, 0.f))
+			[
+				SNew(STextBlock).Text(FText::FromString(E.Valor)).Font(EstiloUI::Letra(10)).ColorAndOpacity(EstiloUI::Claro)
+				.ShadowOffset(FVector2D(1.f, 1.f)).ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f))
+			]
+		];
+	}
 }
 
 TSharedRef<SWidget> SHudFilo::CrearItems()
@@ -1118,6 +1347,13 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	if (bObjetosSucios)
 	{
 		RefrescarObjetos();
+	}
+	RefrescoEfectos -= Dt;
+	if (RefrescoEfectos <= 0.f)
+	{
+		RefrescoEfectos = 0.2f;
+		RefrescarEfectos();
+		RefrescarObjetivos();
 	}
 	ActualizarAvisos(Dt);
 

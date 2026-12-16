@@ -14,6 +14,9 @@
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
+#include "PartidaJE.h"
+#include "ComponenteProgresionJE.h"
+#include "AtributosJE.h"
 #include "MovimientoFilo.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -157,7 +160,7 @@ namespace
 	};
 	const FPestanaPausa PestanasPausa[] = {
 		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
-		{ EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
+		{ EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
 
 	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
 	float Pasar(float V, int32 D, float Paso, float Min, float Max)
@@ -222,6 +225,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
 	case EPantallaMenu::Controles: Contenido = CrearControles(); break;
 	case EPantallaMenu::Objetos:   Contenido = CrearObjetos(); break;
+	case EPantallaMenu::Estadisticas: Contenido = CrearEstadisticas(); break;
 	case EPantallaMenu::ConfirmarReinicio:
 		Contenido = CrearConfirmar(TEXT("¿Reiniciar?"), TEXT("Empiezas de cero: se pierden los objetos, los créditos y las mejoras."), TEXT("Sí, reiniciar"),
 			[I]() { if (I.IsValid()) { I->PedirReiniciar(); } });
@@ -683,6 +687,74 @@ TSharedRef<SWidget> SMenuJuego::CrearObjetos()
 	TSharedRef<SPanelObjetosJE> Panel = SNew(SPanelObjetosJE, Interfaz.IsValid() ? Interfaz->Kit() : nullptr).Interactivo(true);
 	Primero = Panel->PrimeraCasilla();
 	return CrearPanel(FString(), 1160.f, SNew(SBox).HeightOverride(560.f)[ Panel ]);
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
+{
+	// Estadisticas del personaje en uso: lo propio, lo que suman los items y el equipo, y el total.
+	UKitFilo* Kit = Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
+	const UComponenteProgresionJE* Prog = Kit ? Kit->DatosProgresion() : nullptr;
+	const UComponentePartidaJE* Partida = Kit ? Kit->DatosPartida() : nullptr;
+
+	TSharedRef<SVerticalBox> Lista = SNew(SVerticalBox);
+	auto Fila = [&Lista](const FString& Nombre, const FString& Base, const FString& Items, const FString& Total, const FLinearColor& ColorItems, bool bCabecera)
+	{
+		const int32 T = bCabecera ? 13 : 16;
+		const FLinearColor CNombre = bCabecera ? EstiloUI::Suave : EstiloUI::Claro;
+		Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, bCabecera ? 0.f : 5.f, 0.f, bCabecera ? 6.f : 5.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ EstiloUI::Texto(Nombre, T, CNombre, bCabecera) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(130.f).HAlign(HAlign_Right)[ EstiloUI::Texto(Base, T, bCabecera ? EstiloUI::Suave : EstiloUI::Claro, bCabecera) ] ]
+			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(130.f).HAlign(HAlign_Right)[ EstiloUI::Texto(Items, T, bCabecera ? EstiloUI::Suave : ColorItems, true) ] ]
+			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(130.f).HAlign(HAlign_Right)[ EstiloUI::Texto(Total, T, bCabecera ? EstiloUI::Suave : EstiloUI::Ambar, true) ] ]
+		];
+	};
+
+	const int32 Segundos = Partida ? FMath::FloorToInt(Partida->Tiempo()) : 0;
+	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
+	[
+		EstiloUI::Texto(FString::Printf(TEXT("FILO  /  RONIN      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d"),
+			Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
+	];
+	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);
+	if (Prog)
+	{
+		auto Stat = [&](const TCHAR* Nombre, const FGameplayAttribute& A, bool bPorciento, const TCHAR* Unidad = TEXT(""))
+		{
+			const float B = Prog->Base(A);
+			const float V = Prog->Valor(A);
+			const float D = V - B;
+			auto Txt = [bPorciento, Unidad](float X, bool bSigno)
+			{
+				const int32 N = FMath::RoundToInt(bPorciento ? X * 100.f : X);
+				const FString Num = bSigno ? FString::Printf(TEXT("%+d"), N) : FString::FromInt(N);
+				return Num + (bPorciento ? TEXT("%") : TEXT("")) + Unidad;
+			};
+			const bool bCambia = FMath::Abs(D) >= (bPorciento ? 0.005f : 0.5f);
+			Fila(Nombre, Txt(B, false), bCambia ? Txt(D, true) : FString(TEXT("—")), Txt(V, false),
+				!bCambia ? EstiloUI::Suave : (D > 0.f ? EstiloUI::Cian : EstiloUI::Rojo), false);
+		};
+		Stat(TEXT("Vida máxima"), UAtributosJE::GetVidaMaxAttribute(), false);
+		Stat(TEXT("Recuperación"), UAtributosJE::GetRegeneracionAttribute(), false, TEXT(" /s"));
+		Stat(TEXT("Defensa"), UAtributosJE::GetDefensaAttribute(), false);
+		Stat(TEXT("Daño"), UAtributosJE::GetMultDanoAttribute(), true);
+		Stat(TEXT("Prob. de crítico"), UAtributosJE::GetProbCriticoAttribute(), true);
+		Stat(TEXT("Daño crítico"), UAtributosJE::GetMultCriticoAttribute(), true);
+		Stat(TEXT("Velocidad de ataque"), UAtributosJE::GetVelocidadAtaqueAttribute(), true);
+		Stat(TEXT("Velocidad"), UAtributosJE::GetVelocidadMovAttribute(), true);
+		Stat(TEXT("Salto"), UAtributosJE::GetMultSaltoAttribute(), true);
+		Stat(TEXT("Menos enfriamiento"), UAtributosJE::GetReduccionEnfriamientoAttribute(), true);
+	}
+	else
+	{
+		Lista->AddSlot().AutoHeight()[ EstiloUI::Texto(TEXT("No hay personaje en juego."), 15, EstiloUI::Suave, false) ];
+	}
+	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 16.f, 0.f, 0.f))
+	[
+		EstiloUI::Texto(TEXT("Ítems y equipo suman a lo propio del personaje y se pierden al empezar otra partida."), 13, EstiloUI::Suave, false)
+	];
+	return CrearPanel(TEXT("ESTADÍSTICAS"), 900.f, Lista);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion)

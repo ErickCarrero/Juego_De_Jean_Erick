@@ -58,6 +58,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/** Contrato aceptado, para los objetivos del HUD: "Traer 3 x Babosa", entregadas y pedidas. false si no hay. */
+	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
+
 	// ---------- Medidas generales ----------
 
 	/** Largo de la nave, de la entrada (abajo) al mostrador de ventas (arriba). */

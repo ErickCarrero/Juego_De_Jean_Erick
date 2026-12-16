@@ -61,6 +61,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Progresion")
 	float Valor(FGameplayAttribute Atributo) const;
 
+	/** Valor sin lo que suman los objetos (el del personaje). */
+	float Base(FGameplayAttribute Atributo) const;
+
 	/** Cambia el valor base (no lo que suman los objetos). */
 	UFUNCTION(BlueprintCallable, Category = "Progresion")
 	void FijarBase(FGameplayAttribute Atributo, float Nuevo);

@@ -57,6 +57,21 @@ public:
 
 	int32 Numero() const { return NumeroPartida; }
 	int32 Bajas() const { return BajasPartida; }
+
+	// ---------- Shift (lo que muestra el HUD de la partida) ----------
+	/** Segundos jugados en esta partida (se detiene con la pausa). */
+	float Tiempo() const;
+	/** Nivel del personaje en esta partida: sube con la experiencia de las bajas (vuelve a 1 en otra partida).
+	 *  Por ahora solo se muestra: no cambia las estadisticas. */
+	int32 Nivel() const { return NivelPartida; }
+	/** 0 a 1: cuanto falta para el siguiente nivel. */
+	float FraccionNivel() const;
+	/** Nivel de los enemigos: sube con el tiempo de la partida (cada 90 s). Por ahora solo se muestra. */
+	int32 NivelEnemigos() const;
+	/** Experiencia que da una baja segun el tipo de enemigo. */
+	static float ExperienciaPorBaja(const AActor* Enemigo);
+	/** Experiencia que pide pasar del nivel N al N+1. */
+	static float ExperienciaParaSubir(int32 N);
 	int32 Copias(const UDatosObjetoJE* Objeto) const;
 	/** Lo ganado en esta partida, en el orden en que se gano (sin el equipo, que esta en EquipoJE). */
 	const TArray<TObjectPtr<UDatosObjetoJE>>& Objetos() const { return Ganados; }
@@ -85,5 +100,8 @@ private:
 
 	int32 NumeroPartida = 0;
 	int32 BajasPartida = 0;
+	double InicioPartida = 0.0;
+	int32 NivelPartida = 1;
+	float Experiencia = 0.f;
 	FDelegateHandle ManejadorEvento;
 };

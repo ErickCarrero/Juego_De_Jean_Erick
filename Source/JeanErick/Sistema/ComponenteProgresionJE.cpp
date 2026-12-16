@@ -75,6 +75,12 @@ float UComponenteProgresionJE::Valor(FGameplayAttribute Atributo) const
 	return ASC && ASC->HasAttributeSetForAttribute(Atributo) ? ASC->GetNumericAttribute(Atributo) : 0.f;
 }
 
+float UComponenteProgresionJE::Base(FGameplayAttribute Atributo) const
+{
+	const UAbilitySystemComponent* ASC = SistemaHabilidades();
+	return ASC && ASC->HasAttributeSetForAttribute(Atributo) ? ASC->GetNumericAttributeBase(Atributo) : 0.f;
+}
+
 void UComponenteProgresionJE::FijarBase(FGameplayAttribute Atributo, float Nuevo)
 {
 	if (UAbilitySystemComponent* ASC = SistemaHabilidades())

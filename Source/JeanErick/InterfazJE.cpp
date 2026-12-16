@@ -527,6 +527,8 @@ void UInterfazJE::PrepararPrueba()
 		Foto(TEXT("08_pausa_objetos"));
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA enfriamiento=%.2f (igual que antes: en pausa no corre)"), Kit() ? Kit()->CdCirculo : -1.f);
 	});
+	En(14.9f, [Ver]() { Ver(EPantallaMenu::Estadisticas); });
+	En(15.05f, [Foto]() { Foto(TEXT("08b_pausa_estadisticas")); });
 	En(15.1f, [Ver]() { Ver(EPantallaMenu::ConfirmarReinicio); });
 	En(15.8f, [Foto]() { Foto(TEXT("09_confirmar")); });
 	En(16.1f, [this]() { PedirReanudar(); });

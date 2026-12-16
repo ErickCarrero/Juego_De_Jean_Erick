@@ -181,6 +181,10 @@ public:
 	/** 1 al recibir un golpe y baja a 0. */
 	float DestelloDano() const { return Destello; }
 	bool HayAviso() const { return AvisoRestante > 0.f; }
+	// Estados que el HUD muestra como efectos activos.
+	bool EnGuardia() const { return bGuardia; }
+	bool EsInvulnerable() const { return Invulnerable > 0.f; }
+	bool EnCirculo() const { return TiempoCirculo > 0.f; }
 	FString TextoAviso() const;
 	FString MensajeVisible() const { return MensajeRestante > 0.f ? TextoMensaje : FString(); }
 	FLinearColor MensajeColor() const { return ColorMensaje; }

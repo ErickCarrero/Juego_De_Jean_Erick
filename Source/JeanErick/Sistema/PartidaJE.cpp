@@ -4,6 +4,7 @@
 #include "DatosJE.h"
 #include "EtiquetasJE.h"
 #include "EquipoJE.h"
+#include "EnemigoJE.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "UObject/StrongObjectPtr.h"
@@ -129,6 +130,39 @@ void UComponentePartidaJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+float UComponentePartidaJE::Tiempo() const
+{
+	return GetWorld() ? float(GetWorld()->GetTimeSeconds() - InicioPartida) : 0.f;
+}
+
+float UComponentePartidaJE::FraccionNivel() const
+{
+	return FMath::Clamp(Experiencia / FMath::Max(ExperienciaParaSubir(NivelPartida), 1.f), 0.f, 1.f);
+}
+
+int32 UComponentePartidaJE::NivelEnemigos() const
+{
+	return 1 + FMath::FloorToInt(Tiempo() / 90.f);
+}
+
+float UComponentePartidaJE::ExperienciaPorBaja(const AActor* Enemigo)
+{
+	const AEnemigoJE* E = Cast<AEnemigoJE>(Enemigo);
+	switch (E ? E->Tipo() : ETipoEnemigoJE::Normal)
+	{
+	case ETipoEnemigoJE::Especial: return 25.f;
+	case ETipoEnemigoJE::MiniJefe: return 60.f;
+	case ETipoEnemigoJE::Jefe:     return 150.f;
+	default:                       return 10.f;
+	}
+}
+
+float UComponentePartidaJE::ExperienciaParaSubir(int32 N)
+{
+	// Nivel 2 a las 2 bajas normales; cada nivel pide 35% mas que el anterior.
+	return 20.f * FMath::Pow(1.35f, float(FMath::Max(N, 1) - 1));
+}
+
 void UComponentePartidaJE::EmpezarPartida()
 {
 	// Se quita solo lo ganado en la partida (lo que el personaje trae de base no se toca).
@@ -147,6 +181,9 @@ void UComponentePartidaJE::EmpezarPartida()
 	CopiasGanadas.Reset();
 	BajasPartida = 0;
 	++NumeroPartida;
+	NivelPartida = 1;
+	Experiencia = 0.f;
+	InicioPartida = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	UE_LOG(LogTemp, Display, TEXT("PARTIDA_NUEVA numero=%d (se pierde: %s)"), NumeroPartida, Antes.IsEmpty() ? TEXT("nada") : *Antes);
 	AlEmpezarPartida.Broadcast(NumeroPartida);
 }
@@ -233,6 +270,13 @@ void UComponentePartidaJE::AlEvento(const FInfoEventoJE& Evento)
 		return;
 	}
 	++BajasPartida;
+	Experiencia += ExperienciaPorBaja(Evento.Objetivo);
+	while (Experiencia >= ExperienciaParaSubir(NivelPartida))
+	{
+		Experiencia -= ExperienciaParaSubir(NivelPartida);
+		++NivelPartida;
+		UE_LOG(LogTemp, Display, TEXT("PARTIDA_NIVEL nivel=%d bajas=%d"), NivelPartida, BajasPartida);
+	}
 	if (FMath::FRand() < ProbObjetoAlMatar)
 	{
 		Ganar(ElegirAlAzar());
