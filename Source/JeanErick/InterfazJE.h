@@ -1,0 +1,91 @@
+// Menus del juego: principal (al arrancar), pausa (Esc, P o Start), opciones guardadas y volver a empezar.
+// Solo actua en los mapas donde hay un jugador con kit (UKitFilo); en las plantillas de Epic no hace nada.
+// Las pantallas estan en MenuJuego y el HUD en HudFilo.
+//   -SinMenu           entra directo a jugar (las pruebas automaticas tambien lo saltan)
+//   -PruebaInterfaz    recorre todas las pantallas, deja capturas en Saved/Vistas/interfaz_* y cierra
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "InterfazJE.generated.h"
+
+class ACameraActor;
+class APlayerController;
+class SMenuJuego;
+class SWidget;
+class UKitFilo;
+
+/** Opciones del jugador. Se guardan en GameUserSettings.ini, seccion [JeanErick.Opciones]. */
+struct JEANERICK_API FOpcionesJE
+{
+	float Volumen = 1.f;
+	float Sensibilidad = 1.f;
+	bool bInvertirY = false;
+	float CampoVision = 95.f;
+	/** 0 = sin sacudida de camara, 1 = la normal. */
+	float Sacudida = 1.f;
+
+	static FOpcionesJE& Get();
+	void Guardar() const;
+};
+
+UCLASS()
+class JEANERICK_API UInterfazJE : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual bool IsTickableWhenPaused() const override { return true; }
+	virtual TStatId GetStatId() const override;
+
+	/** Hay un menu abierto en el mundo de este objeto (para esconder el HUD). */
+	static bool HayMenu(const UObject* Contexto);
+
+	// Lo que hacen los botones. Se ejecuta en el siguiente cuadro, no dentro del evento del boton.
+	void PedirJugar();
+	void PedirPausa();
+	void PedirReanudar();
+	void PedirReiniciar();
+	void PedirMenuPrincipal();
+	void PedirSalir();
+
+	/** Pone las opciones en el juego (volumen, campo de vision, sacudida). */
+	void AplicarOpciones();
+	void Sonar(const TCHAR* Nombre) const;
+
+	UKitFilo* Kit() const { return KitActual.Get(); }
+	APlayerController* Jugador() const;
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type Tipo) const override;
+
+private:
+	void AlEncontrarKit();
+	void AbrirMenu(bool bPrincipal);
+	void CerrarMenu();
+	void Recargar(bool bConMenu);
+	void MoverCamaraMenu(float Dt);
+	void PrepararPrueba();
+
+	TWeakObjectPtr<UKitFilo> KitActual;
+	TSharedPtr<SMenuJuego> Menu;
+	TSharedPtr<SWidget> MenuEnPantalla;
+	TFunction<void()> Pendiente;
+	UPROPERTY()
+	TObjectPtr<ACameraActor> Camara;
+	FTransform VistaMenu;
+	bool bPrincipal = false;
+	float RelojMenu = 0.f;
+	/** Pausa breve tras cerrar, para que la misma tecla no lo vuelva a abrir. */
+	float EsperaTecla = 0.f;
+
+	struct FPasoPrueba
+	{
+		float Cuando = 0.f;
+		TFunction<void()> Que;
+	};
+	TArray<FPasoPrueba> Pasos;
+	float RelojPrueba = 0.f;
+};

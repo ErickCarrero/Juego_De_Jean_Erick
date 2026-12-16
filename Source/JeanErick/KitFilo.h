@@ -23,7 +23,7 @@ class UAnimMontage;
 class UAnimSequence;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
-class SWidget;
+class SHudFilo;
 class UComponenteProgresionJE;
 class UComponentePartidaJE;
 class UComponenteEquipoJE;
@@ -106,6 +106,21 @@ struct FPendienteFilo
 	TFunction<void()> Que;
 };
 
+/** Icono de una habilidad en el HUD (se dibujan con lineas en HudFilo.cpp). */
+enum class EIconoHabilidadFilo : uint8 { Combo, Fuerte, Guardia, Esquivar, Paso, Circulo };
+
+/** Lo que el HUD y la pantalla de controles muestran de una habilidad. */
+struct FHabilidadHudFilo
+{
+	EIconoHabilidadFilo Icono = EIconoHabilidadFilo::Combo;
+	const TCHAR* Nombre = TEXT("");
+	const UInputAction* Accion = nullptr;
+	/** Segundos que faltan y los que dura completo (0 = no tiene enfriamiento). */
+	float Restante = 0.f;
+	float Espera = 0.f;
+	bool bActiva = false;
+};
+
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
 class JEANERICK_API UKitFilo : public UActorComponent
 {
@@ -141,11 +156,40 @@ public:
 	float VidaMax = 100.f;
 	float EsperaPaso = 5.f;
 	float EsperaCirculo = 12.f;
+	float EsperaEsquivar = 0.6f;
 	float DuracionCirculo = 3.f;
 	float RadioCirculo = 450.f;
 	float VentanaParry = 0.3f;
 
+	// ---------- Para la interfaz (HudFilo, MenuJuego, InterfazJE): solo lectura ----------
+	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
+	float VidaActual() const;
+	float VidaMaxima() const;
+	void HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const;
+	UComponentePartidaJE* DatosPartida() const { return Partida; }
+	UComponenteEquipoJE* DatosEquipo() const { return Equipo; }
+	UComponenteProgresionJE* DatosProgresion() const { return Progresion; }
+	UComponenteCombateJE* DatosCombate() const { return Combate; }
+	bool ControlBloqueado() const { return Bloqueado && Bloqueado(); }
+	bool EstaMuerto() const { return Muerto > 0.f; }
+	/** Segundos desde que cayo (0 si esta vivo). */
+	float TiempoCaido() const { return Muerto > 0.f ? DuracionMuerte - Muerto : 0.f; }
+	/** Bajas y objetos perdidos de la partida que acaba de terminar. */
+	const FString& ResumenMuerte() const { return TextoMuerte; }
+	/** 1 al recibir un golpe y baja a 0. */
+	float DestelloDano() const { return Destello; }
+	bool HayAviso() const { return AvisoRestante > 0.f; }
+	FString TextoAviso() const;
+	FString MensajeVisible() const { return MensajeRestante > 0.f ? TextoMensaje : FString(); }
+	FLinearColor MensajeColor() const { return ColorMensaje; }
+
 private:
+	/** La prueba -PruebaInterfaz pone enfriamientos, dano y muerte para las capturas. */
+	friend class UInterfazJE;
+	static constexpr float DuracionMuerte = 2.8f;
+	FString TextoMuerte;
+	float Destello = 0.f;
+
 	ACharacter* Personaje() const;
 	void Combo();
 	/** Ataque fuerte: salta hacia adelante (root motion) y corta en diagonal; con un monstruo apuntado cerca,
@@ -180,9 +224,6 @@ private:
 	void Avisar(FGameplayTag Evento);
 	/** Enfriamiento real de una habilidad: la base menos el atributo ReduccionEnfriamiento (tope 90%). */
 	float Enfriamiento(float Base) const;
-	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
-	float VidaActual() const;
-	float VidaMaxima() const;
 	void FijarVida(float Nueva);
 	void TocarSeccion(UAnimMontage* Montaje, FName Seccion, float Velocidad = 1.3f);
 	/** Toca una animacion de katana en el slot del cuerpo. Devuelve false si no esta (y se usa la de respaldo). */
@@ -200,8 +241,6 @@ private:
 	AEnemigoJE* ObjetivoApuntado() const;
 	void Mensaje(const FString& Texto, const FLinearColor& Color, float Segundos = 1.2f);
 	void CrearHud();
-	FString TextoHabilidades() const;
-	FString TextoAviso() const;
 
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> MontajeCombo;
@@ -239,7 +278,7 @@ private:
 
 	TArray<FPendienteFilo> Pendientes;
 
-	TSharedPtr<SWidget> Hud;
+	TSharedPtr<SHudFilo> Hud;
 
 	/** Atributos, reliquias, cartas y pasivas de Filo (GAS). */
 	UPROPERTY()

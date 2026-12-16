@@ -1,0 +1,476 @@
+#include "InterfazJE.h"
+
+#include "AudioDevice.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "ComponenteCombateJE.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HudFilo.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "KitFilo.h"
+#include "MenuJuego.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "NaveBase.h"
+#include "PartidaJE.h"
+#include "Sound/SoundBase.h"
+#include "UnrealClient.h"
+#include "Widgets/SWeakWidget.h"
+
+// =====================================================================
+// Opciones
+// =====================================================================
+
+namespace
+{
+	const TCHAR* SeccionOpciones = TEXT("JeanErick.Opciones");
+
+	/** "Reiniciar" recarga el mapa y entra directo, sin pasar por el menu principal. */
+	bool GSaltarMenuUnaVez = false;
+
+	/** Cuantas veces se cargo el mapa en la prueba: 0 normal, 1 tras "Reiniciar", 2 tras "Menu principal". */
+	int32 GVueltaPrueba = 0;
+
+	bool HayParametro(const TCHAR* P)
+	{
+		return FParse::Param(FCommandLine::Get(), P);
+	}
+
+	/** Pruebas automaticas: ni menu ni opciones del jugador, para que midan siempre lo mismo. */
+	bool EnPruebaAutomatica()
+	{
+		static const bool b = HayParametro(TEXT("PruebaFilo")) || HayParametro(TEXT("PruebaCombate")) || HayParametro(TEXT("PruebaPicada"))
+			|| HayParametro(TEXT("PruebaEquipo")) || HayParametro(TEXT("PruebaVistas")) || HayParametro(TEXT("FotosNave"));
+		return b;
+	}
+
+	bool EnPruebaInterfaz()
+	{
+		static const bool b = HayParametro(TEXT("PruebaInterfaz"));
+		return b;
+	}
+}
+
+FOpcionesJE& FOpcionesJE::Get()
+{
+	static FOpcionesJE O;
+	static bool bCargadas = false;
+	if (!bCargadas)
+	{
+		bCargadas = true;
+		if (!EnPruebaAutomatica() && GConfig)
+		{
+			GConfig->GetFloat(SeccionOpciones, TEXT("Volumen"), O.Volumen, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Sensibilidad"), O.Sensibilidad, GGameUserSettingsIni);
+			GConfig->GetBool(SeccionOpciones, TEXT("InvertirY"), O.bInvertirY, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Sacudida"), O.Sacudida, GGameUserSettingsIni);
+			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
+			O.Sensibilidad = FMath::Clamp(O.Sensibilidad, 0.1f, 3.f);
+			O.CampoVision = FMath::Clamp(O.CampoVision, 70.f, 120.f);
+			O.Sacudida = FMath::Clamp(O.Sacudida, 0.f, 1.f);
+		}
+	}
+	return O;
+}
+
+void FOpcionesJE::Guardar() const
+{
+	if (!GConfig)
+	{
+		return;
+	}
+	GConfig->SetFloat(SeccionOpciones, TEXT("Volumen"), Volumen, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Sensibilidad"), Sensibilidad, GGameUserSettingsIni);
+	GConfig->SetBool(SeccionOpciones, TEXT("InvertirY"), bInvertirY, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Sacudida"), Sacudida, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void UInterfazJE::AplicarOpciones()
+{
+	const FOpcionesJE& O = FOpcionesJE::Get();
+	if (FAudioDevice* Audio = GetWorld()->GetAudioDeviceRaw())
+	{
+		Audio->SetTransientPrimaryVolume(O.Volumen);
+	}
+	if (UKitFilo* K = KitActual.Get())
+	{
+		if (UComponenteCombateJE* C = K->DatosCombate())
+		{
+			C->IntensidadSacudida = GetDefault<UComponenteCombateJE>()->IntensidadSacudida * O.Sacudida;
+		}
+		if (UCameraComponent* Cam = K->GetOwner() ? K->GetOwner()->FindComponentByClass<UCameraComponent>() : nullptr)
+		{
+			Cam->SetFieldOfView(O.CampoVision);
+		}
+	}
+}
+
+// =====================================================================
+// Subsistema
+// =====================================================================
+
+bool UInterfazJE::DoesSupportWorldType(const EWorldType::Type Tipo) const
+{
+	return Tipo == EWorldType::Game || Tipo == EWorldType::PIE;
+}
+
+TStatId UInterfazJE::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UInterfazJE, STATGROUP_Tickables);
+}
+
+void UInterfazJE::Deinitialize()
+{
+	if (MenuEnPantalla.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MenuEnPantalla.ToSharedRef());
+	}
+	MenuEnPantalla.Reset();
+	Menu.Reset();
+	// En el editor el volumen no debe quedar cambiado al parar de jugar.
+	if (GIsEditor && GetWorld())
+	{
+		if (FAudioDevice* Audio = GetWorld()->GetAudioDeviceRaw())
+		{
+			Audio->SetTransientPrimaryVolume(1.f);
+		}
+	}
+	Super::Deinitialize();
+}
+
+bool UInterfazJE::HayMenu(const UObject* Contexto)
+{
+	const UWorld* W = Contexto ? Contexto->GetWorld() : nullptr;
+	const UInterfazJE* I = W ? W->GetSubsystem<UInterfazJE>() : nullptr;
+	return I && I->Menu.IsValid();
+}
+
+APlayerController* UInterfazJE::Jugador() const
+{
+	return GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+}
+
+void UInterfazJE::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	// Lo que pidio un boton en el cuadro anterior.
+	if (Pendiente)
+	{
+		TFunction<void()> Que = MoveTemp(Pendiente);
+		Pendiente = nullptr;
+		Que();
+	}
+
+	if (!KitActual.IsValid())
+	{
+		for (UKitFilo* K : UKitFilo::Kits())
+		{
+			if (K->GetWorld() == GetWorld())
+			{
+				KitActual = K;
+				AlEncontrarKit();
+				break;
+			}
+		}
+		return;
+	}
+
+	if (Pasos.Num() > 0)
+	{
+		RelojPrueba += FMath::Min(DeltaTime, 0.1f);
+		while (Pasos.Num() > 0 && Pasos[0].Cuando <= RelojPrueba)
+		{
+			TFunction<void()> Que = MoveTemp(Pasos[0].Que);
+			Pasos.RemoveAt(0);
+			Que();
+		}
+	}
+
+	if (Menu.IsValid())
+	{
+		if (bPrincipal)
+		{
+			MoverCamaraMenu(DeltaTime);
+		}
+		return;
+	}
+	EsperaTecla = FMath::Max(0.f, EsperaTecla - DeltaTime);
+	const APlayerController* PC = Jugador();
+	// Con la terminal de la nave abierta, Esc es de la terminal.
+	if (PC && EsperaTecla <= 0.f && !KitActual->ControlBloqueado() && (PC->WasInputKeyJustPressed(EKeys::Escape)
+		|| PC->WasInputKeyJustPressed(EKeys::P) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)))
+	{
+		AbrirMenu(false);
+	}
+}
+
+void UInterfazJE::AlEncontrarKit()
+{
+	if (EnPruebaAutomatica())
+	{
+		return;
+	}
+	AplicarOpciones();
+	const bool bSaltar = GSaltarMenuUnaVez || HayParametro(TEXT("SinMenu"));
+	GSaltarMenuUnaVez = false;
+	if (!bSaltar)
+	{
+		AbrirMenu(true);
+	}
+	if (EnPruebaInterfaz())
+	{
+		PrepararPrueba();
+	}
+}
+
+void UInterfazJE::AbrirMenu(bool bEsPrincipal)
+{
+	APlayerController* PC = Jugador();
+	if (Menu.IsValid() || !PC || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	bPrincipal = bEsPrincipal;
+	SAssignNew(Menu, SMenuJuego, this, bPrincipal);
+	MenuEnPantalla = SNew(SWeakWidget).PossiblyNullContent(Menu);
+	GEngine->GameViewport->AddViewportWidgetContent(MenuEnPantalla.ToSharedRef(), 100);
+
+	PC->SetShowMouseCursor(true);
+	FInputModeUIOnly Modo;
+	Modo.SetWidgetToFocus(Menu);
+	Modo.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(Modo);
+	PC->FlushPressedKeys();
+
+	if (bPrincipal)
+	{
+		// De fondo, el puente de la nave con la camara moviendose despacio. Sin nave, la vista del jugador.
+		RelojMenu = 0.f;
+		for (TActorIterator<ANaveBase> It(GetWorld()); It; ++It)
+		{
+			VistaMenu = It->VistaTerminal();
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Camara = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), VistaMenu, Params);
+			if (Camara)
+			{
+				Camara->GetCameraComponent()->SetFieldOfView(80.f);
+				Camara->GetCameraComponent()->bConstrainAspectRatio = false;
+				PC->SetViewTarget(Camara);
+			}
+			break;
+		}
+	}
+	else
+	{
+		// PROVISIONAL: la pausa detiene el mundo. Con coop online habra que cambiarla (nadie puede pausar a todos).
+		UGameplayStatics::SetGamePaused(this, true);
+		Sonar(TEXT("S_Nave_Abrir"));
+	}
+	UE_LOG(LogTemp, Display, TEXT("INTERFAZ menu=%s pausado=%d"), bPrincipal ? TEXT("principal") : TEXT("pausa"), GetWorld()->IsPaused() ? 1 : 0);
+}
+
+void UInterfazJE::CerrarMenu()
+{
+	if (MenuEnPantalla.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MenuEnPantalla.ToSharedRef());
+	}
+	MenuEnPantalla.Reset();
+	Menu.Reset();
+	EsperaTecla = 0.2f;
+	UGameplayStatics::SetGamePaused(this, false);
+	if (APlayerController* PC = Jugador())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+		if (Camara)
+		{
+			PC->SetViewTarget(PC->GetPawn());
+			if (PC->PlayerCameraManager)
+			{
+				PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.8f, FLinearColor::Black);
+			}
+			Camara->Destroy();
+			Camara = nullptr;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("INTERFAZ menu=cerrado pausado=%d"), GetWorld()->IsPaused() ? 1 : 0);
+}
+
+void UInterfazJE::MoverCamaraMenu(float Dt)
+{
+	RelojMenu += Dt;
+	if (Camara)
+	{
+		const FVector Mueve(0.f, 28.f * FMath::Sin(RelojMenu * 0.22f), 10.f * FMath::Sin(RelojMenu * 0.31f));
+		const FRotator Gira(0.f, 2.5f * FMath::Sin(RelojMenu * 0.17f), 0.f);
+		Camara->SetActorLocationAndRotation(VistaMenu.TransformPosition(Mueve), VistaMenu.Rotator() + Gira);
+	}
+}
+
+void UInterfazJE::Recargar(bool bConMenu)
+{
+	GSaltarMenuUnaVez = !bConMenu;
+	UGameplayStatics::SetGamePaused(this, false);
+	const FString Mapa = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+	UE_LOG(LogTemp, Display, TEXT("INTERFAZ recargar mapa=%s menu=%d"), *Mapa, bConMenu ? 1 : 0);
+	UGameplayStatics::OpenLevel(this, FName(*Mapa));
+}
+
+void UInterfazJE::PedirJugar()         { Pendiente = [this]() { CerrarMenu(); }; }
+void UInterfazJE::PedirReanudar()      { Pendiente = [this]() { CerrarMenu(); }; }
+void UInterfazJE::PedirPausa()         { Pendiente = [this]() { AbrirMenu(false); }; }
+void UInterfazJE::PedirReiniciar()     { Pendiente = [this]() { CerrarMenu(); Recargar(false); }; }
+void UInterfazJE::PedirMenuPrincipal() { Pendiente = [this]() { CerrarMenu(); Recargar(true); }; }
+void UInterfazJE::PedirSalir()
+{
+	Pendiente = [this]() { UKismetSystemLibrary::QuitGame(this, Jugador(), EQuitPreference::Quit, false); };
+}
+
+void UInterfazJE::Sonar(const TCHAR* Nombre) const
+{
+	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
+	if (FPackageName::DoesPackageExist(Paquete))
+	{
+		if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
+		{
+			UGameplayStatics::PlaySound2D(this, S, 0.5f);
+		}
+	}
+}
+
+// =====================================================================
+// Prueba automatica de la interfaz (-PruebaInterfaz)
+// =====================================================================
+
+void UInterfazJE::PrepararPrueba()
+{
+	auto En = [this](float T, TFunction<void()> Que)
+	{
+		FPasoPrueba& P = Pasos.AddDefaulted_GetRef();
+		P.Cuando = T;
+		P.Que = MoveTemp(Que);
+	};
+	auto Foto = [](const TCHAR* Nombre)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / FString::Printf(TEXT("interfaz_%s.png"), Nombre), true, false);
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_FOTO %s"), Nombre);
+	};
+	auto Ver = [this](EPantallaMenu P) { if (Menu.IsValid()) { Menu->Mostrar(P); } };
+	auto Kit = [this]() { return KitActual.Get(); };
+
+	// Teclas de verdad, por el mismo camino que las del jugador.
+	auto Tecla = [](const FKey& K)
+	{
+		FSlateApplication& S = FSlateApplication::Get();
+		const FKeyEvent E(K, FModifierKeysState(), S.GetUserIndexForKeyboard(), false, 0, 0);
+		S.ProcessKeyDownEvent(E);
+		S.ProcessKeyUpEvent(E);
+	};
+	auto Anotar = [this](const TCHAR* Que)
+	{
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_TECLA %s -> menu=%d pantalla=%d pausado=%d"), Que, Menu.IsValid() ? 1 : 0,
+			Menu.IsValid() ? static_cast<int32>(Menu->PantallaActual()) : -1, GetWorld()->IsPaused() ? 1 : 0);
+	};
+	if (GVueltaPrueba > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA vuelta=%d menu=%d (1 = reiniciar, sin menu; 2 = menu principal, con menu)"), GVueltaPrueba, Menu.IsValid() ? 1 : 0);
+		if (GVueltaPrueba++ == 1)
+		{
+			En(2.0f, [this]() { PedirMenuPrincipal(); });
+		}
+		else
+		{
+			En(2.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("INTERFAZ_FIN")); PedirSalir(); });
+		}
+		return;
+	}
+
+	En(5.0f, [Foto]() { Foto(TEXT("01_principal")); });
+	En(5.3f, [Ver]() { Ver(EPantallaMenu::Opciones); });
+	En(6.0f, [Foto]() { Foto(TEXT("02_opciones")); });
+	En(6.3f, [Ver]() { Ver(EPantallaMenu::Controles); });
+	En(7.0f, [Foto]() { Foto(TEXT("03_controles")); });
+	En(7.3f, [this]() { PedirJugar(); });
+	En(9.5f, [Foto]() { Foto(TEXT("04_hud")); });
+	En(9.8f, [Kit]()
+	{
+		if (UComponentePartidaJE* P = Kit() ? Kit()->DatosPartida() : nullptr)
+		{
+			for (const TCHAR* N : { TEXT("Botas"), TEXT("Botas"), TEXT("Resortes"), TEXT("Afilador"), TEXT("Reloj") })
+			{
+				P->Ganar(ULibreriaPartidaJE::Buscar(N));
+			}
+		}
+	});
+	En(10.0f, [Kit]()
+	{
+		if (UKitFilo* K = Kit())
+		{
+			K->CdPaso = K->Enfriamiento(K->EsperaPaso);
+			K->CdCirculo = K->Enfriamiento(K->EsperaCirculo);
+			K->FijarVida(24.f);
+			K->SinDano = 0.f;
+			K->Destello = 1.f;
+		}
+	});
+	En(10.4f, [Foto]() { Foto(TEXT("05_hud_objetos_dano")); });
+	En(11.0f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = true; } });
+	En(11.6f, [Foto]() { Foto(TEXT("06_panel_objetos")); });
+	En(11.9f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = false; } });
+	En(12.1f, [this]() { PedirPausa(); });
+	En(12.8f, [this, Foto, Kit]()
+	{
+		Foto(TEXT("07_pausa"));
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA pausado=%d enfriamiento=%.2f"), GetWorld()->IsPaused() ? 1 : 0, Kit() ? Kit()->CdCirculo : -1.f);
+	});
+	En(13.1f, [Ver]() { Ver(EPantallaMenu::Objetos); });
+	En(13.8f, [Foto, Kit]()
+	{
+		Foto(TEXT("08_pausa_objetos"));
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA enfriamiento=%.2f (igual que antes: en pausa no corre)"), Kit() ? Kit()->CdCirculo : -1.f);
+	});
+	En(14.1f, [Ver]() { Ver(EPantallaMenu::ConfirmarReinicio); });
+	En(14.8f, [Foto]() { Foto(TEXT("09_confirmar")); });
+	En(15.1f, [this]() { PedirReanudar(); });
+	En(15.6f, [Kit]()
+	{
+		if (UKitFilo* K = Kit())
+		{
+			K->FijarVida(0.f);
+			K->Morir();
+		}
+	});
+	En(16.8f, [Foto]() { Foto(TEXT("10_muerte")); });
+	En(19.5f, [Foto, Kit]()
+	{
+		Foto(TEXT("11_despues_de_morir"));
+		const UKitFilo* K = Kit();
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA tras morir: vida=%.0f objetos=%d"), K ? K->VidaActual() : -1.f,
+			K && K->DatosPartida() ? K->DatosPartida()->Objetos().Num() : -1);
+	});
+	En(20.0f, [Tecla]() { Tecla(EKeys::Escape); });
+	En(20.5f, [Anotar, Tecla]() { Anotar(TEXT("Esc (abre pausa: 1, 1, 1)")); Tecla(EKeys::Down); });
+	En(20.8f, [Tecla]() { Tecla(EKeys::Enter); });
+	En(21.2f, [Anotar, Tecla]() { Anotar(TEXT("Abajo + Enter (objetos: 1, 4, 1)")); Tecla(EKeys::Escape); });
+	En(21.6f, [Anotar, Tecla]() { Anotar(TEXT("Esc (vuelve a pausa: 1, 1, 1)")); Tecla(EKeys::Escape); });
+	En(22.1f, [Anotar, Tecla]() { Anotar(TEXT("Esc (cierra: 0, -1, 0)")); Tecla(EKeys::P); });
+	En(22.6f, [Anotar]() { Anotar(TEXT("P (abre pausa: 1, 1, 1)")); });
+	En(22.8f, [this]() { GVueltaPrueba = 1; PedirReiniciar(); });
+}

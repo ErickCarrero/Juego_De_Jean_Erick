@@ -27,6 +27,7 @@
 #include "ClienteNave.h"
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
+#include "InterfazJE.h"
 #include "KitFilo.h"
 #include "MonstruoPrueba.h"
 #include "Kismet/GameplayStatics.h"
@@ -1846,7 +1847,7 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 
 FString ANaveTiendaBlockout::TextoHud() const
 {
-	FString Texto = FString::Printf(TEXT("Creditos: %d"), Creditos);
+	FString Texto = FString::Printf(TEXT("Créditos: %d"), Creditos);
 	if (FilaCaja.Num() > 0)
 	{
 		Texto += FString::Printf(TEXT("\nClientes esperando en caja: %d"), FilaCaja.Num());
@@ -1869,7 +1870,7 @@ void ANaveTiendaBlockout::CrearHud()
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 	auto SinTerminal = [Yo]() { return Yo.IsValid() && !Yo->Terminal.IsValid(); };
 	HudContrato = SNew(SOverlay)
-		.Visibility(EVisibility::SelfHitTestInvisible)
+		.Visibility_Lambda([Yo]() { return UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 
 		// Aviso de interaccion abajo al centro: [E] Comprar...
 		+ SOverlay::Slot()

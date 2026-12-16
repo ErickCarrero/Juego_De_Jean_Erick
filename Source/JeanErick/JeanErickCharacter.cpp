@@ -12,6 +12,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "JeanErick.h"
+#include "InterfazJE.h"
 
 AJeanErickCharacter::AJeanErickCharacter()
 {
@@ -116,8 +117,8 @@ void AJeanErickCharacter::DoLook(float Yaw, float Pitch)
 	if (GetController() != nullptr)
 	{
 		// add yaw and pitch input to controller
-		AddControllerYawInput(Yaw);
-		AddControllerPitchInput(Pitch);
+		AddControllerYawInput(Yaw * FOpcionesJE::Get().Sensibilidad);
+		AddControllerPitchInput(Pitch * FOpcionesJE::Get().Sensibilidad * (FOpcionesJE::Get().bInvertirY ? -1.f : 1.f));
 	}
 }
 

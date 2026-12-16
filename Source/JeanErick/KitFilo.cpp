@@ -1,4 +1,6 @@
 #include "KitFilo.h"
+#include "HudFilo.h"
+#include "InterfazJE.h"
 #include "FiloAnimInstance.h"
 #include "MovimientoFilo.h"
 #include "MotionWarpingComponent.h"
@@ -34,14 +36,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Animation/AnimSequence.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/SOverlay.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/SBox.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Widgets/Text/STextBlock.h"
 
 // =====================================================================
 // Efectos: tajo en media luna y nube de niebla
@@ -252,17 +248,6 @@ void UKitFilo::BeginPlay()
 	}
 	// Partida: los objetos ganados suman a los atributos; al morir se pierden y Filo vuelve a su base.
 	Partida = UComponentePartidaJE::Asegurar(GetOwner());
-	if (Partida)
-	{
-		TWeakObjectPtr<UKitFilo> Yo(this);
-		Partida->AlGanarObjeto.AddLambda([Yo](UDatosObjetoJE* Objeto, int32 Copias)
-		{
-			if (Yo.IsValid() && Objeto)
-			{
-				Yo->Mensaje(FString::Printf(TEXT("+ %s  (x%d)"), *Objeto->Nombre.ToString(), Copias), FLinearColor(1.f, 0.82f, 0.35f), 2.2f);
-			}
-		});
-	}
 
 	MontajeCombo = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ComboAttack.AM_ComboAttack"));
 	MontajeCargado = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/Variant_Combat/Anims/AM_ChargedAttack.AM_ChargedAttack"));
@@ -480,6 +465,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	AvisoRestante = FMath::Max(0.f, AvisoRestante - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	SinDano += DeltaTime;
+	Destello = FMath::Max(0.f, Destello - DeltaTime * 2.5f);
 	if (SinDano > 4.f)
 	{
 		// Se recupera si no le pegan.
@@ -1860,6 +1846,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
 	SinDano = 0.f;
+	Destello = 1.f;
 	Avisar(EtiquetasJE::Evento_RecibirDano);
 	if (VidaActual() <= 0.f)
 	{
@@ -1883,7 +1870,14 @@ void UKitFilo::Morir()
 	{
 		return;
 	}
-	Muerto = 2.8f;
+	Muerto = DuracionMuerte;
+	TextoMuerte.Reset();
+	if (Partida)
+	{
+		const FString Perdido = Partida->Resumen();
+		TextoMuerte = FString::Printf(TEXT("Bajas de la partida: %d\n%s"), Partida->Bajas(),
+			Perdido.IsEmpty() ? TEXT("No llevabas objetos") : *(TEXT("Perdiste: ") + Perdido));
+	}
 	bEsquivaPendiente = false;
 	if (Combate)
 	{
@@ -1898,7 +1892,6 @@ void UKitFilo::Morir()
 	}
 	C->GetCharacterMovement()->StopMovementImmediately();
 	TocarMontaje(AMMuerte, 1.f);
-	Mensaje(TEXT("Caiste... vuelves a la tienda"), FLinearColor(1.f, 0.4f, 0.4f), 2.5f);
 }
 
 bool UKitFilo::TocarMontaje(UAnimMontage* Montaje, float Velocidad, FName Seccion)
@@ -1958,7 +1951,7 @@ void UKitFilo::Esquivar()
 	}
 	TocarMontaje(AMEsquivar, 1.2f);
 	Invulnerable = 0.42f;
-	CdEsquivar = 0.6f;
+	CdEsquivar = EsperaEsquivar;
 	Avisar(EtiquetasJE::Evento_Esquivar);
 	Ocupado = 0.4f;
 	VentanaCombo = 0.f;
@@ -2311,22 +2304,25 @@ FString UKitFilo::TextoAviso() const
 	return Yaw > 0.f ? TEXT("!  ATAQUE POR LA DERECHA  >>") : TEXT("<<  ATAQUE POR LA IZQUIERDA  !");
 }
 
-FString UKitFilo::TextoHabilidades() const
+void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 {
-	auto Cd = [](float T) { return T > 0.f ? FString::Printf(TEXT("%.0fs"), FMath::CeilToFloat(T)) : FString(TEXT("listo")); };
-	FString Texto = FString::Printf(TEXT("FILO   Vida %d/%d\n[Clic izq] Combo   [Clic der] Guardia   [Q] Paso fantasma: %s   [R] Circulo de filos: %s"),
-		FMath::CeilToInt(VidaActual()), FMath::RoundToInt(VidaMaxima()), *Cd(CdPaso), *Cd(CdCirculo));
-	const FString Objetos = Partida ? Partida->Resumen() : FString();
-	if (!Objetos.IsEmpty())
+	Salida.Reset();
+	auto Poner = [&Salida](EIconoHabilidadFilo Icono, const TCHAR* Nombre, const UInputAction* Accion, float Restante, float Espera, bool bActiva)
 	{
-		Texto += FString::Printf(TEXT("\nPartida %d:  %s"), Partida->Numero(), *Objetos);
-	}
-	const FString Puesto = Equipo ? Equipo->Resumen() : FString();
-	if (!Puesto.IsEmpty())
-	{
-		Texto += FString::Printf(TEXT("\nEquipo:  %s"), *Puesto);
-	}
-	return Texto;
+		FHabilidadHudFilo& H = Salida.AddDefaulted_GetRef();
+		H.Icono = Icono;
+		H.Nombre = Nombre;
+		H.Accion = Accion;
+		H.Restante = Restante;
+		H.Espera = Espera;
+		H.bActiva = bActiva;
+	};
+	Poner(EIconoHabilidadFilo::Combo, TEXT("Combo de katana"), IALigero, 0.f, 0.f, false);
+	Poner(EIconoHabilidadFilo::Fuerte, TEXT("Ataque fuerte (mantener: cargar)"), IAFuerte, 0.f, 0.f, false);
+	Poner(EIconoHabilidadFilo::Guardia, TEXT("Guardia de acero"), IAGuardia, 0.f, 0.f, bGuardia);
+	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
+	Poner(EIconoHabilidadFilo::Paso, TEXT("Paso fantasma"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
+	Poner(EIconoHabilidadFilo::Circulo, TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
 }
 
 void UKitFilo::CrearHud()
@@ -2335,73 +2331,12 @@ void UKitFilo::CrearHud()
 	{
 		return;
 	}
+	Hud = SNew(SHudFilo, this);
+	// Con un menu abierto el HUD se esconde.
 	TWeakObjectPtr<UKitFilo> Yo(this);
-	Hud = SNew(SOverlay)
-		.Visibility(EVisibility::HitTestInvisible)
-
-		// Habilidades y vida, abajo a la izquierda.
-		+ SOverlay::Slot()
-		.HAlign(HAlign_Left)
-		.VAlign(VAlign_Bottom)
-		.Padding(FMargin(20.f, 0.f, 0.f, 20.f))
-		[
-			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.02f, 0.03f, 0.05f, 0.7f))
-			.Padding(FMargin(10.f, 6.f))
-			.Visibility_Lambda([Yo]() { return Yo.IsValid() && !(Yo->Bloqueado && Yo->Bloqueado()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			[
-				SNew(STextBlock)
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
-				.ColorAndOpacity(FLinearColor(0.75f, 0.92f, 1.f))
-				.Text_Lambda([Yo]() { return Yo.IsValid() ? FText::FromString(Yo->TextoHabilidades()) : FText::GetEmpty(); })
-			]
-		]
-
-		// Mira al centro de la pantalla (camara estilo Risk of Rain 2).
-		+ SOverlay::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			SNew(SBox)
-			.WidthOverride(6.f)
-			.HeightOverride(6.f)
-			.Visibility_Lambda([Yo]() { return Yo.IsValid() && !(Yo->Bloqueado && Yo->Bloqueado()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.85f))
-			]
-		]
-
-		// Pasiva Instinto: aviso rojo arriba al centro.
-		+ SOverlay::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Top)
-		.Padding(FMargin(0.f, 150.f, 0.f, 0.f))
-		[
-			SNew(STextBlock)
-			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 30))
-			.ColorAndOpacity_Lambda([Yo]()
-			{
-				const float A = Yo.IsValid() ? 0.6f + 0.4f * FMath::Abs(FMath::Sin(Yo->Reloj * 20.f)) : 1.f;
-				return FSlateColor(FLinearColor(1.f, 0.2f, 0.15f, A));
-			})
-			.Visibility_Lambda([Yo]() { return Yo.IsValid() && Yo->AvisoRestante > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			.Text_Lambda([Yo]() { return Yo.IsValid() ? FText::FromString(Yo->TextoAviso()) : FText::GetEmpty(); })
-		]
-
-		// Mensajes cortos (Parry, Bloqueado...), al centro un poco abajo.
-		+ SOverlay::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		.Padding(FMargin(0.f, 160.f, 0.f, 0.f))
-		[
-			SNew(STextBlock)
-			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 24))
-			.ColorAndOpacity_Lambda([Yo]() { return Yo.IsValid() ? FSlateColor(Yo->ColorMensaje) : FSlateColor(FLinearColor::White); })
-			.Visibility_Lambda([Yo]() { return Yo.IsValid() && Yo->MensajeRestante > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			.Text_Lambda([Yo]() { return Yo.IsValid() ? FText::FromString(Yo->TextoMensaje) : FText::GetEmpty(); })
-		];
+	Hud->SetVisibility(TAttribute<EVisibility>::CreateLambda([Yo]()
+	{
+		return Yo.IsValid() && !UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+	}));
 	GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 5);
 }

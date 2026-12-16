@@ -1,0 +1,524 @@
+#include "MenuJuego.h"
+
+#include "Engine/Engine.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/GameUserSettings.h"
+#include "GameFramework/PlayerController.h"
+#include "HudFilo.h"
+#include "InterfazEstilo.h"
+#include "InterfazJE.h"
+#include "KitFilo.h"
+#include "MovimientoFilo.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+
+namespace
+{
+	/** Fila de opcion: nombre y valor con flechas. Izquierda / derecha (teclado o mando) o clic en las flechas lo cambian. */
+	class SFilaOpcionJE : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SFilaOpcionJE) {}
+		SLATE_END_ARGS()
+
+		TFunction<FString()> Valor;
+		TFunction<void(int32)> Cambiar;
+		/** De 0 a 1 para mostrar una barrita (vacio = sin barra). */
+		TFunction<float()> Fraccion;
+
+		void Construct(const FArguments& InArgs, const FString& Nombre, const FButtonStyle* Estilo)
+		{
+			auto Flecha = [this, Estilo](const TCHAR* T, int32 D)
+			{
+				return SNew(SButton)
+					.ButtonStyle(Estilo)
+					.IsFocusable(false)
+					.OnClicked_Lambda([this, D]() { Cambiar(D); return FReply::Handled(); })
+					[
+						SNew(SBox).WidthOverride(34.f).HAlign(HAlign_Center)[ EstiloUI::Texto(T, 18, EstiloUI::Cian) ]
+					];
+			};
+			ChildSlot
+			[
+				SNew(SBorder)
+				.BorderImage(EstiloUI::RedondoChico())
+				.BorderBackgroundColor_Lambda([this]() { return EstiloUI::Alfa(EstiloUI::Cian, HasKeyboardFocus() ? 0.2f : (IsHovered() ? 0.1f : 0.03f)); })
+				.Padding(FMargin(16.f, 8.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(Nombre, 15, EstiloUI::Claro, false) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Flecha(TEXT("<"), -1) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBox).WidthOverride(190.f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Font(EstiloUI::Letra(15))
+								.ColorAndOpacity(EstiloUI::Claro)
+								.Text_Lambda([this]() { return Valor ? FText::FromString(Valor()) : FText::GetEmpty(); })
+							]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+							[
+								SNew(SBox)
+								.HeightOverride(3.f)
+								.WidthOverride_Lambda([this]() { return FOptionalSize(Fraccion ? 190.f * FMath::Clamp(Fraccion(), 0.f, 1.f) : 0.f); })
+								[
+									SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Cian)
+								]
+							]
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Flecha(TEXT(">"), 1) ]
+				]
+			];
+		}
+
+		virtual bool SupportsKeyboardFocus() const override { return true; }
+		virtual void OnMouseEnter(const FGeometry& G, const FPointerEvent& E) override
+		{
+			SCompoundWidget::OnMouseEnter(G, E);
+			FSlateApplication::Get().SetKeyboardFocus(AsShared(), EFocusCause::Mouse);
+		}
+		virtual FReply OnKeyDown(const FGeometry& G, const FKeyEvent& E) override
+		{
+			const FKey K = E.GetKey();
+			if (K == EKeys::Left || K == EKeys::Gamepad_DPad_Left)
+			{
+				Cambiar(-1);
+				return FReply::Handled();
+			}
+			if (K == EKeys::Right || K == EKeys::Gamepad_DPad_Right || K == EKeys::Enter || K == EKeys::Gamepad_FaceButton_Bottom)
+			{
+				Cambiar(1);
+				return FReply::Handled();
+			}
+			return FReply::Unhandled();
+		}
+	};
+
+	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
+	float Pasar(float V, int32 D, float Paso, float Min, float Max)
+	{
+		return FMath::Clamp(FMath::RoundToFloat(V / Paso + D) * Paso, Min, Max);
+	}
+}
+
+void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bool bInPrincipal)
+{
+	Interfaz = InInterfaz;
+	bPrincipal = bInPrincipal;
+	EstiloLimpio = FButtonStyle()
+		.SetNormal(FSlateNoResource())
+		.SetHovered(FSlateNoResource())
+		.SetPressed(FSlateNoResource())
+		.SetDisabled(FSlateNoResource())
+		.SetNormalPadding(FMargin(0.f))
+		.SetPressedPadding(FMargin(0.f));
+
+	ChildSlot
+	[
+		SNew(SOverlay)
+		// Velo parejo: suave en el menu principal (se ve la nave), mas oscuro en pausa.
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+			.BorderImage(EstiloUI::Blanco())
+			.BorderBackgroundColor_Lambda([this]()
+			{
+				const bool bRaiz = Pantalla == EPantallaMenu::Principal;
+				return FLinearColor(0.f, 0.008f, 0.015f, bRaiz ? 0.12f : 0.6f);
+			})
+		]
+		// Degradado oscuro a la izquierda, detras de los botones.
+		+ SOverlay::Slot().HAlign(HAlign_Left)
+		[
+			SNew(SBox).WidthOverride(1250.f)
+			[
+				SNew(SDegradadoJE).Desde(FLinearColor(0.f, 0.008f, 0.015f, 0.985f)).Hasta(FLinearColor(0.f, 0.008f, 0.015f, 0.f))
+			]
+		]
+		+ SOverlay::Slot()
+		[
+			SAssignNew(Lugar, SBox)
+		]
+	];
+	Mostrar(bPrincipal ? EPantallaMenu::Principal : EPantallaMenu::Pausa);
+}
+
+void SMenuJuego::Mostrar(EPantallaMenu Nueva)
+{
+	Pantalla = Nueva;
+	Primero.Reset();
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	TSharedPtr<SWidget> Contenido;
+	switch (Nueva)
+	{
+	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
+	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
+	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
+	case EPantallaMenu::Controles: Contenido = CrearControles(); break;
+	case EPantallaMenu::Objetos:   Contenido = CrearObjetos(); break;
+	case EPantallaMenu::ConfirmarReinicio:
+		Contenido = CrearConfirmar(TEXT("¿Reiniciar?"), TEXT("Empiezas de cero: se pierden los objetos, los créditos y las mejoras."), TEXT("Sí, reiniciar"),
+			[I]() { if (I.IsValid()) { I->PedirReiniciar(); } });
+		break;
+	case EPantallaMenu::ConfirmarMenu:
+		Contenido = CrearConfirmar(TEXT("¿Volver al menú principal?"), TEXT("El juego todavía no guarda: se pierden los objetos, los créditos y las mejoras."),
+			TEXT("Sí, ir al menú"), [I]() { if (I.IsValid()) { I->PedirMenuPrincipal(); } });
+		break;
+	case EPantallaMenu::ConfirmarSalir:
+		Contenido = CrearConfirmar(TEXT("¿Salir del juego?"), TEXT("El juego todavía no guarda: se pierde lo que llevas."), TEXT("Sí, salir"),
+			[I]() { if (I.IsValid()) { I->PedirSalir(); } });
+		break;
+	}
+	Lugar->SetContent(Contenido.ToSharedRef());
+	EnfocarPrimero();
+}
+
+void SMenuJuego::EnfocarPrimero()
+{
+	// En el siguiente cuadro: ahora el boton todavia no esta puesto en la ventana.
+	RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateLambda([this](double, float)
+	{
+		FSlateApplication::Get().SetKeyboardFocus(Primero.IsValid() ? Primero : TSharedPtr<SWidget>(AsShared()), EFocusCause::SetDirectly);
+		return EActiveTimerReturnType::Stop;
+	}));
+}
+
+void SMenuJuego::Volver()
+{
+	const EPantallaMenu Raiz = bPrincipal ? EPantallaMenu::Principal : EPantallaMenu::Pausa;
+	if (Pantalla != Raiz)
+	{
+		Mostrar(Raiz);
+	}
+	else if (!bPrincipal && Interfaz.IsValid())
+	{
+		Interfaz->PedirReanudar();
+	}
+}
+
+FReply SMenuJuego::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
+{
+	const FKey K = Tecla.GetKey();
+	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right)
+	{
+		if (!Tecla.IsRepeat())
+		{
+			Volver();
+		}
+		return FReply::Handled();
+	}
+	if (!bPrincipal && !Tecla.IsRepeat() && (K == EKeys::P || K == EKeys::Gamepad_Special_Right) && Interfaz.IsValid())
+	{
+		Interfaz->PedirReanudar();
+		return FReply::Handled();
+	}
+	return FReply::Unhandled();
+}
+
+TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Accion, bool bEsPrimero)
+{
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	TSharedRef<SButton> B = SNew(SButton)
+		.ButtonStyle(&EstiloLimpio)
+		.OnClicked_Lambda([I, Accion]()
+		{
+			if (I.IsValid())
+			{
+				I->Sonar(TEXT("S_Nave_Mover"));
+			}
+			Accion();
+			return FReply::Handled();
+		});
+	TWeakPtr<SButton> BW = B;
+	// Raton y teclado comparten lo elegido: pasar por encima enfoca el boton, y solo se marca el enfocado.
+	B->SetOnHovered(FSimpleDelegate::CreateLambda([BW]()
+	{
+		if (const TSharedPtr<SButton> P = BW.Pin())
+		{
+			FSlateApplication::Get().SetKeyboardFocus(P, EFocusCause::Mouse);
+		}
+	}));
+	auto Elegido = [BW]()
+	{
+		const TSharedPtr<SButton> P = BW.Pin();
+		return P.IsValid() && P->HasKeyboardFocus();
+	};
+	B->SetContent(
+		SNew(SBox).WidthOverride(400.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(4.f)
+				[
+					SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor_Lambda([Elegido]() { return EstiloUI::Alfa(EstiloUI::Ambar, Elegido() ? 1.f : 0.f); })
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SBorder)
+				.BorderImage(EstiloUI::Blanco())
+				.BorderBackgroundColor_Lambda([Elegido]() { return EstiloUI::Alfa(EstiloUI::Cian, Elegido() ? 0.14f : 0.f); })
+				.Padding(FMargin(18.f, 10.f))
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Texto))
+					.Font(EstiloUI::Letra(22))
+					.ShadowOffset(FVector2D(1.f, 1.f))
+					.ColorAndOpacity_Lambda([Elegido]() { return FSlateColor(Elegido() ? FLinearColor::White : EstiloUI::Suave); })
+				]
+			]
+		]);
+	if (bEsPrimero)
+	{
+		Primero = B;
+	}
+	return B;
+}
+
+// =====================================================================
+// Pantallas
+// =====================================================================
+
+TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
+{
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	return SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(110.f, 0.f, 0.f, 0.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[ EstiloUI::Texto(TEXT("BIOPROSPECTORES"), 58, EstiloUI::Claro) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(4.f, 2.f, 0.f, 46.f))
+			[
+				EstiloUI::Texto(TEXT("Captura. Vende. Sobrevive."), 18, EstiloUI::Ambar, false)
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Controles"), [this]() { Mostrar(EPantallaMenu::Controles); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir"), [I]() { if (I.IsValid()) { I->PedirSalir(); } }) ]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(114.f, 0.f, 0.f, 36.f))
+		[
+			EstiloUI::Texto(TEXT("Prototipo. Nombre y frase provisionales (PRUEBA)."), 12, EstiloUI::Suave, false)
+		];
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearPausa()
+{
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	return SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(110.f, 0.f, 0.f, 0.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 30.f))[ EstiloUI::Texto(TEXT("PAUSA"), 48, EstiloUI::Claro) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Objetos"), [this]() { Mostrar(EPantallaMenu::Objetos); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Controles"), [this]() { Mostrar(EPantallaMenu::Controles); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [this]() { Mostrar(EPantallaMenu::ConfirmarMenu); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir del juego"), [this]() { Mostrar(EPantallaMenu::ConfirmarSalir); }) ]
+		];
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearPanel(const FString& Titulo, float Ancho, TSharedRef<SWidget> Contenido)
+{
+	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(Ancho)
+			[
+				SNew(SBorder)
+				.BorderImage(EstiloUI::Redondo())
+				.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.95f))
+				.Padding(FMargin(36.f, 28.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))[ EstiloUI::Texto(Titulo, 30, EstiloUI::Claro) ]
+					+ SVerticalBox::Slot().AutoHeight()[ Contenido ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
+					[
+						Boton(TEXT("Volver"), [this]() { Volver(); }, !Primero.IsValid())
+					]
+				]
+			]
+		];
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearOpciones()
+{
+	TSharedRef<SVerticalBox> Lista = SNew(SVerticalBox);
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	auto Fila = [&](const TCHAR* Nombre, TFunction<FString()> Valor, TFunction<void(int32)> Cambiar, TFunction<float()> Fraccion)
+	{
+		TSharedRef<SFilaOpcionJE> F = SNew(SFilaOpcionJE, FString(Nombre), &EstiloLimpio);
+		F->Valor = MoveTemp(Valor);
+		F->Cambiar = MoveTemp(Cambiar);
+		F->Fraccion = MoveTemp(Fraccion);
+		if (!Primero.IsValid())
+		{
+			Primero = F;
+		}
+		Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 3.f))[ F ];
+	};
+	auto Listo = [I]()
+	{
+		FOpcionesJE::Get().Guardar();
+		if (I.IsValid())
+		{
+			I->AplicarOpciones();
+			I->Sonar(TEXT("S_Nave_Mover"));
+		}
+	};
+	auto Porc = [](float V) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(V * 100.f)); };
+	auto SiNo = [](bool b) { return FString(b ? TEXT("Sí") : TEXT("No")); };
+
+	Fila(TEXT("Volumen general"), [Porc]() { return Porc(FOpcionesJE::Get().Volumen); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Volumen; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Volumen; });
+	Fila(TEXT("Sensibilidad de la cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sensibilidad); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sensibilidad; V = Pasar(V, D, 0.1f, 0.1f, 3.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Sensibilidad / 3.f; });
+	Fila(TEXT("Invertir cámara vertical"), [SiNo]() { return SiNo(FOpcionesJE::Get().bInvertirY); },
+		[Listo](int32) { bool& b = FOpcionesJE::Get().bInvertirY; b = !b; Listo(); }, nullptr);
+	Fila(TEXT("Campo de visión"), []() { return FString::FromInt(FMath::RoundToInt(FOpcionesJE::Get().CampoVision)); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().CampoVision; V = Pasar(V, D, 5.f, 70.f, 120.f); Listo(); },
+		[]() { return (FOpcionesJE::Get().CampoVision - 70.f) / 50.f; });
+	Fila(TEXT("Sacudida de cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sacudida); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sacudida; V = Pasar(V, D, 0.25f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Sacudida; });
+
+	UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (GIsEditor || !G)
+	{
+		// Dentro del editor cambiarian la pantalla y la calidad del propio editor.
+		Lista->AddSlot().AutoHeight().Padding(FMargin(16.f, 12.f, 0.f, 0.f))
+		[
+			EstiloUI::Texto(TEXT("Pantalla y calidad gráfica solo se cambian en el juego, no dentro del editor."), 12, EstiloUI::Suave, false)
+		];
+	}
+	else
+	{
+		TWeakObjectPtr<UGameUserSettings> Graf(G);
+		auto Aplicar = [Graf, I]()
+		{
+			Graf->ApplySettings(false);
+			if (I.IsValid())
+			{
+				I->Sonar(TEXT("S_Nave_Mover"));
+			}
+		};
+		Fila(TEXT("Pantalla"), [Graf]() { return FString(Graf.IsValid() && Graf->GetFullscreenMode() == EWindowMode::Windowed ? TEXT("Ventana") : TEXT("Completa")); },
+			[Graf, Aplicar](int32)
+			{
+				if (Graf.IsValid())
+				{
+					const bool bVentana = Graf->GetFullscreenMode() == EWindowMode::Windowed;
+					const FIntPoint Escritorio = Graf->GetDesktopResolution();
+					// Completa sin bordes; en ventana, tres cuartos del escritorio.
+					Graf->SetFullscreenMode(bVentana ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+					Graf->SetScreenResolution(bVentana ? Escritorio : FIntPoint(Escritorio.X * 3 / 4, Escritorio.Y * 3 / 4));
+					Aplicar();
+				}
+			}, nullptr);
+		Fila(TEXT("Calidad gráfica"),
+			[Graf]()
+			{
+				static const TCHAR* const Nombres[] = { TEXT("Baja"), TEXT("Media"), TEXT("Alta"), TEXT("Épica"), TEXT("Cine") };
+				const int32 N = Graf.IsValid() ? Graf->GetOverallScalabilityLevel() : -1;
+				return FString(N >= 0 && N < 5 ? Nombres[N] : TEXT("Personalizada"));
+			},
+			[Graf, Aplicar](int32 D)
+			{
+				if (Graf.IsValid())
+				{
+					const int32 N = Graf->GetOverallScalabilityLevel();
+					Graf->SetOverallScalabilityLevel(N < 0 ? 2 : FMath::Clamp(N + D, 0, 4));
+					Aplicar();
+				}
+			}, nullptr);
+		Fila(TEXT("Sincronización vertical"), [Graf, SiNo]() { return SiNo(Graf.IsValid() && Graf->IsVSyncEnabled()); },
+			[Graf, Aplicar](int32)
+			{
+				if (Graf.IsValid())
+				{
+					Graf->SetVSyncEnabled(!Graf->IsVSyncEnabled());
+					Aplicar();
+				}
+			}, nullptr);
+	}
+	return CrearPanel(TEXT("OPCIONES"), 820.f, Lista);
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearControles()
+{
+	TSharedRef<SVerticalBox> Lista = SNew(SVerticalBox);
+	auto Fila = [&Lista](const FString& Nombre, const FString& Teclado, const FString& Mando, bool bTitulo)
+	{
+		const FLinearColor C = bTitulo ? EstiloUI::Cian : EstiloUI::Claro;
+		Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 4.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.4f)[ EstiloUI::Texto(Nombre, 14, bTitulo ? C : EstiloUI::Suave, bTitulo) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ EstiloUI::Texto(Teclado.IsEmpty() ? TEXT("-") : Teclado, 14, C) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ EstiloUI::Texto(Mando.IsEmpty() ? TEXT("-") : Mando, 14, C) ]
+		];
+	};
+	const APlayerController* PC = Interfaz.IsValid() ? Interfaz->Jugador() : nullptr;
+	Fila(TEXT("ACCIÓN"), TEXT("TECLADO Y RATÓN"), TEXT("MANDO"), true);
+	Fila(TEXT("Moverse"), TEXT("W A S D"), TEXT("Palanca izquierda"), false);
+	Fila(TEXT("Cámara"), TEXT("Ratón"), TEXT("Palanca derecha"), false);
+	Fila(TEXT("Saltar (dos veces: doble salto)"), TEXT("Espacio"), TEXT("A"), false);
+	auto DeAccion = [&Fila, PC](const FString& Nombre, const UInputAction* A)
+	{
+		Fila(Nombre, TeclasDeAccionJE(PC, A, false), TeclasDeAccionJE(PC, A, true), false);
+	};
+	DeAccion(TEXT("Correr"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Sprint")));
+	DeAccion(TEXT("Caminar"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Caminar")));
+	if (const UKitFilo* K = Interfaz.IsValid() ? Interfaz->Kit() : nullptr)
+	{
+		TArray<FHabilidadHudFilo> Habs;
+		K->HabilidadesHud(Habs);
+		for (const FHabilidadHudFilo& H : Habs)
+		{
+			DeAccion(H.Nombre, H.Accion);
+		}
+	}
+	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), FString(), false);
+	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), FString(), false);
+	Fila(TEXT("Ver objetos (mantener)"), TEXT("Tab"), TEXT("Select"), false);
+	Fila(TEXT("Pausa"), TEXT("Esc / P"), TEXT("Start"), false);
+	return CrearPanel(TEXT("CONTROLES"), 900.f, Lista);
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearObjetos()
+{
+	return CrearPanel(TEXT("OBJETOS"), 1060.f,
+		SNew(SBox).HeightOverride(540.f)[ SNew(SPanelObjetosJE, Interfaz.IsValid() ? Interfaz->Kit() : nullptr) ]);
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion)
+{
+	// El foco queda en "Cancelar": un Enter sin querer no pierde nada.
+	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder)
+			.BorderImage(EstiloUI::Redondo())
+			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.95f))
+			.Padding(FMargin(40.f, 30.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ EstiloUI::Texto(Titulo, 28, EstiloUI::Claro) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 24.f))[ EstiloUI::Texto(Detalle, 15, EstiloUI::Suave, false) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Cancelar"), [this]() { Volver(); }, true) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(Si, MoveTemp(Accion)) ]
+			]
+		];
+}

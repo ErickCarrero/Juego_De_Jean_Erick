@@ -58,6 +58,8 @@ public:
 	int32 Numero() const { return NumeroPartida; }
 	int32 Bajas() const { return BajasPartida; }
 	int32 Copias(const UDatosObjetoJE* Objeto) const;
+	/** Lo ganado en esta partida, en el orden en que se gano (sin el equipo, que esta en EquipoJE). */
+	const TArray<TObjectPtr<UDatosObjetoJE>>& Objetos() const { return Ganados; }
 	/** "Botas de impulso x2, Piedra de afilar x1" (vacio si no hay nada). */
 	FString Resumen() const;
 

@@ -7,6 +7,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "InterfazJE.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -747,7 +748,7 @@ void AEnemigoJE::CrearBarraJefe()
 	const float AnchoBarra = bJefe ? 720.f : 520.f;
 	const FLinearColor ColorBarra = bJefe ? FLinearColor(0.85f, 0.18f, 0.12f) : FLinearColor(0.9f, 0.55f, 0.15f);
 	BarraJefe = SNew(SOverlay)
-		.Visibility(EVisibility::HitTestInvisible)
+		.Visibility_Lambda([Yo]() { return UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Top)

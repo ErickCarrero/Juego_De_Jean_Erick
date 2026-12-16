@@ -40,13 +40,13 @@ const TArray<UDatosObjetoJE*>& ULibreriaPartidaJE::ObjetosDePrueba()
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Resortes"), TEXT("Resortes (PRUEBA)"),
 			TEXT("+20% altura de salto. Cada copia rinde un poco menos."), UAtributosJE::GetMultSaltoAttribute(), 0.2f, EtiquetasJE::Rasgo_Movilidad)));
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Afilador"), TEXT("Piedra de afilar (PRUEBA)"),
-			TEXT("+10% de dano. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f, EtiquetasJE::Rasgo_Filo)));
+			TEXT("+10% de daño. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f, EtiquetasJE::Rasgo_Filo)));
 		UDatosObjetoJE* Reloj = CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena (PRUEBA)"),
-			TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% critico."),
+			TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% crítico."),
 			UAtributosJE::GetReduccionEnfriamientoAttribute(), 0.1f, EtiquetasJE::Rasgo_Tiempo);
 		// Sinergia de PRUEBA: el reloj con cualquier objeto de corte da critico (una vez, no por copia).
 		FSinergiaJE Sinergia;
-		Sinergia.Descripcion = FText::FromString(TEXT("Filo a tiempo: +8% de critico si tambien llevas algo de corte."));
+		Sinergia.Descripcion = FText::FromString(TEXT("Filo a tiempo: +8% de crítico si también llevas algo de corte."));
 		Sinergia.Requiere.AddTag(EtiquetasJE::Rasgo_Filo);
 		Sinergia.Modificadores.Add(FModificadorJE(UAtributosJE::GetProbCriticoAttribute(), 0.08f));
 		Reloj->Sinergias.Add(Sinergia);

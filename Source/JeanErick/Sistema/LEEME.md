@@ -100,3 +100,17 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   Sin ellas Filo usa `SKM_Filo` (katana pegada) y el arma no cambia de aspecto.
 - El equipo sale de la partida (`Partida->Ganar`) y se pierde con ella. Fotos: `-game -PruebaEquipo` (Saved/Vistas).
 - Sinergia de PRUEBA: el Reloj de arena con cualquier objeto `Rasgo.Filo` (piedra de afilar, nodachi) da +8% critico.
+
+## Interfaz (`InterfazJE`, `MenuJuego`, `HudFilo`, `InterfazEstilo`)
+- Todo en Slate. `InterfazEstilo.h` tiene colores, letras y pinceles: cambiarlos ahi cambia todos los menus y el HUD.
+- `UInterfazJE` (subsistema del mundo): menu principal al arrancar, pausa (Esc, P o Start), reiniciar, volver al menu y
+  opciones. Solo actua si hay un `UKitFilo` en el mundo. Dentro del editor, Esc detiene el Play: usar P para la pausa.
+- `SMenuJuego`: las pantallas. Para agregar una: valor nuevo en `EPantallaMenu`, un `Crear...` y su caso en `Mostrar`.
+- `SHudFilo`: vida, habilidades (`UKitFilo::HabilidadesHud`), objetos, avisos, Tab (detalle) y muerte. Solo lee el kit.
+  Los objetos muestran su `Icono`; si no tienen, las iniciales del nombre.
+- Opciones (`FOpcionesJE`) en `GameUserSettings.ini`, seccion `[JeanErick.Opciones]`.
+- PROVISIONAL: la pausa detiene el mundo (en coop online habra que cambiarla), y el nombre y la frase del menu.
+- `-SinMenu` entra directo a jugar. Las demas pruebas automaticas ya se saltan el menu y las opciones del jugador.
+- Prueba: `UnrealEditor.exe JeanErick.uproject -game -PruebaInterfaz -windowed -ResX=1920 -ResY=1080` recorre las
+  pantallas, deja fotos en `Saved/Vistas/interfaz_*`, prueba teclas, reiniciar y menu principal, y se cierra sola
+  (lineas `INTERFAZ_*`).

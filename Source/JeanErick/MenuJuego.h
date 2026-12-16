@@ -1,0 +1,60 @@
+// Pantallas de los menus (Slate): principal, pausa, opciones, controles, objetos y confirmaciones.
+// Se maneja con raton, teclado (flechas, Enter, Esc) o mando (cruceta, A, B). Lo abre y lo cierra UInterfazJE.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Styling/SlateTypes.h"
+#include "Widgets/SCompoundWidget.h"
+
+class SBox;
+class SVerticalBox;
+class UInterfazJE;
+
+enum class EPantallaMenu : uint8
+{
+	Principal,
+	Pausa,
+	Opciones,
+	Controles,
+	Objetos,
+	ConfirmarReinicio,
+	ConfirmarMenu,
+	ConfirmarSalir
+};
+
+class JEANERICK_API SMenuJuego : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SMenuJuego) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bool bInPrincipal);
+	void Mostrar(EPantallaMenu Nueva);
+	EPantallaMenu PantallaActual() const { return Pantalla; }
+
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& Geometria, const FPointerEvent& Raton) override { return FReply::Handled(); }
+	virtual FNavigationReply OnNavigation(const FGeometry& Geometria, const FNavigationEvent& Evento) override { return FNavigationReply::Stop(); }
+
+private:
+	void Volver();
+	void EnfocarPrimero();
+	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
+	TSharedRef<SWidget> CrearPrincipal();
+	TSharedRef<SWidget> CrearPausa();
+	TSharedRef<SWidget> CrearOpciones();
+	TSharedRef<SWidget> CrearControles();
+	TSharedRef<SWidget> CrearObjetos();
+	TSharedRef<SWidget> CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion);
+	/** Panel centrado con titulo, contenido y boton Volver. */
+	TSharedRef<SWidget> CrearPanel(const FString& Titulo, float Ancho, TSharedRef<SWidget> Contenido);
+
+	TWeakObjectPtr<UInterfazJE> Interfaz;
+	bool bPrincipal = true;
+	EPantallaMenu Pantalla = EPantallaMenu::Principal;
+	TSharedPtr<SBox> Lugar;
+	/** Lo que recibe el foco al abrir la pantalla. */
+	TSharedPtr<SWidget> Primero;
+	FButtonStyle EstiloLimpio;
+};
