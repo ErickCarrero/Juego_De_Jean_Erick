@@ -56,6 +56,8 @@ public:
 	float FactorVelocidad = 1.f;
 	/** Mientras tanto no gira solo hacia la camara (esquivar, ataques que miran al objetivo). */
 	void BloquearGiro(float Segundos) { GiroBloqueado = FMath::Max(GiroBloqueado, Segundos); }
+	/** Gira el cuerpo hasta Yaw en Segundos (suave, sin salto) y deja el giro bloqueado mientras tanto. */
+	void GirarHacia(float Yaw, float Segundos) { GiroObjetivo = Yaw; GiroRestante = FMath::Max(Segundos, 0.001f); BloquearGiro(Segundos); }
 	/** Corta el sprint (al atacar o bloquear). */
 	void CortarSprint() { bSprintPedido = false; bSprint = false; bSprintCortado = true; }
 	/** Direccion del control de movimiento en el mundo (cero si no hay). */
@@ -94,6 +96,8 @@ private:
 	bool bMapaPuesto = false;
 	float VelAlSoltar = 0.f;
 	float GiroBloqueado = 0.f;
+	float GiroObjetivo = 0.f;
+	float GiroRestante = 0.f;
 	float Recorrido = 0.f;
 	float Caida = 0.f;
 	int32 PasoActual = 0;

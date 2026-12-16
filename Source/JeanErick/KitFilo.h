@@ -14,6 +14,8 @@
 #include "GameplayTagContainer.h"
 #include "KitFilo.generated.h"
 
+struct FImpactoJE;
+
 class AEnemigoJE;
 class ACharacter;
 class UInputAction;
@@ -220,6 +222,8 @@ private:
 	void PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho = 0.25f, FGameplayTag Tipo = FGameplayTag());
 	/** Dano comun del juego: aplica multiplicadores y critico de los atributos y avisa a reliquias y cartas. */
 	void Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo);
+	/** Golpe de habilidad por el camino del combate (GolpeDirecto). bFeedback = false: sin pausa, sacudida ni sonido. */
+	void Golpear(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo, const FImpactoJE& Impacto, bool bFeedback);
 	/** Avisa un evento (esquivar, parry, recibir dano) a reliquias y cartas. */
 	void Avisar(FGameplayTag Evento);
 	/** Enfriamiento real de una habilidad: la base menos el atributo ReduccionEnfriamiento (tope 90%). */
@@ -239,6 +243,8 @@ private:
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();
 	AEnemigoJE* ObjetivoApuntado() const;
+	/** Ayuda al apuntar los ataques: el enemigo mas razonable cerca y hacia donde mira la camara (o pegado a Filo). */
+	AEnemigoJE* ObjetivoDelAtaque() const;
 	void Mensaje(const FString& Texto, const FLinearColor& Color, float Segundos = 1.2f);
 	void CrearHud();
 

@@ -70,6 +70,9 @@ public:
 	FString Resumen() const;
 	/** Si el cuerpo y el arma estan separados (si no, el arma no se puede cambiar de aspecto). */
 	bool ArmaSeparada() const { return ArmaBase != nullptr; }
+	/** Filo del arma que se ve, en el mundo: Base = donde termina el mango, Punta = la punta. Se mide una vez por malla
+	 *  (los vertices respecto de hand_r en la pose de referencia), asi una nodachi mas larga corta mas lejos. */
+	bool LineaHoja(FVector& Base, FVector& Punta) const;
 
 private:
 	void PrepararCuerpo(const TCHAR* Cuerpo, const TCHAR* Arma);

@@ -64,6 +64,9 @@ public:
 	/** Recibe un golpe. Devuelve el dano que de verdad hizo (0 si lo ignoro). */
 	virtual float RecibirDanoJE(const FInfoDanoJE& Info) { return 0.f; }
 	virtual bool EstaVivoJE() const { return true; }
+	/** Cuerpo que pueden tocar las armas: un segmento vertical (A abajo, B arriba) con radio, en el mundo.
+	 *  false = no tiene (el arma usa la posicion del actor con un radio comun). */
+	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const { return false; }
 };
 
 UCLASS()

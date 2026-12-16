@@ -213,6 +213,15 @@ public:
 	/** Apagar en robots, fantasmas y todo lo que no sangra. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
 	bool bSangra = true;
+
+	// ---------- Cuerpo fisico ----------
+	/** Radio del cuerpo (cm): bloquea al jugador y es lo que toca la katana. 0 = sale de AlturaBarra. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cuerpo", meta = (ClampMin = "0"))
+	float RadioCuerpo = 0.f;
+
+	/** Alto del cuerpo (cm, desde el piso). 0 = el 90% de AlturaBarra. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cuerpo", meta = (ClampMin = "0"))
+	float AltoCuerpo = 0.f;
 };
 
 UENUM()
@@ -246,6 +255,7 @@ public:
 	// IObjetivoDanoJE
 	virtual float RecibirDanoJE(const FInfoDanoJE& Info) override;
 	virtual bool EstaVivoJE() const override { return EstaVivo(); }
+	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const override;
 
 	void Aturdir(float Segundos);
 	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
@@ -291,6 +301,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> Malla;
 	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
 	TObjectPtr<UTextRenderComponent> Barra;
+	/** Cuerpo fisico: bloquea al jugador (no a la camara) y lo toca la katana. Se apaga al morir. */
+	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
+	TObjectPtr<class UCapsuleComponent> CapsulaCuerpo;
 	/** Aviso en el piso: el borde de la zona y el relleno que crece hasta el golpe. */
 	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
 	TObjectPtr<UStaticMeshComponent> AvisoBorde;

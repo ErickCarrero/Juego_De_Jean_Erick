@@ -121,6 +121,18 @@ public:
 	TFunction<void()> AlCargaLista;
 	/** Hacia donde pide moverse el jugador (mundo, sin Z). */
 	TFunction<FVector()> DireccionPedida;
+	/** Filo del arma que se ve, en el mundo (Base = fin del mango, Punta). false = no hay: se usa el arco. */
+	TFunction<bool(FVector& Base, FVector& Punta)> LineaHoja;
+
+	/** El enemigo hacia el que va el ataque que empieza (lo elige el personaje en AntesDeAtacar): el paso del
+	 *  ataque se alarga hasta el, sin pasarse. Vacio = paso normal. */
+	void FijarObjetivo(AActor* Objetivo) { ObjetivoAtaque = Objetivo; }
+
+	/** Golpe directo de una habilidad (Paso fantasma, Circulo, parry) por el MISMO camino que los ataques: dano con
+	 *  multiplicadores y critico, aturdir, empuje, y el impacto completo (pausa, sacudida, sonido, particulas, efectos
+	 *  del personaje). bFeedback = false: sin pausa ni sacudida (golpes muy seguidos). Devuelve el dano hecho. */
+	float GolpeDirecto(AActor* Objetivo, float DanoBase, FGameplayTag Tipo, float Aturdir, float Empuje, const FImpactoJE& Impacto,
+		const FVector& Desde, bool bFeedback = true);
 
 private:
 	ACharacter* Personaje() const;
@@ -131,7 +143,13 @@ private:
 	/** Fin del ataque. bSoltar: la animacion se suelta ya (con la mezcla del paso) aunque no haya llegado al final. */
 	void Terminar(bool bSoltar = false);
 	void BuscarGolpes(const FPasoAtaqueJE& P);
-	void Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P);
+	/** Pegar a un objetivo ya elegido (una vez por ataque). */
+	void PegarA(AActor* A, const FPasoAtaqueJE& P, const FVector* Contacto);
+	/** La hoja paso por el cuerpo de A entre el cuadro anterior y este. Contacto = el punto de la hoja mas cercano. */
+	bool HojaToca(AActor* A, const FVector& Base, const FVector& Punta, float Radio, FVector& Contacto) const;
+	void Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P, const FVector* Contacto = nullptr, bool bFeedback = true);
+	/** Paso del ataque (PasoAdelante): mueve la capsula al ritmo del pie de la animacion. */
+	void TickPaso(ACharacter* C, const FPasoAtaqueJE& P, float TAntes);
 	float Ritmo() const;
 	void AplicarRitmo();
 	/** Si el montaje quedo congelado (pausa, carga, picada), lo suelta para que no se quede trabado en una pose. */
@@ -155,6 +173,22 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Golpeados;
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> MontajeEnCurso;
+
+	// Barrido de la hoja: donde estaba el filo el cuadro anterior.
+	bool bHojaActual = false;
+	FVector HojaBaseActual = FVector::ZeroVector;
+	FVector HojaPuntaActual = FVector::ZeroVector;
+	bool bHojaPrevia = false;
+	FVector HojaBasePrevia = FVector::ZeroVector;
+	FVector HojaPuntaPrevia = FVector::ZeroVector;
+	// Paso del ataque.
+	TWeakObjectPtr<AActor> ObjetivoAtaque;
+	float DistanciaPaso = 0.f;
+	FVector DireccionPaso = FVector::ForwardVector;
+	bool bPasoActivo = false;
+	// Pausa de golpe: el cuerpo tambien se frena (si no, sigue deslizandose congelado).
+	FVector VelocidadAntesPausa = FVector::ZeroVector;
+	FVector DirSacudida = FVector::UpVector;
 
 	// Buffer de entrada.
 	enum class EBuffer : uint8 { Nada, Ligero, Pesado };

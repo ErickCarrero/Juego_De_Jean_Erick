@@ -260,6 +260,10 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	CargaUsada = 0.f;
 	bEsperandoPiso = false;
 	EsperaPiso = 0.f;
+	bHojaPrevia = false;
+	bHojaActual = false;
+	bPasoActivo = false;
+	DistanciaPaso = -1.f;
 	if (S == ESerieAtaqueJE::Ligero)
 	{
 		UltimoLigero = i;
@@ -473,9 +477,14 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 		}
 	}
 
+	const float TAntes = T;
 	T += Avanza;
 
-	if (!bAvanceHecho && P->Avance > 0.f && T >= P->TiempoEfecto * 0.6f)
+	if (P->PasoAdelante > 0.f || P->PasoMaximo > 0.f)
+	{
+		TickPaso(C, *P, TAntes);
+	}
+	else if (!bAvanceHecho && P->Avance > 0.f && T >= P->TiempoEfecto * 0.6f)
 	{
 		bAvanceHecho = true;
 		// Solo quieto: corriendo, las piernas siguen su camino.
@@ -494,6 +503,15 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 			AlEfecto(*P, Serie);
 		}
 	}
+
+	// Donde esta el filo ahora (la pose del ultimo cuadro); el golpe barre desde donde estaba el cuadro anterior.
+	bHojaActual = LineaHoja && LineaHoja(HojaBaseActual, HojaPuntaActual);
+	ON_SCOPE_EXIT
+	{
+		bHojaPrevia = bHojaActual;
+		HojaBasePrevia = HojaBaseActual;
+		HojaPuntaPrevia = HojaPuntaActual;
+	};
 
 	if (T < P->InicioGolpe)
 	{
@@ -553,7 +571,7 @@ bool UComponenteCombateJE::PicadaApoyada(ACharacter* C, float DeltaTime)
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(PicadaApoyada), false, C);
 		FHitResult Hit;
 		if (GetWorld()->SweepSingleByChannel(Hit, Pies, Pies - FVector(0.f, 0.f, 25.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radio), Q)
-			&& Cast<APawn>(Hit.GetActor()))
+			&& (Cast<APawn>(Hit.GetActor()) || Cast<IObjetivoDanoJE>(Hit.GetActor())))
 		{
 			ApoyoPicada = Hit.GetActor();
 			return true;
@@ -575,29 +593,161 @@ void UComponenteCombateJE::BuscarGolpes(const FPasoAtaqueJE& P)
 		return;
 	}
 	const float Alcance = P.Alcance > 0.f ? P.Alcance : Arma->Alcance;
+	const bool bArea = P.AnchoArco <= -1.f;
+	if (!bArea && bHojaActual)
+	{
+		// Golpe por la hoja: pega lo que el filo toco entre el cuadro anterior y este (cada objetivo una vez).
+		for (AActor* A : Sub->EnArco(C->GetActorLocation(), C->GetActorForwardVector(), 600.f, -1.f, C))
+		{
+			FVector Contacto;
+			if (!Golpeados.Contains(A) && HojaToca(A, HojaBaseActual, HojaPuntaActual, P.RadioHoja, Contacto))
+			{
+				PegarA(A, P, &Contacto);
+			}
+		}
+		return;
+	}
 	for (AActor* A : Sub->EnArco(C->GetActorLocation(), C->GetActorForwardVector(), Alcance, P.AnchoArco, C))
 	{
-		if (Golpeados.Contains(A))
+		if (!Golpeados.Contains(A))
 		{
-			continue;
-		}
-		Golpeados.Add(A);
-		float Mult = P.MultDano;
-		if (CargaUsada > 0.f)
-		{
-			Mult *= FMath::Lerp(1.f, P.MultDanoCarga, CargaUsada);
-		}
-		FInfoDanoJE Info = ULibreriaCombateJE::CalcularDano(C, Arma->DanoBase * Mult, P.Tipo, C->GetActorLocation());
-		Info.Aturdir = P.Aturdir;
-		Info.Empuje = P.Empuje * (1.f + 0.5f * CargaUsada);
-		if (ULibreriaCombateJE::AplicarDano(A, Info) > 0.f)
-		{
-			Impacto(A, Info, P);
+			PegarA(A, P, nullptr);
 		}
 	}
 }
 
-void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P)
+void UComponenteCombateJE::PegarA(AActor* A, const FPasoAtaqueJE& P, const FVector* Contacto)
+{
+	ACharacter* C = Personaje();
+	Golpeados.Add(A);
+	float Mult = P.MultDano;
+	if (CargaUsada > 0.f)
+	{
+		Mult *= FMath::Lerp(1.f, P.MultDanoCarga, CargaUsada);
+	}
+	FInfoDanoJE Info = ULibreriaCombateJE::CalcularDano(C, Arma->DanoBase * Mult, P.Tipo, C->GetActorLocation());
+	Info.Aturdir = P.Aturdir;
+	Info.Empuje = P.Empuje * (1.f + 0.5f * CargaUsada);
+	if (ULibreriaCombateJE::AplicarDano(A, Info) > 0.f)
+	{
+		if (RegistrarPrueba())
+		{
+			UE_LOG(LogTemp, Display, TEXT("COMBATE_GOLPE serie=%d paso=%d t_anim=%.3f %s"), (int32)Serie, Indice, T,
+				Contacto ? TEXT("hoja") : TEXT("arco"));
+		}
+		Impacto(A, Info, P, Contacto);
+	}
+}
+
+bool UComponenteCombateJE::HojaToca(AActor* A, const FVector& Base, const FVector& Punta, float Radio, FVector& Contacto) const
+{
+	// Cuerpo del objetivo: su capsula, o una columna comun alrededor del actor.
+	FVector CuerpoA, CuerpoB;
+	float RadioCuerpo = 45.f;
+	const IObjetivoDanoJE* Obj = Cast<IObjetivoDanoJE>(A);
+	if (!Obj || !Obj->CuerpoGolpeJE(CuerpoA, CuerpoB, RadioCuerpo))
+	{
+		CuerpoA = A->GetActorLocation() + FVector(0.f, 0.f, 40.f);
+		CuerpoB = A->GetActorLocation() + FVector(0.f, 0.f, 150.f);
+	}
+	const FVector BaseAntes = bHojaPrevia ? HojaBasePrevia : Base;
+	const FVector PuntaAntes = bHojaPrevia ? HojaPuntaPrevia : Punta;
+	// La hoja barre un abanico entre los dos cuadros: se revisan cortes intermedios cada ~12 cm de la punta.
+	const float Recorrido = FMath::Max(FVector::Dist(PuntaAntes, Punta), FVector::Dist(BaseAntes, Base));
+	const int32 N = FMath::Clamp(FMath::CeilToInt(Recorrido / 12.f), 1, 16);
+	const float Alcance = RadioCuerpo + Radio;
+	for (int32 k = 0; k <= N; ++k)
+	{
+		const float S = float(k) / N;
+		const FVector B = FMath::Lerp(BaseAntes, Base, S);
+		const FVector Pt = FMath::Lerp(PuntaAntes, Punta, S);
+		FVector EnHoja, EnCuerpo;
+		FMath::SegmentDistToSegmentSafe(B, Pt, CuerpoA, CuerpoB, EnHoja, EnCuerpo);
+		if (FVector::DistSquared(EnHoja, EnCuerpo) <= FMath::Square(Alcance))
+		{
+			// El impacto se ve en la superficie del cuerpo, del lado de la hoja.
+			const FVector Afuera = (EnHoja - EnCuerpo).GetSafeNormal();
+			Contacto = EnCuerpo + Afuera * FMath::Min(RadioCuerpo, FVector::Dist(EnHoja, EnCuerpo));
+			return true;
+		}
+	}
+	return false;
+}
+
+void UComponenteCombateJE::TickPaso(ACharacter* C, const FPasoAtaqueJE& P, float TAntes)
+{
+	if (P.FinPaso <= P.InicioPaso || T <= P.InicioPaso || TAntes >= P.FinPaso)
+	{
+		return;
+	}
+	UCharacterMovementComponent* Mov = C->GetCharacterMovement();
+	if (DistanciaPaso < 0.f)
+	{
+		// Se decide al empezar el paso (el giro hacia el objetivo ya termino). Corriendo no hay paso: las piernas
+		// siguen su camino. En el aire tampoco.
+		DistanciaPaso = 0.f;
+		const bool bQuieto = !DireccionPedida || DireccionPedida().IsNearlyZero();
+		if (bQuieto && Mov && Mov->IsMovingOnGround())
+		{
+			DireccionPaso = C->GetActorForwardVector().GetSafeNormal2D();
+			DistanciaPaso = P.PasoAdelante;
+			if (AActor* Obj = ObjetivoAtaque.Get())
+			{
+				// Quedar a distancia de hoja del cuerpo del objetivo: ni lejos (no llega) ni encima (lo atraviesa).
+				FVector A, B;
+				float Radio = 45.f;
+				const IObjetivoDanoJE* I = Cast<IObjetivoDanoJE>(Obj);
+				if (!I || !I->CuerpoGolpeJE(A, B, Radio))
+				{
+					A = Obj->GetActorLocation();
+				}
+				FVector Hacia = A - C->GetActorLocation();
+				Hacia.Z = 0.f;
+				const float Separacion = Hacia.Size() - Radio - C->GetSimpleCollisionRadius() - 75.f;
+				// El paso va derecho al objetivo (el giro hacia el puede no haber terminado todavia).
+				DireccionPaso = Hacia.GetSafeNormal();
+				DistanciaPaso = Separacion < P.PasoAdelante ? FMath::Max(0.f, Separacion) : FMath::Min(Separacion, FMath::Max(P.PasoAdelante, P.PasoMaximo));
+			}
+			bPasoActivo = DistanciaPaso > 0.5f;
+		}
+	}
+	if (!bPasoActivo || Pausa > 0.f)
+	{
+		return;
+	}
+	// Curva suave (empieza y termina despacio) en el tiempo de la animacion: avanza al ritmo del pie.
+	auto Avance = [&P](float t) { return FMath::SmoothStep(0.f, 1.f, FMath::Clamp((t - P.InicioPaso) / (P.FinPaso - P.InicioPaso), 0.f, 1.f)); };
+	const float Delta = DistanciaPaso * (Avance(T) - Avance(TAntes));
+	if (Delta > 0.f)
+	{
+		FHitResult Choque;
+		C->AddActorWorldOffset(DireccionPaso * Delta, true, &Choque);
+	}
+}
+
+float UComponenteCombateJE::GolpeDirecto(AActor* Objetivo, float DanoBase, FGameplayTag Tipo, float Aturdir, float Empuje,
+	const FImpactoJE& ImpactoHab, const FVector& Desde, bool bFeedback)
+{
+	ACharacter* C = Personaje();
+	if (!C || !Objetivo)
+	{
+		return 0.f;
+	}
+	FInfoDanoJE Info = ULibreriaCombateJE::CalcularDano(C, DanoBase, Tipo, Desde);
+	Info.Aturdir = Aturdir;
+	Info.Empuje = Empuje;
+	const float Hecho = ULibreriaCombateJE::AplicarDano(Objetivo, Info);
+	if (Hecho > 0.f)
+	{
+		FPasoAtaqueJE Paso;
+		Paso.Tipo = Tipo;
+		Paso.Impacto = ImpactoHab;
+		Impacto(Objetivo, Info, Paso, nullptr, bFeedback);
+	}
+	return Hecho;
+}
+
+void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P, const FVector* Contacto, bool bFeedback)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Objetivo)
@@ -605,38 +755,57 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 		return;
 	}
 	const FImpactoJE& I = P.Impacto;
-	const FImpactoJE& D = Arma->Impacto;
+	const FImpactoJE& D = Arma ? Arma->Impacto : P.Impacto;
 	FVector Donde = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f);
-	if (const UPrimitiveComponent* Forma = Cast<UPrimitiveComponent>(Objetivo->GetRootComponent()))
+	FVector CuerpoA, CuerpoB;
+	float RadioCuerpo = 0.f;
+	if (Contacto)
+	{
+		Donde = *Contacto;
+	}
+	else if (const IObjetivoDanoJE* Obj = Cast<IObjetivoDanoJE>(Objetivo); Obj && Obj->CuerpoGolpeJE(CuerpoA, CuerpoB, RadioCuerpo))
+	{
+		// En la superficie del cuerpo, hacia el que pega, a la altura del pecho de Filo.
+		const FVector Pecho = C->GetActorLocation() + FVector(0.f, 0.f, 30.f);
+		const FVector Eje = FMath::ClosestPointOnSegment(Pecho, CuerpoA, CuerpoB);
+		Donde = Eje + (Pecho - Eje).GetSafeNormal() * RadioCuerpo;
+	}
+	else if (const UPrimitiveComponent* Forma = Cast<UPrimitiveComponent>(Objetivo->GetRootComponent()))
 	{
 		FVector Punto;
 		if (Forma->GetClosestPointOnCollision(C->GetActorLocation(),Punto)>0.f) Donde=Punto;
 	}
 
-	// Pausa de golpe: corta, mas larga en pesados cargados y criticos, nunca exagerada.
-	float PausaS = (I.PausaGolpe > 0.f ? I.PausaGolpe : D.PausaGolpe) * (1.f + 0.6f * CargaUsada) + (Info.bCritico ? 0.015f : 0.f);
-	PausaGolpe(Objetivo, FMath::Min(PausaS, PausaMaxima));
-
-	// Sacudida: la clase del arma si tiene; si no, la propia (EscalaSacudida = cm).
-	const bool bPropia = I.Sacudida != nullptr || I.EscalaSacudida > 0.f;
-	const TSubclassOf<UCameraShakeBase> Clase = bPropia ? I.Sacudida : D.Sacudida;
-	const float Escala = (bPropia ? I.EscalaSacudida : D.EscalaSacudida) * (1.f + 0.6f * CargaUsada) * (Info.bCritico ? 1.3f : 1.f);
-	if (Clase)
+	if (bFeedback)
 	{
-		if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
+		// Pausa de golpe: corta, mas larga en pesados cargados y criticos, nunca exagerada.
+		float PausaS = (I.PausaGolpe > 0.f ? I.PausaGolpe : D.PausaGolpe) * (1.f + 0.6f * CargaUsada) + (Info.bCritico ? 0.015f : 0.f);
+		PausaGolpe(Objetivo, FMath::Min(PausaS, PausaMaxima));
+
+		// Sacudida: la clase del arma si tiene; si no, la propia (EscalaSacudida = cm).
+		const bool bPropia = I.Sacudida != nullptr || I.EscalaSacudida > 0.f;
+		const TSubclassOf<UCameraShakeBase> Clase = bPropia ? I.Sacudida : D.Sacudida;
+		const float Escala = (bPropia ? I.EscalaSacudida : D.EscalaSacudida) * (1.f + 0.6f * CargaUsada) * (Info.bCritico ? 1.3f : 1.f);
+		if (Clase)
 		{
-			PC->ClientStartCameraShake(Clase, Escala);
+			if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
+			{
+				PC->ClientStartCameraShake(Clase, Escala);
+			}
+		}
+		else if (Escala > 0.f)
+		{
+			Sacudir(Escala, 0.1f + 0.05f * Escala / 3.f);
 		}
 	}
-	else if (Escala > 0.f)
-	{
-		Sacudir(Escala, 0.1f + 0.05f * Escala / 3.f);
-	}
 
-	Sonar(I.Sonido.IsNull() ? D.Sonido : I.Sonido, Donde);
-	if (Info.bCritico)
+	if (bFeedback)
 	{
-		Sonar(Arma->Sonidos.Critico, Donde, 0.8f);
+		Sonar(I.Sonido.IsNull() ? D.Sonido : I.Sonido, Donde);
+		if (Info.bCritico && Arma)
+		{
+			Sonar(Arma->Sonidos.Critico, Donde, 0.8f);
+		}
 	}
 	const TSoftObjectPtr<UNiagaraSystem>& Part = I.Particulas.IsNull() ? D.Particulas : I.Particulas;
 	if (UNiagaraSystem* Sis = Part.LoadSynchronous())
@@ -669,6 +838,18 @@ void UComponenteCombateJE::PausaGolpe(AActor* Objetivo, float Segundos)
 		Objetivo->CustomTimeDilation = 0.05f;
 		Pausados.AddUnique(Objetivo);
 	}
+	// El cuerpo de Filo tambien se frena: si no, la animacion queda congelada y la capsula sigue deslizandose.
+	if (ACharacter* C = Personaje())
+	{
+		if (UCharacterMovementComponent* Mov = C->GetCharacterMovement(); Mov && Mov->IsMovingOnGround())
+		{
+			if (VelocidadAntesPausa.IsZero())
+			{
+				VelocidadAntesPausa = Mov->Velocity;
+			}
+			Mov->Velocity = FVector(0.f, 0.f, Mov->Velocity.Z);
+		}
+	}
 	AplicarRitmo();
 }
 
@@ -679,9 +860,20 @@ void UComponenteCombateJE::TickPausa(float Dt)
 		return;
 	}
 	Pausa -= Dt;
+	ACharacter* C = Personaje();
+	UCharacterMovementComponent* Mov = C ? C->GetCharacterMovement() : nullptr;
+	if (Pausa > 0.f && Mov && Mov->IsMovingOnGround())
+	{
+		Mov->Velocity = FVector(0.f, 0.f, Mov->Velocity.Z);
+	}
 	if (Pausa <= 0.f)
 	{
 		Pausa = 0.f;
+		if (Mov && !VelocidadAntesPausa.IsZero() && Mov->IsMovingOnGround())
+		{
+			Mov->Velocity = FVector(VelocidadAntesPausa.X, VelocidadAntesPausa.Y, Mov->Velocity.Z);
+		}
+		VelocidadAntesPausa = FVector::ZeroVector;
 		for (const TWeakObjectPtr<AActor>& A : Pausados)
 		{
 			if (A.IsValid())
@@ -718,6 +910,8 @@ void UComponenteCombateJE::Sacudir(float Amplitud, float Segundos)
 		CamaraBase = Cam->GetRelativeLocation();
 		SacudidaAmp = 0.f;
 	}
+	// Una direccion por golpe, casi vertical (un golpe "pesa" hacia abajo), en vez de temblor al azar cada cuadro.
+	DirSacudida = FVector(FMath::FRandRange(-0.35f, 0.35f), FMath::FRandRange(-0.35f, 0.35f), 1.f).GetSafeNormal();
 	SacudidaAmp = FMath::Max(SacudidaAmp * (SacudidaRestante / FMath::Max(SacudidaDur, 0.01f)), Amplitud);
 	SacudidaRestante = SacudidaDur = FMath::Max(0.03f, Segundos);
 }
@@ -742,7 +936,9 @@ void UComponenteCombateJE::TickCamara(float Dt)
 		return;
 	}
 	const float K = SacudidaRestante / SacudidaDur;
-	Cam->SetRelativeLocation(CamaraBase + FMath::VRand() * SacudidaAmp * K * K);
+	// Oscilacion amortiguada (~17 Hz) en la direccion del golpe: rebota y se apaga.
+	const float Pasado = SacudidaDur - SacudidaRestante;
+	Cam->SetRelativeLocation(CamaraBase + DirSacudida * SacudidaAmp * K * K * FMath::Cos(2.f * PI * 17.f * Pasado));
 }
 
 void UComponenteCombateJE::Sonar(const TSoftObjectPtr<USoundBase>& Sonido, const FVector& Donde, float Volumen)

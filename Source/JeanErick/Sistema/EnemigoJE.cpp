@@ -5,6 +5,7 @@
 #include "EtiquetasJE.h"
 #include "KitFilo.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -63,6 +64,35 @@ AEnemigoJE::AEnemigoJE()
 	Barra->SetVerticalAlignment(EVRTA_TextCenter);
 	Barra->SetWorldSize(22.f);
 	Barra->SetTextRenderColor(FColor(255, 90, 90));
+
+	// Cuerpo fisico: Filo no lo atraviesa y la camara no choca con el (se mide en BeginPlay con los datos).
+	CapsulaCuerpo = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CapsulaCuerpo"));
+	CapsulaCuerpo->SetupAttachment(Raiz);
+	CapsulaCuerpo->InitCapsuleSize(43.f, 97.f);
+	CapsulaCuerpo->SetRelativeLocation(FVector(0.f, 0.f, 97.f));
+	CapsulaCuerpo->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	CapsulaCuerpo->SetCollisionObjectType(ECC_Pawn);
+	CapsulaCuerpo->SetCollisionResponseToAllChannels(ECR_Block);
+	CapsulaCuerpo->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	CapsulaCuerpo->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	CapsulaCuerpo->CanCharacterStepUpOn = ECB_No;
+	CapsulaCuerpo->SetCanEverAffectNavigation(false);
+	CapsulaCuerpo->SetGenerateOverlapEvents(false);
+	CapsulaCuerpo->SetHiddenInGame(true);
+}
+
+bool AEnemigoJE::CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const
+{
+	if (!CapsulaCuerpo)
+	{
+		return false;
+	}
+	const FVector Centro = CapsulaCuerpo->GetComponentLocation();
+	Radio = CapsulaCuerpo->GetScaledCapsuleRadius();
+	const float Medio = FMath::Max(0.f, CapsulaCuerpo->GetScaledCapsuleHalfHeight() - Radio);
+	A = Centro - FVector(0.f, 0.f, Medio);
+	B = Centro + FVector(0.f, 0.f, Medio);
+	return true;
 }
 
 void AEnemigoJE::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
@@ -105,6 +135,13 @@ void AEnemigoJE::BeginPlay()
 		}
 	}
 	Barra->SetRelativeLocation(FVector(0.f, 0.f, DatosEnUso->AlturaBarra));
+	{
+		// El mismo radio con el que el enemigo se desliza por las paredes (Desplazar), si los datos no dicen otro.
+		const float R = DatosEnUso->RadioCuerpo > 0.f ? DatosEnUso->RadioCuerpo : FMath::Clamp(DatosEnUso->AlturaBarra * .20f, 20.f, 56.f);
+		const float Alto = FMath::Max(2.f * R, DatosEnUso->AltoCuerpo > 0.f ? DatosEnUso->AltoCuerpo : DatosEnUso->AlturaBarra * 0.9f);
+		CapsulaCuerpo->SetCapsuleSize(R, Alto * 0.5f);
+		CapsulaCuerpo->SetRelativeLocation(FVector(0.f, 0.f, Alto * 0.5f));
+	}
 
 	// Aviso en el piso: material de brillo aditivo de los efectos de Filo.
 	if (UMaterialInterface* Brillo = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo")))
@@ -751,6 +788,7 @@ void AEnemigoJE::Morir()
 {
 	Estado = EEstadoEnemigoJE::Muerto;
 	Reloj = DatosEnUso->TiempoMuerte;
+	CapsulaCuerpo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MostrarAviso(false);
 	ActualizarBarra();
 	QuitarBarraJefe();
@@ -766,6 +804,7 @@ void AEnemigoJE::Reaparecer()
 	Estado = EEstadoEnemigoJE::Quieto;
 	Reloj = 1.f;
 	Empuje = FVector::ZeroVector;
+	CapsulaCuerpo->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	ActualizarBarra();
 	AlReaparecer();
 }

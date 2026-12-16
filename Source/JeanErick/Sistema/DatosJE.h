@@ -412,6 +412,11 @@ struct JEANERICK_API FPasoAtaqueJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "-1", ClampMax = "1"))
 	float AnchoArco = 0.25f;
 
+	/** Golpe por la hoja: en los cuadros del golpe pega lo que toca el filo del arma (de cuadro a cuadro), con esta
+	 *  tolerancia en cm alrededor de la hoja. Sin arma medida, o con AnchoArco = -1 (golpe en area), usa el arco. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
+	float RadioHoja = 24.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano", meta = (ClampMin = "0"))
 	float Aturdir = 0.f;
 
@@ -424,9 +429,24 @@ struct JEANERICK_API FPasoAtaqueJE
 	FGameplayTag Tipo;
 
 	// ---------- Movimiento ----------
-	/** Impulso hacia adelante al atacar quieto (cm/s). */
+	/** (Viejo) Impulso hacia adelante al atacar quieto (cm/s). Solo se usa si PasoAdelante es 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
 	float Avance = 0.f;
+
+	/** Paso del ataque: cuanto avanza el cuerpo (cm) entre InicioPaso y FinPaso (segundos de animacion), al mismo
+	 *  ritmo que el pie de la animacion; asi el pie de apoyo no patina. 0 = no avanza (o usa Avance, el viejo). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float PasoAdelante = 0.f;
+
+	/** Con un enemigo cerca hacia donde se ataca, el paso se alarga hasta quedar pegado a el, como mucho esto (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float PasoMaximo = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float InicioPaso = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
+	float FinPaso = 0.25f;
 
 	/** Impulso hacia atras al empezar (ataques en retirada), cm/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))

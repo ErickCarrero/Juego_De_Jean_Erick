@@ -9,6 +9,11 @@
 #include "Misc/PackageName.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
+#include "AnimationRuntime.h"
+#if WITH_EDITORONLY_DATA
+#include "Rendering/SkeletalMeshModel.h"
+#include "Rendering/SkeletalMeshLODModel.h"
+#endif
 
 // =====================================================================
 // Datos
@@ -95,6 +100,105 @@ UComponenteEquipoJE* UComponenteEquipoJE::Asegurar(AActor* Actor, const TCHAR* C
 		}
 	}
 	return E;
+}
+
+namespace
+{
+	/** Filo de un arma en el espacio de hand_r (cm). */
+	struct FHojaLocalJE
+	{
+		FVector Base = FVector::ZeroVector;
+		FVector Punta = FVector::ZeroVector;
+		bool bOk = false;
+	};
+	const FName HuesoArmaJE(TEXT("hand_r"));
+	/** Mango de la katana (cm): de aqui para arriba corta (Arte/Filo/equipo.py usa el mismo largo). */
+	constexpr float MangoJE = 22.f;
+
+	FHojaLocalJE MedirHoja(const USkeletalMesh* Malla)
+	{
+		static TMap<FSoftObjectPath, FHojaLocalJE> Medidas;
+		if (!Malla)
+		{
+			return FHojaLocalJE();
+		}
+		if (const FHojaLocalJE* Ya = Medidas.Find(FSoftObjectPath(Malla)))
+		{
+			return *Ya;
+		}
+		FHojaLocalJE H;
+#if WITH_EDITORONLY_DATA
+		// Los vertices en la pose de referencia, llevados al espacio de la mano: la punta es el mas lejano.
+		const FReferenceSkeleton& Ref = Malla->GetRefSkeleton();
+		const int32 Indice = Ref.FindBoneIndex(HuesoArmaJE);
+		const FSkeletalMeshModel* Modelo = const_cast<USkeletalMesh*>(Malla)->GetImportedModel();
+		if (Indice != INDEX_NONE && Modelo && Modelo->LODModels.Num() > 0)
+		{
+			const FTransform Mano = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Indice);
+			float Mejor = 0.f;
+			for (const FSkelMeshSection& S : Modelo->LODModels[0].Sections)
+			{
+				for (const FSoftSkinVertex& V : S.SoftVertices)
+				{
+					const FVector P = Mano.InverseTransformPosition(FVector(V.Position));
+					if (P.SizeSquared() > Mejor)
+					{
+						Mejor = P.SizeSquared();
+						H.Punta = P;
+					}
+				}
+			}
+			const float Largo = FMath::Sqrt(Mejor);
+			if (Largo > MangoJE + 20.f && Largo < 400.f)
+			{
+				H.Base = H.Punta / Largo * MangoJE;
+				H.bOk = true;
+			}
+		}
+#endif
+		if (!H.bOk)
+		{
+			// Sin datos del editor (juego empaquetado): la katana de Filo medida en el editor (ver HOJA_MEDIDA en el log).
+			H.Punta = FVector(-104.1f, -2.4f, 14.2f);
+			H.Base = H.Punta.GetSafeNormal() * MangoJE;
+			H.bOk = true;
+			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s sin datos del editor: se usa la katana de siempre"), *Malla->GetName());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s punta=(%.1f, %.1f, %.1f) largo=%.1f cm"), *Malla->GetName(), H.Punta.X, H.Punta.Y, H.Punta.Z, H.Punta.Size());
+		}
+		Medidas.Add(FSoftObjectPath(Malla), H);
+		return H;
+	}
+}
+
+bool UComponenteEquipoJE::LineaHoja(FVector& Base, FVector& Punta) const
+{
+	USkeletalMeshComponent* Cuerpo = CuerpoPrincipal();
+	if (!Cuerpo)
+	{
+		return false;
+	}
+	// El arma que se ve: la de la ranura Arma, o la de siempre.
+	const USkeletalMeshComponent* Arma = nullptr;
+	if (const TObjectPtr<USkeletalMeshComponent>* M = Mallas.Find(ERanuraEquipoJE::Arma))
+	{
+		Arma = M->Get();
+	}
+	if (!Arma && ArmaBase && ArmaBase->IsVisible())
+	{
+		Arma = ArmaBase;
+	}
+	const FHojaLocalJE H = MedirHoja(Arma ? Arma->GetSkeletalMeshAsset() : nullptr);
+	if (!H.bOk || Cuerpo->GetBoneIndex(HuesoArmaJE) == INDEX_NONE)
+	{
+		return false;
+	}
+	const FTransform Mano = Cuerpo->GetSocketTransform(HuesoArmaJE, RTS_World);
+	Base = Mano.TransformPosition(H.Base);
+	Punta = Mano.TransformPosition(H.Punta);
+	return true;
 }
 
 USkeletalMeshComponent* UComponenteEquipoJE::CuerpoPrincipal() const

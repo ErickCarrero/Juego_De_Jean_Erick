@@ -1059,15 +1059,18 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	// Combo ligero: mismos cuadros que antes (tajo en 4/4/7, golpe en 7/8/10), ahora con ventana de golpe,
 	// punto de cancelacion y recuperacion. Recuperacion corta: se encadena 0.07 s despues del golpe, moverse
 	// suelta el ataque un poco despues y la cola de la animacion se mezcla con la locomocion.
-	auto Corte = [&](FName Seccion, float CuadroTajo, float CuadroGolpe, float Cancelar, float Dur, float MultDano, float Alcance, float Aturdir, float Avance, int32 Visual)
+	// Golpe por la hoja: la ventana cubre el recorrido real del filo por delante (de donde entra a donde sale en
+	// la animacion), y el golpe sale en el cuadro en que la hoja toca el cuerpo, no en uno fijo.
+	auto Corte = [&](FName Seccion, float CuadroTajo, float CuadroGolpe, float Cancelar, float Dur, float MultDano, float Alcance, float Aturdir, float Avance, int32 Visual,
+		float CuadroEntra = -1.f, float CuadroSale = -1.f)
 	{
 		FPasoAtaqueJE P;
 		P.Montaje = Combo;
 		P.Seccion = Seccion;
 		P.Velocidad = 1.4f;
 		P.TiempoEfecto = CuadroTajo * F;
-		P.InicioGolpe = CuadroGolpe * F - 0.03f;
-		P.FinGolpe = CuadroGolpe * F + 0.06f;
+		P.InicioGolpe = CuadroEntra >= 0.f ? CuadroEntra * F : CuadroGolpe * F - 0.03f;
+		P.FinGolpe = CuadroSale >= 0.f ? CuadroSale * F : CuadroGolpe * F + 0.06f;
 		P.Cancelable = Cancelar;
 		P.Duracion = Dur;
 		P.SalidaMovimiento = Cancelar + 0.05f;
@@ -1083,9 +1086,24 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 		return P;
 	};
 	Arma->ComboLigero.Reset();
-	Arma->ComboLigero.Add(Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.07f, 0.6f, 1.f, 240.f, 0.f, 500.f, 0));
-	Arma->ComboLigero.Add(Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 500.f, 1));
-	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 850.f, 2);
+	// Paso del corte: el cuerpo avanza con el pie (sin el empujon viejo que lo hacia patinar) y, con un enemigo
+	// cerca, se acerca lo justo para que la hoja llegue, sin pasarse.
+	auto Paso = [F](FPasoAtaqueJE& P, float Adelante, float Maximo, float CuadroDesde, float CuadroHasta)
+	{
+		P.Avance = 0.f;
+		P.PasoAdelante = Adelante;
+		P.PasoMaximo = Maximo;
+		P.InicioPaso = CuadroDesde * F;
+		P.FinPaso = CuadroHasta * F;
+	};
+	FPasoAtaqueJE Corte1 = Corte(TEXT("Corte1"), 4.f, 7.f, 7.f * F + 0.07f, 0.6f, 1.f, 240.f, 0.f, 0.f, 0, 5.f, 9.5f);
+	Paso(Corte1, 30.f, 90.f, 2.f, 8.f);
+	Arma->ComboLigero.Add(Corte1);
+	FPasoAtaqueJE Corte2 = Corte(TEXT("Corte2"), 4.f, 8.f, 8.f * F + 0.07f, 0.62f, 1.f, 240.f, 0.f, 0.f, 1, 5.5f, 10.f);
+	Paso(Corte2, 30.f, 90.f, 2.f, 8.f);
+	Arma->ComboLigero.Add(Corte2);
+	FPasoAtaqueJE Final = Corte(TEXT("Corte3"), 7.f, 10.f, 0.55f, 0.85f, 1.75f, 280.f, 1.2f, 0.f, 2, 7.5f, 12.f);
+	Paso(Final, 60.f, 120.f, 3.f, 10.f);
 	Final.Empuje = 520.f;
 	Final.Impacto.PausaGolpe = 0.05f;
 	Final.Impacto.EscalaSacudida = 3.f;
@@ -1099,8 +1117,8 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 	Pesado.Montaje = Fuerte;
 	Pesado.Velocidad = 1.2f;
 	Pesado.TiempoEfecto = 12.f * F;
-	Pesado.InicioGolpe = 14.f * F - 0.03f;
-	Pesado.FinGolpe = 14.f * F + 0.07f;
+	Pesado.InicioGolpe = 12.5f * F;
+	Pesado.FinGolpe = 16.f * F;
 	// Recuperacion moderada: sigue siendo el ataque lento, pero suelta antes que la animacion completa.
 	Pesado.Cancelable = 24.f * F;
 	Pesado.Duracion = 1.f;
@@ -1164,6 +1182,11 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 	Combate->Arma = Katana;
 
 	TWeakObjectPtr<UKitFilo> Yo(this);
+	// La hoja que se ve (el equipo se arma despues del combate: se lee en cada golpe).
+	Combate->LineaHoja = [Yo](FVector& Base, FVector& Punta)
+	{
+		return Yo.IsValid() && Yo->Equipo && Yo->Equipo->LineaHoja(Base, Punta);
+	};
 	Combate->DireccionPedida = [Yo]()
 	{
 		return Yo.IsValid() && Yo->Movimiento ? Yo->Movimiento->DireccionPedida() : FVector::ZeroVector;
@@ -1176,7 +1199,24 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		{
 			return;
 		}
-		K->MirarComoLaCamara();
+		// Hacia donde va el corte: al enemigo elegido si hay uno razonable, si no hacia donde mira la camara.
+		// Gira en un instante corto (no de golpe) y el giro queda quieto mientras dura el corte.
+		AEnemigoJE* Objetivo = S == ESerieAtaqueJE::Atras ? nullptr : K->ObjetivoDelAtaque();
+		K->Combate->FijarObjetivo(Objetivo);
+		float Yaw = Ch->GetController() ? Ch->GetController()->GetControlRotation().Yaw : Ch->GetActorRotation().Yaw;
+		if (Objetivo)
+		{
+			Yaw = (Objetivo->GetActorLocation() - Ch->GetActorLocation()).GetSafeNormal2D().Rotation().Yaw;
+		}
+		if (K->Movimiento)
+		{
+			K->Movimiento->GirarHacia(Yaw, 0.07f);
+			K->Movimiento->BloquearGiro(FMath::Max(P.Cancelable, P.InicioGolpe) / FMath::Max(P.Velocidad, 0.1f));
+		}
+		else
+		{
+			Ch->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+		}
 		if (K->Movimiento)
 		{
 			K->Movimiento->CortarSprint();
@@ -1364,6 +1404,20 @@ void UKitFilo::PegarEnArco(float Alcance, float Dano, float Aturde, float Ancho,
 	}
 }
 
+void UKitFilo::Golpear(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo, const FImpactoJE& Impacto, bool bFeedback)
+{
+	if (!Objetivo)
+	{
+		return;
+	}
+	if (Combate)
+	{
+		Combate->GolpeDirecto(Objetivo, DanoBase, Tipo, 0.f, 0.f, Impacto, Desde, bFeedback);
+		return;
+	}
+	Danar(Objetivo, DanoBase, Desde, Tipo);
+}
+
 void UKitFilo::Danar(AActor* Objetivo, float DanoBase, const FVector& Desde, FGameplayTag Tipo)
 {
 	if (!Objetivo)
@@ -1407,6 +1461,40 @@ void UKitFilo::FijarVida(float Nueva)
 	{
 		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), Vida);
 	}
+}
+
+AEnemigoJE* UKitFilo::ObjetivoDelAtaque() const
+{
+	ACharacter* C = Personaje();
+	if (!C)
+	{
+		return nullptr;
+	}
+	const float YawCamara = C->GetController() ? C->GetController()->GetControlRotation().Yaw : C->GetActorRotation().Yaw;
+	AEnemigoJE* Mejor = nullptr;
+	float MejorPuntos = TNumericLimits<float>::Max();
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
+	{
+		if (!It->EstaVivo())
+		{
+			continue;
+		}
+		const FVector Hacia = It->GetActorLocation() - C->GetActorLocation();
+		const float Dist = Hacia.Size2D();
+		const float Angulo = FMath::Abs(FMath::FindDeltaAngleDegrees(YawCamara, Hacia.Rotation().Yaw));
+		// Delante de la camara hasta 4.2 m, o pegado a Filo (2.5 m) aunque este de lado o detras.
+		if (!((Dist <= 420.f && Angulo <= 65.f) || Dist <= 250.f) || FMath::Abs(Hacia.Z) > 250.f)
+		{
+			continue;
+		}
+		const float Puntos = Dist + Angulo * 3.f;
+		if (Puntos < MejorPuntos)
+		{
+			MejorPuntos = Puntos;
+			Mejor = *It;
+		}
+	}
+	return Mejor;
 }
 
 AEnemigoJE* UKitFilo::ObjetivoApuntado() const
@@ -1512,17 +1600,12 @@ void UKitFilo::PasoFantasma()
 		{
 			return;
 		}
-		Danar(Objetivo.Get(), 30.f, Ch->GetActorLocation(), EtiquetasJE::Ataque_Habilidad);
+		// Mismo camino que los cortes (dano, critico, pausa, sacudida, sonido y chispa); valores de antes.
+		FImpactoJE Impacto;
+		Impacto.PausaGolpe = 0.05f;
+		Impacto.EscalaSacudida = 2.5f;
+		Golpear(Objetivo.Get(), 30.f, Ch->GetActorLocation(), EtiquetasJE::Ataque_Habilidad, Impacto, true);
 		Objetivo->Aturdir(2.f);
-		if (Combate)
-		{
-			Combate->PausaGolpe(Objetivo.Get(), 0.05f);
-			Combate->Sacudir(2.5f);
-			if (Combate->Arma)
-			{
-				Combate->Sonar(Combate->Arma->Impacto.Sonido, Objetivo->GetActorLocation(), 1.f);
-			}
-		}
 		// Una X de tajos sobre el monstruo.
 		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f) + Dir * 60.f;
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
@@ -1694,10 +1777,9 @@ void UKitFilo::ActualizarCirculo(float Dt)
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				Danar(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad);
+				// Tic del circulo: mismo camino de dano, sin pausa ni sacudida (son muchos y seguidos).
+				Golpear(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad, FImpactoJE(), false);
 				It->Aturdir(0.4f);
-				AEfectoTajo::Crear(GetWorld(), It->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(60.f, 130.f)),
-					FRotator(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)), 90.f, ColorTajoClaro, 0.18f, FMath::RandBool(), 7.f);
 			}
 		}
 	}
@@ -1754,7 +1836,7 @@ void UKitFilo::TerminarCirculo()
 		{
 			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
 			{
-				Danar(*It, 30.f, Centro, EtiquetasJE::Ataque_Habilidad);
+				Golpear(*It, 30.f, Centro, EtiquetasJE::Ataque_Habilidad, FImpactoJE(), false);
 				It->Aturdir(0.8f);
 			}
 		}
@@ -1811,7 +1893,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 			bGuardia = false;
 			Ocupado = 0.45f;
 			Monstruo->Aturdir(2.5f);
-			Danar(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque);
+			Golpear(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque, FImpactoJE(), false);
 			Avisar(EtiquetasJE::Evento_Parry);
 			MirarHacia(Monstruo->GetActorLocation());
 			// Contraataque con el corte de reves (diagonal hacia arriba).

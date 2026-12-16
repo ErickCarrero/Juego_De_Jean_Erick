@@ -233,6 +233,15 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 
 	// Giro: mira hacia la camara; en sprint, hacia donde corre; con el giro bloqueado, se queda como esta.
 	GiroBloqueado = FMath::Max(0.f, GiroBloqueado - DeltaTime);
+	if (GiroRestante > 0.f)
+	{
+		// Giro pedido (un ataque que se orienta al objetivo): reparte lo que falta en el tiempo que queda.
+		const float Actual = C->GetActorRotation().Yaw;
+		const float Falta = FMath::FindDeltaAngleDegrees(Actual, GiroObjetivo);
+		const float Parte = FMath::Min(1.f, DeltaTime / GiroRestante);
+		C->SetActorRotation(FRotator(0.f, Actual + Falta * Parte, 0.f));
+		GiroRestante = Parte >= 1.f ? 0.f : GiroRestante - DeltaTime;
+	}
 	Mov->RotationRate = FRotator(0.f, GiroPorSegundo, 0.f);
 	if (GiroBloqueado > 0.f)
 	{
