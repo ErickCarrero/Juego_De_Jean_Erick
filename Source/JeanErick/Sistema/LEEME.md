@@ -105,8 +105,11 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Todo en Slate. `InterfazEstilo.h` tiene colores, letras y pinceles: cambiarlos ahi cambia todos los menus y el HUD.
 - `UInterfazJE` (subsistema del mundo): menu principal al arrancar, pausa (Esc, P o Start), reiniciar, volver al menu y
   opciones. Solo actua si hay un `UKitFilo` en el mundo. Dentro del editor, Esc detiene el Play: usar P para la pausa.
+- La pausa tiene pestañas (PAUSA, ÍTEMS, OPCIONES, CONTROLES): Q / E, LB / RB, clic, o Tab para ir a los ítems.
 - `SMenuJuego`: las pantallas. Para agregar una: valor nuevo en `EPantallaMenu`, un `Crear...` y su caso en `Mostrar`.
-- `SHudFilo`: vida, habilidades (`UKitFilo::HabilidadesHud`), objetos, avisos, Tab (detalle) y muerte. Solo lee el kit.
+- `SHudFilo`: vida (arriba izq.), ítems (franja arriba al centro), habilidades (abajo al centro, `UKitFilo::HabilidadesHud`),
+  aviso del ítem ganado, registro a la izquierda, Tab (panel de ítems) y muerte. Solo lee el kit. Los créditos y el contrato
+  los pone `ANaveTiendaBlockout::CrearHud`, y la barra de jefe `AEnemigoJE::CrearBarraJefe` (debajo de la franja).
   Los objetos muestran su `Icono`; si no tienen, las iniciales del nombre.
 - Opciones (`FOpcionesJE`) en `GameUserSettings.ini`, seccion `[JeanErick.Opciones]`.
 - PROVISIONAL: la pausa detiene el mundo (en coop online habra que cambiarla), y el nombre y la frase del menu.
@@ -114,3 +117,8 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Prueba: `UnrealEditor.exe JeanErick.uproject -game -PruebaInterfaz -windowed -ResX=1920 -ResY=1080` recorre las
   pantallas, deja fotos en `Saved/Vistas/interfaz_*`, prueba teclas, reiniciar y menu principal, y se cierra sola
   (lineas `INTERFAZ_*`).
+
+## Sangre (`SangreJE`)
+- `ASangreJE::Crear(Herido, Donde, Dir, Fuerza, Color)`: gotas que saltan, caen y dejan manchas unos 9 s. Sale sola en
+  `AEnemigoJE::RecibirDanoJE` (más con golpes pesados y críticos, mucha al morir) y cuando Filo pierde vida.
+- Por enemigo, en su `DatosEnemigoJE`: `ColorSangre` y `bSangra` (apagar en robots o fantasmas). Se quita en Opciones > Sangre.

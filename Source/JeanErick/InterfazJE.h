@@ -10,6 +10,7 @@
 #include "InterfazJE.generated.h"
 
 class ACameraActor;
+class AEnemigoJE;
 class APlayerController;
 class SMenuJuego;
 class SWidget;
@@ -24,6 +25,7 @@ struct JEANERICK_API FOpcionesJE
 	float CampoVision = 95.f;
 	/** 0 = sin sacudida de camara, 1 = la normal. */
 	float Sacudida = 1.f;
+	bool bSangre = true;
 
 	static FOpcionesJE& Get();
 	void Guardar() const;
@@ -88,4 +90,5 @@ private:
 	};
 	TArray<FPasoPrueba> Pasos;
 	float RelojPrueba = 0.f;
+	TWeakObjectPtr<AEnemigoJE> MonstruoDePrueba;
 };

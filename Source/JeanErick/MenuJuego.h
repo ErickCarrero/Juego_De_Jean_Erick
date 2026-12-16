@@ -33,6 +33,8 @@ public:
 	EPantallaMenu PantallaActual() const { return Pantalla; }
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	/** Antes que los botones: Tab y las teclas de cambiar de pestana. */
+	virtual FReply OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla) override;
 	virtual FReply OnMouseButtonDown(const FGeometry& Geometria, const FPointerEvent& Raton) override { return FReply::Handled(); }
 	virtual FNavigationReply OnNavigation(const FGeometry& Geometria, const FNavigationEvent& Evento) override { return FNavigationReply::Stop(); }
@@ -43,6 +45,10 @@ private:
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
 	TSharedRef<SWidget> CrearPrincipal();
 	TSharedRef<SWidget> CrearPausa();
+	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
+	TSharedRef<SWidget> CrearPestanas();
+	bool EnPestana() const;
+	void CambiarPestana(int32 Paso);
 	TSharedRef<SWidget> CrearOpciones();
 	TSharedRef<SWidget> CrearControles();
 	TSharedRef<SWidget> CrearObjetos();

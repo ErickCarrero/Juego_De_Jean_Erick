@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "EngineUtils.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HudFilo.h"
@@ -23,7 +24,9 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "NaveBase.h"
+#include "MonstruoPrueba.h"
 #include "PartidaJE.h"
+#include "SangreJE.h"
 #include "Sound/SoundBase.h"
 #include "UnrealClient.h"
 #include "Widgets/SWeakWidget.h"
@@ -76,6 +79,7 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetBool(SeccionOpciones, TEXT("InvertirY"), O.bInvertirY, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sacudida"), O.Sacudida, GGameUserSettingsIni);
+			GConfig->GetBool(SeccionOpciones, TEXT("Sangre"), O.bSangre, GGameUserSettingsIni);
 			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
 			O.Sensibilidad = FMath::Clamp(O.Sensibilidad, 0.1f, 3.f);
 			O.CampoVision = FMath::Clamp(O.CampoVision, 70.f, 120.f);
@@ -96,6 +100,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetBool(SeccionOpciones, TEXT("InvertirY"), bInvertirY, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sacudida"), Sacudida, GGameUserSettingsIni);
+	GConfig->SetBool(SeccionOpciones, TEXT("Sangre"), bSangre, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -408,8 +413,46 @@ void UInterfazJE::PrepararPrueba()
 	En(6.3f, [Ver]() { Ver(EPantallaMenu::Controles); });
 	En(7.0f, [Foto]() { Foto(TEXT("03_controles")); });
 	En(7.3f, [this]() { PedirJugar(); });
-	En(9.5f, [Foto]() { Foto(TEXT("04_hud")); });
-	En(9.8f, [Kit]()
+	// Sangre: un monstruo delante, un golpe ligero, uno critico y el que lo mata.
+	auto Golpear = [this](float Dano, float Empuje, bool bCritico)
+	{
+		const APawn* Yo = Jugador() ? Jugador()->GetPawn() : nullptr;
+		if (Yo && MonstruoDePrueba.IsValid())
+		{
+			FInfoDanoJE Info;
+			Info.Cantidad = Dano;
+			Info.Empuje = Empuje;
+			Info.bCritico = bCritico;
+			Info.Origen = Yo->GetActorLocation();
+			const float Hecho = MonstruoDePrueba->RecibirDanoJE(Info);
+			int32 Salpicaduras = 0;
+			for (TActorIterator<ASangreJE> It(GetWorld()); It; ++It)
+			{
+				++Salpicaduras;
+			}
+			UE_LOG(LogTemp, Display, TEXT("INTERFAZ_SANGRE dano=%.0f salpicaduras=%d"), Hecho, Salpicaduras);
+		}
+	};
+	En(8.2f, [this]()
+	{
+		if (const ACharacter* Yo = Jugador() ? Cast<ACharacter>(Jugador()->GetPawn()) : nullptr)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Pies = Yo->GetActorLocation() - FVector(0.f, 0.f, Yo->GetSimpleCollisionHalfHeight());
+			const FRotator Vista(0.f, Jugador()->GetControlRotation().Yaw, 0.f);
+			MonstruoDePrueba = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + Vista.RotateVector(FVector(280.f, 190.f, 0.f)), Vista + FRotator(0.f, 215.f, 0.f), Params);
+		}
+	});
+	En(8.5f, [Golpear]() { Golpear(20.f, 0.f, false); });
+	En(8.6f, [Foto]() { Foto(TEXT("12_sangre_golpe")); });
+	En(8.9f, [Golpear]() { Golpear(60.f, 500.f, true); });
+	En(9.0f, [Foto]() { Foto(TEXT("13_sangre_critico")); });
+	En(9.2f, [Golpear]() { Golpear(5000.f, 300.f, false); });
+	En(9.32f, [Foto]() { Foto(TEXT("14_sangre_muerte")); });
+	En(10.2f, [Foto]() { Foto(TEXT("04_hud")); });
+	En(10.5f, [this]() { if (MonstruoDePrueba.IsValid()) { MonstruoDePrueba->Destroy(); } });
+	En(10.8f, [Kit]()
 	{
 		if (UComponentePartidaJE* P = Kit() ? Kit()->DatosPartida() : nullptr)
 		{
@@ -419,7 +462,7 @@ void UInterfazJE::PrepararPrueba()
 			}
 		}
 	});
-	En(10.0f, [Kit]()
+	En(11.0f, [Kit]()
 	{
 		if (UKitFilo* K = Kit())
 		{
@@ -430,26 +473,27 @@ void UInterfazJE::PrepararPrueba()
 			K->Destello = 1.f;
 		}
 	});
-	En(10.4f, [Foto]() { Foto(TEXT("05_hud_objetos_dano")); });
-	En(11.0f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = true; } });
-	En(11.6f, [Foto]() { Foto(TEXT("06_panel_objetos")); });
-	En(11.9f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = false; } });
-	En(12.1f, [this]() { PedirPausa(); });
-	En(12.8f, [this, Foto, Kit]()
+	En(11.4f, [Foto]() { Foto(TEXT("05_hud_objetos_dano")); });
+	En(11.8f, [Foto]() { Foto(TEXT("05b_aviso")); });
+	En(12.0f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = true; } });
+	En(12.6f, [Foto]() { Foto(TEXT("06_panel_objetos")); });
+	En(12.9f, [Kit]() { if (Kit() && Kit()->Hud.IsValid()) { Kit()->Hud->bForzarPanel = false; } });
+	En(13.1f, [this]() { PedirPausa(); });
+	En(13.8f, [this, Foto, Kit]()
 	{
 		Foto(TEXT("07_pausa"));
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA pausado=%d enfriamiento=%.2f"), GetWorld()->IsPaused() ? 1 : 0, Kit() ? Kit()->CdCirculo : -1.f);
 	});
-	En(13.1f, [Ver]() { Ver(EPantallaMenu::Objetos); });
-	En(13.8f, [Foto, Kit]()
+	En(14.1f, [Ver]() { Ver(EPantallaMenu::Objetos); });
+	En(14.8f, [Foto, Kit]()
 	{
 		Foto(TEXT("08_pausa_objetos"));
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA enfriamiento=%.2f (igual que antes: en pausa no corre)"), Kit() ? Kit()->CdCirculo : -1.f);
 	});
-	En(14.1f, [Ver]() { Ver(EPantallaMenu::ConfirmarReinicio); });
-	En(14.8f, [Foto]() { Foto(TEXT("09_confirmar")); });
-	En(15.1f, [this]() { PedirReanudar(); });
-	En(15.6f, [Kit]()
+	En(15.1f, [Ver]() { Ver(EPantallaMenu::ConfirmarReinicio); });
+	En(15.8f, [Foto]() { Foto(TEXT("09_confirmar")); });
+	En(16.1f, [this]() { PedirReanudar(); });
+	En(16.6f, [Kit]()
 	{
 		if (UKitFilo* K = Kit())
 		{
@@ -457,20 +501,25 @@ void UInterfazJE::PrepararPrueba()
 			K->Morir();
 		}
 	});
-	En(16.8f, [Foto]() { Foto(TEXT("10_muerte")); });
-	En(19.5f, [Foto, Kit]()
+	En(17.8f, [Foto]() { Foto(TEXT("10_muerte")); });
+	En(20.5f, [Foto, Kit]()
 	{
 		Foto(TEXT("11_despues_de_morir"));
 		const UKitFilo* K = Kit();
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_PRUEBA tras morir: vida=%.0f objetos=%d"), K ? K->VidaActual() : -1.f,
 			K && K->DatosPartida() ? K->DatosPartida()->Objetos().Num() : -1);
 	});
-	En(20.0f, [Tecla]() { Tecla(EKeys::Escape); });
-	En(20.5f, [Anotar, Tecla]() { Anotar(TEXT("Esc (abre pausa: 1, 1, 1)")); Tecla(EKeys::Down); });
-	En(20.8f, [Tecla]() { Tecla(EKeys::Enter); });
-	En(21.2f, [Anotar, Tecla]() { Anotar(TEXT("Abajo + Enter (objetos: 1, 4, 1)")); Tecla(EKeys::Escape); });
-	En(21.6f, [Anotar, Tecla]() { Anotar(TEXT("Esc (vuelve a pausa: 1, 1, 1)")); Tecla(EKeys::Escape); });
-	En(22.1f, [Anotar, Tecla]() { Anotar(TEXT("Esc (cierra: 0, -1, 0)")); Tecla(EKeys::P); });
-	En(22.6f, [Anotar]() { Anotar(TEXT("P (abre pausa: 1, 1, 1)")); });
-	En(22.8f, [this]() { GVueltaPrueba = 1; PedirReiniciar(); });
+	En(21.0f, [Tecla]() { Tecla(EKeys::Escape); });
+	En(21.2f, [Anotar, Tecla]() { Anotar(TEXT("Esc (abre pausa: 1, 1, 1)")); Tecla(EKeys::E); });
+	En(21.3f, [Anotar, Tecla]() { Anotar(TEXT("E (pestana items: 1, 4, 1)")); Tecla(EKeys::Q); });
+	En(21.4f, [Anotar, Tecla]() { Anotar(TEXT("Q (pausa: 1, 1, 1)")); Tecla(EKeys::Tab); });
+	En(21.5f, [Anotar, Tecla]() { Anotar(TEXT("Tab (items: 1, 4, 1)")); Tecla(EKeys::Tab); });
+	En(21.6f, [Anotar]() { Anotar(TEXT("Tab (pausa: 1, 1, 1)")); });
+	En(21.8f, [Tecla]() { Tecla(EKeys::Down); });
+	En(22.0f, [Tecla]() { Tecla(EKeys::Enter); });
+	En(22.2f, [Anotar, Tecla]() { Anotar(TEXT("Abajo + Enter (confirmar reinicio: 1, 5, 1)")); Tecla(EKeys::Escape); });
+	En(22.6f, [Anotar, Tecla]() { Anotar(TEXT("Esc (vuelve a pausa: 1, 1, 1)")); Tecla(EKeys::Escape); });
+	En(23.1f, [Anotar, Tecla]() { Anotar(TEXT("Esc (cierra: 0, -1, 0)")); Tecla(EKeys::P); });
+	En(23.6f, [Anotar]() { Anotar(TEXT("P (abre pausa: 1, 1, 1)")); });
+	En(23.8f, [this]() { GVueltaPrueba = 1; PedirReiniciar(); });
 }

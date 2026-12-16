@@ -205,6 +205,14 @@ public:
 	/** Altura de la barra de vida sobre el enemigo (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
 	float AlturaBarra = 215.f;
+
+	/** Color de lo que salpica al recibir golpes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	FLinearColor ColorSangre = FLinearColor(0.32f, 0.004f, 0.006f);
+
+	/** Apagar en robots, fantasmas y todo lo que no sangra. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentacion")
+	bool bSangra = true;
 };
 
 UENUM()

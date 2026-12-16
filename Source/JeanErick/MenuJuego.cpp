@@ -1,5 +1,6 @@
 #include "MenuJuego.h"
 
+#include "Algo/AnyOf.h"
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
@@ -103,6 +104,15 @@ namespace
 		}
 	};
 
+	struct FPestanaPausa
+	{
+		EPantallaMenu Pantalla;
+		const TCHAR* Nombre;
+	};
+	const FPestanaPausa PestanasPausa[] = {
+		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
+		{ EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
+
 	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
 	float Pasar(float V, int32 D, float Paso, float Min, float Max)
 	{
@@ -178,8 +188,115 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 			[I]() { if (I.IsValid()) { I->PedirSalir(); } });
 		break;
 	}
+	if (EnPestana())
+	{
+		Contenido = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 36.f, 0.f, 0.f))[ CrearPestanas() ]
+			+ SVerticalBox::Slot().FillHeight(1.f)[ Contenido.ToSharedRef() ];
+	}
 	Lugar->SetContent(Contenido.ToSharedRef());
 	EnfocarPrimero();
+}
+
+bool SMenuJuego::EnPestana() const
+{
+	return !bPrincipal && Algo::AnyOf(PestanasPausa, [this](const FPestanaPausa& P) { return P.Pantalla == Pantalla; });
+}
+
+void SMenuJuego::CambiarPestana(int32 Paso)
+{
+	const int32 N = UE_ARRAY_COUNT(PestanasPausa);
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (PestanasPausa[i].Pantalla == Pantalla)
+		{
+			if (Interfaz.IsValid())
+			{
+				Interfaz->Sonar(TEXT("S_Nave_Mover"));
+			}
+			Mostrar(PestanasPausa[(i + Paso + N) % N].Pantalla);
+			return;
+		}
+	}
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearPestanas()
+{
+	TSharedRef<SHorizontalBox> Fila = SNew(SHorizontalBox);
+	auto Pista = [&Fila](const TCHAR* T)
+	{
+		Fila->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(14.f, 0.f))
+		[
+			SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Suave, 0.25f)).Padding(FMargin(8.f, 2.f))
+			[
+				EstiloUI::Texto(T, 12, EstiloUI::Claro)
+			]
+		];
+	};
+	Pista(TEXT("Q / LB"));
+	for (const FPestanaPausa& P : PestanasPausa)
+	{
+		const bool bActual = P.Pantalla == Pantalla;
+		const EPantallaMenu Destino = P.Pantalla;
+		TSharedRef<SButton> B = SNew(SButton)
+			.ButtonStyle(&EstiloLimpio)
+			.IsFocusable(false)
+			.OnClicked_Lambda([this, Destino]()
+			{
+				if (Destino != Pantalla)
+				{
+					Mostrar(Destino);
+				}
+				return FReply::Handled();
+			});
+		TWeakPtr<SButton> BW = B;
+		B->SetContent(
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(22.f, 6.f))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(P.Nombre))
+				.Font(EstiloUI::Letra(20))
+				.ColorAndOpacity_Lambda([BW, bActual]()
+				{
+					const TSharedPtr<SButton> Este = BW.Pin();
+					return FSlateColor(bActual ? FLinearColor::White : (Este.IsValid() && Este->IsHovered() ? EstiloUI::Cian : EstiloUI::Suave));
+				})
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBox).HeightOverride(3.f)
+				[
+					SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Alfa(bActual ? EstiloUI::Ambar : EstiloUI::Suave, bActual ? 1.f : 0.25f))
+				]
+			]);
+		Fila->AddSlot().AutoWidth()[ B ];
+	}
+	Pista(TEXT("E / RB"));
+	return Fila;
+}
+
+FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
+{
+	const FKey K = Tecla.GetKey();
+	const bool bTab = K == EKeys::Tab || K == EKeys::Gamepad_Special_Left;
+	const int32 Paso = K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder ? -1 : (K == EKeys::E || K == EKeys::Gamepad_RightShoulder ? 1 : 0);
+	if (!EnPestana() || (!bTab && Paso == 0))
+	{
+		return FReply::Unhandled();
+	}
+	if (!Tecla.IsRepeat())
+	{
+		if (bTab)
+		{
+			Mostrar(Pantalla == EPantallaMenu::Objetos ? EPantallaMenu::Pausa : EPantallaMenu::Objetos);
+		}
+		else
+		{
+			CambiarPestana(Paso);
+		}
+	}
+	return FReply::Handled();
 }
 
 void SMenuJuego::EnfocarPrimero()
@@ -318,11 +435,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPausa()
 	return SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(110.f, 0.f, 0.f, 0.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 30.f))[ EstiloUI::Texto(TEXT("PAUSA"), 48, EstiloUI::Claro) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Objetos"), [this]() { Mostrar(EPantallaMenu::Objetos); }) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Controles"), [this]() { Mostrar(EPantallaMenu::Controles); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [this]() { Mostrar(EPantallaMenu::ConfirmarMenu); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir del juego"), [this]() { Mostrar(EPantallaMenu::ConfirmarSalir); }) ]
@@ -341,7 +454,10 @@ TSharedRef<SWidget> SMenuJuego::CrearPanel(const FString& Titulo, float Ancho, T
 				.Padding(FMargin(36.f, 28.f))
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))[ EstiloUI::Texto(Titulo, 30, EstiloUI::Claro) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, Titulo.IsEmpty() ? 0.f : 18.f))
+					[
+						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ EstiloUI::Texto(Titulo, 30, EstiloUI::Claro) ]
+					]
 					+ SVerticalBox::Slot().AutoHeight()[ Contenido ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
 					[
@@ -394,6 +510,8 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	Fila(TEXT("Sacudida de cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sacudida); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sacudida; V = Pasar(V, D, 0.25f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Sacudida; });
+	Fila(TEXT("Sangre"), [SiNo]() { return SiNo(FOpcionesJE::Get().bSangre); },
+		[Listo](int32) { bool& b = FOpcionesJE::Get().bSangre; b = !b; Listo(); }, nullptr);
 
 	UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (GIsEditor || !G)
@@ -493,15 +611,17 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 	}
 	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), FString(), false);
 	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), FString(), false);
-	Fila(TEXT("Ver objetos (mantener)"), TEXT("Tab"), TEXT("Select"), false);
+	Fila(TEXT("Ver ítems (mantener)"), TEXT("Tab"), TEXT("Select"), false);
 	Fila(TEXT("Pausa"), TEXT("Esc / P"), TEXT("Start"), false);
+	Fila(TEXT("Cambiar de pestaña en la pausa"), TEXT("Q / E"), TEXT("LB / RB"), false);
 	return CrearPanel(TEXT("CONTROLES"), 900.f, Lista);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearObjetos()
 {
-	return CrearPanel(TEXT("OBJETOS"), 1060.f,
-		SNew(SBox).HeightOverride(540.f)[ SNew(SPanelObjetosJE, Interfaz.IsValid() ? Interfaz->Kit() : nullptr) ]);
+	TSharedRef<SPanelObjetosJE> Panel = SNew(SPanelObjetosJE, Interfaz.IsValid() ? Interfaz->Kit() : nullptr).Interactivo(true);
+	Primero = Panel->PrimeraCasilla();
+	return CrearPanel(FString(), 1160.f, SNew(SBox).HeightOverride(560.f)[ Panel ]);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion)

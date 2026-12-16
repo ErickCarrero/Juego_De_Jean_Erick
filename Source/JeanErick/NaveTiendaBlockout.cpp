@@ -27,6 +27,7 @@
 #include "ClienteNave.h"
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
+#include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
 #include "MonstruoPrueba.h"
@@ -1852,12 +1853,17 @@ FString ANaveTiendaBlockout::TextoHud() const
 	{
 		Texto += FString::Printf(TEXT("\nClientes esperando en caja: %d"), FilaCaja.Num());
 	}
+	return Texto;
+}
+
+FString ANaveTiendaBlockout::TextoContrato() const
+{
 	if (!Contratos.IsValidIndex(ContratoActivo))
 	{
-		return Texto;
+		return FString();
 	}
 	const FContratoNave& C = Contratos[ContratoActivo];
-	return Texto + TEXT("\n\n") + FString::Printf(TEXT("CONTRATO #%d\nTraer %d x %s   (%d/%d)\nBono: %d cr  -  entrega en el mostrador de ventas"),
+	return FString::Printf(TEXT("CONTRATO #%d\nTraer %d x %s   (%d/%d)\nBono: %d cr  -  entrega en el mostrador de ventas"),
 		ContratoActivo + 1, C.Cantidad, *C.Muestra, C.Entregadas, C.Cantidad, C.Bono);
 }
 
@@ -1876,7 +1882,7 @@ void ANaveTiendaBlockout::CrearHud()
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Bottom)
-		.Padding(FMargin(0.f, 0.f, 0.f, 110.f))
+		.Padding(FMargin(0.f, 0.f, 0.f, 160.f))
 		[
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -1929,16 +1935,16 @@ void ANaveTiendaBlockout::CrearHud()
 			]
 		]
 
-		// Creditos, efectos y contrato arriba a la izquierda.
+		// Creditos y clientes arriba a la izquierda, debajo de la barra de vida del HUD.
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(24.f, 24.f))
+		.Padding(FMargin(32.f, 92.f, 0.f, 0.f))
 		[
 			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.06f, 0.04f, 0.03f, 0.78f))
-			.Padding(FMargin(16.f, 10.f))
+			.BorderImage(EstiloUI::Redondo())
+			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f))
+			.Padding(FMargin(14.f, 7.f))
 			.Visibility_Lambda([Yo]()
 			{
 				return Yo.IsValid() && !Yo->TextoHud().IsEmpty() && !Yo->Terminal.IsValid() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
@@ -1950,6 +1956,32 @@ void ANaveTiendaBlockout::CrearHud()
 				.Text_Lambda([Yo]()
 				{
 					return Yo.IsValid() ? FText::FromString(Yo->TextoHud()) : FText::GetEmpty();
+				})
+			]
+		]
+
+		// Contrato activo arriba a la derecha, debajo del cuadro de la partida.
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Top)
+		.Padding(FMargin(0.f, 76.f, 32.f, 0.f))
+		[
+			SNew(SBorder)
+			.BorderImage(EstiloUI::Redondo())
+			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f))
+			.Padding(FMargin(14.f, 8.f))
+			.Visibility_Lambda([Yo]()
+			{
+				return Yo.IsValid() && !Yo->TextoContrato().IsEmpty() && !Yo->Terminal.IsValid() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				SNew(STextBlock)
+				.Font(EstiloUI::Letra(13))
+				.WrapTextAt(330.f)
+				.ColorAndOpacity(EstiloUI::Claro)
+				.Text_Lambda([Yo]()
+				{
+					return Yo.IsValid() ? FText::FromString(Yo->TextoContrato()) : FText::GetEmpty();
 				})
 			]
 		];

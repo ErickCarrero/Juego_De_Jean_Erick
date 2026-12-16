@@ -35,6 +35,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Animation/AnimSequence.h"
+#include "SangreJE.h"
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
@@ -1847,6 +1848,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
 	SinDano = 0.f;
 	Destello = 1.f;
+	ASangreJE::Crear(C, C->GetActorLocation() + FVector(0.f, 0.f, 25.f), -Hacia, VidaActual() <= 0.f ? 2.5f : 0.9f, FLinearColor(0.32f, 0.004f, 0.006f));
 	Avisar(EtiquetasJE::Evento_RecibirDano);
 	if (VidaActual() <= 0.f)
 	{

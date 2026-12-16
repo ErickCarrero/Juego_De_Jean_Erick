@@ -38,14 +38,25 @@ private:
 	TStrongObjectPtr<UObject> Textura;
 };
 
-/** Lista detallada: objetos de la partida, equipo puesto y estadisticas. La usan Tab y el menu de pausa. */
+/** Items de la partida (cuadros grandes), detalle, equipo y estadisticas.
+ *  Con Tab solo se mira: cuadros y debajo la lista de lo que hace cada uno.
+ *  En la pausa (Interactivo) se elige un cuadro con raton, flechas o mando y se lee su detalle. */
 class JEANERICK_API SPanelObjetosJE : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SPanelObjetosJE) {}
+	SLATE_BEGIN_ARGS(SPanelObjetosJE) : _Interactivo(false) {}
+		SLATE_ARGUMENT(bool, Interactivo)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs, UKitFilo* Kit);
+	/** Para darle el foco al abrir (vacio si no hay items). */
+	TSharedPtr<SWidget> PrimeraCasilla() const { return Primera; }
+
+private:
+	void Elegir(UDatosObjetoJE* Objeto, int32 Copias);
+
+	TSharedPtr<SWidget> Primera;
+	TSharedPtr<SBox> LugarDetalle;
 };
 
 class JEANERICK_API SHudFilo : public SCompoundWidget
@@ -67,7 +78,10 @@ private:
 	TSharedRef<SWidget> CrearHabilidad(int32 i);
 	TSharedRef<SWidget> CrearMuerte();
 	TSharedRef<SWidget> CrearBordes();
+	TSharedRef<SWidget> CrearItems();
+	TSharedRef<SWidget> CrearNotificacion(UDatosObjetoJE* Objeto, int32 Copias);
 	void RefrescarObjetos();
+	void ActualizarAvisos(float Dt);
 	void AlGanar(UDatosObjetoJE* Objeto, int32 Copias);
 	/** Se puede mostrar el HUD de juego (sin terminal abierta y vivo). */
 	bool Jugando() const;
@@ -88,8 +102,19 @@ private:
 		float Edad = 0.f;
 	};
 	TSharedPtr<SWrapBox> FilaObjetos;
-	TSharedPtr<SVerticalBox> Avisos;
+	/** Registro de la izquierda: "Conseguiste Botas (2)". */
+	TSharedPtr<SVerticalBox> Registro;
 	TArray<FAvisoVivo> AvisosVivos;
+	/** Aviso grande de abajo: uno a la vez, los demas esperan su turno. */
+	struct FGanadoPendiente
+	{
+		TStrongObjectPtr<UDatosObjetoJE> Objeto;
+		int32 Copias = 1;
+	};
+	TArray<FGanadoPendiente> PorMostrar;
+	TSharedPtr<SBox> LugarNotificacion;
+	float EdadNotificacion = 0.f;
+	bool bNotificando = false;
 	TSharedPtr<SBox> LugarPanel;
 	bool bPanelAbierto = false;
 	bool bObjetosSucios = true;

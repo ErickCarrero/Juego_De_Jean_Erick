@@ -1,5 +1,6 @@
 #include "EnemigoJE.h"
 #include "SubsistemaCombateJE.h"
+#include "SangreJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
 #include "KitFilo.h"
@@ -626,6 +627,13 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	Empuje = Dir.GetSafeNormal() * Fuerza * (1.f - DatosEnUso->ResistenciaEmpuje);
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
+	if (DatosEnUso->bSangra)
+	{
+		// A media altura y del lado del golpe; mas sangre cuanto mas pesa, y mucha en el golpe que mata.
+		const FVector Herida = GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f) - DirGolpe * 45.f;
+		const float Salpica = Vida <= 0.f ? 3.8f : 0.5f + PesoGolpe + (Info.bCritico ? 0.6f : 0.f);
+		ASangreJE::Crear(this, Herida, DirGolpe, Salpica, DatosEnUso->ColorSangre);
+	}
 	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
 	if (bRegistrar)
 	{
@@ -752,7 +760,7 @@ void AEnemigoJE::CrearBarraJefe()
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(0.f, 28.f, 0.f, 0.f))
+		.Padding(FMargin(0.f, 92.f, 0.f, 0.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot()

@@ -386,6 +386,8 @@ private:
 	int32 HojaApuntada(APlayerController* PC, const APawn* Jugador) const;
 	void AnimarHoja(float DeltaSeconds);
 	FString TextoHud() const;
+	/** Encargo aceptado (vacio si no hay). */
+	FString TextoContrato() const;
 	void CrearHud();
 	static constexpr int32 NumHojas = 3;
 	const FColor ColorTextoHoja = FColor(45, 32, 22);
