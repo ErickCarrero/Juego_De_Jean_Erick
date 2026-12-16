@@ -281,10 +281,39 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		Barra->SetWorldRotation(Dir.Rotation());
 	}
 
+	// Barrido horizontal en dos tramos: el segundo desliza sobre la pared.
+	auto Desplazar = [this](const FVector& Delta)
+	{
+		if (Delta.IsNearlyZero()) return;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(DesplazamientoJE),false,this);
+		const auto Objetos=FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects);
+		const float R=FMath::Clamp(DatosEnUso->AlturaBarra*.20f,20.f,56.f);
+		const FCollisionShape Volumen=FCollisionShape::MakeSphere(R);
+		const FVector Eje(0,0,R+12);
+		FVector P=GetActorLocation(), Restante=Delta;
+		for (int32 I=0;I<2;++I)
+		{
+			FHitResult Hit;
+			if (!GetWorld()->SweepSingleByObjectType(Hit,P+Eje,P+Eje+Restante,FQuat::Identity,Objetos,Volumen,Q))
+			{ P+=Restante; break; }
+			if (Hit.bStartPenetrating) { P+=Hit.Normal*(Hit.PenetrationDepth+.5f); continue; }
+			P+=Restante*Hit.Time+Hit.Normal*.5f;
+			Restante=FVector::VectorPlaneProject(Restante*(1-Hit.Time),Hit.Normal);
+			Restante.Z=0;
+		}
+		FHitResult Piso;
+		if (GetWorld()->LineTraceSingleByObjectType(Piso,P+FVector(0,0,30),P-FVector(0,0,65),Objetos,Q)
+			&& Piso.ImpactNormal.Z>.7f)
+		{
+			P.Z=Piso.ImpactPoint.Z;
+			SetActorLocation(P);
+		}
+	};
+
 	// Empuje de los golpes (se va frenando).
 	if (!Empuje.IsNearlyZero())
 	{
-		SetActorLocation(GetActorLocation() + Empuje * DeltaSeconds);
+		Desplazar(Empuje * DeltaSeconds);
 		Empuje = FMath::VInterpTo(Empuje, FVector::ZeroVector, DeltaSeconds, 8.f);
 	}
 
@@ -317,12 +346,12 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		if (Dist > 1.f)
 		{
-			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), DeltaSeconds, DatosEnUso->Giro));
+			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
 		}
 		const float Deseada = DistanciaDeseada();
 		if (Dist > Deseada)
 		{
-			SetActorLocation(GetActorLocation() + Hacia / Dist * FMath::Min(Vel * DeltaSeconds, Dist - Deseada));
+			Desplazar(Hacia / Dist * FMath::Min(Vel * DeltaSeconds, Dist - Deseada));
 		}
 		if (Reloj <= 0.f)
 		{
@@ -366,7 +395,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		const float Paso = A->DistanciaEmbestida * DeltaSeconds / 0.35f;
 		AvanceEmbestida += Paso;
-		SetActorLocation(GetActorLocation() + GetActorForwardVector() * Paso);
+		Desplazar(GetActorForwardVector() * Paso);
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
@@ -434,8 +463,8 @@ void AEnemigoJE::ActualizarCuerpo(float Dt)
 	{
 		Escala = FMath::Max(0.01f, RestanteMuerte());
 	}
-	Malla->SetRelativeScale3D(DatosEnUso->EscalaMalla * Escala);
 	Escala *= 1.f - 0.07f * FuerzaGolpeado();
+	Malla->SetRelativeScale3D(DatosEnUso->EscalaMalla * Escala);
 	Malla->SetRelativeLocation(DesplazamientoGolpe());
 	Malla->SetRelativeRotation((Estado == EEstadoEnemigoJE::Stagger ? FRotator(-18.f, 0.f, 8.f * FMath::Sin(Tiempo * 14.f)) : FRotator::ZeroRotator) + LadeoGolpe());
 }
@@ -614,7 +643,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return 0.f;
 	}
 	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
-	Vida -= Hecho;
+	Vida = FMath::Max(0.f, Vida-Hecho);
 	SinDano = 0.f;
 	FVector Dir = GetActorLocation() - Info.Origen;
 	Dir.Z = 0.f;

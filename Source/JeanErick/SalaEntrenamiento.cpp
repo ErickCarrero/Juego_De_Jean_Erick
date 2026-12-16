@@ -1,4 +1,6 @@
 #include "SalaEntrenamiento.h"
+#include "Distrito.h"
+#include "ArteOrbital.h"
 
 #include "MonstruoPrueba.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -263,6 +265,42 @@ void ASalaEntrenamiento::Armar()
 void ASalaEntrenamiento::BeginPlay()
 {
 	Super::BeginPlay();
+	Distrito::FKit Dojo(this);
+	if(Dojo.Preparar({TEXT("Tatami"),TEXT("Portico"),TEXT("Farol"),TEXT("Sol"),TEXT("Celosia")}))
+	{
+		Tatami->SetHiddenInGame(true);
+		Lampara->SetHiddenInGame(true);
+		Dojo.Poner(TEXT("Tatami"),FVector::ZeroVector);
+		Dojo.Poner(TEXT("Sol"),FVector(SL-52,0,351));
+		for(float X : {-1100.f,-400.f,300.f,1000.f})
+			Dojo.Poner(TEXT("Portico"),FVector(X,0,0),0,FVector(1,.91,1.17));
+		for(float S : {-1.f,1.f})
+		{
+			for(float X : {-650.f,150.f,950.f}) Dojo.Poner(TEXT("Farol"),FVector(X,S*420,SH-220),0,FVector(1.18));
+			for(float X : {-1020.f,-510.f,0.f,510.f,1020.f})
+				Dojo.Poner(TEXT("Celosia"),FVector(X,S*(SA-56),344),S>0?0:180,FVector(1.13,1,1.19));
+		}
+		Dojo.Montar();
+		for(int32 Indice=0;Indice<Luces.Num();++Indice)
+		{
+			auto* LuzSala=Luces[Indice].Get();
+			LuzSala->SetCastShadows(false);
+			LuzSala->SetIntensity(Indice<3 ? 80.f : 65.f);
+			LuzSala->SetLightColor(Indice<3 ? FLinearColor(1.f,.67f,.42f) : FLinearColor(.54f,.78f,1.f));
+			LuzSala->SetSourceRadius(53.f);
+		}
+	}
+	Orbital::Tinte(Paredes,FLinearColor(.115f,.155f,.21f));
+	Orbital::Tinte(Tatami,FLinearColor(.21f,.32f,.25f));
+	Orbital::Tinte(Rojo,FLinearColor(.57f,.038f,.028f));
+	Orbital::FLote Anillo(this,TEXT("Oro"),FLinearColor(.9f,.49f,.15f),.18f);
+	for(float Radio : {145.f,157.f,455.f,465.f}) Anillo.Orbita(FVector(150,0,4.45),Radio,Radio,4);
+	for(int32 I=0;I<8;++I)
+	{
+		const float A=I*PI/4;
+		Anillo.Pieza(FVector(150+118*FMath::Cos(A),118*FMath::Sin(A),4.45),FVector(25,25,.5),FRotator(0,45+45*I,0));
+	}
+	Anillo.Terminar();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	for (const FVector& P : PuestosMonstruos)

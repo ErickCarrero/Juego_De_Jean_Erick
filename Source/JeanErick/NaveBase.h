@@ -232,4 +232,5 @@ private:
 	TWeakObjectPtr<AMuestraVendible> Casillas[NumCasillas];
 	TArray<int32> Orden;
 	float Tiempo = 0.f;
+	bool bAmbienteAudible = false;
 };

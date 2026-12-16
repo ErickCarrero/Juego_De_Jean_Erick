@@ -16,9 +16,9 @@
 #include "Rendering/DrawElements.h"
 #include "Engine/Texture.h"
 
-const FLinearColor STerminalNave::Verde(0.35f, 1.0f, 0.55f);
-const FLinearColor STerminalNave::Ambar(1.0f, 0.72f, 0.25f);
-const FLinearColor STerminalNave::Gris(0.55f, 0.65f, 0.6f);
+const FLinearColor STerminalNave::Verde(0.18f, 0.96f, 0.76f);
+const FLinearColor STerminalNave::Ambar(1.0f, 0.56f, 0.17f);
+const FLinearColor STerminalNave::Gris(0.62f, 0.75f, 0.8f);
 const FLinearColor STerminalNave::Rojo(1.0f, 0.35f, 0.3f);
 
 namespace
@@ -36,7 +36,7 @@ namespace
 	const FLinearColor Cian(0.35f, 0.85f, 1.f);
 	const FLinearColor Fondo(0.012f, 0.03f, 0.045f);
 	const FLinearColor Texto(0.85f, 0.95f, 1.f);
-	const FLinearColor TextoSuave(0.5f, 0.66f, 0.74f);
+	const FLinearColor TextoSuave(0.67f, 0.8f, 0.85f);
 	const FLinearColor Instalado(0.45f, 1.f, 0.6f);
 
 	FLinearColor ConAlfa(FLinearColor C, float A)
@@ -1144,7 +1144,7 @@ void STerminalNave::Tick(const FGeometry& Geometria, const double TiempoActual, 
 	SCompoundWidget::Tick(Geometria, TiempoActual, Dt);
 	Tiempo += Dt;
 	EdadMensaje += Dt;
-	Apertura = FMath::Min(1.f, Apertura + Dt / 0.28f);
+	Apertura = FMath::Min(1.f, Apertura + Dt / 0.2f);
 	CambioVista = FMath::Min(1.f, CambioVista + Dt / 0.18f);
 	Sacudida = FMath::Max(0.f, Sacudida - Dt * 3.f);
 	DestelloRumbo = FMath::Max(0.f, DestelloRumbo - Dt * 1.4f);

@@ -329,8 +329,10 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	TickPausa(DeltaTime);
 	TickCamara(DeltaTime);
 
+	// Aceptar una entrada vigente al inicio del cuadro aunque este cruce el final de la ventana.
+	const bool Vigente = BufferRestante > 0.f;
 	BufferRestante -= DeltaTime;
-	if (BufferRestante <= 0.f)
+	if (!Vigente)
 	{
 		Buffer = EBuffer::Nada;
 	}
@@ -604,7 +606,12 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 	}
 	const FImpactoJE& I = P.Impacto;
 	const FImpactoJE& D = Arma->Impacto;
-	const FVector Donde = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f);
+	FVector Donde = Objetivo->GetActorLocation() + FVector(0.f, 0.f, 90.f);
+	if (const UPrimitiveComponent* Forma = Cast<UPrimitiveComponent>(Objetivo->GetRootComponent()))
+	{
+		FVector Punto;
+		if (Forma->GetClosestPointOnCollision(C->GetActorLocation(),Punto)>0.f) Donde=Punto;
+	}
 
 	// Pausa de golpe: corta, mas larga en pesados cargados y criticos, nunca exagerada.
 	float PausaS = (I.PausaGolpe > 0.f ? I.PausaGolpe : D.PausaGolpe) * (1.f + 0.6f * CargaUsada) + (Info.bCritico ? 0.015f : 0.f);
@@ -638,7 +645,7 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 	}
 	if (AlImpactar)
 	{
-		AlImpactar(Objetivo, Info, P);
+		AlImpactar(Objetivo, Info, P, Donde);
 	}
 }
 
@@ -758,7 +765,14 @@ void UComponenteCombateJE::Sonar(const TSoftObjectPtr<USoundBase>& Sonido, const
 	}
 	if (S)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, S, Donde, Volumen, FMath::FRandRange(0.94f, 1.06f));
+		// Evitar duplicar una muestra por objetivo en un mismo cuadro.
+		const double Ahora = GetWorld()->GetTimeSeconds();
+		double& Anterior = UltimaVoz.FindOrAdd(Sonido.ToSoftObjectPath(), -1.0);
+		const float Separacion = float(Ahora-Anterior);
+		if (Separacion >= 0.f && Separacion < .021f) return;
+		Anterior = Ahora;
+		const float Ganancia = FMath::Lerp(.48f,1.f,FMath::SmoothStep(.021f,.105f,Separacion));
+		UGameplayStatics::PlaySoundAtLocation(this, S, Donde, Volumen*Ganancia, FMath::FRandRange(.97f, 1.03f));
 	}
 }
 

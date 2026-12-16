@@ -1,4 +1,5 @@
 #include "ClienteNave.h"
+#include "Distrito.h"
 
 #include "NaveTiendaBlockout.h"
 #include "MuestraVendible.h"
@@ -55,6 +56,27 @@ AClienteNave::AClienteNave()
 	Globo->SetVisibility(false);
 }
 
+namespace
+{
+	void VestirCliente(AClienteNave* Actor,UStaticMeshComponent* Torso,UStaticMeshComponent* Rostro)
+	{
+		if(auto* Abrigo=Distrito::Buscar(TEXT("Abrigo")))
+		{
+			Torso->SetStaticMesh(Abrigo);
+			Torso->SetMaterial(0,Abrigo->GetMaterial(0));
+		}
+		if(auto* Forma=Distrito::Buscar(TEXT("Tocado")))
+		{
+			auto* Sombrero=NewObject<UStaticMeshComponent>(Actor);
+			Sombrero->SetupAttachment(Rostro);
+			Sombrero->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Sombrero->SetCanEverAffectNavigation(false);
+			Sombrero->SetStaticMesh(Forma);
+			Sombrero->RegisterComponent();
+		}
+	}
+}
+
 void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel, bool bInEncargo)
 {
 	Nave = InNave;
@@ -68,6 +90,7 @@ void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, 
 		Cuerpo->SetMaterial(0, Piel);
 		Cabeza->SetMaterial(0, Piel);
 	}
+	VestirCliente(this,Cuerpo,Cabeza);
 	Ruta = InNave->RutaEntrada();
 	Paso = 0;
 	Meta = EMeta::Entrar;
@@ -87,6 +110,7 @@ void AClienteNave::IniciarEmpleado(ANaveTiendaBlockout* InNave, UMaterialInterfa
 	{
 		Cabeza->SetMaterial(0, Piel);
 	}
+	VestirCliente(this,Cuerpo,Cabeza);
 	Ruta.Reset();
 	Estado = EEstado::Quieto;
 }

@@ -80,6 +80,9 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sacudida"), O.Sacudida, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones, TEXT("Sangre"), O.bSangre, GGameUserSettingsIni);
+			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
+			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
+			O.PerfilLuz = FMath::Clamp(O.PerfilLuz,0,2);
 			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
 			O.Sensibilidad = FMath::Clamp(O.Sensibilidad, 0.1f, 3.f);
 			O.CampoVision = FMath::Clamp(O.CampoVision, 70.f, 120.f);
@@ -101,6 +104,8 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sacudida"), Sacudida, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("Sangre"), bSangre, GGameUserSettingsIni);
+	GConfig->SetInt(SeccionOpciones,TEXT("PerfilLuz"),PerfilLuz,GGameUserSettingsIni);
+	GConfig->SetBool(SeccionOpciones,TEXT("Pasos"),bPasos,GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -120,6 +125,32 @@ void UInterfazJE::AplicarOpciones()
 		if (UCameraComponent* Cam = K->GetOwner() ? K->GetOwner()->FindComponentByClass<UCameraComponent>() : nullptr)
 		{
 			Cam->SetFieldOfView(O.CampoVision);
+			auto& P = Cam->PostProcessSettings;
+			const bool Rapido = O.PerfilLuz==0;
+			const bool Alto = O.PerfilLuz==2;
+			const bool Lumen = Alto && GetWorld()->GetFeatureLevel() >= ERHIFeatureLevel::SM6;
+			P.bOverride_DynamicGlobalIlluminationMethod = true;
+			P.DynamicGlobalIlluminationMethod = Lumen ? EDynamicGlobalIlluminationMethod::Lumen :
+				(Alto ? EDynamicGlobalIlluminationMethod::ScreenSpace : EDynamicGlobalIlluminationMethod::None);
+			P.bOverride_ReflectionMethod = true;
+			P.ReflectionMethod = Lumen ? EReflectionMethod::Lumen : (Rapido ? EReflectionMethod::None : EReflectionMethod::ScreenSpace);
+			P.bOverride_ScreenSpaceReflectionQuality=true; P.ScreenSpaceReflectionQuality=Alto?80.f:44.f;
+			P.bOverride_ScreenSpaceReflectionIntensity=true; P.ScreenSpaceReflectionIntensity=Alto?74.f:48.f;
+			P.bOverride_ScreenSpaceReflectionMaxRoughness=true; P.ScreenSpaceReflectionMaxRoughness=Alto?.68f:.44f;
+			P.bOverride_AmbientOcclusionIntensity=true; P.AmbientOcclusionIntensity=Rapido?.28f:.78f;
+			P.bOverride_AmbientOcclusionRadius=true; P.AmbientOcclusionRadius=58.f;
+			P.bOverride_AmbientOcclusionRadiusInWS=true; P.AmbientOcclusionRadiusInWS=true;
+			P.bOverride_AmbientOcclusionQuality=true; P.AmbientOcclusionQuality=Rapido?20.f:(Alto?85.f:52.f);
+			P.bOverride_BloomIntensity=true; P.BloomIntensity=Rapido?.18f:(Alto?.61f:.44f);
+			P.bOverride_FilmGrainIntensity=true; P.FilmGrainIntensity=Alto?.055f:0.f;
+			P.bOverride_WhiteTemp=true; P.WhiteTemp=6250.f;
+			P.bOverride_FilmSlope=true; P.FilmSlope=.86f;
+			P.bOverride_ColorGainShadows=true; P.ColorGainShadows=FVector4(.98,1.03,1.12,1);
+			P.bOverride_ColorGainHighlights=true; P.ColorGainHighlights=FVector4(1.05,1.015,.955,1);
+			P.bOverride_AutoExposureSpeedUp=true; P.AutoExposureSpeedUp=3.2f;
+			P.bOverride_AutoExposureSpeedDown=true; P.AutoExposureSpeedDown=1.65f;
+			P.bOverride_LensFlareIntensity=true; P.LensFlareIntensity=Alto?.13f:0.f;
+			UE_LOG(LogTemp,Display,TEXT("ORBITAL perfil=%d GI=%d reflejos=%d"),O.PerfilLuz,int32(P.DynamicGlobalIlluminationMethod),int32(P.ReflectionMethod));
 		}
 	}
 }
@@ -230,6 +261,7 @@ void UInterfazJE::AlEncontrarKit()
 	{
 		return;
 	}
+	if (EnPruebaInterfaz()) FOpcionesJE::Get().PerfilLuz=1;
 	AplicarOpciones();
 	const bool bSaltar = GSaltarMenuUnaVez || HayParametro(TEXT("SinMenu"));
 	GSaltarMenuUnaVez = false;
@@ -240,6 +272,7 @@ void UInterfazJE::AlEncontrarKit()
 	if (EnPruebaInterfaz())
 	{
 		PrepararPrueba();
+		Pasos.StableSort([](const FPasoPrueba& A,const FPasoPrueba& B){return A.Cuando<B.Cuando;});
 	}
 }
 
@@ -444,6 +477,10 @@ void UInterfazJE::PrepararPrueba()
 			MonstruoDePrueba = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + Vista.RotateVector(FVector(280.f, 190.f, 0.f)), Vista + FRotator(0.f, 215.f, 0.f), Params);
 		}
 	});
+	En(7.5f,[this](){ FOpcionesJE::Get().PerfilLuz=0; AplicarOpciones(); });
+	En(7.95f,[Foto](){ Foto(TEXT("15_rapido")); });
+	En(8.f,[this](){ FOpcionesJE::Get().PerfilLuz=2; AplicarOpciones(); });
+	En(9.6f,[this](){ FOpcionesJE::Get().PerfilLuz=1; AplicarOpciones(); });
 	En(8.5f, [Golpear]() { Golpear(20.f, 0.f, false); });
 	En(8.6f, [Foto]() { Foto(TEXT("12_sangre_golpe")); });
 	En(8.9f, [Golpear]() { Golpear(60.f, 500.f, true); });

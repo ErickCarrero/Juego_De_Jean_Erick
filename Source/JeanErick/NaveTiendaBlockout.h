@@ -397,6 +397,15 @@ private:
 	FVector InicioVueloTexto = FVector::ZeroVector;
 	TWeakObjectPtr<APlayerController> CamaraVuelo;
 	TSharedPtr<SWidget> HudContrato;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> MotasOrbitales;
+	TArray<FTransform> AmbienteBase;
+	TArray<FTransform> AmbienteActual;
+	TArray<FTransform> FollajeBase;
+	float EsperaAmbiente=0.f;
+	bool bMedirCuadros=false;
+	TArray<float> MuestraCuadros;
+	float CambioAviso=-1.f;
 	FString TextoAviso;
 	FString TeclaAviso;
 	FColor ColorAviso = FColor::White;

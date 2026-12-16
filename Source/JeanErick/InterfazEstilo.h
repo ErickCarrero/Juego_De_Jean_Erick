@@ -11,13 +11,13 @@
 
 namespace EstiloUI
 {
-	inline const FLinearColor Cian(0.35f, 0.85f, 1.f);
-	inline const FLinearColor Ambar(1.f, 0.72f, 0.3f);
+	inline const FLinearColor Cian(0.21f, 0.95f, 0.75f);
+	inline const FLinearColor Ambar(1.f, 0.57f, 0.18f);
 	inline const FLinearColor Rojo(0.9f, 0.12f, 0.08f);
 	inline const FLinearColor Verde(0.25f, 0.85f, 0.35f);
-	inline const FLinearColor Claro(0.88f, 0.95f, 1.f);
-	inline const FLinearColor Suave(0.5f, 0.62f, 0.7f);
-	inline const FLinearColor Oscuro(0.01f, 0.018f, 0.028f);
+	inline const FLinearColor Claro(1.f, 0.93f, 0.77f);
+	inline const FLinearColor Suave(0.62f, 0.76f, 0.81f);
+	inline const FLinearColor Oscuro(0.006f, 0.012f, 0.029f);
 
 	inline FLinearColor Alfa(FLinearColor C, float A)
 	{
@@ -30,6 +30,13 @@ namespace EstiloUI
 		return FCoreStyle::GetDefaultFontStyle(bNegrita ? "Bold" : "Regular", Tamano);
 	}
 
+	inline FSlateFontInfo Titular(int32 Tamano, int32 Tracking = 100)
+	{
+		FSlateFontInfo F = FCoreStyle::GetDefaultFontStyle("Bold", Tamano);
+		F.LetterSpacing = Tracking;
+		return F;
+	}
+
 	inline const FSlateBrush* Blanco()
 	{
 		return FCoreStyle::Get().GetBrush("WhiteBrush");
@@ -38,12 +45,12 @@ namespace EstiloUI
 	/** Caja blanca de esquinas redondas: se tine con BorderBackgroundColor. */
 	inline const FSlateBrush* Redondo()
 	{
-		static const FSlateRoundedBoxBrush B(FLinearColor::White, 8.f);
+		static const FSlateRoundedBoxBrush B(FLinearColor::White, 5.f);
 		return &B;
 	}
 	inline const FSlateBrush* RedondoChico()
 	{
-		static const FSlateRoundedBoxBrush B(FLinearColor::White, 4.f);
+		static const FSlateRoundedBoxBrush B(FLinearColor::White, 2.f);
 		return &B;
 	}
 

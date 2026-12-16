@@ -85,6 +85,12 @@ public:
 	/** Handles jump pressed inputs from either controls or UI interfaces */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoJumpEnd();
+	virtual bool CanJumpWhileFalling() const override;
+	virtual void OnMovementModeChanged(EMovementMode Anterior, uint8 Personalizado=0) override;
+	virtual void CheckJumpInput(float DeltaTime) override;
+private:
+	double GraciaHasta = -1;
+	double SaltoPendienteHasta = -1;
 
 public:
 

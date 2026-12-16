@@ -1,6 +1,11 @@
 #include "MovimientoFilo.h"
 
 #include "EnhancedInputSubsystems.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InterfazJE.h"
+#include "Materials/MaterialInterface.h"
 #include "EnhancedPlayerInput.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Character.h"
@@ -57,7 +62,16 @@ void UMovimientoFilo::BeginPlay()
 		// Frenado parejo (sin friccion extra): asi frena igual que la animacion de frenar.
 		Mov->bUseSeparateBrakingFriction = true;
 		Mov->BrakingFriction = 0.f;
-		Mov->GroundFriction = 8.f;
+		Mov->GroundFriction = 7.2f;
+		// Pasos cortos junto a esquinas y bordes incluso a baja tasa de cuadros.
+		Mov->MaxSimulationTimeStep = 1.f / 60.f;
+		Mov->MaxSimulationIterations = 10;
+		Mov->BrakingSubStepTime = 1.f / 60.f;
+		Mov->bAlwaysCheckFloor = true;
+		Mov->PerchAdditionalHeight = 10.f;
+		Mov->InitialPushForceFactor = 35.f;
+		Mov->PushForceFactor = 8500.f;
+		Mov->StandingDownwardForceScale = 0.35f;
 		Mov->MinAnalogWalkSpeed = 60.f;
 		Mov->JumpZVelocity = 780.f;
 		Mov->AirControl = 0.75f;
@@ -79,6 +93,7 @@ void UMovimientoFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			S->RemoveMappingContext(Mapa);
 		}
 	}
+	if (CanalPaso) CanalPaso->DestroyComponent();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -105,6 +120,31 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 			S->AddMappingContext(Mapa, 1);
 			bMapaPuesto = true;
 		}
+	}
+
+	// Distancia real y apoyo de la cápsula, independientes de los FPS.
+	const float Rapidez = C->GetVelocity().Size2D();
+	if (Mov->IsFalling()) Caida=FMath::Max(Caida,float(-C->GetVelocity().Z));
+	else if (Mov->IsMovingOnGround())
+	{
+		Recorrido += Rapidez*FMath::Min(DeltaTime,0.06f);
+		const float Zancada=FMath::GetMappedRangeValueClamped(FVector2D(80,800),FVector2D(70,188),Rapidez);
+		if (Caida>320.f || (Rapidez>75.f && Recorrido>=Zancada))
+		{
+			if (FOpcionesJE::Get().bPasos && C->IsLocallyControlled() && !UInterfazJE::HayMenu(this))
+				Apoyo(C, Caida>320.f ? 1.25f : FMath::Clamp(Rapidez/710.f,.35f,1.f));
+			Recorrido=0.f;
+		}
+		if (Rapidez<25.f) Recorrido=0.f;
+		Caida=0.f;
+	}
+	if (CanalPaso && CanalPaso->IsPlaying() && OndaPaso && OndaPaso->GetAvailableAudioByteCount()==0)
+		CanalPaso->Stop();
+	if (auto* Brazo=C->FindComponentByClass<USpringArmComponent>(); Brazo && Brazo->bEnableCameraLag)
+	{
+		const FVector Delta = C->GetVelocity().GetSafeNormal2D()*FMath::Clamp((Rapidez-320.f)*.062f,0.f,30.f);
+		Adelanto = FMath::VInterpTo(Adelanto,Delta,DeltaTime,5.5f);
+		Brazo->TargetOffset=Adelanto;
 	}
 
 	const bool bLibre = !(Bloqueado && Bloqueado());
@@ -139,9 +179,9 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	bSprint = bSprintPedido && bMueve && (FMath::Abs(Angulo) <= 70.f || bPruebaSprint) && FactorVelocidad > 0.5f;
 
 	// El tope de velocidad no salta: al entrar en sprint sube de a poco (el cuerpo se inclina y la zancada se
-	// alarga con la velocidad real) y al soltar baja de a poco hasta el trote. Lo demas (caminar, guardia) es directo.
+	// alarga con la velocidad real) y al soltar vuelve al trote y CharacterMovement absorbe el frenado. Lo demas (caminar, guardia) es directo.
 	const float VelObj = (bSprint ? VelSprint : (bCaminar ? VelCaminar : VelTrote)) * FactorVelocidad;
-	if (VelMaxActual < 0.f)
+	if (VelMaxActual < 0.f || (!bSprint && !bTecla && VelMaxActual > VelObj))
 	{
 		VelMaxActual = VelObj;
 	}
@@ -171,7 +211,9 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	Mov->MaxWalkSpeed = VelMaxActual * MultVel;
 	Mov->JumpZVelocity = 780.f * MultSalto;
-	Mov->MaxAcceleration = Aceleracion;
+	// Suavizar el primer apoyo sin demorar un cambio de dirección.
+	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);
+	Mov->MaxAcceleration = Aceleracion * (Mov->IsMovingOnGround() ? FMath::Lerp(0.88f,1.f,FMath::SmoothStep(0.f,1.f,Apoyo)) : 1.f);
 
 	// Al soltar desde mas rapido que el trote, frena mas fuerte: para en la misma distancia que la animacion.
 	if (!bMueve)
@@ -207,4 +249,52 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		Mov->bOrientRotationToMovement = false;
 		Mov->bUseControllerDesiredRotation = true;
 	}
+}
+
+// Una voz reutilizable. Golpe grave y roce corto, con resonancia propia de cada piso.
+void UMovimientoFilo::Apoyo(ACharacter* C,float Fuerza)
+{
+	if (!GetWorld()->GetAudioDeviceRaw()) return;
+	const auto* Suelo=C->GetCharacterMovement()->CurrentFloor.HitResult.GetComponent();
+	const auto* Mat=Suelo ? Suelo->GetMaterial(0):nullptr;
+	const FString Piso=(Mat ? Mat->GetPathName() : FString()) + (Suelo ? Suelo->GetName() : FString());
+	const bool Nave=Suelo && Suelo->GetOwner() && Suelo->GetOwner()->GetClass()->GetName().Contains(TEXT("NaveBase"));
+	const bool Metal=Nave || Piso.Contains(TEXT("PisoNave")) || Piso.Contains(TEXT("Metal")) || Piso.Contains(TEXT("Casco"));
+	const bool Madera=Piso.Contains(TEXT("Suelo")) || Piso.Contains(TEXT("Madera"));
+	constexpr int32 Hz=24000;
+	if (!CanalPaso)
+	{
+		OndaPaso=NewObject<USoundWaveProcedural>(this);
+		OndaPaso->SetSampleRate(Hz);
+		OndaPaso->NumChannels=1;
+		OndaPaso->Duration=INDEFINITELY_LOOPING_DURATION;
+		CanalPaso=NewObject<UAudioComponent>(C);
+		CanalPaso->bAutoActivate=false;
+		CanalPaso->bOverrideAttenuation=true;
+		CanalPaso->AttenuationOverrides.bSpatialize=true;
+		CanalPaso->AttenuationOverrides.AttenuationShapeExtents=FVector(480,0,0);
+		CanalPaso->AttenuationOverrides.FalloffDistance=750.f;
+		CanalPaso->SetSound(OndaPaso);
+		CanalPaso->RegisterComponent();
+	}
+	CanalPaso->Stop();
+	OndaPaso->ResetAudio();
+	FRandomStream Azar(77 + (++PasoActual));
+	const float HzBase=(Metal?182.f:(Madera?109.f:84.f))*Azar.FRandRange(.94f,1.06f);
+	TArray<int16> Datos;
+	Datos.Reserve(4320);
+	float Ruido=0;
+	for (int32 I=0;I<4320;++I)
+	{
+		const float T=float(I)/Hz;
+		Ruido=FMath::Lerp(Ruido,Azar.FRandRange(-1.f,1.f),Metal?.7f:.37f);
+		const float A=2*PI*HzBase*T;
+		const float Sonido=(.52f*FMath::Sin(A)+Ruido)*FMath::Exp(-34*T)
+			+ (Metal?.18f:.09f)*FMath::Sin(A*(Metal?5.7f:2.6f))*FMath::Exp(-25*T);
+		Datos.Add(int16(8600*Sonido*Fuerza*FMath::Min(1.f,T*800)));
+	}
+	OndaPaso->QueueAudio(reinterpret_cast<const uint8*>(Datos.GetData()),Datos.Num()*sizeof(int16));
+	CanalPaso->SetWorldLocation(C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight()) + C->GetActorRightVector()*(PasoActual%2?14:-14));
+	CanalPaso->Play();
+	if (PasoActual==1) UE_LOG(LogTemp,Display,TEXT("ORBITAL inicio de pasos sobre %s"),*Piso);
 }

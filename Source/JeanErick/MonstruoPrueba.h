@@ -18,6 +18,7 @@ class JEANERICK_API AMonstruoPrueba : public AEnemigoJE
 
 public:
 	AMonstruoPrueba();
+	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
 	float VidaMax = 300.f;

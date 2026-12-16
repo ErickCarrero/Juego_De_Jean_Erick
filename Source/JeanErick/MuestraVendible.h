@@ -51,10 +51,14 @@ public:
 
 	/** La pega al jugador (sin fisica ni colision) o la suelta delante de el. */
 	void Recoger(AActor* Portador);
-	void Soltar(const FVector& Donde);
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	bool Soltar(const FVector& Donde);
 
 	bool EstaCargada() const { return bCargada; }
 
 private:
+	float TiempoRecogida = 0.f;
+	FVector OrigenRecogida = FVector::ZeroVector;
 	bool bCargada = false;
 };

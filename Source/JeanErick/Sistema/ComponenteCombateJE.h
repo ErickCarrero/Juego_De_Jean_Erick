@@ -116,7 +116,7 @@ public:
 	/** Empiezan los cuadros del golpe (polvo, chispas que no dependen de pegarle a algo). */
 	TFunction<void(const FPasoAtaqueJE&, ESerieAtaqueJE)> AlAbrirGolpe;
 	/** Le pego a alguien. */
-	TFunction<void(AActor*, const FInfoDanoJE&, const FPasoAtaqueJE&)> AlImpactar;
+	TFunction<void(AActor*, const FInfoDanoJE&, const FPasoAtaqueJE&, const FVector&)> AlImpactar;
 	/** La carga llego al maximo. */
 	TFunction<void()> AlCargaLista;
 	/** Hacia donde pide moverse el jugador (mundo, sin Z). */
@@ -146,6 +146,7 @@ private:
 	float T = 0.f;
 	/** Segundos reales desde que empezo (seguro contra ataques trabados). */
 	float TiempoReal = 0.f;
+	TMap<FSoftObjectPath, double> UltimaVoz;
 	float RitmoBase = 1.f;
 	bool bCancelable = false;
 	bool bEfectoHecho = false;

@@ -1,4 +1,4 @@
-﻿#include "FiloAnimInstance.h"
+#include "FiloAnimInstance.h"
 
 #include "MovimientoFilo.h"
 #include "Animation/AnimSequence.h"
@@ -177,7 +177,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	bR_Aterrizar = bEnSuelo && bCaidaFuerte;
 	bR_AterrizarSuaveMover = bEnSuelo && !bCaidaFuerte && bQuiereMoverse;
 	bR_AterrizarSuaveQuieto = bEnSuelo && !bCaidaFuerte && !bQuiereMoverse;
-	bR_AterrizajeMover = bQuiereMoverse && TiempoEstado > 0.06f;
+	// A velocidad de carrera la pose de aterrizaje estático arrastra ambos pies.
+	bR_AterrizajeMover = bQuiereMoverse && TiempoEstado > FMath::Lerp(.06f,.026f,FMath::SmoothStep(260.f,600.f,Velocidad));
 	bR_AterrizajeQuieto = TiempoEstado > 0.4f;
 	if (bEnSuelo)
 	{
@@ -239,7 +240,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// El sprint empieza desde el trote (las dos mezclas arrancan con el mismo trote) y no se sale hasta volver a
 	// velocidad de trote: la mezcla del sprint baja sola de la zancada ninja al trote mientras frena.
 	bR_Sprint = bSprint && bQuiereMoverse && Velocidad > 540.f;
-	bR_SalirSprint = !bSprint && bQuiereMoverse && Velocidad < 630.f;
+	bR_SalirSprint = !bSprint && bQuiereMoverse;
 
 	// Frenar con distance matching: con frenado parejo al personaje le faltan v^2/(2*frenado) cm para parar; se busca
 	// el cuadro de la animacion al que le falta lo mismo. Sirve para cualquier velocidad y cualquier frenado.
@@ -331,8 +332,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// En sprint la inclinacion por acelerar va al torso (InclinacionSprint), no a todo el cuerpo.
 	const float FrenteObj = FMath::Clamp(AcelLocal.X / 2400.f * 6.f, -6.f, 6.f) * Factor * (bAnimConInclinacion ? 0.25f : 1.f)
 		* (1.f - IntensidadSprint);
-	const float IntensidadObj = bEnSuelo ? FMath::Clamp((Velocidad - 600.f) / 200.f, 0.f, 1.f) : IntensidadSprint;
-	IntensidadSprint = FMath::FInterpTo(IntensidadSprint, IntensidadObj, Dt, 10.f);
+	const float IntensidadObj = bSprint ? FMath::SmoothStep(540.f, 800.f, Velocidad) : 0.f;
+	IntensidadSprint = FMath::Lerp(IntensidadSprint, IntensidadObj, 1.f-FMath::Exp(-(bSprint ? 11.f : 19.f)*Dt));
 	const bool bEnEstadoSprint = Estado == EstSprint;
 	const float InclSprintObj = bEnEstadoSprint ? FMath::Clamp(AcelLocal.X / 600.f * 4.f, -4.f, 5.f) * FMath::Max(IntensidadSprint, 0.3f) : 0.f;
 	InclinacionSprint = FMath::FInterpTo(InclinacionSprint, InclSprintObj, Dt, 5.f);
@@ -352,7 +353,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
 	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
 	const float PesoObj = (!bRaizMontaje && (bQuiereMoverse || !bEnSuelo || (!bMontaje && Velocidad > 60.f))) ? 1.f : 0.f;
-	PesoSoloTorso = FMath::FInterpTo(PesoSoloTorso, PesoObj, Dt, 9.f);
+	PesoSoloTorso = FMath::Lerp(PesoSoloTorso, PesoObj, 1.f-FMath::Exp(-(PesoObj > PesoSoloTorso ? 17.f : 10.f)*Dt));
 
 	// ---------------------------------------------------------------- Foot IK
 	// Se mide el piso debajo de cada pie: si un pie queda mas abajo (escalon, rampa) baja la cadera y la pierna
@@ -368,19 +369,24 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 			float Obj = 0.f;
 			FHitResult Golpe;
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(PiesFilo), false, C);
-			if (bEnSuelo && Mundo->LineTraceSingleByChannel(Golpe, FVector(P.X, P.Y, BaseZ + 55.f), FVector(P.X, P.Y, BaseZ - 60.f), ECC_Visibility, Q))
+			// Apoyar en superficies transitables. Evitar que el pie suba a un objeto suelto.
+			if (bEnSuelo && Mundo->LineTraceSingleByChannel(Golpe, FVector(P.X, P.Y, BaseZ + 45.f), FVector(P.X, P.Y, BaseZ - 60.f), ECC_Pawn, Q)
+				&& C->GetCharacterMovement()->IsWalkable(Golpe) && Golpe.GetComponent()
+				&& Golpe.GetComponent()->CanCharacterStepUp(C))
 			{
-				Obj = FMath::Clamp(Golpe.ImpactPoint.Z - BaseZ, -45.f, 45.f);
+				// Limitar el alcance de la pierna al borde de un desnivel.
+				const float Altura = float(Golpe.ImpactPoint.Z - BaseZ);
+				Obj = FMath::Abs(Altura) < .65f ? 0.f : FMath::Clamp(Altura, -26.f, 29.f);
 			}
-			Z = FMath::FInterpTo(Z, Obj, Dt, 15.f);
+			Z = FMath::Lerp(Z,Obj,1.f-FMath::Exp(-(Obj>Z ? 27.f : 16.f)*Dt));
 		};
 		Medir(TEXT("foot_l"), IzqZ);
 		Medir(TEXT("foot_r"), DerZ);
-		PelvisZ = FMath::FInterpTo(PelvisZ, FMath::Min3(IzqZ, DerZ, 0.f), Dt, 12.f);
+		PelvisZ = FMath::Lerp(PelvisZ, FMath::Max(-17.f,FMath::Min3(IzqZ, DerZ, 0.f)), 1.f-FMath::Exp(-16.f*Dt));
 		PieIzqIK = FVector(0.f, 0.f, IzqZ);
 		PieDerIK = FVector(0.f, 0.f, DerZ);
 		PelvisIK = FVector(0.f, 0.f, PelvisZ);
 	}
-	AlfaPiesIK = FMath::FInterpTo(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, Dt, 10.f);
+	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? 22.f : 15.f)*Dt));
 	bBloquearPies = bEnSuelo && GetRootMotionMontageInstance() == nullptr;
 }

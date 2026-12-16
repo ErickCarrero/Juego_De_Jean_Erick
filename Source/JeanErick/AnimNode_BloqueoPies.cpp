@@ -61,10 +61,12 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			continue;
 		}
 
-		const bool bAbajo = BolaMalla.Z < AltoApoyo;
+		// Histéresis al apoyar y soltar. Evita perder el anclaje entre dos poses bajas.
+		const float Umbral = FMath::Max(AltoApoyo,2.6f);
+		const bool bAbajo = BolaMalla.Z < (P.bClavado ? Umbral+1.5f : Umbral);
 		if (!P.bClavado)
 		{
-			if (bAbajo && Velocidad < VelocidadApoyo)
+			if (bAbajo && Velocidad < VelocidadApoyo * 1.32f)
 			{
 				// Se clava donde se ve ahora (si venia volviendo de otro clavo, todavia no llego a la animacion).
 				const FVector Visto = P.Soltando > 0.f ? P.DesfaseAlSoltar * FMath::SmoothStep(0.f, 1.f, P.Soltando) : FVector::ZeroVector;

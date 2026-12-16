@@ -26,6 +26,8 @@ struct JEANERICK_API FOpcionesJE
 	/** 0 = sin sacudida de camara, 1 = la normal. */
 	float Sacudida = 1.f;
 	bool bSangre = true;
+	int32 PerfilLuz = 1;
+	bool bPasos = true;
 
 	static FOpcionesJE& Get();
 	void Guardar() const;

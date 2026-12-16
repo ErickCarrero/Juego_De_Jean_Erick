@@ -94,4 +94,13 @@ private:
 	bool bMapaPuesto = false;
 	float VelAlSoltar = 0.f;
 	float GiroBloqueado = 0.f;
+	float Recorrido = 0.f;
+	float Caida = 0.f;
+	int32 PasoActual = 0;
+	FVector Adelanto = FVector::ZeroVector;
+	UPROPERTY(Transient)
+	TObjectPtr<class UAudioComponent> CanalPaso;
+	UPROPERTY(Transient)
+	TObjectPtr<class USoundWaveProcedural> OndaPaso;
+	void Apoyo(ACharacter* C, float Fuerza);
 };

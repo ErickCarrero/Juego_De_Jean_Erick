@@ -58,8 +58,8 @@ void AJeanErickCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
 		
 		// Jumping
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &AJeanErickCharacter::DoJumpStart);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &AJeanErickCharacter::DoJumpEnd);
 
 		// Moving
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AJeanErickCharacter::Move);
@@ -124,7 +124,13 @@ void AJeanErickCharacter::DoLook(float Yaw, float Pitch)
 
 void AJeanErickCharacter::DoJumpStart()
 {
-	// signal the character to jump
+	// Un toque antes del aterrizaje se consume una sola vez si se agotó el doble salto.
+	if (GetCharacterMovement()->IsFalling() && JumpCurrentCount>=JumpMaxCount)
+	{
+		SaltoPendienteHasta = GetWorld()->GetTimeSeconds()+0.12;
+		return;
+	}
+	SaltoPendienteHasta=-1;
 	Jump();
 }
 
@@ -132,4 +138,28 @@ void AJeanErickCharacter::DoJumpEnd()
 {
 	// signal the character to stop jumping
 	StopJumping();
+}
+
+bool AJeanErickCharacter::CanJumpWhileFalling() const
+{
+	return Super::CanJumpWhileFalling() || (JumpCurrentCount==0 && GetWorld() && GetWorld()->GetTimeSeconds()<=GraciaHasta);
+}
+
+void AJeanErickCharacter::OnMovementModeChanged(EMovementMode Anterior,uint8 Personalizado)
+{
+	Super::OnMovementModeChanged(Anterior,Personalizado);
+	if (!GetWorld()) return;
+	GraciaHasta=Anterior==MOVE_Walking && GetCharacterMovement()->IsFalling() && GetVelocity().Z<=0
+		? GetWorld()->GetTimeSeconds()+0.10 : -1.0;
+	if (GetCharacterMovement()->MovementMode==MOVE_None) SaltoPendienteHasta=-1;
+}
+
+void AJeanErickCharacter::CheckJumpInput(float Dt)
+{
+	if (SaltoPendienteHasta>=0 && GetCharacterMovement()->IsMovingOnGround())
+	{
+		if (GetWorld()->GetTimeSeconds()<=SaltoPendienteHasta && !UInterfazJE::HayMenu(this)) Jump();
+		SaltoPendienteHasta=-1;
+	}
+	Super::CheckJumpInput(Dt);
 }

@@ -95,6 +95,7 @@ private:
 	/** Vida que se va vaciando detras de la barra (lo que acaban de quitar). */
 	float Rastro = 1.f;
 	float Reloj = 0.f;
+	float EntradaPanel = 0.f;
 
 	struct FAvisoVivo
 	{

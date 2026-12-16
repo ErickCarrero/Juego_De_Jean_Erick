@@ -1,4 +1,6 @@
 #include "NaveTiendaBlockout.h"
+#include "Distrito.h"
+#include "ArteOrbital.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
@@ -936,7 +938,7 @@ void ANaveTiendaBlockout::ColocarEtiquetas()
 			continue;
 		}
 		// Pegada a la tablita de madera del frente del exhibidor, mirando a la entrada.
-		Etiqueta->SetRelativeLocation(LocalExhibidor(i) + FVector(-56.f, 0.f, 50.f));
+		Etiqueta->SetRelativeLocation(LocalExhibidor(i) + FVector(-60.f, 0.f, 50.f));
 		Etiqueta->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
 		Etiqueta->SetText(FText::FromString(TEXT("Vacio")));
 	}
@@ -1438,6 +1440,41 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if(bMedirCuadros && !UInterfazJE::HayMenu(this) && DeltaSeconds>0.f)
+	{
+		MuestraCuadros.Add(DeltaSeconds*1000.f);
+		if(MuestraCuadros.Num()==300)
+		{
+			MuestraCuadros.Sort();
+			UE_LOG(LogTemp,Display,TEXT("TIENDA_MS n=300 p50=%.2f p95=%.2f max=%.2f"),MuestraCuadros[149],MuestraCuadros[284],MuestraCuadros.Last());
+			MuestraCuadros.Reset();
+		}
+	}
+	EsperaAmbiente-=DeltaSeconds;
+	const bool bEnTienda=FVector::DistSquared(GetActorLocation(),Jugador->GetActorLocation()) < FMath::Square(Largo*.67f);
+	if (MotasOrbitales && EsperaAmbiente<=0.f && bEnTienda && !UInterfazJE::HayMenu(this))
+	{
+		const float T=World->GetTimeSeconds();
+		const bool bDetalle=FOpcionesJE::Get().PerfilLuz>0;
+		EsperaAmbiente=bDetalle?1.f/30.f:.16f;
+		if (MotasOrbitales->IsVisible()!=bDetalle) MotasOrbitales->SetVisibility(bDetalle);
+		if (bDetalle)
+		{
+			for(int32 I=0;I<AmbienteBase.Num();++I)
+			{
+				const float F=T*.63f+I*2.41f;
+				AmbienteActual[I].SetLocation(AmbienteBase[I].GetLocation()+FVector(32*FMath::Sin(F),19*FMath::Cos(F*.8f),44*FMath::Sin(.57f*F)));
+				AmbienteActual[I].SetScale3D(AmbienteBase[I].GetScale3D()*(.61f+.38f*FMath::Sin(2*F)));
+			}
+			MotasOrbitales->BatchUpdateInstancesTransforms(0,AmbienteActual,false,true,true);
+			for(int32 I=0;I<FollajeBase.Num();++I)
+			{
+				FTransform Hoja=FollajeBase[I];
+				Hoja.AddToTranslation(FVector(3*FMath::Sin(T*1.6f+.7f*I),2*FMath::Cos(T+.6f*I),0));
+				Decor[DHojas]->UpdateInstanceTransform(I,Hoja,false,I==FollajeBase.Num()-1,true);
+			}
+		}
+	}
 	bJugadorCerca = FVector::Dist2D(Jugador->GetActorLocation(), PosicionTerminal()) < DistanciaTerminal;
 
 	// E llega por Enhanced Input (bPidioUsar) o, de respaldo, por el flanco de la tecla.
@@ -1445,18 +1482,18 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
-	if (bUsar && !Terminal.IsValid())
+	if (bUsar && !Terminal.IsValid() && !UInterfazJE::HayMenu(this))
 	{
 		Interactuar(PC, Jugador);
 	}
 
 	// G suelta lo que cargas.
 	const bool bGAbajo = PC->IsInputKeyDown(EKeys::G);
-	if (bGAbajo && !bGAnterior && Cargada.IsValid() && !Terminal.IsValid())
+	if (bGAbajo && !bGAnterior && Cargada.IsValid() && !Terminal.IsValid() && !UInterfazJE::HayMenu(this))
 	{
 		const FVector Frente = Jugador->GetActorLocation() + Jugador->GetActorForwardVector() * 90.f + FVector(0.f, 0.f, 20.f);
-		Cargada->Soltar(Frente);
-		Cargada = nullptr;
+		if (Cargada->Soltar(Frente)) Cargada = nullptr;
+		else MostrarAviso(TEXT("Necesitas más espacio"), Frente, FColor(255,183,90));
 	}
 	bGAnterior = bGAbajo;
 
@@ -1477,7 +1514,7 @@ FVector ANaveTiendaBlockout::PosicionVentas() const
 AMuestraVendible* ANaveTiendaBlockout::MuestraMasCercana(const APawn* Jugador) const
 {
 	AMuestraVendible* Mejor = nullptr;
-	float MejorDist = DistanciaRecoger;
+	float MejorDist = DistanciaRecoger * 1.5f;
 	for (TActorIterator<AMuestraVendible> It(GetWorld()); It; ++It)
 	{
 		if (It->EstaCargada() || It->bEnJaula)
@@ -1485,9 +1522,15 @@ AMuestraVendible* ANaveTiendaBlockout::MuestraMasCercana(const APawn* Jugador) c
 			continue;
 		}
 		const float D = FVector::Dist(Jugador->GetActorLocation(), It->GetActorLocation());
-		if (D < MejorDist)
+		if (D >= DistanciaRecoger) continue;
+		const FVector Hacia = (It->GetActorLocation()-Jugador->GetActorLocation()).GetSafeNormal2D();
+		const float Puntaje = D * (1.f-0.25f*FVector::DotProduct(Hacia,Jugador->GetActorForwardVector()));
+		if (Puntaje < MejorDist)
 		{
-			MejorDist = D;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(VerMuestra),false,Jugador);
+			Q.AddIgnoredActor(*It);
+			if (GetWorld()->LineTraceTestByChannel(Jugador->GetActorLocation()+FVector(0,0,35),It->GetActorLocation(),ECC_Visibility,Q)) continue;
+			MejorDist = Puntaje;
 			Mejor = *It;
 		}
 	}
@@ -1882,12 +1925,16 @@ void ANaveTiendaBlockout::CrearHud()
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Bottom)
-		.Padding(FMargin(0.f, 0.f, 0.f, 160.f))
+		.Padding(FMargin(0.f,0.f,0.f,164.f))
 		[
 			SNew(SBorder)
+			.ColorAndOpacity_Lambda([Yo](){
+				const float T=Yo.IsValid() && Yo->GetWorld() ? Yo->GetWorld()->GetTimeSeconds()-Yo->CambioAviso : 1.f;
+				return FLinearColor(1.f,1.f,1.f,.35f+.65f*FMath::SmoothStep(0.f,.16f,T));
+			})
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.04f, 0.03f, 0.02f, 0.72f))
-			.Padding(FMargin(12.f, 8.f))
+			.BorderBackgroundColor(FLinearColor(0.006f, 0.018f, 0.036f, 0.93f))
+			.Padding(FMargin(18.f, 10.f))
 			.Visibility_Lambda([Yo, SinTerminal]()
 			{
 				return SinTerminal() && !Yo->TextoAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
@@ -1901,7 +1948,7 @@ void ANaveTiendaBlockout::CrearHud()
 				[
 					SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-					.BorderBackgroundColor(FLinearColor(1.f, 0.82f, 0.4f, 1.f))
+					.BorderBackgroundColor(EstiloUI::Ambar)
 					.Padding(FMargin(9.f, 2.f))
 					.Visibility_Lambda([Yo]()
 					{
@@ -1952,7 +1999,7 @@ void ANaveTiendaBlockout::CrearHud()
 			[
 				SNew(STextBlock)
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
-				.ColorAndOpacity(FLinearColor(1.f, 0.85f, 0.5f))
+				.ColorAndOpacity(EstiloUI::Ambar)
 				.Text_Lambda([Yo]()
 				{
 					return Yo.IsValid() ? FText::FromString(Yo->TextoHud()) : FText::GetEmpty();
@@ -2003,7 +2050,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	{
 		TiempoGanancia -= DeltaSeconds;
 		const float Avance = 1.f - FMath::Max(TiempoGanancia, 0.f) / 1.6f;
-		CartelGanancia->SetWorldLocation(InicioGanancia + FVector(0.f, 0.f, 90.f * Avance));
+		CartelGanancia->SetWorldLocation(InicioGanancia + FVector(0.f, 0.f, 95.f * (1.f - FMath::Square(1.f-Avance))));
 		MirarCamara(CartelGanancia);
 		if (TiempoGanancia <= 0.f)
 		{
@@ -2189,7 +2236,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
 		{
-			Texto = FString::Printf(TEXT("[E] Recoger %s  (%d cr)"), *Muestra->Nombre, Muestra->Valor);
+			Texto = FString::Printf(TEXT("[E] Recoger %s    ·    %d cr"), *Muestra->Nombre, Muestra->Valor);
 			Donde = Muestra->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 		}
 	}
@@ -2197,6 +2244,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
 	CartelUsar->SetVisibility(false);
+	const FString Ultimo=TextoAviso;
 	TeclaAviso.Reset();
 	TextoAviso = Texto;
 	ColorAviso = Color;
@@ -2205,6 +2253,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		TeclaAviso = Texto.Mid(1, 1);
 		TextoAviso = Texto.Mid(4).TrimStart();
 	}
+	if (Ultimo!=TextoAviso) CambioAviso=GetWorld()->GetTimeSeconds();
 	(void)Donde;
 
 	for (UTextRenderComponent* Etiqueta : EtiquetasJaulas)
@@ -2257,6 +2306,322 @@ void ANaveTiendaBlockout::RepartirMuestras()
 void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
+	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
+	auto Pintura = [this](UInstancedStaticMeshComponent* M, FLinearColor Color)
+	{
+		Orbital::Tinte(M,Color);
+		if (auto** Plano=MapaRectos.Find(M)) Orbital::Tinte(*Plano,Color);
+	};
+	Pintura(Suelo,FLinearColor(.275f,.143f,.085f));
+	Pintura(Paredes,FLinearColor(.056f,.127f,.172f));
+	Pintura(Decor[DMadera],FLinearColor(.125f,.052f,.038f));
+	Pintura(Decor[DTapete],FLinearColor(.29f,.027f,.035f));
+	Pintura(Decor[DHojas],FLinearColor(.035f,.34f,.205f));
+	Pintura(Exhibidores,FLinearColor(.025f,.18f,.165f));
+	Pintura(MostradorVentas,FLinearColor(.04f,.19f,.18f));
+	Postproceso->Settings.ColorSaturation=FVector4(1.03f,1.05f,1.05f,1.f);
+	Postproceso->Settings.VignetteIntensity=.26f;
+	Postproceso->Settings.BloomIntensity=.49f;
+	for (int32 I=0; I<Luces.Num(); ++I)
+	{
+		Luces[I]->SetLightColor(I%3==1 ? FLinearColor(1.f,.64f,.35f) : FLinearColor(.44f,.70f,1.f));
+		Luces[I]->SetSourceRadius(33.f);
+		Luces[I]->ContactShadowLength=.028f;
+		Luces[I]->SetIntensity(IntensidadLuces*(I%3==1 ? 1.28f : .9f));
+	}
+	const float Fondo = Largo*.5f-GrosorParedes;
+	const float RX = FMath::Max(300.f,FilasExhibidores*SeparacionExhibidores*.5f+100.f);
+	const float RY = FMath::Max(300.f,ColumnasExhibidores*SeparacionExhibidores*.5f+100.f);
+	Distrito::FKit KitInterior(this);
+	if (bDecoracion && FMath::IsNearlyEqual(Largo,4800.f) && FMath::IsNearlyEqual(Ancho,2700.f)
+		&& KitInterior.Preparar({TEXT("Vitrina"),TEXT("Mostrador"),TEXT("Portico"),TEXT("Botica"),TEXT("Artesonado"),TEXT("Parquet"),TEXT("Jardin"),TEXT("Arcon"),TEXT("Santuario"),TEXT("Puerta"),TEXT("Sol"),TEXT("Farol"),TEXT("Celosia"),TEXT("Tablon")}))
+	{
+		auto Ocultar=[this](UInstancedStaticMeshComponent* Componente)
+		{
+			if(!Componente) return;
+			Componente->SetHiddenInGame(true);
+			if(auto** Plano=MapaRectos.Find(Componente)) (*Plano)->SetHiddenInGame(true);
+		};
+		for(auto* C : {Exhibidores.Get(),MostradorVentas.Get(),MostradorMisiones.Get(),Bodega.Get()}) Ocultar(C);
+		for(int32 J=0;J<Decor.Num();++J)
+			if(J!=DEspacio && J!=DVidrio && J!=DHolo && J!=DCriatura && J!=DPapel) Ocultar(Decor[J]);
+		// Dejar los huecos estelares por delante del revestimiento.
+		for(int32 J=0;J<Decor[DEspacio]->GetInstanceCount();++J)
+		{
+			FTransform Forma;
+			Decor[DEspacio]->GetInstanceTransform(J,Forma);
+			FVector Centro=Forma.GetLocation();
+			Centro.Y-=FMath::Sign(Centro.Y)*19.f;
+			Forma.SetLocation(Centro);
+			Decor[DEspacio]->UpdateInstanceTransform(J,Forma,false,true,true);
+		}
+		if(bConTecho) KitInterior.Poner(TEXT("Artesonado"),FVector::ZeroVector);
+		KitInterior.Poner(TEXT("Parquet"),FVector::ZeroVector);
+		KitInterior.Poner(TEXT("Mostrador"),FVector(2150,0,0));
+		KitInterior.Poner(TEXT("Mostrador"),FVector(0,1100,0),90,FVector(1,.615,1));
+		KitInterior.Poner(TEXT("Santuario"),FVector(2060,0,0));
+		KitInterior.Poner(TEXT("Puerta"),FVector(2359,-1100,0));
+		KitInterior.Poner(TEXT("Puerta"),FVector(-2359,1140,0),180);
+		CartelVentas->SetRelativeLocation(FVector(1897,0,439));
+		CartelComputadora->SetRelativeLocation(FVector(2306,-1100,345));
+		CartelEntrenamiento->SetRelativeLocation(FVector(-2306,1140,345));
+		CartelMisiones->SetRelativeLocation(FVector(0,1280,425));
+		CartelTablero->SetRelativeLocation(FVector(0,-1277,430));
+		CartelBodega->SetRelativeLocation(FVector(2325,1100,330));
+		KitInterior.Poner(TEXT("Sol"),FVector(2324,0,307));
+		KitInterior.Poner(TEXT("Sol"),FVector(0,1278,234),90,FVector(.53f));
+		KitInterior.Poner(TEXT("Tablon"),FVector(0,-1301,0));
+		for(float S : {-1.f,1.f})
+		{
+			KitInterior.Poner(TEXT("Celosia"),FVector(2334,729*S,289),-90,FVector(.88,1,1.4));
+			KitInterior.Poner(TEXT("Celosia"),FVector(-2334,655*S,289),90,FVector(1.62,1,1.4));
+			for(float X : {-2110.f,-418.f,414.f,1910.f})
+				KitInterior.Poner(TEXT("Jardin"),FVector(X,S*1180,2));
+			KitInterior.Poner(TEXT("Jardin"),FVector(2140,S*378,2),0,FVector(.82));
+			for(int32 J=0;J<9;++J)
+			{
+				const float X=-1940+J*481;
+				if(bConTecho)
+				{
+					const float Esc=J%2 ? .82f : 1.1f;
+					KitInterior.Poner(TEXT("Farol"),FVector(X,S*412,565-157*Esc),0,FVector(Esc));
+					KitInterior.Poner(TEXT("Farol"),FVector(X,S*828,431),0,FVector(.76));
+				}
+			}
+			auto Estantes=[&](float A0,float A1,int32 N)
+			{
+				for(int32 J=0;J<N;++J)
+					KitInterior.Poner(TEXT("Botica"),FVector(FMath::Lerp(A0,A1,(J+.5f)/N),S*1271,0),S>0 ? 0:180,FVector((A1-A0)/(N*314),1,1));
+			};
+			Estantes(-2050,-423,5);
+			Estantes(423,S<0 ? 1900 : 1400,S<0 ? 5:3);
+		}
+		for(int32 J=0;J<10 && bConTecho;++J)
+			KitInterior.Poner(TEXT("Portico"),FVector(J==4 ? -378 : (J==5 ? 378 : -2180+J*481),0,0));
+		for(int32 J=0;J<NumExhibidores();++J)
+			KitInterior.Poner(TEXT("Vitrina"),LocalExhibidor(J));
+		if(bMostrarBodega)
+		{
+			for(FVector P : {FVector(2150,1100,2),FVector(2040,1100,2),FVector(2150,990,2),FVector(2095,1045,82)})
+				KitInterior.Poner(TEXT("Arcon"),P);
+		}
+		// Desplazar el holograma del mostrador para que el empleado siga visible.
+		if(Decor[DHolo]->GetInstanceCount()>0)
+		{
+			FTransform Esfera;
+			Decor[DHolo]->GetInstanceTransform(0,Esfera);
+			if(FMath::Abs(Esfera.GetLocation().Y-1100.f)<20.f)
+			{
+				Esfera.AddToTranslation(FVector(92,0,12));
+				Esfera.SetScale3D(Esfera.GetScale3D()*.76f);
+				Decor[DHolo]->UpdateInstanceTransform(0,Esfera,false,true,true);
+			}
+		}
+		for(float LadoMuro : {-1.f,1.f})
+		{
+			auto* Aplique=NewObject<UPointLightComponent>(this);
+			Aplique->SetupAttachment(GetRootComponent());
+			Aplique->SetRelativeLocation(FVector(0,LadoMuro*990,332));
+			Aplique->SetIntensityUnits(ELightUnits::Candelas);
+			Aplique->SetIntensity(33.f);
+			Aplique->SetLightColor(FLinearColor(1.f,.71f,.46f));
+			Aplique->SetAttenuationRadius(608.f);
+			Aplique->SetSourceRadius(45.f);
+			Aplique->SetCastShadows(false);
+			Aplique->RegisterComponent();
+		}
+		KitInterior.Montar();
+	}
+	else
+	{
+		Orbital::FLote Laton(this,TEXT("Oro"),FLinearColor(.86f,.41f,.115f),.11f);
+		Orbital::FLote Jade(this,TEXT("Papel"),FLinearColor(.035f,.72f,.52f),.95f);
+		Orbital::FLote Seda(this,TEXT("Tapete"),FLinearColor(.245f,.017f,.024f));
+		Orbital::FLote Indigo(this,TEXT("Tapete"),FLinearColor(.025f,.078f,.125f));
+		Laton.Orbita(FVector(-100,0,2.3),RX-14,RY-14,5);
+		Laton.Orbita(FVector(-100,0,2.3),RX-27,RY-27,2);
+		for(int32 K=0;K<32;++K)
+		{
+			const float A=K*PI/16.f;
+			Laton.Pieza(FVector(-100+(RX-46)*FMath::Cos(A),(RY-46)*FMath::Sin(A),2.4),FVector(K%4 ? 8:18,8,.4),FRotator(0,45+K*11.25f,0));
+		}
+		for(int32 I=0;I<NumExhibidores();++I)
+		{
+			const float X=-100.f+(I/FMath::Max(1,ColumnasExhibidores)-(FilasExhibidores-1)*.5f)*SeparacionExhibidores;
+			const float Y=(I%FMath::Max(1,ColumnasExhibidores)-(ColumnasExhibidores-1)*.5f)*SeparacionExhibidores;
+			Laton.Pieza(FVector(X,Y,85),FVector(109,109,4));
+			Jade.Orbita(FVector(X,Y,101.4),26,26,2.5f,20);
+			Laton.Orbita(FVector(X,Y,169.3),24,24,4,20);
+			for(float Lado : {-1.f,1.f}) Laton.Pieza(FVector(X,Y+25*Lado,132),FVector(3,3,63));
+		}
+		// Noren sobre el mostrador y cintas por encima de la línea de visión.
+		for (int32 I=-4;I<=4;++I)
+		{
+			const float Y=I*76.f;
+			const float H=74.f+8.f*FMath::Abs(I);
+			const float Z=379.f-H*.5f;
+			(I%2 ? Indigo : Seda).Pieza(FVector(Fondo-310,Y,Z),FVector(5,73,H));
+			Laton.Pieza(FVector(Fondo-314,Y,384-H),FVector(2,71,3));
+			Laton.Pieza(FVector(Fondo-314,Y,Z+2),FVector(2,22,22),FRotator(0,0,45));
+		}
+		Laton.Pieza(FVector(Fondo-310,0,380),FVector(12,730,9));
+		for(float Signo : {-1.f,1.f})
+		{
+			for(int32 I=0;I<12;++I)
+			{
+				const float X=(I-5.5f)*Largo/13.f;
+				const float Y=Signo*Ancho*.34f;
+				const float Z=AltoParedes-85.f-42.f*FMath::Abs(FMath::Sin(I*PI/4));
+				Laton.Pieza(FVector(X,Y,(Z+AltoParedes)*.5f),FVector(3,3,AltoParedes-Z));
+				(I%3 ? Indigo : Seda).Pieza(FVector(X,Y,Z-42),FVector(69,4,84));
+				Laton.Pieza(FVector(X,Y,Z-76),FVector(70,6,4));
+				Laton.Pieza(FVector(X,Y,Z-39),FVector(25,6,25),FRotator(45,0,0));
+			}
+			const float Y=Signo*Ancho*.216f;
+			for(float X=RX+40; X<Fondo-400; X+=150)
+			{
+				Laton.Pieza(FVector(X,Y,.45),FVector(124,4,.6));
+				Jade.Pieza(FVector(X+74,Y,.45),FVector(9,9,.65),FRotator(0,45,0));
+			}
+		}
+			// La misma crujía de las vigas existentes marca el ritmo de los faroles y las ménsulas.
+		Orbital::FLote Laca(this,TEXT("MaderaOscura"),FLinearColor(.235f,.032f,.017f),.09f);
+		Orbital::FLote PapelRojo(this,TEXT("Papel"),FLinearColor(1.f,.067f,.014f),1.85f);
+		Orbital::FLote PapelOcre(this,TEXT("Papel"),FLinearColor(1.f,.49f,.12f),2.25f);
+		UStaticMesh* CilFarol=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if(CilFarol) { PapelRojo.M->SetStaticMesh(CilFarol); PapelOcre.M->SetStaticMesh(CilFarol); }
+		auto FarolColgante=[&](FVector P,float Altura,bool Claro)
+		{
+			Laton.Trazo(P+FVector(0,0,55),P+FVector(0,0,Altura),3,3);
+			for(int32 J=-4;J<=4;++J)
+			{
+				const float Diam=76.f-1.65f*J*J;
+				(Claro ? PapelOcre : PapelRojo).Pieza(P+FVector(0,0,J*11),FVector(Diam,Diam,10.1f));
+			}
+			for(float S : {-1.f,1.f})
+			{
+				Indigo.Pieza(P+FVector(0,0,S*51),FVector(46,46,9),FRotator(0,45,0));
+				Laton.Pieza(P+FVector(0,0,S*56),FVector(38,38,4),FRotator(0,45,0));
+			}
+			Seda.Pieza(P-FVector(0,0,78),FVector(9,9,40));
+			Laton.Pieza(P-FVector(0,0,67),FVector(12,12,10));
+		};
+		if(bConTecho)
+		{
+			const float Borde=Ancho*.5f-GrosorParedes;
+			for(float S : {-1.f,1.f})
+			{
+				const float H=AltoParedes;
+				Laca.Pieza(FVector(0,S*(Borde-58),H-57),FVector(Fondo*2,94,81));
+				Laton.Pieza(FVector(0,S*(Borde-107),H-87),FVector(Fondo*2,6,8));
+				Indigo.Pieza(FVector(0,S*402,H-29),FVector(Fondo*2,53,48));
+				Laton.Pieza(FVector(0,S*402,H-56),FVector(Fondo*2,38,6));
+				int32 N=0;
+				for(float X=-Largo*.5f+300;X<Largo*.5f-100;X+=400,++N)
+				{
+					if(FMath::Abs(X)>370.f) for(int32 K=0;K<3;++K)
+					{
+						Laca.Pieza(FVector(X,S*(Borde-78-42*K),H-165+41*K),FVector(76+24*K,145+84*K,39));
+						Laton.Pieza(FVector(X,S*(Borde-152-84*K),H-165+41*K),FVector(58+24*K,6,26));
+					}
+					if(FMath::Abs(X)>370.f) Laca.Trazo(FVector(X,S*(Borde-38),H-234),FVector(X,S*(Borde-366),H-46),34,29);
+					Laton.Pieza(FVector(X,S*402,H-42),FVector(59,69,43));
+					FarolColgante(FVector(X,S*(N%2 ? 713 : 402),H-(N%2 ? 196 : 156)),N%2 ? 164 : 116,N%3==1);
+				}
+			}
+		}
+		// Enmarcar el letrero de ventas dejando la cara y la zona de interacción despejadas.
+		for(float S : {-1.f,1.f})
+		{
+			for(int32 K=0;K<2;++K)
+			{
+				const float X=Fondo-315+K*260,Y=S*378;
+				Laca.Pieza(FVector(X,Y,194),FVector(43,43,388));
+				for(float Z : {22.f,72.f,316.f,365.f}) Laton.Pieza(FVector(X,Y,Z),FVector(52,52,12));
+				Laca.Trazo(FVector(X,Y,274),FVector(X,S*495,386),22,19);
+			}
+			FarolColgante(FVector(Fondo-388,S*446,288),136,false);
+			for(int32 I=0;I<9;++I)
+			{
+				const float Y=S*(468+I*16);
+				Laton.Pieza(FVector(Fondo-17,Y,252),FVector(8,5,466));
+			}
+			// Orla de la pasarela, a ras del entarimado y por debajo del tapete ovalado.
+			Laton.Pieza(FVector(0,S*176,2.55),FVector(2*Fondo-24,5,.29));
+			Indigo.Pieza(FVector(0,S*196,2.47),FVector(2*Fondo-24,33,.25));
+			for(float X=-Fondo+65;X<Fondo;X+=92)
+			{
+				for(float Giro : {-45.f,45.f})
+				{
+					Laton.Pieza(FVector(X,S*146,2.85),FVector(29,2,.25),FRotator(0,Giro,0));
+					Indigo.Pieza(FVector(X+46,S*146,2.83),FVector(38,4,.25),FRotator(0,Giro,0));
+				}
+				Laton.Pieza(FVector(X,S*196,2.82),FVector(16,16,.22),FRotator(0,45,0));
+				Laton.Pieza(FVector(X+46,S*196,2.81),FVector(53,3,.22));
+			}
+		}
+		for(int32 I=-17;I<=17;++I)
+		{
+			const float Y=I*31.f, Elev=53*FMath::Pow(FMath::Abs(I)/17.f,4.f);
+			Indigo.Trazo(FVector(Fondo-423,Y,402+Elev),FVector(Fondo-86,Y,495),32,26);
+			Laton.Trazo(FVector(Fondo-427,Y,416+Elev),FVector(Fondo-86,Y,509),3,4);
+			Laca.Pieza(FVector(Fondo-428,Y,396+Elev),FVector(18,32,27));
+			Laton.Pieza(FVector(Fondo-438,Y,388+Elev),FVector(5,32,5));
+		}
+		Seda.Pieza(FVector(0,0,2.43),FVector(2*Fondo-24,348,.24));
+		Laca.Terminar(); PapelRojo.Terminar(); PapelOcre.Terminar();
+
+		Indigo.Pieza(FVector(Fondo-449,0,451),FVector(21,362,94));
+		for(float S : {-1.f,1.f})
+		{
+			Laton.Pieza(FVector(Fondo-462,0,451+S*45),FVector(5,366,5));
+			Laton.Pieza(FVector(Fondo-462,S*178,451),FVector(5,5,94));
+			Laton.Pieza(FVector(Fondo-463,S*143,451),FVector(6,26,26),FRotator(0,0,45));
+			const float Y=S*(Ancho*.5f-250);
+			for(int32 J=0;J<3;++J)
+			{
+				Indigo.Pieza(FVector(Fondo-34-J*14,Y,396-J*12),FVector(64,329+J*33,11));
+				Laton.Pieza(FVector(Fondo-68-J*14,Y,397-J*12),FVector(5,329+J*33,5));
+			}
+		}
+		CartelVentas->SetRelativeLocation(FVector(Fondo-471,0,451));
+		Laton.Terminar(); Jade.Terminar(); Seda.Terminar(); Indigo.Terminar();
+	}
+	// Polen bajo los faroles. Un lote sin sombras, sin colisión y sin consumo de azar de la partida.
+	Orbital::FLote Motas(this,TEXT("Papel"),FLinearColor(1.f,.56f,.14f),2.6f);
+	FRandomStream Semillas(384);
+	for(int32 I=0;I<108;++I)
+	{
+		const FVector Centro=PosLampara(I%6,Largo,Ancho,AltoParedes);
+		const FVector P=Centro+FVector(Semillas.FRandRange(-315,315),Semillas.FRandRange(-305,305),Semillas.FRandRange(-335,-40));
+		Motas.Pieza(P,FVector(Semillas.FRandRange(.6f,2.3f)),FRotator(0,35,45));
+	}
+	Motas.Terminar();
+	MotasOrbitales=Motas.M;
+	MotasOrbitales->SetCullDistances(900,1700);
+	AmbienteBase=MoveTemp(Motas.Piezas);
+	AmbienteActual=AmbienteBase;
+	for(int32 I=0; I<Decor[DHojas]->GetInstanceCount(); ++I)
+	{
+		FTransform BaseHoja;
+		Decor[DHojas]->GetInstanceTransform(I,BaseHoja);
+		FollajeBase.Add(BaseHoja);
+	}
+	// Faroles del mostrador y luz rasante sobre la entrada. Atenuación local en candelas.
+	for(float Lado : {-1.f,1.f})
+	{
+		auto* L=NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(GetRootComponent());
+		L->SetRelativeLocation(FVector(Fondo-402,Lado*446,290));
+		L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(38);
+		L->SetAttenuationRadius(535);
+		L->SetSourceRadius(40);
+		L->SetUseTemperature(true);
+		L->SetTemperature(3300.f);
+		L->RegisterComponent();
+	}
 
 	RepartirMuestras();
 	CrearContratos();
@@ -2275,6 +2640,18 @@ void ANaveTiendaBlockout::BeginPlay()
 	// Personaje Filo: el kit va en el jugador. Afuera de la entrada hay una zona de prueba con monstruos.
 	if (APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0))
 	{
+		// Si el inicio del mapa está sobre un expositor, buscar un tramo libre del pasillo.
+		const FVector LocalInicio=GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation());
+		if (FMath::Abs(LocalInicio.X+100)<RX && FMath::Abs(LocalInicio.Y)<RY && FMath::Abs(LocalInicio.Z)<AltoParedes
+			&& !FParse::Param(FCommandLine::Get(),TEXT("PruebaFilo")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaVistas")))
+		{
+			for(int32 I=0;I<5;++I)
+			{
+				const FVector Inicio=PuntoLocal(FVector(-RX-520-I*120,0,Jugador->GetSimpleCollisionHalfHeight()+3));
+				if (-RX-520-I*120 < -Fondo+100) break;
+				if (Jugador->TeleportTo(Inicio,Jugador->GetActorRotation(),false,false)) break;
+			}
+		}
 		if (!Jugador->FindComponentByClass<UKitFilo>())
 		{
 			UKitFilo* Kit = NewObject<UKitFilo>(Jugador, TEXT("KitFilo"));
@@ -2329,6 +2706,39 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	// Capturas automaticas de la nave (UnrealEditor.exe JeanErick.uproject -game -FotosNave): bahia, compra con
 	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
+	bMedirCuadros=FParse::Param(FCommandLine::Get(),TEXT("PruebaContacto"));
+	if (bMedirCuadros)
+	{
+		Despues(.6f,[this]()
+		{
+			APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
+			if (!P) return;
+			auto* M=GetWorld()->SpawnActor<AMuestraVendible>(PuntoLocal(FVector(-1300,380,120)),FRotator::ZeroRotator);
+			if (!M) return;
+			TWeakObjectPtr<AMuestraVendible> Objeto(M);
+			M->Recoger(P);
+			Despues(.4f,[this,Objeto,P]()
+			{
+				if (!Objeto.IsValid()) return;
+				const FVector Pos=P->GetActorLocation();
+				const bool Libre=Objeto->Soltar(Pos+P->GetActorForwardVector()*90+FVector(0,0,20));
+				UE_LOG(LogTemp,Display,TEXT("CONTACTO suelta=%d pisoPersonaje=%.2f"),Libre,Pos.Z-P->GetSimpleCollisionHalfHeight()-GetActorLocation().Z);
+			});
+			Despues(2.8f,[this,Objeto]()
+			{
+				if (!Objeto.IsValid()) return;
+				const float Z=Objeto->GetActorLocation().Z-GetActorLocation().Z;
+				FHitResult Piso;
+				FCollisionQueryParams Params(SCENE_QUERY_STAT(PruebaContactoJE),false,Objeto.Get());
+				const FVector Centro=Objeto->GetActorLocation();
+				const bool HayPiso=GetWorld()->LineTraceSingleByChannel(Piso,Centro,Centro-FVector(0,0,75),ECC_PhysicsBody,Params);
+				const float Error=HayPiso ? FMath::Abs(float(Centro.Z-Piso.ImpactPoint.Z)-17.5f) : -1.f;
+				UE_LOG(LogTemp,Display,TEXT("CONTACTO estable=%d error_cm=%.3f"),HayPiso && Error<.75f && Objeto->GetVelocity().Size()<2,Error);
+				UE_LOG(LogTemp,Display,TEXT("CONTACTO centro=%.2f radio=17.5 velocidad=%.2f"),Z,Objeto->GetVelocity().Size());
+				Objeto->Destroy();
+			});
+		});
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("FotosNave")))
 	{
 		PrepararFotosNave();
@@ -2373,6 +2783,30 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 			PCW->SetViewTargetWithBlend(CamW.Get(), 0.f);
 		}
 	};
+	// Recorrido exclusivo de la prueba fotográfica, sin cambiar el inicio de una partida.
+	if(FParse::Param(FCommandLine::Get(),TEXT("FotosDistrito")))
+	{
+		auto Toma=[this,Mirar](float Hora,AActor* Lugar,FVector Ojo,FVector Centro,FString Nombre)
+		{
+			if(!Lugar) return;
+			const FTransform Marco=Lugar->GetActorTransform();
+			const FTransform Pose=FTransform((Centro-Ojo).Rotation(),Ojo)*Marco;
+			Despues(Hora+3.f,[Mirar,Pose](){ Mirar(Pose); });
+			Despues(Hora+3.83f,[this,Nombre](){ FotoNave(Nombre); });
+		};
+		Toma(.9f,this,FVector(-1020,-173,201),FVector(1580,0,210),TEXT("D01_mercado"));
+		Toma(2.5f,this,FVector(1110,311,192),FVector(2145,0,238),TEXT("D02_ventas"));
+		Toma(4.f,this,FVector(-815,-130,167),FVector(-320,-461,108),TEXT("D03_vitrina"));
+		Toma(5.5f,this,FVector(486,-697,170),FVector(1020,-1280,190),TEXT("D04_botica"));
+		Toma(7.f,Sala.Get(),FVector(-1050,0,206),FVector(1150,0,237),TEXT("D05_sala"));
+		Toma(8.5f,Base.Get(),FVector(-779,102,246),FVector(480,0,181),TEXT("D06_nave"));
+		Toma(10.f,Base.Get(),FVector(362,207,253),FVector(655,0,220),TEXT("D07_terminal"));
+		Toma(11.5f,this,FVector(1650,-605,198),FVector(2311,-1077,196),TEXT("D08_puerta"));
+		Toma(13.f,this,FVector(28,655,193),FVector(0,1240,193),TEXT("D09_misiones"));
+		Toma(14.5f,this,FVector(74,-620,184),FVector(0,-1310,230),TEXT("D10_contratos"));
+		Despues(19.2f,[this](){ UE_LOG(LogTemp,Display,TEXT("DISTRITO_FOTOS_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); });
+		return;
+	}
 	auto VolverAlJugador = [PCW]()
 	{
 		if (PCW.IsValid() && PCW->GetPawn())

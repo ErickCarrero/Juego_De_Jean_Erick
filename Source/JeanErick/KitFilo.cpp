@@ -49,9 +49,9 @@ namespace
 	TArray<TWeakObjectPtr<UKitFilo>> GKits;
 
 	// Colores de Filo: tajos rojo vivo con centro blanco, final dorado, espaditas de acero palido.
-	const FLinearColor ColorTajo(1.0f, 0.30f, 0.20f);
-	const FLinearColor ColorTajoClaro(1.0f, 0.75f, 0.65f);
-	const FLinearColor ColorDorado(1.0f, 0.68f, 0.28f);
+	const FLinearColor ColorTajo(0.035f, 0.94f, 0.72f);
+	const FLinearColor ColorTajoClaro(0.67f, 1.0f, 0.9f);
+	const FLinearColor ColorDorado(1.0f, 0.48f, 0.105f);
 	const FLinearColor ColorEspadita(0.75f, 0.85f, 1.0f);
 
 	const TCHAR* RutaTajo = TEXT("/Game/Personajes/Filo/Efectos/SM_Tajo.SM_Tajo");
@@ -116,10 +116,10 @@ void AEfectoTajo::Tick(float DeltaSeconds)
 	Edad += DeltaSeconds;
 	const float T = FMath::Clamp(Edad / Vida, 0.f, 1.f);
 	// La cabeza recorre la media luna en el primer tercio; despues la estela se va apagando detras.
-	const float Avance = 1.75f * SalidaSuave(T);
-	const float Fuerza = Brillo * (1.f - T * T * T);
-	const float S = Radio / 100.f * (0.94f + 0.1f * SalidaSuave(T));
-	Hoja->SetRelativeScale3D(FVector(S, bInvertir ? -S : S, S));
+	const float Avance = 1.75f * SalidaSuave(FMath::Min(1.f,T*1.16f));
+	const float Fuerza = Brillo * (1.f+.22f*(1.f-FMath::SmoothStep(.03f,.19f,T))) * (1.f - FMath::SmoothStep(.19f, .96f, T));
+	const float S = Radio / 100.f * (0.78f + 0.29f * SalidaSuave(T));
+	Hoja->SetRelativeScale3D(FVector(S, bInvertir ? -S : S, S*(1.f-.72f*FMath::SmoothStep(.18f,1.f,T))));
 	if (Mat)
 	{
 		Mat->SetScalarParameterValue(TEXT("Avance"), Avance);
@@ -193,7 +193,7 @@ void AEfectoNiebla::Tick(float DeltaSeconds)
 	{
 		const float T = FMath::Clamp((Edad - Retraso[i]) / (Vida - Retraso[i]), 0.f, 1.f);
 		const float Sale = SalidaSuave(T);
-		Bolas[i]->SetRelativeLocation(Salida[i] * Sale + FVector(0.f, 0.f, 45.f * Tam * T));
+		Bolas[i]->SetRelativeLocation(Salida[i] * Sale + FVector(0.f, 0.f, 64.f * Tam * T));
 		Bolas[i]->SetRelativeScale3D(FVector(Tam * Escala[i] * (0.3f + 0.85f * Sale)));
 		// Aparece de golpe y se desvanece despacio.
 		const float Opacidad = 0.6f * FMath::Min(1.f, T * 10.f) * FMath::Pow(1.f - T, 1.5f);
@@ -304,7 +304,11 @@ void UKitFilo::BeginPlay()
 			Brazo->TargetArmLength = 380.f;
 			Brazo->SocketOffset = FVector(0.f, 0.f, 75.f);
 			Brazo->bEnableCameraLag = true;
-			Brazo->CameraLagSpeed = 16.f;
+			Brazo->CameraLagSpeed = 13.f;
+			Brazo->bUseCameraLagSubstepping = true;
+			Brazo->CameraLagMaxTimeStep = 1.f/90.f;
+			Brazo->CameraLagMaxDistance = 48.f;
+			Brazo->ProbeSize = 14.f;
 		}
 		if (UCameraComponent* Cam = C->FindComponentByClass<UCameraComponent>())
 		{
@@ -1242,7 +1246,7 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 			AEfectoNiebla::Crear(K->GetWorld(), Pos + Fwd * 130.f - FVector(0.f, 0.f, 70.f), 0.7f, 0.6f, 7);
 		}
 	};
-	Combate->AlImpactar = [Yo](AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P)
+	Combate->AlImpactar = [Yo](AActor* Objetivo, const FInfoDanoJE& Info, const FPasoAtaqueJE& P, const FVector& Sobre)
 	{
 		UKitFilo* K = Yo.Get();
 		if (!K || !Objetivo)
@@ -1250,18 +1254,27 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 			return;
 		}
 		// Chispa del impacto: un tajo chico cruzado sobre el objetivo (dorado y doble si es critico o pesado).
-		const FVector Sobre = Objetivo->GetActorLocation() + FVector(0.f, 0.f, FMath::FRandRange(70.f, 120.f));
+		const float Eje=(Objetivo->GetActorLocation()-K->GetOwner()->GetActorLocation()).Rotation().Yaw;
 		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
-		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, 44.f),
 			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		if (bFuerte)
 		{
-			AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
+			AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, -46.f),
 				120.f, ColorDorado, 0.2f, true, 6.f);
+		}
+		// Rayos breves en el punto de contacto. No cambian la ventana de daño.
+		const float Fase = FMath::FRandRange(-18.f,18.f);
+		for (int32 Rayo = 0; Rayo < (bFuerte ? 4 : 2); ++Rayo)
+		{
+			const float A = Fase + 90.f * Rayo;
+			const FVector D = FRotator(A, K->GetOwner()->GetActorRotation().Yaw + 90.f, 0.f).Vector();
+			AEfectoTajo::Crear(K->GetWorld(), Sobre + D * (bFuerte ? 42.f : 26.f), D.Rotation(),
+				bFuerte ? 35.f : 21.f, bFuerte ? ColorDorado : ColorTajo, 0.12f + Rayo * 0.018f, Rayo%2 != 0, 3.f);
 		}
 		if (Info.bCritico)
 		{
-			K->Mensaje(TEXT("Critico"), FLinearColor(1.f, 0.8f, 0.3f), 0.5f);
+			K->Mensaje(TEXT("CRÍTICO"), FLinearColor(1.f, 0.8f, 0.3f), 0.5f);
 		}
 	};
 	Combate->AlCargaLista = [Yo]()

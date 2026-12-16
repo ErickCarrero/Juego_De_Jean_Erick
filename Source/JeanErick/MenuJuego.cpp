@@ -1,4 +1,9 @@
 #include "MenuJuego.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SScaleBox.h"
 
 #include "Algo/AnyOf.h"
 #include "Engine/Engine.h"
@@ -19,6 +24,47 @@
 
 namespace
 {
+	// La portada conserva su proporción. El fondo de la nave queda como alternativa.
+	class SPortadaOrbital : public SLeafWidget
+	{
+		TStrongObjectPtr<UTexture2D> Textura;
+		FSlateBrush Fondo;
+		double Inicio = 0;
+	public:
+		SLATE_BEGIN_ARGS(SPortadaOrbital) {}
+		SLATE_END_ARGS()
+		void Construct(const FArguments&)
+		{
+			Inicio = FPlatformTime::Seconds();
+			Textura.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("Slate/Portada.png")));
+			Fondo.SetResourceObject(Textura.Get());
+			Fondo.DrawAs = ESlateBrushDrawType::Image;
+			SetVisibility(EVisibility::HitTestInvisible);
+			SetCanTick(true);
+		}
+		virtual void Tick(const FGeometry&, const double, const float) override { Invalidate(EInvalidateWidgetReason::Paint); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1,1); }
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& E, int32 C,
+			const FWidgetStyle&, bool) const override
+		{
+			if (!Textura.IsValid()) return C;
+			const FVector2f D = G.GetLocalSize();
+			const float T = float(FPlatformTime::Seconds()-Inicio);
+			const FVector2f Src(Textura->GetSizeX(),Textura->GetSizeY());
+			const FVector2f Size = Src * (FMath::Max(D.X/Src.X,D.Y/Src.Y)*(1.01f+0.008f*FMath::Sin(T*0.25f)));
+			FSlateDrawElement::MakeBox(E,C,G.ToPaintGeometry(Size,FSlateLayoutTransform((D-Size)*0.5f)),&Fondo);
+			for (int32 I=0; I<56; ++I)
+			{
+				const float A = FMath::Frac(I*0.618034f+T*(0.012f+0.003f*(I%5)));
+				const float R = 1.4f+I%4;
+				const FVector2f P(D.X*(0.31f+0.69f*FMath::Frac(I*0.377f))+22.f*FMath::Sin(I+T*0.5f),D.Y*(1.f-A));
+				FSlateDrawElement::MakeBox(E,C+1,G.ToPaintGeometry(FVector2f(R,R),FSlateLayoutTransform(P)),EstiloUI::RedondoChico(),
+					ESlateDrawEffect::None,EstiloUI::Alfa(I%3 ? EstiloUI::Ambar : EstiloUI::Cian, FMath::Sin(A*PI)*(0.38f+0.28f*FMath::Cos(T+I))));
+			}
+			return C+1;
+		}
+	};
+
 	/** Fila de opcion: nombre y valor con flechas. Izquierda / derecha (teclado o mando) o clic en las flechas lo cambian. */
 	class SFilaOpcionJE : public SCompoundWidget
 	{
@@ -47,8 +93,8 @@ namespace
 			[
 				SNew(SBorder)
 				.BorderImage(EstiloUI::RedondoChico())
-				.BorderBackgroundColor_Lambda([this]() { return EstiloUI::Alfa(EstiloUI::Cian, HasKeyboardFocus() ? 0.2f : (IsHovered() ? 0.1f : 0.03f)); })
-				.Padding(FMargin(16.f, 8.f))
+				.BorderBackgroundColor_Lambda([this]() { return EstiloUI::Alfa(EstiloUI::Cian, HasKeyboardFocus() ? 0.33f : (IsHovered() ? 0.17f : 0.045f)); })
+				.Padding(FMargin(16.f, 6.f))
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(Nombre, 15, EstiloUI::Claro, false) ]
@@ -135,7 +181,8 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 	ChildSlot
 	[
 		SNew(SOverlay)
-		// Velo parejo: suave en el menu principal (se ve la nave), mas oscuro en pausa.
+		+ SOverlay::Slot()[ SNew(SBox).Visibility(bPrincipal ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+			[ bPrincipal ? StaticCastSharedRef<SWidget>(SNew(SPortadaOrbital)) : SNullWidget::NullWidget ] ]
 		+ SOverlay::Slot()
 		[
 			SNew(SBorder)
@@ -143,15 +190,15 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 			.BorderBackgroundColor_Lambda([this]()
 			{
 				const bool bRaiz = Pantalla == EPantallaMenu::Principal;
-				return FLinearColor(0.f, 0.008f, 0.015f, bRaiz ? 0.12f : 0.6f);
+				return FLinearColor(0.f, 0.008f, 0.015f, bRaiz ? 0.f : 0.69f);
 			})
 		]
 		// Degradado oscuro a la izquierda, detras de los botones.
 		+ SOverlay::Slot().HAlign(HAlign_Left)
 		[
-			SNew(SBox).WidthOverride(1250.f)
+			SNew(SBox).WidthOverride(1070.f)
 			[
-				SNew(SDegradadoJE).Desde(FLinearColor(0.f, 0.008f, 0.015f, 0.985f)).Hasta(FLinearColor(0.f, 0.008f, 0.015f, 0.f))
+				SNew(SDegradadoJE).Desde(FLinearColor(0.002f, 0.006f, 0.019f, 0.87f)).Hasta(FLinearColor(0.f, 0.008f, 0.015f, 0.f))
 			]
 		]
 		+ SOverlay::Slot()
@@ -370,29 +417,27 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 		return P.IsValid() && P->HasKeyboardFocus();
 	};
 	B->SetContent(
-		SNew(SBox).WidthOverride(400.f)
+		SNew(SBox).WidthOverride(395.f).Padding(FMargin(0.f,4.f))
+		.RenderTransform_Lambda([Elegido,BW]()->TOptional<FSlateRenderTransform>
+		{
+			const auto Boton=BW.Pin();
+			return FSlateRenderTransform(FVector2f(Elegido() ? 10.f : 0.f,Boton.IsValid() && Boton->IsPressed() ? 3.f : 0.f));
+		})
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
+			SNew(SBorder).BorderImage(EstiloUI::RedondoChico())
+			.BorderBackgroundColor_Lambda([Elegido](){ return Elegido() ? EstiloUI::Ambar : FLinearColor(0.022f,0.046f,0.07f,0.84f); })
+			.Padding(FMargin(0.f))
 			[
-				SNew(SBox).WidthOverride(4.f)
-				[
-					SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor_Lambda([Elegido]() { return EstiloUI::Alfa(EstiloUI::Ambar, Elegido() ? 1.f : 0.f); })
-				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			[
-				SNew(SBorder)
-				.BorderImage(EstiloUI::Blanco())
-				.BorderBackgroundColor_Lambda([Elegido]() { return EstiloUI::Alfa(EstiloUI::Cian, Elegido() ? 0.14f : 0.f); })
-				.Padding(FMargin(18.f, 10.f))
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Texto))
-					.Font(EstiloUI::Letra(22))
-					.ShadowOffset(FVector2D(1.f, 1.f))
-					.ColorAndOpacity_Lambda([Elegido]() { return FSlateColor(Elegido() ? FLinearColor::White : EstiloUI::Suave); })
-				]
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[
+					SNew(SBox).WidthOverride(5.f)[ SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor_Lambda([Elegido](){
+						return Elegido()? EstiloUI::Claro : EstiloUI::Alfa(EstiloUI::Cian,0.52f); }) ]]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(24.f,13.f))[
+					SNew(STextBlock).Text(FText::FromString(Texto.ToUpper())).Font(EstiloUI::Titular(17,125))
+					.ColorAndOpacity_Lambda([Elegido](){ return FSlateColor(Elegido()? EstiloUI::Oscuro : EstiloUI::Claro); }) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(18.f,0.f))[
+					SNew(STextBlock).Text(FText::FromString(TEXT("›"))).Font(EstiloUI::Letra(26))
+					.ColorAndOpacity_Lambda([Elegido](){ return FSlateColor(Elegido()? EstiloUI::Oscuro : FLinearColor::Transparent); }) ]
 			]
 		]);
 	if (bEsPrimero)
@@ -413,10 +458,20 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(110.f, 0.f, 0.f, 0.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ EstiloUI::Texto(TEXT("BIOPROSPECTORES"), 58, EstiloUI::Claro) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(46).HeightOverride(3)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Cian)]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(14,0)[SNew(STextBlock).Font(EstiloUI::Titular(13,280)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(TEXT("PUERTO MADERA")))]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(57,-28)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(TEXT("BIO")))]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(57,-28)).ColorAndOpacity(EstiloUI::Claro).Text(FText::FromString(TEXT("PROSPECTORES")))]
+			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(4.f, 2.f, 0.f, 46.f))
 			[
-				EstiloUI::Texto(TEXT("Captura. Vende. Sobrevive."), 18, EstiloUI::Ambar, false)
+				EstiloUI::Texto(TEXT("Captura.  Vende.  Sobrevive."), 18, EstiloUI::Ambar, false)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
@@ -425,7 +480,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(114.f, 0.f, 0.f, 36.f))
 		[
-			EstiloUI::Texto(TEXT("Prototipo. Nombre y frase provisionales (PRUEBA)."), 12, EstiloUI::Suave, false)
+			EstiloUI::Texto(TEXT("↑  ↓    Navegar         Enter    Seleccionar         Esc    Volver"), 12, EstiloUI::Suave, false)
 		];
 }
 
@@ -451,12 +506,12 @@ TSharedRef<SWidget> SMenuJuego::CrearPanel(const FString& Titulo, float Ancho, T
 				SNew(SBorder)
 				.BorderImage(EstiloUI::Redondo())
 				.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.95f))
-				.Padding(FMargin(36.f, 28.f))
+				.Padding(FMargin(40.f, 30.f))
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, Titulo.IsEmpty() ? 0.f : 18.f))
 					[
-						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ EstiloUI::Texto(Titulo, 30, EstiloUI::Claro) ]
+						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ SNew(STextBlock).Font(EstiloUI::Titular(25)).ColorAndOpacity(EstiloUI::Ambar).Text(FText::FromString(Titulo.ToUpper())) ]
 					]
 					+ SVerticalBox::Slot().AutoHeight()[ Contenido ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
@@ -496,6 +551,12 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	auto Porc = [](float V) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(V * 100.f)); };
 	auto SiNo = [](bool b) { return FString(b ? TEXT("Sí") : TEXT("No")); };
 
+	Fila(TEXT("Iluminación y reflejos"), []() {
+		const TCHAR* Perfiles[]={TEXT("Rendimiento"),TEXT("Equilibrado"),TEXT("Cinemático")};
+		return FString(Perfiles[FOpcionesJE::Get().PerfilLuz]);
+	}, [Listo](int32 D){int32& N=FOpcionesJE::Get().PerfilLuz; N=(N+3+D)%3; Listo();},nullptr);
+	Fila(TEXT("Pasos por superficie"), [SiNo]() { return SiNo(FOpcionesJE::Get().bPasos); },
+		[Listo](int32) { auto& B=FOpcionesJE::Get().bPasos; B=!B; Listo(); },nullptr);
 	Fila(TEXT("Volumen general"), [Porc]() { return Porc(FOpcionesJE::Get().Volumen); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Volumen; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Volumen; });

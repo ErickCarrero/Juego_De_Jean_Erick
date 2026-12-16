@@ -102,7 +102,7 @@ namespace
 			Caja(Capa, FVector2f::ZeroVector, T, EstiloUI::RedondoChico(), FLinearColor(0.008f, 0.012f, 0.018f, 0.85f));
 			Caja(Capa + 1, M, FVector2f(D.X * FMath::Max(V, R), D.Y), EstiloUI::Blanco(), FLinearColor(1.f, 0.85f, 0.6f, 0.75f));
 			Caja(Capa + 2, M, FVector2f(D.X * V, D.Y), EstiloUI::Blanco(), C);
-			Caja(Capa + 3, M, FVector2f(D.X * V, D.Y * 0.4f), EstiloUI::Blanco(), FLinearColor(1.f, 1.f, 1.f, 0.07f));
+			Caja(Capa + 3, M, FVector2f(D.X * V, D.Y * 0.14f), EstiloUI::Blanco(), FLinearColor(1.f, 1.f, 1.f, 0.32f));
 			for (int32 i = 1; i < 4; ++i)
 			{
 				Caja(Capa + 4, FVector2f(M.X + D.X * 0.25f * i - 0.5f, M.Y), FVector2f(1.f, D.Y), EstiloUI::Blanco(), FLinearColor(0.f, 0.f, 0.f, 0.45f));
@@ -151,9 +151,9 @@ namespace
 			};
 			const FLinearColor Borde = Activa.Get(false) ? EstiloUI::Ambar : (bLista ? EstiloUI::Alfa(EstiloUI::Cian, 0.75f) : FLinearColor(0.2f, 0.25f, 0.3f, 0.7f));
 			Caja(Capa, FVector2f::ZeroVector, T, EstiloUI::Redondo(), Borde);
-			Caja(Capa + 1, FVector2f(2.f, 2.f), T - FVector2f(4.f, 4.f), EstiloUI::Redondo(), FLinearColor(0.012f, 0.025f, 0.04f, 1.f));
+			Caja(Capa + 1, FVector2f(2.f, 2.f), T - FVector2f(4.f, 4.f), EstiloUI::Redondo(), Activa.Get(false) ? FLinearColor(0.52f,0.16f,0.028f) : EstiloUI::Oscuro);
 
-			const FLinearColor Tinta = bLista ? EstiloUI::Claro : FLinearColor(0.25f, 0.32f, 0.38f);
+			const FLinearColor Tinta = bLista ? (Activa.Get(false) ? EstiloUI::Claro : EstiloUI::Cian) : FLinearColor(0.25f, 0.32f, 0.38f);
 			const float Grosor = T.X / 18.f;
 			// Los puntos van de 0 a 1 dentro del cuadro.
 			auto Linea = [&](TArray<FVector2f> P, float Ancho)
@@ -278,6 +278,44 @@ namespace
 // Cuadro de objeto
 // =====================================================================
 
+class SMarcaObjeto : public SLeafWidget
+{
+	int32 Tipo=0;
+	float Lado=0;
+public:
+	SLATE_BEGIN_ARGS(SMarcaObjeto) {}
+	SLATE_END_ARGS()
+	void Construct(const FArguments&, int32 Id, float Medida) { Tipo=Id; Lado=Medida; }
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(Lado,Lado); }
+	virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,int32 C,const FWidgetStyle&,bool) const override
+	{
+		const FVector2f T=G.GetLocalSize();
+		auto Linea=[&](TArray<FVector2f> P, bool Acento=false)
+		{
+			for(auto& V:P) V*=T/20.f;
+			FSlateDrawElement::MakeLines(E,C+1,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,
+				Acento ? EstiloUI::Ambar : EstiloUI::Cian,true,T.X*.078f);
+		};
+		switch(Tipo)
+		{
+		case 0:
+			Linea({{5,3},{11,3},{11,10},{17,13},{17,16},{4,16},{4,12},{6,9},{5,3}});
+			Linea({{5,7},{11,7}},true); Linea({{4,18},{17,18}},true); break;
+		case 1:
+			Linea({{4,3},{16,3},{5,7},{15,7},{5,11},{15,11},{4,16},{16,16}});
+			Linea({{4,19},{16,19}},true); break;
+		case 2:
+			Linea({{2,12},{12,4},{18,7},{18,11},{8,18},{2,16},{2,12},{8,14},{18,7}});
+			Linea({{8,14},{8,18}},true); break;
+		case 3:
+			Linea({{4,3},{16,3},{16,6},{5,14},{5,17},{15,17},{15,14},{4,6},{4,3}});
+			Linea({{7,15},{10,13},{13,15},{7,15}},true); Linea({{7,6},{13,6}},true); break;
+		default: break;
+		}
+		return C+1;
+	}
+};
+
 void SObjetoJE::Construct(const FArguments& InArgs)
 {
 	UDatosObjetoJE* O = InArgs._Objeto;
@@ -306,7 +344,11 @@ void SObjetoJE::Construct(const FArguments& InArgs)
 				Iniciales += P.Left(1).ToUpper();
 			}
 		}
-		Dentro = EstiloUI::Texto(Iniciales.IsEmpty() ? TEXT("?") : Iniciales, FMath::RoundToInt(InArgs._Lado * 0.32f), Color);
+		const FString Nombre=O ? O->Nombre.ToString() : FString();
+		const int32 Tipo=Nombre.StartsWith(TEXT("Botas")) ? 0 : Nombre.StartsWith(TEXT("Resorte")) ? 1 :
+			Nombre.StartsWith(TEXT("Piedra")) ? 2 : Nombre.StartsWith(TEXT("Reloj")) ? 3 : -1;
+		if (Tipo>=0) Dentro=SNew(SMarcaObjeto,Tipo,InArgs._Lado-10.f);
+		else Dentro = EstiloUI::Texto(Iniciales.IsEmpty() ? TEXT("?") : Iniciales, FMath::RoundToInt(InArgs._Lado * 0.32f), Color);
 	}
 
 	ChildSlot
@@ -410,7 +452,7 @@ void SPanelObjetosJE::Elegir(UDatosObjetoJE* O, int32 Copias)
 		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(18.f, 0.f, 0.f, 0.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ EstiloUI::Texto(O->Nombre.ToString(), 20, Color) ]
+			+ SVerticalBox::Slot().AutoHeight()[ EstiloUI::Texto(O->Nombre.ToString().Replace(TEXT(" (PRUEBA)"),TEXT("")), 20, Color) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 6.f))
 			[
 				EstiloUI::Texto(FString::Printf(TEXT("%s   ·   Llevas %d"), *NombreRarezaHud(O->Rareza), Copias), 12, EstiloUI::Suave, false)
@@ -428,7 +470,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	TSharedRef<SWrapBox> Cuadros = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(5.f, 5.f));
 	TSharedRef<SWrapBox> Textos = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(20.f, 12.f));
 	TSharedRef<SVerticalBox> Derecha = SNew(SVerticalBox);
-	auto Titulo = [](const TCHAR* T) { return EstiloUI::Texto(T, 14, EstiloUI::Cian); };
+	auto Titulo = [](const TCHAR* T) { return EstiloUI::Texto(T, 16, EstiloUI::Ambar); };
 
 	const UComponentePartidaJE* Partida = Kit ? Kit->DatosPartida() : nullptr;
 	const UComponenteEquipoJE* Equipo = Kit ? Kit->DatosEquipo() : nullptr;
@@ -461,16 +503,24 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		{
 			Textos->AddSlot()
 			[
-				SNew(SBox).WidthOverride(340.f)
+				SNew(SBox).WidthOverride(333.f)
 				[
+					SNew(SBorder).BorderImage(EstiloUI::Redondo()).Padding(FMargin(4,0,0,0))
+					.BorderBackgroundColor(UDatosObjetoJE::ColorDeRareza(O->Rareza))
+					[
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).Padding(FMargin(15,13))
+						.BorderBackgroundColor(FLinearColor(.022f,.062f,.083f))
+						[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						EstiloUI::Texto(O->Nombre.ToString() + (Copias > 1 ? FString::Printf(TEXT("  x%d"), Copias) : FString()), 14, UDatosObjetoJE::ColorDeRareza(O->Rareza))
+						EstiloUI::Texto(O->Nombre.ToString().Replace(TEXT(" (PRUEBA)"),TEXT("")) + (Copias > 1 ? FString::Printf(TEXT("  x%d"), Copias) : FString()), 16, UDatosObjetoJE::ColorDeRareza(O->Rareza))
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock).Text(O->Descripcion).WrapTextAt(335.f).Font(EstiloUI::Letra(12, false)).ColorAndOpacity(EstiloUI::Suave)
+						SNew(STextBlock).Text(O->Descripcion).WrapTextAt(297.f).Font(EstiloUI::Letra(14, false)).ColorAndOpacity(EstiloUI::Suave).Margin(FMargin(0,6,0,0))
+						]
+					]
 					]
 				]
 			];
@@ -496,8 +546,8 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f))
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ EstiloUI::Texto(Nombre, 12, EstiloUI::Suave, false) ]
-			+ SHorizontalBox::Slot().AutoWidth()[ EstiloUI::Texto(Valor, 12, Color) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ EstiloUI::Texto(Nombre, 13, EstiloUI::Suave, false) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ EstiloUI::Texto(Valor, 13, Color) ]
 		];
 	};
 	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))[ Titulo(TEXT("EQUIPO")) ];
@@ -547,7 +597,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		[
 			SNew(SBorder)
 			.BorderImage(EstiloUI::Redondo())
-			.BorderBackgroundColor(FLinearColor(0.05f, 0.08f, 0.11f, 0.8f))
+			.BorderBackgroundColor(FLinearColor(0.02f, 0.071f, 0.084f, 0.95f))
 			.Padding(FMargin(16.f))
 			[
 				SAssignNew(LugarDetalle, SBox).HeightOverride(110.f)
@@ -565,14 +615,19 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	[
 		SNew(SBorder)
 		.BorderImage(EstiloUI::Redondo())
-		.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.9f))
+		.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.965f))
 		.Padding(FMargin(28.f, 24.f))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ Izquierda ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(32.f, 0.f, 0.f, 0.f))
 			[
-				SNew(SBox).WidthOverride(280.f)[ Derecha ]
+				SNew(SBox).WidthOverride(302.f)
+				[
+					SNew(SBorder).BorderImage(EstiloUI::Redondo()).Padding(FMargin(17,13))
+					.BorderBackgroundColor(FLinearColor(.018f,.042f,.066f))
+					[ SNew(SScrollBox) + SScrollBox::Slot()[ Derecha ] ]
+				]
 			]
 		]
 	];
@@ -615,19 +670,24 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		// Vida, arriba a la izquierda.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(36.f, 22.f, 0.f, 0.f))
 		[
-			SNew(SBox).Visibility_Lambda(SiJugando)[ CrearVida() ]
+			SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Ambar)
+				.Padding(FMargin(5,0,0,0)).Visibility_Lambda(SiJugando)
+				[
+					SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro)
+					.Padding(FMargin(15.f,7.f,14.f,9.f))[ CrearVida() ]
+				]
 		]
 
 		// Items recogidos, arriba al centro.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
 		[
-			SNew(SBox).Visibility_Lambda(SiJugando)[ CrearItems() ]
+			SNew(SBox).Visibility_Lambda(SinPanel)[ CrearItems() ]
 		]
 
 		// Habilidades, abajo al centro.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 26.f))
 		[
-			SNew(SBox).Visibility_Lambda(SiJugando)[ CrearHabilidades() ]
+			SNew(SBox).Visibility_Lambda(SinPanel)[ CrearHabilidades() ]
 		]
 
 		// Partida, arriba a la derecha. El contrato activo lo pone la nave justo debajo.
@@ -635,7 +695,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		[
 			SNew(SBorder)
 			.BorderImage(EstiloUI::Redondo())
-			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f))
+			.BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.89f))
 			.Padding(FMargin(14.f, 8.f))
 			.Visibility_Lambda(SiJugando)
 			[
@@ -645,7 +705,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 				.Text_Lambda([this]()
 				{
 					const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
-					return FText::FromString(FString::Printf(TEXT("Partida %d     Bajas %d     [Tab] Ítems"), P ? P->Numero() : 0, P ? P->Bajas() : 0));
+					return FText::FromString(FString::Printf(TEXT("VIAJE  %02d     /     BAJAS  %02d      ·      TAB   Inventario"), P ? P->Numero() : 0, P ? P->Bajas() : 0));
 				})
 			]
 		]
@@ -731,14 +791,14 @@ float SHudFilo::FraccionVida() const
 TSharedRef<SWidget> SHudFilo::CrearVida()
 {
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(6.f, 0.f, 0.f, 3.f))[ EstiloUI::Texto(TEXT("FILO"), 15, EstiloUI::Claro) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(6.f, 0.f, 0.f, 3.f))[ SNew(STextBlock).Text(FText::FromString(TEXT("FILO    /    RONIN"))).Font(EstiloUI::Titular(15,180)).ColorAndOpacity(EstiloUI::Ambar) ]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
 				// Un poco inclinada; el numero va derecho encima.
-				SNew(SBox).WidthOverride(380.f).HeightOverride(28.f)
+				SNew(SBox).WidthOverride(349.f).HeightOverride(31.f)
 				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
 				.RenderTransform(FSlateRenderTransform(FShear2D(-0.22f, 0.f)))
 				[
@@ -752,7 +812,7 @@ TSharedRef<SWidget> SHudFilo::CrearVida()
 						{
 							return EstiloUI::Alfa(FLinearColor(0.6f, 0.025f, 0.015f) * (0.8f + 0.4f * FMath::Abs(FMath::Sin(Reloj * 5.f))), 1.f);
 						}
-						return V <= 0.6f ? FLinearColor(0.75f, 0.24f, 0.01f) : FLinearColor(0.05f, 0.42f, 0.07f);
+						return V <= 0.6f ? FLinearColor(0.75f, 0.24f, 0.01f) : FLinearColor(0.012f, 0.37f, 0.27f);
 					})
 				]
 			]
@@ -801,7 +861,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 			[
 				SNew(SIconoHabilidadJE)
 				.Icono(Habilidades[i].Icono)
-				.Lado(bGrande ? 72.f : 56.f)
+				.Lado(bGrande ? 73.f : 63.f)
 				.Falta_Lambda([this, i]() { return Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
 				.Destello_Lambda([this, i]() { return Destellos[i]; })
 				.Activa_Lambda([this, i]() { return Habilidades[i].bActiva; })
@@ -832,7 +892,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 			.Padding(FMargin(7.f, 2.f))
 			[
 				SNew(STextBlock)
-				.Font(EstiloUI::Letra(11))
+				.Font(EstiloUI::Letra(13))
 				.ColorAndOpacity(EstiloUI::Claro)
 				.Text_Lambda([this, i]() { return FText::FromString(Teclas[i]); })
 			]
@@ -844,9 +904,11 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidades()
 	TSharedRef<SHorizontalBox> Fila = SNew(SHorizontalBox);
 	for (int32 i = 0; i < Habilidades.Num(); ++i)
 	{
-		Fila->AddSlot().AutoWidth().VAlign(VAlign_Bottom).Padding(FMargin(10.f, 0.f, 0.f, 0.f))[ CrearHabilidad(i) ];
+		Fila->AddSlot().AutoWidth().VAlign(VAlign_Bottom).Padding(FMargin(i==4 ? 19.f : 7.f, 0.f,7.f,0.f))[ CrearHabilidad(i) ];
 	}
-	return Fila;
+	return SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro,0.68f))
+		.Padding(FMargin(9.f,10.f,9.f,6.f))[Fila];
+
 }
 
 TSharedRef<SWidget> SHudFilo::CrearBordes()
@@ -878,7 +940,7 @@ TSharedRef<SWidget> SHudFilo::CrearMuerte()
 		.Visibility_Lambda([this]() { return Kit.IsValid() && Kit->EstaMuerto() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ EstiloUI::Texto(TEXT("CAÍSTE"), 64, FLinearColor(1.f, 0.25f, 0.18f)) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ EstiloUI::Texto(TEXT("C A Í S T E"), 57, FLinearColor(1.f, 0.25f, 0.18f)) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 			[
 				SNew(STextBlock)
@@ -1026,12 +1088,13 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	}
 	Reloj += Dt;
 
-	const TArray<FHabilidadHudFilo> Antes = Habilidades;
+	TArray<float,TInlineAllocator<8>> Antes;
+	for(const auto& H : Habilidades) Antes.Add(H.Restante);
 	Kit->HabilidadesHud(Habilidades);
 	for (int32 i = 0; i < Habilidades.Num(); ++i)
 	{
 		Destellos[i] = FMath::Max(0.f, Destellos[i] - Dt * 2.5f);
-		if (Antes[i].Restante > 0.f && Habilidades[i].Restante <= 0.f && Habilidades[i].Espera > 2.f)
+		if (Antes.IsValidIndex(i) && Antes[i] > 0.f && Habilidades[i].Restante <= 0.f && Habilidades[i].Espera > 2.f)
 		{
 			Destellos[i] = 1.f;
 		}
@@ -1064,6 +1127,7 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	if (bPide != bPanelAbierto)
 	{
 		bPanelAbierto = bPide;
+		EntradaPanel=0.f;
 		if (bPide)
 		{
 			LugarPanel->SetContent(SNew(SPanelObjetosJE, Kit.Get()));
@@ -1073,5 +1137,12 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 			LugarPanel->SetContent(SNullWidget::NullWidget);
 		}
 		LugarPanel->SetVisibility(bPide ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+	}
+	if(bPanelAbierto && EntradaPanel<1.f)
+	{
+		EntradaPanel=FMath::Min(1.f,EntradaPanel+Dt/.145f);
+		const float Mezcla=FMath::SmoothStep(0.f,1.f,EntradaPanel);
+		LugarPanel->SetRenderOpacity(.32f+.68f*Mezcla);
+		LugarPanel->SetRenderTransform(FSlateRenderTransform(FVector2f(0,14.f*(1.f-Mezcla))));
 	}
 }

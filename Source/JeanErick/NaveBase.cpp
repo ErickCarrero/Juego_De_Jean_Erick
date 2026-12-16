@@ -1,4 +1,6 @@
 #include "NaveBase.h"
+#include "Distrito.h"
+#include "ArteOrbital.h"
 
 #include "MuestraVendible.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -619,7 +621,7 @@ void ANaveBase::Armar()
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
 	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + 40.f, 310.f));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 46.f, AltoPuente + 212.f));
+	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 90.f, AltoPuente + 204.f));
 	Carteles[6]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 
 	// ---------- Pantalla de la terminal ----------
@@ -726,9 +728,9 @@ void ANaveBase::FormaModulo(int32 i)
 	Soportes[i]->SetRelativeScale3D(FVector(1.f));
 	LucesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 34.f, 70.f));
 	HacesModulo[i]->SetRelativeLocation(Local + FVector(0.f, 0.f, 62.f));
-	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 32.f, AltoPuente + 177.f));
+	NombresModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 94.f, AltoPuente + 177.f));
 	NombresModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 92.5f, AltoPuente + 23.f));
+	EstadosModulo[i]->SetRelativeLocation(FVector(Local.X, -BA + 105.f, AltoPuente + 17.f));
 	EstadosModulo[i]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 
 	const bool bHay = Modulos.IsValidIndex(i);
@@ -1011,13 +1013,32 @@ void ANaveBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	// Conservar el reloj de instalación, incluso con la cámara en la tienda.
+	APlayerCameraManager* VistaLocal=UGameplayStatics::GetPlayerCameraManager(this,0);
+	if(VistaLocal && FVector::DistSquared(VistaLocal->GetCameraLocation(),GetActorLocation())>FMath::Square(BL+1350.f))
+	{
+		if(bAmbienteAudible)
+		{
+			bAmbienteAudible=false;
+			Zumbido->FadeOut(.4f,0.f);
+		}
+		if(Modulos.ContainsByPredicate([](const FModuloBahia& M){return M.TInstalar>=0.f;})) AnimarBahia(DeltaSeconds);
+		return;
+	}
 	// El planeta gira despacio y flota un poquito.
 	Holograma->SetRelativeRotation(FRotator(0.f, Tiempo * 12.f, 15.f));
 	Holograma->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 175.f + FMath::Sin(Tiempo * 1.5f) * 4.f));
 	AnimarBahia(DeltaSeconds);
 	AnimarAmbiente(DeltaSeconds);
-	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	if (APlayerCameraManager* Cam = VistaLocal)
 	{
+		const bool Dentro=FVector::DistSquared(Cam->GetCameraLocation(),GetActorLocation()) < FMath::Square(BL+(bAmbienteAudible ? 1350.f : 1100.f));
+		if (Dentro!=bAmbienteAudible && Zumbido->GetSound())
+		{
+			bAmbienteAudible=Dentro;
+			if (Dentro) Zumbido->FadeIn(.56f,1.f);
+			else Zumbido->FadeOut(.4f,0.f);
+		}
 		FVector Dir = Cam->GetCameraLocation() - Carteles[4]->GetComponentLocation();
 		Dir.Z = 0.f;
 		Carteles[4]->SetWorldRotation(Dir.Rotation());
@@ -1147,6 +1168,101 @@ namespace
 void ANaveBase::BeginPlay()
 {
 	Super::BeginPlay();
+	Orbital::Tinte(Casco,FLinearColor(.035f,.068f,.113f));
+	Orbital::Tinte(Piso,FLinearColor(.07f,.116f,.154f));
+	Orbital::Tinte(Oro,FLinearColor(.76f,.35f,.11f));
+	Orbital::Tinte(Luz,FLinearColor(.025f,.72f,.56f),2.2f);
+	for(int32 I=0;I<Luces.Num();++I)
+		Luces[I]->SetLightColor(I%2 ? FLinearColor(.39f,.85f,1.f) : FLinearColor(1.f,.63f,.36f));
+	Orbital::FLote Guia(this,TEXT("LuzNave"),FLinearColor(.065f,.84f,.62f),1.55f);
+	Orbital::FLote Cobre(this,TEXT("Oro"),FLinearColor(.9f,.39f,.095f),.3f);
+	Guia.Orbita(PosHolo+FVector(0,0,.62),155,155,3);
+	Cobre.Orbita(PosHolo+FVector(0,0,.72),164,164,2);
+	for(int32 I=0;I<48;++I)
+	{
+		const float A=I*PI/24;
+		Cobre.Pieza(PosHolo+FVector(184*FMath::Cos(A),184*FMath::Sin(A),.61),FVector(I%4?10:28,3,.4),FRotator(0,I*7.5f,0));
+	}
+	for(float Signo : {-1.f,1.f})
+		for(float X=-BL+140; X<BL-340; X+=110)
+			Guia.Pieza(FVector(X,Signo*240,.55),FVector(68,5,.48),FRotator(0,Signo*22,0));
+		Distrito::FKit Puente(this);
+	if(Puente.Preparar({TEXT("Terminal"),TEXT("Dique"),TEXT("Proyector"),TEXT("Cuaderna")}))
+	{
+		Consola->SetHiddenInGame(true);
+		Puente.Poner(TEXT("Terminal"),PosConsola);
+		Puente.Poner(TEXT("Proyector"),PosHolo);
+		for(int32 I=0;I<MaxModulos;++I) Puente.Poner(TEXT("Dique"),LocalModulo(I));
+		for(float X=-BL+300;X<XPuente+20;X+=300) Puente.Poner(TEXT("Cuaderna"),FVector(X,0,0));
+		Puente.Montar();
+		// Luz de lectura en los dos grupos de tres módulos.
+		for(int32 Inicio : {1,4})
+		{
+			auto* Lectura=NewObject<UPointLightComponent>(this);
+			Lectura->SetupAttachment(GetRootComponent());
+			Lectura->SetRelativeLocation(LocalModulo(Inicio)+FVector(0,170,62));
+			Lectura->SetIntensityUnits(ELightUnits::Candelas);
+			Lectura->SetIntensity(9.f);
+			Lectura->SetSourceRadius(34.f);
+			Lectura->SetAttenuationRadius(290.f);
+			Lectura->SetCastShadows(false);
+			Lectura->RegisterComponent();
+		}
+	}
+	Orbital::FLote Panel(this,TEXT("Metal"),FLinearColor(.105f,.202f,.29f),.26f);
+	Orbital::FLote Ambar(this,TEXT("Papel"),FLinearColor(1.f,.38f,.059f),2.4f);
+	Orbital::Tinte(Pantalla,FLinearColor(.016f,.125f,.129f),.48f);
+	Orbital::Tinte(Espacio,FLinearColor(.044f,.029f,.14f),.55f);
+	// Carcasa del terminal y carriles en el puente.
+	for(float S : {-1.f,1.f})
+	{
+		const FVector B=PosConsola+FVector(0,S*132,0);
+		Panel.Pieza(B+FVector(13,0,153),FVector(18,19,125));
+		Cobre.Pieza(B+FVector(3,-S*9,154),FVector(4,3,112));
+		Guia.Pieza(B+FVector(2,0,167),FVector(3,4,73));
+		for(int32 I=0;I<4;++I) Ambar.Pieza(B+FVector(2,0,104+6*I),FVector(3,10,3));
+		Panel.Trazo(B+FVector(15,0,192),B+FVector(-40,0,96),15,11);
+		Cobre.Trazo(B+FVector(9,0,188),B+FVector(-44,0,96),8,3);
+		Panel.Pieza(B+FVector(-45,0,42),FVector(9,27,82));
+		for(int32 I=0;I<6;++I)
+		{
+			const float X=XPuente+42+86*I;
+			Panel.Pieza(FVector(X,S*201,AltoPuente+.55),FVector(81,62,.65));
+			Cobre.Pieza(FVector(X,S*171,AltoPuente+1),FVector(81,3,.4));
+			for(int32 J=-1;J<=1;++J) Guia.Pieza(FVector(X+J*16,S*201,AltoPuente+1),FVector(5,34,.42),FRotator(0,S*30,0));
+		}
+		Panel.Pieza(PosConsola+FVector(-46,S*68,35),FVector(4,101,51));
+		for(int32 I=0;I<8;++I)
+			Cobre.Pieza(PosConsola+FVector(-49,S*(30+11*I),35),FVector(3,4,39),FRotator(0,0,S*19));
+	}
+	for(float Z : {100.f,210.f}) Cobre.Pieza(PosConsola+FVector(12,0,Z),FVector(9,249,5));
+	for(int32 I=0;I<MaxModulos;++I)
+	{
+		const FVector B=LocalModulo(I);
+		Cobre.Orbita(B+FVector(0,0,.7),28,28,2.6f,24);
+		Panel.Pieza(B+FVector(0,0,131),FVector(66,53,8));
+		Ambar.Pieza(B+FVector(0,27,131),FVector(49,2,2));
+		for(float S : {-1.f,1.f})
+		{
+			Panel.Pieza(B+FVector(S*36,-18,53),FVector(7,39,157));
+			Cobre.Pieza(B+FVector(S*36,3,52),FVector(4,4,151));
+			Panel.Trazo(B+FVector(S*34,0,87),B+FVector(S*20,0,119),10,6);
+			for(int32 K=0;K<5;++K)
+				Ambar.Pieza(B+FVector(S*36,6,6+6*K),FVector(6,2,2));
+		}
+	}
+	// El rótulo debe quedar por delante de la costilla inclinada del puente.
+	const FVector Cabecera=Carteles[6]->GetRelativeLocation()-FVector(0,8,0);
+	Panel.Pieza(Cabecera,FVector(312,10,34));
+	for(float S : {-1.f,1.f})
+	{
+		Cobre.Pieza(Cabecera+FVector(0,4,S*17),FVector(314,4,2));
+		Guia.Pieza(Cabecera+FVector(S*144,6,0),FVector(6,2,20));
+		Panel.Pieza(Cabecera+FVector(S*135,-28,-8),FVector(8,54,13));
+	}
+	Panel.Terminar(); Ambar.Terminar();
+
+	Guia.Terminar(); Cobre.Terminar();
 	UE_LOG(LogTemp, Display, TEXT("NaveBase: llegada en %s"), *PuntoLlegada().ToString());
 	MatHolograma = Holograma->CreateDynamicMaterialInstance(0);
 	PintarHolograma();
@@ -1158,7 +1274,7 @@ void ANaveBase::BeginPlay()
 	{
 		Zumbido->SetSound(S);
 		Zumbido->SetVolumeMultiplier(0.35f);
-		Zumbido->Play();
+		// El primer cruce de la cámara inicia el ambiente.
 	}
 }
 

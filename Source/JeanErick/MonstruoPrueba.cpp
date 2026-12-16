@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "Distrito.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -39,6 +40,23 @@ AMonstruoPrueba::AMonstruoPrueba()
 	}
 }
 
+void AMonstruoPrueba::BeginPlay()
+{
+	Super::BeginPlay();
+	auto Vestir=[](UStaticMeshComponent* Parte,const TCHAR* Id)
+	{
+		if(UStaticMesh* Forma=Distrito::Buscar(Id))
+		{
+			Parte->SetStaticMesh(Forma);
+			Parte->SetMaterial(0,Forma->GetMaterial(0));
+		}
+	};
+	Vestir(Cuerpo,TEXT("Caparazon"));
+	Vestir(Cabeza,TEXT("Mascara"));
+	Vestir(CuernoIzq,TEXT("Cuerno"));
+	Vestir(CuernoDer,TEXT("Cuerno"));
+}
+
 void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 {
 	// Los mismos valores de siempre: 300 de vida, golpe de 18 al frente tras inflarse 0.75 s, se recupera 1.1 s.
@@ -67,26 +85,39 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 {
-	// Cuerpo: respira, se infla al preparar el golpe, tiembla cuando lo golpean, se ladea tambaleando en el
-	// stagger y se desinfla al morir.
-	float Inflado = 1.f + 0.25f * ProgresoTelegrafo();
-	if (Estado == EEstadoEnemigoJE::Muerto)
-	{
-		Inflado = FMath::Max(0.01f, RestanteMuerte());
-	}
-	const float Resp = 1.f + FMath::Sin(Tiempo * 3.f) * 0.03f;
-	// Reaccion al golpe: se va hacia atras, se ladea y se aplasta un poco (en vez de temblar al azar).
-	const FVector Temblor = DesplazamientoGolpe();
-	Inflado *= 1.f - 0.07f * FuerzaGolpeado();
+	// Pose continua en el mismo reloj que resuelve el impacto.
+	const float T = ProgresoTelegrafo();
+	const float Carga = FMath::SmoothStep(0.f,.82f,T);
+	const float Ataque = FMath::SmoothStep(.82f,1.f,T);
+	const float Salida = Estado==EEstadoEnemigoJE::Recuperando && AtaqueActual()
+		? 1.f-FMath::SmoothStep(.025f,.36f,AtaqueActual()->Recuperacion-Reloj) : 0.f;
+	const float Golpe = Ataque+Salida;
+	const float Recoge = Carga*(1.f-Ataque);
 	const bool bTambalea = Estado == EEstadoEnemigoJE::Stagger;
-	const FRotator Ladeo = bTambalea ? FRotator(-14.f, 0.f, 10.f * FMath::Sin(Tiempo * 12.f)) : FRotator::ZeroRotator;
-	Cuerpo->SetRelativeScale3D(FVector(1.6f, 1.4f, 1.3f * Resp) * Inflado);
-	Cuerpo->SetRelativeLocation(FVector(0.f, 0.f, 75.f) + Temblor);
-	Cuerpo->SetRelativeRotation(Ladeo + LadeoGolpe());
-	Cabeza->SetRelativeLocation(FVector(55.f * Inflado, 0.f, (bTambalea ? 100.f : 120.f) * Inflado) + Temblor);
-	const float Ojo = EstaPreparando() ? 0.22f : 0.13f;
-	OjoIzq->SetRelativeScale3D(FVector(Ojo));
-	OjoDer->SetRelativeScale3D(FVector(Ojo));
+	const float Vivo = FMath::Max(.01f,FMath::SmoothStep(.75f,1.f,RestanteMuerte()));
+	const float Susto = FuerzaGolpeado();
+	const float Paso = Estado==EEstadoEnemigoJE::Persiguiendo ? FMath::Sin(Tiempo*10.f) : 0.f;
+	const float Aire = FMath::Sin(Tiempo*3.f);
+	const float Vertical = 1.f+.034f*Aire+.052f*Paso-.14f*Recoge+.09f*Golpe-.11f*Susto;
+	const float Ancho = 1.f+.2f*Recoge+.06f*Susto-.025f*Paso;
+	const FVector Centro = DesplazamientoGolpe()+FVector(8*Golpe,0,(65*Vertical+6)*Vivo);
+	const FRotator Giro = LadeoGolpe()+FRotator(9*Recoge-13*Golpe-(bTambalea ? 14.f : 0.f),0,
+		(bTambalea ? 10.f*FMath::Sin(Tiempo*12.f) : Paso*4.f)+32*(1-Vivo));
+	Cuerpo->SetRelativeScale3D(FVector(1.6f*Ancho,1.4f*Ancho,1.3f*Vertical)*Vivo);
+	Cuerpo->SetRelativeLocationAndRotation(Centro,Giro);
+	const FVector Frente=Centro+Giro.RotateVector(FVector(55-21*Recoge+36*Golpe,0,48+4*Aire-9*Recoge)*Vivo);
+	const FRotator Mira=Giro+FRotator(8*Recoge-9*Golpe,0,0);
+	Cabeza->SetRelativeLocationAndRotation(Frente,Mira);
+	Cabeza->SetRelativeScale3D(FVector(.85f*Vivo));
+	for(int32 S : {-1,1})
+	{
+		auto* Ojo=S<0 ? OjoIzq.Get() : OjoDer.Get();
+		auto* Cuerno=S<0 ? CuernoIzq.Get() : CuernoDer.Get();
+		Ojo->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(38,16*S,10)*Vivo),Mira+FRotator(0,0,S*19));
+		Ojo->SetRelativeScale3D(FVector(.13f,.174f,.117f+.086f*Recoge-.061f*Susto)*Vivo);
+		Cuerno->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(0,28*S,45)*Vivo),Mira.Quaternion()*FRotator(20,0,S*25).Quaternion());
+		Cuerno->SetRelativeScale3D(FVector(.2,.2,.5)*Vivo);
+	}
 
 	// Estrellitas girando cuando esta aturdido o tambaleando.
 	const bool bEstrellas = EstaAturdido();
