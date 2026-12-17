@@ -128,9 +128,73 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 	};
 	if (Nombre.StartsWith(TEXT("Jaula")))
 	{
-		for(int Z : {-46,46}) Detalle(TEXT("Cube"),TEXT("Metal"),FVector(0,0,Z),FVector(112,112,10));
-		for(int X : {-51,51}) for(int Y : {-51,0,51})
-			Detalle(TEXT("Cube"),TEXT("Metal"),FVector(X,Y,0),FVector(7,7,94));
+		const bool Aire=Nombre.Contains(TEXT("Polilla")), Metal=Nombre.Contains(TEXT("Fundidor"));
+		const TCHAR* Banda=Aire ? TEXT("FrascoMorado") : Metal ? TEXT("FrascoAmbar") : TEXT("FrascoVerde");
+		auto Pieza=[this](const TCHAR* Id,FVector Centro,double Largo)
+		{
+			auto* Modelo=Distrito::Buscar(Id);
+			if(!Modelo) return false;
+			const FBox Caja=Modelo->GetBoundingBox();
+			const double K=Largo/FMath::Max(1.,Caja.GetSize().GetMax());
+			auto* Vista=NewObject<UStaticMeshComponent>(this);
+			Vista->ComponentTags.Add(TEXT("DetalleMuestra"));
+			Vista->SetupAttachment(Malla);
+			Vista->SetStaticMesh(Modelo);
+			Vista->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Vista->SetCanEverAffectNavigation(false);
+			Vista->SetCastShadow(false);
+			Vista->SetRelativeScale3D(FVector(K));
+			if(FCString::Strcmp(Id,TEXT("F9SiroFundidor"))==0) Centro.Z=-41.+Caja.GetExtent().Z*K;
+			Vista->SetRelativeLocation(Centro-Caja.GetCenter()*K);
+			Vista->RegisterComponent();
+			return true;
+		};
+		bool Dentro=false;
+		if(Aire || Metal) Dentro=Pieza(Aire ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"),FVector::ZeroVector,80);
+		else if(Nombre.Contains(TEXT("Acechador")))
+		{
+			Dentro=Pieza(TEXT("F9Quitina"),FVector(-10,0,-9),55);
+			Pieza(TEXT("F9Testa"),FVector(19,0,-4),37);
+			for(int Y : {-1,1})
+			{
+				Pieza(TEXT("F9Colmillo"),FVector(34,Y*10,-11),18);
+				auto Tramo=[this](const TCHAR* Id,FVector A,FVector B)
+				{
+					auto* Modelo=Distrito::Buscar(Id);
+					if(!Modelo) return;
+					auto* Segmento=NewObject<UStaticMeshComponent>(this);
+					Segmento->ComponentTags.Add(TEXT("DetalleMuestra"));
+					Segmento->SetupAttachment(Malla);
+					Segmento->SetStaticMesh(Modelo);
+					Segmento->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Segmento->SetCanEverAffectNavigation(false);
+					Segmento->SetCastShadow(false);
+					Segmento->SetRelativeLocationAndRotation(A,(B-A).Rotation());
+					Segmento->SetRelativeScale3D(FVector((B-A).Size()/100.,.43,.43));
+					Segmento->RegisterComponent();
+				};
+				for(int I : {-1,0,1})
+				{
+					const FVector Rodilla(-6+I*24,Y*29,-4);
+					Tramo(TEXT("F9Femur"),FVector(-6+I*15,Y*9,-13),Rodilla);
+					Tramo(TEXT("F9Garra"),Rodilla,FVector(-6+I*30,Y*37,-41));
+				}
+			}
+		}
+		Malla->SetHiddenInGame(Dentro,false);
+		for(int Z : {-46,46})
+		{
+			Detalle(TEXT("Cube"),TEXT("Metal"),FVector(0,0,Z),FVector(102,102,9));
+			Detalle(TEXT("Cube"),Banda,FVector(0,0,Z),FVector(104,104,3));
+		}
+		for(int X : {-46,46}) for(int Y : {-46,46})
+			Detalle(TEXT("Cube"),TEXT("Metal"),FVector(X,Y,0),FVector(8,8,85));
+		for(int I : {-1,1})
+		{
+			Detalle(TEXT("Cube"),TEXT("Metal"),FVector(0,48*I,-12),FVector(90,4,5));
+			Detalle(TEXT("Cube"),TEXT("Papel"),FVector(49*I,0,39),FVector(6,26,16));
+			Detalle(TEXT("Cube"),Banda,FVector(53*I,0,39),FVector(3,16,6));
+		}
 	}
 	else if (Nombre.StartsWith(TEXT("Hongo")))
 	{
@@ -161,13 +225,13 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 	}
 }
 
-void AMuestraVendible::Recoger(AActor* Portador)
+void AMuestraVendible::Recoger(AActor* Portador,bool Sonar)
 {
 	if (!Portador)
 	{
 		return;
 	}
-	AudioJE::Local(Portador,TEXT("Objetos_Tomar"));
+	if(Sonar) AudioJE::Local(Portador,TEXT("Objetos_Tomar"));
 	SetOwner(nullptr);
 	bCargada = true;
 	bEnJaula = false;

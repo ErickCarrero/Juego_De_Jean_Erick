@@ -49,6 +49,7 @@ public:
 	static constexpr int32 NumCasillas = 6;
 	bool HayCasillaLibre() const;
 	int32 NumGuardadas() const;
+	AMuestraVendible* GuardadaEnOrden(int32 I) const;
 	bool Guardar(AMuestraVendible* Muestra);
 	AMuestraVendible* SacarUltima();
 	FString UltimaGuardada() const;

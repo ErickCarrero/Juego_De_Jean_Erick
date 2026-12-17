@@ -377,6 +377,13 @@ private:
 	int32 MetaCiclo() const;
 	void RegistrarVenta(int32 Pago);
 	void GuardarEconomia() const;
+	FString InventarioSeguro() const;
+	void RestaurarInventario(APawn* Peon);
+	void AlCerrarMundo(UWorld* Mundo);
+	const TCHAR* SeccionEconomia = TEXT("JeanErick.Economia");
+	float HastaInventario = 0.f;
+	mutable FString UltimoInventario;
+	bool bEnsayoMercado = false;
 	void LeerEconomia(APawn* Peon);
 	bool bGuardarEconomia = false;
 	bool bRenovarMina = false;

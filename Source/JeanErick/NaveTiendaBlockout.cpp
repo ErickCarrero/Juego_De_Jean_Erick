@@ -1153,9 +1153,9 @@ void ANaveTiendaBlockout::Cobrar()
 	const int32 Pago = Cliente->Precio;
 	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
+	Cliente->Cobrado();
 	RegistrarVenta(Pago);
 	MostrarGanancia(FString::Printf(TEXT("+%d cr"), Pago));
-	Cliente->Cobrado();
 }
 
 void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
@@ -1451,7 +1451,112 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 }
 
 static TAutoConsoleVariable<int32> CVarCuotaInicial(TEXT("je.CuotaInicial"),300,TEXT("Créditos de venta para el primer ciclo"));
-static constexpr const TCHAR* SeccionEconomia=TEXT("JeanErick.Economia");
+// El perfil conserva mercancía en zonas seguras. El botín de una expedición
+// sigue en riesgo hasta llevarlo a la nave o descargarlo en el casillero.
+FString ANaveTiendaBlockout::InventarioSeguro() const
+{
+	TArray<FString> Filas;
+	auto Agregar=[&Filas](const AMuestraVendible* M, const FString& Lugar)
+	{
+		if (!IsValid(M) || M->Nombre.Contains(TEXT("|")) || M->Nombre.Contains(TEXT("~"))) return;
+		Filas.Add(FString::Printf(TEXT("%s|%s|%d|%d|%d|%.2f|%s"), *Lugar, *M->Nombre, M->ValorBase, M->Valor,
+			int32(M->bVivo), FMath::Min(120.f,M->TiempoEnJaula), *M->EscalaBase.ToString()));
+	};
+	for(int32 I=0; I<NumJaulas; ++I) Agregar(EnJaula[I].Get(),FString::Printf(TEXT("J%d"),I));
+	for(int32 I=0; I<NumExhibidores(); ++I) Agregar(EnVenta[I].Get(),FString::Printf(TEXT("E%d"),I));
+	if (Base.IsValid())
+		for (int32 I=0; I<Base->NumGuardadas(); ++I) Agregar(Base->GuardadaEnOrden(I),TEXT("C"));
+	// Una compra en tránsito todavía es nuestra hasta cobrar en caja.
+	for (const auto& Cliente : Clientes)
+		if (Cliente.IsValid()) Agregar(Cliente->CompraPendiente(),TEXT("P"));
+	if (Cargada.IsValid() && (!Base.IsValid() || Base->MundoActual()==ANaveBase::MundoPuerto))
+		Agregar(Cargada.Get(),TEXT("M"));
+	for(TActorIterator<AMuestraVendible> It(GetWorld()); It; ++It)
+	{
+		if (It->EstaCargada() || It->bEnJaula || It->GetOwner()) continue;
+		const FVector Pos=It->GetActorLocation();
+		const FVector Local=GetActorTransform().InverseTransformPosition(Pos);
+		if (FMath::Abs(Local.X)<Largo*.5 && FMath::Abs(Local.Y)<Ancho*.5 && Local.Z>-10 && Local.Z<550)
+			Agregar(*It,TEXT("S")+Local.ToString());
+		else if (Base.IsValid() && FVector::DistSquared(Pos,Base->GetActorLocation())<FMath::Square(2400.))
+			Agregar(*It,TEXT("N")+Base->GetActorTransform().InverseTransformPosition(Pos).ToString());
+	}
+	return FString::Join(Filas,TEXT("~"));
+}
+
+void ANaveTiendaBlockout::RestaurarInventario(APawn* Peon)
+{
+	FString Datos;
+	if (!Base.IsValid() || !GConfig->GetString(SeccionEconomia,TEXT("MercanciaV1"),Datos,GGameUserSettingsIni)) return;
+	TArray<FString> Filas;
+	Datos.ParseIntoArray(Filas,TEXT("~"));
+	int32 Recuperadas=0;
+	for(const FString& Fila : Filas)
+	{
+		TArray<FString> Campos;
+		Fila.ParseIntoArray(Campos,TEXT("|"),false);
+		if (Campos.Num()!=7 || Campos[0].IsEmpty() || Campos[1].IsEmpty()) continue;
+		const FString& Lugar=Campos[0];
+		const TCHAR Tipo=Lugar[0];
+		FVector Escala, Punto;
+		int32 Precio=0, Actual=0, Indice=INDEX_NONE;
+		float Tiempo=0;
+		if (!LexTryParseString(Precio,*Campos[2]) || !LexTryParseString(Actual,*Campos[3])
+			|| Precio<0 || Precio>100000 || Actual<0 || Actual>300000
+			|| !LexTryParseString(Tiempo,*Campos[5]) || !FMath::IsFinite(Tiempo)
+			|| !Escala.InitFromString(Campos[6]) || Escala.ContainsNaN() || Escala.GetMin()<=0 || Escala.GetMax()>4) continue;
+		if (Tipo=='J' || Tipo=='E')
+		{
+			if(!LexTryParseString(Indice,*Lugar.Mid(1)) || Indice<0) continue;
+			if (Tipo=='J' && (Indice>=NumJaulas || EnJaula[Indice].IsValid())) continue;
+			if (Tipo=='E' && (Indice>=NumExhibidores() || EnVenta[Indice].IsValid())) continue;
+		}
+		else if (Tipo=='S' || Tipo=='N')
+		{
+			if(!Punto.InitFromString(Lugar.Mid(1)) || Punto.ContainsNaN() || Punto.Size()>5000) continue;
+			Punto=(Tipo=='S' ? GetActorTransform() : Base->GetActorTransform()).TransformPosition(Punto);
+		}
+		else if (Tipo!='P' && Tipo!='M' && Tipo!='C') continue;
+
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* M=GetWorld()->SpawnActor<AMuestraVendible>(PuntoLocal(FVector(0,0,200)),FRotator::ZeroRotator,Params);
+		if(!M) continue;
+		M->Configurar(Campos[1],Precio,MallaCubo.Get(),nullptr,Escala,Campos[4]==TEXT("1"));
+		M->TiempoEnJaula=FMath::Clamp(Tiempo,0.f,120.f);
+		M->Valor=Actual;
+		if (Tipo=='J')
+		{
+			EnJaula[Indice]=M;
+			M->Encerrar(GetRootComponent(),PosicionJaula(Indice)+GetActorUpVector()*45.f);
+		}
+		else if (Tipo=='M' && Peon && !Cargada.IsValid())
+		{
+			M->Recoger(Peon,false);
+			Cargada=M;
+		}
+		else if (Tipo=='S' || Tipo=='N') M->DejarEnSuelo(Punto);
+		else if (Tipo!='C' || !Base->Guardar(M))
+		{
+			if(Indice==INDEX_NONE)
+				for(int32 I=0; I<NumExhibidores(); ++I)
+					if(!EnVenta[I].IsValid()) { Indice=I; break; }
+			if(Indice!=INDEX_NONE)
+			{
+				EnVenta[Indice]=M;
+				M->Encerrar(GetRootComponent(),PosicionExhibidor(Indice)+GetActorUpVector()*122.f);
+			}
+			else M->DejarEnSuelo(PuntoLocal(FVector(-Largo*.3,100*(Recuperadas++%6),80)));
+		}
+	}
+	ActualizarEtiquetas();
+	ActualizarJaulas(0.f);
+}
+
+void ANaveTiendaBlockout::AlCerrarMundo(UWorld* Mundo)
+{
+	if (Mundo==GetWorld() && bGuardarEconomia) GuardarEconomia();
+}
 
 int32 ANaveTiendaBlockout::MetaCiclo() const
 {
@@ -1461,6 +1566,8 @@ int32 ANaveTiendaBlockout::MetaCiclo() const
 void ANaveTiendaBlockout::GuardarEconomia() const
 {
 	if(!bGuardarEconomia || !GConfig) return;
+	UltimoInventario=InventarioSeguro();
+	GConfig->SetString(SeccionEconomia,TEXT("MercanciaV1"),*UltimoInventario,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
@@ -1474,7 +1581,15 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 {
 	const FString Cmd=FCommandLine::Get();
 	bGuardarEconomia=GConfig && !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !IsRunningCommandlet();
+	bEnsayoMercado=FParse::Param(*Cmd,TEXT("PruebaMercado"));
+	if (bEnsayoMercado)
+	{
+		SeccionEconomia=TEXT("JeanErick.EnsayoMercado");
+		bGuardarEconomia=GConfig!=nullptr;
+	}
 	if(!bGuardarEconomia) return;
+	FWorldDelegates::OnWorldBeginTearDown.AddUObject(this,&ANaveTiendaBlockout::AlCerrarMundo);
+	if(bEnsayoMercado && !FParse::Param(*Cmd,TEXT("RecargarMercado"))) return;
 	GConfig->GetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
@@ -1491,6 +1606,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 			if(Base.IsValid()) Base->Instalar(FName(Id),false);
 		}
 	}
+	RestaurarInventario(Peon);
 }
 
 void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
@@ -1732,6 +1848,27 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	AnimarHoja(DeltaSeconds);
 	ActualizarPuertaTienda(DeltaSeconds);
 	ActualizarClientes(DeltaSeconds);
+	if (bGuardarEconomia && (HastaInventario-=DeltaSeconds)<=0.f)
+	{
+		HastaInventario=3.f;
+		if (InventarioSeguro()!=UltimoInventario) GuardarEconomia();
+	}
+	if (bEnsayoMercado && PrimeroEnFila())
+	{
+		Cobrar();
+		Cargada=GetWorld()->SpawnActor<AMuestraVendible>();
+		if(!Cargada.IsValid()) return;
+		Cargada->Configurar(TEXT("Chatarra"),45,MallaCubo.Get(),nullptr,FVector(.32));
+		PonerEnExhibidor(1);
+		Cargada=GetWorld()->SpawnActor<AMuestraVendible>();
+		if(!Cargada.IsValid()) return;
+		Cargada->Configurar(TEXT("Hongo brillante"),35,MallaCubo.Get(),nullptr,FVector(.32),true);
+		Cargada->Recoger(Jugador);
+		GuardarEconomia();
+		UE_LOG(LogTemp,Display,TEXT("MERCADO_VENTA saldo=%d ventas=%d"),Creditos,VentasCiclo);
+		GEngine->Exec(GetWorld(),TEXT("quit"));
+		return;
+	}
 	ActualizarJaulas(DeltaSeconds);
 	ActualizarCartel(PC, Jugador, DeltaSeconds);
 	ActualizarPantallaNave();
@@ -1937,9 +2074,9 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 
 	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
-	RegistrarVenta(Pago);
 	Cargada = nullptr;
 	Muestra->Destroy();
+	RegistrarVenta(Pago);
 
 	MostrarGanancia(Texto);
 	ActualizarTablero();
@@ -2994,7 +3131,9 @@ void ANaveTiendaBlockout::BeginPlay()
 		L->RegisterComponent();
 	}
 
-	RepartirMuestras();
+	// La mercancía de demostración solo existe en sesiones sin guardado.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaMuestras")) || FParse::Param(FCommandLine::Get(),TEXT("FotosDistrito")))
+		RepartirMuestras();
 	CrearContratos();
 	CrearHud();
 	CrearEmpleado();
@@ -3053,8 +3192,8 @@ void ANaveTiendaBlockout::BeginPlay()
 				return FTransform(Yo->GetActorRotation(), Yo->PuntoLocal(FVector(-Yo->Largo*.5f+675.f, 0, 110)));
 			};
 			Kit->RegisterComponent();
-			LeerEconomia(Jugador);
 		}
+		LeerEconomia(Jugador);
 	}
 	// Sala de entrenamiento: un lugar aparte (como la nave) con monstruos de prueba.
 	if (!Sala.IsValid())
@@ -3219,6 +3358,73 @@ void ANaveTiendaBlockout::BeginPlay()
 			UE_LOG(LogTemp,Display,TEXT("CARRO_FIN recuperadas=%d descargadas=%d libre=%d"),N,EnNave,Base->HayCasillaLibre());
 		});
 		Despues(10.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMercado")) && Base.IsValid())
+	{
+		// Perfil aislado. El cliente debe recorrer la ruta real y llegar a la fila.
+		if(FParse::Param(FCommandLine::Get(),TEXT("VerJaulas")))
+		{
+			bGuardarEconomia=false;
+			Despues(.6f,[this](){
+				const FVector Centro=PuntoLocal(FVector(-1250,0,120)), Ojo=Centro+FVector(180,-32,44);
+				auto* Vista=GetWorld()->SpawnActor<ACameraActor>(Ojo,(Centro-Ojo).Rotation());
+				if(!Vista) return;
+				Vista->GetCameraComponent()->SetFieldOfView(60);
+				GetWorld()->GetFirstPlayerController()->SetViewTarget(Vista);
+				int32 I=-1;
+				for(const TCHAR* Tipo : {TEXT("Polilla"),TEXT("Acechador"),TEXT("Fundidor")})
+				{
+					auto* M=GetWorld()->SpawnActor<AMuestraVendible>(Centro,FRotator::ZeroRotator);
+					if(!M) continue;
+					M->Configurar(FString(TEXT("Jaula · "))+Tipo,210,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.42,.36,.48),true);
+					M->Encerrar(GetRootComponent(),Centro+FVector(0,62*I++,0));
+				}
+			});
+			Despues(2.f,[this](){FotoViaje(TEXT("JaulasQA"));});
+			Despues(3.f,[this](){UE_LOG(LogTemp,Display,TEXT("JAULAS_FIN")); GEngine->Exec(GetWorld(),TEXT("quit"));});
+		}
+		else if(FParse::Param(FCommandLine::Get(),TEXT("RecargarMercado")))
+		{
+			Despues(1.f,[this](){
+				const auto* Caja=Base->GuardadaEnOrden(0);
+				const bool Bien=Creditos==500+VentasCiclo && VentasCiclo==FMath::RoundToInt(70*MargenVenta)
+					&& Ciclo==1 && ViajesCiclo==1 && !EnVenta[0].IsValid() && EnVenta[1].IsValid()
+					&& EnVenta[1]->Nombre==TEXT("Chatarra") && Caja && Caja->Nombre==TEXT("Huevo de bicho")
+					&& Base->NumGuardadas()==1 && EnJaula[0].IsValid() && EnJaula[0]->TiempoEnJaula>=25
+					&& EnJaula[0]->Valor>EnJaula[0]->ValorBase && Cargada.IsValid() && Cargada->Valor==35;
+				UE_LOG(LogTemp,Display,TEXT("MERCADO_RECARGA ok=%d saldo=%d ventas=%d casillas=%d segundos=%.1f"),int(Bien),Creditos,VentasCiclo,Base->NumGuardadas(),EnJaula[0].IsValid()?EnJaula[0]->TiempoEnJaula:0.f);
+				GEngine->Exec(GetWorld(),TEXT("quit"));
+			});
+		}
+		else
+		{
+			Despues(.5f,[this](){
+				auto Crear=[this](const TCHAR* Nombre,int32 Precio,bool Vivo=false)
+				{
+					FActorSpawnParameters Params;
+					Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					auto* M=GetWorld()->SpawnActor<AMuestraVendible>(PuntoLocal(FVector(0,0,100)),FRotator::ZeroRotator,Params);
+					M->Configurar(Nombre,Precio,MallaCubo.Get(),nullptr,FVector(.36),Vivo);
+					return M;
+				};
+				Creditos=500;
+				ViajesCiclo=1;
+				Cargada=Crear(TEXT("Cristal raro"),70);
+				PonerEnExhibidor(0);
+				Cargada=Crear(TEXT("Jaula · Polilla"),210,true);
+				Cargada->TiempoEnJaula=25;
+				GuardarEnJaula(0);
+				Base->Guardar(Crear(TEXT("Huevo de bicho"),95,true));
+				MaxClientes=1;
+				ProbabilidadEncargo=0;
+				TiempoProximoCliente=0;
+				if(!bTiendaAbierta) AbrirCerrarTienda();
+			});
+			Despues(46.f,[this](){
+				UE_LOG(LogTemp,Error,TEXT("MERCADO_TIMEOUT"));
+				GEngine->Exec(GetWorld(),TEXT("quit"));
+			});
+		}
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBio")))
 	{
@@ -3522,6 +3728,7 @@ void ANaveTiendaBlockout::AlPresionarUsar()
 
 void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	FWorldDelegates::OnWorldBeginTearDown.RemoveAll(this);
 	CerrarTerminal();
 	if (HudContrato.IsValid() && GEngine && GEngine->GameViewport)
 	{

@@ -62,7 +62,7 @@ namespace
 	/** Pruebas automaticas: ni menu ni opciones del jugador, para que midan siempre lo mismo. */
 	bool EnPruebaAutomatica()
 	{
-		static const bool b = HayParametro(TEXT("PruebaFilo")) || HayParametro(TEXT("PruebaCombate")) || HayParametro(TEXT("PruebaPicada"))
+		static const bool b = HayParametro(TEXT("PruebaMercado")) || HayParametro(TEXT("PruebaFilo")) || HayParametro(TEXT("PruebaCombate")) || HayParametro(TEXT("PruebaPicada"))
 			|| HayParametro(TEXT("PruebaEquipo")) || HayParametro(TEXT("PruebaVistas")) || HayParametro(TEXT("FotosNave")) || HayParametro(TEXT("FotosViaje"));
 		return b;
 	}

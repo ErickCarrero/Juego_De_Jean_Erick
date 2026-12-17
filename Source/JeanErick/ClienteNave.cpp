@@ -257,11 +257,12 @@ void AClienteNave::Llegar()
 		if (AMuestraVendible* Muestra = N->TomarDeExhibidor(Exhibidor))
 		{
 			Compra = Muestra;
+			const int32 OrigenCompra=Exhibidor;
 			Exhibidor = INDEX_NONE; // ya no lo tiene reservado
 			Precio = N->PrecioDe(Muestra);
 			Muestra->Encerrar(Raiz, GetActorLocation() + GetActorForwardVector() * 40.f + FVector(0.f, 0.f, 80.f));
 			Decir(Muestra->Nombre == Prefiere ? TEXT("Justo lo que buscaba!") : TEXT("Me lo llevo"));
-			Ruta = N->RutaAlMostrador(Exhibidor);
+			Ruta = N->RutaAlMostrador(OrigenCompra);
 			Paso = 0;
 			Meta = EMeta::Mostrador;
 			Estado = EEstado::Caminando;
@@ -310,6 +311,11 @@ void AClienteNave::Llegar()
 		Destroy();
 		break;
 	}
+}
+
+AMuestraVendible* AClienteNave::CompraPendiente() const
+{
+	return Compra.Get();
 }
 
 void AClienteNave::Cobrado()
