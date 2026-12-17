@@ -14,9 +14,15 @@ Las muestras de demostración de la tienda requieren -PruebaMuestras o -FotosDis
 
 En modo -game -dx11, usar un mismo -UserDir de pruebas separado para estos procesos, uno por vez.
 
-1. -PruebaMercado prepara mercancía, espera al cliente en la fila y ejecuta el cobro. Buscar MERCADO_VENTA con saldo 588 y ventas 88.
-2. -PruebaMercado -RecargarMercado lee el perfil en un segundo arranque. MERCADO_RECARGA ok=1 comprueba dinero, cuota, viaje, casillero, exhibidores, jaula y objeto en mano.
-3. -PruebaMercado -VerJaulas produce FotosViaje/JaulasQA.png.
-4. -PruebaBio comprueba captura e interrupción simulada, cuota y reinicio. -PruebaCarro comprueba recuperación y descarga de seis unidades.
+1. -PruebaMercado acepta dos hongos para Glorp, entrega uno por 35 cr y deja otra oferta de Vexi en el tablero. Un comprador recoge un cristal y llega a caja. Tras cobrar 88 cr, MERCADO_VENTA debe mostrar saldo 623 y ventas 123.
+2. -PruebaMercado -RecargarMercado verifica con MERCADO_RECARGA ok=1 que persisten la entrega 1/2, el bono de 80 cr, la oferta pendiente, el casillero, la jaula y la mercancía. Entrega el segundo hongo.
+3. -PruebaMercado -RecargarMercado -FinContrato comprueba en un tercer proceso que se cobró una vez el bono, que el contrato completado desapareció y que la segunda oferta sigue disponible. CONTRATO_FIN ok=1 requiere saldo 738 y ventas 238.
+4. -PruebaMercado -PrimerEncargo comprueba que el objetivo guía al jugador desde la apertura hasta la oferta. El primer visitante recorre la tienda y registra el encargo. Buscar PRIMER_ENCARGO ok=1 y FotosViaje/ContratoQA.png.
+5. -PruebaMercado -VerJaulas produce FotosViaje/JaulasQA.png.
+6. -PruebaBio comprueba captura e interrupción simulada, cuota y reinicio. -PruebaCarro comprueba recuperación y descarga de seis unidades.
+
+## Contratos
+
+Las tres hojas se guardan en EncargoV1_0 a EncargoV1_2 con su posición, cliente, muestra, cantidad, entregas, bono y estado activo. Con el tablero vacío y sin otros visitantes, el primer cliente trae un encargo si se permiten encargos. Las siguientes visitas mantienen la probabilidad configurada.
 
 Queda por probar manualmente una expedición completa con contrato, salida durante una compra pendiente, audio por superficies, mando y rendimiento sostenido. Siguen pendientes las animaciones de personajes, los modelos y acciones del paquete Bioprospectores-34.zip ausente de esta copia, el selector 3D y el ajuste de dificultad y precios.

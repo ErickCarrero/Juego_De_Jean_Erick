@@ -64,6 +64,7 @@ public:
 
 	/** Contrato aceptado, para los objetivos del HUD: "Traer 3 x Babosa", entregadas y pedidas. false si no hay. */
 	FString ObjetivoExpedicion() const;
+	FString GuiaTablero() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
 
 	// ---------- Medidas generales ----------
@@ -377,6 +378,8 @@ private:
 	int32 MetaCiclo() const;
 	void RegistrarVenta(int32 Pago);
 	void GuardarEconomia() const;
+	void GuardarTablero() const;
+	void LeerTablero();
 	FString InventarioSeguro() const;
 	void RestaurarInventario(APawn* Peon);
 	void AlCerrarMundo(UWorld* Mundo);

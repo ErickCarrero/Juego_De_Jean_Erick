@@ -1187,7 +1187,11 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	{
 		AudioJE::Mundo(this,TEXT("Mercado_Cliente"),PosicionPuertaTienda(),.43f);
 		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
-		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && FMath::FRand() < ProbabilidadEncargo;
+		// Al abrir sin ofertas, el primer visitante trae un encargo. Respeta las tiendas sin encargos.
+		const bool PrimerEncargo = Clientes.IsEmpty() && !Contratos.ContainsByPredicate(
+			[](const FContratoNave& C){ return !C.bCumplido; });
+		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f
+			&& (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
 		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
 			LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Especies[E].Material, Especies[E].Material)),
 			bEncargo);
@@ -1277,6 +1281,7 @@ bool ANaveTiendaBlockout::RegistrarEncargo(const FString& Cliente, const FString
 	C.Cliente = Cliente;
 	C.bCumplido = false;
 	Contratos[Libre] = C;
+	GuardarEconomia();
 	ColocarHojas();
 	ActualizarTablero();
 	MostrarAviso(TEXT("Nuevo encargo en el tablero"), PosicionTablero() + FVector(0.f, 0.f, 260.f), FColor(150, 255, 170));
@@ -1498,7 +1503,7 @@ void ANaveTiendaBlockout::RestaurarInventario(APawn* Peon)
 		if (Campos.Num()!=7 || Campos[0].IsEmpty() || Campos[1].IsEmpty()) continue;
 		const FString& Lugar=Campos[0];
 		const TCHAR Tipo=Lugar[0];
-		FVector Escala, Punto;
+		FVector Escala=FVector::ZeroVector, Punto=FVector::ZeroVector;
 		int32 Precio=0, Actual=0, Indice=INDEX_NONE;
 		float Tiempo=0;
 		if (!LexTryParseString(Precio,*Campos[2]) || !LexTryParseString(Actual,*Campos[3])
@@ -1563,9 +1568,54 @@ int32 ANaveTiendaBlockout::MetaCiclo() const
 	return FMath::Clamp(CVarCuotaInicial.GetValueOnGameThread(),1,1000000)+100*(Ciclo-1);
 }
 
+void ANaveTiendaBlockout::GuardarTablero() const
+{
+	// Una clave por hoja mantiene el orden incluso si quedan huecos entre ofertas.
+	for (int32 I=0; I<NumHojas; ++I)
+	{
+		const FString Clave=FString::Printf(TEXT("EncargoV1_%d"),I);
+		if (!Contratos.IsValidIndex(I) || Contratos[I].bCumplido)
+		{
+			GConfig->RemoveKey(SeccionEconomia,*Clave,GGameUserSettingsIni);
+			continue;
+		}
+		const FContratoNave& C=Contratos[I];
+		const FString Fila=FString::Printf(TEXT("%s|%s|%d|%d|%d|%d"),*C.Cliente,*C.Muestra,
+			C.Cantidad,C.Entregadas,C.Bono,int32(I==ContratoActivo));
+		GConfig->SetString(SeccionEconomia,*Clave,*Fila,GGameUserSettingsIni);
+	}
+}
+
+void ANaveTiendaBlockout::LeerTablero()
+{
+	for (int32 I=0; I<Contratos.Num(); ++I)
+	{
+		const FString Clave=FString::Printf(TEXT("EncargoV1_%d"),I);
+		FString Fila;
+		if (!GConfig->GetString(SeccionEconomia,*Clave,Fila,GGameUserSettingsIni)) continue;
+		TArray<FString> Campos;
+		Fila.ParseIntoArray(Campos,TEXT("|"),false);
+		if (Campos.Num()!=6 || Campos[0].IsEmpty() || Campos[0].Len()>64) continue;
+		if (Campos[1]!=TEXT("Hongo brillante") && Campos[1]!=TEXT("Cristal raro")
+			&& Campos[1]!=TEXT("Huevo de bicho") && Campos[1]!=TEXT("Chatarra")) continue;
+		FContratoNave C;
+		if (!LexTryParseString(C.Cantidad,*Campos[2]) || C.Cantidad<1 || C.Cantidad>3
+			|| !LexTryParseString(C.Entregadas,*Campos[3]) || C.Entregadas<0 || C.Entregadas>=C.Cantidad
+			|| !LexTryParseString(C.Bono,*Campos[4]) || C.Bono<0 || C.Bono>300) continue;
+		if (Campos[5]==TEXT("1") && ContratoActivo==INDEX_NONE) ContratoActivo=I;
+		else if (Campos[5]!=TEXT("0") || C.Entregadas!=0) continue;
+		C.Cliente=Campos[0];
+		C.Muestra=Campos[1];
+		Contratos[I]=C;
+	}
+	ColocarHojas();
+	ActualizarTablero();
+}
+
 void ANaveTiendaBlockout::GuardarEconomia() const
 {
 	if(!bGuardarEconomia || !GConfig) return;
+	GuardarTablero();
 	UltimoInventario=InventarioSeguro();
 	GConfig->SetString(SeccionEconomia,TEXT("MercanciaV1"),*UltimoInventario,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
@@ -1606,6 +1656,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 			if(Base.IsValid()) Base->Instalar(FName(Id),false);
 		}
 	}
+	LeerTablero();
 	RestaurarInventario(Peon);
 }
 
@@ -2200,6 +2251,7 @@ bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* Quien
 	}
 	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Contrato"));
 	ContratoActivo = Indice;
+	GuardarEconomia();
 
 	// Si lo tomaste del tablero, la hoja se despega y vuela hacia tu camara.
 	if (QuienToma && QuienToma->PlayerCameraManager && Hojas.IsValidIndex(Indice))
@@ -2305,6 +2357,14 @@ FString ANaveTiendaBlockout::ObjetivoExpedicion() const
 		Planeta->ObjetivoMina() : FString();
 }
 
+FString ANaveTiendaBlockout::GuiaTablero() const
+{
+	if (Contratos.ContainsByPredicate([](const FContratoNave& C){ return !C.bCumplido; }))
+		return TEXT("Acepta un contrato en el tablero de la tienda");
+	return bTiendaAbierta ? TEXT("Espera un encargo en el puesto de misiones")
+		: TEXT("Abre la puerta de la tienda para recibir encargos");
+}
+
 bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const
 {
 	if (!Contratos.IsValidIndex(ContratoActivo))
@@ -2312,7 +2372,7 @@ bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, in
 		return false;
 	}
 	const FContratoNave& C = Contratos[ContratoActivo];
-	Texto = FString::Printf(TEXT("Traer %d x %s al mostrador"), C.Cantidad, *C.Muestra);
+	Texto = FString::Printf(TEXT("Entrega %s en caja · bono +%d cr"), *C.Muestra, C.Bono);
 	Entregadas = C.Entregadas;
 	Pedidas = C.Cantidad;
 	return true;
@@ -3362,7 +3422,36 @@ void ANaveTiendaBlockout::BeginPlay()
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMercado")) && Base.IsValid())
 	{
 		// Perfil aislado. El cliente debe recorrer la ruta real y llegar a la fila.
-		if(FParse::Param(FCommandLine::Get(),TEXT("VerJaulas")))
+		if(FParse::Param(FCommandLine::Get(),TEXT("PrimerEncargo")))
+		{
+			bGuardarEconomia=false;
+			MaxClientes=1;
+			ProbabilidadEncargo=.00001f;
+			Despues(.6f,[this](){
+				const bool Cerrada=GuiaTablero().StartsWith(TEXT("Abre"));
+				if (!bTiendaAbierta) AbrirCerrarTienda();
+				TiempoProximoCliente=0;
+				const bool Esperando=GuiaTablero().StartsWith(TEXT("Espera"));
+				Despues(36.f,[this,Cerrada,Esperando](){
+					const bool Oferta=GuiaTablero().StartsWith(TEXT("Acepta"));
+					const bool Bien=Cerrada && Esperando && Oferta && AceptarContrato(INDEX_NONE);
+					UE_LOG(LogTemp,Display,TEXT("PRIMER_ENCARGO ok=%d cerrado=%d espera=%d oferta=%d"),int(Bien),int(Cerrada),int(Esperando),int(Oferta));
+				});
+			});
+			Despues(38.f,[this](){FotoViaje(TEXT("ContratoQA"));});
+			Despues(39.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		}
+		else if(FParse::Param(FCommandLine::Get(),TEXT("FinContrato")))
+		{
+			Despues(1.f,[this](){
+				const bool Bien=ContratoActivo==INDEX_NONE && Contratos[0].bCumplido
+					&& !Contratos[1].bCumplido && Contratos[1].Cliente==TEXT("Vexi")
+					&& !Cargada.IsValid() && Creditos==738 && VentasCiclo==238;
+				UE_LOG(LogTemp,Display,TEXT("CONTRATO_FIN ok=%d saldo=%d ventas=%d"),int(Bien),Creditos,VentasCiclo);
+				GEngine->Exec(GetWorld(),TEXT("quit"));
+			});
+		}
+		else if(FParse::Param(FCommandLine::Get(),TEXT("VerJaulas")))
 		{
 			bGuardarEconomia=false;
 			Despues(.6f,[this](){
@@ -3387,12 +3476,15 @@ void ANaveTiendaBlockout::BeginPlay()
 		{
 			Despues(1.f,[this](){
 				const auto* Caja=Base->GuardadaEnOrden(0);
-				const bool Bien=Creditos==500+VentasCiclo && VentasCiclo==FMath::RoundToInt(70*MargenVenta)
+				const bool Bien=Creditos==500+VentasCiclo && VentasCiclo==FMath::RoundToInt(70*MargenVenta)+35
+					&& ContratoActivo==0 && Contratos[0].Entregadas==1 && Contratos[0].Cantidad==2
+					&& Contratos[0].Bono==80 && Contratos[1].Muestra==TEXT("Cristal raro")
 					&& Ciclo==1 && ViajesCiclo==1 && !EnVenta[0].IsValid() && EnVenta[1].IsValid()
 					&& EnVenta[1]->Nombre==TEXT("Chatarra") && Caja && Caja->Nombre==TEXT("Huevo de bicho")
 					&& Base->NumGuardadas()==1 && EnJaula[0].IsValid() && EnJaula[0]->TiempoEnJaula>=25
 					&& EnJaula[0]->Valor>EnJaula[0]->ValorBase && Cargada.IsValid() && Cargada->Valor==35;
 				UE_LOG(LogTemp,Display,TEXT("MERCADO_RECARGA ok=%d saldo=%d ventas=%d casillas=%d segundos=%.1f"),int(Bien),Creditos,VentasCiclo,Base->NumGuardadas(),EnJaula[0].IsValid()?EnJaula[0]->TiempoEnJaula:0.f);
+				if (Bien && EsDelContrato(Cargada.Get())) Vender(UGameplayStatics::GetPlayerPawn(this,0));
 				GEngine->Exec(GetWorld(),TEXT("quit"));
 			});
 		}
@@ -3409,6 +3501,11 @@ void ANaveTiendaBlockout::BeginPlay()
 				};
 				Creditos=500;
 				ViajesCiclo=1;
+				RegistrarEncargo(TEXT("Glorp"),TEXT("Hongo brillante"),2);
+				RegistrarEncargo(TEXT("Vexi"),TEXT("Cristal raro"),1);
+				AceptarContrato(0);
+				Cargada=Crear(TEXT("Hongo brillante"),35,true);
+				Vender(UGameplayStatics::GetPlayerPawn(this,0));
 				Cargada=Crear(TEXT("Cristal raro"),70);
 				PonerEnExhibidor(0);
 				Cargada=Crear(TEXT("Jaula · Polilla"),210,true);
