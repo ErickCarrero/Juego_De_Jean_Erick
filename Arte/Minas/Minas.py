@@ -1,13 +1,14 @@
 # Veta-9, la mina: genera las texturas pintadas (atlas de 16 acabados) y todas las mallas de la cueva.
 # blender -b -P Arte/Minas/Minas.py   ->  T_Minas_*.png, SM_M_*.fbx, Mallas.json y Minas.blend en esta carpeta.
 # Las medidas son las de APlanetaMinas (cm, coordenadas de Unreal, origen en el piso de la plataforma de arriba).
-import bpy, math, random, json
+import bpy, math, random, json, os
 import numpy as np
 from math import sin, cos, pi, sqrt
 from mathutils import Vector as V, Matrix, noise
 from pathlib import Path
 
 D = Path(__file__).resolve().parent
+solo_gruta = os.getenv('VETA_GRUTA') == '1'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.unit_settings.system = 'METRIC'
@@ -90,6 +91,11 @@ for i, h in enumerate(COLS):
 
 
 def guardar_png(arr, nombre, lineal):
+    if solo_gruta and nombre not in ('T_Gruta','T_Esporas','T_Agua','T_LuzGruta'):
+        img=bpy.data.images.load(str(D/(nombre+'.png')))
+        img.name=nombre
+        if lineal: img.colorspace_settings.name='Non-Color'
+        return img
     img = bpy.data.images.new(nombre, 2048, 2048, alpha=True)
     if lineal:
         img.colorspace_settings.name = 'Non-Color'
@@ -210,7 +216,7 @@ def save(name, colision=True):
         offset = 0
         for f in faces:
             limit = min if name == 'Industria' else max
-            if limit(verts[j][0] for j in f) >= 2200:
+            if limit(verts[j][0] for j in f) >= 2200 and max(verts[j][0] for j in f) <= 3800:
                 start = len(indices)
                 indices.extend(range(offset, offset + len(f)))
                 polygons.append(tuple(range(start, len(indices)))[::-1])
@@ -228,6 +234,10 @@ def save(name, colision=True):
     bb = [o.matrix_world @ V(c) for c in o.bound_box]
     lo = [min(v[i] for v in bb) for i in range(3)]; hi = [max(v[i] for v in bb) for i in range(3)]
     assets[name] = dict(tris=len(m.loop_triangles), min=[lo[0], -hi[1], lo[2]], max=[hi[0], -lo[1], hi[2]], colision=colision)
+    if solo_gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):
+        assets[name]=json.loads((D/'Mallas.json').read_text())[name]
+        verts.clear(); faces.clear(); uvs.clear()
+        return
     bpy.ops.export_scene.fbx(filepath=str(D / (name + '.fbx')), use_selection=True, object_types={'MESH'}, axis_forward='-Y', axis_up='Z',
                              apply_unit_scale=True, add_leaf_bones=False, mesh_smooth_type='FACE', path_mode='STRIP', bake_space_transform=False)
     verts.clear(); faces.clear(); uvs.clear()
@@ -569,71 +579,7 @@ for (x, y) in [(1900, -300), (1950, -200), (-800, 1800), (800, 1900), (2300, -19
     lathe((x, y, 0), [(40, 0), (44, 10), (44, 50), (46, 55), (44, 60), (44, 100), (40, 110)], 4 if random.random() < .5 else 3, 12)
 save('Industria')
 
-# ================================================================ SM_M_Gruta: hongos, cristales, costillas, nido y la repisa
-def hongo(b, alto, cel):
-    x, y, z = b
-    tallo = alto * .16
-    lathe((x, y, z), [(tallo * 1.4, 0), (tallo, alto * .2), (tallo * .9, alto * .7), (tallo * 1.2, alto * .95)], 13, 10, .1)
-    a = alto * random.uniform(.8, 1.1)
-    lathe((x, y, z + alto * .9), [(tallo * 1.2, 0), (a * .5, alto * .05), (a * .55, alto * .12), (a * .45, alto * .22), (a * .25, alto * .3), (a * .02, alto * .33)], cel, 14, .05)
-    for k in range(6):
-        ang = random.uniform(0, 2 * pi); rr = a * random.uniform(.15, .4)
-        disc((x + rr * cos(ang), y + rr * sin(ang), z + alto * (.9 + .3 - rr / a * .2)), a * .05, 4, 14 if cel == 12 else 13, 6)
-
-def cristales(b, tam, cel):
-    for k in range(random.randint(3, 6)):
-        L = tam * random.uniform(.5, 1.2)
-        with con(T(b, yaw=random.uniform(0, 360), pitch=random.uniform(-35, 35), roll=random.uniform(-35, 35))):
-            lathe((0, 0, -L * .1), [(L * .12, 0), (L * .12, L * .72), (L * .01, L)], cel, 6)
-
-grandes = [(4200, -2200), (5200, 2200), (6800, -2100), (7000, 1900), (5900, -600)]
-for i, (x, y) in enumerate(grandes):
-    hongo((x, y, ZGruta), random.uniform(550, 900), 12 if i % 2 == 0 else 11)
-    for k in range(5):
-        hongo((x + random.uniform(-500, 500), y + random.uniform(-500, 500), ZGruta), random.uniform(70, 190), 12 if random.random() < .6 else 11)
-for k in range(16):
-    x = random.uniform(XGruta + 200, XFin - 300); y = random.choice((-1, 1)) * random.uniform(1200, YGruta - 250)
-    cristales((x, y, ZGruta), random.uniform(160, 380), 10 if random.random() < .6 else 11)
-for k in range(6):
-    t = random.random()
-    cristales((XBajada + (XGruta - XBajada) * t, random.choice((-1, 1)) * random.uniform(1500, 1950), ZGruta * t), random.uniform(120, 220), 10)
-# Costillas de algo enorme que vivia aqui.
-for i in range(5):
-    x = 4600 + i * 450; R = 1500 - i * 80; seg = 10
-    pts = [(x + 20 * sin(k), R * cos(pi * k / seg), ZGruta + R * .9 * sin(pi * k / seg)) for k in range(seg + 1)]
-    for k in range(seg):
-        rod(pts[k], pts[k + 1], 48 - abs(k - seg / 2) * 3, 13, 8)
-    for e in (pts[0], pts[-1]):
-        roca((e[0], e[1], ZGruta + 40), 90, 13, .6, 6, 4)
-# Nido con huevos.
-lathe((6900, -900, ZGruta), [(380, 0), (330, 50), (260, 70), (200, 40)], 13, 16, .15)
-for k in range(9):
-    a = 2 * pi * k / 9; t = random.uniform(70, 120)
-    lathe((6900 + 180 * cos(a), -900 + 180 * sin(a), ZGruta + 30), [(t * .3, 0), (t * .4, t * .2), (t * .42, t * .55), (t * .3, t * .85), (t * .05, t)], 11, 10)
-# Repisa del fondo: roca que sube, a la que se llega por las plataformas que se caen.
-with con(T((7000, 0, ZGruta))):
-    pts = []
-    for k in range(18):
-        a = 2 * pi * k / 18
-        r = V((410 * cos(a), 660 * sin(a), 0))
-        pts.append(r * (1 + random.uniform(-.06, .06)))
-    loft([[(p.x * f, p.y * f, z) for p in pts] for f, z in [(1.25, 0), (1.12, 260), (1.03, 500), (1., 520)]], 2)
-save('Gruta')
-
-# ================================================================ SM_M_Brillo: lianas, musgo y el charco (sin colision)
-for k in range(55):
-    x = random.uniform(XGruta - 400, XFin - 150); y = random.uniform(-YGruta + 200, YGruta - 200)
-    L = random.uniform(500, 1500); p = V((x, y, ZTecho - 60))
-    q = p + V((random.uniform(-80, 80), random.uniform(-80, 80), -L))
-    rod(p, q, random.uniform(4, 9), 12, 5)
-    disc((q.x, q.y, q.z), 14, 14, 12, 6)
-for k in range(30):
-    x = random.uniform(XGruta + 100, XFin - 200); y = random.uniform(-YGruta + 300, YGruta - 300)
-    for j in range(random.randint(4, 9)):
-        r = random.uniform(8, 22)
-        lathe((x + random.uniform(-90, 90), y + random.uniform(-90, 90), ZGruta), [(r * .4, 0), (r * .3, r * 1.2), (r, r * 1.4), (r * .05, r * 1.9)], 12, 6)
-disc((6100, 1300, ZGruta + 3), 550, 4, 10, 24)
-save('Brillo', colision=False)
+exec(compile((D / 'Gruta.py').read_text(encoding='utf8'), 'Gruta.py', 'exec'))
 
 # Plataforma inestable (losa de roca agrietada con vetas de magma), 240 x 240 x 30, centrada.
 box((0, 0, 0), (240, 240, 30), 4)

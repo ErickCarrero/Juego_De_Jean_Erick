@@ -428,20 +428,24 @@ def crear_vidrio():
 
 CODIGO_CONTORNO = """
 float2 uv = GetDefaultSceneTextureUV(Parameters, 14);
-float2 t = View.BufferSizeAndInvSize.zw * Thickness;
+// Muestras simetricas en centros de pixel, incluso con jitter temporal.
+float2 t = View.BufferSizeAndInvSize.zw * max(1.0, floor(Thickness + 0.5));
 float d = SceneTextureLookup(uv, 1, false).r;
 float3 n = SceneTextureLookup(uv, 8, false).rgb;
-float dd = 0.0;
+float2 curvature = 0.0;
 float nd = 0.0;
 for (int k = 0; k < 4; k++)
 {
     float2 off = k == 0 ? float2(t.x, 0.0) : (k == 1 ? float2(-t.x, 0.0) : (k == 2 ? float2(0.0, t.y) : float2(0.0, -t.y)));
     float dk = SceneTextureLookup(uv + off, 1, false).r;
     float3 nk = SceneTextureLookup(uv + off, 8, false).rgb;
-    dd += abs(dk - d);
+    // En perspectiva, 1/z es lineal en pantalla sobre un plano.
+    // Las pendientes opuestas se cancelan, los saltos de profundidad permanecen.
+    float delta = d / max(dk, 0.001) - 1.0;
+    curvature += k < 2 ? float2(delta, 0.0) : float2(0.0, delta);
     nd += 1.0 - saturate(dot(n, nk));
 }
-dd /= max(d, 1.0);
+float dd = max(abs(curvature.x), abs(curvature.y));
 float edge = saturate(smoothstep(0.02, 0.06, dd) + smoothstep(0.3, 0.8, nd));
 edge *= 1.0 - smoothstep(3000.0, 8000.0, d);
 float3 col = SceneTextureLookup(uv, 14, false).rgb;

@@ -38,7 +38,7 @@ namespace
 
 	const FVector PuestosMonstruos[] = {
 		FVector(-1350.f, 450.f, 0.f), FVector(1150.f, -490.f, 0.f),
-		FVector(4700.f, -900.f, ZGruta), FVector(5600.f, 1000.f, ZGruta), FVector(6500.f, -100.f, ZGruta) };
+		FVector(7300.f, -590.f, ZGruta), FVector(8530.f, 440.f, ZGruta), FVector(9680.f, -560.f, ZGruta) };
 
 	UStaticMesh* Malla(const TCHAR* Nombre)
 	{
@@ -201,8 +201,8 @@ void APlanetaMinas::Armar()
 	Volumen->SetBoxExtent(FVector((XFin - XFondo) * 0.5f + 100.f, 4900.f, (ZTapa - ZGruta) * 0.5f + 200.f));
 	if (bPozo)
 	{
-		Volumen->SetRelativeLocation(FVector(5400,0,0));
-		Volumen->SetBoxExtent(FVector(15200,6200,6800));
+		Volumen->SetRelativeLocation(FVector(7900,0,0));
+		Volumen->SetBoxExtent(FVector(17700,6200,6800));
 	}
 	Volumen->RegisterComponent();
 	UPostProcessComponent* Post = NewObject<UPostProcessComponent>(this, TEXT("AmbienteCueva"));
@@ -239,7 +239,7 @@ void APlanetaMinas::PonerMallas3D()
 	struct FPieza { const TCHAR* Nombre; bool bChoque; bool bSombra; };
 	const FPieza Lista[] = { { TEXT("Colonia"), true, true }, { TEXT("Explanada"), true, true },
 		{ TEXT("Rayos"), false, false }, { TEXT("Cueva"), true, true }, { TEXT("Industria"), true, true },
-		{ TEXT("Gruta"), true, true }, { TEXT("Brillo"), false, false },
+		{ TEXT("Gruta"), true, true }, { TEXT("Agua"), false, false }, { TEXT("LuzGruta"), false, false }, { TEXT("Brillo"), false, false },
 		{ TEXT("Pozo"), true, true }, { TEXT("Vapor"), false, false } };
 	for (const FPieza& P : Lista)
 	{
@@ -254,7 +254,7 @@ void APlanetaMinas::PonerMallas3D()
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetStaticMesh(M);
 		const FName Pieza(P.Nombre);
-		if (Pieza == TEXT("Cueva") || Pieza == TEXT("Industria") || Pieza == TEXT("Gruta") || Pieza == TEXT("Brillo"))
+		if (Pieza == TEXT("Cueva") || Pieza == TEXT("Industria") || Pieza == TEXT("Gruta") || Pieza == TEXT("Brillo") || Pieza == TEXT("Agua") || Pieza == TEXT("LuzGruta"))
 		{
 			C->SetRelativeLocation(DesfaseGruta());
 		}
@@ -274,9 +274,15 @@ void APlanetaMinas::PonerMallas3D()
 	if (bPozo)
 	{
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
+		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
+		const FVector D = DesfaseGruta();
+		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 270, 6350, true);
+		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 35, 2150, true);
+		Luz(D + FVector(9610,720,900), FLinearColor(.67f,.72f,1.f), 105, 2950);
+		Luz(D + FVector(8620,-2070,510), FLinearColor(.42f,.20f,1.f), 70, 2140);
 		for (FPlataforma& Pl : Plataformas)
 		{
-			Pl.Origen += DesfaseGruta();
+			Pl.Origen += DesfaseGruta() + FVector(4000,0,0);
 			if (Pl.Pieza) Pl.Pieza->SetRelativeLocation(Pl.Origen);
 		}
 		// Balizas del camino, luz fría del derrumbe y rebote turquesa del fondo.
@@ -741,7 +747,7 @@ void APlanetaMinas::ArmarGruta()
 		Cristales(FVector(FMath::Lerp(XBajada, XGruta, T), S * Azar.FRandRange(1500.f, 2000.f), FMath::Lerp(0.f, ZGruta, T)), Azar.FRandRange(120.f, 220.f), i % 3 != 0);
 	}
 	// Hongos grandes y chicos en la gruta.
-	const FVector HongosGrandes[] = { FVector(4200.f, -2200.f, 0.f), FVector(5200.f, 2200.f, 0.f), FVector(6800.f, -2100.f, 0.f), FVector(7000.f, 1900.f, 0.f), FVector(5900.f, -600.f, 0.f) };
+	const FVector HongosGrandes[] = { FVector(4830,-1490,0), FVector(6030,2150,0), FVector(7340,-2250,0), FVector(9500,2920,0), FVector(8210,1920,0) };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(HongosGrandes); ++i)
 	{
 		const FVector B = HongosGrandes[i] + FVector(0.f, 0.f, ZGruta);
@@ -788,7 +794,7 @@ void APlanetaMinas::ArmarGruta()
 	}
 	// Charco luminoso y nido de huevos.
 	Cil(Charco.M, FVector(6100.f, 1300.f, ZGruta + 2.f), 1100.f, 3.f);
-	LucesBio.Add(Luz(FVector(6100.f, 1300.f, ZGruta + 200.f), Cian, 50.f, 1500.f));
+	LucesBio.Add(Luz(FVector(5620,1310,ZGruta + 390), Cian, 50.f, 1500.f));
 	for (int32 i = 0; i < 9; ++i)
 	{
 		const float A = i * 2.f * PI / 9.f;
@@ -796,7 +802,7 @@ void APlanetaMinas::ArmarGruta()
 		Huevos.M->AddInstance(FTransform(FRotator(Azar.FRandRange(-15.f, 15.f), 0.f, Azar.FRandRange(-15.f, 15.f)),
 			FVector(6900.f + 180.f * FMath::Cos(A), -900.f + 180.f * FMath::Sin(A), ZGruta + T * 0.5f), FVector(T * .8f, T * .8f, T) / 100.f));
 	}
-	LucesBio.Add(Luz(FVector(6900.f, -900.f, ZGruta + 150.f), FLinearColor(1.f, .35f, .6f), 40.f, 1000.f));
+	LucesBio.Add(Luz(FVector(10900,-1030,ZGruta + 440), FLinearColor(1.f, .35f, .6f), 40.f, 1000.f));
 
 	// ---------- Plataformas inestables hacia la repisa del fondo ----------
 	{
@@ -805,8 +811,8 @@ void APlanetaMinas::ArmarGruta()
 		Caja(Repisa.M, R + FVector(0.f, 0.f, 260.f), FVector(800.f, 1300.f, 520.f));
 		Cristales(R + FVector(100.f, -300.f, 520.f), 300.f, true);
 		Cristales(R + FVector(150.f, 350.f, 520.f), 260.f, false);
-		LucesBio.Add(Luz(R + FVector(100.f, 0.f, 800.f), Cian, 45.f, 1400.f));
-		Cartel(R + DesfaseGruta() + FVector(-420.f, 0.f, 620.f), 180.f, TEXT("VETA PROFUNDA"), 50.f, FColor(120, 255, 230));
+		LucesBio.Add(Luz(R + FVector(4100,0,800), Cian, 45.f, 1400.f));
+		if (!bPozo) Cartel(R + DesfaseGruta() + FVector(-420.f, 0.f, 620.f), 180.f, TEXT("VETA PROFUNDA"), 50.f, FColor(120, 255, 230));
 
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito"));
 		const FVector Pasos[] = { FVector(6150.f, -50.f, ZGruta + 170.f), FVector(6400.f, 200.f, ZGruta + 300.f), FVector(6620.f, -60.f, ZGruta + 430.f) };
@@ -917,7 +923,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	}
 	for (int32 i = 0; i < LucesBio.Num(); ++i)
 	{
-		LucesBio[i]->SetIntensity(50.f * PotenciaLuz * (0.8f + 0.2f * FMath::Sin(Tiempo * 1.4f + i)));
+		LucesBio[i]->SetIntensity((bPozo ? 19.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
 	ActualizarPlataformas(DeltaSeconds);
 }
@@ -1031,7 +1037,7 @@ FTransform APlanetaMinas::Vista(int32 i) const
 	case 3: Ojo = FVector(3990,170,704); Mira = FVector(8700,-185,-2030); break;
 	case 6: Ojo = FVector(7890,-4130,-762); Mira = FVector(9170,510,-1400); break;
 	case 7: Ojo = FVector(13300,0,-2440); Mira = FVector(7940,-1430,-940); break;
-	case 4: Ojo = FVector(3900.f, -1800.f, 100.f); Mira = FVector(6200.f, 800.f, -300.f); break;                  // gruta
+	case 4: Ojo = FVector(3880,-110,-425); Mira = FVector(9670,320,23); break;                  // gruta
 	default: Ojo = FVector(5300.f, 800.f, -350.f); Mira = FVector(7000.f, 0.f, -100.f); break;                    // plataformas y repisa
 	}
 	if (i==4 || i==5) { Ojo+=DesfaseGruta(); Mira+=DesfaseGruta(); }
@@ -1064,5 +1070,23 @@ void APlanetaMinas::ComprobarPozo() const
 			}
 		}
 		UE_LOG(LogTemp,Display,TEXT("POZO ruta muestras=481 fallos=%d"),Fallos);
+		// El lecho sumergido también debe permitir regresar sin saltar.
+		int32 ErroresGruta = 0;
+		for (int32 Y : {-120,0,120})
+		{
+			double Anterior = 0;
+			for (int32 X = 3800; X <= 9950; X += 25)
+			{
+				const FVector P = GetActorTransform().TransformPosition(DesfaseGruta()+FVector(X,Y,ZGruta));
+				FHitResult Hit;
+				if (!GetWorld()->LineTraceSingleByChannel(Hit,P+FVector(0,0,215),P-FVector(0,0,90),ECC_Visibility)
+					|| FMath::Abs(Hit.ImpactPoint.Z-P.Z-Anterior)>42 || Hit.ImpactNormal.Z<.70)
+				{
+					if (++ErroresGruta<=4) UE_LOG(LogTemp,Warning,TEXT("GRUTA suelo x=%d y=%d"),X,Y);
+				}
+				Anterior = Hit.ImpactPoint.Z-P.Z;
+			}
+		}
+		UE_LOG(LogTemp,Display,TEXT("GRUTA ruta muestras=741 fallos=%d"),ErroresGruta);
 	}
 }

@@ -25,3 +25,13 @@ El [segundo concepto](../Conceptos/Veta-9/02-Pozo.png) guía la vista desde el m
 La ruta principal sale del portal de la colonia en X = 2200, gira a la izquierda y recorre medio círculo de radio 4500 cm en torno a X = 8450. Los dos descansos de los extremos son planos. Las diez rampas intermedias bajan 300 cm cada una. La entrada de la antigua bajada está en X = 14700 y Z = −3000. PlanetaMinas aplica un desplazamiento de (12500, 0, −3000) a la gruta, su fauna, sus luces y las plataformas inestables. Mantener sincronizado ese desplazamiento con ComprobarRuta.py.
 
 En el registro de la prueba de viaje buscar `POZO ruta`, `POZO rescate` y `FOTOS_VIAJE_FIN`. Revisar las capturas 11_veta9_pozo, 14_veta9_pasarela y 15_veta9_retorno. La broca y la jaula son estáticas. Las galerías inferiores ambientan el abismo y quedan fuera del recorrido.
+
+## Gruta bioluminiscente
+
+[La tercera imagen conceptual](../Conceptos/Veta-9/03-Gruta.png) guía la composición desde la entrada. Editar las costillas, los hongos, el cauce y el cráneo en Gruta.py, que se ejecuta desde Minas.py. Las luces puntuales y las posiciones de las plataformas se ajustan en PlanetaMinas.cpp.
+
+Para exportar e importar solo la gruta y su conexión con la cueva, ejecutar `$env:VETA_GRUTA='1'` en PowerShell antes de los pasos de regeneración. Minas.blend se vuelve a generar completo. Al terminar, ejecutar `Remove-Item Env:VETA_GRUTA` para volver al flujo completo.
+
+Con `-FotosViaje`, revisar la entrada en 12_veta9_gruta y el fondo en 13_veta9_repisa. Buscar `GRUTA ruta muestras=741 fallos=0` en el registro. La prueba comprueba el suelo del corredor central. Probar a mano la subida por las plataformas inestables y la vuelta al pozo.
+
+Comparar 12_veta9_gruta con 12b_veta9_corriente, tomada un segundo después con la misma cámara. En Unreal, M_Agua combina dos muestras de T_Agua con velocidades distintas. La coordenada U crece aguas arriba y la distancia entre coordenadas determina la velocidad aparente en cada tramo. Mantener la textura en modo de repetición en ambos ejes. La vista de Blender muestra la textura estática.

@@ -3727,11 +3727,22 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 				{
 					PCW->GetPawn()->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(4490,-196,114)), Planeta->GiroLlegada());
 				}
+				if (i==4 && PCW->GetPawn() && !Planeta->DesfaseGruta().IsZero())
+				{
+					const FVector P = Planeta->DesfaseGruta() + FVector(4770,-626,-586);
+					PCW->GetPawn()->TeleportTo(Planeta->GetActorTransform().TransformPosition(P),Planeta->GiroLlegada());
+				}
 				CamW->SetActorTransform(Planeta->Vista(i));
 				PCW->SetViewTargetWithBlend(CamW.Get(), 0.f);
 			}
 		});
 		Despues(T + 0.9f, [this, i]() { FotoViaje(FString::Printf(TEXT("%02d_veta9_%s"), 8 + i, *Planeta->NombreVista(i))); });
+		if (i == 4)
+		{
+			// Segunda muestra desde la misma cámara para comparar la corriente.
+			Despues(T + 1.9f, [this]() { FotoViaje(TEXT("12b_veta9_corriente")); });
+			T += 1.f;
+		}
 		T += 1.3f;
 	}
 	// Simular una caída en cada mitad del pozo y comprobar la recuperación.
@@ -3760,7 +3771,7 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 	{
 		if (!PCW.IsValid() || !PCW->GetPawn()) return;
 		PCW->SetViewTargetWithBlend(PCW->GetPawn(), 0.f);
-		const FVector Encima = Planeta->GetActorTransform().TransformPosition(Planeta->DesfaseGruta() + FVector(6150.f, -50.f, -700.f + 170.f + 120.f));
+		const FVector Encima = Planeta->GetActorTransform().TransformPosition(Planeta->DesfaseGruta() + FVector(10150.f, -50.f, -700.f + 170.f + 120.f));
 		PCW->GetPawn()->TeleportTo(Encima, Planeta->GiroLlegada());
 	});
 	Despues(T + 0.6f, [this]() { FotoViaje(TEXT("14_plataforma_tiembla")); });

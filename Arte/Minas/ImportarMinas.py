@@ -17,67 +17,93 @@ def load(f,op=None):
  paths=list(task.imported_object_paths)
  if not paths:raise RuntimeError(f)
  return u.load_asset(paths[0])
-mat=lib.load_asset(target+'/M_Minas') if lib.does_asset_exist(target+'/M_Minas') else tools.create_asset('M_Minas',target,u.Material,u.MaterialFactoryNew())
-mat.modify();mel.delete_all_material_expressions(mat)
-mat.set_editor_property('used_with_instanced_static_meshes',True);mat.set_editor_property('two_sided',True)
-for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL'),('Luz','COLOR')]):
- tx=load('T_Minas_'+key+'.png')
- if i in (1,2):
-  tx.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_MASKS if i==1 else u.TextureCompressionSettings.TC_NORMALMAP)
-  tx.set_editor_property('srgb',False)
- if i==2:tx.set_editor_property('flip_green_channel',True)
+import os
+gruta=os.getenv('VETA_GRUTA')=='1'
+mat=lib.load_asset(target+'/M_Minas') if gruta else None
+materials={}
+if not gruta:
+ mat=lib.load_asset(target+'/M_Minas') if lib.does_asset_exist(target+'/M_Minas') else tools.create_asset('M_Minas',target,u.Material,u.MaterialFactoryNew())
+ mat.modify();mel.delete_all_material_expressions(mat)
+ mat.set_editor_property('used_with_instanced_static_meshes',True);mat.set_editor_property('two_sided',True)
+ for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL'),('Luz','COLOR')]):
+  tx=load('T_Minas_'+key+'.png')
+  if i in (1,2):
+   tx.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_MASKS if i==1 else u.TextureCompressionSettings.TC_NORMALMAP)
+   tx.set_editor_property('srgb',False)
+  if i==2:tx.set_editor_property('flip_green_channel',True)
+  save(tx)
+  node=mel.create_material_expression(mat,u.MaterialExpressionTextureSample,-640,i*290-480)
+  node.set_editor_property('texture',tx);node.set_editor_property('sampler_type',getattr(u.MaterialSamplerType,'SAMPLERTYPE_'+kind))
+  if i==3:
+   mul=mel.create_material_expression(mat,u.MaterialExpressionMultiply,-280,385);mul.set_editor_property('const_b',4.0)
+   assert mel.connect_material_expressions(node,'RGB',mul,'A')
+   assert mel.connect_material_property(mul,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
+  else:
+   for ch,prop in [[('RGB','BASE_COLOR')],[('G','ROUGHNESS'),('B','METALLIC'),('R','AMBIENT_OCCLUSION')],[('RGB','NORMAL')]][i]:
+    assert mel.connect_material_property(node,ch,getattr(u.MaterialProperty,'MP_'+prop))
+ mel.recompile_material(mat);save(mat)
+ col=lib.load_asset(target+'/M_Colonia') if lib.does_asset_exist(target+'/M_Colonia') else tools.create_asset('M_Colonia',target,u.Material,u.MaterialFactoryNew())
+ col.modify();mel.delete_all_material_expressions(col)
+ col.set_editor_property('two_sided',True)
+ tx=load('T_Colonia.png')
  save(tx)
- node=mel.create_material_expression(mat,u.MaterialExpressionTextureSample,-640,i*290-480)
- node.set_editor_property('texture',tx);node.set_editor_property('sampler_type',getattr(u.MaterialSamplerType,'SAMPLERTYPE_'+kind))
- if i==3:
-  mul=mel.create_material_expression(mat,u.MaterialExpressionMultiply,-280,385);mul.set_editor_property('const_b',4.0)
-  assert mel.connect_material_expressions(node,'RGB',mul,'A')
-  assert mel.connect_material_property(mul,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
- else:
-  for ch,prop in [[('RGB','BASE_COLOR')],[('G','ROUGHNESS'),('B','METALLIC'),('R','AMBIENT_OCCLUSION')],[('RGB','NORMAL')]][i]:
-   assert mel.connect_material_property(node,ch,getattr(u.MaterialProperty,'MP_'+prop))
-mel.recompile_material(mat);save(mat)
-col=lib.load_asset(target+'/M_Colonia') if lib.does_asset_exist(target+'/M_Colonia') else tools.create_asset('M_Colonia',target,u.Material,u.MaterialFactoryNew())
-col.modify();mel.delete_all_material_expressions(col)
-col.set_editor_property('two_sided',True)
-tx=load('T_Colonia.png')
-save(tx)
-node=mel.create_material_expression(col,u.MaterialExpressionTextureSample,-610,0)
-node.set_editor_property('texture',tx)
-assert mel.connect_material_property(node,'RGB',u.MaterialProperty.MP_BASE_COLOR)
-ambient=mel.create_material_expression(col,u.MaterialExpressionMultiply,-270,230)
-ambient.set_editor_property('const_b',0.24)
-assert mel.connect_material_expressions(node,'RGB',ambient,'A')
-assert mel.connect_material_property(ambient,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
-mel.recompile_material(col);save(col)
-materials={'SM_M_Colonia':col,'SM_M_Lanzadera':col,'SM_M_Tren':col}
-for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52)]:
+ node=mel.create_material_expression(col,u.MaterialExpressionTextureSample,-610,0)
+ node.set_editor_property('texture',tx)
+ assert mel.connect_material_property(node,'RGB',u.MaterialProperty.MP_BASE_COLOR)
+ ambient=mel.create_material_expression(col,u.MaterialExpressionMultiply,-270,230)
+ ambient.set_editor_property('const_b',0.24)
+ assert mel.connect_material_expressions(node,'RGB',ambient,'A')
+ assert mel.connect_material_property(ambient,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
+ mel.recompile_material(col);save(col)
+ materials={'SM_M_Colonia':col,'SM_M_Lanzadera':col,'SM_M_Tren':col}
+for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52),('Gruta',.41),('Agua',.57),('LuzGruta',.62)]:
+ if gruta and key not in ('Gruta','Agua','LuzGruta'):continue
  name='M_'+key
  m=lib.load_asset(target+'/'+name) if lib.does_asset_exist(target+'/'+name) else tools.create_asset(name,target,u.Material,u.MaterialFactoryNew())
  m.modify();mel.delete_all_material_expressions(m)
  m.set_editor_property('two_sided',True)
- if key in ('Rayos','Vapor'):
+ if key in ('Rayos','Vapor','LuzGruta'):
   m.set_editor_property('blend_mode',u.BlendMode.BLEND_ADDITIVE)
   m.set_editor_property('shading_model',u.MaterialShadingModel.MSM_UNLIT)
  tex=load('T_'+key+'.png')
- tex.set_editor_property('address_x',u.TextureAddress.TA_CLAMP)
- tex.set_editor_property('address_y',u.TextureAddress.TA_CLAMP)
+ address=u.TextureAddress.TA_WRAP if key=='Agua' else u.TextureAddress.TA_CLAMP
+ tex.set_editor_property('address_x',address)
+ tex.set_editor_property('address_y',address)
  save(tex)
  sample=mel.create_material_expression(m,u.MaterialExpressionTextureSample,-630,0)
  sample.set_editor_property('texture',tex)
- if key in ('Explanada','Pozo'):
-  assert mel.connect_material_property(sample,'RGB',u.MaterialProperty.MP_BASE_COLOR)
+ channel='RGB'
+ if key=='Agua':
+  # Dos escalas de ondas. El eje U apunta aguas arriba, también en los saltos.
+  fine=mel.create_material_expression(m,u.MaterialExpressionTextureSample,-630,340)
+  fine.set_editor_property('texture',tex)
+  for layer,y,tiling,vx,vy in [(sample,0,1.,.044,.004),(fine,340,1.71,.116,-.013)]:
+   uv=mel.create_material_expression(m,u.MaterialExpressionTextureCoordinate,-1150,y)
+   uv.set_editor_property('u_tiling',tiling)
+   uv.set_editor_property('v_tiling',tiling)
+   pan=mel.create_material_expression(m,u.MaterialExpressionPanner,-900,y)
+   pan.set_editor_property('speed_x',vx)
+   pan.set_editor_property('speed_y',vy)
+   assert mel.connect_material_expressions(uv,'',pan,'Coordinate')
+   assert mel.connect_material_expressions(pan,'',layer,'UVs')
+  mix=mel.create_material_expression(m,u.MaterialExpressionLinearInterpolate,-415,80)
+  mix.set_editor_property('const_alpha',.36)
+  assert mel.connect_material_expressions(sample,'RGB',mix,'A')
+  assert mel.connect_material_expressions(fine,'RGB',mix,'B')
+  sample,channel=mix,''
+ if key in ('Explanada','Pozo','Gruta','Agua'):
+  assert mel.connect_material_property(sample,channel,u.MaterialProperty.MP_BASE_COLOR)
  scale=mel.create_material_expression(m,u.MaterialExpressionMultiply,-260,210)
  scale.set_editor_property('const_b',strength)
- assert mel.connect_material_expressions(sample,'RGB',scale,'A')
+ assert mel.connect_material_expressions(sample,channel,scale,'A')
  output=scale
- if key=='Pozo':
-  glow=load('T_Faros.png')
+ if key in ('Pozo','Gruta'):
+  glow=load('T_Faros.png' if key=='Pozo' else 'T_Esporas.png')
   save(glow)
   lights=mel.create_material_expression(m,u.MaterialExpressionTextureSample,-630,430)
   lights.set_editor_property('texture',glow)
   gain=mel.create_material_expression(m,u.MaterialExpressionMultiply,-260,440)
-  gain.set_editor_property('const_b',5.0)
+  gain.set_editor_property('const_b',5.0 if key=='Pozo' else 2.2)
   assert mel.connect_material_expressions(lights,'RGB',gain,'A')
   output=mel.create_material_expression(m,u.MaterialExpressionAdd,-85,315)
   assert mel.connect_material_expressions(scale,'',output,'A')
@@ -85,7 +111,9 @@ for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52)]
  assert mel.connect_material_property(output,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
  mel.recompile_material(m);save(m)
  materials['SM_M_'+key]=m
+materials['SM_M_Brillo']=materials['SM_M_Gruta']
 for name,d in json.loads((folder/'Mallas.json').read_text()).items():
+ if gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):continue
  op=u.FbxImportUI()
  for k,v in dict(import_mesh=True,import_as_skeletal=False,mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH,import_materials=False,import_textures=False,import_animations=False).items():op.set_editor_property(k,v)
  opt=op.get_editor_property('static_mesh_import_data')

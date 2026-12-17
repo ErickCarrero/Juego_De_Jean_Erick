@@ -26,6 +26,8 @@ def camino(offset):
             yield 8450-r*cos(a),-r*sin(a),-300*min(10,max(0,i-1+max(0,j/64-.3)/.7))
     for x in range(12950,16050,20):
         yield x,offset,-3000+min(0,(14700-x)*.5)
+    for x in range(16050,22500,20):
+        yield x,offset,-3700
 
 # Tres líneas longitudinales a intervalos de 20 cm. Una prolongación accidental
 # de la explanada puede crear un escalón al volver por la pendiente de la gruta.
