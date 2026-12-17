@@ -261,6 +261,10 @@ public:
 	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const override;
 
 	void Aturdir(float Segundos);
+	bool ApuntaA(APawn* P) const { return Objetivo.Get()==P; }
+	bool TurnoLibre(APawn* Jugador) const;
+	virtual bool EnVuelo() const { return false; }
+	virtual void CancelarProyectil() {}
 	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }

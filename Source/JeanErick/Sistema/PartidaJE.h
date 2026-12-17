@@ -61,6 +61,7 @@ public:
 	// ---------- Shift (lo que muestra el HUD de la partida) ----------
 	/** Segundos jugados en esta partida (se detiene con la pausa). */
 	float Tiempo() const;
+	void AvanzarExpedicion(float Dt) { TiempoActivo += Dt; }
 	/** Nivel del personaje en esta partida: sube con la experiencia de las bajas (vuelve a 1 en otra partida).
 	 *  Por ahora solo se muestra: no cambia las estadisticas. */
 	int32 Nivel() const { return NivelPartida; }
@@ -100,7 +101,7 @@ private:
 
 	int32 NumeroPartida = 0;
 	int32 BajasPartida = 0;
-	double InicioPartida = 0.0;
+	double TiempoActivo = 0.0;
 	int32 NivelPartida = 1;
 	float Experiencia = 0.f;
 	FDelegateHandle ManejadorEvento;

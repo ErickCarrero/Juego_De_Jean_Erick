@@ -132,7 +132,7 @@ void UComponentePartidaJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 float UComponentePartidaJE::Tiempo() const
 {
-	return GetWorld() ? float(GetWorld()->GetTimeSeconds() - InicioPartida) : 0.f;
+	return float(TiempoActivo);
 }
 
 float UComponentePartidaJE::FraccionNivel() const
@@ -183,7 +183,7 @@ void UComponentePartidaJE::EmpezarPartida()
 	++NumeroPartida;
 	NivelPartida = 1;
 	Experiencia = 0.f;
-	InicioPartida = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	TiempoActivo = 0.0;
 	UE_LOG(LogTemp, Display, TEXT("PARTIDA_NUEVA numero=%d (se pierde: %s)"), NumeroPartida, Antes.IsEmpty() ? TEXT("nada") : *Antes);
 	AlEmpezarPartida.Broadcast(NumeroPartida);
 }
@@ -259,6 +259,11 @@ FString UComponentePartidaJE::Resumen() const
 		{
 			Partes.Add(FString::Printf(TEXT("%s x%d"), *Ganados[i]->Nombre.ToString(), CopiasGanadas[i]));
 		}
+	}
+	if (const auto* Equipo = GetOwner()->FindComponentByClass<UComponenteEquipoJE>())
+	{
+		const FString Lista = Equipo->Resumen();
+		if (!Lista.IsEmpty()) Partes.Add(Lista);
 	}
 	return FString::Join(Partes, TEXT(", "));
 }

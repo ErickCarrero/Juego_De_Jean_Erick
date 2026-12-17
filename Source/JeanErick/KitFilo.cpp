@@ -478,7 +478,10 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	SinDano += DeltaTime;
 	Destello = FMath::Max(0.f, Destello - DeltaTime * 2.5f);
-	if (SinDano > 4.f)
+	Gracia = FMath::Max(0.f, Gracia - DeltaTime);
+	if (Partida && !EstaMuerto() && !GetWorld()->IsPaused() && !(Bloqueado && Bloqueado()) && Zona && Zona()==EZona::Veta)
+		Partida->AvanzarExpedicion(DeltaTime);
+	if (!EstaMuerto() && SinDano > 4.f)
 	{
 		// Se recupera si no le pegan.
 		const float Regen = Progresion ? Progresion->Valor(UAtributosJE::GetRegeneracionAttribute()) : 8.f;
@@ -493,7 +496,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (Muerto <= 0.f)
 		{
 			// Fin de la partida: se pierde lo ganado y vuelve a la tienda con la vida llena (de su base).
-			if (Partida)
+			if (Partida && ZonaMuerte!=EZona::Sala)
 			{
 				const bool bTenia = !Partida->Resumen().IsEmpty();
 				Partida->EmpezarPartida();
@@ -508,9 +511,17 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 				Anim->Montage_Stop(0.2f);
 			}
 			C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-			if (PuntoReaparecer)
+			Gracia = 1.6f;
+			if (PuntoReaparicion)
 			{
-				C->TeleportTo(PuntoReaparecer(), C->GetActorRotation());
+				const FTransform Meta = PuntoReaparicion(ZonaMuerte);
+				const FRotator Giro = Meta.Rotator();
+				C->GetCharacterMovement()->StopMovementImmediately();
+				C->SetActorLocationAndRotation(Meta.GetLocation(), Giro, false, nullptr, ETeleportType::TeleportPhysics);
+				YawVista = Giro.Yaw;
+				PC->SetControlRotation(FRotator(-9.f, Giro.Yaw, 0.f));
+				PC->SetViewTarget(C);
+				if (PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 			}
 			if (Movimiento)
 			{
@@ -1922,7 +1933,7 @@ void UKitFilo::TerminarCirculo()
 void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
 {
 	ACharacter* C = Personaje();
-	if (!C || !Monstruo)
+	if (!C || !Monstruo || EnGracia())
 	{
 		return;
 	}
@@ -1937,7 +1948,7 @@ void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();
-	if (!C || !Monstruo)
+	if (!C || !Monstruo || EnGracia())
 	{
 		return;
 	}
@@ -2020,6 +2031,8 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	}
 	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
 	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
+	static TAutoConsoleVariable<float> Proteccion(TEXT("je.Proteccion"),.4f,TEXT("Segundos de proteccion tras recibir dano"));
+	Invulnerable = FMath::Max(0.f, Proteccion.GetValueOnGameThread());
 	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
 	SinDano = 0.f;
 	Destello = 1.f;
@@ -2046,6 +2059,17 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	TocarMontaje(AMGolpe, 1.f);
 }
 
+FText UKitFilo::DestinoMuerte() const
+{
+	switch (ZonaMuerte)
+	{
+	case EZona::Sala: return FText::FromString(TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"));
+	case EZona::Veta: return FText::FromString(TEXT("Reapareces en la rampa de Veta-9"));
+	case EZona::Nave: return FText::FromString(TEXT("Reapareces en la nave"));
+	default: return FText::FromString(TEXT("Reapareces en la tienda"));
+	}
+}
+
 void UKitFilo::Morir()
 {
 	ACharacter* C = Personaje();
@@ -2054,12 +2078,26 @@ void UKitFilo::Morir()
 		return;
 	}
 	Muerto = DuracionMuerte;
+	ZonaMuerte = Zona ? Zona() : EZona::Tienda;
+	AvisoDe.Reset();
+	AvisoRestante = MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
+	Tensando = false;
+	AccionGuardada = EAccionGuardadaFilo::Nada;
+	if (!bPrueba) Pendientes.Reset();
+	MostrarBurbuja(false);
+	for (auto A : Anillo) if (A) A->SetVisibility(false);
+	VolarSaetas(0.f);
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
+	{
+		It->CancelarProyectil();
+		if (It->ApuntaA(C)) It->Aturdir(DuracionMuerte);
+	}
 	TextoMuerte.Reset();
 	if (Partida)
 	{
 		const FString Perdido = Partida->Resumen();
 		TextoMuerte = FString::Printf(TEXT("Bajas de la partida: %d\n%s"), Partida->Bajas(),
-			Perdido.IsEmpty() ? TEXT("No llevabas objetos") : *(TEXT("Perdiste: ") + Perdido));
+			Perdido.IsEmpty() ? TEXT("No llevabas objetos") : *((ZonaMuerte==EZona::Sala ? TEXT("Conservas: ") : TEXT("Perdiste: ")) + Perdido));
 	}
 	bEsquivaPendiente = false;
 	if (Combate)
@@ -2812,8 +2850,25 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 				&& !GetWorld()->LineTraceTestByChannel(Centro,Medio,ECC_Visibility,Libre))
 			{ Foco=Medio; Marca=*It; Mejor=Punto; }
 		}
-		if(GetWorld()->LineTraceTestByChannel(Centro,Foco,ECC_Visibility,Libre)) Foco=FMath::Lerp(Centro,Foco,.89);
-		if(GetWorld()->LineTraceTestByChannel(Centro,Foco,ECC_Visibility,Libre)) return;
+		FHitResult Muro;
+		const FVector Eje=(Foco-Centro).GetSafeNormal();
+		if(GetWorld()->LineTraceSingleByChannel(Muro,Centro,Foco,ECC_Visibility,Libre))
+		{
+			Foco=Muro.ImpactPoint+Muro.ImpactNormal*45;
+			Marca=nullptr;
+		}
+		while(FVector::DotProduct(Foco-Centro,Eje)>90 &&
+			(GetWorld()->OverlapBlockingTestByChannel(Foco,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(32),Libre)
+			|| GetWorld()->LineTraceTestByChannel(Centro,Foco,ECC_Visibility,Libre)))
+		{
+			Foco-=Eje*24;
+			Marca=nullptr;
+		}
+		if(FVector::DotProduct(Foco-Centro,Eje)<=90)
+		{
+			Mensaje(TEXT("Cielo roto necesita espacio"),FLinearColor(1,.56f,.18f),1.4f);
+			return;
+		}
 		for(int32 I=0;I<12;++I)
 		{
 			const float Ang=I*2*PI/12;

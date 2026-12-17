@@ -154,7 +154,13 @@ public:
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;
 	/** Donde reaparece si se cae. */
-	TFunction<FVector()> PuntoReaparecer;
+	enum class EZona { Tienda, Nave, Sala, Veta };
+	TFunction<EZona()> Zona;
+	TFunction<FTransform(EZona)> PuntoReaparicion;
+	EZona ZonaMuerte = EZona::Tienda;
+	FText DestinoMuerte() const;
+	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f; }
+	float Gracia = 0.f;
 
 	// Ajustes
 	float VidaMax = 100.f;

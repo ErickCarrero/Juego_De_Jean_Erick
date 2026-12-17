@@ -442,6 +442,48 @@ void UInterfazJE::PrepararPrueba()
 		return;
 	}
 
+	if(HayParametro(TEXT("PruebaPulido")))
+	{
+		using EZona = UKitFilo::EZona;
+		const float Inicio = HayParametro(TEXT("EsperaReal")) ? 121.f : 3.f;
+		En(2.f,[Foto](){ Foto(TEXT("P00_menu")); });
+		En(Inicio,[this,Kit](){
+			if(Kit()) UE_LOG(LogTemp,Display,TEXT("PULIDO_MENU tiempo=%.3f"),Kit()->DatosPartida()->Tiempo());
+			PedirJugar();
+		});
+		auto Shift = MakeShared<int32>(0);
+		for(int i=0;i<12;++i)
+		{
+			const EZona Z=static_cast<EZona>(i/3);
+			const float T=Inicio+1+i*4.3f;
+			En(T,[Kit,Z,i,Shift](){
+				if(!Kit()) return;
+				auto* K=Kit();
+				auto* C=K->Personaje();
+				if(i%3==0) C->SetActorTransform(K->PuntoReaparicion(Z),false,nullptr,ETeleportType::TeleportPhysics);
+				if(i==6) K->DatosPartida()->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Afilador")));
+				if(i==9) UE_LOG(LogTemp,Display,TEXT("PULIDO_SALIDA tiempo=%.3f"),K->DatosPartida()->Tiempo());
+				*Shift=K->DatosPartida()->Numero();
+				C->GetController()->SetControlRotation(FRotator(15,180,0));
+			});
+			En(T+.45f,[Kit](){ if(Kit()) Kit()->Morir(); });
+			En(T+1.f,[Foto,i](){ if(i%3==0) Foto(*FString::Printf(TEXT("P%02d_muerte"),i+1)); });
+			En(T+3.93f,[Kit,Foto,Z,i,Shift](){
+				if(!Kit()) return;
+				auto* K=Kit();
+				auto* C=K->Personaje();
+				auto* PC=CastChecked<APlayerController>(C->GetController());
+				const float Dist=FVector::Dist(C->GetActorLocation(),PC->PlayerCameraManager->GetCameraLocation());
+				const bool Sala=Z==EZona::Sala;
+				const bool Ok=K->Zona()==Z && K->ZonaMuerte==Z && Dist>180 && !K->EstaMuerto() && !K->HayAviso()
+					&& K->DatosPartida()->Numero()==*Shift+(Sala ? 0 : 1) && (!K->DatosPartida()->Resumen().IsEmpty())==Sala;
+				UE_LOG(LogTemp,Display,TEXT("PULIDO_REVIVIR i=%d zona=%d cam=%.0f tiempo=%.2f ok=%d"),i,int(K->Zona()),Dist,K->DatosPartida()->Tiempo(),int(Ok));
+				Foto(*FString::Printf(TEXT("P%02d_vivo"),i+1));
+			});
+		}
+		En(Inicio+54,[this](){UE_LOG(LogTemp,Display,TEXT("PULIDO_FIN"));PedirSalir();});
+		return;
+	}
 	if(HayParametro(TEXT("PruebaArcher")))
 	{
 		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });

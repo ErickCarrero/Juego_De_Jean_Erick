@@ -385,7 +385,7 @@ FVector ASalaEntrenamiento::PosicionGong() const
 
 FVector ASalaEntrenamiento::PuntoLlegada() const
 {
-	return GetActorTransform().TransformPosition(PosSalida + FVector(180.f, 0.f, 100.f));
+	return GetActorTransform().TransformPosition(PosSalida + FVector(400.f, 0.f, 100.f));
 }
 
 FRotator ASalaEntrenamiento::GiroLlegada() const

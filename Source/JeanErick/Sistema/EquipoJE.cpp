@@ -36,6 +36,8 @@ namespace
 		E->Descripcion = FText::FromString(Descripcion);
 		E->Rareza = ERarezaJE::PocoComun;
 		E->Ranura = Ranura;
+		if (Ranura == ERanuraEquipoJE::Arma)
+			E->Restricciones.SoloPersonajes.AddTag(EtiquetasJE::Personaje_Filo);
 		E->Malla = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/Personajes/Filo/Equipo/%s.%s"), Malla, Malla)));
 		E->Modificadores = Mods;
 		if (Ranura == ERanuraEquipoJE::Arma)
@@ -324,7 +326,7 @@ void UComponenteEquipoJE::ActualizarArmaBase()
 bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 {
 	UComponenteProgresionJE* Prog = GetOwner() ? GetOwner()->FindComponentByClass<UComponenteProgresionJE>() : nullptr;
-	if (!Prog || !Equipo || EnRanura(Equipo->Ranura) == Equipo)
+	if (!Prog || !Equipo || !Prog->PuedeAdquirir(Equipo) || EnRanura(Equipo->Ranura) == Equipo)
 	{
 		return false;
 	}

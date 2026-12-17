@@ -516,7 +516,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
-	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("Estadísticas: pestaña ESTADÍSTICAS de la pausa"), 12, EstiloUI::Suave, false) ];
+	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("Pausa · Estadísticas"), 12, EstiloUI::Suave, false) ];
 
 	TSharedRef<SVerticalBox> Izquierda = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 12.f))
@@ -525,7 +525,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(FString::Printf(TEXT("ÍTEMS (%d)"), Total), 18, EstiloUI::Cian) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				EstiloUI::Texto(FString::Printf(TEXT("Filo   ·   Shift %d   ·   Bajas %d"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
+				EstiloUI::Texto(FString::Printf(TEXT("%s   ·   Shift %d   ·   Bajas %d"), Kit && Kit->EsArcher() ? TEXT("Archer") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
 			]
 		];
 	if (Total == 0)
@@ -1148,7 +1148,8 @@ TSharedRef<SWidget> SHudFilo::CrearMuerte()
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 26.f, 0.f, 0.f))
 			[
-				EstiloUI::Texto(TEXT("Vuelves a la tienda..."), 15, EstiloUI::Suave, false)
+				SNew(STextBlock).Font(EstiloUI::Letra(15, false)).ColorAndOpacity(EstiloUI::Suave)
+				.Text_Lambda([this]() { return Kit.IsValid() ? Kit->DestinoMuerte() : FText::GetEmpty(); })
 			]
 		];
 }

@@ -250,6 +250,21 @@ bool AlNivelJE(const AActor* Origen, const APawn* P)
 }
 }
 
+static TAutoConsoleVariable<int32> MaxCercanosJE(TEXT("je.MaxMelee"),2,TEXT("Turnos de contacto por jugador"));
+static TAutoConsoleVariable<int32> MaxTiradoresJE(TEXT("je.MaxRango"),1,TEXT("Turnos a distancia por jugador"));
+
+bool AEnemigoJE::TurnoLibre(APawn* Jugador) const
+{
+	int32 Libres = (UsaProyectilVeta() ? MaxTiradoresJE : MaxCercanosJE).GetValueOnGameThread();
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
+	{
+		if (It->Objetivo.Get()!=Jugador || It->UsaProyectilVeta()!=UsaProyectilVeta()) continue;
+		if (It->EstaPreparando() || It->Estado==EEstadoEnemigoJE::Atacando || It->EnVuelo())
+			if (--Libres <= 0) return false;
+	}
+	return Libres > 0;
+}
+
 APawn* AEnemigoJE::BuscarObjetivo() const
 {
 	// El jugador mas cercano (listo para varios jugadores).
@@ -262,6 +277,7 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		{
 			continue;
 		}
+		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && Kit->EnGracia()) continue;
 		const FVector DeltaObjetivo = P->GetActorLocation() - GetActorLocation() - FVector(0,0,85);
 		if (FMath::Abs(DeltaObjetivo.Z) > 320.f) continue;
 		const float Dd = DeltaObjetivo.Size();
@@ -429,7 +445,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if (Reloj <= 0.f)
 		{
 			const int32 i = ElegirAtaque(Dist);
-			if (i != INDEX_NONE && (UsaProyectilVeta() ?
+			if (i != INDEX_NONE && TurnoLibre(Jugador) && (UsaProyectilVeta() ?
 				!GetWorld()->LineTraceTestByChannel(CapsulaCuerpo->GetComponentLocation(),Jugador->GetActorLocation(),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))
 				: AlNivelJE(this,Jugador))
 				&& (DatosEnUso->Ataques[i].Forma == EFormaAtaqueEnemigoJE::Area

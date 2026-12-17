@@ -40,6 +40,8 @@ protected:
 	virtual void AlEmpezarAtaque(const FAtaqueEnemigoJE& A) override;
 	virtual void AlGolpear(const FAtaqueEnemigoJE& A) override;
 	virtual void AlMorir() override;
+	virtual bool EnVuelo() const override { return VidaProyectil > 0.f; }
+	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
 	float VidaProyectil=0.f;
 	UPROPERTY(Transient)

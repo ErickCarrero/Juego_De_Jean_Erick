@@ -159,6 +159,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 
 	Suelo = CrearPieza(TEXT("Suelo"));
 	Paredes = CrearPieza(TEXT("Paredes"));
+	Paredes->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 	MostradorVentas = CrearPieza(TEXT("MostradorVentas"));
 	Exhibidores = CrearPieza(TEXT("Exhibidores"));
 	Tablero = CrearPieza(TEXT("Tablero"));
@@ -315,6 +316,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		{
 			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
+		else P->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 		PuertaTienda.Add(P);
 	}
 
@@ -2707,12 +2709,29 @@ void ANaveTiendaBlockout::BeginPlay()
 			UKitFilo* Kit = NewObject<UKitFilo>(Jugador, TEXT("KitFilo"));
 			TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 			Kit->Bloqueado = [Yo]() { return Yo.IsValid() && (Yo->Terminal.IsValid() || Yo->Viajando()); };
-			Kit->PuntoReaparecer = [Yo]()
+			using EZona = UKitFilo::EZona;
+			Kit->Zona = [Yo, Peon = TWeakObjectPtr<APawn>(Jugador)]()
 			{
-				if (!Yo.IsValid()) return FVector::ZeroVector;
-				// En Veta-9 se reaparece junto a la nave.
-				if (Yo->Base.IsValid() && Yo->Planeta.IsValid() && Yo->Base->MundoActual() == ANaveBase::MundoMinas) return Yo->Planeta->PuntoLlegada();
-				return Yo->PuntoLocal(FVector(-Yo->Largo * 0.5f + 300.f, 0.f, 120.f));
+				if (!Yo.IsValid() || !Peon.IsValid()) return EZona::Tienda;
+				const FVector Pos = Peon->GetActorLocation();
+				if (Yo->Sala.IsValid() && FVector::Dist(Pos, Yo->Sala->GetActorLocation()) < 2500) return EZona::Sala;
+				if (Yo->Base.IsValid() && FVector::Dist(Pos, Yo->Base->GetActorLocation()) < 3200) return EZona::Nave;
+				if (Yo->Planeta.IsValid() && FVector::Dist(Pos, Yo->Planeta->GetActorLocation()) < 26000) return EZona::Veta;
+				return EZona::Tienda;
+			};
+			Kit->PuntoReaparicion = [Yo](EZona Lugar)
+			{
+				if (!Yo.IsValid()) return FTransform::Identity;
+				if (Lugar == EZona::Sala && Yo->Sala.IsValid())
+				{
+					Yo->Sala->ReiniciarMonstruos();
+					return FTransform(Yo->Sala->GiroLlegada(), Yo->Sala->PuntoLlegada());
+				}
+				if (Lugar == EZona::Veta && Yo->Planeta.IsValid())
+					return FTransform(Yo->Planeta->GiroLlegada(), Yo->Planeta->PuntoLlegada());
+				if (Lugar == EZona::Nave && Yo->Base.IsValid())
+					return FTransform(Yo->Base->GiroLlegada(), Yo->Base->PuntoLlegada());
+				return FTransform(Yo->GetActorRotation(), Yo->PuntoLocal(FVector(-Yo->Largo*.5f+675.f, 0, 110)));
 			};
 			Kit->RegisterComponent();
 		}
@@ -3591,6 +3610,7 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 	FRotator Giro;
 	if (bEntrar)
 	{
+		Sala->ReiniciarMonstruos();
 		Destino = Sala->PuntoLlegada();
 		Giro = Sala->GiroLlegada();
 	}

@@ -287,6 +287,10 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 }
 void AMonstruoPrueba::AlMorir()
 {
+	CancelarProyectil();
+}
+void AMonstruoPrueba::CancelarProyectil()
+{
 	VidaProyectil=0;
 	if(ProyectilVeta) ProyectilVeta->SetVisibility(false);
 }
