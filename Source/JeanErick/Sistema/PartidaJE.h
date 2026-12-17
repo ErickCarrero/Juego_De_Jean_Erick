@@ -102,6 +102,8 @@ private:
 	int32 NumeroPartida = 0;
 	int32 BajasPartida = 0;
 	double TiempoActivo = 0.0;
+	uint64 CuadroPremio = MAX_uint64;
+	void SonarPremio();
 	int32 NivelPartida = 1;
 	float Experiencia = 0.f;
 	FDelegateHandle ManejadorEvento;

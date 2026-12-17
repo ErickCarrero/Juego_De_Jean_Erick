@@ -85,7 +85,7 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 
 ## Partida (`PartidaJE`)
 - El poder sale solo de la partida: `UComponentePartidaJE` (lo agrega el kit) guarda lo ganado y lo quita todo
-  en `EmpezarPartida()` (al morir y al empezar el juego). Al matar hay `ProbObjetoAlMatar` (35%) de ganar un objeto.
+  en `EmpezarPartida()` (al morir fuera de entrenamiento y al empezar el juego). Al matar hay `ProbObjetoAlMatar` (35%) de ganar un objeto.
 - Objetos: las reliquias de `/Game/Datos` mas 4 PROVISIONALES en codigo (`ULibreriaPartidaJE::ObjetosDePrueba`:
   botas, resortes, piedra de afilar, reloj de arena). No son el catalogo final.
 - Apilado: `UDatosObjetoJE::FactorApilado` (0.35): la copia n rinde 1/(1+0.35(n-1)). Topes en `UAtributosJE`
@@ -122,3 +122,12 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - `ASangreJE::Crear(Herido, Donde, Dir, Fuerza, Color)`: gotas que saltan, caen y dejan manchas unos 9 s. Sale sola en
   `AEnemigoJE::RecibirDanoJE` (más con golpes pesados y críticos, mucha al morir) y cuando Filo pierde vida.
 - Por enemigo, en su `DatosEnemigoJE`: `ColorSangre` y `bSangra` (apagar en robots o fantasmas). Se quita en Opciones > Sangre.
+
+## Partida, cámara y sonido
+
+- `UKitFilo` consulta la zona física que proporciona `ANaveTiendaBlockout`. Solo suma segundos activos en Veta-9. La sala reinicia sus enemigos, conserva equipo, objetos y Shift y proporciona un margen al reaparecer. El resumen incluye las ranuras ocupadas. El filtro de personaje también se aplica en `Equipar`.
+- En consola, `je.Proteccion 0.4` fija segundos tras recibir daño. `je.MaxMelee 2` y `je.MaxRango 1` limitan las preparaciones, ataques y proyectiles activos por objetivo. Un cero deshabilita los turnos de ese tipo.
+- En Opciones se conservan el volumen general y cuatro buses. El ambiente de la nave usa Ambiente. Los nuevos sonidos de mundo usan Efectos en 3D. Los menús usan Interfaz en 2D. Música queda disponible para contenido posterior.
+- `UDatosEnemigoJE::BancoAudio` selecciona la especie. Sus campos de sonido y los de `FAtaqueEnemigoJE` usan sufijos. Por ejemplo, Fundidor y Aviso eligen entre tres archivos Fundidor_Aviso. Un campo vacío desactiva el evento. Las prioridades y los límites de voces independientes protegen los avisos.
+- Para regenerar el banco, ejecuta `python Tools/GenerarPulido.py` con NumPy y después `UnrealEditor-Cmd.exe JeanErick.uproject -run=pythonscript -script=Tools/ImportarPulido.py -dx11`. El importador reemplaza el banco Pulido. No ejecutes la importación si tienes ediciones manuales sin guardar.
+- Guarda por separado los logs de `-PruebaFilo`, `-PruebaCombate`, `-PruebaInterfaz -PruebaArcher` y `-PruebaInterfaz -PruebaPulido -EsperaReal`. Pasa sus rutas como argumentos a `python Tools/VerificarPulido.py`. Comprueba eventos instrumentados, tomas consecutivas y coincidencias por emisor y cuadro. La medición registra solicitudes de reproducción. La escucha final sigue siendo manual.

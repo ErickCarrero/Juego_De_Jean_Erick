@@ -110,9 +110,6 @@ private:
 	/** El pie I toco el piso este cuadro (y se lleva la cuenta de su altura). false si no hay malla con pies. */
 	bool PieToca(ACharacter* C, int32 I, float Dt);
 	FVector Adelanto = FVector::ZeroVector;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAudioComponent> CanalPaso;
-	UPROPERTY(Transient)
-	TObjectPtr<class USoundWaveProcedural> OndaPaso;
+	int32 SaltosPrevios=0;
 	void Apoyo(ACharacter* C, float Fuerza);
 };

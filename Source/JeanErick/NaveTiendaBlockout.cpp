@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "AudioJE.h"
 #include "Forja.h"
 #include "ArteOrbital.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -989,6 +990,7 @@ void ANaveTiendaBlockout::PonerEnExhibidor(int32 i)
 		return;
 	}
 	Muestra->Encerrar(GetRootComponent(), PosicionExhibidor(i) + GetActorUpVector() * 122.f);
+	AudioJE::Mundo(this,TEXT("Objetos_Colocar"),PosicionExhibidor(i));
 	EnVenta[i] = Muestra;
 	Reservado[i] = false;
 	Cargada = nullptr;
@@ -1144,6 +1146,7 @@ void ANaveTiendaBlockout::Cobrar()
 		return;
 	}
 	const int32 Pago = Cliente->Precio;
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
 	GanadoEnVentas += Pago;
 	MostrarGanancia(FString::Printf(TEXT("+%d cr"), Pago));
@@ -1177,6 +1180,7 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
 	{
+		AudioJE::Mundo(this,TEXT("Mercado_Cliente"),PosicionPuertaTienda(),.43f);
 		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
 		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && FMath::FRand() < ProbabilidadEncargo;
 		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
@@ -1424,6 +1428,7 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 	}
 	Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f));
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	MostrarAviso(bANave ? TEXT("Tu nave") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
@@ -1696,6 +1701,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 			++C.Entregadas;
 			if (C.Entregadas >= C.Cantidad)
 			{
+				AudioJE::Local(Jugador,TEXT("Mercado_Cumplido"));
 				C.bCumplido = true;
 				Pago += C.Bono;
 				Texto = FString::Printf(TEXT("Contrato cumplido!  +%d cr"), Pago);
@@ -1708,6 +1714,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 		}
 	}
 
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
 	GanadoEnVentas += Pago;
 	Cargada = nullptr;
@@ -1833,6 +1840,7 @@ bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* Quien
 	{
 		return false;
 	}
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Contrato"));
 	ContratoActivo = Indice;
 
 	// Si lo tomaste del tablero, la hoja se despega y vuela hacia tu camara.
@@ -3444,15 +3452,10 @@ void ANaveTiendaBlockout::RefrescarPanelMejoras()
 
 void ANaveTiendaBlockout::SonarInterfaz(const TCHAR* Nombre)
 {
-	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
-	if (!FPackageName::DoesPackageExist(Paquete))
-	{
-		return;
-	}
-	if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
-	{
-		UGameplayStatics::PlaySound2D(this, S, 0.7f);
-	}
+	const FString Id(Nombre);
+	if (Id.EndsWith(TEXT("NoAlcanza"))) AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Fondos"));
+	else AudioJE::Interfaz(this,Id.EndsWith(TEXT("Mover")) ? TEXT("Mover") : TEXT("Confirmar"));
+
 }
 
 void ANaveTiendaBlockout::ActualizarPantallaNave()
@@ -3530,6 +3533,7 @@ bool ANaveTiendaBlockout::CercaDePuertaTienda(const APawn* Jugador) const
 void ANaveTiendaBlockout::AbrirCerrarTienda()
 {
 	bTiendaAbierta = !bTiendaAbierta;
+	AudioJE::Mundo(this,bTiendaAbierta ? TEXT("Mercado_Abrir") : TEXT("Mercado_Cerrar"),PosicionPuertaTienda());
 	if (bTiendaAbierta)
 	{
 		// El primer cliente llega pronto.
@@ -3622,6 +3626,7 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 	}
 	Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f));
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	MostrarAviso(bEntrar ? TEXT("Sala de entrenamiento") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(255, 200, 150));
 }
 
@@ -3716,6 +3721,7 @@ void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador,
 	const FRotator Giro = bBajar ? Planeta->GiroLlegada() : Base->GiroLlegada();
 	Jugador->TeleportTo(Destino, Giro);
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	if (PC->PlayerCameraManager)
 	{
 		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.4f, FLinearColor::Black, false, false);

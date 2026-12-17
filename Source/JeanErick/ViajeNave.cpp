@@ -1,4 +1,5 @@
 #include "ViajeNave.h"
+#include "AudioJE.h"
 
 #include "NaveExterior.h"
 #include "PlanetaMinas.h"
@@ -196,10 +197,7 @@ void AViajeNave::Iniciar(APlayerController* PC, const FDatosViajeNave& Nuevos)
 	PC->SetIgnoreLookInput(true);
 	Camara->SetActorTransform(Datos.VistaInterior);
 	PC->SetViewTargetWithBlend(Camara, 0.4f);
-	if (USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Nave/S_Nave_Instalar.S_Nave_Instalar")))
-	{
-		UGameplayStatics::PlaySound2D(this, S, 0.8f, 0.6f);
-	}
+	AudioJE::Local(Camara,TEXT("Cabina_Despegue"));
 	UE_LOG(LogTemp, Display, TEXT("VIAJE inicio destino=%s minas=%d"), *Datos.Destino, Datos.Planeta.IsValid() ? 1 : 0);
 }
 
@@ -280,6 +278,7 @@ void AViajeNave::Tick(float DeltaSeconds)
 		const FVector Temblor = FVector(0.f, FMath::Sin(T * 47.f), FMath::Sin(T * 53.f)) * (4.f + 30.f * A * A);
 		const FVector Ojo = Centro + FVector(Dist * FMath::Cos(Angulo), Dist * FMath::Sin(Angulo), 700.f) + Temblor;
 		Camara->SetActorLocationAndRotation(Ojo, (Centro - Ojo).Rotation());
+		if(T-DeltaSeconds<TSalto) AudioJE::Mundo(this,TEXT("Cabina_Viaje"),Ojo+(Centro-Ojo).GetSafeNormal()*350);
 		Camara->GetCameraComponent()->SetFieldOfView(FMath::Lerp(70.f, 95.f, A * A));
 		if (NaveSalto)
 		{
@@ -305,6 +304,7 @@ void AViajeNave::Tick(float DeltaSeconds)
 				P->TeleportTo(Datos.Llegada, Datos.GiroLlegada);
 			}
 			PC->SetControlRotation(Datos.GiroLlegada);
+			AudioJE::Local(PC->GetPawn(),TEXT("Cabina_Aterrizar"));
 			PC->SetViewTargetWithBlend(PC->GetPawn(), 0.f);
 			Fundido(1.f, 0.f, 0.8f, FLinearColor::White);
 			MostrarTitulo(true);
@@ -370,6 +370,7 @@ void AViajeNave::Tick(float DeltaSeconds)
 			P->TeleportTo(Datos.Llegada, Datos.GiroLlegada);
 		}
 		PC->SetControlRotation(Datos.GiroLlegada);
+			AudioJE::Local(PC->GetPawn(),TEXT("Cabina_Aterrizar"));
 		PC->SetViewTargetWithBlend(PC->GetPawn(), 0.f);
 		Fundido(1.f, 0.f, 0.6f, FLinearColor::Black);
 		Terminar();

@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "AudioJE.h"
 #include "SubsistemaCombateJE.h"
 #include "SangreJE.h"
 #include "AtributosJE.h"
@@ -334,6 +335,12 @@ int32 AEnemigoJE::ElegirAtaque(float Distancia) const
 // Tick
 // =====================================================================
 
+void AEnemigoJE::EmitirVoz(FName Evento,float Ganancia) const
+{
+	if (DatosEnUso && !DatosEnUso->BancoAudio.IsNone() && !Evento.IsNone())
+		AudioJE::Local(this,DatosEnUso->BancoAudio.ToString()+TEXT("_")+Evento.ToString(),Ganancia);
+}
+
 void AEnemigoJE::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -398,6 +405,19 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 
 	APawn* Jugador = BuscarObjetivo();
 	Objetivo = Jugador;
+	EsperaVoz -= DeltaSeconds;
+	if (Estado==EEstadoEnemigoJE::Quieto && EsperaVoz<=0)
+	{
+		EmitirVoz(DatosEnUso->SonidoReposo,.19f);
+		EsperaVoz=FMath::FRandRange(3.4f,6.7f);
+	}
+	if (Estado!=EEstadoEnemigoJE::Persiguiendo) UltimoApoyo=GetActorLocation();
+	else if (FVector::DistSquared2D(UltimoApoyo,GetActorLocation())>FMath::Square(85.f) || (EsVoladorVeta() && EsperaVoz<=0))
+	{
+		EmitirVoz(DatosEnUso->SonidoPaso,.23f);
+		UltimoApoyo=GetActorLocation();
+		EsperaVoz=.39f;
+	}
 	FVector Hacia = Jugador ? Jugador->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
 	if(EsVoladorVeta() && Jugador && Estado==EEstadoEnemigoJE::Persiguiendo)
 	{
@@ -468,6 +488,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 				AvanceEmbestida = 0.f;
 				GolpeadosEmbestida.Reset();
 				Reloj = 0.35f;
+				EmitirVoz(A->SonidoAtaque);
 				AlGolpear(*A);
 			}
 			else
@@ -615,6 +636,7 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 		MatBorde->SetScalarParameterValue(TEXT("Fuerza"), 0.35f);
 	}
 	MostrarAviso(true);
+	EmitirVoz(A.SonidoAviso,.94f);
 	AlEmpezarAtaque(A);
 }
 
@@ -674,6 +696,7 @@ void AEnemigoJE::Golpear()
 		TerminarAtaque();
 		return;
 	}
+	EmitirVoz(A->SonidoAtaque);
 	AlGolpear(*A);
 	if(UsaProyectilVeta()){TerminarAtaque(); return;}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -775,6 +798,12 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	PesoGolpe = FMath::Clamp(0.45f + Info.Empuje / 1000.f + (Info.bCritico ? 0.2f : 0.f), 0.45f, 1.f);
 	const float Fuerza = Info.Empuje > 0.f ? Info.Empuje : FMath::Min(600.f, 150.f + Hecho * 8.f);
 	Empuje = Dir.GetSafeNormal() * Fuerza * (1.f - DatosEnUso->ResistenciaEmpuje);
+	// Una descarga puede acertar con varias hojas en el mismo instante.
+	if (Vida>0 && Tiempo>=ProximaQueja)
+	{
+		EmitirVoz(DatosEnUso->SonidoHerida,.36f);
+		ProximaQueja=Tiempo+.105f;
+	}
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
 	if (DatosEnUso->bSangra)
@@ -829,6 +858,7 @@ void AEnemigoJE::Stagger()
 	Reloj = DatosEnUso->DuracionStagger;
 	Empuje *= 1.6f;
 	MostrarAviso(false);
+	EmitirVoz(DatosEnUso->SonidoStagger);
 	AlStagger();
 }
 
@@ -852,6 +882,9 @@ void AEnemigoJE::Aturdir(float Segundos)
 	{
 		Reloj = Segundos;
 	}
+	const auto* KitPresa = Objetivo.IsValid() ? Objetivo->FindComponentByClass<UKitFilo>() : nullptr;
+	if (Estado != EEstadoEnemigoJE::Aturdido && !(KitPresa && KitPresa->EstaMuerto()))
+		EmitirVoz(DatosEnUso->SonidoStagger);
 	Estado = EEstadoEnemigoJE::Aturdido;
 	MostrarAviso(false);
 }
@@ -876,6 +909,7 @@ void AEnemigoJE::Morir()
 	MostrarAviso(false);
 	ActualizarBarra();
 	QuitarBarraJefe();
+	EmitirVoz(DatosEnUso->SonidoMorir);
 	AlMorir();
 }
 

@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "AudioJE.h"
 #include "InputKeyEventArgs.h"
 
 #include "AudioDevice.h"
@@ -77,6 +78,10 @@ FOpcionesJE& FOpcionesJE::Get()
 		if (!EnPruebaAutomatica() && GConfig)
 		{
 			GConfig->GetFloat(SeccionOpciones, TEXT("Volumen"), O.Volumen, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Ambiente"), O.Ambiente, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Interfaz"), O.Interfaz, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Efectos"), O.Efectos, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Musica"), O.Musica, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sensibilidad"), O.Sensibilidad, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones, TEXT("InvertirY"), O.bInvertirY, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
@@ -101,6 +106,10 @@ void FOpcionesJE::Guardar() const
 		return;
 	}
 	GConfig->SetFloat(SeccionOpciones, TEXT("Volumen"), Volumen, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Ambiente"), Ambiente, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Interfaz"), Interfaz, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Efectos"), Efectos, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Musica"), Musica, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sensibilidad"), Sensibilidad, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("InvertirY"), bInvertirY, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
@@ -117,6 +126,7 @@ void UInterfazJE::AplicarOpciones()
 	if (FAudioDevice* Audio = GetWorld()->GetAudioDeviceRaw())
 	{
 		Audio->SetTransientPrimaryVolume(O.Volumen);
+		AudioJE::Mezclar(this);
 	}
 	if (UKitFilo* K = KitActual.Get())
 	{
@@ -385,14 +395,9 @@ void UInterfazJE::PedirSalir()
 
 void UInterfazJE::Sonar(const TCHAR* Nombre) const
 {
-	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
-	if (FPackageName::DoesPackageExist(Paquete))
-	{
-		if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
-		{
-			UGameplayStatics::PlaySound2D(this, S, 0.5f);
-		}
-	}
+	const FString Id(Nombre);
+	AudioJE::Interfaz(this,Id.EndsWith(TEXT("Mover")) ? TEXT("Mover") : Id.EndsWith(TEXT("Volver")) ? TEXT("Volver") : TEXT("Confirmar"));
+
 }
 
 // =====================================================================
@@ -461,7 +466,11 @@ void UInterfazJE::PrepararPrueba()
 				auto* K=Kit();
 				auto* C=K->Personaje();
 				if(i%3==0) C->SetActorTransform(K->PuntoReaparicion(Z),false,nullptr,ETeleportType::TeleportPhysics);
-				if(i==6) K->DatosPartida()->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Afilador")));
+				if(i==6)
+				{
+					K->ElegirArcher(false);
+					K->DatosPartida()->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Nodachi")));
+				}
 				if(i==9) UE_LOG(LogTemp,Display,TEXT("PULIDO_SALIDA tiempo=%.3f"),K->DatosPartida()->Tiempo());
 				*Shift=K->DatosPartida()->Numero();
 				C->GetController()->SetControlRotation(FRotator(15,180,0));
@@ -476,11 +485,27 @@ void UInterfazJE::PrepararPrueba()
 				const float Dist=FVector::Dist(C->GetActorLocation(),PC->PlayerCameraManager->GetCameraLocation());
 				const bool Sala=Z==EZona::Sala;
 				const bool Ok=K->Zona()==Z && K->ZonaMuerte==Z && Dist>180 && !K->EstaMuerto() && !K->HayAviso()
-					&& K->DatosPartida()->Numero()==*Shift+(Sala ? 0 : 1) && (!K->DatosPartida()->Resumen().IsEmpty())==Sala;
+					&& K->DatosPartida()->Numero()==*Shift+(Sala ? 0 : 1) && K->DatosPartida()->Resumen().Contains(TEXT("Nodachi"))==Sala;
 				UE_LOG(LogTemp,Display,TEXT("PULIDO_REVIVIR i=%d zona=%d cam=%.0f tiempo=%.2f ok=%d"),i,int(K->Zona()),Dist,K->DatosPartida()->Tiempo(),int(Ok));
 				Foto(*FString::Printf(TEXT("P%02d_vivo"),i+1));
 			});
 		}
+		En(Inicio+53,[Kit](){
+			if(!Kit()) return;
+			auto* K=Kit();
+			K->ElegirArcher(true);
+			K->CdCirculo=0;
+			auto* C=K->Personaje();
+			auto* PC=CastChecked<APlayerController>(C->GetController());
+			PC->SetControlRotation(FRotator(0,180,0));
+			C->SetActorTransform(K->PuntoReaparicion(EZona::Tienda),false,nullptr,ETeleportType::TeleportPhysics);
+		});
+		En(Inicio+53.5f,[Kit](){
+			if(!Kit()) return;
+			auto* K=Kit();
+			K->ForjaUmbral(false,true,false);
+			UE_LOG(LogTemp,Display,TEXT("PULIDO_R agrupa=%d cd=%.2f"),K->Saetas.Num(),K->CdCirculo);
+		});
 		En(Inicio+54,[this](){UE_LOG(LogTemp,Display,TEXT("PULIDO_FIN"));PedirSalir();});
 		return;
 	}
@@ -488,6 +513,12 @@ void UInterfazJE::PrepararPrueba()
 	{
 		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });
 		En(2.2f,[Kit,Ver](){ if(Kit()) Kit()->ElegirArcher(true); Ver(EPantallaMenu::Personajes); });
+		En(2.65f,[Kit](){
+			if(!Kit()) return;
+			auto* Arma=ULibreriaPartidaJE::Buscar(TEXT("Nodachi"));
+			const bool Filtrada=Arma && Kit()->EsArcher() && !Kit()->DatosPartida()->Ganar(Arma);
+			UE_LOG(LogTemp,Display,TEXT("PULIDO_NODACHI filtrada=%d"),int(Filtrada));
+		});
 		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
 		En(3.1f,[this](){PedirJugar();});
 		En(3.7f,[Foto](){Foto(TEXT("A02_archer"));});

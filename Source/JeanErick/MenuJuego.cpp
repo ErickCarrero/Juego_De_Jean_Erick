@@ -381,6 +381,7 @@ FReply SMenuJuego::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 	{
 		if (!Tecla.IsRepeat())
 		{
+			if (Interfaz.IsValid()) Interfaz->Sonar(TEXT("Volver"));
 			Volver();
 		}
 		return FReply::Handled();
@@ -398,11 +399,11 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
 	TSharedRef<SButton> B = SNew(SButton)
 		.ButtonStyle(&EstiloLimpio)
-		.OnClicked_Lambda([I, Accion]()
+		.OnClicked_Lambda([I, Accion, Texto]()
 		{
 			if (I.IsValid())
 			{
-				I->Sonar(TEXT("S_Nave_Mover"));
+				I->Sonar(Texto==TEXT("Volver") || Texto==TEXT("Cancelar") ? TEXT("Volver") : TEXT("Confirmar"));
 			}
 			Accion();
 			return FReply::Handled();
@@ -566,6 +567,18 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	Fila(TEXT("Volumen general"), [Porc]() { return Porc(FOpcionesJE::Get().Volumen); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Volumen; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Volumen; });
+	Fila(TEXT("Música"), [Porc]() { return Porc(FOpcionesJE::Get().Musica); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Musica; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Musica; });
+	Fila(TEXT("Efectos"), [Porc]() { return Porc(FOpcionesJE::Get().Efectos); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Efectos; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Efectos; });
+	Fila(TEXT("Interfaz"), [Porc]() { return Porc(FOpcionesJE::Get().Interfaz); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Interfaz; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Interfaz; });
+	Fila(TEXT("Ambiente"), [Porc]() { return Porc(FOpcionesJE::Get().Ambiente); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Ambiente; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Ambiente; });
 	Fila(TEXT("Sensibilidad de la cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sensibilidad); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sensibilidad; V = Pasar(V, D, 0.1f, 0.1f, 3.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Sensibilidad / 3.f; });
@@ -639,7 +652,7 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 				}
 			}, nullptr);
 	}
-	return CrearPanel(TEXT("OPCIONES"), 820.f, Lista);
+	return CrearPanel(TEXT("OPCIONES"), 820.f, SNew(SBox).MaxDesiredHeight(460.f)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[Lista]]);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearControles()

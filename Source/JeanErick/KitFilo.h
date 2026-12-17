@@ -212,6 +212,7 @@ private:
 		TWeakObjectPtr<AEnemigoJE> Marca;
 		FVector Vel=FVector::ZeroVector;
 		float Dano=0,Vida=0,Espera=0;
+		bool bSono=false;
 		bool Hoja=false;
 	};
 	TArray<FSaeta> Saetas;

@@ -1,4 +1,5 @@
 #include "NaveBase.h"
+#include "AudioJE.h"
 #include "Forja.h"
 #include "ArteOrbital.h"
 
@@ -289,7 +290,7 @@ ANaveBase::ANaveBase()
 	Zumbido = CreateDefaultSubobject<UAudioComponent>(TEXT("Zumbido"));
 	Zumbido->SetupAttachment(Raiz);
 	Zumbido->bAutoActivate = false;
-	Zumbido->bAllowSpatialization = false;
+	Zumbido->bAllowSpatialization = true;
 }
 
 void ANaveBase::CrearBahia()
@@ -824,10 +825,7 @@ void ANaveBase::Instalar(FName Id, bool bAnimar)
 	Modulos[i].TInstalar = bAnimar ? 0.f : -1.f;
 	if (bAnimar)
 	{
-		if (USoundBase* S = Sonido(TEXT("S_Nave_Instalar")))
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, S, PosicionModulo(i), 0.9f);
-		}
+		AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PosicionModulo(i));
 	}
 	PintarModulo(i);
 }
@@ -1289,6 +1287,8 @@ void ANaveBase::BeginPlay()
 	}
 	if (USoundBase* S = Sonido(TEXT("S_Nave_Zumbido")))
 	{
+		Zumbido->SoundClassOverride=AudioJE::Clase(TEXT("Ambiente"));
+		Zumbido->AttenuationSettings=AudioJE::Espacio();
 		Zumbido->SetSound(S);
 		Zumbido->SetVolumeMultiplier(0.35f);
 		// El primer cruce de la cámara inicia el ambiente.

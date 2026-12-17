@@ -43,7 +43,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 1. **No subir nada a `main` sin el acuerdo de Fred y Jean.** Trabaja en una rama propia y abre un Pull Request.
    Tampoco hagas `push` sin que la persona con la que trabajas lo pida.
 2. **El poder sale solo de los objetos de la partida.** Nada permanente sube el daño o las estadísticas: todo se
-   pierde al morir o al empezar una partida nueva (`EmpezarPartida()`). Excepción decidida: las mejoras de
+   pierde al morir fuera de entrenamiento o al empezar una partida nueva (`EmpezarPartida()`). Excepción decidida: las mejoras de
    utilidad de la nave (linterna, escáner, jaula) sí son permanentes.
 3. **No inventes el catálogo final** de objetos, armas o enemigos. Lo que agregues para probar va marcado como
    **PRUEBA / PROVISIONAL**. El catálogo real lo deciden Fred y Jean.
@@ -74,7 +74,7 @@ Source/JeanErick/              Módulo del juego (archivos sueltos, sin Public/P
     ComponenteProgresionJE     Única lógica de objetos: adquirir, apilar, sinergias, activaciones por evento.
     ComponenteCombateJE, SubsistemaCombateJE   Combate por armas (pasos de ataque, cancelaciones, feedback).
     EnemigoJE                  Lógica de todos los enemigos (UDatosEnemigoJE + AEnemigoJE).
-    PartidaJE                  Lo ganado en la partida; se borra al morir.
+    PartidaJE                  Lo ganado en la partida; se borra al morir fuera de entrenamiento.
     EquipoJE                   Arma y armadura visibles (leader pose), una pieza por ranura.
     MejorasNaveJE              Catálogo de mejoras de la nave.
     EtiquetasJE                Gameplay Tags nativas (Evento.*, Ataque.*, Estado.*, ...).
@@ -144,6 +144,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-PruebaInterfaz` | Menús, pausa y reinicio | INTERFAZ_FIN |
 | `-FotosViaje` | Viaje y Veta-9 | Saved/FotosNave |
 | `-FotosNave -FotosDistrito` | Forja, cabina y sala | DISTRITO_FOTOS_FIN |
+| `-PruebaInterfaz -PruebaPulido -EsperaReal` | Espera 121 s, tres muertes por zona, cámara, Shift y objetos | PULIDO_FIN, 12 registros ok=1, Saved/Vistas/interfaz_P* |
 | `-PruebaContacto` | Medición de contacto | Revisar log y terminar manualmente si procede |
 
 Regla: después de cada cambio, compila y corre al menos la prueba del sistema que tocaste
@@ -171,3 +172,10 @@ en la carpeta del motor.
 - Las carpetas `Variant_*` son de la plantilla de Epic; se pueden borrar más adelante si nadie las usa.
 
 Más detalle del sistema de combate, enemigos, mejoras, partida y equipo: `Source/JeanErick/Sistema/LEEME.md`.
+
+
+## Pulido de partida y audio
+
+El reloj de dificultad solo avanza en la expedición a Veta-9. La sala de entrenamiento conserva el Shift y el inventario. La cámara vuelve a mirar hacia el interior de cada zona. Para ajustar protección y turnos consulta `Source/JeanErick/Sistema/LEEME.md`.
+
+`AudioJE` reproduce el banco Pulido. Los WAV y los recursos importados están en Git LFS. Tras cambiar de rama, ejecuta `git lfs pull` antes de compilar JeanErickEditor Win64 Development. Para probar la rama usa el motor 5.9 con `-game -dx11`. No hace falta volver a importar. Música tiene control independiente preparado para la banda sonora futura.

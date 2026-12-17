@@ -1,4 +1,6 @@
 #include "ComponenteCombateJE.h"
+#include "AudioJE.h"
+#include "KitFilo.h"
 #include "SubsistemaCombateJE.h"
 #include "AtributosJE.h"
 #include "DanoJE.h"
@@ -867,7 +869,8 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 		}
 	}
 
-	if (bFeedback)
+	const auto* KitAudio=GetOwner()->FindComponentByClass<UKitFilo>();
+	if (bFeedback && !(KitAudio && KitAudio->EsArcher()))
 	{
 		Sonar(I.Sonido.IsNull() ? D.Sonido : I.Sonido, Donde);
 		if (Info.bCritico && Arma)
@@ -1036,7 +1039,11 @@ void UComponenteCombateJE::Sonar(const TSoftObjectPtr<USoundBase>& Sonido, const
 		if (Separacion >= 0.f && Separacion < .021f) return;
 		Anterior = Ahora;
 		const float Ganancia = FMath::Lerp(.48f,1.f,FMath::SmoothStep(.021f,.105f,Separacion));
-		UGameplayStatics::PlaySoundAtLocation(this, S, Donde, Volumen*Ganancia, FMath::FRandRange(.97f, 1.03f));
+		const FString Id=S->GetName();
+		const TCHAR* Evento = Id==TEXT("S_Aire_Ligero") ? TEXT("Filo_Ligero") : Id==TEXT("S_Aire_Pesado") ? TEXT("Filo_Pesado")
+			: Id==TEXT("S_Impacto_Corte") ? TEXT("Filo_Acero") : Id==TEXT("S_Impacto_Pesado") ? TEXT("Filo_Martillo") : nullptr;
+		if (Evento) AudioJE::Mundo(this,Evento,Donde,Volumen*Ganancia*.61f);
+		else AudioJE::Original(this,S,Donde,Volumen*Ganancia);
 	}
 }
 

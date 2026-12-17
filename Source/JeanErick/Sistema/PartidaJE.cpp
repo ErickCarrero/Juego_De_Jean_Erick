@@ -1,4 +1,5 @@
 #include "PartidaJE.h"
+#include "AudioJE.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
 #include "DatosJE.h"
@@ -188,6 +189,13 @@ void UComponentePartidaJE::EmpezarPartida()
 	AlEmpezarPartida.Broadcast(NumeroPartida);
 }
 
+void UComponentePartidaJE::SonarPremio()
+{
+	if (CuadroPremio==GFrameCounter) return;
+	CuadroPremio=GFrameCounter;
+	AudioJE::Local(GetOwner(),TEXT("Objetos_Premio"));
+}
+
 bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 {
 	UComponenteProgresionJE* Prog = Progresion();
@@ -200,6 +208,7 @@ bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 			return false;
 		}
 		UE_LOG(LogTemp, Display, TEXT("PARTIDA_EQUIPO %s"), *Equipo->Nombre.ToString());
+		SonarPremio();
 		AlGanarObjeto.Broadcast(Objeto, 1);
 		return true;
 	}
@@ -215,6 +224,7 @@ bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 	}
 	++CopiasGanadas[i];
 	UE_LOG(LogTemp, Display, TEXT("PARTIDA_OBJETO %s x%d"), *Objeto->Nombre.ToString(), CopiasGanadas[i]);
+	SonarPremio();
 	AlGanarObjeto.Broadcast(Objeto, CopiasGanadas[i]);
 	return true;
 }
@@ -280,6 +290,7 @@ void UComponentePartidaJE::AlEvento(const FInfoEventoJE& Evento)
 	{
 		Experiencia -= ExperienciaParaSubir(NivelPartida);
 		++NivelPartida;
+		AudioJE::Local(GetOwner(),TEXT("Jugador_Nivel"));
 		UE_LOG(LogTemp, Display, TEXT("PARTIDA_NIVEL nivel=%d bajas=%d"), NivelPartida, BajasPartida);
 	}
 	if (FMath::FRand() < ProbObjetoAlMatar)

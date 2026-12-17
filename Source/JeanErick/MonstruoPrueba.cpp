@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "AudioJE.h"
 #include "Distrito.h"
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
@@ -105,6 +106,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	if(UsaProyectilVeta())
 	{
 		const bool Aire=EsVoladorVeta();
+		Dd->BancoAudio=Aire ? TEXT("Polilla") : TEXT("Fundidor");
 		Dd->Nombre=FText::FromString(Aire ? TEXT("Polilla de geoda") : TEXT("Fundidor de veta"));
 		Dd->VidaMax=Aire ? 115 : 215;
 		Dd->Velocidad=Aire ? 264.f : 183.f;
@@ -283,6 +285,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 	const float Rapidez=EsVoladorVeta() ? 940.f : 730.f;
 	VelVeta=(BlancoVeta-Boca).GetSafeNormal()*Rapidez;
 	VidaProyectil=A.AlcanceGolpe/Rapidez;
+	EmitirVoz(A.SonidoProyectil,.4f);
 	ProyectilVeta->SetWorldLocation(Boca);
 }
 void AMonstruoPrueba::AlMorir()
