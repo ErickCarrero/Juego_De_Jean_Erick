@@ -1003,18 +1003,21 @@ void SHudFilo::RefrescarObjetivos()
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
 	bool bContrato = false;
+	FString ObjetivoVeta;
 	if (Kit.IsValid() && Kit->GetWorld())
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
+			ObjetivoVeta=It->ObjetivoExpedicion();
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
 		}
 	}
+	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
 	if (bContrato)
 	{
 		Lista.Add({ FString::Printf(TEXT("%s  (%d/%d)"), *Texto, Hechas, Pedidas), Hechas >= Pedidas });
 	}
-	else
+	else if(ObjetivoVeta.IsEmpty())
 	{
 		Lista.Add({ TEXT("Acepta un contrato en el tablero de la tienda"), false });
 	}

@@ -18,6 +18,7 @@ class JEANERICK_API AMonstruoPrueba : public AEnemigoJE
 
 public:
 	AMonstruoPrueba();
+	ETipoEnemigoJE RangoVeta=ETipoEnemigoJE::Normal;
 	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")

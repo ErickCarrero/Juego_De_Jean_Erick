@@ -70,6 +70,16 @@ public:
 	FString Resumen() const;
 	/** Si el cuerpo y el arma estan separados (si no, el arma no se puede cambiar de aspecto). */
 	void VestirArcher(bool Activo);
+	static UDatosEquipoJE* PiezaVeta(int32 Id);
+	bool ObtenerVeta(int32 Id);
+	void RestaurarVeta();
+	FString AlternarEspada(bool Cambiar);
+	FString AlternarArmadura(bool Cambiar);
+	bool VestirVeta=true;
+	int32 ColeccionVeta=0;
+	int32 EspadaVeta=-1;
+	void GuardarVeta() const;
+	void RetirarPieza(ERanuraEquipoJE Ranura);
 	bool bArcoVisible=false;
 	bool ArmaSeparada() const { return ArmaBase != nullptr; }
 	/** Filo del arma que se ve, en el mundo: Base = donde termina el mango, Punta = la punta. Se mide una vez por malla

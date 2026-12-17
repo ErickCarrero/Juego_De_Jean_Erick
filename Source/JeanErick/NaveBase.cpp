@@ -25,7 +25,7 @@ namespace
 {
 	// Medidas (locales, origen en el centro del piso, +X hacia la cabina).
 	// El casco no es una caja: el corte es un octagono (esquinas biseladas abajo y
-	// sobre todo arriba), con arcos dorados cada 3 m, un puente elevado al frente
+	// sobre todo arriba), con arcos dorados entre los muebles, un puente elevado al frente
 	// con rampa, y un ventanal inclinado en la cabina.
 	constexpr float BL = ANaveBase::Largo * 0.5f;
 	constexpr float BA = ANaveBase::Ancho * 0.5f;
@@ -39,7 +39,11 @@ namespace
 	const FVector PosConsola(BL - 260.f, 0.f, AltoPuente);
 	const FVector PosEscotilla(-BL + 140.f, 0.f, 0.f);
 	const FVector PosCasillero(-400.f, -BA, 0.f);
-	const FVector PosArmadura(-470.f, BA - 140.f, 0.f);
+	// Dos pórticos completos entre los ojos de buey, los muebles y la rampa.
+	// El tramo central se refuerza solo en el techo.
+	constexpr float Porticos[] = {-647.f,225.f};
+	constexpr float EscalaPortico=.78f;
+	const FVector PosArmadura(-430.f, BA - 140.f, 0.f);
 	const FVector PosArmas(-20.f, BA, 0.f);
 	const FVector PosHolo(-150.f, 0.f, 0.f);
 
@@ -159,7 +163,7 @@ ANaveBase::ANaveBase()
 	Oro = Pieza(TEXT("Oro"), Cubo.Object, TEXT("MI_Nave_Oro"), false);
 	OroCil = Pieza(TEXT("OroCil"), Cil.Object, TEXT("MI_Nave_Oro"), false);
 	Vidrio = Pieza(TEXT("Vidrio"), Cubo.Object, TEXT("MI_Nave_VidrioNave"), false);
-	VidrioCil = Pieza(TEXT("VidrioCil"), Cil.Object, TEXT("MI_Nave_VidrioNave"), false);
+	VidrioCil = Pieza(TEXT("VidrioCil"), Cil.Object, TEXT("MI_Nave_VidrioNave"), true);
 	for (UInstancedStaticMeshComponent* P : { Luz.Get(), LuzCil.Get(), LuzSuave.Get(), Pantalla.Get(), Espacio.Get(), Vidrio.Get(), VidrioCil.Get() })
 	{
 		P->SetCastShadow(false);
@@ -432,7 +436,7 @@ void ANaveBase::Armar()
 	}
 
 	// Arcos dorados del casco (como costillas), con luz en cada union de arriba.
-	for (float X = -BL + 300.f; X < BL - 150.f; X += 300.f)
+	for (float X : Porticos)
 	{
 		const TArray<FVector2D> R = Corte();
 		for (int32 i = 1; i < R.Num(); ++i)
@@ -455,7 +459,7 @@ void ANaveBase::Armar()
 	}
 
 	// Ojos de buey en las paredes rectas.
-	for (const FVector2D P : { FVector2D(-760.f, -1.f), FVector2D(60.f, -1.f), FVector2D(-760.f, 1.f), FVector2D(470.f, 1.f) })
+	for (const FVector2D P : { FVector2D(-785.f, -1.f), FVector2D(60.f, -1.f), FVector2D(-785.f, 1.f), FVector2D(470.f, 1.f) })
 	{
 		const float Y = P.Y * BA;
 		Caja(Metal, FVector(P.X, Y - P.Y * 4.f, 110.f), FVector(150.f, 10.f, 140.f));
@@ -615,12 +619,12 @@ void ANaveBase::Armar()
 	Carteles[0]->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
 	Carteles[1]->SetRelativeLocation(FVector(-BL + 24.f, 0.f, 345.f));
 	Carteles[1]->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
-	Carteles[2]->SetRelativeLocation(FVector(PosArmadura.X, BA - 40.f, BH - BisArriba + 40.f));
+	Carteles[2]->SetRelativeLocation(FVector(PosArmadura.X, BA - 140.f, 310.f));
 	Carteles[2]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
-	Carteles[3]->SetRelativeLocation(FVector(PosArmas.X, BA - 40.f, 310.f));
+	Carteles[3]->SetRelativeLocation(FVector(PosArmas.X, BA - 100.f, 310.f));
 	Carteles[3]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
-	CartelCasillero->SetRelativeLocation(FVector(PosCasillero.X, -BA + 40.f, 310.f));
+	CartelCasillero->SetRelativeLocation(PosCasillero + FVector(0,110,282));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 	Carteles[6]->SetRelativeLocation(FVector(XBahia0 + PasoBahia * (MaxModulos - 1) * 0.5f, -BA + 90.f, AltoPuente + 204.f));
 	Carteles[6]->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
@@ -1208,7 +1212,16 @@ void ANaveBase::BeginPlay()
 		Puente.Poner(TEXT("F9Timon"),PosConsola);
 		Puente.Poner(TEXT("F9Anclaje"),PosHolo);
 		for(int32 I=0;I<MaxModulos;++I) Puente.Poner(TEXT("Dique"),LocalModulo(I));
-		for(float X=-BL+300;X<XPuente+20;X+=300) Puente.Poner(TEXT("F9Marco"),FVector(X,0,0));
+		for(float X : Porticos)
+		{
+			Puente.Poner(TEXT("F9Marco"),FVector(X,0,0),0,FVector(EscalaPortico,1,1));
+			for(float S : {-1.f,1.f})
+			{
+				// Cuerpo y pistón tienen profundidades distintas.
+				Forja::Limite(this,FVector(X,S*397,190),FVector(84*EscalaPortico,62,231));
+				Forja::Limite(this,FVector(X,S*355,189),FVector(28,26,206));
+			}
+		}
 		Puente.Montar();
 		// Luz de lectura en los dos grupos de tres módulos.
 		for(int32 Inicio : {1,4})
@@ -1228,6 +1241,15 @@ void ANaveBase::BeginPlay()
 	Orbital::FLote Ambar(this,TEXT("Papel"),FLinearColor(1.f,.38f,.059f),2.4f);
 	Orbital::Tinte(Pantalla,FLinearColor(.016f,.125f,.129f),.48f);
 	Orbital::Tinte(Espacio,FLinearColor(.044f,.029f,.14f),.55f);
+	// Travesaño suspendido, sin patas sobre las vitrinas de ambos lados.
+	const float EjeTecho=(Porticos[0]+Porticos[1])*.5f;
+	Panel.Pieza(FVector(EjeTecho,0,398),FVector(56,546,32));
+	for(float S : {-1.f,1.f})
+	{
+		Cobre.Pieza(FVector(EjeTecho,S*251,390),FVector(61,66,34));
+		Guia.Pieza(FVector(EjeTecho,S*251,371),FVector(43,55,5));
+		Panel.Trazo(FVector(EjeTecho,S*265,389),FVector(EjeTecho,S*335,342),36,26);
+	}
 	// Carcasa del terminal y carriles en el puente.
 	for(float S : {-1.f,1.f})
 	{
@@ -1265,6 +1287,16 @@ void ANaveBase::BeginPlay()
 			for(int32 K=0;K<5;++K)
 				Ambar.Pieza(B+FVector(S*36,6,6+6*K),FVector(6,2,2));
 		}
+	}
+	// Cabecera al frente del mueble, fuera del bisel del casco.
+	ActualizarCartelCasillero();
+	const FVector RotuloCarga=CartelCasillero->GetRelativeLocation()-FVector(0,7,0);
+	Panel.Pieza(RotuloCarga,FVector(340,10,47));
+	CartelCasillero->SetTextRenderColor(FColor(9,19,29));
+	for(float S : {-1.f,1.f})
+	{
+		Cobre.Pieza(RotuloCarga+FVector(0,0,S*23),FVector(342,11,3));
+		Guia.Pieza(RotuloCarga+FVector(S*155,6,0),FVector(5,2,25));
 	}
 	// El rótulo debe quedar por delante de la costilla inclinada del puente.
 	const FVector Cabecera=Carteles[6]->GetRelativeLocation()-FVector(0,8,0);

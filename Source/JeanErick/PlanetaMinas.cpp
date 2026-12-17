@@ -1,6 +1,10 @@
 #include "PlanetaMinas.h"
 #include "CarretillaJE.h"
 #include "MuestraVendible.h"
+#include "AudioJE.h"
+#include "KitFilo.h"
+#include "TimerManager.h"
+#include "Sistema/EquipoJE.h"
 
 #include "NaveExterior.h"
 #include "MonstruoPrueba.h"
@@ -42,8 +46,8 @@ namespace
 		FVector(-1350,450,0), FVector(1150,-490,0), FVector(2350,390,0),
 		FVector(-2400,-520,0), FVector(300,800,0), FVector(4850,-380,ZGruta),
 		FVector(5600,420,ZGruta), FVector(6700,300,ZGruta), FVector(8800,-390,ZGruta),
-		FVector(9900,340,ZGruta),
-		FVector(7300.f, -590.f, ZGruta), FVector(8530.f, 440.f, ZGruta), FVector(9680.f, -560.f, ZGruta) };
+		FVector(8030,340,ZGruta),
+		FVector(7300.f, -590.f, ZGruta), FVector(8200.f, 445.f, ZGruta), FVector(9680.f, -560.f, ZGruta) };
 
 	UStaticMesh* MallaMinas(const TCHAR* Nombre)
 	{
@@ -185,6 +189,14 @@ void APlanetaMinas::PrepararExpedicion()
 		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Carretilla=GetWorld()->SpawnActor<ACarretillaJE>(Aparcamiento,GiroLlegada(),Datos);
 	}
+	// La física del escenario importado se registra al terminar BeginPlay.
+	if(bPozo && Cofres.IsEmpty() && Tiempo==0.f)
+	{
+		FTimerHandle Inicio;
+		GetWorldTimerManager().SetTimer(Inicio,this,&APlanetaMinas::PrepararExpedicion,.14f,false);
+		return;
+	}
+	if(bPozo && Cofres.IsEmpty()) ConstruirEncuentros();
 	if(Carretilla.IsValid())
 	{
 		Carretilla->Aparcar(Aparcamiento,GiroLlegada());
@@ -227,6 +239,7 @@ void APlanetaMinas::PrepararExpedicion()
 			Monstruos.Add(M);
 		}
 	}
+	ReiniciarEncuentros(Params);
 	UE_LOG(LogTemp, Display, TEXT("VETA9 lista en %s lotes=%d luces=%d monstruos=%d"), *GetActorLocation().ToString(), Lotes.Num(),
 		LucesEmergencia.Num() + LucesFalla.Num() + LucesBio.Num(), Monstruos.Num());
 }
@@ -978,6 +991,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 		LucesBio[i]->SetIntensity((bPozo ? 19.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
 	ActualizarPlataformas(DeltaSeconds);
+	ActualizarEncuentros(DeltaSeconds);
 }
 
 void APlanetaMinas::ActualizarPlataformas(float Dt)
@@ -1141,4 +1155,291 @@ void APlanetaMinas::ComprobarPozo() const
 		}
 		UE_LOG(LogTemp,Display,TEXT("GRUTA ruta muestras=741 fallos=%d"),ErroresGruta);
 	}
+}
+
+// El camino importado recorre medio círculo. Cada tramo tiene un descanso de 30%.
+namespace
+{
+	FVector DescansoVeta(int32 I)
+	{
+		const float A=PI*(I+.15f)/12;
+		return FVector(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),-300*FMath::Clamp(I-1,0,10));
+	}
+}
+
+void APlanetaMinas::ConstruirEncuentros()
+{
+	if(!bPozo) return;
+	auto* Cubo=MallaMinas(TEXT("Cube"));
+	auto* Acero=Lote(TEXT("Refugio"),Cubo,FLinearColor(.065f,.12f,.17f),0,.54f,.56f,true).M;
+	auto* Laton=Lote(TEXT("Herrajes"),Cubo,FLinearColor(.89f,.32f,.055f),.12f,.56f,.4f,false).M;
+	auto* Faro=Lote(TEXT("Guias"),Cubo,FLinearColor(.025f,.88f,.76f),2,0,.38f,false).M;
+	auto* Aros=Lote(TEXT("Peligro"),Cubo,FLinearColor(1,.14f,.01f),1.6f,0,.48f,false).M;
+	auto Suelo=[this](FVector P){
+		FHitResult Hit;
+		const auto T=GetActorTransform();
+		const FVector W=T.TransformPosition(P);
+		if(GetWorld()->LineTraceSingleByChannel(Hit,W+FVector(0,0,115),W-FVector(0,0,240),ECC_Visibility,FCollisionQueryParams()))
+			return T.InverseTransformPosition(Hit.ImpactPoint);
+		UE_LOG(LogTemp,Warning,TEXT("VETA_SIN_SUELO %s"),*P.ToString());
+		return P;
+	};
+	auto Malla=[this](FVector P,FVector Tam,const TCHAR* Forma,const TCHAR* Acabado){
+		auto* M=NewObject<UStaticMeshComponent>(this);
+		M->SetupAttachment(Raiz);
+		M->SetStaticMesh(MallaMinas(Forma));
+		M->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),Acabado,Acabado)));
+		M->SetRelativeLocation(P);
+		M->SetRelativeScale3D(Tam/100.);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetCastShadow(false);
+		M->RegisterComponent();
+		return M;
+	};
+	auto Trampa=[&](FVector P){
+		FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
+		T.Pos=Suelo(P);
+		// En el lecho sumergido la señal debe quedar por encima del agua.
+		if(P.X>16000) T.Pos.Z=FMath::Max(T.Pos.Z,-3696.);
+		for(int J=0;J<12;++J)
+		{
+			const float A=J*30;
+			CajaMinas(Aros,T.Pos+FRotator(0,A,0).Vector()*121+FVector(0,0,5),FVector(11,52,6),FRotator(0,A,0));
+		}
+		for(int J=-2;J<=2;++J) CajaMinas(Laton,T.Pos+FVector(0,18*J,4),FVector(122,9,6));
+		T.Pulso=Malla(T.Pos,FVector(226,226,4),TEXT("Cylinder"),TEXT("Lampara"));
+		T.Pulso->SetVisibility(false);
+	};
+	auto Sala=[&](FVector Centro,int Id,const TCHAR* Nombre,int Guardian=-1){
+		const float S=Centro.Y>0 ? 1.f : -1.f;
+		FVector P=Suelo(Centro);
+		if(Id>=3)
+		{
+			P.Z=-3696;
+			CajaMinas(Acero,P-FVector(0,0,27),FVector(658,584,54));
+			CajaMinas(Laton,P-FVector(0,285*S,0),FVector(375,12,3));
+		}
+		// Cabina con boca ancha hacia el camino, espacio para la carretilla.
+		for(float L : {-1.f,1.f})
+		{
+			CajaMinas(Acero,P+FVector(316*L,0,170),FVector(28,558,416));
+			CajaMinas(Acero,P+FVector(250*L,-S*266,170),FVector(128,28,416));
+			CajaMinas(Laton,P+FVector(189*L,-S*284,174),FVector(23,23,350));
+			CajaMinas(Faro,P+FVector(189*L,-S*298,178),FVector(6,5,211));
+			for(int J=0;J<4;++J) CajaMinas(Laton,P+FVector(251*L,-S*286,66+J*28),FVector(55,7,11),FRotator(L*24,0,0));
+		}
+		CajaMinas(Acero,P+FVector(0,S*269,170),FVector(634,22,416));
+		CajaMinas(Acero,P+FVector(0,0,365),FVector(667,581,25));
+		CajaMinas(Acero,P+FVector(0,-S*275,325),FVector(650,32,67));
+		CajaMinas(Faro,P+FVector(0,0,347),FVector(266,14,7));
+		Cartel(P+FVector(0,-S*296,326),-90*S,Nombre,30,FColor::White);
+		// Costillas y paneles de servicio situados fuera del espacio de interacción.
+		for(float L : {-1.f,1.f})
+		{
+			for(int I=0;I<3;++I)
+			{
+				CajaMinas(Laton,P+FVector(L*328,(I-1)*248,185),FVector(24,31,372));
+				CajaMinas(Laton,P+FVector(L*190,S*250,75+I*78),FVector(130,12,8));
+			}
+			CajaMinas(Laton,P+FVector(L*101,S*245,166),FVector(12,21,336));
+			CajaMinas(Faro,P+FVector(L*101,S*232,198),FVector(7,4,148));
+			CajaMinas(Acero,P+FVector(L*230,S*171,47),FVector(109,129,128));
+			CajaMinas(Laton,P+FVector(L*230,S*171,111),FVector(117,135,12));
+		}
+		Luz(P+FVector(0,-S*55,244),FLinearColor(.47f,.92f,1),11,515);
+		FCofreVeta& C=Cofres.AddDefaulted_GetRef();
+		C.Pos=P+FVector(0,S*118,0);
+		C.Id=Id; C.Guardian=Guardian;
+		CajaMinas(Acero,C.Pos+FVector(0,0,39),FVector(156,96,79));
+		for(float L : {-1.f,1.f}) CajaMinas(Laton,C.Pos+FVector(51*L,0,43),FVector(15,101,87));
+		CajaMinas(Faro,C.Pos+FVector(0,-S*50,49),FVector(32,6,24));
+		C.Tapa=Malla(C.Pos+FVector(0,0,90),FVector(161,100,24),TEXT("Cube"),TEXT("Oro"));
+		C.Rotulo=Cartel(C.Pos+FVector(0,0,158),-90*S,TEXT(""),19,FColor(255,210,118));
+		Trampa(P-FVector(0,S*211,0));
+	};
+	const FVector D=DesfaseGruta();
+	Sala(FVector(-850,-775,0),0,TEXT("01   /   VESTUARIO"));
+	Sala(FVector(3470,568,0),1,TEXT("02   /   ARMERÍA"),0);
+	Sala(FVector(13185,568,-3000),2,TEXT("03   /   FUNDICIÓN"));
+	Sala(D+FVector(6040,705,-700),3,TEXT("04   /   CRIADERO"));
+	Sala(D+FVector(9740,808,-700),4,TEXT("05   /   TESORO DE IRIA"),1);
+	for(float S : {-1.f,1.f})
+	{
+		const FVector J=D+FVector(8530,685*S,-700);
+		CajaMinas(Acero,J+FVector(0,0,201),FVector(70,755,528));
+		CajaMinas(Laton,J+FVector(0,-370*S,222),FVector(99,51,485));
+		CajaMinas(Aros,J+FVector(-54,-370*S,225),FVector(10,17,342));
+	}
+	CajaMinas(Acero,D+FVector(8530,0,-234),FVector(88,2100,116));
+	// Refuerzos de la cámara final y una línea de luz hacia la salida.
+	for(float S : {-1.f,1.f})
+	{
+		for(int32 I=0;I<3;++I)
+		{
+			const FVector PieNido=D+FVector(8660+705*I,S*1210,-700);
+			CajaMinas(Acero,PieNido+FVector(0,0,108),FVector(690,52,302));
+			CajaMinas(Laton,PieNido+FVector(0,0,272),FVector(690,67,26));
+			CajaMinas(Faro,PieNido+FVector(0,-S*31,210),FVector(437,12,10));
+		}
+		Luz(D+FVector(9540,S*617,-270),S<0 ? FLinearColor(.68f,.085f,.49f) : FLinearColor(.12f,.65f,.81f),57,1070);
+	}
+	Cartel(D+FVector(8475,0,-233),180,TEXT("NIDO DE IRIA"),52,FColor(255,145,65));
+	for(int I : {1,3,5,7,9,11}) Trampa(DescansoVeta(I));
+	for(FVector P : {FVector(-2350,75,0),FVector(310,-95,0),FVector(1840,60,0),FVector(3190,-154,0),
+		FVector(14080,45,-3000),D+FVector(4200,0,-700),D+FVector(5430,-232,-700),D+FVector(7460,-60,-700),
+		D+FVector(8930,-355,-700),D+FVector(9950,80,-700)}) Trampa(P);
+}
+
+void APlanetaMinas::ReiniciarEncuentros(FActorSpawnParameters& Params)
+{
+	if(!bPozo) return;
+	for(auto& C : Cofres)
+	{
+		C.Abierto=false;
+		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,0,90),FRotator::ZeroRotator);
+		C.Rotulo->SetText(FText::FromString(C.Guardian>=0 ? TEXT("SELLADO") : TEXT("COFRE")));
+	}
+	for(auto& T : Trampas){ T.Reloj=0; T.Pulso->SetVisibility(false); }
+	for(int I=0;I<12;++I)
+	{
+		const FVector P=DescansoVeta(I)+FVector(-170*FMath::Cos(PI*I/12),-170*FMath::Sin(PI*I/12),0);
+		UClass* Clase=I%3==0 ? AFundidorVeta::StaticClass() : I%3==1 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+		auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,GetActorTransform().TransformPosition(P+FVector(0,0,42)),GetActorRotation(),Params);
+		if(M) Monstruos.Add(M);
+	}
+	for(int I=0;I<2;++I)
+	{
+		Derrotado[I]=false;
+		const FVector P=I ? DesfaseGruta()+FVector(9530,0,-660) : FVector(3790,-245,48);
+		const FTransform T(GetActorRotation()+FRotator(0,180,0),GetActorTransform().TransformPosition(P),FVector(I ? 1.85 : 1.45));
+		auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Guardianes[I]=M;
+		if(!M) continue;
+		M->RangoVeta=I ? ETipoEnemigoJE::Jefe : ETipoEnemigoJE::MiniJefe;
+		M->FinishSpawning(T);
+		Monstruos.Add(M);
+	}
+}
+
+void APlanetaMinas::ActualizarEncuentros(float Dt)
+{
+	if(Cofres.IsEmpty()) return;
+	APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
+	if(!P) return;
+	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight()));
+	AvisoTrampa=false;
+	for(int I=0;I<2;++I)
+		if(!Derrotado[I] && (!Guardianes[I].IsValid() || !Guardianes[I]->EstaVivo()))
+		{
+			Derrotado[I]=true;
+			for(auto& C : Cofres) if(C.Guardian==I) C.Rotulo->SetText(FText::FromString(TEXT("COFRE")));
+		}
+	for(auto& T : Trampas)
+	{
+		const bool Dentro=FVector::Dist2D(Pie,T.Pos)<130 && FMath::Abs(Pie.Z-T.Pos.Z)<76;
+		if(T.Reloj<0){ T.Reloj=FMath::Min(0.f,T.Reloj+Dt); continue; }
+		if(T.Reloj==0 && !Dentro) continue;
+		if(T.Reloj==0) AudioJE::Mundo(this,TEXT("Mercado_Fondos"),GetActorTransform().TransformPosition(T.Pos));
+		T.Reloj+=Dt;
+		AvisoTrampa|=Dentro;
+		const float Frac=FMath::Min(T.Reloj/.78f,1.f);
+		T.Pulso->SetVisibility(true);
+		T.Pulso->SetRelativeScale3D(FVector(2.4f*Frac,2.4f*Frac,.05));
+		T.Pulso->SetRelativeLocation(T.Pos+FVector(0,0,11));
+		if(Frac>=1)
+		{
+			if(Dentro) if(auto* K=P->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,18,true);
+			AudioJE::Mundo(this,TEXT("Objetos_Colocar"),GetActorTransform().TransformPosition(T.Pos));
+			T.Pulso->SetVisibility(false);
+			T.Reloj=-3.f;
+		}
+	}
+}
+
+bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos)
+{
+	auto* Equipo=P->FindComponentByClass<UComponenteEquipoJE>();
+	auto* K=P->FindComponentByClass<UKitFilo>();
+	if(!Equipo || !K || K->EstaMuerto()) return false;
+	for(auto& C : Cofres)
+	{
+		const FVector Pos=GetActorTransform().TransformPosition(C.Pos);
+		if(C.Abierto || FVector::Dist(P->GetActorLocation(),Pos)>213) continue;
+		if(GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),Pos+FVector(0,0,114),ECC_Visibility,FCollisionQueryParams(NAME_None,false,P))) continue;
+		if(C.Guardian>=0 && !Derrotado[C.Guardian])
+		{
+			Ayuda=C.Guardian ? TEXT("Derrota a Iria para abrir el cofre") : TEXT("Derrota al Centinela para abrir el cofre");
+			return true;
+		}
+		auto* E=Equipo->PiezaVeta(C.Id);
+		Ayuda=TEXT("[E] Abrir · ")+E->Nombre.ToString();
+		if(!Usar) return true;
+		C.Abierto=true;
+		const float S=C.Pos.Y>0 ? 1.f : -1.f;
+		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,47*S,128),FRotator(0,0,84*S));
+		C.Rotulo->SetText(FText::GetEmpty());
+		AudioJE::Mundo(this,TEXT("Objetos_Tomar"),Pos);
+		if(Equipo->ObtenerVeta(C.Id))
+			Premio=(K->EsArcher() ? TEXT("Arsenal de Filo · ") : TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
+		else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
+		return true;
+	}
+	return false;
+}
+
+FString APlanetaMinas::ObjetivoMina() const
+{
+	if(Cofres.IsEmpty()) return {};
+	if(AvisoTrampa) return TEXT("¡Trampa! Sal del círculo");
+	int32 N=0;
+	for(const auto& C : Cofres) if(C.Abierto) ++N;
+	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
+		!Derrotado[1] ? TEXT("Busca a Iria en el nido") : !Cofres.Last().Abierto ? TEXT("Abre el tesoro de Iria") : TEXT("Iria derrotada · Vuelve a la nave"));
+}
+
+void APlanetaMinas::PruebaExpedicion(APawn* P)
+{
+	auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
+	if(!E || !Cofres.Num()) return;
+	ComprobarPozo();
+	UE_LOG(LogTemp,Display,TEXT("VETA_QA entrada=%s enemigos=%d trampas=%d"),*E->Resumen(),Monstruos.Num(),Trampas.Num());
+	int32 Saldo=0;
+	for(int32 I=0;I<Trampas.Num();++I)
+		UE_LOG(LogTemp,Display,TEXT("VETA_PISO %d %s"),I,*Trampas[I].Pos.ToString());
+	for(auto& C : Cofres)
+	{
+		FString Ayuda,Premio;
+		const float S=C.Pos.Y>0 ? 1 : -1;
+		const FVector Pie=C.Pos-FVector(0,145*S,0);
+		const bool Acceso=P->TeleportTo(GetActorTransform().TransformPosition(Pie+FVector(0,0,101)),FRotator(0,90*S,0));
+		const bool Libre=!GetWorld()->SweepTestByChannel(GetActorTransform().TransformPosition(Pie+FVector(0,-S*445,105)),
+			GetActorTransform().TransformPosition(Pie+FVector(0,0,105)),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(32,85),FCollisionQueryParams(NAME_None,false,P));
+		if(C.Guardian>=0 && Guardianes[C.Guardian].IsValid())
+		{
+			UsarCofre(P,true,Ayuda,Premio,Saldo);
+			auto* G=Guardianes[C.Guardian].Get();
+			UE_LOG(LogTemp,Display,TEXT("VETA_QA sello=%d pos=%s vida=%.1f"),!C.Abierto,*GetActorTransform().InverseTransformPosition(G->GetActorLocation()).ToString(),G->VidaActual());
+			FInfoDanoJE Info; Info.Cantidad=G->VidaMaxima()*.58f; Info.Origen=P->GetActorLocation();
+			G->RecibirDanoJE(Info);
+			G->RecibirDanoJE(Info);
+			ActualizarEncuentros(.01f);
+		}
+		UsarCofre(P,true,Ayuda,Premio,Saldo);
+		UE_LOG(LogTemp,Display,TEXT("VETA_QA cofre=%d pos=%s acceso=%d libre=%d abierto=%d"),C.Id,*C.Pos.ToString(),Acceso,Libre,C.Abierto);
+	}
+	if(auto* K=P->FindComponentByClass<UKitFilo>())
+	{
+		const float Antes=K->VidaActual();
+		P->TeleportTo(GetActorTransform().TransformPosition(Trampas[0].Pos+FVector(0,0,96)),FRotator::ZeroRotator);
+		ActualizarEncuentros(.33f);
+		const bool Alerta=AvisoTrampa;
+		ActualizarEncuentros(.5f);
+		ActualizarEncuentros(.01f);
+		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f"),Alerta,Antes,K->VidaActual());
+	}
+	for(int32 I=0;I<3;++I) E->AlternarEspada(true);
+	E->AlternarArmadura(true);
+	UE_LOG(LogTemp,Display,TEXT("VETA_QA sin placas=%s"),*E->Resumen());
+	E->AlternarArmadura(true);
+	UE_LOG(LogTemp,Display,TEXT("VETA_QA fin=%s cr=%d equipo=%s"),*ObjetivoMina(),Saldo,*E->Resumen());
 }

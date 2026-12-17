@@ -84,6 +84,26 @@ void AMonstruoPrueba::BeginPlay()
 		C->RegisterComponent();
 		Patas.Add(C);
 	}
+	if(RangoVeta!=ETipoEnemigoJE::Normal)
+	{
+		const bool Reina=RangoVeta==ETipoEnemigoJE::Jefe;
+		auto* Placa=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
+		auto* Metal=LoadObject<UMaterialInterface>(nullptr,Reina ?
+			TEXT("/Game/Nave/Materiales/MI_Nave_FrascoMorado.MI_Nave_FrascoMorado") :
+			TEXT("/Game/Nave/Materiales/MI_Nave_Oro.MI_Nave_Oro"));
+		for(int32 S : {-1,1}) for(int32 I=0;I<(Reina ? 4 : 2);++I)
+		{
+			auto* Pua=NewObject<UStaticMeshComponent>(this);
+			Pua->SetupAttachment(Cuerpo);
+			Pua->SetStaticMesh(Placa);
+			Pua->SetMaterial(0,I%2 ? OjoIzq->GetMaterial(0) : Metal);
+			Pua->SetRelativeLocation(FVector(27-I*25,S*(27+I*3),44-I*3));
+			Pua->SetRelativeRotation(FRotator(-30-I*5,0,-S*(24+I*7)));
+			Pua->SetRelativeScale3D(FVector(.34,.29,Reina ? .96-I*.09 : .62));
+			Pua->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Pua->RegisterComponent();
+		}
+	}
 	PosAnterior=GetActorLocation();
 	bQuitina=true;
 	ActualizarCuerpo(0.f);
@@ -152,6 +172,37 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Salto.Enfriamiento=5.2f;
 	Salto.ColorAviso=Golpe.ColorAviso;
 	Dd->Ataques.Add(Salto);
+	if(RangoVeta==ETipoEnemigoJE::Normal) return;
+	const bool Reina=RangoVeta==ETipoEnemigoJE::Jefe;
+	Dd->Tipo=RangoVeta;
+	Dd->Nombre=FText::FromString(Reina ? TEXT("Iria · Matriarca de la veta") : TEXT("Centinela del taladro"));
+	Dd->VidaMax=Reina ? 1850 : 930;
+	Dd->ResistenciaAturdir=Reina ? .65f : .38f;
+	Dd->Aguante=Reina ? 380 : 240;
+	Dd->RadioDeteccion=Reina ? 1170 : 1020;
+	Dd->RadioOlvido=1710;
+	Dd->Velocidad=Reina ? 305 : 242;
+	Dd->Ataques[0].AlcanceGolpe=Reina ? 290 : 238;
+	Dd->Ataques[0].DistanciaParaUsar=Reina ? 233 : 196;
+	Dd->Ataques[0].Dano=Reina ? 24 : 20;
+	Dd->Ataques[1].DistanciaEmbestida=Reina ? 575 : 425;
+	Dd->Ataques[1].DistanciaParaUsar=Reina ? 660 : 505;
+	FFaseEnemigoJE Ira;
+	Ira.Aviso=FText::FromString(Reina ? TEXT("Frenesí de la colmena") : TEXT("Sobrecarga"));
+	Dd->Fases.Add(Ira);
+	FAtaqueEnemigoJE Onda;
+	Onda.Nombre=TEXT("Pulso de fractura");
+	Onda.Forma=EFormaAtaqueEnemigoJE::Area;
+	Onda.FaseMinima=Reina ? 0 : 1;
+	Onda.DistanciaParaUsar=330;
+	Onda.AlcanceGolpe=Reina ? 425 : 365;
+	Onda.Telegrafo=1.23f;
+	Onda.Dano=Reina ? 32 : 25;
+	Onda.Peso=2;
+	Onda.Enfriamiento=5;
+	Onda.bBloqueable=false;
+	Onda.ColorAviso=FLinearColor(.75f,.045f,1);
+	Dd->Ataques.Add(Onda);
 }
 
 void AMonstruoPrueba::ActualizarCuerpo(float Dt)

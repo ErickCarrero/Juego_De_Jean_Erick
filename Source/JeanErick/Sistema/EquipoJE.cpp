@@ -94,11 +94,18 @@ UComponenteEquipoJE* UComponenteEquipoJE::Asegurar(AActor* Actor, const TCHAR* C
 		E = NewObject<UComponenteEquipoJE>(Actor, TEXT("EquipoJE"));
 		E->RegisterComponent();
 		E->PrepararCuerpo(Cuerpo, ArmaBaseRuta);
+		if(GConfig && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba")) && !FString(FCommandLine::Get()).Contains(TEXT("-Fotos")))
+		{
+			GConfig->GetInt(TEXT("JeanErick.Arsenal"),TEXT("Coleccion"),E->ColeccionVeta,GGameUserSettingsIni);
+			GConfig->GetInt(TEXT("JeanErick.Arsenal"),TEXT("Espada"),E->EspadaVeta,GGameUserSettingsIni);
+			GConfig->GetBool(TEXT("JeanErick.Arsenal"),TEXT("Vestir"),E->VestirVeta,GGameUserSettingsIni);
+			E->RestaurarVeta();
+		}
 		if (Partida)
 		{
 			// Partida nueva: el equipo se pierde con ella.
 			TWeakObjectPtr<UComponenteEquipoJE> Debil(E);
-			Partida->AlEmpezarPartida.AddLambda([Debil](int32) { if (Debil.IsValid()) { Debil->QuitarTodo(); } });
+			Partida->AlEmpezarPartida.AddLambda([Debil](int32) { if (Debil.IsValid()) { Debil->QuitarTodo(); Debil->RestaurarVeta(); } });
 		}
 	}
 	return E;
@@ -162,6 +169,8 @@ namespace
 		{
 			// Sin datos del editor (juego empaquetado): la katana de Filo medida en el editor (ver HOJA_MEDIDA en el log).
 			H.Punta = FVector(-104.1f, -2.4f, 14.2f);
+			if(Malla->GetName()==TEXT("SKM_Veta_Aguijon")) H.Punta*=1.103;
+			if(Malla->GetName()==TEXT("SKM_Arma_Nodachi")) H.Punta*=1.237;
 			H.Base = H.Punta.GetSafeNormal() * MangoJE;
 			H.bOk = true;
 			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s sin datos del editor: se usa la katana de siempre"), *Malla->GetName());
@@ -310,6 +319,17 @@ USkeletalMeshComponent* UComponenteEquipoJE::CrearMalla(USkeletalMesh* Malla, FN
 void UComponenteEquipoJE::VestirArcher(bool Activo)
 {
 	bArcoVisible=Activo;
+	if(Activo)
+	{
+		for(int32 I=0;I<5;++I)
+		{
+			auto* P=PiezaVeta(I);
+			if(EnRanura(P->Ranura)==P) RetirarPieza(P->Ranura);
+		}
+	}
+	else RestaurarVeta();
+	for(auto& Par : Mallas)
+		if(Par.Value && Par.Key!=ERanuraEquipoJE::Arma) Par.Value->SetVisibility(!Activo);
 	ActualizarArmaBase();
 }
 
@@ -323,6 +343,16 @@ void UComponenteEquipoJE::ActualizarArmaBase()
 	}
 }
 
+void UComponenteEquipoJE::RetirarPieza(ERanuraEquipoJE Ranura)
+{
+	if(auto* Antes=EnRanura(Ranura))
+		if(auto* Prog=GetOwner()->FindComponentByClass<UComponenteProgresionJE>()) Prog->Quitar(Antes);
+	Puesto.Remove(Ranura);
+	if(auto* M=Mallas.Find(Ranura); M && *M) (*M)->DestroyComponent();
+	Mallas.Remove(Ranura);
+	ActualizarArmaBase();
+}
+
 bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 {
 	UComponenteProgresionJE* Prog = GetOwner() ? GetOwner()->FindComponentByClass<UComponenteProgresionJE>() : nullptr;
@@ -330,20 +360,7 @@ bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 	{
 		return false;
 	}
-	// Lo que habia en la ranura se va (con sus bonos).
-	if (UDatosEquipoJE* Antes = EnRanura(Equipo->Ranura))
-	{
-		Prog->Quitar(Antes);
-		Puesto.Remove(Equipo->Ranura);
-	}
-	if (TObjectPtr<USkeletalMeshComponent>* Vieja = Mallas.Find(Equipo->Ranura))
-	{
-		if (*Vieja)
-		{
-			(*Vieja)->DestroyComponent();
-		}
-		Mallas.Remove(Equipo->Ranura);
-	}
+	RetirarPieza(Equipo->Ranura);
 	if (!Prog->Adquirir(Equipo))
 	{
 		ActualizarArmaBase();
@@ -411,4 +428,89 @@ FString UComponenteEquipoJE::Resumen() const
 		}
 	}
 	return FString::Join(Partes, TEXT(", "));
+}
+
+// Identificadores persistentes. No reordenar los índices de piezas publicadas.
+UDatosEquipoJE* UComponenteEquipoJE::PiezaVeta(int32 Id)
+{
+	static TArray<TStrongObjectPtr<UDatosObjetoJE>> Piezas;
+	if(Piezas.IsEmpty())
+	{
+		using R=ERanuraEquipoJE;
+		auto Add=[](const TCHAR* Clave,const TCHAR* Nombre,const TCHAR* Efecto,R Ranura,const TCHAR* Modelo,FGameplayAttribute A,float Valor)
+		{
+			Piezas.Emplace(CrearEquipoPrueba(Clave,Nombre,Efecto,Ranura,Modelo,{FModificadorJE(A,Valor)}));
+		};
+		Add(TEXT("Veta_Botas"),TEXT("Grebas de prospector"),TEXT("+10 defensa"),R::Botas,TEXT("SKM_Equipo_Grebas"),UAtributosJE::GetDefensaAttribute(),10);
+		Add(TEXT("Veta_Nodachi"),TEXT("Nodachi de escoria"),TEXT("+18% daño"),R::Arma,TEXT("SKM_Arma_Nodachi"),UAtributosJE::GetMultDanoAttribute(),.18f);
+		Add(TEXT("Veta_Sode"),TEXT("Hombreras de basalto"),TEXT("+12 defensa"),R::Hombros,TEXT("SKM_Veta_Sode"),UAtributosJE::GetDefensaAttribute(),12);
+		Add(TEXT("Veta_Pecho"),TEXT("Coraza de quitina"),TEXT("+20 defensa"),R::Pecho,TEXT("SKM_Veta_Coraza"),UAtributosJE::GetDefensaAttribute(),20);
+		Add(TEXT("Veta_Aguijon"),TEXT("Aguijón de Iria"),TEXT("+30% daño"),R::Arma,TEXT("SKM_Veta_Aguijon"),UAtributosJE::GetMultDanoAttribute(),.30f);
+	}
+	return Piezas.IsValidIndex(Id) ? Cast<UDatosEquipoJE>(Piezas[Id].Get()) : nullptr;
+}
+
+void UComponenteEquipoJE::GuardarVeta() const
+{
+	const FString Cmd=FCommandLine::Get();
+	if(!GConfig || Cmd.Contains(TEXT("-Prueba")) || Cmd.Contains(TEXT("-Fotos"))) return;
+	GConfig->SetBool(TEXT("JeanErick.Arsenal"),TEXT("Vestir"),VestirVeta,GGameUserSettingsIni);
+	GConfig->SetInt(TEXT("JeanErick.Arsenal"),TEXT("Coleccion"),ColeccionVeta,GGameUserSettingsIni);
+	GConfig->SetInt(TEXT("JeanErick.Arsenal"),TEXT("Espada"),EspadaVeta,GGameUserSettingsIni);
+	GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+void UComponenteEquipoJE::RestaurarVeta()
+{
+	if(bArcoVisible) return;
+	for(int32 I=0;I<5;++I)
+		if(ColeccionVeta & (1<<I))
+		{
+			auto* P=PiezaVeta(I);
+			if((P->Ranura==ERanuraEquipoJE::Arma ? I==EspadaVeta : VestirVeta) && EnRanura(P->Ranura)!=P) Equipar(P);
+		}
+}
+
+bool UComponenteEquipoJE::ObtenerVeta(int32 Id)
+{
+	auto* P=PiezaVeta(Id);
+	if(!P || (ColeccionVeta & (1<<Id))) return false;
+	ColeccionVeta|=1<<Id;
+	if(P->Ranura==ERanuraEquipoJE::Arma && Id>EspadaVeta) EspadaVeta=Id;
+	if(P->Ranura!=ERanuraEquipoJE::Arma) VestirVeta=true;
+	RestaurarVeta();
+	GuardarVeta();
+	return true;
+}
+
+FString UComponenteEquipoJE::AlternarEspada(bool Cambiar)
+{
+	if(bArcoVisible || !(ColeccionVeta & ((1<<1)|(1<<4)))) return {};
+	const int32 Otra=(EspadaVeta<1 && (ColeccionVeta & (1<<1))) ? 1 :
+		(EspadaVeta<4 && (ColeccionVeta & (1<<4))) ? 4 : -1;
+	if(Cambiar)
+	{
+		if(Otra==-1) RetirarPieza(ERanuraEquipoJE::Arma);
+		else if(!Equipar(PiezaVeta(Otra))) return TEXT("Arma no disponible");
+		EspadaVeta=Otra;
+		GuardarVeta();
+	}
+	return Otra<0 ? FString(TEXT("[E] Equipar katana inicial")) : TEXT("[E] Equipar ")+PiezaVeta(Otra)->Nombre.ToString();
+}
+
+FString UComponenteEquipoJE::AlternarArmadura(bool Cambiar)
+{
+	if(bArcoVisible || !(ColeccionVeta & ((1<<0)|(1<<2)|(1<<3)))) return {};
+	if(Cambiar)
+	{
+		VestirVeta=!VestirVeta;
+		if(VestirVeta) RestaurarVeta();
+		else for(int32 I : {0,2,3})
+		{
+			auto* P=PiezaVeta(I);
+			if(EnRanura(P->Ranura)==P) RetirarPieza(P->Ranura);
+		}
+		GuardarVeta();
+	}
+	return VestirVeta ? TEXT("[E] Volver al atuendo original") : TEXT("[E] Vestir armadura de Veta-9");
 }

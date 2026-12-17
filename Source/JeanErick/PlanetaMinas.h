@@ -36,6 +36,9 @@ public:
 	TWeakObjectPtr<class ACarretillaJE> Carretilla;
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
+	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
+	FString ObjetivoMina() const;
+	void PruebaExpedicion(APawn* P);
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	FRotator GiroLlegada() const;
 	/** Donde se presiona E para subir a la nave. */
@@ -110,5 +113,28 @@ private:
 
 	TWeakObjectPtr<ANaveExterior> NaveAterrizada;
 	TArray<TWeakObjectPtr<AMonstruoPrueba>> Monstruos;
+	struct FCofreVeta
+	{
+		FVector Pos;
+		int32 Id;
+		int32 Guardian;
+		bool Abierto=false;
+		TWeakObjectPtr<UStaticMeshComponent> Tapa;
+		TWeakObjectPtr<UTextRenderComponent> Rotulo;
+	};
+	struct FTrampaVeta
+	{
+		FVector Pos;
+		float Reloj=0;
+		TWeakObjectPtr<UStaticMeshComponent> Pulso;
+	};
+	TArray<FCofreVeta> Cofres;
+	TArray<FTrampaVeta> Trampas;
+	TWeakObjectPtr<AMonstruoPrueba> Guardianes[2];
+	bool Derrotado[2]={false,false};
+	bool AvisoTrampa=false;
+	void ConstruirEncuentros();
+	void ReiniciarEncuentros(FActorSpawnParameters& Params);
+	void ActualizarEncuentros(float Dt);
 	float Tiempo = 0.f;
 };

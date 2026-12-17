@@ -407,7 +407,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	// Un solo saqueador por carretilla. Los demás conservan sus turnos de combate.
 	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
 	{
-		if((Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
+		if(Tipo()==ETipoEnemigoJE::Normal && (Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
 			Mina->Carretilla->Saquear(this,DeltaSeconds,Desplazar,DatosEnUso->Velocidad))
 		{
 			Estado=EEstadoEnemigoJE::Persiguiendo;
@@ -476,6 +476,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 		if (!Jugador || Dist > DatosEnUso->RadioOlvido)
 		{
+			QuitarBarraJefe();
 			Estado = EEstadoEnemigoJE::Quieto;
 			break;
 		}
@@ -712,6 +713,16 @@ void AEnemigoJE::ActualizarAviso()
 		AvisoRelleno->SetRelativeScale3D(FVector(FMath::Max(0.01f, Largo * P / 100.f), Ancho / 100.f, 0.02f));
 		break;
 	}
+	}
+	// El alcance del golpe está en centímetros de mundo, incluso en jefes ampliados.
+	if(Tipo()==ETipoEnemigoJE::Jefe || Tipo()==ETipoEnemigoJE::MiniJefe)
+	{
+		const FVector Escala=GetActorScale3D();
+		for(auto* Indicador : {AvisoBorde.Get(),AvisoRelleno.Get()})
+		{
+			Indicador->SetRelativeLocation(Indicador->GetRelativeLocation()/Escala);
+			Indicador->SetRelativeScale3D(Indicador->GetRelativeScale3D()/Escala);
+		}
 	}
 	if (MatRelleno)
 	{

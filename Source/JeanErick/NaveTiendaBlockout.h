@@ -63,6 +63,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Contrato aceptado, para los objetivos del HUD: "Traer 3 x Babosa", entregadas y pedidas. false si no hay. */
+	FString ObjetivoExpedicion() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
 
 	// ---------- Medidas generales ----------
@@ -491,7 +492,9 @@ private:
 	void MostrarAviso(const FString& Texto, const FVector& Donde, const FColor& Color);
 
 	// ---------- Bodega ----------
+	bool bPanelesBodega=false;
 	static constexpr int32 NumJaulas = 2;
+	FVector LocalJaula(int32 i) const;
 	FVector PosicionJaula(int32 i) const;
 	int32 JaulaCercana(const APawn* Jugador) const;
 	float MaximoCrecimiento() const;

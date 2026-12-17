@@ -520,7 +520,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 				Partida->EmpezarPartida();
 				if (bTenia)
 				{
-					Mensaje(TEXT("Partida perdida: los objetos se fueron con ella"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
+					Mensaje(TEXT("Partida perdida · El arsenal de Veta se conserva"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
 				}
 			}
 			FijarVida(VidaMaxima());
@@ -2168,13 +2168,13 @@ float UKitFilo::ProgresoFoco() const
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();
-	if (!C || !Monstruo || EnGracia())
+	if (!C || (!Monstruo && !bImparable) || EnGracia())
 	{
 		return;
 	}
 	SinUsarKatana = 0.f;
 	AvisoRestante = 0.f;
-	FVector Hacia = Monstruo->GetActorLocation() - C->GetActorLocation();
+	FVector Hacia = Monstruo ? Monstruo->GetActorLocation() - C->GetActorLocation() : C->GetActorForwardVector();
 	Hacia.Z = 0.f;
 	const bool bDeFrente = FVector::DotProduct(Hacia.GetSafeNormal(), C->GetActorForwardVector()) > 0.f;
 
@@ -2280,7 +2280,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		return;
 	}
 	// Empujon segun el golpe: uno flojo apenas lo mueve, uno fuerte (o imparable) lo tira como antes (700).
-	const float Empujon = bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano);
+	const float Empujon = !Monstruo ? 100.f : bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano);
 	C->LaunchCharacter(-Hacia.GetSafeNormal() * Empujon + FVector(0.f, 0.f, Empujon * 0.28f), true, true);
 	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
 	{
