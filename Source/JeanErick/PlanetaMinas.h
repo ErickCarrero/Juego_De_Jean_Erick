@@ -34,6 +34,8 @@ public:
 
 	/** Donde queda el jugador al bajar de la nave (pie de la rampa). */
 	FVector PuntoLlegada() const;
+	void PrepararExpedicion();
+	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	FRotator GiroLlegada() const;
 	/** Donde se presiona E para subir a la nave. */
 	FVector PosicionRampa() const;

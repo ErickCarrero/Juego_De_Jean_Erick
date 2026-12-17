@@ -1,4 +1,6 @@
 #include "MonstruoPrueba.h"
+#include "PlanetaMinas.h"
+#include "MuestraVendible.h"
 #include "AudioJE.h"
 #include "Distrito.h"
 #include "GameFramework/Pawn.h"
@@ -93,6 +95,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->Tipo = ETipoEnemigoJE::Normal;
 	Dd->VidaMax = VidaMax;
 	Dd->Aguante = Aguante;
+	Dd->ColorSangre=FLinearColor(.08f,.65f,.16f);
 	Dd->DuracionStagger = 1.4f;
 	Dd->Velocidad = 275.f;
 	Dd->Giro = 10.f;
@@ -101,7 +104,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->PausaEntreAtaques = FVector2D(.18f,.39f);
 	Dd->RadioDeteccion = 1900.f;
 	Dd->RadioOlvido = 2200.f;
-	Dd->bReaparece = true;
+	Dd->bReaparece = !Cast<APlanetaMinas>(GetOwner());
 	Dd->TiempoMuerte = 5.f;
 	if(UsaProyectilVeta())
 	{
@@ -109,6 +112,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		Dd->BancoAudio=Aire ? TEXT("Polilla") : TEXT("Fundidor");
 		Dd->Nombre=FText::FromString(Aire ? TEXT("Polilla de geoda") : TEXT("Fundidor de veta"));
 		Dd->VidaMax=Aire ? 115 : 215;
+		Dd->ColorSangre=Aire ? FLinearColor(.3f,.72f,1.f) : FLinearColor(1.f,.22f,.01f);
 		Dd->Velocidad=Aire ? 264.f : 183.f;
 		Dd->RadioCuerpo=Aire ? 37.f : 53.f;
 		Dd->AltoCuerpo=Aire ? 92.f : 117.f;
@@ -133,6 +137,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Golpe.AnchoArco = 0.72f;
 	Golpe.Telegrafo = TiempoPreparar;
 	Golpe.Dano = Dano;
+	Golpe.ColorAviso=FLinearColor(.08f,1.f,.42f);
 	Golpe.Recuperacion = .67f;
 	Dd->Ataques.Add(Golpe);
 	FAtaqueEnemigoJE Salto;
@@ -145,7 +150,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Salto.Dano=Dano*1.22f;
 	Salto.Recuperacion=1.06f;
 	Salto.Enfriamiento=5.2f;
-	Salto.ColorAviso=FLinearColor(1.f,.43f,.035f);
+	Salto.ColorAviso=Golpe.ColorAviso;
 	Dd->Ataques.Add(Salto);
 }
 
@@ -290,6 +295,8 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 }
 void AMonstruoPrueba::AlMorir()
 {
+	if (Cast<APlanetaMinas>(GetOwner()))
+		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
 	CancelarProyectil();
 }
 void AMonstruoPrueba::CancelarProyectil()

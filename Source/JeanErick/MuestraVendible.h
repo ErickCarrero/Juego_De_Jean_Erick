@@ -31,6 +31,7 @@ public:
 	TObjectPtr<UStaticMeshComponent> Malla;
 
 	/** Cambia forma, material y tamano (se usa al generarla en codigo). */
+	static AMuestraVendible* CrearVeta(class AMonstruoPrueba* Animal, FVector Pos, bool bCaptura);
 	void Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala, bool bInVivo = false);
 
 	/** Valor original, antes de crecer en la bodega. */

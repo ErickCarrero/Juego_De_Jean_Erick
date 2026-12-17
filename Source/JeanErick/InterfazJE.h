@@ -30,6 +30,7 @@ struct JEANERICK_API FOpcionesJE
 	float CampoVision = 95.f;
 	/** 0 = sin sacudida de camara, 1 = la normal. */
 	float Sacudida = 1.f;
+	bool MostrarDano = true;
 	bool bSangre = true;
 	int32 PerfilLuz = 1;
 	bool bPasos = true;
@@ -79,6 +80,10 @@ private:
 	void PrepararPrueba();
 
 	TWeakObjectPtr<UKitFilo> KitActual;
+	void ActualizarMusica(float Dt);
+	TWeakObjectPtr<class UAudioComponent> MusicaActiva;
+	FName Tema;
+	float EsperaMusica=0, ColaCombate=0;
 	TSharedPtr<SMenuJuego> Menu;
 	TSharedPtr<SWidget> MenuEnPantalla;
 	TFunction<void()> Pendiente;

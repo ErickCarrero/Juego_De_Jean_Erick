@@ -185,3 +185,13 @@ Comparar PRUEBA_PIES por estado y revisar PRUEBA_APOYO en los cambios de pose. E
 - `UDatosEnemigoJE::BancoAudio` selecciona la especie. Sus campos de sonido y los de `FAtaqueEnemigoJE` usan sufijos. Por ejemplo, Fundidor y Aviso eligen entre tres archivos Fundidor_Aviso. Un campo vacío desactiva el evento. Las prioridades y los límites de voces independientes protegen los avisos.
 - Para regenerar el banco, ejecuta `python Tools/GenerarPulido.py` con NumPy y después `UnrealEditor-Cmd.exe JeanErick.uproject -run=pythonscript -script=Tools/ImportarPulido.py -dx11`. El importador reemplaza el banco Pulido. No ejecutes la importación si tienes ediciones manuales sin guardar.
 - Guarda por separado los logs de `-PruebaFilo`, `-PruebaCombate`, `-PruebaInterfaz -PruebaArcher` y `-PruebaInterfaz -PruebaPulido -EsperaReal`. Pasa sus rutas como argumentos a `python Tools/VerificarPulido.py`. Comprueba eventos instrumentados, tomas consecutivas y coincidencias por emisor y cuadro. La medición registra solicitudes de reproducción. La escucha final sigue siendo manual.
+
+## Ciclo de Veta-9 y pruebas locales
+
+La cuota inicial es ajustable mediante `je.CuotaInicial`. El saldo y las ventas del ciclo se llevan por separado. El tercer regreso permite vender antes del próximo intento de despegue. El guardado local usa la sección JeanErick.Economia de GameUserSettings.ini y se desactiva con -Prueba y -Fotos. La selección de personaje y las opciones tienen secciones independientes.
+
+- `-game -SinMenu -PruebaBio` verifica captura, interrupción por contador de golpes y los dos desenlaces de cuota. Buscar BIO_FIN con 13 enemigos, 3 capturas, 3 cortes y ambos resultados a 1.
+- `-game -PruebaInterfaz -PruebaArcher -PruebaTension` sostiene el arco diez segundos. Buscar TENSION_10s 1.00 y un solo UMBRAL disparo.
+- En el editor, añadir `-PerfilSinFotos` a la prueba de Archer para evitar que la escritura de capturas introduzca pausas en el perfil.
+- `-game -SinMenu -FotosViaje` comprueba salida y retorno. Las capturas se guardan en Saved/FotosViaje.
+- Consultar Docs/Bioprospectores.md para las limitaciones y comprobaciones manuales.

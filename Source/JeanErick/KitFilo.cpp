@@ -585,7 +585,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		AccionGuardada = EAccionGuardadaFilo::Nada;
 	}
 	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
-	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero) || (bArcher && PC->IsInputKeyDown(EKeys::LeftMouseButton));
+	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero);
 	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
 	const bool bQAhora = UMovimientoFilo::Pulsada(C, IAPaso);
 	const bool bRAhora = UMovimientoFilo::Pulsada(C, IACirculo);
@@ -2269,6 +2269,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		AudioJE::Local(C,TEXT("Jugador_Herida"));
 		if (AnteriorVida>VidaMaxima()*.25f && VidaActual()<=VidaMaxima()*.25f) AudioJE::Local(C,TEXT("Jugador_Pulso"));
 	}
+	++GolpesRecibidos;
 	SinDano = 0.f;
 	Destello = 1.f;
 	ASangreJE::Crear(C, C->GetActorLocation() + FVector(0.f, 0.f, 25.f), -Hacia, VidaActual() <= 0.f ? 2.5f : 0.9f, FLinearColor(0.32f, 0.004f, 0.006f));
@@ -2890,7 +2891,7 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
 	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Repliegue · tres hojas") : TEXT("Paso fantasma"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
 	Poner(EIconoHabilidadFilo::Circulo, bArcher ? TEXT("Cielo roto · lluvia de dagas") : TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
-	Poner(EIconoHabilidadFilo::Picada, bArcher ? TEXT("Abanico espectral (F en el aire)") : TEXT("Picada (F en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
+	Poner(EIconoHabilidadFilo::Picada, bArcher ? TEXT("Abanico espectral (en el aire)") : TEXT("Picada (en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
 		Combate && Combate->Atacando() && Combate->SerieActual() == ESerieAtaqueJE::Aereo);
 	Salida.Last().Prefijo = TEXT("Aire ");
 }
@@ -3239,7 +3240,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 {
 	auto* C=Personaje();
 	const bool Puede=Libre && TiempoCirculo<=0 && !bGuardia && !Cancelar && !(Combate && Combate->Ocupado());
-	if(Tensando && (!Puede || !Flecha || Cuchillo || DuracionArco>=1.2f))
+	if(Tensando && (!Puede || !Flecha || Cuchillo))
 	{
 		Tensando=false;
 		if(auto* Anim=C->GetMesh()->GetAnimInstance();Anim && PoseTiro.IsValid()) Anim->Montage_Stop(.12f,PoseTiro.Get());
@@ -3273,7 +3274,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 				}
 			});
 		}
-		else if(Flecha && !Tensando)
+		else if(Flecha && !bIzq && !Tensando)
 		{
 			AudioJE::Local(C,TEXT("Archer_Tensar"),.65f);
 			Tensando=true; DuracionArco=0;
@@ -3286,10 +3287,10 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 	{
 		MirarComoLaCamara();
 		if(DuracionArco<.72f && DuracionArco+Dt>=.72f) AudioJE::Local(C,TEXT("Archer_Lista"));
-		DuracionArco+=Dt;
+		DuracionArco=FMath::Min(.72f,DuracionArco+Dt);
 		CargaArco=FMath::Min(1.f,DuracionArco/.72f);
 		if(auto* Anim=C->GetMesh()->GetAnimInstance())
-			if(auto* Montaje=Anim->GetCurrentActiveMontage();Montaje && Montaje==PoseTiro.Get() && Anim->Montage_GetPosition(Montaje)>.65f) Anim->Montage_SetPosition(Montaje,.61f);
+			if(auto* Montaje=Anim->GetCurrentActiveMontage();Montaje && Montaje==PoseTiro.Get() && Anim->Montage_GetPosition(Montaje)>.65f) { Anim->Montage_SetPosition(Montaje,.65f); Anim->Montage_Pause(Montaje); }
 	}
 	EquipoArcher(Dt);
 }

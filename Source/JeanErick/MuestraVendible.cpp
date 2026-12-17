@@ -1,4 +1,5 @@
 #include "MuestraVendible.h"
+#include "MonstruoPrueba.h"
 #include "AudioJE.h"
 #include "Distrito.h"
 
@@ -47,6 +48,23 @@ void AMuestraVendible::Tick(float Dt)
 	const FVector Destino(74.f,0.f,20.f);
 	SetActorRelativeLocation(FMath::Lerp(OrigenRecogida,Destino,T) + FVector(0,0,12.f*FMath::Sin(T*PI)));
 	if (T >= 1.f) SetActorTickEnabled(false);
+}
+
+AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector Pos, bool bCaptura)
+{
+	const bool Aire=Animal->IsA<APolillaVeta>(), Metal=Animal->IsA<AFundidorVeta>();
+	const FString Tipo=Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador");
+	const FString Material=bCaptura ? TEXT("FrascoVerde") : Aire ? TEXT("FrascoMorado") : Metal ? TEXT("Metal") : TEXT("FrascoAmbar");
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto* M=Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos,FRotator::ZeroRotator,Params);
+	if (!M) return nullptr;
+	const int32 Valor=Aire ? 70 : Metal ? 45 : 95;
+	M->Configurar(bCaptura ? FString(TEXT("Jaula · "))+Tipo : FString(Aire ? TEXT("Cristal raro") : Metal ? TEXT("Chatarra") : TEXT("Huevo de bicho")),
+		bCaptura ? Valor*3 : Valor, LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
+		LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),*Material,*Material)),
+		bCaptura ? FVector(.42,.36,.48) : FVector(.32,.32,.38), bCaptura || (!Metal && !Aire));
+	return M;
 }
 
 void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala, bool bInVivo)
@@ -108,7 +126,13 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 		Parte->SetRelativeTransform(FTransform(Giro,Local,Tam/100.f));
 		Parte->RegisterComponent();
 	};
-	if (Nombre.StartsWith(TEXT("Hongo")))
+	if (Nombre.StartsWith(TEXT("Jaula")))
+	{
+		for(int Z : {-46,46}) Detalle(TEXT("Cube"),TEXT("Metal"),FVector(0,0,Z),FVector(112,112,10));
+		for(int X : {-51,51}) for(int Y : {-51,0,51})
+			Detalle(TEXT("Cube"),TEXT("Metal"),FVector(X,Y,0),FVector(7,7,94));
+	}
+	else if (Nombre.StartsWith(TEXT("Hongo")))
 	{
 		for(int32 I=0;I<6;++I)
 		{
@@ -144,6 +168,7 @@ void AMuestraVendible::Recoger(AActor* Portador)
 		return;
 	}
 	AudioJE::Local(Portador,TEXT("Objetos_Tomar"));
+	SetOwner(nullptr);
 	bCargada = true;
 	bEnJaula = false;
 	Malla->SetSimulatePhysics(false);

@@ -36,6 +36,7 @@ struct FTarjetaMundoNave
 	FLinearColor Mar = FLinearColor::Black;
 	bool bAqui = false;
 	bool bRumbo = false;
+	bool bJugable = false;
 };
 
 /** Lo que muestra una tarjeta de mejora. */

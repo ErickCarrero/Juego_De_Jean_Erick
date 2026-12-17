@@ -22,6 +22,11 @@
 
 namespace
 {
+	const TCHAR* SeccionTeclas()
+	{
+		return FParse::Param(FCommandLine::Get(),TEXT("PruebaTeclas")) ? TEXT("JeanErick.PruebaTeclas") : TEXT("JeanErick.Controles");
+	}
+
 	UEnhancedInputLocalPlayerSubsystem* SubsistemaDe(const APawn* Pawn)
 	{
 		const APlayerController* PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
@@ -42,6 +47,11 @@ UInputAction* UMovimientoFilo::CargarAccion(const TCHAR* Nombre)
 	return LoadObject<UInputAction>(nullptr, *FString::Printf(TEXT("/Game/Input/Filo/%s.%s"), Nombre, Nombre));
 }
 
+UInputAction* UMovimientoFilo::CargarAccionBase(const TCHAR* Nombre)
+{
+	return LoadObject<UInputAction>(nullptr, *FString::Printf(TEXT("/Game/Input/Actions/%s.%s"), Nombre, Nombre));
+}
+
 bool UMovimientoFilo::Pulsada(const APawn* Pawn, const UInputAction* Accion)
 {
 	UEnhancedInputLocalPlayerSubsystem* S = Accion ? SubsistemaDe(Pawn) : nullptr;
@@ -54,7 +64,37 @@ void UMovimientoFilo::BeginPlay()
 	Super::BeginPlay();
 	AccionSprint = CargarAccion(TEXT("IA_Filo_Sprint"));
 	AccionCaminar = CargarAccion(TEXT("IA_Filo_Caminar"));
-	Mapa = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/Filo/IMC_Filo.IMC_Filo"));
+	if (auto* Plantilla = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/Filo/IMC_Filo.IMC_Filo")))
+	{
+		// Cada jugador modifica su copia. Las acciones siguen siendo las del proyecto.
+		Mapa = DuplicateObject<UInputMappingContext>(Plantilla, this);
+		for (int32 I=0; I<Mapa->GetMappings().Num(); ++I)
+		{
+			Originales.Add(Mapa->GetMappings()[I].Key); FuenteFila.Add(0); IndiceFila.Add(I);
+		}
+	}
+	else UE_LOG(LogTemp,Error,TEXT("No se encontró /Game/Input/Filo/IMC_Filo"));
+	// Moverse y saltar estan en el mapa de la plantilla (lo pone el PlayerController). Se usa una copia propia para
+	// poder cambiar sus teclas; la original se quita en el Tick y vuelve en EndPlay.
+	MapaBaseOriginal = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default"));
+	if (MapaBaseOriginal)
+	{
+		MapaBase = DuplicateObject<UInputMappingContext>(MapaBaseOriginal, this);
+		for (int32 I=0; I<MapaBase->GetMappings().Num(); ++I)
+		{
+			Originales.Add(MapaBase->GetMappings()[I].Key); FuenteFila.Add(1); IndiceFila.Add(I);
+		}
+	}
+	else UE_LOG(LogTemp,Error,TEXT("No se encontró /Game/Input/IMC_Default"));
+	for (int32 I=0; I<Originales.Num(); ++I)
+	{
+		FString Valor;
+		if (!Originales[I].IsAnalog() && GConfig->GetString(SeccionTeclas(), *ClaveIni(I), Valor, GGameUserSettingsIni))
+		{
+			const FKey K{FName(*Valor)};
+			if (K.IsValid() && !K.IsAnalog() && K.IsGamepadKey()==Originales[I].IsGamepadKey()) Mapeo(I)->Key=K;
+		}
+	}
 
 	if (ACharacter* C = Cast<ACharacter>(GetOwner()))
 	{
@@ -88,13 +128,104 @@ void UMovimientoFilo::BeginPlay()
 	}
 }
 
+FEnhancedActionKeyMapping* UMovimientoFilo::Mapeo(int32 I) const
+{
+	if (!Originales.IsValidIndex(I)) return nullptr;
+	UInputMappingContext* Ctx = FuenteFila[I]==0 ? Mapa.Get() : MapaBase.Get();
+	return Ctx && Ctx->GetMappings().IsValidIndex(IndiceFila[I]) ? &Ctx->GetMapping(IndiceFila[I]) : nullptr;
+}
+
+FString UMovimientoFilo::ClaveIni(int32 I) const
+{
+	// Las de IMC_Filo conservan el nombre de antes, asi no se pierde lo que ya estaba guardado.
+	return FuenteFila[I]==0 ? Originales[I].ToString() : TEXT("Base_") + Originales[I].ToString();
+}
+
+TArray<int32> UMovimientoFilo::Asignaciones(const UInputAction* Accion, bool Mando) const
+{
+	TArray<int32> Resultado;
+	if (Accion)
+		for (int32 I=0; I<Originales.Num(); ++I)
+			if (const FEnhancedActionKeyMapping* M = Mapeo(I))
+				if (M->Action==Accion && !Originales[I].IsAnalog() && Originales[I].IsGamepadKey()==Mando)
+					Resultado.Add(I);
+	return Resultado;
+}
+
+TArray<int32> UMovimientoFilo::AsignacionesMover(int32 Direccion, bool Mando) const
+{
+	static const TArray<FKey> Direcciones[4] = { {EKeys::W, EKeys::Up}, {EKeys::S, EKeys::Down}, {EKeys::A, EKeys::Left}, {EKeys::D, EKeys::Right} };
+	TArray<int32> Resultado;
+	if (Direccion<0 || Direccion>3) return Resultado;
+	const UInputAction* Mover = CargarAccionBase(TEXT("IA_Move"));
+	for (int32 I : Asignaciones(Mover, Mando))
+		if (Direcciones[Direccion].Contains(Originales[I]))
+			Resultado.Add(I);
+	return Resultado;
+}
+
+FKey UMovimientoFilo::Tecla(int32 I) const
+{
+	const FEnhancedActionKeyMapping* M = Mapeo(I);
+	return M ? M->Key : FKey();
+}
+
+void UMovimientoFilo::AplicarTeclas()
+{
+	if (auto* S=SubsistemaDe(Cast<APawn>(GetOwner())))
+	{
+		FModifyContextOptions Opciones;
+		Opciones.bForceImmediately=true;
+		Opciones.bIgnoreAllPressedKeysUntilRelease=true;
+		S->RequestRebuildControlMappings(Opciones,EInputMappingRebuildType::RebuildWithFlush);
+	}
+	for (int32 I=0; I<Originales.Num(); ++I)
+		if (!Originales[I].IsAnalog())
+			GConfig->SetString(SeccionTeclas(),*ClaveIni(I),*Tecla(I).ToString(),GGameUserSettingsIni);
+	GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+FString UMovimientoFilo::Reasignar(int32 I,FKey Nueva,int32* Intercambiada)
+{
+	if (Intercambiada) *Intercambiada=INDEX_NONE;
+	if (!Mapeo(I) || Originales[I].IsAnalog() || !Nueva.IsValid() || Nueva.IsAnalog() || Nueva.IsGamepadKey()!=Originales[I].IsGamepadKey())
+		return TEXT("Elige un botón del dispositivo indicado.");
+	// Estas las lee el juego directo (usar, soltar, objetos, pausa): no se pueden ocupar.
+	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::P,EKeys::Escape,EKeys::Tab,
+		EKeys::Gamepad_Special_Left,EKeys::Gamepad_Special_Right};
+	if (Reservadas.Contains(Nueva)) return TEXT("Esa tecla la usa el juego (E, G, P, Esc o Tab). Elige otra.");
+	const FKey Anterior=Tecla(I);
+	if (Anterior==Nueva) return FString();
+	// Si otra fila ya la tenia, se intercambian: asi se pueden cruzar dos teclas sin pasar por una libre.
+	for (int32 J=0; J<Originales.Num(); ++J)
+		if (I!=J && !Originales[J].IsAnalog() && Tecla(J)==Nueva)
+		{
+			Mapeo(J)->Key=Anterior;
+			if (Intercambiada) *Intercambiada=J;
+		}
+	Mapeo(I)->Key=Nueva;
+	AplicarTeclas();
+	return FString();
+}
+
+void UMovimientoFilo::RestaurarTeclas()
+{
+	for (int32 I=0; I<Originales.Num(); ++I)
+		if (FEnhancedActionKeyMapping* M = Mapeo(I)) M->Key=Originales[I];
+	AplicarTeclas();
+}
+
 void UMovimientoFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (bMapaPuesto && Mapa)
+	if (bMapaPuesto)
 	{
 		if (UEnhancedInputLocalPlayerSubsystem* S = SubsistemaDe(Cast<APawn>(GetOwner())))
 		{
-			S->RemoveMappingContext(Mapa);
+			if (Mapa) S->RemoveMappingContext(Mapa);
+			if (MapaBase) S->RemoveMappingContext(MapaBase);
+			// Devuelve el mapa de la plantilla para que el jugador se siga moviendo sin Filo.
+			int32 Prioridad = 0;
+			if (MapaBaseOriginal && !S->HasMappingContext(MapaBaseOriginal, Prioridad)) S->AddMappingContext(MapaBaseOriginal, 0);
 		}
 	}
 
@@ -117,13 +248,22 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		return;
 	}
 	UCharacterMovementComponent* Mov = C->GetCharacterMovement();
-	if (!bMapaPuesto && Mapa)
+	if (!bMapaPuesto && (Mapa || MapaBase))
 	{
 		if (UEnhancedInputLocalPlayerSubsystem* S = SubsistemaDe(C))
 		{
-			S->AddMappingContext(Mapa, 1);
+			if (Mapa) S->AddMappingContext(Mapa, 1);
+			if (MapaBase) S->AddMappingContext(MapaBase, 0);
 			bMapaPuesto = true;
 		}
+	}
+	// Si el PlayerController (re)pone el IMC_Default original, se quita: si no, W A S D y Espacio seguirian
+	// funcionando aunque el jugador las haya cambiado.
+	if (bMapaPuesto && MapaBase && MapaBaseOriginal)
+	{
+		int32 Prioridad = 0;
+		UEnhancedInputLocalPlayerSubsystem* S = SubsistemaDe(C);
+		if (S && S->HasMappingContext(MapaBaseOriginal, Prioridad)) S->RemoveMappingContext(MapaBaseOriginal);
 	}
 
 	// Distancia real y apoyo de la cápsula, independientes de los FPS.

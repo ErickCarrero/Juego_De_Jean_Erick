@@ -300,6 +300,10 @@ public:
 	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
+	float UltimoImpacto = 0.f;
+	double HoraImpacto = -100.;
+	bool CriticoReciente = false;
+	float AlturaIndicador() const { return DatosEnUso ? DatosEnUso->AlturaBarra : 180.f; }
 	float VidaActual() const { return Vida; }
 	float VidaMaxima() const;
 	FText NombreVisible() const;

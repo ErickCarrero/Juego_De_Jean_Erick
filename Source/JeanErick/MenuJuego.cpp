@@ -214,6 +214,8 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 
 void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 {
+	Editando=INDEX_NONE;
+	MensajeControl.Reset();
 	Pantalla = Nueva;
 	Primero.Reset();
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
@@ -328,9 +330,36 @@ TSharedRef<SWidget> SMenuJuego::CrearPestanas()
 	return Fila;
 }
 
+FReply SMenuJuego::CapturarControl(FKey Nueva)
+{
+	if (Nueva==EKeys::Escape || Nueva==EKeys::Gamepad_Special_Right || !MovimientoControl.IsValid())
+	{
+		Editando=INDEX_NONE;
+		MensajeControl=TEXT("Cambio cancelado");
+	}
+	else
+	{
+		int32 Otra=INDEX_NONE;
+		MensajeControl=MovimientoControl->Reasignar(Editando,Nueva,&Otra);
+		if (MensajeControl.IsEmpty())
+		{
+			Editando=INDEX_NONE;
+			MensajeControl=Otra==INDEX_NONE ? FString(TEXT("Control guardado"))
+				: FString::Printf(TEXT("Control guardado · la otra acción quedó con %s"),*NombreTeclaJE(MovimientoControl->Tecla(Otra)));
+		}
+	}
+	return FReply::Handled();
+}
+
+FReply SMenuJuego::OnPreviewMouseButtonDown(const FGeometry&,const FPointerEvent& Evento)
+{
+	return Editando==INDEX_NONE ? FReply::Unhandled() : CapturarControl(Evento.GetEffectingButton());
+}
+
 FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 {
 	const FKey K = Tecla.GetKey();
+	if (Editando!=INDEX_NONE) return Tecla.IsRepeat() ? FReply::Handled() : CapturarControl(K);
 	const bool bTab = K == EKeys::Tab || K == EKeys::Gamepad_Special_Left;
 	const int32 Paso = K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder ? -1 : (K == EKeys::E || K == EKeys::Gamepad_RightShoulder ? 1 : 0);
 	if (!EnPestana() || (!bTab && Paso == 0))
@@ -439,7 +468,7 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 					SNew(SBox).WidthOverride(5.f)[ SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor_Lambda([Elegido](){
 						return Elegido()? EstiloUI::Claro : EstiloUI::Alfa(EstiloUI::Cian,0.52f); }) ]]
 				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(24.f,13.f))[
-					SNew(STextBlock).Text(FText::FromString(Texto.ToUpper())).Font(EstiloUI::Titular(17,125))
+					SNew(STextBlock).Text(FText::FromString(Texto)).Font(EstiloUI::Titular(17,125))
 					.ColorAndOpacity_Lambda([Elegido](){ return FSlateColor(Elegido()? EstiloUI::Oscuro : EstiloUI::Claro); }) ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(18.f,0.f))[
 					SNew(STextBlock).Text(FText::FromString(TEXT("›"))).Font(EstiloUI::Letra(26))
@@ -518,7 +547,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPanel(const FString& Titulo, float Ancho, T
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, Titulo.IsEmpty() ? 0.f : 18.f))
 					[
-						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ SNew(STextBlock).Font(EstiloUI::Titular(25)).ColorAndOpacity(EstiloUI::Ambar).Text(FText::FromString(Titulo.ToUpper())) ]
+						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ SNew(STextBlock).Font(EstiloUI::Titular(25)).ColorAndOpacity(EstiloUI::Ambar).Text(FText::FromString(Titulo)) ]
 					]
 					+ SVerticalBox::Slot().AutoHeight()[ Contenido ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
@@ -587,6 +616,9 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	Fila(TEXT("Campo de visión"), []() { return FString::FromInt(FMath::RoundToInt(FOpcionesJE::Get().CampoVision)); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().CampoVision; V = Pasar(V, D, 5.f, 70.f, 120.f); Listo(); },
 		[]() { return (FOpcionesJE::Get().CampoVision - 70.f) / 50.f; });
+	Fila(TEXT("Números de daño"), [](){ return FString(FOpcionesJE::Get().MostrarDano ? TEXT("Sí") : TEXT("No")); },
+		[Listo](int32){auto& O=FOpcionesJE::Get(); O.MostrarDano=!O.MostrarDano; Listo();},
+		[](){return FOpcionesJE::Get().MostrarDano ? 1.f : 0.f;});
 	Fila(TEXT("Sacudida de cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sacudida); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sacudida; V = Pasar(V, D, 0.25f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Sacudida; });
@@ -670,14 +702,59 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 		];
 	};
 	const APlayerController* PC = Interfaz.IsValid() ? Interfaz->Jugador() : nullptr;
+	MovimientoControl = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UMovimientoFilo>() : nullptr;
 	Fila(TEXT("ACCIÓN"), TEXT("TECLADO Y RATÓN"), TEXT("MANDO"), true);
-	Fila(TEXT("Moverse"), TEXT("W A S D"), TEXT("Palanca izquierda"), false);
-	Fila(TEXT("Cámara"), TEXT("Ratón"), TEXT("Palanca derecha"), false);
-	Fila(TEXT("Saltar (dos veces: doble salto)"), TEXT("Espacio"), TEXT("A"), false);
-	auto DeAccion = [&Fila, PC](const FString& Nombre, const UInputAction* A)
+	auto Celda = [this](const TArray<int32>& Indices,bool Mando,const TCHAR* Vacio) -> TSharedRef<SWidget>
 	{
-		Fila(Nombre, TeclasDeAccionJE(PC, A, false), TeclasDeAccionJE(PC, A, true), false);
+		TSharedRef<SHorizontalBox> Grupo=SNew(SHorizontalBox);
+		if (!MovimientoControl.IsValid()) return Grupo;
+		if (Indices.IsEmpty()) return EstiloUI::Texto(Vacio ? Vacio : Mando ? TEXT("Palanca suave") : TEXT("Sin asignar"),13,EstiloUI::Suave);
+		for(int32 I : Indices)
+		{
+			Grupo->AddSlot().FillWidth(1).Padding(0,0,6,0)
+			[
+				SNew(SButton).ContentPadding(FMargin(6,1)).HAlign(HAlign_Center)
+				.ButtonColorAndOpacity_Lambda([this,I](){return Editando==I ? EstiloUI::Ambar : FLinearColor(.035f,.15f,.2f);})
+				.OnClicked_Lambda([this,I,Mando](){
+					Editando=I;
+					MensajeControl=Mando ? TEXT("Pulsa un botón del mando · Start cancela") : TEXT("Pulsa una tecla o botón del ratón · Esc cancela");
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(EstiloUI::Letra(13,true)).ColorAndOpacity(FLinearColor::White)
+					.Text_Lambda([this,I](){return FText::FromString(Editando==I ? FString(TEXT("…")) :
+						MovimientoControl.IsValid() ? NombreTeclaJE(MovimientoControl->Tecla(I)) : FString());})
+				]
+			];
+		}
+		return Grupo;
 	};
+	auto DeFilas = [&Lista,&Celda](const FString& Nombre, const TArray<int32>& Teclado, const TArray<int32>& Mando, const TCHAR* MandoVacio)
+	{
+		Lista->AddSlot().AutoHeight().Padding(0,2)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.4f).VAlign(VAlign_Center)[ EstiloUI::Texto(Nombre,14,EstiloUI::Claro) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Celda(Teclado,false,nullptr) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Celda(Mando,true,MandoVacio) ]
+		];
+	};
+	auto DeAccion = [this,&DeFilas](const FString& Nombre, const UInputAction* A)
+	{
+		TArray<int32> Teclado, Mando;
+		if (MovimientoControl.IsValid()) { Teclado=MovimientoControl->Asignaciones(A,false); Mando=MovimientoControl->Asignaciones(A,true); }
+		DeFilas(Nombre,Teclado,Mando,nullptr);
+	};
+	// Moverse: cada direccion por separado (la palanca izquierda no se reasigna).
+	const TCHAR* Direcciones[4] = { TEXT("Avanzar"), TEXT("Retroceder"), TEXT("Moverse a la izquierda"), TEXT("Moverse a la derecha") };
+	for (int32 D=0; D<4; ++D)
+	{
+		TArray<int32> Teclas;
+		if (MovimientoControl.IsValid()) Teclas=MovimientoControl->AsignacionesMover(D,false);
+		DeFilas(Direcciones[D],Teclas,TArray<int32>(),TEXT("Palanca izquierda"));
+	}
+	Fila(TEXT("Cámara"), TEXT("Ratón"), TEXT("Palanca derecha"), false);
+	DeAccion(TEXT("Saltar (dos veces: doble salto)"), UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")));
 	DeAccion(TEXT("Correr"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Sprint")));
 	DeAccion(TEXT("Caminar"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Caminar")));
 	if (const UKitFilo* K = Interfaz.IsValid() ? Interfaz->Kit() : nullptr)
@@ -694,7 +771,25 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 	Fila(TEXT("Ver ítems (mantener)"), TEXT("Tab"), TEXT("Select"), false);
 	Fila(TEXT("Pausa"), TEXT("Esc / P"), TEXT("Start"), false);
 	Fila(TEXT("Cambiar de pestaña en la pausa"), TEXT("Q / E"), TEXT("LB / RB"), false);
-	return CrearPanel(TEXT("CONTROLES"), 900.f, Lista);
+	Lista->AddSlot().AutoHeight().Padding(0,6)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().VAlign(VAlign_Center)
+		[
+			SNew(STextBlock).Font(EstiloUI::Letra(13,true)).ColorAndOpacity(EstiloUI::Cian)
+			.Text_Lambda([this](){return FText::FromString(MensajeControl.IsEmpty() ? FString(TEXT("Selecciona un botón para cambiarlo · Ambos personajes")) : MensajeControl);})
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SNew(SButton).Text(FText::FromString(TEXT("Restaurar controles")))
+			.OnClicked_Lambda([this](){
+				if (MovimientoControl.IsValid()) MovimientoControl->RestaurarTeclas();
+				MensajeControl=TEXT("Controles originales restaurados");
+				return FReply::Handled();
+			})
+		]
+	];
+	return CrearPanel(TEXT("CONTROLES"), 990.f, SNew(SBox).MaxDesiredHeight(560.f)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[Lista]]);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearObjetos()

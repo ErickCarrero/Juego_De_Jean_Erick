@@ -35,6 +35,9 @@
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
+#include "Sistema/PartidaJE.h"
+#include "MonstruoPrueba.h"
+#include "Misc/ConfigCacheIni.h"
 #include "MonstruoPrueba.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/TextRenderActor.h"
@@ -1148,7 +1151,7 @@ void ANaveTiendaBlockout::Cobrar()
 	const int32 Pago = Cliente->Precio;
 	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
-	GanadoEnVentas += Pago;
+	RegistrarVenta(Pago);
 	MostrarGanancia(FString::Printf(TEXT("+%d cr"), Pago));
 	Cliente->Cobrado();
 }
@@ -1432,6 +1435,117 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 	MostrarAviso(bANave ? TEXT("Tu nave") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
+static TAutoConsoleVariable<int32> CVarCuotaInicial(TEXT("je.CuotaInicial"),300,TEXT("Créditos de venta para el primer ciclo"));
+static constexpr const TCHAR* SeccionEconomia=TEXT("JeanErick.Economia");
+
+int32 ANaveTiendaBlockout::MetaCiclo() const
+{
+	return FMath::Clamp(CVarCuotaInicial.GetValueOnGameThread(),1,1000000)+100*(Ciclo-1);
+}
+
+void ANaveTiendaBlockout::GuardarEconomia() const
+{
+	if(!bGuardarEconomia || !GConfig) return;
+	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
+	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna")})
+		GConfig->SetBool(SeccionEconomia,Id,Compradas.Contains(Id),GGameUserSettingsIni);
+	GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
+{
+	const FString Cmd=FCommandLine::Get();
+	bGuardarEconomia=GConfig && !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !IsRunningCommandlet();
+	if(!bGuardarEconomia) return;
+	GConfig->GetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
+	GConfig->GetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
+	GConfig->GetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
+	GConfig->GetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
+	Ciclo=FMath::Clamp(Ciclo,1,100000);
+	ViajesCiclo=FMath::Clamp(ViajesCiclo,0,3);
+	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna")})
+	{
+		bool Instalada=false;
+		if(GConfig->GetBool(SeccionEconomia,Id,Instalada,GGameUserSettingsIni) && Instalada)
+		{
+			Compradas.Add(Id);
+			AplicarMejora(Id,Peon);
+			if(Base.IsValid()) Base->Instalar(FName(Id),false);
+		}
+	}
+}
+
+void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
+{
+	GanadoEnVentas+=Pago;
+	VentasCiclo+=Pago;
+	if(VentasCiclo>=MetaCiclo())
+	{
+		ResumenCiclo=FString::Printf(TEXT("Cuota cumplida · %d cr vendidos"),VentasCiclo);
+		HastaResumen=GetWorld()->GetTimeSeconds()+7;
+		++Ciclo;
+		ViajesCiclo=VentasCiclo=0;
+		AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Cumplido"));
+	}
+	GuardarEconomia();
+}
+
+bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio,float Dt)
+{
+	auto* K=Peon->FindComponentByClass<UKitFilo>();
+	AMonstruoPrueba* Mejor=nullptr;
+	double Distancia=230;
+	if(K && !K->EstaMuerto() && !K->ControlBloqueado() && !Cargada.IsValid() && Planeta.IsValid()
+		&& K->Zona && K->Zona()==UKitFilo::EZona::Veta)
+	{
+		for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+		{
+			if(It->GetOwner()!=Planeta.Get() || !It->EstaVivo() || (!bCapturando && !It->EstaAturdido() && It->VidaActual()>=.25f*It->VidaMaxima())) continue;
+			const double D=FVector::Dist(It->GetActorLocation(),Peon->GetActorLocation());
+			if(D>=Distancia || (bCapturando && ObjetivoCaptura.Get()!=*It)) continue;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(CapturaVeta),false,Peon);
+			Q.AddIgnoredActor(*It);
+			if(GetWorld()->LineTraceTestByChannel(Peon->GetActorLocation(),It->GetActorLocation()+FVector(0,0,40),ECC_Visibility,Q)) continue;
+			Mejor=*It;
+			Distancia=D;
+		}
+	}
+	ObjetivoCaptura=Mejor;
+	if(!Mejor || !Pulsado || (bCapturando && GolpesInicio!=K->GolpesRecibidos))
+	{
+		TiempoCaptura=0;
+		bCapturando=false;
+		return Mejor && Inicio;
+	}
+	// La apertura de 1,4 s habilita el inicio. Al recuperarse puede interrumpir con daño.
+	if(Inicio && !bCapturando)
+	{
+		GolpesInicio=K->GolpesRecibidos;
+		bCapturando=true;
+		AudioJE::Local(Peon,TEXT("Objetos_Colocar"));
+	}
+	if(!bCapturando) return false;
+	TiempoCaptura+=Dt;
+	if(TiempoCaptura+KINDA_SMALL_NUMBER>=1.5f)
+	{
+		bCapturando=false;
+		TiempoCaptura=0;
+		if(auto* M=AMuestraVendible::CrearVeta(Mejor,Mejor->GetActorLocation(),true))
+		{
+			AEfectoNiebla::Crear(GetWorld(),Mejor->GetActorLocation(),.7f,.55f,8);
+			Mejor->Destroy();
+			ObjetivoCaptura.Reset();
+			M->Recoger(Peon);
+			Cargada=M;
+			UE_LOG(LogTemp,Display,TEXT("VETA_CAPTURA %s %d"),*M->Nombre,M->Valor);
+		}
+	}
+	return true;
+}
+
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -1493,7 +1607,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
-	if (bUsar && !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this))
+	const bool Libre = !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
+	const bool Captura = ActualizarCaptura(Jugador, Libre && bEAbajo, Libre && bUsar, DeltaSeconds);
+	if (bUsar && Libre && !Captura)
 	{
 		Interactuar(PC, Jugador);
 	}
@@ -1716,7 +1832,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 
 	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
-	GanadoEnVentas += Pago;
+	RegistrarVenta(Pago);
 	Cargada = nullptr;
 	Muestra->Destroy();
 
@@ -1918,7 +2034,9 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 
 FString ANaveTiendaBlockout::TextoHud() const
 {
-	FString Texto = FString::Printf(TEXT("Créditos: %d"), Creditos);
+	FString Texto = FString::Printf(TEXT("%d cr   ·   Cuota %d/%d\n%s"), Creditos,VentasCiclo,MetaCiclo(),
+		ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles"));
+	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
 	if (FilaCaja.Num() > 0)
 	{
 		Texto += FString::Printf(TEXT("\nClientes esperando en caja: %d"), FilaCaja.Num());
@@ -1959,7 +2077,7 @@ void ANaveTiendaBlockout::CrearHud()
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 	auto SinTerminal = [Yo]() { return Yo.IsValid() && !Yo->Terminal.IsValid(); };
 	HudContrato = SNew(SOverlay)
-		.Visibility_Lambda([Yo]() { return UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+		.Visibility_Lambda([Yo]() { return !Yo.IsValid() || Yo->Viajando() || UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 
 		// Aviso de interaccion abajo al centro: [E] Comprar...
 		+ SOverlay::Slot()
@@ -2287,6 +2405,8 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 	}
 
+	if(ObjetivoCaptura.IsValid())
+		Texto=FString::Printf(TEXT("[E] Mantén para capturar · %d %%"), FMath::FloorToInt(TiempoCaptura*100.f/1.5f));
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
 	CartelUsar->SetVisibility(false);
@@ -2742,6 +2862,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				return FTransform(Yo->GetActorRotation(), Yo->PuntoLocal(FVector(-Yo->Largo*.5f+675.f, 0, 110)));
 			};
 			Kit->RegisterComponent();
+			LeerEconomia(Jugador);
 		}
 	}
 	// Sala de entrenamiento: un lugar aparte (como la nave) con monstruos de prueba.
@@ -2804,6 +2925,47 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	// Capturas automaticas de la nave (UnrealEditor.exe JeanErick.uproject -game -FotosNave): bahia, compra con
 	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBio")))
+	{
+		Despues(1.f,[this]()
+		{
+			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+			auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
+			if(!K || !Planeta.IsValid()) return;
+			int32 Total=0, Capturas=0, Cortes=0;
+			TArray<AMonstruoPrueba*> Fauna;
+			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+				if(It->GetOwner()==Planeta.Get()) Fauna.Add(*It);
+			TSet<UClass*> Vistos;
+			for(auto* M : Fauna)
+			{
+				++Total;
+				if(Vistos.Contains(M->GetClass())) continue;
+				Vistos.Add(M->GetClass());
+				P->SetActorLocation(M->GetActorLocation()+FVector(110,0,60));
+				M->Aturdir(6);
+				ActualizarCaptura(P,true,true,.8f);
+				++K->GolpesRecibidos;
+				ActualizarCaptura(P,true,false,.8f);
+				if(!Cargada.IsValid() && TiempoCaptura==0) ++Cortes;
+				for(int I=0;I<90;++I) ActualizarCaptura(P,true,I==0,1.f/60);
+				if(Cargada.IsValid())
+				{
+					++Capturas;
+					Cargada->Destroy();
+					Cargada.Reset();
+				}
+			}
+			RegistrarVenta(MetaCiclo());
+			const bool Exito=Ciclo==2 && VentasCiclo==0;
+			ViajesCiclo=3;
+			FString Msg;
+			const int32 Saldo=Creditos;
+			const bool Fallo=!Despegar(ANaveBase::MundoMinas,Msg) && Creditos==Saldo && ViajesCiclo==0 && Ciclo==1;
+			UE_LOG(LogTemp,Display,TEXT("BIO_FIN fauna=%d capturas=%d cortes=%d cuota=%d reinicio=%d"),Total,Capturas,Cortes,Exito,Fallo);
+		});
+		Despues(2.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	bMedirCuadros=FParse::Param(FCommandLine::Get(),TEXT("PruebaContacto"));
 	if (bMedirCuadros)
 	{
@@ -3040,6 +3202,7 @@ void ANaveTiendaBlockout::RefrescarMundos()
 		M.Mar = Base->ColorMar(i);
 		M.bAqui = i == Base->MundoActual();
 		M.bRumbo = i == Base->Rumbo();
+		M.bJugable = Base->MundoJugable(i);
 		Lista.Add(M);
 	}
 	Terminal->FijarMundos(Lista, Base->Rumbo());
@@ -3093,6 +3256,11 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 			return false;
 		}
 		ANaveBase* B = Yo->Base.Get();
+		if(!B->MundoJugable(i) || i==B->MundoActual())
+		{
+			Msg=i==B->MundoActual() ? TEXT("Ya estás aquí.") : TEXT("Próximamente");
+			return false;
+		}
 		if (i == B->Rumbo())
 		{
 			// Enter otra vez sobre el rumbo fijado: despegar.
@@ -3413,6 +3581,7 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 	}
 	Creditos -= M.Precio;
 	Compradas.Add(Clave);
+	GuardarEconomia();
 	AplicarMejora(Clave);
 	if (Base.IsValid())
 	{
@@ -3667,6 +3836,17 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		Msg = TEXT("No hay piloto.");
 		return false;
 	}
+	if(Destino==ANaveBase::MundoMinas && ViajesCiclo>=3)
+	{
+		if(auto* K=PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UKitFilo>() : nullptr)
+			if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
+		ResumenCiclo=FString::Printf(TEXT("Cuota fallida · %d/%d cr · Nueva partida"),VentasCiclo,MetaCiclo());
+		HastaResumen=GetWorld()->GetTimeSeconds()+10;
+		Msg=ResumenCiclo;
+		Ciclo=1; VentasCiclo=ViajesCiclo=0;
+		GuardarEconomia();
+		return false;
+	}
 	if (Terminal.IsValid())
 	{
 		PedirCierre();
@@ -3698,6 +3878,13 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		if (Yo.IsValid() && Yo->Base.IsValid())
 		{
 			Yo->Base->FijarMundoActual(Destino);
+			if(Destino==ANaveBase::MundoMinas)
+			{
+				if(Yo->bRenovarMina && Yo->Planeta.IsValid()) Yo->Planeta->PrepararExpedicion();
+				Yo->bRenovarMina=true;
+				++Yo->ViajesCiclo;
+				Yo->GuardarEconomia();
+			}
 			Yo->RefrescarMundos();
 		}
 	};

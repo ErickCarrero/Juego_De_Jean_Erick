@@ -1,4 +1,6 @@
 #include "HudFilo.h"
+#include "InterfazJE.h"
+#include "Sistema/EnemigoJE.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -122,6 +124,57 @@ namespace
 	};
 
 	/** Solo aparece al cargar, durante la defensa perfecta y al confirmar un impacto. */
+	class SIndicadoresVeta : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SIndicadoresVeta) {}
+			SLATE_ARGUMENT(TWeakObjectPtr<UKitFilo>, Fuente)
+		SLATE_END_ARGS()
+		void Construct(const FArguments& Args) { Fuente=Args._Fuente; }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+		virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,
+			int32 Capa,const FWidgetStyle&,bool) const override
+		{
+			auto* W=Fuente.IsValid() ? Fuente->GetWorld() : nullptr;
+			auto* PC=W ? W->GetFirstPlayerController() : nullptr;
+			if(!PC || !PC->GetPawn()) return Capa;
+			int32 X=0,Y=0;
+			PC->GetViewportSize(X,Y);
+			if(X<=0 || Y<=0) return Capa;
+			const FVector2f Tam(G.GetLocalSize());
+			const double Ahora=W->GetTimeSeconds();
+			for(TActorIterator<AEnemigoJE> It(W);It;++It)
+			{
+				const float Desde=Ahora-It->HoraImpacto;
+				if((!It->EstaVivo() && Desde>.7f) || It->IsHidden() ||
+					FVector::DistSquared(It->GetActorLocation(),PC->GetPawn()->GetActorLocation())>FMath::Square(6200.)) continue;
+				FVector2D Pixel;
+				const FVector Base=It->GetActorLocation();
+				if(!PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()*.5),Pixel)) continue;
+				const FVector2f Centro(Pixel.X*Tam.X/X,Pixel.Y*Tam.Y/Y);
+				if(Desde>2.5f && (Centro-Tam*.5f).Size()>58) continue;
+				if(!PC->LineOfSightTo(*It) || !PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel)) continue;
+				const FVector2f P(Pixel.X*Tam.X/X-43,Pixel.Y*Tam.Y/Y-10);
+				if(It->EstaVivo())
+				{
+					const float Vida=FMath::Clamp(It->VidaActual()/FMath::Max(1.f,It->VidaMaxima()),0.f,1.f);
+					FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(86,8),FSlateLayoutTransform(P)),EstiloUI::RedondoChico(),ESlateDrawEffect::None,EstiloUI::Oscuro);
+					FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(82*Vida,4),FSlateLayoutTransform(P+FVector2f(2,2))),EstiloUI::Blanco(),ESlateDrawEffect::None,It->EstaAturdido()?EstiloUI::Cian:EstiloUI::Rojo);
+				}
+				if(Desde<.7f && FOpcionesJE::Get().MostrarDano)
+				{
+					const FString N=FString::Printf(TEXT("%d%s"),FMath::RoundToInt(It->UltimoImpacto),It->CriticoReciente?TEXT("!"):TEXT(""));
+					FLinearColor Tinta=It->CriticoReciente ? EstiloUI::Ambar : FLinearColor::White;
+					Tinta.A=1.f-FMath::SmoothStep(.38f,.7f,Desde);
+					FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(FVector2f(80,26),FSlateLayoutTransform(P+FVector2f(30,-24-Desde*30))),N,EstiloUI::Titular(It->CriticoReciente?18:14),ESlateDrawEffect::None,Tinta);
+				}
+			}
+			return Capa+2;
+		}
+	private:
+		TWeakObjectPtr<UKitFilo> Fuente;
+	};
+
 	class SFocoCombateJE : public SLeafWidget
 	{
 	public:
@@ -137,7 +190,7 @@ namespace
 			if (!K) return Capa;
 			const float F = K->ProgresoFoco();
 			const float Pulso = K->PulsoContacto();
-			if (F <= 0.f && Pulso <= 0.f) return Capa;
+			if (F <= 0.f && Pulso <= 0.f && K->TensionArco()<=0.f) return Capa;
 			const FVector2f Centro = FVector2f(G.GetLocalSize())*.5f;
 			const FLinearColor Oro(1.f,.65f,.13f);
 			auto Trazo = [&](TArray<FVector2f> P,FLinearColor Color)
@@ -145,6 +198,13 @@ namespace
 				FSlateDrawElement::MakeLines(E,Capa,G.ToPaintGeometry(),P,ESlateDrawEffect::None,FLinearColor(0,0,0,.7f*Color.A),true,4.f);
 				FSlateDrawElement::MakeLines(E,Capa+1,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,2.f);
 			};
+			if (K->TensionArco()>0.f)
+			{
+				const float T=K->TensionArco();
+				const float Radio=FMath::Lerp(24.f,6.f,T);
+				for (const FVector2f D : {FVector2f(1,0), FVector2f(-1,0), FVector2f(0,1), FVector2f(0,-1)})
+					Trazo({Centro+D*Radio,Centro+D*(Radio+6)},T>=1 ? Oro : FLinearColor(.72f,.55f,1,.68f));
+			}
 			if (F>0.f)
 			{
 				TArray<FVector2f> Arco;
@@ -662,6 +722,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		SNew(SOverlay)
 
 		+ SOverlay::Slot()[ CrearBordes() ]
+		+ SOverlay::Slot()[ SNew(SIndicadoresVeta).Fuente(Kit).Visibility_Lambda(SinPanel) ]
 
 		// Vida arriba a la izquierda; debajo el nivel y debajo los efectos activos (estilo RoR2).
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(36.f, 22.f, 0.f, 0.f))
@@ -734,15 +795,6 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 					SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.95f))
 				]
 			]
-		]
-
-		// El anillo se cierra al llegar a la tensión máxima.
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-		[
-			SNew(STextBlock).Font(EstiloUI::Titular(25)).ShadowOffset(FVector2D(1,1))
-			.Text_Lambda([this](){return FText::FromString(Kit.IsValid() && Kit->TensionArco()>=1.f ? TEXT("‹  ›") : TEXT("‹      ›"));})
-			.ColorAndOpacity_Lambda([this](){return FSlateColor(Kit.IsValid() && Kit->TensionArco()>=1.f ? EstiloUI::Ambar : EstiloUI::Cian);})
-			.Visibility_Lambda([this,SinPanel](){return Kit.IsValid() && Kit->TensionArco()>0 ? SinPanel() : EVisibility::Collapsed;})
 		]
 
 		// Pasiva Instinto: aviso rojo arriba al centro.
@@ -964,7 +1016,7 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	else
 	{
-		Lista.Add({ TEXT("Acepta un contrato en el tablero de la nave"), false });
+		Lista.Add({ TEXT("Acepta un contrato en el tablero de la tienda"), false });
 	}
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
 	Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });

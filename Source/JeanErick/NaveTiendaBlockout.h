@@ -367,6 +367,20 @@ private:
 	void AlPresionarUsar();
 	bool bJugadorCerca = false;
 	bool bEAnterior = false;
+	TWeakObjectPtr<class AMonstruoPrueba> ObjetivoCaptura;
+	float TiempoCaptura = 0;
+	uint32 GolpesInicio = 0;
+	bool bCapturando = false;
+	bool ActualizarCaptura(APawn* Peon, bool Pulsado, bool Inicio, float Dt);
+	int32 VentasCiclo = 0, ViajesCiclo = 0, Ciclo = 1;
+	int32 MetaCiclo() const;
+	void RegistrarVenta(int32 Pago);
+	void GuardarEconomia() const;
+	void LeerEconomia(APawn* Peon);
+	bool bGuardarEconomia = false;
+	bool bRenovarMina = false;
+	FString ResumenCiclo;
+	double HastaResumen = 0;
 	bool bGAnterior = false;
 	bool bPidioUsar = false;
 

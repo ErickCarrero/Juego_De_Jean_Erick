@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "MuestraVendible.h"
 
 #include "NaveExterior.h"
 #include "MonstruoPrueba.h"
@@ -37,7 +38,10 @@ namespace
 	constexpr float PotenciaLuz = 8.f;
 
 	const FVector PuestosMonstruosMinas[] = {
-		FVector(-1350.f, 450.f, 0.f), FVector(1150.f, -490.f, 0.f),
+		FVector(-1350,450,0), FVector(1150,-490,0), FVector(2350,390,0),
+		FVector(-2400,-520,0), FVector(300,800,0), FVector(4850,-380,ZGruta),
+		FVector(5600,420,ZGruta), FVector(6700,300,ZGruta), FVector(8800,-390,ZGruta),
+		FVector(9900,340,ZGruta),
 		FVector(7300.f, -590.f, ZGruta), FVector(8530.f, 440.f, ZGruta), FVector(9680.f, -560.f, ZGruta) };
 
 	UStaticMesh* MallaMinas(const TCHAR* Nombre)
@@ -167,6 +171,35 @@ void APlanetaMinas::BeginPlay()
 	// La nave empieza en Puerto Madera: aqui no hay nada aterrizado hasta que viajes.
 	MostrarNave(false);
 
+	PrepararExpedicion();
+}
+
+void APlanetaMinas::PrepararExpedicion()
+{
+	for(auto M : Monstruos) if(M.IsValid()) M->Destroy();
+	Monstruos.Reset();
+	FActorSpawnParameters Params;
+	Params.Owner=this;
+	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	// No retirar las muestras que ya se transportaron a la nave.
+	for(auto M : RecursosVeta)
+		if(M.IsValid() && !M->EstaCargada() && !M->bEnJaula && M->GetOwner()==this)
+			M->Destroy();
+	RecursosVeta.Reset();
+	auto Recurso=[&](FVector Local,const TCHAR* Nombre,int32 Precio,bool Vivo)
+	{
+		if(Local.X>=XGruta) Local+=DesfaseGruta();
+		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(GetActorTransform().TransformPosition(Local),FRotator::ZeroRotator,Params))
+		{
+			M->Configurar(Nombre,Precio,MallaMinas(TEXT("Cube")),nullptr,FVector(.32,.32,.41),Vivo);
+			RecursosVeta.Add(M);
+		}
+	};
+	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
+	Recurso(FVector(1000,360,80),TEXT("Huevo de bicho"),95,true);
+	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);
+	Recurso(FVector(9330,200,ZGruta+95),TEXT("Cristal raro"),70,false);
+	Recurso(FVector(9800,-180,ZGruta+95),TEXT("Cristal raro"),70,false);
 	int32 TurnoVeta=0;
 	for (const FVector& P : PuestosMonstruosMinas)
 	{

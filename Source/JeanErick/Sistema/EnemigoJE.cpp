@@ -191,13 +191,9 @@ void AEnemigoJE::PegarAlSuelo()
 
 void AEnemigoJE::ActualizarBarra()
 {
-	const int32 Llenas = FMath::CeilToInt(10.f * FMath::Max(Vida, 0.f) / VidaMaxima());
-	FString Texto;
-	for (int32 i = 0; i < 10; ++i)
-	{
-		Texto += i < Llenas ? TEXT("|") : TEXT(".");
-	}
-	Barra->SetText(FText::FromString(EstaVivo() ? Texto : FString()));
+// El HUD de Slate proyecta los indicadores en pantalla.
+	Barra->SetVisibility(false);
+	if(Vida>=VidaMaxima()) HoraImpacto=-100.;
 }
 
 float AEnemigoJE::ProgresoTelegrafo() const
@@ -367,13 +363,6 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	if (DatosEnUso->Aguante > 0.f && SinDano > 2.5f)
 	{
 		AguanteActual = FMath::Min(DatosEnUso->Aguante, AguanteActual + DatosEnUso->Aguante * 0.3f * DeltaSeconds);
-	}
-
-	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
-	{
-		FVector Dir = Cam->GetCameraLocation() - Barra->GetComponentLocation();
-		Dir.Z = 0.f;
-		Barra->SetWorldRotation(Dir.Rotation());
 	}
 
 	// Barrido horizontal en dos tramos: el segundo desliza sobre la pared.
@@ -819,6 +808,9 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return 0.f;
 	}
 	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
+	UltimoImpacto=FMath::Min(Vida,Hecho);
+	HoraImpacto=GetWorld()->GetTimeSeconds();
+	CriticoReciente=Info.bCritico;
 	Vida = FMath::Max(0.f, Vida-Hecho);
 	SinDano = 0.f;
 	FVector Dir = GetActorLocation() - Info.Origen;

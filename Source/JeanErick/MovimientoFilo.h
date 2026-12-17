@@ -10,11 +10,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "InputCoreTypes.h"
 #include "MovimientoFilo.generated.h"
 
 class APawn;
 class UInputAction;
 class UInputMappingContext;
+struct FEnhancedActionKeyMapping;
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
 class JEANERICK_API UMovimientoFilo : public UActorComponent
@@ -73,8 +75,22 @@ public:
 
 	/** Lee una accion de Enhanced Input del jugador que controla a este pawn. */
 	static bool Pulsada(const APawn* Pawn, const UInputAction* Accion);
+	// ---------- Reasignar controles (menu CONTROLES) ----------
+	// Las filas vienen de dos mapas: IMC_Filo (sprint, caminar, ataques y habilidades) y IMC_Default (moverse y
+	// saltar). Cada jugador usa una copia de los dos y lo elegido se guarda en GameUserSettings.ini.
+	/** Filas (botones) de una accion: teclado y raton, o mando. Las palancas no se reasignan. */
+	TArray<int32> Asignaciones(const UInputAction* Accion, bool Mando) const;
+	/** Filas de moverse en una direccion: 0 avanzar, 1 retroceder, 2 izquierda, 3 derecha. */
+	TArray<int32> AsignacionesMover(int32 Direccion, bool Mando) const;
+	FKey Tecla(int32 Indice) const;
+	/** Devuelve un error, o vacio si quedo guardado. Si la tecla ya era de otra fila, las dos se intercambian
+	 *  y Intercambiada dice cual (si no, INDEX_NONE). */
+	FString Reasignar(int32 Indice, FKey Nueva, int32* Intercambiada = nullptr);
+	void RestaurarTeclas();
 	/** Carga una accion de Content/Input/Filo. */
 	static UInputAction* CargarAccion(const TCHAR* Nombre);
+	/** Carga una accion de Content/Input/Actions (IA_Move, IA_Jump). */
+	static UInputAction* CargarAccionBase(const TCHAR* Nombre);
 
 private:
 	UPROPERTY()
@@ -83,6 +99,11 @@ private:
 	TObjectPtr<UInputAction> AccionCaminar;
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Mapa;
+	/** Copia de IMC_Default (moverse y saltar) que reemplaza a la original mientras Filo esta en juego. */
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> MapaBase;
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> MapaBaseOriginal;
 
 	bool bSprint = false;
 	bool bSprintPedido = false;
@@ -94,6 +115,13 @@ private:
 	bool bCaminar = false;
 	bool bFrenando = false;
 	bool bMapaPuesto = false;
+	/** Una entrada por fila reasignable: tecla de fabrica, mapa (0 IMC_Filo, 1 IMC_Default) y fila dentro del mapa. */
+	TArray<FKey> Originales;
+	TArray<uint8> FuenteFila;
+	TArray<int32> IndiceFila;
+	FEnhancedActionKeyMapping* Mapeo(int32 I) const;
+	FString ClaveIni(int32 I) const;
+	void AplicarTeclas();
 	float VelAlSoltar = 0.f;
 	float GiroBloqueado = 0.f;
 	float GiroObjetivo = 0.f;

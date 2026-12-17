@@ -1,5 +1,11 @@
 #include "InterfazJE.h"
 #include "AudioJE.h"
+#include "MovimientoFilo.h"
+#include "Misc/FileHelper.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
+#include "ViajeNave.h"
+#include "PlanetaMinas.h"
 #include "InputKeyEventArgs.h"
 
 #include "AudioDevice.h"
@@ -85,6 +91,7 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sensibilidad"), O.Sensibilidad, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones, TEXT("InvertirY"), O.bInvertirY, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
+			GConfig->GetBool(SeccionOpciones,TEXT("MostrarDano"),O.MostrarDano,GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sacudida"), O.Sacudida, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones, TEXT("Sangre"), O.bSangre, GGameUserSettingsIni);
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
@@ -113,6 +120,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sensibilidad"), Sensibilidad, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("InvertirY"), bInvertirY, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
+	GConfig->SetBool(SeccionOpciones,TEXT("MostrarDano"),MostrarDano,GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sacudida"), Sacudida, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("Sangre"), bSangre, GGameUserSettingsIni);
 	GConfig->SetInt(SeccionOpciones,TEXT("PerfilLuz"),PerfilLuz,GGameUserSettingsIni);
@@ -212,9 +220,62 @@ APlayerController* UInterfazJE::Jugador() const
 	return GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 }
 
+void UInterfazJE::ActualizarMusica(float Dt)
+{
+	EsperaMusica-=Dt;
+	if(EsperaMusica>0 || !KitActual.IsValid()) return;
+	EsperaMusica=.25f;
+	UKitFilo* K=KitActual.Get();
+	auto* P=Cast<APawn>(K->GetOwner());
+	if(!P) return;
+	FName Nuevo(TEXT("Tienda"));
+	if(Menu.IsValid()) Nuevo=TEXT("Menu");
+	else if(K->EstaMuerto()) Nuevo=TEXT("Derrota");
+	else
+	{
+		using EZona=UKitFilo::EZona;
+		const auto Lugar=K->Zona ? K->Zona() : EZona::Tienda;
+		if(Lugar==EZona::Nave) Nuevo=TEXT("Nave");
+		if(Lugar==EZona::Veta)
+		{
+			Nuevo=TEXT("Mina");
+			for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
+			{
+				const FVector Local=It->GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+				if(Local.X>3600+It->DesfaseGruta().X && Local.Z<-300) Nuevo=TEXT("Gruta");
+			}
+		}
+		if(Lugar==EZona::Sala || Lugar==EZona::Veta)
+		{
+			ColaCombate-=.25f;
+			for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+				if(It->EstaVivo() && It->ApuntaA(P)) { ColaCombate=3; break; }
+			if(ColaCombate>0) Nuevo=TEXT("Combate");
+		}
+		else ColaCombate=0;
+		for(TActorIterator<AViajeNave> It(GetWorld());It;++It)
+			if(It->EnCurso()) Nuevo=TEXT("Viaje");
+	}
+	if(Tema==Nuevo) return;
+	Tema=Nuevo;
+	const FString Nombre=TEXT("MUS_")+Tema.ToString();
+	const FString Ruta=TEXT("/Game/Audio/Musica/")+Nombre+TEXT(".")+Nombre;
+	auto* Onda=LoadObject<USoundWave>(nullptr,*Ruta);
+	if(!Onda) return;
+	if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(1.2f,0.f);
+	MusicaActiva=UGameplayStatics::CreateSound2D(this,Onda);
+	if(MusicaActiva.IsValid())
+	{
+		MusicaActiva->bIsUISound=true;
+		MusicaActiva->FadeIn(1.25f,.36f);
+		UE_LOG(LogTemp,Display,TEXT("MUSICA_VETA %s"),*Nombre);
+	}
+}
+
 void UInterfazJE::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	ActualizarMusica(DeltaTime);
 
 	// Lo que pidio un boton en el cuadro anterior.
 	if (Pendiente)
@@ -414,6 +475,9 @@ void UInterfazJE::PrepararPrueba()
 	};
 	auto Foto = [](const TCHAR* Nombre)
 	{
+#if WITH_EDITOR
+		if(HayParametro(TEXT("PerfilSinFotos"))) return;
+#endif
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / FString::Printf(TEXT("interfaz_%s.png"), Nombre), true, false);
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_FOTO %s"), Nombre);
 	};
@@ -447,6 +511,55 @@ void UInterfazJE::PrepararPrueba()
 		return;
 	}
 
+	if(HayParametro(TEXT("PruebaTeclas")))
+	{
+		auto Informe=MakeShared<FString>();
+		auto Mov=[Kit](){return Kit() ? Kit()->Personaje()->FindComponentByClass<UMovimientoFilo>() : nullptr;};
+		auto Entrada=[this](FKey K,bool Abajo){
+			if(auto* PC=Jugador()) PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
+				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+		};
+		const bool Segunda=HayParametro(TEXT("Segunda"));
+		En(.8f,[Mov,Ver,Informe,Segunda](){
+			if(auto* M=Mov())
+			{
+				if(!Segunda) M->RestaurarTeclas();
+				for(const TCHAR* Nombre : {TEXT("Sprint"),TEXT("Caminar"),TEXT("AtaqueLigero"),TEXT("AtaqueFuerte"),TEXT("Guardia"),TEXT("Esquivar"),TEXT("PasoFantasma"),TEXT("Circulo")})
+				{
+					auto* A=UMovimientoFilo::CargarAccion(*(FString(TEXT("IA_Filo_"))+Nombre));
+					*Informe+=FString::Printf(TEXT("%s=%d "),Nombre,M->Asignaciones(A,false).Num());
+				}
+			}
+			Ver(EPantallaMenu::Controles);
+		});
+		En(1.4f,[Foto](){Foto(TEXT("teclas"));});
+		En(1.7f,[this](){PedirJugar();});
+		En(2.f,[Entrada,Segunda](){Entrada(EKeys::W,true); Entrada(Segunda ? EKeys::J : EKeys::LeftShift,true);});
+		En(2.7f,[Mov,Informe,Entrada,Segunda](){
+			*Informe+=FString::Printf(TEXT("sprintReal=%d "),Mov() && Mov()->EnSprint());
+			Entrada(Segunda ? EKeys::J : EKeys::LeftShift,false); Entrada(EKeys::W,false);
+		});
+		En(3.f,[Entrada](){Entrada(EKeys::Q,true);});
+		En(3.15f,[Entrada,Informe,Kit](){
+			*Informe+=FString::Printf(TEXT("pasoReal=%d "),Kit() && Kit()->CdPaso>0);
+			Entrada(EKeys::Q,false);
+		});
+		En(3.5f,[Mov,Informe,Segunda](){
+			if(auto* M=Mov())
+			{
+				const auto Filas=M->Asignaciones(UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Sprint")),false);
+				if(!Filas.IsEmpty())
+				{
+					*Informe+=M->Tecla(Filas[0]).ToString();
+					if(Segunda) M->RestaurarTeclas();
+					else *Informe+=M->Reasignar(Filas[0],EKeys::J);
+				}
+			}
+			FFileHelper::SaveStringToFile(*Informe,*(FPaths::ProjectSavedDir()/(Segunda?TEXT("Teclas2.txt"):TEXT("Teclas1.txt"))));
+		});
+		En(3.9f,[this](){PedirSalir();});
+		return;
+	}
 	if(HayParametro(TEXT("PruebaPulido")))
 	{
 		using EZona = UKitFilo::EZona;
@@ -560,6 +673,14 @@ void UInterfazJE::PrepararPrueba()
 			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
 				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
 		};
+		if(HayParametro(TEXT("PruebaTension")))
+		{
+			En(4.7f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
+			En(14.68f,[Kit](){if(Kit()) UE_LOG(LogTemp,Display,TEXT("TENSION_10s %.2f"),Kit()->TensionArco());});
+			En(14.7f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+			En(15.6f,[this](){PedirSalir();});
+			return;
+		}
 		En(4.67f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
 		En(4.95f,[Foto](){Foto(TEXT("A13_perfil"));});
 

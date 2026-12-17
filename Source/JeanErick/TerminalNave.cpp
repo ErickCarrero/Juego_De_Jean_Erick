@@ -144,9 +144,9 @@ FString STerminalNave::Teclas() const
 {
 	switch (VistaActual)
 	{
-	case EVistaTerminalNave::Rumbo: return TEXT("Flechas / raton: elegir     Enter: fijar rumbo     Tab: otra pestana     Esc: salir");
-	case EVistaTerminalNave::Consola: return TEXT("Enter: ejecutar     Tab: otra pestana     Esc: salir");
-	default: return TEXT("Flechas / raton: elegir     Enter: instalar     Tab: otra pestana     Esc: salir");
+	case EVistaTerminalNave::Rumbo: return TEXT("Flechas / ratón: elegir     Enter: fijar rumbo     Tab: otra pestaña     Esc: salir");
+	case EVistaTerminalNave::Consola: return TEXT("Enter: ejecutar     Tab: otra pestaña     Esc: salir");
+	default: return TEXT("Flechas / ratón: elegir     Enter: instalar     Tab: otra pestaña     Esc: salir");
 	}
 }
 
@@ -394,7 +394,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 {
 	auto Elegido = [this]() -> const FTarjetaMundoNave* { return Mundos.IsValidIndex(SelMundo) ? &Mundos[SelMundo] : nullptr; };
 	auto ColorMundo = [Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M ? M->Tierra : Cian; };
-	auto Puede = [Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M && !M->bRumbo; };
+	auto Puede = [Elegido]() { const FTarjetaMundoNave* M = Elegido(); return M && M->bJugable && !M->bAqui; };
 	return SNew(SHorizontalBox)
 		// Lista de mundos.
 		+ SHorizontalBox::Slot()
@@ -475,7 +475,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 						.Text_Lambda([Elegido]()
 						{
 							const FTarjetaMundoNave* M = Elegido();
-							return FText::FromString(!M ? FString() : (M->bAqui ? FString(TEXT("AQUI ESTAS")) : (M->bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("MUNDO")))));
+							return FText::FromString(!M ? FString() : (M->bAqui ? FString(TEXT("Aquí estás")) : (M->bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("MUNDO")))));
 						})
 						.Font(Fuente(12, true))
 						.ColorAndOpacity_Lambda([ColorMundo]() { return FSlateColor(ColorMundo()); })
@@ -537,7 +537,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 								.Text_Lambda([Elegido]()
 								{
 									const FTarjetaMundoNave* M = Elegido();
-									return FText::FromString(M && M->bRumbo ? TEXT("RUMBO FIJADO") : TEXT("FIJAR RUMBO   [Enter]"));
+									return FText::FromString(!M || !M->bJugable ? TEXT("Próximamente") : M->bAqui ? TEXT("Aquí estás") : M->bRumbo ? TEXT("DESPEGAR   [Enter]") : TEXT("FIJAR RUMBO   [Enter]"));
 								})
 								.Font(Fuente(16, true))
 								.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
@@ -646,7 +646,7 @@ void STerminalNave::ReconstruirMundos()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(M.bAqui ? FString(TEXT("AQUI ESTAS")) : (M.bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("disponible")))))
+								.Text(FText::FromString(!M.bJugable ? FString(TEXT("Próximamente")) : M.bAqui ? FString(TEXT("Aquí estás")) : (M.bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("disponible")))))
 								.Font(Fuente(11, true))
 								.ColorAndOpacity(M.bAqui || M.bRumbo ? M.Tierra : TextoSuave)
 							]
@@ -758,7 +758,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.AutoHeight()
 			[
 				SNew(STextBlock)
-				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Categoria.ToUpper() : FString()); })
+				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Categoria : FString()); })
 				.Font(Fuente(12, true))
 				.ColorAndOpacity_Lambda([Color]() { return FSlateColor(Color()); })
 			]
@@ -978,7 +978,7 @@ void STerminalNave::ReconstruirTarjetas()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(T.Categoria.ToUpper()))
+								.Text(FText::FromString(T.Categoria))
 								.Font(Fuente(10, true))
 								.ColorAndOpacity(T.Color)
 							]

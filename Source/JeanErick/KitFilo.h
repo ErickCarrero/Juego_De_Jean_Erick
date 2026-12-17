@@ -194,6 +194,7 @@ public:
 	// Estados que el HUD muestra como efectos activos.
 	bool ElegirArcher(bool Nuevo);
 	bool EsArcher() const { return bArcher; }
+	uint32 GolpesRecibidos = 0;
 	float TensionArco() const { return CargaArco; }
 	bool EnGuardia() const { return bGuardia; }
 	bool EnArmas() const { return SinUsarKatana <= TiempoParaEnvainar; }

@@ -179,3 +179,7 @@ Más detalle del sistema de combate, enemigos, mejoras, partida y equipo: `Sourc
 El reloj de dificultad solo avanza en la expedición a Veta-9. La sala de entrenamiento conserva el Shift y el inventario. La cámara vuelve a mirar hacia el interior de cada zona. Para ajustar protección y turnos consulta `Source/JeanErick/Sistema/LEEME.md`.
 
 `AudioJE` reproduce el banco Pulido. Los WAV y los recursos importados están en Git LFS. Tras cambiar de rama, ejecuta `git lfs pull` antes de compilar JeanErickEditor Win64 Development. Para probar la rama usa el motor 5.9 con `-game -dx11`. No hace falta volver a importar. Música tiene control independiente preparado para la banda sonora futura.
+
+## Bioprospectores · 17 de diciembre de 2026
+
+Consultar [el estado de integración](Docs/Bioprospectores.md) y [las pruebas](Source/JeanErick/Sistema/LEEME.md). Archer mantiene la carga hasta soltar. En la mina hay captura, recursos vendibles y cuota por ciclo. Los modelos activos de Siro son anteriores al paquete Veta34. Mantener el aspecto de Filo.

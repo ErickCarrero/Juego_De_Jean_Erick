@@ -42,7 +42,12 @@ public:
 	virtual FReply OnMouseButtonDown(const FGeometry& Geometria, const FPointerEvent& Raton) override { return FReply::Handled(); }
 	virtual FNavigationReply OnNavigation(const FGeometry& Geometria, const FNavigationEvent& Evento) override { return FNavigationReply::Stop(); }
 
+virtual FReply OnPreviewMouseButtonDown(const FGeometry&,const FPointerEvent& Evento) override;
 private:
+	int32 Editando = INDEX_NONE;
+	FString MensajeControl;
+	TWeakObjectPtr<class UMovimientoFilo> MovimientoControl;
+	FReply CapturarControl(FKey Nueva);
 	void Volver();
 	void EnfocarPrimero();
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
