@@ -12,6 +12,15 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 
 void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
+	Codo.BoneName = TEXT("lowerarm_l");
+	Mano.BoneName = TEXT("hand_l");
+	Nudillo.BoneName = TEXT("middle_01_l");
+	Dedo.BoneName = TEXT("middle_03_l");
+	CodoDer.BoneName = TEXT("lowerarm_r");
+	ManoDer.BoneName = TEXT("hand_r");
+	DedoDer.BoneName = TEXT("middle_03_r");
+	for (FBoneReference* H : { &Codo, &Mano, &Nudillo, &Dedo, &CodoDer, &ManoDer, &DedoDer })
+		H->Initialize(RequiredBones);
 	for (FBoneReference* H : { &PieIzq, &BolaIzq, &ObjetivoIzq, &PieDer, &BolaDer, &ObjetivoDer })
 	{
 		H->Initialize(RequiredBones);
@@ -34,6 +43,45 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 {
 	const FBoneContainer& Huesos = Output.Pose.GetPose().GetBoneContainer();
 	const FTransform Componente = Output.AnimInstanceProxy->GetComponentTransform();
+	// Limitar la flexión después de todas las mezclas, manteniendo la pronación
+	// y la posición de la muñeca. El nudillo define el eje real de la palma.
+	auto AlinearMano = [&](const FBoneReference& Brazo, const FBoneReference& Muneca, const FBoneReference& Punta, bool bIzquierda)
+	{
+		if (!Brazo.IsValidToEvaluate(Huesos) || !Muneca.IsValidToEvaluate(Huesos) || !Punta.IsValidToEvaluate(Huesos))
+			return;
+		const auto I = Muneca.GetCompactPoseIndex(Huesos);
+		FTransform M = Output.Pose.GetComponentSpaceTransform(I);
+		const FVector Antebrazo = (M.GetLocation()-Output.Pose.GetComponentSpaceTransform(Brazo.GetCompactPoseIndex(Huesos)).GetLocation()).GetSafeNormal();
+		auto Eje = [&](const FBoneReference& H)
+		{
+			return (Output.Pose.GetComponentSpaceTransform(H.GetCompactPoseIndex(Huesos)).GetLocation()-M.GetLocation()).GetSafeNormal();
+		};
+		FQuat Ajuste = FQuat::Identity;
+		if (CarreraLibre > .001f)
+		{
+			const FVector HaciaDedos = Eje(Punta);
+			if (!HaciaDedos.IsNearlyZero() && !Antebrazo.IsNearlyZero())
+				Ajuste = FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(HaciaDedos,Antebrazo),CarreraLibre);
+		}
+		const FVector Palma = bIzquierda && Nudillo.IsValidToEvaluate(Huesos) ? Ajuste.RotateVector(Eje(Nudillo)) : FVector::ZeroVector;
+		const double Cos = FVector::DotProduct(Antebrazo, Palma);
+		if (bIzquierda && Cos < .94 && !Palma.IsNearlyZero() && !Antebrazo.IsNearlyZero())
+		{
+			const double Angulo = FMath::Acos(Cos);
+			const double Limite = FMath::DegreesToRadians(20.);
+			const FQuat Alinear = FQuat::FindBetweenNormals(Palma,Antebrazo);
+			const FQuat Correccion = FQuat::Slerp(FQuat::Identity,Alinear,FMath::Max(0.,1.-Limite/Angulo));
+			Ajuste = Correccion*Ajuste;
+		}
+		if (!Ajuste.IsIdentity())
+		{
+			M.SetRotation((Ajuste*M.GetRotation()).GetNormalized());
+			OutBoneTransforms.Emplace(I,M);
+		}
+	};
+	AlinearMano(Codo,Mano,Dedo,true);
+	if (CarreraLibre > .001f)
+		AlinearMano(CodoDer,ManoDer,DedoDer,false);
 	const FBoneReference* Refs[2][3] = { { &PieIzq, &BolaIzq, &ObjetivoIzq }, { &PieDer, &BolaDer, &ObjetivoDer } };
 
 	for (int32 i = 0; i < 2; ++i)
@@ -56,31 +104,65 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 
 		if (!bActivo || bTeletransporte || Dt <= 0.f)
 		{
+			PieEnPaso = INDEX_NONE;
 			P.bClavado = false;
 			P.Soltando = 0.f;
+			P.bDespegueRapido = false;
 			continue;
 		}
 
 		// Histéresis al apoyar y soltar. Evita perder el anclaje entre dos poses bajas.
 		const float Umbral = FMath::Max(AltoApoyo,2.6f);
 		const bool bAbajo = BolaMalla.Z < (P.bClavado ? Umbral+1.5f : Umbral);
+		// Al parar tras un cruce de piernas, recolocar un único pie cada vez.
+		// El otro sigue soportando el peso. Al interrumpir, soltar desde la pose visible.
+		if (PieEnPaso == INDEX_NONE && bRecolocar && P.bClavado && bAbajo &&
+			Velocidad < 40.f && FVector::Dist2D(BolaMundo,P.Clavo)>9.f)
+		{
+			PieEnPaso=i;
+			TiempoPaso=0.f;
+		}
+		if (PieEnPaso == i)
+		{
+			TiempoPaso = FMath::Min(1.f,TiempoPaso+Dt/.205f);
+			const float Fase = FMath::SmoothStep(.12f,.88f,TiempoPaso);
+			FVector Paso = (Componente.InverseTransformPosition(FVector(P.Clavo.X,P.Clavo.Y,BolaMundo.Z))-BolaMalla)*(1.f-Fase);
+			Paso.Z += 7.f*FMath::Sin(PI*TiempoPaso);
+			if (!bRecolocar || TiempoPaso>=1.f)
+			{
+				PieEnPaso=INDEX_NONE;
+				P.bClavado=false;
+				P.bDespegueRapido=false;
+				P.DesfaseAlSoltar=Paso.GetClampedToMaxSize(DistanciaSoltar);
+				P.Soltando=TiempoPaso>=1.f ? 0.f : 1.f;
+			}
+			else
+			{
+				Objetivo.AddToTranslation(Paso);
+				OutBoneTransforms.Emplace(IndiceObjetivo,Objetivo);
+				continue;
+			}
+		}
 		if (!P.bClavado)
 		{
-			if (bAbajo && Velocidad < VelocidadApoyo * 1.32f)
+			// No volver a fijar el pie durante la primera mitad del despegue.
+			if (bAbajo && P.Soltando <= (P.bDespegueRapido ? .1f : .5f) && Velocidad < VelocidadApoyo * 1.32f)
 			{
 				// Se clava donde se ve ahora (si venia volviendo de otro clavo, todavia no llego a la animacion).
 				const FVector Visto = P.Soltando > 0.f ? P.DesfaseAlSoltar * FMath::SmoothStep(0.f, 1.f, P.Soltando) : FVector::ZeroVector;
 				P.bClavado = true;
+				P.bDespegueRapido = false;
 				P.Clavo = Componente.TransformPosition(BolaMalla + Visto);
 				P.Soltando = 0.f;
 			}
 		}
-		else if (!bAbajo || FVector::Dist2D(BolaMundo, P.Clavo) > DistanciaSoltar)
+		else if (!bAbajo || FVector::Dist2D(BolaMundo, P.Clavo) > (Velocidad>310.f ? FMath::Min(22.f,DistanciaSoltar) : DistanciaSoltar))
 		{
 			// La animacion levanta el pie (o se fue lejos): se suelta desde donde estaba clavado.
 			P.bClavado = false;
+			P.bDespegueRapido = bAbajo && Velocidad>310.f;
 			P.Soltando = 1.f;
-			P.DesfaseAlSoltar = Componente.InverseTransformPosition(FVector(P.Clavo.X, P.Clavo.Y, BolaMundo.Z)) - BolaMalla;
+			P.DesfaseAlSoltar = (Componente.InverseTransformPosition(FVector(P.Clavo.X, P.Clavo.Y, BolaMundo.Z)) - BolaMalla).GetClampedToMaxSize(DistanciaSoltar);
 		}
 
 		FVector Desfase = FVector::ZeroVector;
@@ -92,6 +174,10 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		{
 			P.Soltando = FMath::Max(0.f, P.Soltando - Dt / FMath::Max(TiempoSoltar, 0.01f));
 			Desfase = P.DesfaseAlSoltar * FMath::SmoothStep(0.f, 1.f, P.Soltando);
+			// Al cambiar bruscamente de dirección, sacar la punta del piso antes de
+			// recuperar la zancada. La altura ya aportada por el clip se descuenta.
+			if (P.bDespegueRapido)
+				Desfase.Z += FMath::Max(0.f, 9.f*FMath::Sin(PI*P.Soltando)-FMath::Max(0.f,float(BolaMalla.Z)-Umbral));
 		}
 		if (!Desfase.IsNearlyZero(0.01f))
 		{

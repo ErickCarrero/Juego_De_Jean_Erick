@@ -118,6 +118,60 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   pantallas, deja fotos en `Saved/Vistas/interfaz_*`, prueba teclas, reiniciar y menu principal, y se cierra sola
   (lineas `INTERFAZ_*`).
 
+## Movimiento y combate de Filo
+
+### Motion Matching en Unreal 5.9
+
+`ABP_Filo` usa los nodos Motion Matching de Pose Search en Mover y Sprint. La máquina de locomoción alimenta un historial de poses previo a las capas de torso, montajes, ajustes de los pies y tela. Así, la selección de la siguiente zancada no intenta copiar la pose de una habilidad. Se conservan los arranques frontales y frenadas con ajuste por distancia, los giros en reposo, los estados aéreos y los montajes. Al aterrizar con entrada y más de 320 cm/s se vuelve directo a Mover. La pelvis y la cámara absorben la caída.
+
+En `/Game/Personajes/Filo/Animacion/Busqueda`, PSS_Filo define los canales de trayectoria y pose. PSD_Filo indexa las secuencias. El historial guarda 12 poses a intervalos de 40 ms y predice 10 muestras cada 120 ms. El intervalo mínimo de búsqueda es 33 ms. La cápsula conserva la autoridad sobre la posición. Las pistas de raíz generadas describen la trayectoria para el índice y se bloquean durante la reproducción.
+
+| Familia | Secuencias | Fuente y transformación |
+| --- | ---: | --- |
+| Caminar, Correr | 16 | Ciclos del maniquí con trayectoria en ocho direcciones |
+| Cauto | 8 | Marcha de zancada reducida para guardia y entrada analógica lenta |
+| Arranque, Freno | 16 | Velocidad variable, fase por distancia y mezcla con reposo |
+| Pivote | 8 | Transferencia entre direcciones opuestas y flexión de pelvis |
+| CurvaIzq, CurvaDer | 16 | Cambio de rumbo de 90° con transición gradual entre ciclos |
+| Sprint | 1 | Carrera propia de Filo a 800 cm/s |
+
+Los archivos MM_* son derivados. Para cambiar las trayectorias editar `Source/JeanErickHerramientas/Private/BibliotecaFilo.cpp`. Para cambiar el grafo editar `ConstructorAnimFilo.cpp`. La regeneración reemplaza el grafo del ABP y las secuencias derivadas. Con el editor cerrado y JeanErickEditor compilado, desde la raíz en PowerShell se puede regenerar únicamente la animación sin rehacer los controles ni los montajes.
+
+```powershell
+& 'C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' "$PWD\JeanErick.uproject" -run=pythonscript "-script=$PWD\Tools\ConstruirBusquedaFilo.py" -SoloBusquedaFilo -unattended -nosplash
+```
+
+Verificar `FILO_BIBLIOTECA clips=65 canales=2`, compilación sin errores y `FILO_MM_GUARDADO`. El índice se reconstruye en la caché de Unreal. El proyecto mantiene los Blend Spaces de reserva. Para comparar locomoción, iniciar con `-game -FiloClasico` y repetir el mismo recorrido. Para registrar cambios de clip usar `-game -MedirBusqueda`. Para probar las ocho direcciones usar `-game -PruebaVistas -PruebaBusqueda`. Las imágenes quedan en Saved/Vistas/mm_*.png y las selecciones en las líneas FILO_MM del registro.
+
+### Postura de combate de Filo
+
+`KitFilo` mantiene la katana fuera durante 3,6 s después del último intercambio. Los ataques, la guardia, el círculo, Paso fantasma y la recepción de golpes reinician la cuenta. La postura visual por sí sola no concede defensa. Al final, el torso sigue la pose de la vaina mientras la espada cambia de la mano a la cadera izquierda. Un nuevo ataque tiene prioridad.
+
+En `ABP_Filo`, la base de piernas de `Filo_EnArmas` cede al primer intento de moverse. El torso conserva la postura a baja velocidad y se relaja al correr. Ambos slots siguen actualizando la locomoción durante el montaje. El nodo de apoyo limita la flexión de la muñeca izquierda a 20 grados respecto al antebrazo y corrige un apoyo desplazado más de 9 cm en reposo mediante un paso de 205 ms.
+
+Para regenerar los cuatro cortes y las dos poses desde la raíz, ejecutar `blender -b --factory-startup --python-exit-code 1 -P Arte/Filo/anim.py -- Arte/Filo/Anims combate`. El modo combate parte del FBX de Filo y conserva el esqueleto original. Usar `Tools/ImportarAnimsFilo.py` con `-SoloCortesFilo` como argumento de UnrealEditor-Cmd y regenerar el Blueprint con `Tools/ConstruirBusquedaFilo.py` y `-SoloBusquedaFilo`. Si se modifica el avance del combo, mantener sincronizados los tiempos y distancias de `cortes_con_paso` con los del arma.
+
+Con `-game -PruebaVistas -PruebaPostura` se generan capturas en `Saved/Vistas/postura_*.png`. Revisar el ángulo de la mano en sprint, el corte en movimiento, la transferencia de peso al parar y la salida de la postura. La prueba de carga comprueba el envainado después de la picada.
+
+### Controles y comprobaciones
+
+El orden de actualización previo a la física es KitFilo → ComponenteCombateJE → MovimientoFilo → CharacterMovement. Antes de simular la cápsula se consulta la entrada pendiente. El grafo de animación usa la velocidad y la aceleración que resultan de la simulación. Mantener ese orden al añadir acciones.
+
+| Prueba manual | Resultado esperado |
+| --- | --- |
+| Correr con Shift en diagonal, cambiar a la dirección opuesta y soltar | El sprint entra hasta 67° y se mantiene hasta 77°. No oscila en el límite. El cuerpo cambia de zancada y frena sin girar en círculo. |
+| Arrancar con A o D, caminar por una rampa y aterrizar en carrera | Los pies transfieren el apoyo, la pelvis absorbe el aterrizaje y la cámara recupera su altura. Revisar las dos direcciones desde el frente y de lado. |
+| Pulsar Ctrl justo antes de aterrizar y soltar la dirección | La esquiva conserva la dirección original durante un máximo de 180 ms. Al vencer, la acción se descarta. |
+| Recibir un impacto durante los primeros 130 ms de la esquiva | Aparece «Esquiva perfecta». Se descuentan hasta 150 ms de recarga una vez, sin acortar la animación comprometida. |
+| Mantener clic derecho y desplazarse | La guardia permite caminar al 29 % del trote. El arco dorado indica el tiempo que queda para una defensa perfecta. |
+| Mantener F, soltar y cambiar de dirección al confirmar contacto | El arco se llena, cambia a dorado y la mira confirma el contacto. Al terminar la pausa no vuelve el impulso en la dirección abandonada. |
+| Usar Q con un enemigo junto a una pared o precipicio | Se busca un aterrizaje transitable detrás o a un lado. Si no hay espacio no se consume la recarga. |
+| Separar a Filo de un grupo por un piso o una pared | Comprobar la pérdida de visión y el regreso a la persecución al volver al mismo nivel. |
+
+Desde PowerShell, con JeanErickEditor compilado, ejecutar `./Tools/ProbarFilo.ps1` desde la raíz. Añadir `-Completa` para incluir locomoción, combate, carga, picada y viaje. Los límites de FPS se aplican a las pruebas de respuesta. Para otra instalación de Unreal usar `-Editor` con la ruta de UnrealEditor.exe. Los registros quedan en Saved/QA_Filo_*.
+
+Comparar PRUEBA_PIES por estado y revisar PRUEBA_APOYO en los cambios de pose. El detector de contacto mide hasta que la bola del pie se levanta más de 4 cm. Puede incluir parte del despegue. La prueba de movimiento informa de la distribución sin sustituir la revisión de las poses. Para capturas laterales y frontales usar `-game -PruebaVistas`.
+
 ## Sangre (`SangreJE`)
 - `ASangreJE::Crear(Herido, Donde, Dir, Fuerza, Color)`: gotas que saltan, caen y dejan manchas unos 9 s. Sale sola en
   `AEnemigoJE::RecibirDanoJE` (más con golpes pesados y críticos, mucha al morir) y cuando Filo pierde vida.

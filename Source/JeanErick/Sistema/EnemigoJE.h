@@ -325,6 +325,9 @@ protected:
 
 private:
 	APawn* BuscarObjetivo() const;
+	bool VistaLibre(const APawn* Jugador) const;
+	float ProximaPercepcion = 0.f;
+	FVector Separacion = FVector::ZeroVector;
 	int32 ElegirAtaque(float Distancia) const;
 	float DistanciaDeseada() const;
 	void EmpezarAtaque(int32 i);

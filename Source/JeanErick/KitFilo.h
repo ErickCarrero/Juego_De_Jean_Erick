@@ -187,7 +187,16 @@ public:
 	bool HayAviso() const { return AvisoRestante > 0.f; }
 	// Estados que el HUD muestra como efectos activos.
 	bool EnGuardia() const { return bGuardia; }
+	bool EnArmas() const { return SinUsarKatana <= TiempoParaEnvainar; }
+	float GestoVaina() const
+	{
+		const float T = SinUsarKatana - TiempoParaEnvainar;
+		return FMath::SmoothStep(-.44f,-.055f,T)*(1.f-FMath::SmoothStep(.035f,.39f,T));
+	}
 	bool EsInvulnerable() const { return Invulnerable > 0.f; }
+	float ProgresoFoco() const;
+	float PulsoContacto() const { return FMath::Clamp((FinContacto-Reloj)/.155f,0.f,1.f); }
+	bool ContactoFuerte() const { return bContactoFuerte; }
 	bool EnCirculo() const { return TiempoCirculo > 0.f; }
 	FString TextoAviso() const;
 	FString MensajeVisible() const { return MensajeRestante > 0.f ? TextoMensaje : FString(); }
@@ -312,8 +321,13 @@ private:
 	/** Combos, ventanas, carga y feedback de impacto con la katana (Sistema/ComponenteCombateJE). */
 	UPROPERTY()
 	TObjectPtr<UComponenteCombateJE> Combate;
-	/** Se apreto esquivar en los cuadros del golpe: sale en cuanto termina el golpe. */
-	bool bEsquivaPendiente = false;
+	/** Una sola intención, con vencimiento y dirección capturada al pulsar. */
+	float EsquivaHasta = -1.f;
+	float FinContacto = -1.f;
+	bool bContactoFuerte = false;
+	bool bPremioEsquiva = false;
+	FVector DireccionEsquiva = FVector::ZeroVector;
+	void PedirEsquiva();
 	/** Ataque o habilidad apretado antes de tiempo: sale en cuanto la tabla de cancelaciones del combate
 	 *  lo deja (ComponenteCombateJE::PuedeCancelarCon), o se olvida pasado TiempoBuffer. Gana el ultimo apretado. */
 	EAccionGuardadaFilo AccionGuardada = EAccionGuardadaFilo::Nada;
@@ -360,7 +374,16 @@ private:
 	float CdPicada = 0.f;
 	/** Katana envainada: se saca al atacar y se guarda un rato despues. */
 	float SinUsarKatana = 10.f;
-	static constexpr float TiempoParaEnvainar = 1.2f;
+	UPROPERTY(Transient)
+	TObjectPtr<class UPoseableMeshComponent> Isamu;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimSequence>> ClipsIsamu;
+	TArray<FTransform> InicioIsamu;
+	int32 PoseIsamu = INDEX_NONE;
+	float FaseIsamu = 0.f;
+	void PrepararIsamu(ACharacter* C);
+	void ActualizarIsamu(ACharacter* C, float Dt);
+	static constexpr float TiempoParaEnvainar = 3.6f;
 	float Muerto = 0.f;
 	bool bF = false, bEsq = false;
 	// Solo pruebas automaticas: F mantenida y direccion de caminar forzadas.

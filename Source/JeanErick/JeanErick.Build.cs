@@ -23,6 +23,7 @@ public class JeanErick : ModuleRules
 			"SlateCore",
 			"MotionWarping",
 			"AnimGraphRuntime",
+			"PoseSearch", "BlendStack",
 			"GameplayAbilities",
 			"GameplayTags",
 			"GameplayTasks",

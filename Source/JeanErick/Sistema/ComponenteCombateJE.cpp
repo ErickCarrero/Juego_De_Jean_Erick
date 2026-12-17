@@ -629,7 +629,8 @@ bool UComponenteCombateJE::PicadaApoyada(ACharacter* C, float DeltaTime)
 	const float Z = C->GetActorLocation().Z;
 	const float Bajo = AlturaEspera - Z;
 	AlturaEspera = Z;
-	Frenado = Bajo < 2.f ? Frenado + DeltaTime : 0.f;
+	// La tolerancia mide velocidad, no centímetros por cuadro.
+	Frenado = Bajo < 120.f * DeltaTime ? Frenado + DeltaTime : 0.f;
 
 	// Justo debajo de los pies hay un personaje (monstruo): golpea ahi, antes de quedar empujando contra el.
 	if (const UCapsuleComponent* Capsula = C->GetCapsuleComponent())
@@ -903,8 +904,8 @@ void UComponenteCombateJE::PausaGolpe(AActor* Objetivo, float Segundos)
 	}
 	if (Objetivo)
 	{
-		Objetivo->CustomTimeDilation = 0.05f;
-		Pausados.AddUnique(Objetivo);
+		Pausados.FindOrAdd(Objetivo,Objetivo->CustomTimeDilation);
+		Objetivo->CustomTimeDilation = FMath::Min(.05f,Objetivo->CustomTimeDilation);
 	}
 	// El cuerpo de Filo tambien se frena: si no, la animacion queda congelada y la capsula sigue deslizandose.
 	if (ACharacter* C = Personaje())
@@ -939,17 +940,13 @@ void UComponenteCombateJE::TickPausa(float Dt)
 		Pausa = 0.f;
 		if (Mov && !VelocidadAntesPausa.IsZero() && Mov->IsMovingOnGround())
 		{
-			Mov->Velocity = FVector(VelocidadAntesPausa.X, VelocidadAntesPausa.Y, Mov->Velocity.Z);
+			// No devolver inercia anterior si se soltó el control o se invirtió en la pausa.
+			const FVector Pedido = C->GetPendingMovementInputVector().GetSafeNormal2D();
+			const float Impulso = FMath::Clamp(float(FVector::DotProduct(Pedido,VelocidadAntesPausa)),0.f,Mov->GetMaxSpeed());
+			Mov->Velocity = Pedido*Impulso + FVector(0,0,Mov->Velocity.Z);
 		}
 		VelocidadAntesPausa = FVector::ZeroVector;
-		for (const TWeakObjectPtr<AActor>& A : Pausados)
-		{
-			if (A.IsValid())
-			{
-				A->CustomTimeDilation = 1.f;
-			}
-		}
-		Pausados.Reset();
+		RestaurarPausa();
 		AplicarRitmo();
 	}
 }
@@ -1040,15 +1037,18 @@ void UComponenteCombateJE::Sonar(const TSoftObjectPtr<USoundBase>& Sonido, const
 	}
 }
 
-void UComponenteCombateJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void UComponenteCombateJE::RestaurarPausa()
 {
-	for (const TWeakObjectPtr<AActor>& A : Pausados)
+	for (const auto& Par : Pausados)
 	{
-		if (A.IsValid())
-		{
-			A->CustomTimeDilation = 1.f;
-		}
+		if (AActor* A = Par.Key.Get(); A && A->CustomTimeDilation == FMath::Min(.05f,Par.Value))
+			A->CustomTimeDilation = Par.Value;
 	}
 	Pausados.Reset();
+}
+
+void UComponenteCombateJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	RestaurarPausa();
 	Super::EndPlay(EndPlayReason);
 }

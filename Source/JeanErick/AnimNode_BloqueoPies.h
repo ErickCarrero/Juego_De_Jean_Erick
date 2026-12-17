@@ -46,9 +46,13 @@ struct JEANERICK_API FAnimNode_BloqueoPies : public FAnimNode_SkeletalControlBas
 	/** Segundos que tarda en volver a la animacion al soltarse. */
 	UPROPERTY(EditAnywhere, Category = "Apoyo")
 	float TiempoSoltar = 0.12f;
-	/** Apagado en el aire y en los ataques que mueven el cuerpo (root motion). */
+	/** Apagado en el aire y las volteretas. */
 	UPROPERTY(EditAnywhere, Category = "Apoyo", meta = (PinShownByDefault))
 	bool bActivo = true;
+	UPROPERTY(EditAnywhere, Category = "Apoyo", meta = (PinShownByDefault))
+	bool bRecolocar = false;
+	UPROPERTY(EditAnywhere, Category = "Manos", meta = (PinShownByDefault))
+	float CarreraLibre = 0.f;
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
@@ -64,8 +68,12 @@ private:
 		FVector Clavo = FVector::ZeroVector;        // donde quedo clavada la bola (mundo)
 		FVector Anterior = FVector::ZeroVector;     // donde la puso la animacion el cuadro anterior (mundo)
 		float Soltando = 0.f;                       // 1 -> 0 mientras vuelve a la animacion
+		bool bDespegueRapido = false;
 		FVector DesfaseAlSoltar = FVector::ZeroVector;
 	};
 	FPie Pies[2];
+	int32 PieEnPaso = INDEX_NONE;
+	float TiempoPaso = 0.f;
+	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
 	float Dt = 0.f;
 };

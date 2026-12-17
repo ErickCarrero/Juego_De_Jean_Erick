@@ -12,6 +12,14 @@ OUT = argv[0]
 RENDER = len(argv) > 1 and argv[1] == "render"
 os.makedirs(OUT, exist_ok=True)
 scn = bpy.context.scene
+COMBATE = "combate" in argv[1:]
+if COMBATE:
+    # El FBX base contiene el rig y la katana en centímetros, con root incluido.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scn = bpy.context.scene
+    scn.unit_settings.system = "METRIC"
+    scn.unit_settings.scale_length = .01
+    bpy.ops.import_scene.fbx(filepath=os.path.join(os.path.dirname(__file__), "SKM_Filo.fbx"), use_anim=False)
 
 A = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 M = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("SKM_Filo")][0]
@@ -28,12 +36,12 @@ def sel(objs, activo=None):
 scn.unit_settings.system = "METRIC"; scn.unit_settings.scale_length = 0.01
 sel([A, M], A)
 A.name = "Armature"
-A.scale = (100, 100, 100)
+A.scale = (1, 1, 1) if COMBATE else (100, 100, 100)
 bpy.context.view_layer.update()
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 bpy.ops.object.mode_set(mode="EDIT")
 eb = A.data.edit_bones
-r = eb.new("root"); r.head = (0, 0, 0); r.tail = (0, 10, 0); r.roll = 0
+r = eb.get("root") or eb.new("root"); r.head = (0, 0, 0); r.tail = (0, 10, 0); r.roll = 0
 for b in eb:
     if b.parent is None and b.name != "root":
         b.parent = r; b.use_connect = False
@@ -375,7 +383,47 @@ def costura_ciclica(ini, fin):
                 k.handle_right = (k.co.x + der / 3.0, k.co.y + pend * der / 3.0)
 
 ANIMS = {}
+def cortes_con_paso(claves, numero):
+    # Mismo avance que AvanzarPaso en el juego. Una pierna soporta el peso
+    # mientras la otra despega. El desplazamiento real lo aporta la cápsula.
+    largo = numero == 3
+    a,b,d = (3,10,.60) if largo else (2,8,.30)
+    def fase(f,ini,fin):
+        x=max(0,min(1,(f-ini)/(fin-ini)))
+        return x*x*(3-2*x)
+    poses=[]
+    p=dict(REPOSO)
+    for f,k in claves:
+        p=completar(k,p)
+        poses.append((f,p))
+    for f in range(claves[-1][0]+1):
+        for (i,u),(j,v) in zip(poses,poses[1:]):
+            if i<=f<=j: break
+        t=fase(f,i,j)
+        p=dict(u)
+        for key,x in u.items():
+            y=v[key]
+            if isinstance(x,tuple):
+                p[key]=tuple(a0+(a1-a0)*t for a0,a1 in zip(x,y))
+            elif type(x) in (float,int) and y is not None:
+                p[key]=x+(y-x)*t
+        avance=d*fase(f,a,b)
+        for lado,base,yaw,dr in [('R',-.07,18,.02),('L',.08,-8,-.02)]:
+            lider=(lado=='R') != (numero==2)
+            ini,fin=(a-1,b) if lider else (b-2,b+7)
+            s=fase(f,ini,fin)
+            elevacion=(.135 if largo else .096)*math.sin(math.pi*s)
+            p['pie'+lado]=(dr,base+d*s-avance,elevacion,yaw)
+        # Evitar extender la pierna de apoyo por sumar el avance a la pelvis.
+        x,y,z=p['cadera']
+        p['cadera']=(x,.30*y,min(-.05,z))
+        yield f,p
+
 def animacion(nombre, inicio, claves, loop=False):
+    if COMBATE and nombre not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_EnArmas','Filo_Vaina'):
+        return
+    if nombre in ('Filo_Corte1','Filo_Corte2','Filo_Corte3'):
+        claves=list(cortes_con_paso(claves,int(nombre[-1])))
     previo = dict(REPOSO)
     fin = inicio
     ultimo_q = {}
@@ -800,12 +848,13 @@ def _fuerte(f):
     # pies en el mundo: el izquierdo empuja y el derecho da el paso largo; al final el izquierdo se acomoda
     pr = zancada(f, 10, 15, -0.28, 1.5, alto=0.18, dr0=0.05, dr1=0.04, yaw0=25, yaw1=12, punta=30)
     if f < 8:
-        pr = mezcla(pie(-0.07, dr=0.02, yaw=18), pie(-0.28, dr=0.05, yaw=25), suave(f / 8.0))
-    pl = pie(0.24, dr=-0.03, yaw=-10) if f < 8 else zancada(f, 13, 20, 0.24, 1.02, alto=0.08, dr0=-0.03, dr1=-0.05, yaw0=-10, yaw1=-20)
+        pr = zancada(f,0,4,-.07,-.28,alto=.065,dr0=.02,dr1=.05,yaw0=18,yaw1=25,punta=10)
+    # El combo puede cancelar en el cuadro 24. Completar el arrastre antes,
+    # sin plantar atrás y volver a levantar el pie durante la mezcla.
+    pl = zancada(f, 12, 23, .24, 1.68, alto=.16, dr0=-.03, dr1=-.02, yaw0=-10, yaw1=-8)
     if f < 8:
-        pl = mezcla(pie(0.08, dr=-0.02, yaw=-8), pie(0.24, dr=-0.03, yaw=-10), suave(f / 8.0))
+        pl = zancada(f,4,8,.08,.24,alto=.06,dr0=-.02,dr1=-.03,yaw0=-8,yaw1=-10,punta=9)
     if f >= 22:
-        pl = zancada(f, 24, 30, 1.02, 1.68, alto=0.06, dr0=-0.05, dr1=-0.02, yaw0=-20, yaw1=-8)
         pr = zancada(f, 28, 33, 1.5, 1.53, alto=0.03, dr0=0.04, dr1=0.02, yaw0=12, yaw1=18, punta=8)
     return dict(avance=_avance_fuerte(f), pies_mundo=True, pieR=pr, pieL=pl)
 CUERPOS = {}
@@ -902,6 +951,20 @@ def _ninja(f):
                 manoL=(-0.24, -0.04 + 0.06 * s, 1.06 - 0.03 * s))
 ciclo("Filo_SprintNinja", 2400, 14, NINJA, NINJA_PIERNA, 7, _ninja, paso=1)
 
+# Guardia baja asimétrica. Mantiene los apoyos de Idle al bajar el centro de masa.
+ARMAS = dict(IDLE, giro=-12, torso=17, inclina=10, cabeza=-4,
+             mano=(.15,.40,1.06), hoja=(-.21,.88,.43), filo=(-.17,.47,-.86),
+             manoL=(-.22,.26,1.07), cadera=(.012,.018,-.095))
+animacion("Filo_EnArmas", 2500, [
+    (0, ARMAS),
+    (15, dict(torso=18, mano=(.14,.41,1.07), manoL=(-.215,.265,1.08))),
+    (30, dict(inclina=8.7, mano=(.14,.405,1.083), hoja=(-.19,.87,.46), cadera=(.006,.018,-.087))),
+    (48, dict(inclina=9.6, torso=16, mano=(.155,.40,1.066), manoL=(-.23,.26,1.073))),
+    (60, ARMAS)], loop=True)
+VAINA = dict(IDLE, giro=0, torso=24, inclina=10, cabeza=5, mano=(-.255,.16,1.0),
+             hoja=(-.12,-.86,-.5), filo=(0,.5,-.86), manoL=(-.315,.035,.92))
+animacion("Filo_Vaina", 2600, [(0, VAINA),(10, VAINA)], loop=True)
+
 # ---------------------------------------------------------------- vistas previas
 if RENDER:
     scn.render.engine = "CYCLES"
@@ -951,5 +1014,6 @@ for nombre, (ini, fin, loop) in ANIMS.items():
                              bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
                              use_armature_deform_only=False)
     print("ANIM_FBX", nombre, ini, fin)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Filo_anims.blend"))
+if not COMBATE:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Filo_anims.blend"))
 print("ANIM_FIN")

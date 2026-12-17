@@ -1,10 +1,10 @@
 // Animacion de Filo. Esta clase es la base (Parent Class) del Animation Blueprint ABP_Filo: aqui se leen el
-// personaje y su movimiento y se dejan listas las variables; el ABP solo mezcla (maquina de estados, Blend
-// Spaces, capa de ataques, ajustes de huesos, Foot IK y fisica de la bufanda). Todas las reglas de las
+// personaje y su movimiento. El ABP combina Motion Matching, capa de ataques, ajustes de huesos,
+// Foot IK y fisica de la bufanda. Todas las reglas de las
 // transiciones se calculan aqui (variables bR_*), asi que la maquina de estados se lee facil.
 //
 // Estados de la maquina "Locomocion":
-//   Quieto, ArrancarCaminar, ArrancarCorrer, Mover (Blend Space de 8 direcciones x velocidad), Sprint,
+//   Quieto, ArrancarCaminar, ArrancarCorrer, Mover y Sprint (Pose Search, Blend Spaces con -FiloClasico),
 //   Frenar (va al ritmo de la velocidad: los pies no patinan), GirarIzq, GirarDer (giro en el sitio),
 //   SaltoInicio, SaltoBucle, Caida, DobleSalto, Aterrizar.
 
@@ -59,6 +59,7 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_FrenarQuieto = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_FrenarMover = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_Sprint = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Locomocion") bool bBusquedaActiva = true;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_SalirSprint = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarIzq = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarDer = false;
@@ -80,6 +81,14 @@ public:
 	/** 1 = los ataques solo mueven el torso (las piernas siguen caminando o corriendo). */
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	float PesoSoloTorso = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
+	float PesoEnArmas = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
+	float PesoBaseCombate = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
+	float PesoVaina = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
+	float ManosLibres = 0.f;
 	/** Rotacion del hueso root en espacio de la malla: giro en el sitio + inclinacion en curvas y arranques. */
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	FRotator GiroRaiz = FRotator::ZeroRotator;
@@ -107,9 +116,11 @@ public:
 	FVector PelvisIK = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|IK")
 	float AlfaPiesIK = 0.f;
-	/** Clavar en el piso los pies apoyados (apagado en el aire y en ataques con root motion). */
+	/** Clavar en el piso los pies apoyados, salvo en el aire y las volteretas. */
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|IK")
 	bool bBloquearPies = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|IK")
+	bool bAjustarApoyos = false;
 
 	/** Para las pruebas: estado actual de la locomocion y cuanto lleva en el. */
 	FName EstadoLocomocion() const { return Estado; }
@@ -157,4 +168,9 @@ private:
 	float IzqZ = 0.f;
 	float DerZ = 0.f;
 	float PelvisZ = 0.f;
+	float Amortiguacion = 0.f;
+	float VelPreviaZ = 0.f;
+	float PasoLateral = 1.f;
+	FName UltimoClip = NAME_None;
+	bool bPasoDerecho = false;
 };

@@ -1,4 +1,7 @@
 #include "KitFilo.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimMontage.h"
 #include "HudFilo.h"
 #include "InterfazJE.h"
 #include "FiloAnimInstance.h"
@@ -212,6 +215,7 @@ void AEfectoNiebla::Tick(float DeltaSeconds)
 UKitFilo::UKitFilo()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PrePhysics;
 }
 
 TArray<UKitFilo*> UKitFilo::Kits()
@@ -336,6 +340,7 @@ void UKitFilo::BeginPlay()
 		// malla que sigue la pose (asi se puede cambiar de arma); si no, Filo queda como siempre.
 		Equipo = UComponenteEquipoJE::Asegurar(C, TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"),
 			TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana"));
+		if (FParse::Param(FCommandLine::Get(),TEXT("Isamu"))) PrepararIsamu(C);
 
 		// Anillo del Circulo de filos.
 		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -539,16 +544,22 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
 	// o muerto no se lee nada.
 	const bool bLibre = !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
-	const bool bIzqAhora = bLibre && UMovimientoFilo::Pulsada(C, IALigero);
+	if (!bLibre)
+	{
+		EsquivaHasta = -1.f;
+		AccionGuardada = EAccionGuardadaFilo::Nada;
+	}
+	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
+	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero);
 	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
-	const bool bQAhora = bLibre && UMovimientoFilo::Pulsada(C, IAPaso);
-	const bool bRAhora = bLibre && UMovimientoFilo::Pulsada(C, IACirculo);
-	const bool bFAhora = bLibre && (UMovimientoFilo::Pulsada(C, IAFuerte) || bPruebaMantenerF);
+	const bool bQAhora = UMovimientoFilo::Pulsada(C, IAPaso);
+	const bool bRAhora = UMovimientoFilo::Pulsada(C, IACirculo);
+	const bool bFAhora = UMovimientoFilo::Pulsada(C, IAFuerte) || bPruebaMantenerF;
 	if (!PruebaMover.IsNearlyZero())
 	{
 		C->AddMovementInput(PruebaMover);
 	}
-	const bool bEsqAhora = bLibre && UMovimientoFilo::Pulsada(C, IAEsquivar);
+	const bool bEsqAhora = UMovimientoFilo::Pulsada(C, IAEsquivar);
 
 	const bool bEnCirculo = TiempoCirculo > 0.f;
 	if (bEnCirculo)
@@ -561,38 +572,37 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		// el golpe termine (el ataque se compromete) y sale solo.
 		if (Combate)
 		{
-			Combate->FijarPesadoMantenido(bFAhora);
+			Combate->FijarPesadoMantenido(bLibre && bFAhora);
 		}
 		// Esquivar tiene prioridad: borra lo que estuviera guardado.
-		if (bEsqAhora && !bEsq)
+		if (bLibre && bEsqAhora && !bEsq) PedirEsquiva();
+		const bool bPrioridad = Reloj <= EsquivaHasta;
+		const bool bAceptar = bLibre && !bPrioridad;
+		if (bPrioridad && CdEsquivar <= 0.f && Ocupado <= 0.f && C->GetCharacterMovement()->IsMovingOnGround()
+			&& (!Combate || Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
 		{
-			bEsquivaPendiente = true;
-			AccionGuardada = EAccionGuardadaFilo::Nada;
-		}
-		if (bEsquivaPendiente && !(Combate && !Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
-		{
-			bEsquivaPendiente = false;
 			Esquivar();
+			EsquivaHasta = -1.f;
 		}
-		if (bIzqAhora && !bIzq && !bGuardia)
+		if (bAceptar && bIzqAhora && !bIzq && !bGuardia)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Ligero);
 		}
-		if (bFAhora && !bF && !bGuardia)
+		if (bAceptar && bFAhora && !bF && !bGuardia)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Pesado);
 		}
-		if (bQAhora && !bQ)
+		if (bAceptar && bQAhora && !bQ)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Paso);
 		}
-		if (bRAhora && !bR)
+		if (bAceptar && bRAhora && !bR)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Circulo);
 		}
-		IntentarAccionGuardada(DeltaTime);
-		// Guardia: mientras mantienes el clic derecho pone la katana de frente y se planta.
-		if (bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
+		if (bAceptar) IntentarAccionGuardada(DeltaTime);
+		// Guardia móvil. El primer instante abre la defensa perfecta.
+		if (!bPrioridad && bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
 		{
 			bGuardia = true;
 			if (Combate)
@@ -621,7 +631,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			// Atacando se mueve a menos de la mitad: puede acomodarse, pero el corte pesa y no se patina por el mapa.
 			// En cuanto el ataque se suelta (moverse lo corta desde SalidaMovimiento) vuelve a la velocidad normal.
-			Movimiento->FactorVelocidad = bGuardia ? 0.f : (Combate && Combate->Atacando() ? FactorAlAtacar : 1.f);
+			Movimiento->FactorVelocidad = bGuardia ? .29f : (Combate && Combate->Atacando() ? FactorAlAtacar : 1.f);
 		}
 	}
 	// Katana envainada: sale al atacar (o al ponerse en guardia / el circulo) y vuelve a la vaina despues de un rato.
@@ -629,7 +639,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		const bool bUsa = (Combate && Combate->Atacando()) || bGuardia || TiempoCirculo > 0.f;
 		SinUsarKatana = bUsa ? 0.f : SinUsarKatana + DeltaTime;
-		Equipo->Envainar(SinUsarKatana > TiempoParaEnvainar);
+		Equipo->Envainar(!EnArmas());
 	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
@@ -637,6 +647,74 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	bR = bRAhora;
 	bF = bFAhora;
 	bEsq = bEsqAhora;
+	if (Isamu) ActualizarIsamu(C,DeltaTime);
+}
+
+// La malla original sigue evaluando los montajes y el movimiento de raíz.
+// El modelo opcional sólo recibe la pose visual y comparte la cápsula del jugador.
+void UKitFilo::PrepararIsamu(ACharacter* C)
+{
+	auto* Mesh = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Personajes/Isamu/SK_Isamu.SK_Isamu"));
+	if (!Mesh) return;
+	for (const TCHAR* Nombre : {TEXT("Guardia"),TEXT("Caminar"),TEXT("Correr"),TEXT("Sprint"),TEXT("Esquiva"),
+		TEXT("Horizontal"),TEXT("Ascendente"),TEXT("Estocada"),TEXT("Desvio"),TEXT("Impacto")})
+	{
+		auto* Clip = LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Isamu/AN_%s.AN_%s"),Nombre,Nombre));
+		if (!Clip || Clip->GetSkeleton()!=Mesh->GetSkeleton()) return;
+		ClipsIsamu.Add(Clip);
+	}
+	Isamu=NewObject<UPoseableMeshComponent>(C,TEXT("Isamu"));
+	Isamu->SetupAttachment(C->GetRootComponent());
+	Isamu->SetRelativeTransform(C->GetMesh()->GetRelativeTransform());
+	Isamu->SetSkinnedAssetAndUpdate(Mesh);
+	Isamu->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Isamu->SetCanEverAffectNavigation(false);
+	Isamu->RegisterComponent();
+	C->GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	C->GetMesh()->SetHiddenInGame(true,true);
+	ActualizarIsamu(C,0.f);
+}
+
+void UKitFilo::ActualizarIsamu(ACharacter* C,float Dt)
+{
+	auto* Anim=C->GetMesh()->GetAnimInstance();
+	auto* Mont=Anim?Anim->GetCurrentActiveMontage():nullptr;
+	const float V=C->GetVelocity().Size2D();
+	int32 P=V<12.f?0:V<310.f?1:V<705.f?2:3;
+	if (Mont && Mont==AMEsquivar) P=4;
+	else if (Mont && Mont==AMGolpe) P=9;
+	else if (Combate && Combate->Atacando()) P=Combate->SerieActual()==ESerieAtaqueJE::Pesado?7:5+Combate->PasoActual()%3;
+	else if (bGuardia) P=8;
+	auto& Local=Isamu->BoneSpaceTransforms;
+	if (Local.IsEmpty()) return;
+	if (P!=PoseIsamu)
+	{
+		InicioIsamu=Local;
+		FaseIsamu=PoseIsamu==INDEX_NONE?.15f:0.f;
+		PoseIsamu=P;
+		UE_LOG(LogTemp,Display,TEXT("ISAMU_POSE %s huesos=%d"),*ClipsIsamu[P]->GetName(),Local.Num());
+	}
+	FaseIsamu+=Dt;
+	const UAnimSequence* Clip=ClipsIsamu[P];
+	const float Largo=Clip->GetPlayLength();
+	float Tiempo=FMath::Fmod(FaseIsamu,Largo);
+	if (P==4 || P==9) Tiempo=Largo*FMath::Clamp(Anim->Montage_GetPosition(Mont)/Mont->GetPlayLength(),0.f,1.f);
+	else if (P>=5 && P<=7)
+	{
+		// Alinear el filo con los cuadros de impacto del kit y respetar la pausa de carga.
+		const float Golpe=Combate->SerieActual()==ESerieAtaqueJE::Pesado?14.f:P==5?7.f:P==6?8.f:10.f;
+		Tiempo=FMath::Min(Largo,Combate->TiempoAnimado()*(P==5?18.f:P==6?21.f:24.f)/(2.f*Golpe));
+	}
+	else if (P==8) Tiempo=FMath::Min(.20f,FaseIsamu);
+	const FAnimExtractContext Contexto(double(Tiempo),false);
+	const float Peso=FMath::SmoothStep(0.f,P>=4?.075f:.14f,FaseIsamu);
+	for (int32 I=0;I<Local.Num();++I)
+	{
+		FTransform Destino;
+		Clip->GetBoneTransform(Destino,FSkeletonPoseBoneIndex(I),Contexto,false);
+		Local[I].Blend(InicioIsamu[I],Destino,Peso);
+	}
+	Isamu->MarkRefreshTransformDirty();
 }
 
 void UKitFilo::PrepararPruebaCombate()
@@ -688,6 +766,80 @@ void UKitFilo::PrepararPruebaCombate()
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
 
+	// -PruebaCombate -PruebaRespuesta. Usa la cola real y el movimiento de la cápsula.
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaRespuesta")))
+	{
+		if (Monstruo.IsValid()) Monstruo->SetActorLocation(Pies+FVector(3400,0,0));
+		Despues(.6f,[this]()
+		{
+			Ocupado=.09f;
+			Personaje()->AddMovementInput(FVector::RightVector);
+			GuardarAccion(EAccionGuardadaFilo::Ligero);
+			PedirEsquiva();
+		});
+		Despues(.765f,[this,Monstruo]()
+		{
+			if (!Monstruo.IsValid()) return;
+			const float Vida = VidaActual(), Cd = CdEsquivar;
+			RecibirGolpe(Monstruo.Get(),10.f,false);
+			const float Premio = CdEsquivar;
+			RecibirGolpe(Monstruo.Get(),10.f,false);
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA esquiva_perfecta=%d"),int32(VidaActual()==Vida && Premio<Cd && CdEsquivar==Premio));
+		});
+		Despues(.82f,[this]()
+		{
+			const bool Ok = Invulnerable>0 && Personaje()->GetActorForwardVector().Y>.95 &&
+				AccionGuardada==EAccionGuardadaFilo::Nada && EsquivaHasta<0;
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA direccion_y_prioridad=%d"),int32(Ok));
+		});
+		Despues(1.65f,[this](){ Ocupado=.36f; PedirEsquiva(); });
+		Despues(2.14f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA caducidad=%d"),int32(EsquivaHasta<Reloj && CdEsquivar<=0.f));
+			CdEsquivar=.11f;
+			PedirEsquiva();
+		});
+		Despues(2.4f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA fin_recarga=%d"),int32(Invulnerable>0 && EsquivaHasta<0));
+		});
+		Despues(3.3f,[this](){ PruebaMover=FVector::ForwardVector; });
+		Despues(3.95f,[this](){ PruebaMover=-FVector::ForwardVector; });
+		Despues(4.09f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA inversion=%d vx=%.1f"),int32(Personaje()->GetVelocity().X<0),Personaje()->GetVelocity().X);
+			PruebaMover=FVector::ZeroVector;
+		});
+		Despues(4.7f,[this]()
+		{
+			ACharacter* Ch=Personaje();
+			Ch->SetActorLocation(Ch->GetActorLocation()+FVector(0,0,46));
+			Ch->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+			Ch->GetCharacterMovement()->Velocity=FVector(0,0,-540);
+			PedirEsquiva();
+		});
+		Despues(4.94f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA aterrizaje=%d"),int32(Invulnerable>0 && EsquivaHasta<0));
+		});
+		Despues(5.65f,[this,Monstruo]()
+		{
+			if (Monstruo.IsValid()) Monstruo->SetActorLocation(Personaje()->GetActorLocation()+FVector(165,0,-900));
+		});
+		Despues(6.14f,[this,Monstruo]()
+		{
+			if (!Monstruo.IsValid()) return;
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA otro_piso=%d"),int32(!Monstruo->EstaPreparando()));
+			Monstruo->SetActorLocation(Personaje()->GetActorLocation()+FVector(165,0,-96));
+		});
+		Despues(6.65f,[this,Monstruo]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("RESPUESTA mismo_piso=%d"),int32(Monstruo.IsValid() && Monstruo->EstaPreparando()));
+			GEngine->Exec(GetWorld(),TEXT("quit"));
+		});
+		return;
+	}
+
 	// -PruebaCargaF: mantiene la F 3 s quieto y 3 s caminando, anotando donde queda Filo.
 	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF")))
 	{
@@ -724,8 +876,9 @@ void UKitFilo::PrepararPruebaCombate()
 		Despues(15.0f, [this]() { if (ACharacter* Ch = Personaje()) { Ch->Jump(); } });
 		Despues(15.3f, [this, Aire]() { GuardarAccion(EAccionGuardadaFilo::Pesado); Aire(TEXT("aire_F_en_enfriamiento")); });
 		Despues(15.4f, [Aire]() { Aire(TEXT("aire_F_en_enfriamiento_despues")); });
-		Despues(17.5f, [Aire]() { Aire(TEXT("aire_final")); });
-		Despues(18.f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
+		Despues(16.f, [Aire]() { Aire(TEXT("aire_en_armas")); });
+		Despues(19.8f, [Aire]() { Aire(TEXT("aire_final")); });
+		Despues(20.f, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
 		return;
 	}
 
@@ -775,7 +928,7 @@ void UKitFilo::PrepararPruebaCombate()
 			Despues(T0 + 0.5f, [Estado]() { Estado(TEXT("cayendo")); });
 			Despues(T0 + 1.2f, [Estado]() { Estado(TEXT("despues de la picada")); });
 			// Esquivar y volver a atacar: los dos tienen que salir.
-			Despues(T0 + 1.3f, [this]() { bEsquivaPendiente = true; });
+			Despues(T0 + 1.3f, [this]() { PedirEsquiva(); });
 			Despues(T0 + 1.45f, [Estado]() { Estado(TEXT("esquiva apretada")); });
 			Despues(T0 + 2.2f, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
 			Despues(T0 + 2.4f, [Estado]() { Estado(TEXT("ataque apretado")); });
@@ -991,7 +1144,9 @@ void UKitFilo::IntentarAccionGuardada(float DeltaTime)
 	// cancelaciones del combate). En guardia solo se guardan habilidades: los ataques ni se guardan.
 	const EAccionJE Tipo = AccionGuardada == EAccionGuardadaFilo::Ligero ? EAccionJE::Ligero
 		: AccionGuardada == EAccionGuardadaFilo::Pesado ? EAccionJE::Pesado : EAccionJE::Habilidad;
-	if (Ocupado > 0.f || (Combate && !Combate->PuedeCancelarCon(Tipo)))
+	const float Cd = AccionGuardada == EAccionGuardadaFilo::Paso ? CdPaso :
+		AccionGuardada == EAccionGuardadaFilo::Circulo ? CdCirculo : 0.f;
+	if (Ocupado > 0.f || (Cd > 0.f && Cd <= AccionGuardadaRestante) || (Combate && !Combate->PuedeCancelarCon(Tipo)))
 	{
 		AccionGuardadaRestante -= DeltaTime;
 		if (AccionGuardadaRestante <= 0.f)
@@ -1235,6 +1390,10 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		LlenarKatana(Katana);
 	}
 	Combate->Arma = Katana;
+	// Primero intención, después estado de combate, límites de marcha y finalmente la cápsula.
+	Combate->AddTickPrerequisiteComponent(this);
+	Movimiento->AddTickPrerequisiteComponent(Combate);
+	C->GetCharacterMovement()->AddTickPrerequisiteComponent(Movimiento);
 
 	TWeakObjectPtr<UKitFilo> Yo(this);
 	// La hoja que se ve (el equipo se arma despues del combate: se lee en cada golpe).
@@ -1351,6 +1510,8 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		// Chispa del impacto: un tajo chico cruzado sobre el objetivo (dorado y doble si es critico o pesado).
 		const float Eje=(Objetivo->GetActorLocation()-K->GetOwner()->GetActorLocation()).Rotation().Yaw;
 		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
+		K->FinContacto = K->Reloj + .155f;
+		K->bContactoFuerte = bFuerte;
 		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, 44.f),
 			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		if (bFuerte)
@@ -1583,6 +1744,10 @@ AEnemigoJE* UKitFilo::ObjetivoApuntado() const
 		const float Puntos = Cos * 2.f - Dist / 1600.f;
 		if (Puntos > MejorPuntos)
 		{
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(FiloVisibilidad),false,C);
+			Q.AddIgnoredActor(*It);
+			if (GetWorld()->LineTraceTestByChannel(C->GetActorLocation(),It->GetActorLocation()+FVector(0,0,80),ECC_Visibility,Q))
+				continue;
 			MejorPuntos = Puntos;
 			Mejor = *It;
 		}
@@ -1610,14 +1775,41 @@ void UKitFilo::PasoFantasma()
 	}
 	// Se deshace en niebla donde estaba, deja un rastro de humo y reaparece detras del monstruo
 	// saliendo de otra nube, con un corte desde la cadera.
-	if (Combate)
-	{
-		Combate->Interrumpir();
-	}
 	const FVector Antes = C->GetActorLocation();
-	FVector Hacia = M->GetActorLocation() - Antes;
-	Hacia.Z = 0.f;
-	const FVector Dir = Hacia.GetSafeNormal();
+	const FVector ObjetivoBase = M->GetActorLocation();
+	const FVector Hacia = (ObjetivoBase-Antes).GetSafeNormal2D();
+	FVector Dir = Hacia.IsNearlyZero() ? C->GetActorForwardVector() : Hacia;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(FiloDestino),false,C);
+	Q.AddIgnoredActor(M);
+	const float Alto = C->GetSimpleCollisionHalfHeight();
+	bool bLlego = false;
+	// Si la salida cae en el vacío o dentro de una pared, probar ambos flancos.
+	for (float Angulo : {0.f,45.f,-45.f,90.f,-90.f})
+	{
+		const FVector Lado = Dir.RotateAngleAxis(Angulo,FVector::UpVector);
+		const FVector Centro = ObjetivoBase + Lado*170.f;
+		FHitResult Suelo;
+		if (!GetWorld()->LineTraceSingleByChannel(Suelo,Centro+FVector(0,0,50),Centro-FVector(0,0,85),ECC_Pawn,Q)
+			|| !C->GetCharacterMovement()->IsWalkable(Suelo)) continue;
+		const FVector Pos = Suelo.ImpactPoint + FVector(0,0,Alto+4.f);
+		if (GetWorld()->LineTraceTestByChannel(ObjetivoBase+FVector(0,0,Alto),Pos,ECC_Pawn,Q)) continue;
+		if (GetWorld()->OverlapBlockingTestByChannel(Pos,FQuat::Identity,ECC_Pawn,
+			FCollisionShape::MakeCapsule(C->GetSimpleCollisionRadius(),Alto),Q)) continue;
+		if (C->TeleportTo(Pos,(-Lado).Rotation()))
+		{
+			Dir = Lado;
+			bLlego = true;
+			break;
+		}
+	}
+	if (!bLlego)
+	{
+		Mensaje(TEXT("Sin espacio para el paso"),FLinearColor(1.f,.75f,.34f),.7f);
+		return;
+	}
+	const FVector Llegada = C->GetActorLocation();
+	if (Combate) Combate->Interrumpir();
+	bGuardia = false;
 	AEfectoNiebla::Crear(GetWorld(), Antes, 1.15f, 1.0f, 12);
 	const int32 Rastro = 5;
 	for (int32 i = 1; i < Rastro; ++i)
@@ -1625,13 +1817,11 @@ void UKitFilo::PasoFantasma()
 		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / float(Rastro)) + FVector(0.f, 0.f, -20.f);
 		AEfectoNiebla::Crear(GetWorld(), P, 0.45f, 0.45f + i * 0.06f, 4);
 	}
-	const FVector Detras = M->GetActorLocation() + Dir * 170.f;
-	const FVector Llegada(Detras.X, Detras.Y, M->GetActorLocation().Z + C->GetDefaultHalfHeight() + 5.f);
-	C->TeleportTo(Llegada, (-Dir).Rotation());
 	C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	MirarHacia(M->GetActorLocation());
 	AEfectoNiebla::Crear(GetWorld(), Llegada, 1.0f, 0.85f, 10);
 	const float Vel = 1.15f;
+	SinUsarKatana = 0.f;
 	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
 	if (!bConAnim)
 	{
@@ -1919,6 +2109,13 @@ void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
 	}
 }
 
+float UKitFilo::ProgresoFoco() const
+{
+	if (bGuardia && VentanaParry > 0.f)
+		return FMath::Max(0.f,1.f-(Reloj-InicioGuardia)/VentanaParry);
+	return Combate && Combate->Cargando() ? Combate->Carga() : 0.f;
+}
+
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();
@@ -1926,14 +2123,25 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	{
 		return;
 	}
+	SinUsarKatana = 0.f;
 	AvisoRestante = 0.f;
 	FVector Hacia = Monstruo->GetActorLocation() - C->GetActorLocation();
 	Hacia.Z = 0.f;
 	const bool bDeFrente = FVector::DotProduct(Hacia.GetSafeNormal(), C->GetActorForwardVector()) > 0.f;
 
-	if (TiempoCirculo > 0.f)
+	if (Muerto > 0.f || TiempoCirculo > 0.f)
 	{
 		return; // en el circulo nadie llega a pegarte bien
+	}
+	if (Invulnerable > 0.f)
+	{
+		if (!bPremioEsquiva && Invulnerable >= .29f)
+		{
+			bPremioEsquiva = true;
+			CdEsquivar = FMath::Max(Ocupado,CdEsquivar-.15f);
+			Mensaje(TEXT("Esquiva perfecta"),FLinearColor(.26f,1.f,.87f),.65f);
+		}
+		return;
 	}
 	if (bGuardia && bDeFrente && !bImparable)
 	{
@@ -1990,10 +2198,6 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		return;
 	}
 
-	if (Invulnerable > 0.f || Muerto > 0.f)
-	{
-		return; // lo esquivo (o ya esta en el piso)
-	}
 	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
 	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
@@ -2037,7 +2241,8 @@ void UKitFilo::Morir()
 		TextoMuerte = FString::Printf(TEXT("Bajas de la partida: %d\n%s"), Partida->Bajas(),
 			Perdido.IsEmpty() ? TEXT("No llevabas objetos") : *(TEXT("Perdiste: ") + Perdido));
 	}
-	bEsquivaPendiente = false;
+	EsquivaHasta = -1.f;
+	AccionGuardada = EAccionGuardadaFilo::Nada;
 	if (Combate)
 	{
 		Combate->Interrumpir();
@@ -2105,6 +2310,15 @@ void UKitFilo::Picada()
 	}
 }
 
+void UKitFilo::PedirEsquiva()
+{
+	constexpr float Anticipo = .18f;
+	if (CdEsquivar > Anticipo || !AMEsquivar) return;
+	EsquivaHasta = Reloj + Anticipo;
+	DireccionEsquiva = Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector;
+	AccionGuardada = EAccionGuardadaFilo::Nada;
+}
+
 void UKitFilo::Esquivar()
 {
 	ACharacter* C = Personaje();
@@ -2113,7 +2327,7 @@ void UKitFilo::Esquivar()
 		return;
 	}
 	// Hacia donde apunta el control; sin control, hacia adelante.
-	FVector Dir = Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector;
+	FVector Dir = Reloj <= EsquivaHasta ? DireccionEsquiva : (Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector);
 	if (Dir.IsNearlyZero())
 	{
 		Dir = C->GetActorForwardVector();
@@ -2134,6 +2348,7 @@ void UKitFilo::Esquivar()
 	}
 	TocarMontaje(AMEsquivar, 1.2f);
 	Invulnerable = 0.42f;
+	bPremioEsquiva = false;
 	CdEsquivar = EsperaEsquivar;
 	Avisar(EtiquetasJE::Evento_Esquivar);
 	Ocupado = 0.4f;
@@ -2269,7 +2484,7 @@ void UKitFilo::PrepararPrueba()
 
 void UKitFilo::Foto(const FString& Nombre)
 {
-	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / (Nombre + TEXT(".png")), false, false);
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Vistas") / ((Isamu ? FString(TEXT("Isamu_")) : FString()) + Nombre + TEXT(".png")), false, false);
 }
 
 void UKitFilo::PrepararVistas()
@@ -2314,6 +2529,79 @@ void UKitFilo::PrepararVistas()
 			Despues(Desde + Paso * I, [this, Archivo]() { Foto(Archivo); });
 		}
 	};
+	// -PruebaVistas -PruebaBusqueda. Mismo suelo, orientación fija para comprobar las ocho direcciones.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaPostura")))
+	{
+		YawVista = 0.f;
+		Movimiento->bPruebaOrientar = false;
+		if (auto* Camara = C->FindComponentByClass<USpringArmComponent>())
+		{
+			Camara->TargetArmLength = 470.f;
+			Camara->bUsePawnControlRotation = false;
+			Camara->SetUsingAbsoluteRotation(true);
+			Camara->SetWorldRotation(FRotator(-9.f,135.f,0.f));
+		}
+		auto Ver = [this](const TCHAR* Nombre)
+		{
+			auto* M = Personaje()->GetMesh();
+			const auto* Anim = Cast<UFiloAnimInstance>(M->GetAnimInstance());
+			const FVector Mano = M->GetSocketLocation(TEXT("hand_l"));
+			const FVector Antebrazo = (Mano-M->GetSocketLocation(TEXT("lowerarm_l"))).GetSafeNormal();
+			const FVector Palma = (M->GetSocketLocation(TEXT("middle_01_l"))-Mano).GetSafeNormal();
+			const double Angulo = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Antebrazo,Palma)));
+			const FVector Dedos = (M->GetSocketLocation(TEXT("middle_03_l"))-Mano).GetSafeNormal();
+			const double Desvio = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Antebrazo,Dedos)));
+			const bool bSprintLibre = FCString::Strcmp(Nombre,TEXT("sprint"))==0;
+			UE_LOG(LogTemp,Display,TEXT("POSTURA %s v=%.0f cadera=%.2f torso=%.2f vaina=%.2f guardia=%d envainada=%d muneca=%.1f dedos=%.1f valida=%d"),
+				Nombre,Personaje()->GetVelocity().Size2D(),Anim?Anim->PesoBaseCombate:0.f,Anim?Anim->PesoEnArmas:0.f,Anim?Anim->PesoVaina:0.f,
+				int32(bGuardia),int32(Equipo && Equipo->EstaEnvainada()),Angulo,Desvio,int32(Anim && Angulo<21. && (!bSprintLibre || (Desvio<12. && Anim->ManosLibres>.95f))));
+			Foto(FString(TEXT("postura_"))+Nombre);
+		};
+		Despues(.8f,[Ver](){Ver(TEXT("reposo"));});
+		Despues(1.f,[this](){Combo();});
+		Despues(1.24f,[Ver](){Ver(TEXT("corte"));});
+		Despues(2.3f,[Ver](){Ver(TEXT("alerta"));});
+		Despues(2.6f,[this](){PruebaMover=FVector::ForwardVector;});
+		Despues(3.15f,[Ver](){Ver(TEXT("avance"));});
+		Despues(3.25f,[this](){Combo();});
+		Despues(3.52f,[Ver](){Ver(TEXT("movil"));});
+		Despues(3.9f,[this](){PruebaMover=FVector::ZeroVector;});
+		Despues(5.7f,[Ver](){Ver(TEXT("renovada"));});
+		Despues(7.1f,[Ver](){Ver(TEXT("retorno"));});
+		Despues(8.55f,[Ver](){Ver(TEXT("final"));});
+		Despues(8.8f,[this](){PruebaMover=FVector::ForwardVector; Movimiento->bPruebaSprint=true;});
+		Despues(10.f,[Ver](){Ver(TEXT("sprint"));});
+		Despues(10.6f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaBusqueda")))
+	{
+		Movimiento->bPruebaOrientar = false;
+		if (auto* Camara = C->FindComponentByClass<USpringArmComponent>())
+			Camara->TargetArmLength = 410.f;
+		YawVista = 0.f;
+		static constexpr int32 Orden[] = {0,2,6,4,1,5,7,3};
+		for (int32 i=0;i<8;++i)
+		{
+			const float Desde = 1.f+i*1.32f;
+			Despues(Desde,[this,i]()
+			{
+				PruebaMover = FVector::ForwardVector.RotateAngleAxis(Orden[i]*45.f,FVector::UpVector);
+			});
+			Despues(Desde+.88f,[this,i]()
+			{
+				UE_LOG(LogTemp,Display,TEXT("BUSQUEDA_DIR objetivo=%d velocidad=%.1f"),Orden[i]*45,Personaje()->GetVelocity().Size2D());
+				Foto(FString::Printf(TEXT("mm_dir_%03d"),Orden[i]*45));
+			});
+		}
+		Despues(11.65f,[this](){ PruebaMover=FVector::ForwardVector*.29; });
+		Despues(12.75f,[this](){ Foto(TEXT("mm_cauto")); });
+		Despues(13.15f,[this](){ PruebaMover=FVector::ForwardVector; Movimiento->bPruebaSprint=true; });
+		Despues(14.25f,[this](){ Foto(TEXT("mm_sprint")); });
+		Despues(14.55f,[this](){ PruebaMover=FVector::ZeroVector; Movimiento->bPruebaSprint=false; });
+		Despues(15.4f,[this](){ UE_LOG(LogTemp,Display,TEXT("BUSQUEDA_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); });
+		return;
+	}
 	Despues(1.0f, [this]() { bVistasMover = true; });
 	Serie(TEXT("1_normal_lado"), 3.0f, 0.06f, 8);
 	Despues(3.6f, [this]() { if (Movimiento) { Movimiento->bPruebaSprint = true; } });

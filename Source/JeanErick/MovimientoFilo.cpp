@@ -59,6 +59,7 @@ void UMovimientoFilo::BeginPlay()
 	if (ACharacter* C = Cast<ACharacter>(GetOwner()))
 	{
 		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
+		BrazoCamara = C->FindComponentByClass<USpringArmComponent>();
 		Mov->MaxWalkSpeed = VelTrote;
 		Mov->MaxAcceleration = Aceleracion;
 		Mov->BrakingDecelerationWalking = Frenado;
@@ -103,7 +104,7 @@ void UMovimientoFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 FVector UMovimientoFilo::DireccionPedida() const
 {
 	const ACharacter* C = Cast<ACharacter>(GetOwner());
-	const FVector A = C ? C->GetCharacterMovement()->GetCurrentAcceleration() : FVector::ZeroVector;
+	const FVector A = C ? C->GetPendingMovementInputVector() : FVector::ZeroVector;
 	return FVector(A.X, A.Y, 0.f).GetSafeNormal();
 }
 
@@ -135,6 +136,11 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		const bool bPieIzq = PieToca(C, 0, DeltaTime);
 		const bool bPieDer = PieToca(C, 1, DeltaTime);
 		bool bPaso = Caida > 320.f;
+		if (bPaso)
+		{
+			ImpactoSuelo = 5.f * FMath::SmoothStep(360.f, 1450.f, Caida);
+			TiempoApoyo = 0.f;
+		}
 		if (bPisoPieListo)
 		{
 			// Un pie no puede volver a sonar antes de 0.22 s, ni dos pasos en 0.1 s (los pies que arrastran al
@@ -172,11 +178,14 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	if (CanalPaso && CanalPaso->IsPlaying() && OndaPaso && OndaPaso->GetAvailableAudioByteCount()==0)
 		CanalPaso->Stop();
-	if (auto* Brazo=C->FindComponentByClass<USpringArmComponent>(); Brazo && Brazo->bEnableCameraLag)
+	if (USpringArmComponent* Brazo=BrazoCamara.Get(); Brazo && Brazo->bEnableCameraLag)
 	{
 		const FVector Delta = C->GetVelocity().GetSafeNormal2D()*FMath::Clamp((Rapidez-320.f)*.062f,0.f,30.f);
-		Adelanto = FMath::VInterpTo(Adelanto,Delta,DeltaTime,5.5f);
-		Brazo->TargetOffset=Adelanto;
+		const float Respuesta = FVector::DotProduct(Adelanto,Delta) <= 0. ? 12.f : 6.f;
+		Adelanto = FMath::Lerp(Adelanto,Delta,1.f-FMath::Exp(-Respuesta*DeltaTime));
+		TiempoApoyo = FMath::Min(1.f,TiempoApoyo+DeltaTime);
+		const float T = TiempoApoyo * 23.f;
+		Brazo->TargetOffset = Adelanto - FVector(0,0,ImpactoSuelo*T*FMath::Exp(1.f-T));
 	}
 
 	const bool bLibre = !(Bloqueado && Bloqueado());
@@ -195,8 +204,9 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 
 	// Hacia donde se pide moverse, respecto a la camara.
-	const FVector Acc = Mov->GetCurrentAcceleration();
-	const bool bMueve = Acc.SizeSquared2D() > 1.f;
+	// La cápsula aún no consumió la entrada de este cuadro.
+	const FVector Acc = C->GetPendingMovementInputVector();
+	const bool bMueve = Acc.SizeSquared2D() > .0001f;
 	float Angulo = 0.f;
 	if (bMueve)
 	{
@@ -208,7 +218,8 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	{
 		bSprintPedido = false; // como en Risk of Rain 2: al parar se acaba el sprint
 	}
-	bSprint = bSprintPedido && bMueve && (FMath::Abs(Angulo) <= 70.f || bPruebaSprint) && FactorVelocidad > 0.5f;
+	const float UmbralSprint = bSprint ? 77.f : 67.f;
+	bSprint = bSprintPedido && bMueve && (FMath::Abs(Angulo) <= UmbralSprint || bPruebaSprint) && FactorVelocidad > 0.5f;
 
 	// El tope de velocidad no salta: al entrar en sprint sube de a poco (el cuerpo se inclina y la zancada se
 	// alarga con la velocidad real) y al soltar vuelve al trote y CharacterMovement absorbe el frenado. Lo demas (caminar, guardia) es directo.
@@ -245,7 +256,11 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
 	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);
-	Mov->MaxAcceleration = Aceleracion * (Mov->IsMovingOnGround() ? FMath::Lerp(0.88f,1.f,FMath::SmoothStep(0.f,1.f,Apoyo)) : 1.f);
+	const float Oposicion = -FVector::DotProduct(Acc.GetSafeNormal2D(),Mov->Velocity.GetSafeNormal2D());
+	const float Pivote = Mov->IsMovingOnGround() && !C->IsPlayingRootMotion()
+		? FMath::SmoothStep(.12f,.92f,Oposicion)*FMath::SmoothStep(65.f,320.f,Rapidez) : 0.f;
+	Mov->GroundFriction = 7.2f + Pivote * 4.f;
+	Mov->MaxAcceleration = Aceleracion * (Mov->IsMovingOnGround() ? FMath::Lerp(1.2f,1.f,Apoyo) + .72f*Pivote : 1.f);
 
 	// Al soltar desde mas rapido que el trote, frena mas fuerte: para en la misma distancia que la animacion.
 	if (!bMueve)
@@ -261,7 +276,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		bFrenando = false;
 	}
 	const float Escala = (bFrenando && VelAlSoltar > VelTrote) ? FMath::Square(VelAlSoltar / VelTrote) : 1.f;
-	Mov->BrakingDecelerationWalking = Frenado * Escala;
+	Mov->BrakingDecelerationWalking = Frenado * Escala * (bFrenando ? 1.23f : 1.f);
 
 	// Giro: mira hacia la camara; en sprint, hacia donde corre; con el giro bloqueado, se queda como esta.
 	GiroBloqueado = FMath::Max(0.f, GiroBloqueado - DeltaTime);

@@ -47,12 +47,12 @@ def mesh(rows,m,w,loop=True,caps=True):
     if m==12 and L==8:v,t=[0,.066,.21,.35,.54,.7,.86,1][j-1:j+1]
     face([a,b,b+n,a+n],[(u,v),((i+1)/N,v),((i+1)/N,t),(u,t)])
  if caps:
-  for j in [0,L-1]:
+  for j in ([L-1] if caps=='top' else [0,L-1]):
    ids=list(range(n))
    if not j:ids.reverse()
    face([n*j+i for i in ids],[(.5+.25*cos(2*pi*i/n),.5+.25*sin(2*pi*i/n)) for i in ids])
  parts.setdefault(part,[]).extend(range(start,len(verts)))
-def lathe(m,w,levels,n=24,x=0,y=0,pleat=0,warp=None):
+def lathe(m,w,levels,n=24,x=0,y=0,pleat=0,warp=None,caps=True):
  rows=[]
  for j,l in enumerate(levels):
   z,r,d,*q=l;row=[]
@@ -61,7 +61,7 @@ def lathe(m,w,levels,n=24,x=0,y=0,pleat=0,warp=None):
    p=V(((q[0] if q else x)+r*sin(a)*f,(q[1] if len(q)>1 else y)-d*cos(a)*f,z))
    row.append(warp(p,a,j) if warp else p)
   rows.append(row)
- mesh(rows,m,w)
+ mesh(rows,m,w,caps=caps)
 def tube(m,w,path,r,n=8,ref=(0,1,0),ratio=1):
  rows=[]; path=list(map(V,path))
  for i,p in enumerate(path):
@@ -201,7 +201,7 @@ tube(1,'spine_05',[(-14,8,149),(-13,16,143),(0,21,133),(13,16,143),(14,8,149)],2
 crest(0,19,142,4.6,'spine_05',1)
 part='07 Rostro'
 H='head'
-lathe(7,H,[(155,5,7),(160,9,10),(168,10,11),(176,9,10),(180,6,7)],32)
+lathe(7,H,[(155,5,7),(160,9,10),(168,10,11),(174,9,10),(177,6,7),(178,3,4)],32)
 oval(8,H,(0,-5,167),(9.2,8.5,10),32,16)
 for s in [-1,1]:
  def eye(p,a,j):p.z+=(p.x*s-4)*.18;p.y+=(p.x*s-4)*.46;return p
@@ -217,12 +217,15 @@ lathe(0,H,[(155,6,7),(157,8,10),(160,9.4,12),(163,10,12.4),(164,10,12.3)],32,y=-
 for s in [-1,1]:
  tube(6,H,[(0,-15.5,163),(4*s,-13.3,161),(8*s,-9,164)],.48)
 part='08 Kasa'
+# Banda interior. El ala queda hueca, sin el disco que cortaba la frente.
+lathe(7,H,[(172,10.3,12),(174,10.6,12.2),(177,9,10),(179,7,8)],48,caps=False)
 def hat(p,a,j):
  p.y-=2
- p.z+=p.y*.047
+ p.z+=p.y*.047+1.8*max(0,1-(p.x*p.x+(p.y+2)**2)**.5/36)
  return p
-lathe(10,H,[(171,35.8,35.8),(172,36,36),(176,23,23),(183,6,6),(187,1,1)],64,warp=hat)
-lathe(9,H,[(172,36,36),(173,34,34),(177.5,22,22),(184,6,6),(187.5,.9,.9)],96,warp=hat)
+lathe(10,H,[(171.7,35.8,35.8),(172,36,36),(176,23,23),(183,6,6),(187,1,1)],96,warp=hat,caps='top')
+lathe(9,H,[(172,36,36),(173,34,34),(177.5,22,22),(184,6,6),(187.5,.9,.9)],96,warp=hat,caps='top')
+oval(5,H,(0,-2,188.9),(1.55,1.55,.72),24,10)
 for j in range(48):
  a=pi*j/24
  tube(10 if j%3 else 11,H,[hat(V((r*sin(a),-r*cos(a),z)),a,0) for r,z in [(36,172.1),(34,173.1),(22,177.6),(6,184.1),(1,187.6)]],.155 if j%3 else .24,5,ref=(0,0,1))

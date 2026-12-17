@@ -227,6 +227,16 @@ float AEnemigoJE::MultFase(int32 Que) const
 // Decidir
 // =====================================================================
 
+bool AEnemigoJE::VistaLibre(const APawn* Jugador) const
+{
+	if (!Jugador) return false;
+	const FVector Ojos = GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.48f);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(VistaEnemigoJE),false,this);
+	Q.AddIgnoredActor(Jugador);
+	return !GetWorld()->LineTraceTestByObjectType(Ojos,Jugador->GetActorLocation(),
+		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects),Q);
+}
+
 APawn* AEnemigoJE::BuscarObjetivo() const
 {
 	// El jugador mas cercano (listo para varios jugadores).
@@ -239,8 +249,10 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		{
 			continue;
 		}
-		const float Dd = FVector::Dist2D(P->GetActorLocation(), GetActorLocation());
-		if (Dd < MejorDist)
+		const FVector Dif = P->GetActorLocation()-GetActorLocation();
+		const float Dd = Dif.SizeSquared2D();
+		const float Radio = P == Objetivo.Get() ? DatosEnUso->RadioOlvido : DatosEnUso->RadioDeteccion;
+		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && FMath::Abs(Dif.Z-95.) < 650. && VistaLibre(P))
 		{
 			MejorDist = Dd;
 			Mejor = P;
@@ -354,8 +366,26 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		Empuje = FMath::VInterpTo(Empuje, FVector::ZeroVector, DeltaSeconds, 8.f);
 	}
 
-	APawn* Jugador = BuscarObjetivo();
-	Objetivo = Jugador;
+	// Separar percepción y locomoción. Escalonar las consultas de los grupos.
+	if (Tiempo >= ProximaPercepcion && (Estado == EEstadoEnemigoJE::Quieto || Estado == EEstadoEnemigoJE::Persiguiendo))
+	{
+		Objetivo = BuscarObjetivo();
+		ProximaPercepcion = Tiempo + (Objetivo.IsValid() ? .09f : .22f) + .004f*(GetUniqueID()%9);
+		Separacion = FVector::ZeroVector;
+		if (Objetivo.IsValid())
+		{
+			if (const USubsistemaCombateJE* Sub = USubsistemaCombateJE::De(this))
+			{
+				for (const AActor* Otro : Sub->EnArco(GetActorLocation(),GetActorForwardVector(),135.f,-1.f,this))
+				{
+					const FVector D = GetActorLocation()-Otro->GetActorLocation();
+					if (Otro->IsA<AEnemigoJE>() && FMath::Abs(D.Z)<100.)
+						Separacion += D.GetSafeNormal2D() * (1.-D.Size2D()/195.);
+				}
+			}
+		}
+	}
+	APawn* Jugador = Objetivo.Get();
 	FVector Hacia = Jugador ? Jugador->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
 	Hacia.Z = 0.f;
 	const float Dist = Hacia.Size();
@@ -388,12 +418,14 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		const float Deseada = DistanciaDeseada();
 		if (Dist > Deseada)
 		{
-			Desplazar(Hacia / Dist * FMath::Min(Vel * DeltaSeconds, Dist - Deseada));
+			const FVector Rumbo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
+			const float Aproximacion = FMath::Lerp(.45f,1.f,FMath::SmoothStep(0.f,125.f,Dist-Deseada));
+			Desplazar(Rumbo * FMath::Min(Vel * Aproximacion * DeltaSeconds, Dist - Deseada));
 		}
-		if (Reloj <= 0.f)
+		if (Reloj <= 0.f && Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f)
 		{
 			const int32 i = ElegirAtaque(Dist);
-			if (i != INDEX_NONE)
+			if (i != INDEX_NONE && VistaLibre(Jugador))
 			{
 				EmpezarAtaque(i);
 			}
@@ -517,7 +549,7 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 	Estado = EEstadoEnemigoJE::Telegrafiando;
 	TelegrafoTotal = A.Telegrafo * MultFase(2);
 	Reloj = TelegrafoTotal;
-	ListoEn[i] = Tiempo + A.Telegrafo + A.Enfriamiento;
+	ListoEn[i] = Tiempo + TelegrafoTotal + A.Enfriamiento;
 	// Instinto de Filo (y cualquier aviso de peligro de los personajes).
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{
@@ -615,6 +647,8 @@ void AEnemigoJE::Golpear()
 
 void AEnemigoJE::GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A)
 {
+	const float Z = Jugador->GetActorLocation().Z-GetActorLocation().Z;
+	if (Z < -35.f || Z > DatosEnUso->AlturaBarra+60.f || !VistaLibre(Jugador)) return;
 	const float Dano = A.Dano * MultFase(1);
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{

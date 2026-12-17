@@ -119,7 +119,58 @@ namespace
 		TAttribute<FLinearColor> Color;
 	};
 
-	/** Cuadro de una habilidad: icono dibujado con lineas, sombra que baja con el enfriamiento y destello al quedar lista. */
+	/** Solo aparece al cargar, durante la defensa perfecta y al confirmar un impacto. */
+	class SFocoCombateJE : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SFocoCombateJE) {}
+			SLATE_ARGUMENT(TWeakObjectPtr<UKitFilo>, Fuente)
+		SLATE_END_ARGS()
+		void Construct(const FArguments& Args) { Fuente = Args._Fuente; }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(62,62); }
+		virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,
+			int32 Capa,const FWidgetStyle&,bool) const override
+		{
+			const UKitFilo* K = Fuente.Get();
+			if (!K) return Capa;
+			const float F = K->ProgresoFoco();
+			const float Pulso = K->PulsoContacto();
+			if (F <= 0.f && Pulso <= 0.f) return Capa;
+			const FVector2f Centro = FVector2f(G.GetLocalSize())*.5f;
+			const FLinearColor Oro(1.f,.65f,.13f);
+			auto Trazo = [&](TArray<FVector2f> P,FLinearColor Color)
+			{
+				FSlateDrawElement::MakeLines(E,Capa,G.ToPaintGeometry(),P,ESlateDrawEffect::None,FLinearColor(0,0,0,.7f*Color.A),true,4.f);
+				FSlateDrawElement::MakeLines(E,Capa+1,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,2.f);
+			};
+			if (F>0.f)
+			{
+				TArray<FVector2f> Arco;
+				Arco.Reserve(41);
+				for (int i=0;i<=40;++i)
+				{
+					const float A=2.f*PI*F*i/40.f;
+					Arco.Add(Centro+FVector2f(FMath::Sin(A),-FMath::Cos(A))*16.f);
+				}
+				Trazo(MoveTemp(Arco),K->EnGuardia() || F>=.999f ? Oro : EstiloUI::Cian);
+			}
+			if (Pulso>0.f)
+			{
+				FLinearColor Color=K->ContactoFuerte() ? Oro : FLinearColor::White;
+				Color.A=Pulso;
+				for (int X : {-1,1}) for (int Y : {-1,1})
+				{
+					const FVector2f D(X,Y);
+					const float R=8.f+6.f*Pulso;
+					Trazo({Centro+D*R,Centro+D*(R+(K->ContactoFuerte()?7.f:4.f))},Color);
+				}
+			}
+			return Capa+1;
+		}
+	private:
+		TWeakObjectPtr<UKitFilo> Fuente;
+	};
+
 	class SIconoHabilidadJE : public SLeafWidget
 	{
 	public:
@@ -716,6 +767,10 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		]
 
 		// Mira: un punto con borde oscuro, para que se vea sobre cualquier fondo.
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SFocoCombateJE).Fuente(Kit).Visibility_Lambda(SinPanel)
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
 			SNew(SBorder)

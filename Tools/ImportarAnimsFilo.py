@@ -18,6 +18,8 @@ COMPRESION = [
 ]
 
 pedidas = [a for a in sys.argv[1:] if not a.startswith("-")]
+if '-SoloCortesFilo' in unreal.SystemLibrary.get_command_line().split():
+    pedidas = ['Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_EnArmas','Filo_Vaina']
 nombres = pedidas or sorted(f[:-4] for f in os.listdir(CARPETA) if f.startswith("Filo_") and f.endswith(".fbx"))
 
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX False")

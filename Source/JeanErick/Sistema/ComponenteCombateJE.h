@@ -104,6 +104,7 @@ public:
 	float Carga() const;
 	ESerieAtaqueJE SerieActual() const { return Serie; }
 	int32 PasoActual() const { return Indice; }
+	float TiempoAnimado() const { return T; }
 
 	// ---------- Feedback suelto (tambien lo pueden usar las habilidades) ----------
 	/** Sacudida corta de la camara (cm). */
@@ -227,7 +228,8 @@ private:
 
 	// Pausa de golpe.
 	float Pausa = 0.f;
-	TArray<TWeakObjectPtr<AActor>> Pausados;
+	TMap<TWeakObjectPtr<AActor>,float> Pausados;
+	void RestaurarPausa();
 
 	// Sacudida.
 	TWeakObjectPtr<UCameraComponent> Camara;

@@ -1,6 +1,8 @@
 #include "FiloAnimInstance.h"
+#include "PoseSearch/AnimNode_MotionMatching.h"
 
 #include "MovimientoFilo.h"
+#include "KitFilo.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -81,6 +83,8 @@ float UFiloAnimInstance::FDistanciaRaiz::TiempoPara(float D) const
 void UFiloAnimInstance::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();
+	bBusquedaActiva = !FParse::Param(FCommandLine::Get(),TEXT("FiloClasico"));
+	UltimoClip = NAME_None;
 	bYawListo = false;
 	OffsetRaiz = 0.f;
 	Estado = NAME_None;
@@ -103,6 +107,22 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		return;
 	}
 	const UMovimientoFilo* MF = C->FindComponentByClass<UMovimientoFilo>();
+	static const bool bMedirBusqueda = FParse::Param(FCommandLine::Get(),TEXT("PruebaFilo")) ||
+		FParse::Param(FCommandLine::Get(),TEXT("MedirBusqueda")) || FParse::Param(FCommandLine::Get(),TEXT("PruebaBusqueda"));
+	if (bMedirBusqueda && bBusquedaActiva)
+	{
+		for (TFieldIterator<FStructProperty> It(GetClass());It;++It)
+		{
+			if (It->Struct != FAnimNode_MotionMatching::StaticStruct()) continue;
+			const auto* Nodo=It->ContainerPtrToValuePtr<FAnimNode_MotionMatching>(this);
+			if (auto* Clip=Nodo->GetAnimAsset(); Clip && Nodo->GetCachedBlendWeight()>.5f && Clip->GetFName()!=UltimoClip)
+			{
+				UltimoClip=Clip->GetFName();
+				UE_LOG(LogTemp,Display,TEXT("FILO_MM t=%.2f clip=%s fase=%.3f vel=%.0f dir=%.0f"),
+					GetWorld()->GetTimeSeconds(),*Clip->GetName(),Nodo->GetCurrentAssetTime(),Velocidad,Direccion);
+			}
+		}
+	}
 
 	// ---------------------------------------------------------------- estado actual de la maquina
 	const int32 Maquina = GetStateMachineIndex(MaquinaLocomocion);
@@ -125,10 +145,14 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	if (Velocidad > 15.f)
 	{
 		const FVector L = Rot.UnrotateVector(FVector(V.X, V.Y, 0.f));
-		Direccion = AnguloHacia(Direccion, FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)), Dt, 14.f);
+		const float Rumbo = FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X));
+		// Al cruzar por velocidad cero, cambiar de zancada sin barrer las poses laterales.
+		const bool bInversion = FMath::Abs(FMath::FindDeltaAngleDegrees(Direccion,Rumbo)) > 115.f;
+		Direccion = bInversion || VelPrevia.SizeSquared2D()<225. ? Rumbo : AnguloHacia(Direccion,Rumbo,Dt,18.f);
 	}
 	bEnSuelo = !Mov->IsFalling();
 	const FVector Acc = Mov->GetCurrentAcceleration();
+	const bool bVeniaMoviendose = bQuiereMoverse;
 	bQuiereMoverse = Acc.SizeSquared2D() > 1.f;
 	float DirPedido = 0.f;
 	if (bQuiereMoverse)
@@ -142,6 +166,15 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const bool bCaminando = VelObjetivo < 420.f;
 	bSprint = MF && MF->EnSprint();
 	const bool bMontaje = IsAnyMontagePlaying();
+	// El grafo arranca de frente con un clip dedicado. De lado el blend space
+	// arranca con ambas suelas bajas. Transferir el apoyo al pie interior.
+	if (bEnSuelo && !bMontaje && !bVeniaMoviendose && bQuiereMoverse &&
+		VelPrevia.SizeSquared2D()<40.f*40.f && FMath::Abs(DirPedido)>48.f && FMath::Abs(DirPedido)<135.f)
+	{
+		bPasoDerecho = DirPedido>0.f;
+		PasoLateral = 0.f;
+	}
+	PasoLateral = !bEnSuelo || bMontaje ? 1.f : FMath::Min(1.f,PasoLateral+Dt/.24f);
 
 	// ---------------------------------------------------------------- salto, doble salto y caida
 	const int32 Saltos = C->JumpCurrentCount;
@@ -174,8 +207,11 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	bR_HaciaCaida = VelocidadVertical < -100.f;
 	bR_DobleSalto = DobleSaltoRestante > 0.f;
 	bR_DobleSaltoCaida = TiempoEstado > 0.5f;
-	bR_Aterrizar = bEnSuelo && bCaidaFuerte;
-	bR_AterrizarSuaveMover = bEnSuelo && !bCaidaFuerte && bQuiereMoverse;
+	// No insertar un apoyo estático entre la caída y una zancada lanzada.
+	// La compresión de pelvis conserva el peso del aterrizaje en carrera.
+	const bool bRecibirEnMarcha = bBusquedaActiva && bQuiereMoverse && Velocidad > 320.f;
+	bR_Aterrizar = bEnSuelo && bCaidaFuerte && !bRecibirEnMarcha;
+	bR_AterrizarSuaveMover = bEnSuelo && (!bCaidaFuerte || bRecibirEnMarcha) && bQuiereMoverse;
 	bR_AterrizarSuaveQuieto = bEnSuelo && !bCaidaFuerte && !bQuiereMoverse;
 	// A velocidad de carrera la pose de aterrizaje estático arrastra ambos pies.
 	bR_AterrizajeMover = bQuiereMoverse && TiempoEstado > FMath::Lerp(.06f,.026f,FMath::SmoothStep(260.f,600.f,Velocidad));
@@ -251,7 +287,9 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		if (Velocidad > 5.f && DistFrenar.Valida())
 		{
 			const float Freno = FMath::Max(Mov->BrakingDecelerationWalking, 1.f);
-			const float Falta = FMath::Square(Velocidad) / (2.f * Freno);
+			// CharacterMovement integra con la velocidad ya frenada.
+			const float Paso = FMath::Min(Dt,Mov->MaxSimulationTimeStep);
+			const float Falta = FMath::Max(0.f, FMath::Square(Velocidad)/(2.f*Freno) - .5f*Velocidad*Paso);
 			TiempoFrenar = FMath::Max(TiempoFrenar, DistFrenar.TiempoPara(DistFrenar.Total() - Falta));
 		}
 		else
@@ -326,7 +364,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const FVector VelPlano(V.X, V.Y, 0.f);
 	const FVector Acel = (VelPlano - VelPrevia) / Dt;
 	VelPrevia = VelPlano;
-	AcelSuave = FMath::VInterpTo(AcelSuave, Acel, Dt, 7.f);
+	AcelSuave = Avance > 150.f ? FVector::ZeroVector :
+		FMath::Lerp(AcelSuave,Acel.GetClampedToMaxSize(5400.f),1.f-FMath::Exp(-10.f*Dt));
 	const FVector AcelLocal = Rot.UnrotateVector(AcelSuave);
 	const float Factor = bEnSuelo ? FMath::Clamp(Velocidad / 600.f, 0.f, 1.3f) : 0.f;
 	const bool bAnimConInclinacion = Estado == EstFrenar || Estado == EstArrancarCorrer || Estado == EstArrancarCaminar;
@@ -354,7 +393,21 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// ---------------------------------------------------------------- capa de ataques
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
 	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
-	const float PesoObj = (!bRaizMontaje && (bQuiereMoverse || !bEnSuelo || (!bMontaje && Velocidad > 60.f))) ? 1.f : 0.f;
+	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
+	const float Alerta = Kit && Kit->EnArmas() && bEnSuelo ? 1.f : 0.f;
+	const float Carrera = FMath::SmoothStep(190.f, 730.f, Velocidad);
+	const float Tasa = Alerta > 0.f ? 17.f : 10.f;
+	PesoEnArmas = FMath::Lerp(PesoEnArmas, Alerta*(1.f-.78f*Carrera),1.f-FMath::Exp(-Tasa*Dt));
+	const float Plantado = (bQuiereMoverse || !bEnSuelo) ? 0.f : 1.f-FMath::SmoothStep(10.f,85.f,Velocidad);
+	PesoBaseCombate = FMath::Lerp(PesoBaseCombate,Alerta*Plantado,1.f-FMath::Exp(-(Plantado>0.f?12.f:28.f)*Dt));
+	const float Vaina = Kit ? Kit->GestoVaina() : 0.f;
+	PesoVaina = FMath::Lerp(PesoVaina,Vaina,1.f-FMath::Exp(-32.f*Dt));
+	// En carrera sin katana alinear hasta la última falange, sin tocar el agarre al atacar.
+	const bool bOcupadas = bMontaje || (Kit && Kit->EnArmas());
+	const float Libre = bEnSuelo ? FMath::SmoothStep(340.f,735.f,Velocidad)*(1.f-PesoVaina) : 0.f;
+	ManosLibres = bOcupadas ? 0.f : FMath::Lerp(ManosLibres,Libre,1.f-FMath::Exp(-18.f*Dt));
+	// Al soltar el control durante un corte, terminar de frenar antes de plantar los pies.
+	const float PesoObj = bRaizMontaje ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
 	PesoSoloTorso = FMath::Lerp(PesoSoloTorso, PesoObj, 1.f-FMath::Exp(-(PesoObj > PesoSoloTorso ? 17.f : 10.f)*Dt));
 
 	// ---------------------------------------------------------------- Foot IK
@@ -384,11 +437,19 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		};
 		Medir(TEXT("foot_l"), IzqZ);
 		Medir(TEXT("foot_r"), DerZ);
+		const float Compresion = bEnSuelo && !bMontaje ? FMath::SmoothStep(430.f,1250.f,-VelPreviaZ) : 0.f;
+		Amortiguacion = FMath::Max(Compresion,Amortiguacion*FMath::Exp(-13.f*Dt));
+		VelPreviaZ = VelocidadVertical;
 		PelvisZ = FMath::Lerp(PelvisZ, FMath::Max(-17.f,FMath::Min3(IzqZ, DerZ, 0.f)), 1.f-FMath::Exp(-16.f*Dt));
-		PieIzqIK = FVector(0.f, 0.f, IzqZ);
-		PieDerIK = FVector(0.f, 0.f, DerZ);
-		PelvisIK = FVector(0.f, 0.f, PelvisZ);
+		// Dos apoyos sucesivos. El pie de arrastre se despega al transferir el peso.
+		const float Primero = PasoLateral<.41f ? FMath::Sin(PI*PasoLateral/.41f)*6.f : 0.f;
+		const float Segundo = PasoLateral>.41f && PasoLateral<1.f ?
+			FMath::Sin(PI*(PasoLateral-.41f)/.59f)*9.f : 0.f;
+		PieIzqIK = FVector(0.f, 0.f, IzqZ + (bPasoDerecho ? Segundo : Primero));
+		PieDerIK = FVector(0.f, 0.f, DerZ + (bPasoDerecho ? Primero : Segundo));
+		PelvisIK = FVector(0.f, 0.f, PelvisZ - 5.f*Amortiguacion);
 	}
 	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? 22.f : 15.f)*Dt));
-	bBloquearPies = bEnSuelo && GetRootMotionMontageInstance() == nullptr;
+	bBloquearPies = bEnSuelo && (!bRaizMontaje || (GetCurrentActiveMontage() && GetCurrentActiveMontage()->GetFName()==TEXT("AM_Filo_Fuerte")));
+	bAjustarApoyos = bQuietoEnSitio && !bEnGiro && TiempoEstado>.12f && FMath::Abs(DeltaYaw)<1.f;
 }

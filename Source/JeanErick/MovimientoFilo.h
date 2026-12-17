@@ -38,7 +38,7 @@ public:
 	float VelSprint = 800.f;
 	/** Cuanto sube por segundo el tope de velocidad al entrar en sprint (de trote a ninja run en ~0.45 s). */
 	UPROPERTY(EditAnywhere, Category = "Filo")
-	float SubidaSprint = 460.f;
+	float SubidaSprint = 780.f;
 	/** Cuanto baja por segundo al soltar Shift (de ninja run a trote en ~0.3 s). */
 	UPROPERTY(EditAnywhere, Category = "Filo")
 	float BajadaSprint = 650.f;
@@ -110,6 +110,10 @@ private:
 	/** El pie I toco el piso este cuadro (y se lleva la cuenta de su altura). false si no hay malla con pies. */
 	bool PieToca(ACharacter* C, int32 I, float Dt);
 	FVector Adelanto = FVector::ZeroVector;
+	float ImpactoSuelo = 0.f;
+	float TiempoApoyo = 1.f;
+	UPROPERTY(Transient)
+	TObjectPtr<class USpringArmComponent> BrazoCamara;
 	UPROPERTY(Transient)
 	TObjectPtr<class UAudioComponent> CanalPaso;
 	UPROPERTY(Transient)

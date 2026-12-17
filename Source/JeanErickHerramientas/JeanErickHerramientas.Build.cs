@@ -18,6 +18,7 @@ public class JeanErickHerramientas : ModuleRules
 			"UnrealEd",
 			"AnimGraph",
 			"AnimGraphRuntime",
+			"PoseSearch", "PoseSearchEditor", "BlendStack", "BlendStackEditor",
 			"BlueprintGraph",
 			"AssetTools",
 			"AssetRegistry",
