@@ -159,7 +159,7 @@ namespace
 		const TCHAR* Nombre;
 	};
 	const FPestanaPausa PestanasPausa[] = {
-		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
+		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Personajes, TEXT("PERSONAJES") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
 		{ EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
 
 	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
@@ -220,6 +220,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	TSharedPtr<SWidget> Contenido;
 	switch (Nueva)
 	{
+	case EPantallaMenu::Personajes: Contenido=CrearPersonajes(); break;
 	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
@@ -303,7 +304,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPestanas()
 		TWeakPtr<SButton> BW = B;
 		B->SetContent(
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(22.f, 6.f))
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(13.f, 6.f))
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(P.Nombre))
@@ -380,6 +381,7 @@ FReply SMenuJuego::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 	{
 		if (!Tecla.IsRepeat())
 		{
+			if (Interfaz.IsValid()) Interfaz->Sonar(TEXT("Volver"));
 			Volver();
 		}
 		return FReply::Handled();
@@ -397,11 +399,11 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
 	TSharedRef<SButton> B = SNew(SButton)
 		.ButtonStyle(&EstiloLimpio)
-		.OnClicked_Lambda([I, Accion]()
+		.OnClicked_Lambda([I, Accion, Texto]()
 		{
 			if (I.IsValid())
 			{
-				I->Sonar(TEXT("S_Nave_Mover"));
+				I->Sonar(Texto==TEXT("Volver") || Texto==TEXT("Cancelar") ? TEXT("Volver") : TEXT("Confirmar"));
 			}
 			Accion();
 			return FReply::Handled();
@@ -478,6 +480,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 				EstiloUI::Texto(TEXT("Captura.  Vende.  Sobrevive."), 18, EstiloUI::Ambar, false)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Personajes"), [this]() { Mostrar(EPantallaMenu::Personajes); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Controles"), [this]() { Mostrar(EPantallaMenu::Controles); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir"), [I]() { if (I.IsValid()) { I->PedirSalir(); } }) ]
@@ -564,6 +567,18 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	Fila(TEXT("Volumen general"), [Porc]() { return Porc(FOpcionesJE::Get().Volumen); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Volumen; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Volumen; });
+	Fila(TEXT("Música"), [Porc]() { return Porc(FOpcionesJE::Get().Musica); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Musica; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Musica; });
+	Fila(TEXT("Efectos"), [Porc]() { return Porc(FOpcionesJE::Get().Efectos); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Efectos; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Efectos; });
+	Fila(TEXT("Interfaz"), [Porc]() { return Porc(FOpcionesJE::Get().Interfaz); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Interfaz; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Interfaz; });
+	Fila(TEXT("Ambiente"), [Porc]() { return Porc(FOpcionesJE::Get().Ambiente); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Ambiente; V = Pasar(V, D, 0.1f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Ambiente; });
 	Fila(TEXT("Sensibilidad de la cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sensibilidad); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sensibilidad; V = Pasar(V, D, 0.1f, 0.1f, 3.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Sensibilidad / 3.f; });
@@ -637,7 +652,7 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 				}
 			}, nullptr);
 	}
-	return CrearPanel(TEXT("OPCIONES"), 820.f, Lista);
+	return CrearPanel(TEXT("OPCIONES"), 820.f, SNew(SBox).MaxDesiredHeight(460.f)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[Lista]]);
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearControles()
@@ -714,8 +729,8 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	const int32 Segundos = Partida ? FMath::FloorToInt(Partida->Tiempo()) : 0;
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 	[
-		EstiloUI::Texto(FString::Printf(TEXT("FILO  /  RONIN      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d"),
-			Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
+		EstiloUI::Texto(FString::Printf(TEXT("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d"),
+			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
 	];
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);
 	if (Prog)
@@ -774,4 +789,59 @@ TSharedRef<SWidget> SMenuJuego::CrearConfirmar(const FString& Titulo, const FStr
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(Si, MoveTemp(Accion)) ]
 			]
 		];
+}
+
+namespace
+{
+	class SEmblemaJE : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SEmblemaJE) {} SLATE_END_ARGS()
+		void Construct(const FArguments&,const TCHAR* N)
+		{
+			Textura.Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
+			Imagen.SetResourceObject(Textura.Get());
+			Imagen.DrawAs=ESlateBrushDrawType::Image;
+			ChildSlot[SNew(SBox).WidthOverride(56.f).HeightOverride(56.f)[SNew(SImage).Image(&Imagen)]];
+		}
+	private:
+		TStrongObjectPtr<UTexture2D> Textura;
+		FSlateBrush Imagen;
+	};
+}
+TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
+{
+	auto* K=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
+	const bool Arco=K && K->EsArcher();
+	auto Lista=SNew(SVerticalBox);
+	auto Ficha=[this,Lista,Arco](bool B,const TCHAR* Nombre,const TCHAR* Perfil,const TCHAR* Texto)
+	{
+		const bool Activo=Arco==B;
+		const auto Color=Activo ? EstiloUI::Cian : EstiloUI::Suave;
+		Lista->AddSlot().AutoHeight().Padding(0,5)
+		[
+			SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(Activo ? FLinearColor(.025f,.13f,.16f) : FLinearColor(.025f,.034f,.055f)).Padding(16)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(FString(Perfil)+(Activo ? TEXT("     /     EN USO") : TEXT("")),13,Color)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Boton(Nombre,[this,B](){
+					auto* Actual=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
+					AvisoPersonaje=Actual && Actual->ElegirArcher(B) ? TEXT("") : TEXT("Termina la acción actual antes de cambiar de personaje.");
+					Mostrar(EPantallaMenu::Personajes);
+				},Activo)]
+				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(Texto,14,EstiloUI::Claro,false)]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0)[SNew(SEmblemaJE,B ? TEXT("U_Arco") : TEXT("Corte"))]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0)[SNew(SEmblemaJE,B ? TEXT("U_Daga") : TEXT("Ruptura"))]
+			]
+		];
+	};
+	Ficha(false,TEXT("Filo"),TEXT("01    RONIN    /    CUERPO A CUERPO"),TEXT("Encadena cortes de katana y carga un golpe fuerte con F."));
+	Ficha(true,TEXT("Archer"),TEXT("02    UMBRAL    /    DISTANCIA"),TEXT("Clic o mantener · Flecha     F · Daga     Q · Repliegue     R · Cielo roto"));
+	Lista->AddSlot().AutoHeight()[EstiloUI::Texto(AvisoPersonaje,14,EstiloUI::Ambar)];
+	if(bPrincipal) Lista->AddSlot().AutoHeight().HAlign(HAlign_Left)[Boton(TEXT("Jugar"),[this](){if(Interfaz.IsValid()) Interfaz->PedirJugar();})];
+	return CrearPanel(TEXT("Personajes"),830.f,Lista);
 }

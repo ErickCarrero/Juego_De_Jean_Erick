@@ -36,6 +36,8 @@ namespace
 		E->Descripcion = FText::FromString(Descripcion);
 		E->Rareza = ERarezaJE::PocoComun;
 		E->Ranura = Ranura;
+		if (Ranura == ERanuraEquipoJE::Arma)
+			E->Restricciones.SoloPersonajes.AddTag(EtiquetasJE::Personaje_Filo);
 		E->Malla = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/Personajes/Filo/Equipo/%s.%s"), Malla, Malla)));
 		E->Modificadores = Mods;
 		if (Ranura == ERanuraEquipoJE::Arma)
@@ -305,18 +307,26 @@ USkeletalMeshComponent* UComponenteEquipoJE::CrearMalla(USkeletalMesh* Malla, FN
 	return M;
 }
 
+void UComponenteEquipoJE::VestirArcher(bool Activo)
+{
+	bArcoVisible=Activo;
+	ActualizarArmaBase();
+}
+
 void UComponenteEquipoJE::ActualizarArmaBase()
 {
+	if(auto* ArmaExtra=Mallas.Find(ERanuraEquipoJE::Arma); ArmaExtra && *ArmaExtra)
+		(*ArmaExtra)->SetVisibility(!bArcoVisible);
 	if (ArmaBase)
 	{
-		ArmaBase->SetVisibility(!Puesto.Contains(ERanuraEquipoJE::Arma));
+		ArmaBase->SetVisibility(!bArcoVisible && !Puesto.Contains(ERanuraEquipoJE::Arma));
 	}
 }
 
 bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 {
 	UComponenteProgresionJE* Prog = GetOwner() ? GetOwner()->FindComponentByClass<UComponenteProgresionJE>() : nullptr;
-	if (!Prog || !Equipo || EnRanura(Equipo->Ranura) == Equipo)
+	if (!Prog || !Equipo || !Prog->PuedeAdquirir(Equipo) || EnRanura(Equipo->Ranura) == Equipo)
 	{
 		return false;
 	}

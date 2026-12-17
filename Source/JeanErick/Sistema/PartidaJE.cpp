@@ -1,4 +1,5 @@
 #include "PartidaJE.h"
+#include "AudioJE.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
 #include "DatosJE.h"
@@ -132,7 +133,7 @@ void UComponentePartidaJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 float UComponentePartidaJE::Tiempo() const
 {
-	return GetWorld() ? float(GetWorld()->GetTimeSeconds() - InicioPartida) : 0.f;
+	return float(TiempoActivo);
 }
 
 float UComponentePartidaJE::FraccionNivel() const
@@ -183,9 +184,16 @@ void UComponentePartidaJE::EmpezarPartida()
 	++NumeroPartida;
 	NivelPartida = 1;
 	Experiencia = 0.f;
-	InicioPartida = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	TiempoActivo = 0.0;
 	UE_LOG(LogTemp, Display, TEXT("PARTIDA_NUEVA numero=%d (se pierde: %s)"), NumeroPartida, Antes.IsEmpty() ? TEXT("nada") : *Antes);
 	AlEmpezarPartida.Broadcast(NumeroPartida);
+}
+
+void UComponentePartidaJE::SonarPremio()
+{
+	if (CuadroPremio==GFrameCounter) return;
+	CuadroPremio=GFrameCounter;
+	AudioJE::Local(GetOwner(),TEXT("Objetos_Premio"));
 }
 
 bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
@@ -200,6 +208,7 @@ bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 			return false;
 		}
 		UE_LOG(LogTemp, Display, TEXT("PARTIDA_EQUIPO %s"), *Equipo->Nombre.ToString());
+		SonarPremio();
 		AlGanarObjeto.Broadcast(Objeto, 1);
 		return true;
 	}
@@ -215,6 +224,7 @@ bool UComponentePartidaJE::Ganar(UDatosObjetoJE* Objeto)
 	}
 	++CopiasGanadas[i];
 	UE_LOG(LogTemp, Display, TEXT("PARTIDA_OBJETO %s x%d"), *Objeto->Nombre.ToString(), CopiasGanadas[i]);
+	SonarPremio();
 	AlGanarObjeto.Broadcast(Objeto, CopiasGanadas[i]);
 	return true;
 }
@@ -260,6 +270,11 @@ FString UComponentePartidaJE::Resumen() const
 			Partes.Add(FString::Printf(TEXT("%s x%d"), *Ganados[i]->Nombre.ToString(), CopiasGanadas[i]));
 		}
 	}
+	if (const auto* Equipo = GetOwner()->FindComponentByClass<UComponenteEquipoJE>())
+	{
+		const FString Lista = Equipo->Resumen();
+		if (!Lista.IsEmpty()) Partes.Add(Lista);
+	}
 	return FString::Join(Partes, TEXT(", "));
 }
 
@@ -275,6 +290,7 @@ void UComponentePartidaJE::AlEvento(const FInfoEventoJE& Evento)
 	{
 		Experiencia -= ExperienciaParaSubir(NivelPartida);
 		++NivelPartida;
+		AudioJE::Local(GetOwner(),TEXT("Jugador_Nivel"));
 		UE_LOG(LogTemp, Display, TEXT("PARTIDA_NIVEL nivel=%d bajas=%d"), NivelPartida, BajasPartida);
 	}
 	if (FMath::FRand() < ProbObjetoAlMatar)

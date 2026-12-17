@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "AudioJE.h"
 #include "SubsistemaCombateJE.h"
 #include "SangreJE.h"
 #include "AtributosJE.h"
@@ -153,6 +154,7 @@ void AEnemigoJE::BeginPlay()
 	}
 
 	PegarAlSuelo();
+	if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
 	Casa = GetActorLocation();
 	Vida = DatosEnUso->VidaMax;
 	AguanteActual = DatosEnUso->Aguante;
@@ -237,6 +239,43 @@ bool AEnemigoJE::VistaLibre(const APawn* Jugador) const
 		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects),Q);
 }
 
+namespace
+{
+constexpr float RadioCargaJE = 100.f;
+
+float SemiAnchoJE(const FAtaqueEnemigoJE& A)
+{
+	return FMath::Max(80.f, A.AlcanceGolpe * .6f * FMath::Sqrt(FMath::Max(0.f, 1.f - A.AnchoArco * A.AnchoArco)));
+}
+
+bool AlNivelJE(const AActor* Origen, const APawn* P)
+{
+	const UCapsuleComponent* Capsula = P->FindComponentByClass<UCapsuleComponent>();
+	const float Mitad = Capsula ? Capsula->GetScaledCapsuleHalfHeight() : 44.f;
+	const FVector Boca = Origen->GetActorLocation() + FVector(0,0,85);
+	const FVector Centro = Capsula ? Capsula->GetComponentLocation() : P->GetActorLocation();
+	if (FMath::Abs(Centro.Z - Boca.Z) > Mitad + 45.f) return false;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ImpactoJE),false,Origen);
+	Q.AddIgnoredActor(P);
+	return !Origen->GetWorld()->LineTraceTestByChannel(Boca,Centro,ECC_Visibility,Q);
+}
+}
+
+static TAutoConsoleVariable<int32> MaxCercanosJE(TEXT("je.MaxMelee"),2,TEXT("Turnos de contacto por jugador"));
+static TAutoConsoleVariable<int32> MaxTiradoresJE(TEXT("je.MaxRango"),1,TEXT("Turnos a distancia por jugador"));
+
+bool AEnemigoJE::TurnoLibre(APawn* Jugador) const
+{
+	int32 Libres = (UsaProyectilVeta() ? MaxTiradoresJE : MaxCercanosJE).GetValueOnGameThread();
+	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
+	{
+		if (It->Objetivo.Get()!=Jugador || It->UsaProyectilVeta()!=UsaProyectilVeta()) continue;
+		if (It->EstaPreparando() || It->Estado==EEstadoEnemigoJE::Atacando || It->EnVuelo())
+			if (--Libres <= 0) return false;
+	}
+	return Libres > 0;
+}
+
 APawn* AEnemigoJE::BuscarObjetivo() const
 {
 	// El jugador mas cercano (listo para varios jugadores).
@@ -249,10 +288,11 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		{
 			continue;
 		}
+		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && Kit->EnGracia()) continue;
 		const FVector Dif = P->GetActorLocation()-GetActorLocation();
 		const float Dd = Dif.SizeSquared2D();
 		const float Radio = P == Objetivo.Get() ? DatosEnUso->RadioOlvido : DatosEnUso->RadioDeteccion;
-		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && FMath::Abs(Dif.Z-95.) < 650. && VistaLibre(P))
+		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && FMath::Abs(Dif.Z-85.) <= 320. && VistaLibre(P))
 		{
 			MejorDist = Dd;
 			Mejor = P;
@@ -261,14 +301,14 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 	return Mejor;
 }
 
-float AEnemigoJE::DistanciaDeseada() const
+float AEnemigoJE::DistanciaDeseada(float Distancia) const
 {
 	// Se acerca a la distancia del ataque disponible que pide estar mas lejos (asi no se pega de mas).
 	float Mejor = -1.f;
 	for (int32 i = 0; i < DatosEnUso->Ataques.Num(); ++i)
 	{
 		const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
-		if (A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i])
+		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i])
 		{
 			Mejor = FMath::Max(Mejor, A.DistanciaParaUsar);
 		}
@@ -283,7 +323,7 @@ int32 AEnemigoJE::ElegirAtaque(float Distancia) const
 	for (int32 i = 0; i < DatosEnUso->Ataques.Num(); ++i)
 	{
 		const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
-		if (A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && Distancia <= A.DistanciaParaUsar + 1.f && A.Peso > 0.f)
+		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && Distancia <= A.DistanciaParaUsar + 1.f)
 		{
 			Validos.Add(i);
 			Total += A.Peso;
@@ -304,6 +344,12 @@ int32 AEnemigoJE::ElegirAtaque(float Distancia) const
 // =====================================================================
 // Tick
 // =====================================================================
+
+void AEnemigoJE::EmitirVoz(FName Evento,float Ganancia) const
+{
+	if (DatosEnUso && !DatosEnUso->BancoAudio.IsNone() && !Evento.IsNone())
+		AudioJE::Local(this,DatosEnUso->BancoAudio.ToString()+TEXT("_")+Evento.ToString(),Ganancia);
+}
 
 void AEnemigoJE::Tick(float DeltaSeconds)
 {
@@ -335,23 +381,24 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 		if (Delta.IsNearlyZero()) return;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(DesplazamientoJE),false,this);
-		const auto Objetos=FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects);
-		const float R=FMath::Clamp(DatosEnUso->AlturaBarra*.20f,20.f,56.f);
+		// El piso modular también puede ser WorldDynamic. Visibility incluye obstáculos y omite las cápsulas de enemigos.
+		const float R=CapsulaCuerpo->GetScaledCapsuleRadius();
 		const FCollisionShape Volumen=FCollisionShape::MakeSphere(R);
 		const FVector Eje(0,0,R+12);
 		FVector P=GetActorLocation(), Restante=Delta;
 		for (int32 I=0;I<2;++I)
 		{
 			FHitResult Hit;
-			if (!GetWorld()->SweepSingleByObjectType(Hit,P+Eje,P+Eje+Restante,FQuat::Identity,Objetos,Volumen,Q))
+			if (!GetWorld()->SweepSingleByChannel(Hit,P+Eje,P+Eje+Restante,FQuat::Identity,ECC_Visibility,Volumen,Q))
 			{ P+=Restante; break; }
 			if (Hit.bStartPenetrating) { P+=Hit.Normal*(Hit.PenetrationDepth+.5f); continue; }
 			P+=Restante*Hit.Time+Hit.Normal*.5f;
 			Restante=FVector::VectorPlaneProject(Restante*(1-Hit.Time),Hit.Normal);
 			Restante.Z=0;
 		}
+		if(EsVoladorVeta()) { SetActorLocation(P); return; }
 		FHitResult Piso;
-		if (GetWorld()->LineTraceSingleByObjectType(Piso,P+FVector(0,0,30),P-FVector(0,0,65),Objetos,Q)
+		if (GetWorld()->LineTraceSingleByChannel(Piso,P+FVector(0,0,40),P-FVector(0,0,85),ECC_Visibility,Q)
 			&& Piso.ImpactNormal.Z>.7f)
 		{
 			P.Z=Piso.ImpactPoint.Z;
@@ -386,7 +433,25 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 	}
 	APawn* Jugador = Objetivo.Get();
+	EsperaVoz -= DeltaSeconds;
+	if (Estado==EEstadoEnemigoJE::Quieto && EsperaVoz<=0)
+	{
+		EmitirVoz(DatosEnUso->SonidoReposo,.19f);
+		EsperaVoz=FMath::FRandRange(3.4f,6.7f);
+	}
+	if (Estado!=EEstadoEnemigoJE::Persiguiendo) UltimoApoyo=GetActorLocation();
+	else if (FVector::DistSquared2D(UltimoApoyo,GetActorLocation())>FMath::Square(85.f) || (EsVoladorVeta() && EsperaVoz<=0))
+	{
+		EmitirVoz(DatosEnUso->SonidoPaso,.23f);
+		UltimoApoyo=GetActorLocation();
+		EsperaVoz=.39f;
+	}
 	FVector Hacia = Jugador ? Jugador->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
+	if(EsVoladorVeta() && Jugador && Estado==EEstadoEnemigoJE::Persiguiendo)
+	{
+		const float Dz=Hacia.Z+57.f+23.f*FMath::Sin(2.6f*Tiempo);
+		Desplazar(FVector(0,0,FMath::Clamp(Dz,-110.f*DeltaSeconds,110.f*DeltaSeconds)));
+	}
 	Hacia.Z = 0.f;
 	const float Dist = Hacia.Size();
 	const float Vel = DatosEnUso->Velocidad * MultFase(0);
@@ -415,7 +480,12 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		{
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
 		}
-		const float Deseada = DistanciaDeseada();
+		const float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*.82f : DistanciaDeseada(Dist);
+		if(UsaProyectilVeta() && Dist>1.f && Dist<=Deseada)
+		{
+			const FVector Frente=Hacia/Dist;
+			Desplazar((FVector(-Frente.Y,Frente.X,0)*FMath::Sin(Tiempo*1.6f)*.58f - Frente*(Dist<Deseada*.57f ? .76f:0.f))*Vel*DeltaSeconds);
+		}
 		if (Dist > Deseada)
 		{
 			const FVector Rumbo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
@@ -425,7 +495,11 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if (Reloj <= 0.f && Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f)
 		{
 			const int32 i = ElegirAtaque(Dist);
-			if (i != INDEX_NONE && VistaLibre(Jugador))
+			if (i != INDEX_NONE && VistaLibre(Jugador) && TurnoLibre(Jugador) && (UsaProyectilVeta() ?
+				!GetWorld()->LineTraceTestByChannel(CapsulaCuerpo->GetComponentLocation(),Jugador->GetActorLocation(),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))
+				: AlNivelJE(this,Jugador))
+				&& (DatosEnUso->Ataques[i].Forma == EFormaAtaqueEnemigoJE::Area
+					|| FVector::DotProduct(GetActorForwardVector(),Hacia.GetSafeNormal()) >= .92f))
 			{
 				EmpezarAtaque(i);
 			}
@@ -444,6 +518,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 				AvanceEmbestida = 0.f;
 				GolpeadosEmbestida.Reset();
 				Reloj = 0.35f;
+				EmitirVoz(A->SonidoAtaque);
 				AlGolpear(*A);
 			}
 			else
@@ -462,19 +537,44 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			TerminarAtaque();
 			break;
 		}
-		const float Paso = A->DistanciaEmbestida * DeltaSeconds / 0.35f;
+		const FVector Desde = GetActorLocation();
+		float Paso = FMath::Min(A->DistanciaEmbestida - AvanceEmbestida, A->DistanciaEmbestida * DeltaSeconds / 0.35f);
+		// Primer contacto del corredor con una cápsula. Evita atravesarla a FPS bajos.
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APawn* PeonEnRuta = It->Get() ? It->Get()->GetPawn() : nullptr;
+			if (!PeonEnRuta) continue;
+			const FVector V = PeonEnRuta->GetActorLocation() - Desde;
+			const float Frente = FVector::DotProduct(V,GetActorForwardVector());
+			const float Lado = FVector::DotProduct(V,GetActorRightVector());
+			if (Frente < 0.f || Frente > Paso + RadioCargaJE || FMath::Abs(Lado) >= RadioCargaJE) continue;
+			const float Contacto = Frente - FMath::Sqrt(RadioCargaJE * RadioCargaJE - Lado * Lado);
+			if (Contacto <= Paso && AlNivelJE(this,PeonEnRuta))
+				Paso = FMath::Min(Paso,FMath::Max(0.f,Contacto + .05f));
+		}
 		AvanceEmbestida += Paso;
 		Desplazar(GetActorForwardVector() * Paso);
+		const FVector Hasta = GetActorLocation();
+		const bool Bloqueada = FVector::DotProduct(Hasta - Desde,GetActorForwardVector()) + .1f < Paso;
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
-			if (P && !GolpeadosEmbestida.Contains(P) && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 130.f)
+			if (!P || GolpeadosEmbestida.Contains(P)) continue;
+			FVector Centro = P->GetActorLocation();
+			Centro.Z = Desde.Z;
+			const FVector Cerca = FMath::ClosestPointOnSegment(Centro,Desde,FVector(Hasta.X,Hasta.Y,Desde.Z));
+			const FVector Relativo = Centro - InicioEmbestida;
+			if (FVector::DotProduct(Relativo,GetActorForwardVector()) >= 0.f
+				&& FMath::Abs(FVector::DotProduct(Relativo,GetActorRightVector())) <= RadioCargaJE
+				&& FVector::Dist2D(Centro,Cerca) <= RadioCargaJE && AlNivelJE(this,P))
 			{
 				GolpeadosEmbestida.Add(P);
 				GolpearA(P, *A);
+				if (Estado != EEstadoEnemigoJE::Atacando) break;
 			}
 		}
-		if (Reloj <= 0.f || AvanceEmbestida >= A->DistanciaEmbestida)
+		if (Estado != EEstadoEnemigoJE::Atacando) break;
+		if (!GolpeadosEmbestida.IsEmpty() || Bloqueada || Reloj <= 0.f || AvanceEmbestida >= A->DistanciaEmbestida)
 		{
 			TerminarAtaque();
 		}
@@ -566,6 +666,7 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 		MatBorde->SetScalarParameterValue(TEXT("Fuerza"), 0.35f);
 	}
 	MostrarAviso(true);
+	EmitirVoz(A.SonidoAviso,.94f);
 	AlEmpezarAtaque(A);
 }
 
@@ -584,7 +685,7 @@ void AEnemigoJE::ActualizarAviso()
 		return;
 	}
 	const float P = ProgresoTelegrafo();
-	const float Z = 3.f;
+	const float Z = EsVoladorVeta() ? -145.f : 3.f;
 	// El relleno crece desde el enemigo hasta cubrir la zona: cuando llena el borde, golpea.
 	switch (A->Forma)
 	{
@@ -600,8 +701,8 @@ void AEnemigoJE::ActualizarAviso()
 	default:
 	{
 		const bool bEmb = A->Forma == EFormaAtaqueEnemigoJE::Embestida;
-		const float Largo = bEmb ? A->DistanciaEmbestida + 130.f : A->AlcanceGolpe;
-		const float Ancho = bEmb ? 260.f : FMath::Max(160.f, A->AlcanceGolpe * 2.f * FMath::Sqrt(FMath::Max(0.f, 1.f - A->AnchoArco * A->AnchoArco)) * 0.6f);
+		const float Largo = bEmb ? A->DistanciaEmbestida + RadioCargaJE : A->AlcanceGolpe;
+		const float Ancho = UsaProyectilVeta() ? 52.f : 2.f * (bEmb ? RadioCargaJE : SemiAnchoJE(*A));
 		AvisoBorde->SetRelativeLocation(FVector(Largo * 0.5f, 0.f, Z));
 		AvisoBorde->SetRelativeScale3D(FVector(Largo / 100.f, Ancho / 100.f, 0.02f));
 		AvisoRelleno->SetRelativeLocation(FVector(Largo * P * 0.5f, 0.f, Z + 1.f));
@@ -625,7 +726,9 @@ void AEnemigoJE::Golpear()
 		TerminarAtaque();
 		return;
 	}
+	EmitirVoz(A->SonidoAtaque);
 	AlGolpear(*A);
+	if(UsaProyectilVeta()){TerminarAtaque(); return;}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
@@ -636,10 +739,12 @@ void AEnemigoJE::Golpear()
 		FVector Hacia = P->GetActorLocation() - GetActorLocation();
 		Hacia.Z = 0.f;
 		const bool bDentro = Hacia.Size() < A->AlcanceGolpe
-			&& (A->Forma == EFormaAtaqueEnemigoJE::Area || FVector::DotProduct(Hacia.GetSafeNormal(), GetActorForwardVector()) > A->AnchoArco);
-		if (bDentro)
+			&& (A->Forma == EFormaAtaqueEnemigoJE::Area || (FVector::DotProduct(Hacia.GetSafeNormal(), GetActorForwardVector()) > A->AnchoArco
+				&& FMath::Abs(FVector::DotProduct(Hacia,GetActorRightVector())) <= SemiAnchoJE(*A)));
+		if (bDentro && AlNivelJE(this,P))
 		{
 			GolpearA(P, *A);
+			if (Estado != EEstadoEnemigoJE::Telegrafiando) return;
 		}
 	}
 	TerminarAtaque();
@@ -725,6 +830,12 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	PesoGolpe = FMath::Clamp(0.45f + Info.Empuje / 1000.f + (Info.bCritico ? 0.2f : 0.f), 0.45f, 1.f);
 	const float Fuerza = Info.Empuje > 0.f ? Info.Empuje : FMath::Min(600.f, 150.f + Hecho * 8.f);
 	Empuje = Dir.GetSafeNormal() * Fuerza * (1.f - DatosEnUso->ResistenciaEmpuje);
+	// Una descarga puede acertar con varias hojas en el mismo instante.
+	if (Vida>0 && Tiempo>=ProximaQueja)
+	{
+		EmitirVoz(DatosEnUso->SonidoHerida,.36f);
+		ProximaQueja=Tiempo+.105f;
+	}
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
 	if (DatosEnUso->bSangra)
@@ -779,6 +890,7 @@ void AEnemigoJE::Stagger()
 	Reloj = DatosEnUso->DuracionStagger;
 	Empuje *= 1.6f;
 	MostrarAviso(false);
+	EmitirVoz(DatosEnUso->SonidoStagger);
 	AlStagger();
 }
 
@@ -802,6 +914,9 @@ void AEnemigoJE::Aturdir(float Segundos)
 	{
 		Reloj = Segundos;
 	}
+	const auto* KitPresa = Objetivo.IsValid() ? Objetivo->FindComponentByClass<UKitFilo>() : nullptr;
+	if (Estado != EEstadoEnemigoJE::Aturdido && !(KitPresa && KitPresa->EstaMuerto()))
+		EmitirVoz(DatosEnUso->SonidoStagger);
 	Estado = EEstadoEnemigoJE::Aturdido;
 	MostrarAviso(false);
 }
@@ -826,6 +941,7 @@ void AEnemigoJE::Morir()
 	MostrarAviso(false);
 	ActualizarBarra();
 	QuitarBarraJefe();
+	EmitirVoz(DatosEnUso->SonidoMorir);
 	AlMorir();
 }
 

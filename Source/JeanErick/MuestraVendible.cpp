@@ -1,4 +1,5 @@
 #include "MuestraVendible.h"
+#include "AudioJE.h"
 #include "Distrito.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -142,6 +143,7 @@ void AMuestraVendible::Recoger(AActor* Portador)
 	{
 		return;
 	}
+	AudioJE::Local(Portador,TEXT("Objetos_Tomar"));
 	bCargada = true;
 	bEnJaula = false;
 	Malla->SetSimulatePhysics(false);
@@ -171,6 +173,7 @@ bool AMuestraVendible::Soltar(const FVector& Donde)
 		SetActorTickEnabled(false);
 		bCargada = false;
 		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		AudioJE::Mundo(this,TEXT("Objetos_Soltar"),Destino);
 		SetActorLocation(Destino,false,nullptr,ETeleportType::TeleportPhysics);
 		Malla->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		Malla->SetSimulatePhysics(true);

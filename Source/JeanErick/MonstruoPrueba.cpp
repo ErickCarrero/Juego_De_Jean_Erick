@@ -1,5 +1,8 @@
 #include "MonstruoPrueba.h"
+#include "AudioJE.h"
 #include "Distrito.h"
+#include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -43,48 +46,141 @@ AMonstruoPrueba::AMonstruoPrueba()
 void AMonstruoPrueba::BeginPlay()
 {
 	Super::BeginPlay();
-	auto Vestir=[](UStaticMeshComponent* Parte,const TCHAR* Id)
+	if(UsaProyectilVeta())
 	{
-		if(UStaticMesh* Forma=Distrito::Buscar(Id))
-		{
-			Parte->SetStaticMesh(Forma);
-			Parte->SetMaterial(0,Forma->GetMaterial(0));
-		}
+		auto* Modelo=Distrito::Buscar(EsVoladorVeta() ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"));
+		if(Modelo){ Cuerpo->SetStaticMesh(Modelo); Cuerpo->SetMaterial(0,Modelo->GetMaterial(0)); }
+		Cabeza->SetVisibility(false); CuernoIzq->SetVisibility(false); CuernoDer->SetVisibility(false);
+		OjoIzq->SetVisibility(false); OjoDer->SetVisibility(false);
+		ProyectilVeta=OjoIzq;
+		ProyectilVeta->SetAbsolute(true,true,true);
+		ProyectilVeta->SetWorldScale3D(FVector(.29));
+		ActualizarCuerpo(0);
+		return;
+	}
+	auto* Tronco=Distrito::Buscar(TEXT("F9Quitina"));
+	auto* Rostro=Distrito::Buscar(TEXT("F9Testa"));
+	auto* Colmillo=Distrito::Buscar(TEXT("F9Colmillo"));
+	auto* Femur=Distrito::Buscar(TEXT("F9Femur"));
+	auto* Garra=Distrito::Buscar(TEXT("F9Garra"));
+	if(!Tronco || !Rostro || !Colmillo || !Femur || !Garra) return;
+	auto Vestir=[](UStaticMeshComponent* C,UStaticMesh* Forma)
+	{
+		C->SetStaticMesh(Forma);
+		C->SetMaterial(0,Forma->GetMaterial(0));
 	};
-	Vestir(Cuerpo,TEXT("Caparazon"));
-	Vestir(Cabeza,TEXT("Mascara"));
-	Vestir(CuernoIzq,TEXT("Cuerno"));
-	Vestir(CuernoDer,TEXT("Cuerno"));
+	Vestir(Cuerpo,Tronco); Vestir(Cabeza,Rostro);
+	Vestir(CuernoIzq,Colmillo); Vestir(CuernoDer,Colmillo);
+	for(int32 I=0;I<12;++I)
+	{
+		auto* C=NewObject<UStaticMeshComponent>(this);
+		C->SetupAttachment(Raiz);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCanEverAffectNavigation(false);
+		C->SetGenerateOverlapEvents(false);
+		Vestir(C,I%2 ? Garra : Femur);
+		C->RegisterComponent();
+		Patas.Add(C);
+	}
+	PosAnterior=GetActorLocation();
+	bQuitina=true;
+	ActualizarCuerpo(0.f);
 }
 
 void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 {
-	// Los mismos valores de siempre: 300 de vida, golpe de 18 al frente tras inflarse 0.75 s, se recupera 1.1 s.
-	// Nuevo: aguante (al llenarlo de golpes se tambalea) y reaparece a los 5 s de morir.
-	Dd->Nombre = FText::FromString(TEXT("Monstruo de prueba"));
+	Dd->Nombre = FText::FromString(TEXT("Acechador de veta"));
 	Dd->Tipo = ETipoEnemigoJE::Normal;
 	Dd->VidaMax = VidaMax;
 	Dd->Aguante = Aguante;
 	Dd->DuracionStagger = 1.4f;
-	Dd->Velocidad = 260.f;
-	Dd->RadioDeteccion = 1400.f;
+	Dd->Velocidad = 275.f;
+	Dd->Giro = 10.f;
+	Dd->RadioCuerpo = 51.f;
+	Dd->AltoCuerpo = 155.f;
+	Dd->PausaEntreAtaques = FVector2D(.18f,.39f);
+	Dd->RadioDeteccion = 1900.f;
 	Dd->RadioOlvido = 2200.f;
 	Dd->bReaparece = true;
 	Dd->TiempoMuerte = 5.f;
+	if(UsaProyectilVeta())
+	{
+		const bool Aire=EsVoladorVeta();
+		Dd->BancoAudio=Aire ? TEXT("Polilla") : TEXT("Fundidor");
+		Dd->Nombre=FText::FromString(Aire ? TEXT("Polilla de geoda") : TEXT("Fundidor de veta"));
+		Dd->VidaMax=Aire ? 115 : 215;
+		Dd->Velocidad=Aire ? 264.f : 183.f;
+		Dd->RadioCuerpo=Aire ? 37.f : 53.f;
+		Dd->AltoCuerpo=Aire ? 92.f : 117.f;
+		Dd->AlturaBarra=153.f;
+		FAtaqueEnemigoJE Tiro;
+		Tiro.Nombre=Aire ? TEXT("Aguja de cuarzo") : TEXT("Escoria");
+		Tiro.Forma=EFormaAtaqueEnemigoJE::Frontal;
+		Tiro.AlcanceGolpe=Tiro.DistanciaParaUsar=Aire ? 850.f : 715.f;
+		Tiro.Dano=Aire ? 9.f : 16.f;
+		Tiro.Telegrafo=Aire ? .68f : .95f;
+		Tiro.Enfriamiento=Aire ? 2.35f : 2.8f;
+		Tiro.Recuperacion=.72f;
+		Tiro.ColorAviso=Aire ? FLinearColor(.02f,.8f,1.f) : FLinearColor(1.f,.25f,.025f);
+		Dd->Ataques.Add(Tiro);
+		return;
+	}
 	FAtaqueEnemigoJE Golpe;
-	Golpe.Nombre = TEXT("Cabezazo");
+	Golpe.Nombre = TEXT("Mordida");
 	Golpe.Forma = EFormaAtaqueEnemigoJE::Frontal;
-	Golpe.DistanciaParaUsar = 190.f;
-	Golpe.AlcanceGolpe = 290.f;
-	Golpe.AnchoArco = 0.3f;
+	Golpe.DistanciaParaUsar = 155.f;
+	Golpe.AlcanceGolpe = 186.f;
+	Golpe.AnchoArco = 0.72f;
 	Golpe.Telegrafo = TiempoPreparar;
 	Golpe.Dano = Dano;
-	Golpe.Recuperacion = 1.1f;
+	Golpe.Recuperacion = .67f;
 	Dd->Ataques.Add(Golpe);
+	FAtaqueEnemigoJE Salto;
+	Salto.Nombre=TEXT("Arremetida");
+	Salto.DistanciaMinima=220.f;
+	Salto.Forma=EFormaAtaqueEnemigoJE::Embestida;
+	Salto.DistanciaParaUsar=430.f;
+	Salto.DistanciaEmbestida=356.f;
+	Salto.Telegrafo=.84f;
+	Salto.Dano=Dano*1.22f;
+	Salto.Recuperacion=1.06f;
+	Salto.Enfriamiento=5.2f;
+	Salto.ColorAviso=FLinearColor(1.f,.43f,.035f);
+	Dd->Ataques.Add(Salto);
 }
 
 void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 {
+	if(UsaProyectilVeta())
+	{
+		const float T=ProgresoTelegrafo();
+		const bool Aire=EsVoladorVeta();
+		const float Escala=FMath::Max(.01f,FMath::SmoothStep(.75f,1.f,RestanteMuerte()));
+		Cuerpo->SetRelativeScale3D(FVector(Escala,Escala,Escala*(1+.14f*T)));
+		Cuerpo->SetRelativeLocationAndRotation(FVector(-T*8,0,Aire ? 51+7*FMath::Sin(Tiempo*5) : 55+1.2*FMath::Sin(Tiempo*6)),
+			FRotator(EstaAturdido() ? -25 : T*7,0,Aire ? 13*FMath::Sin(Tiempo*4):0));
+		if(!ProyectilVeta) return;
+		if(VidaProyectil>0)
+		{
+			const FVector Desde=ProyectilVeta->GetComponentLocation();
+			const FVector Hasta=Desde+VelVeta*FMath::Min(Dt,VidaProyectil);
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(DisparoVeta),false,this);
+			if(GetWorld()->SweepSingleByChannel(H,Desde,Hasta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(13),Q))
+			{
+				VidaProyectil=0;
+				if(auto* P=Cast<APawn>(H.GetActor())) ImpactarVeta(P);
+			}
+			else { VidaProyectil-=Dt; ProyectilVeta->SetWorldLocation(Hasta); }
+		}
+		else if(EstaPreparando())
+		{
+			ProyectilVeta->SetWorldLocation(GetActorTransform().TransformPosition(Aire ? FVector(42,0,52):FVector(73,0,72)));
+			ProyectilVeta->SetWorldScale3D(FVector(.09+.22*T));
+		}
+		ProyectilVeta->SetVisibility(VidaProyectil>0 || EstaPreparando());
+		return;
+	}
 	// Pose continua en el mismo reloj que resuelve el impacto.
 	const float T = ProgresoTelegrafo();
 	const float Carga = FMath::SmoothStep(0.f,.82f,T);
@@ -103,22 +199,63 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	const FVector Centro = DesplazamientoGolpe()+FVector(8*Golpe,0,(65*Vertical+6)*Vivo);
 	const FRotator Giro = LadeoGolpe()+FRotator(9*Recoge-13*Golpe-(bTambalea ? 14.f : 0.f),0,
 		(bTambalea ? 10.f*FMath::Sin(Tiempo*12.f) : Paso*4.f)+32*(1-Vivo));
-	Cuerpo->SetRelativeScale3D(FVector(1.6f*Ancho,1.4f*Ancho,1.3f*Vertical)*Vivo);
-	Cuerpo->SetRelativeLocationAndRotation(Centro,Giro);
-	const FVector Frente=Centro+Giro.RotateVector(FVector(55-21*Recoge+36*Golpe,0,48+4*Aire-9*Recoge)*Vivo);
-	const FRotator Mira=Giro+FRotator(8*Recoge-9*Golpe,0,0);
-	Cabeza->SetRelativeLocationAndRotation(Frente,Mira);
-	Cabeza->SetRelativeScale3D(FVector(.85f*Vivo));
-	for(int32 S : {-1,1})
+	if(bQuitina)
 	{
-		auto* Ojo=S<0 ? OjoIzq.Get() : OjoDer.Get();
-		auto* Cuerno=S<0 ? CuernoIzq.Get() : CuernoDer.Get();
-		Ojo->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(38,16*S,10)*Vivo),Mira+FRotator(0,0,S*19));
-		Ojo->SetRelativeScale3D(FVector(.13f,.174f,.117f+.086f*Recoge-.061f*Susto)*Vivo);
-		Cuerno->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(0,28*S,45)*Vivo),Mira.Quaternion()*FRotator(20,0,S*25).Quaternion());
-		Cuerno->SetRelativeScale3D(FVector(.2,.2,.5)*Vivo);
+		const float Viaje=FVector::Dist2D(PosAnterior,GetActorLocation());
+		PosAnterior=GetActorLocation();
+		Marcha=FMath::FInterpTo(Marcha,Dt>0.f ? FMath::Clamp(Viaje/(Dt*190.f),0.f,1.f) : 0.f,Dt,16.f);
+		FasePaso=FMath::Fmod(FasePaso+FMath::Min(Viaje,36.f)*2.f*PI/142.f,2.f*PI);
+		const bool bCarga=Estado==EEstadoEnemigoJE::Atacando;
+		const float Estira=bCarga ? 1.f : Golpe;
+		const FVector Pecho=DesplazamientoGolpe()+FVector(12*Estira-11*Recoge,0,84+3*Aire-22*Recoge-12*Susto+Marcha*4*FMath::Cos(2*FasePaso))*Vivo;
+		Cuerpo->SetRelativeLocationAndRotation(Pecho,Giro);
+		Cuerpo->SetRelativeScale3D(FVector(Vivo));
+		const FVector Foco=Pecho+Giro.RotateVector(FVector(52+25*Estira-10*Recoge,0,19+5*Aire)*Vivo);
+		Cabeza->SetRelativeLocationAndRotation(Foco,Giro);
+		Cabeza->SetRelativeScale3D(FVector(Vivo));
+		for(int32 S : {-1,1})
+		{
+			auto* Pinza=S<0 ? CuernoIzq.Get() : CuernoDer.Get();
+			auto* Ojo=S<0 ? OjoIzq.Get() : OjoDer.Get();
+			Pinza->SetRelativeLocationAndRotation(Foco+Giro.RotateVector(FVector(19,S*24,-10)*Vivo),Giro.Quaternion()*FRotator(-9+11*Estira,S*(28*Recoge-17*Estira-7),0).Quaternion());
+			Pinza->SetRelativeScale3D(FVector(Vivo));
+			Ojo->SetRelativeLocation(Foco+Giro.RotateVector(FVector(34,S*15,5)*Vivo));
+			Ojo->SetRelativeScale3D(FVector(.114,.102,.069)*Vivo*(1+Recoge*.66));
+		}
+		auto Tramo=[this,Vivo](int32 Id,FVector A,FVector B)
+		{
+			Patas[Id]->SetRelativeLocationAndRotation(A,(B-A).Rotation());
+			Patas[Id]->SetRelativeScale3D(FVector((B-A).Size()/100.,Vivo,Vivo));
+		};
+		for(int32 I=0;I<6;++I)
+		{
+			const int32 S=I<3 ? -1:1;
+			const int32 J=I%3-1;
+			const float F=FasePaso+(I%2)*PI;
+			const FVector A=Pecho+Giro.RotateVector(FVector(33*J-9,32*S,-6)*Vivo);
+			const FVector Pie=FVector(79*J-9+Marcha*34*FMath::Cos(F),S*(J==0 ? 99:79),2+Marcha*28*FMath::Max(0.f,FMath::Sin(F)))*Vivo;
+			const FVector Rodilla=(Pie+A)*.5+FVector(18*J,42*S,64-14*Recoge+7*Marcha*FMath::Sin(F))*Vivo;
+			Tramo(I*2,A,Rodilla); Tramo(I*2+1,Rodilla,Pie);
+		}
 	}
-
+	else
+	{
+		Cuerpo->SetRelativeScale3D(FVector(1.6f*Ancho,1.4f*Ancho,1.3f*Vertical)*Vivo);
+		Cuerpo->SetRelativeLocationAndRotation(Centro,Giro);
+		const FVector Frente=Centro+Giro.RotateVector(FVector(55-21*Recoge+36*Golpe,0,48+4*Aire-9*Recoge)*Vivo);
+		const FRotator Mira=Giro+FRotator(8*Recoge-9*Golpe,0,0);
+		Cabeza->SetRelativeLocationAndRotation(Frente,Mira);
+		Cabeza->SetRelativeScale3D(FVector(.85f*Vivo));
+		for(int32 S : {-1,1})
+		{
+			auto* Ojo=S<0 ? OjoIzq.Get() : OjoDer.Get();
+			auto* Cuerno=S<0 ? CuernoIzq.Get() : CuernoDer.Get();
+			Ojo->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(38,16*S,10)*Vivo),Mira+FRotator(0,0,S*19));
+			Ojo->SetRelativeScale3D(FVector(.13f,.174f,.117f+.086f*Recoge-.061f*Susto)*Vivo);
+			Cuerno->SetRelativeLocationAndRotation(Frente+Mira.RotateVector(FVector(0,28*S,45)*Vivo),Mira.Quaternion()*FRotator(20,0,S*25).Quaternion());
+			Cuerno->SetRelativeScale3D(FVector(.2,.2,.5)*Vivo);
+		}
+	}
 	// Estrellitas girando cuando esta aturdido o tambaleando.
 	const bool bEstrellas = EstaAturdido();
 	for (int32 i = 0; i < Estrellas.Num(); ++i)
@@ -130,4 +267,33 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			Estrellas[i]->SetRelativeLocation(FVector(FMath::Cos(A) * 45.f, FMath::Sin(A) * 45.f, 190.f));
 		}
 	}
+}
+
+void AMonstruoPrueba::AlEmpezarAtaque(const FAtaqueEnemigoJE& A)
+{
+	if(UsaProyectilVeta() && PresaVeta())
+	{
+		BlancoVeta=PresaVeta()->GetActorLocation();
+		SetActorRotation(FRotator(0,(BlancoVeta-GetActorLocation()).Rotation().Yaw,0));
+	}
+}
+void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
+{
+	if(!UsaProyectilVeta() || !ProyectilVeta) return;
+	const FVector Boca=GetActorTransform().TransformPosition(EsVoladorVeta() ? FVector(42,0,52) : FVector(73,0,72));
+	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
+	const float Rapidez=EsVoladorVeta() ? 940.f : 730.f;
+	VelVeta=(BlancoVeta-Boca).GetSafeNormal()*Rapidez;
+	VidaProyectil=A.AlcanceGolpe/Rapidez;
+	EmitirVoz(A.SonidoProyectil,.4f);
+	ProyectilVeta->SetWorldLocation(Boca);
+}
+void AMonstruoPrueba::AlMorir()
+{
+	CancelarProyectil();
+}
+void AMonstruoPrueba::CancelarProyectil()
+{
+	VidaProyectil=0;
+	if(ProyectilVeta) ProyectilVeta->SetVisibility(false);
 }

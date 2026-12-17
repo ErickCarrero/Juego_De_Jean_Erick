@@ -114,9 +114,6 @@ private:
 	float TiempoApoyo = 1.f;
 	UPROPERTY(Transient)
 	TObjectPtr<class USpringArmComponent> BrazoCamara;
-	UPROPERTY(Transient)
-	TObjectPtr<class UAudioComponent> CanalPaso;
-	UPROPERTY(Transient)
-	TObjectPtr<class USoundWaveProcedural> OndaPaso;
+	int32 SaltosPrevios=0;
 	void Apoyo(ACharacter* C, float Fuerza);
 };

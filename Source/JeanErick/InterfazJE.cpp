@@ -1,4 +1,6 @@
 #include "InterfazJE.h"
+#include "AudioJE.h"
+#include "InputKeyEventArgs.h"
 
 #include "AudioDevice.h"
 #include "Camera/CameraActor.h"
@@ -24,6 +26,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "NaveBase.h"
+#include "SalaEntrenamiento.h"
 #include "MonstruoPrueba.h"
 #include "PartidaJE.h"
 #include "SangreJE.h"
@@ -75,6 +78,10 @@ FOpcionesJE& FOpcionesJE::Get()
 		if (!EnPruebaAutomatica() && GConfig)
 		{
 			GConfig->GetFloat(SeccionOpciones, TEXT("Volumen"), O.Volumen, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Ambiente"), O.Ambiente, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Interfaz"), O.Interfaz, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Efectos"), O.Efectos, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Musica"), O.Musica, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sensibilidad"), O.Sensibilidad, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones, TEXT("InvertirY"), O.bInvertirY, GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
@@ -99,6 +106,10 @@ void FOpcionesJE::Guardar() const
 		return;
 	}
 	GConfig->SetFloat(SeccionOpciones, TEXT("Volumen"), Volumen, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Ambiente"), Ambiente, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Interfaz"), Interfaz, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Efectos"), Efectos, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Musica"), Musica, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sensibilidad"), Sensibilidad, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("InvertirY"), bInvertirY, GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
@@ -115,6 +126,7 @@ void UInterfazJE::AplicarOpciones()
 	if (FAudioDevice* Audio = GetWorld()->GetAudioDeviceRaw())
 	{
 		Audio->SetTransientPrimaryVolume(O.Volumen);
+		AudioJE::Mezclar(this);
 	}
 	if (UKitFilo* K = KitActual.Get())
 	{
@@ -383,14 +395,9 @@ void UInterfazJE::PedirSalir()
 
 void UInterfazJE::Sonar(const TCHAR* Nombre) const
 {
-	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
-	if (FPackageName::DoesPackageExist(Paquete))
-	{
-		if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
-		{
-			UGameplayStatics::PlaySound2D(this, S, 0.5f);
-		}
-	}
+	const FString Id(Nombre);
+	AudioJE::Interfaz(this,Id.EndsWith(TEXT("Mover")) ? TEXT("Mover") : Id.EndsWith(TEXT("Volver")) ? TEXT("Volver") : TEXT("Confirmar"));
+
 }
 
 // =====================================================================
@@ -437,6 +444,199 @@ void UInterfazJE::PrepararPrueba()
 		{
 			En(2.0f, [this]() { UE_LOG(LogTemp, Display, TEXT("INTERFAZ_FIN")); PedirSalir(); });
 		}
+		return;
+	}
+
+	if(HayParametro(TEXT("PruebaPulido")))
+	{
+		using EZona = UKitFilo::EZona;
+		const float Inicio = HayParametro(TEXT("EsperaReal")) ? 121.f : 3.f;
+		En(2.f,[Foto](){ Foto(TEXT("P00_menu")); });
+		En(Inicio,[this,Kit](){
+			if(Kit()) UE_LOG(LogTemp,Display,TEXT("PULIDO_MENU tiempo=%.3f"),Kit()->DatosPartida()->Tiempo());
+			PedirJugar();
+		});
+		auto Shift = MakeShared<int32>(0);
+		for(int i=0;i<12;++i)
+		{
+			const EZona Z=static_cast<EZona>(i/3);
+			const float T=Inicio+1+i*4.3f;
+			En(T,[Kit,Z,i,Shift](){
+				if(!Kit()) return;
+				auto* K=Kit();
+				auto* C=K->Personaje();
+				if(i%3==0) C->SetActorTransform(K->PuntoReaparicion(Z),false,nullptr,ETeleportType::TeleportPhysics);
+				if(i==6)
+				{
+					K->ElegirArcher(false);
+					K->DatosPartida()->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Nodachi")));
+				}
+				if(i==9) UE_LOG(LogTemp,Display,TEXT("PULIDO_SALIDA tiempo=%.3f"),K->DatosPartida()->Tiempo());
+				*Shift=K->DatosPartida()->Numero();
+				C->GetController()->SetControlRotation(FRotator(15,180,0));
+			});
+			En(T+.45f,[Kit](){ if(Kit()) Kit()->Morir(); });
+			En(T+1.f,[Foto,i](){ if(i%3==0) Foto(*FString::Printf(TEXT("P%02d_muerte"),i+1)); });
+			En(T+3.93f,[Kit,Foto,Z,i,Shift](){
+				if(!Kit()) return;
+				auto* K=Kit();
+				auto* C=K->Personaje();
+				auto* PC=CastChecked<APlayerController>(C->GetController());
+				const float Dist=FVector::Dist(C->GetActorLocation(),PC->PlayerCameraManager->GetCameraLocation());
+				const bool Sala=Z==EZona::Sala;
+				const bool Ok=K->Zona()==Z && K->ZonaMuerte==Z && Dist>180 && !K->EstaMuerto() && !K->HayAviso()
+					&& K->DatosPartida()->Numero()==*Shift+(Sala ? 0 : 1) && K->DatosPartida()->Resumen().Contains(TEXT("Nodachi"))==Sala;
+				UE_LOG(LogTemp,Display,TEXT("PULIDO_REVIVIR i=%d zona=%d cam=%.0f tiempo=%.2f ok=%d"),i,int(K->Zona()),Dist,K->DatosPartida()->Tiempo(),int(Ok));
+				Foto(*FString::Printf(TEXT("P%02d_vivo"),i+1));
+			});
+		}
+		En(Inicio+53,[Kit](){
+			if(!Kit()) return;
+			auto* K=Kit();
+			K->ElegirArcher(true);
+			K->CdCirculo=0;
+			auto* C=K->Personaje();
+			auto* PC=CastChecked<APlayerController>(C->GetController());
+			PC->SetControlRotation(FRotator(0,180,0));
+			C->SetActorTransform(K->PuntoReaparicion(EZona::Tienda),false,nullptr,ETeleportType::TeleportPhysics);
+		});
+		En(Inicio+53.5f,[Kit](){
+			if(!Kit()) return;
+			auto* K=Kit();
+			K->ForjaUmbral(false,true,false);
+			UE_LOG(LogTemp,Display,TEXT("PULIDO_R agrupa=%d cd=%.2f"),K->Saetas.Num(),K->CdCirculo);
+		});
+		En(Inicio+54,[this](){UE_LOG(LogTemp,Display,TEXT("PULIDO_FIN"));PedirSalir();});
+		return;
+	}
+	if(HayParametro(TEXT("PruebaArcher")))
+	{
+		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });
+		En(2.2f,[Kit,Ver](){ if(Kit()) Kit()->ElegirArcher(true); Ver(EPantallaMenu::Personajes); });
+		En(2.65f,[Kit](){
+			if(!Kit()) return;
+			auto* Arma=ULibreriaPartidaJE::Buscar(TEXT("Nodachi"));
+			const bool Filtrada=Arma && Kit()->EsArcher() && !Kit()->DatosPartida()->Ganar(Arma);
+			UE_LOG(LogTemp,Display,TEXT("PULIDO_NODACHI filtrada=%d"),int(Filtrada));
+		});
+		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
+		En(3.1f,[this](){PedirJugar();});
+		En(3.7f,[Foto](){Foto(TEXT("A02_archer"));});
+		En(4.f,[Kit](){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			auto* Cam=C->GetWorld()->SpawnActor<ACameraActor>();
+			Cam->SetActorLocationAndRotation(C->GetActorLocation()+C->GetActorRotation().RotateVector(FVector(220,118,32)),FRotator(-4,C->GetActorRotation().Yaw+208,0));
+			CastChecked<APlayerController>(C->GetController())->SetViewTarget(Cam);
+		});
+		En(4.6f,[Foto](){Foto(TEXT("A03_retrato"));});
+		En(4.65f,[Kit](){
+			if(!Kit())return;
+			auto* C=Kit()->Personaje();
+			auto* Cam=CastChecked<APlayerController>(C->GetController())->GetViewTarget();
+			Cam->SetActorLocationAndRotation(C->GetActorLocation()+C->GetActorRotation().RotateVector(FVector(155,-201,33)),FRotator(0,C->GetActorRotation().Yaw+124,0));
+		});
+		En(5.f,[this,Kit](){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			auto* PC=CastChecked<APlayerController>(C->GetController());
+			PC->SetViewTarget(C);
+			for(TActorIterator<ASalaEntrenamiento> It(GetWorld()); It; ++It)
+			{
+				C->SetActorLocationAndRotation(It->GetActorTransform().TransformPosition(FVector(-870,-50,110)),It->GetActorRotation());
+				PC->SetControlRotation(It->GetActorRotation()+FRotator(-.8,7.6,0)); break;
+			}
+		});
+		auto Medir=[this,Kit](){
+			if(!Kit()) return;
+			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+				if(FVector::Dist(It->GetActorLocation(),Kit()->GetOwner()->GetActorLocation())<2350)
+					UE_LOG(LogTemp,Display,TEXT("VETA_TEST %s %s"),*It->GetName(),*It->GetActorLocation().ToString());
+		};
+		auto Entrada=[Kit](FKey K,bool Abajo)
+		{
+			if(!Kit()) return;
+			auto* PC=CastChecked<APlayerController>(Kit()->Personaje()->GetController());
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
+				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+		};
+		En(4.67f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
+		En(4.95f,[Foto](){Foto(TEXT("A13_perfil"));});
+
+		En(5.82f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+		En(5.89f,[Foto](){Foto(TEXT("A11_flecha"));});
+		En(6.54f,[Entrada](){Entrada(EKeys::R,true);});
+		En(6.65f,[Entrada](){Entrada(EKeys::R,false);});
+		En(6.88f,[Foto](){Foto(TEXT("A12_lluvia"));});
+		En(8.06f,[this,Kit](){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			for(TActorIterator<AFundidorVeta> It(GetWorld());It;++It)
+			{
+				if(FVector::Dist(It->GetActorLocation(),C->GetActorLocation())>1800) continue;
+				C->SetActorLocationAndRotation(It->GetActorLocation()+FVector(-123,0,98),FRotator::ZeroRotator);
+				C->GetController()->SetControlRotation(FRotator(-10,0,0));
+				break;
+			}
+		});
+		En(8.21f,[Entrada](){Entrada(EKeys::F,true);});
+		En(8.55f,[Entrada](){Entrada(EKeys::F,false);});
+		En(8.78f,[Entrada](){Entrada(EKeys::Q,true);});
+		En(8.9f,[Entrada](){Entrada(EKeys::Q,false);});
+		En(5.1f,Medir); En(6.6f,Medir); En(8.5f,Medir);
+		En(5.67f,[Foto](){Foto(TEXT("A04_arco"));});
+		En(7.1f,[Foto](){Foto(TEXT("A05_veta"));});
+		En(8.4f,[Foto](){Foto(TEXT("A06_daga"));});
+		En(9.1f,[this](){AbrirMenu(false);});
+		En(9.15f,[Ver](){Ver(EPantallaMenu::Personajes);});
+		En(9.5f,[Foto](){Foto(TEXT("A08_pausa"));});
+		En(9.65f,[this](){PedirReanudar();});
+		En(9.8f,[Kit](){ if(Kit()) Kit()->ElegirArcher(false); });
+		En(10.7f,[Foto](){Foto(TEXT("A07_filo"));});
+		auto Criatura=[this,Kit](bool Aire){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+			{
+				if(FVector::Dist(It->GetActorLocation(),C->GetActorLocation())>2100 || !(Aire ? It->IsA<APolillaVeta>() : It->IsA<AFundidorVeta>())) continue;
+				auto* Cam=GetWorld()->SpawnActor<ACameraActor>();
+				Cam->AttachToActor(*It,FAttachmentTransformRules::KeepRelativeTransform);
+				Cam->SetActorRelativeLocation(FVector(191,-153,92));
+				Cam->SetActorRelativeRotation(FRotator(-8,141,0));
+				CastChecked<APlayerController>(C->GetController())->SetViewTarget(Cam);
+				break;
+			}
+		};
+		En(11.f,[Criatura](){Criatura(true);});
+		En(11.4f,[Foto](){Foto(TEXT("A09_polilla"));});
+		En(11.7f,[Criatura](){Criatura(false);});
+		En(12.2f,[Foto](){Foto(TEXT("A10_fundidor"));});
+		En(12.6f,[Kit](){
+			if(!Kit())return;
+			auto* C=Kit()->Personaje();
+			CastChecked<APlayerController>(C->GetController())->SetViewTarget(C);
+			Kit()->ElegirArcher(true);
+		});
+		En(12.95f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
+		En(14.37f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+		En(14.85f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
+		En(14.92f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+		En(15.4f,[Kit](){if(Kit()) Kit()->Personaje()->LaunchCharacter(FVector(0,0,510),false,true);});
+		En(15.6f,[Entrada](){Entrada(EKeys::F,true);});
+		En(15.71f,[Entrada](){Entrada(EKeys::F,false);});
+		En(16.8f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
+		En(16.88f,[this,Kit](){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+			{
+				if(!It->EstaVivo() || FVector::Dist(It->GetActorLocation(),C->GetActorLocation())>1900)continue;
+				C->SetActorRotation(FRotator(0,(It->GetActorLocation()-C->GetActorLocation()).Rotation().Yaw,0));
+				Kit()->RecibirGolpe(*It,10,false);break;
+			}
+		});
+		En(17.08f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
+		En(17.9f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
 		return;
 	}
 

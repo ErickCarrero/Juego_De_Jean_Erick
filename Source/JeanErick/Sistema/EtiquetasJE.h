@@ -24,6 +24,7 @@ namespace EtiquetasJE
 
 	// Personajes (para restricciones y mejoras exclusivas).
 	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Personaje_Filo);
+	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Personaje_Archer);
 	JEANERICK_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Personaje_Rastreadora);
 
 	// Estados.

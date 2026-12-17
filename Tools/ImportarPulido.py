@@ -1,0 +1,37 @@
+"""UnrealEditor-Cmd JeanErick.uproject -run=pythonscript -script=Tools/ImportarPulido.py"""
+from pathlib import Path
+import unreal as ue
+
+directorio = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))/'Arte'/'Sonidos'
+destino = '/Game/Audio/Pulido'
+lib = ue.EditorAssetLibrary
+tools = ue.AssetToolsHelpers.get_asset_tools()
+clases = {}
+for canal in ('Musica','Efectos','Interfaz','Ambiente'):
+    nombre = 'SC_'+canal
+    ruta = destino+'/'+nombre
+    clase = lib.load_asset(ruta) if lib.does_asset_exist(ruta) else tools.create_asset(
+        nombre,destino,ue.SoundClass,ue.SoundClassFactory())
+    assert clase, canal
+    lib.save_loaded_asset(clase)
+    clases[canal] = clase
+
+tareas = []
+for grupo in ('Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos'):
+    for wav in sorted((directorio/grupo).glob(grupo+'_*.wav')):
+        tarea = ue.AssetImportTask()
+        tarea.filename = str(wav)
+        tarea.destination_path = destino
+        tarea.automated = True
+        tarea.replace_existing = True
+        tarea.save = False
+        tareas.append(tarea)
+tools.import_asset_tasks(tareas)
+for tarea in tareas:
+    archivo = Path(tarea.filename)
+    sonido = lib.load_asset(destino+'/'+archivo.stem)
+    assert sonido, archivo
+    sonido.set_editor_property('sound_class_object',clases['Interfaz' if archivo.stem.startswith('UI_') else 'Efectos'])
+    sonido.set_editor_property('priority', 9.0 if '_Aviso_' in archivo.stem else .35 if archivo.stem.startswith('Pies_') else 1.0)
+    lib.save_loaded_asset(sonido,False)
+ue.log(f'PULIDO_IMPORT {len(tareas)} WAV y {len(clases)} clases')

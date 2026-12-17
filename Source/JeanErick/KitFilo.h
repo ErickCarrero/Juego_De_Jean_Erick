@@ -154,7 +154,13 @@ public:
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;
 	/** Donde reaparece si se cae. */
-	TFunction<FVector()> PuntoReaparecer;
+	enum class EZona { Tienda, Nave, Sala, Veta };
+	TFunction<EZona()> Zona;
+	TFunction<FTransform(EZona)> PuntoReaparicion;
+	EZona ZonaMuerte = EZona::Tienda;
+	FText DestinoMuerte() const;
+	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f; }
+	float Gracia = 0.f;
 
 	// Ajustes
 	float VidaMax = 100.f;
@@ -186,6 +192,9 @@ public:
 	float DestelloDano() const { return Destello; }
 	bool HayAviso() const { return AvisoRestante > 0.f; }
 	// Estados que el HUD muestra como efectos activos.
+	bool ElegirArcher(bool Nuevo);
+	bool EsArcher() const { return bArcher; }
+	float TensionArco() const { return CargaArco; }
 	bool EnGuardia() const { return bGuardia; }
 	bool EnArmas() const { return SinUsarKatana <= TiempoParaEnvainar; }
 	float GestoVaina() const
@@ -203,6 +212,35 @@ public:
 	FLinearColor MensajeColor() const { return ColorMensaje; }
 
 private:
+	bool bArcher=false, Tensando=false;
+	float CargaArco=0, HastaDaga=0, DuracionArco=0;
+	struct FSaeta
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Visual;
+		TWeakObjectPtr<UStaticMeshComponent> Estela;
+		TWeakObjectPtr<AEnemigoJE> Marca;
+		FVector Vel=FVector::ZeroVector;
+		float Dano=0,Vida=0,Espera=0;
+		bool bSono=false;
+		bool Hoja=false;
+	};
+	TArray<FSaeta> Saetas;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LuzUmbral;
+	UPROPERTY(Transient)
+	TObjectPtr<class UPointLightComponent> ResplandorArco;
+	void CrearSaeta(FVector Desde,FVector Hasta,float Fuerza,float Rapidez,float Alcance,float Retardo,bool Hoja);
+	void VolarSaetas(float Dt);
+	FVector MiraUmbral(float Alcance) const;
+	void ForjaUmbral(bool Paso,bool Lluvia,bool Aereo);
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> ArmasArcher;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimTensar;
+	TWeakObjectPtr<UAnimMontage> PoseTiro;
+	void EquipoArcher(float Dt);
+	void AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool Cancelar);
+	void DispararArcher();
 	/** La prueba -PruebaInterfaz pone enfriamientos, dano y muerte para las capturas. */
 	friend class UInterfazJE;
 	static constexpr float DuracionMuerte = 2.8f;

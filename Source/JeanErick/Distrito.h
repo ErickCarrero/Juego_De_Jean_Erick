@@ -9,7 +9,7 @@ namespace Distrito
 {
 inline UStaticMesh* Buscar(const TCHAR* Nombre)
 {
-	const FString Ruta=FString::Printf(TEXT("/Game/Distrito/SM_D_%s.SM_D_%s"),Nombre,Nombre);
+	const FString Ruta=FString::Printf(TEXT("/Game/Distrito/%sSM_D_%s.SM_D_%s"),FCString::Strncmp(Nombre,TEXT("F9"),2)==0 ? TEXT("Forja/") : TEXT(""),Nombre,Nombre);
 	return LoadObject<UStaticMesh>(nullptr,*Ruta);
 }
 struct FKit
@@ -44,7 +44,9 @@ struct FKit
 			C->SetGenerateOverlapEvents(false);
 			C->SetCanEverAffectNavigation(false);
 			C->SetStaticMesh(Par.Key);
-			C->SetCastShadow(Par.Key->GetName()!=TEXT("SM_D_Artesonado") && Par.Key->GetName()!=TEXT("SM_D_Parquet"));
+			const FString NombreMalla=Par.Key->GetName();
+			const bool Exterior=NombreMalla.EndsWith(TEXT("Firmamento")) || NombreMalla.EndsWith(TEXT("Deriva")) || NombreMalla.EndsWith(TEXT("Aurea")) || NombreMalla.EndsWith(TEXT("Viaducto"));
+			C->SetCastShadow(!Exterior && !NombreMalla.EndsWith(TEXT("Plancha")) && !NombreMalla.EndsWith(TEXT("Techo")) && Par.Key->GetName()!=TEXT("SM_D_Artesonado") && Par.Key->GetName()!=TEXT("SM_D_Parquet"));
 			C->AddInstances(Par.Value,false,false);
 			C->RegisterComponent();
 			Total+=Par.Value.Num();

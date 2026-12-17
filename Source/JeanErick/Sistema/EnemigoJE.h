@@ -46,6 +46,15 @@ struct JEANERICK_API FAtaqueEnemigoJE
 {
 	GENERATED_BODY()
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoAviso = TEXT("Aviso");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoAtaque = TEXT("Ataque");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoProyectil = TEXT("Proyectil");
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
 	FName Nombre;
 
@@ -55,6 +64,9 @@ struct JEANERICK_API FAtaqueEnemigoJE
 	/** Se acerca hasta esta distancia (cm) antes de empezar el ataque. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
 	float DistanciaParaUsar = 190.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float DistanciaMinima = 0.f;
 
 	/** Hasta donde llega el golpe (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
@@ -132,6 +144,24 @@ class JEANERICK_API UDatosEnemigoJE : public UPrimaryDataAsset
 
 public:
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("Enemigo"), GetFName()); }
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName BancoAudio = TEXT("Acechador");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoPaso = TEXT("Paso");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoReposo = TEXT("Reposo");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoHerida = TEXT("Herida");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoStagger = TEXT("Stagger");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoMorir = TEXT("Morir");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Datos")
 	FText Nombre;
@@ -258,6 +288,15 @@ public:
 	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const override;
 
 	void Aturdir(float Segundos);
+	bool TieneCoraza() const { return UsaProyectilVeta() && !EsVoladorVeta(); }
+	void EmitirVoz(FName Evento, float Ganancia=.56f) const;
+	float EsperaVoz = 1.f;
+	float ProximaQueja = 0.f;
+	FVector UltimoApoyo = FVector::ZeroVector;
+	bool ApuntaA(APawn* P) const { return Objetivo.Get()==P; }
+	bool TurnoLibre(APawn* Jugador) const;
+	virtual bool EnVuelo() const { return false; }
+	virtual void CancelarProyectil() {}
 	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
@@ -267,6 +306,11 @@ public:
 	ETipoEnemigoJE Tipo() const;
 
 protected:
+	virtual bool EsVoladorVeta() const { return false; }
+	virtual bool UsaProyectilVeta() const { return false; }
+	APawn* PresaVeta() const { return Objetivo.Get(); }
+	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) GolpearA(P,D()->Ataques[0]); }
+
 	/** Datos por defecto de la clase (si no se asigno un Data Asset). */
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const;
 
@@ -329,7 +373,7 @@ private:
 	float ProximaPercepcion = 0.f;
 	FVector Separacion = FVector::ZeroVector;
 	int32 ElegirAtaque(float Distancia) const;
-	float DistanciaDeseada() const;
+	float DistanciaDeseada(float Distancia) const;
 	void EmpezarAtaque(int32 i);
 	void Golpear();
 	void GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A);

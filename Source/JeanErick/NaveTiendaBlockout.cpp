@@ -1,5 +1,6 @@
 #include "NaveTiendaBlockout.h"
-#include "Distrito.h"
+#include "AudioJE.h"
+#include "Forja.h"
 #include "ArteOrbital.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ComponenteProgresionJE.h"
@@ -159,6 +160,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 
 	Suelo = CrearPieza(TEXT("Suelo"));
 	Paredes = CrearPieza(TEXT("Paredes"));
+	Paredes->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 	MostradorVentas = CrearPieza(TEXT("MostradorVentas"));
 	Exhibidores = CrearPieza(TEXT("Exhibidores"));
 	Tablero = CrearPieza(TEXT("Tablero"));
@@ -315,6 +317,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		{
 			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
+		else P->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 		PuertaTienda.Add(P);
 	}
 
@@ -987,6 +990,7 @@ void ANaveTiendaBlockout::PonerEnExhibidor(int32 i)
 		return;
 	}
 	Muestra->Encerrar(GetRootComponent(), PosicionExhibidor(i) + GetActorUpVector() * 122.f);
+	AudioJE::Mundo(this,TEXT("Objetos_Colocar"),PosicionExhibidor(i));
 	EnVenta[i] = Muestra;
 	Reservado[i] = false;
 	Cargada = nullptr;
@@ -1142,6 +1146,7 @@ void ANaveTiendaBlockout::Cobrar()
 		return;
 	}
 	const int32 Pago = Cliente->Precio;
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
 	GanadoEnVentas += Pago;
 	MostrarGanancia(FString::Printf(TEXT("+%d cr"), Pago));
@@ -1175,6 +1180,7 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
 	{
+		AudioJE::Mundo(this,TEXT("Mercado_Cliente"),PosicionPuertaTienda(),.43f);
 		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
 		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && FMath::FRand() < ProbabilidadEncargo;
 		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
@@ -1417,17 +1423,20 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 	else
 	{
 		// Sales por la puerta del fondo de la tienda, mirando hacia adentro.
-		Destino = GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 380.f, -Ancho * 0.5f + 250.f, 100.f));
-		Giro = FRotator(0.f, GetActorRotation().Yaw + 180.f, 0.f);
+		Destino = GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 595.f, -Ancho * 0.5f + 475.f, 100.f));
+		Giro = FRotator(-6.f, GetActorRotation().Yaw + 154.f, 0.f);
 	}
-	Jugador->TeleportTo(Destino, Giro);
+	Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f));
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	MostrarAviso(bANave ? TEXT("Tu nave") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if(PlanetaF9.IsValid()) Forja::Horizonte(this,PlanetaF9.Get(),false);
+	if(TransporteF9.IsValid()) Forja::Trafico(TransporteF9.Get(),SondaF9.Get(),GetWorld()->GetTimeSeconds(),false);
 
 	UWorld* World = GetWorld();
 	if (!World || !World->IsGameWorld())
@@ -1692,6 +1701,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 			++C.Entregadas;
 			if (C.Entregadas >= C.Cantidad)
 			{
+				AudioJE::Local(Jugador,TEXT("Mercado_Cumplido"));
 				C.bCumplido = true;
 				Pago += C.Bono;
 				Texto = FString::Printf(TEXT("Contrato cumplido!  +%d cr"), Pago);
@@ -1704,6 +1714,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 		}
 	}
 
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Venta"));
 	Creditos += Pago;
 	GanadoEnVentas += Pago;
 	Cargada = nullptr;
@@ -1829,6 +1840,7 @@ bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* Quien
 	{
 		return false;
 	}
+	AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Contrato"));
 	ContratoActivo = Indice;
 
 	// Si lo tomaste del tablero, la hoja se despega y vuela hacia tu camara.
@@ -2368,7 +2380,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	const float RY = FMath::Max(300.f,ColumnasExhibidores*SeparacionExhibidores*.5f+100.f);
 	Distrito::FKit KitInterior(this);
 	if (bDecoracion && FMath::IsNearlyEqual(Largo,4800.f) && FMath::IsNearlyEqual(Ancho,2700.f)
-		&& KitInterior.Preparar({TEXT("Vitrina"),TEXT("Mostrador"),TEXT("Portico"),TEXT("Botica"),TEXT("Artesonado"),TEXT("Parquet"),TEXT("Jardin"),TEXT("Arcon"),TEXT("Santuario"),TEXT("Puerta"),TEXT("Sol"),TEXT("Farol"),TEXT("Celosia"),TEXT("Tablon")}))
+		&& KitInterior.Preparar({TEXT("F9Firmamento"),TEXT("F9Viaducto"),TEXT("F9Deriva"),TEXT("F9Aurea"),TEXT("F9Acople"),TEXT("F9Mamparo"),TEXT("F9Bahia"),TEXT("F9Plancha"),TEXT("F9ArmaduraD"),TEXT("F9Techo"),TEXT("F9Carril"),TEXT("F9Expositor"),TEXT("F9Caja"),TEXT("F9Stock"),TEXT("F9Reserva"),TEXT("F9Esclusa"),TEXT("F9Letrero"),TEXT("F9Carga"),TEXT("Tablon"),TEXT("Jardin")}))
 	{
 		auto Ocultar=[this](UInstancedStaticMeshComponent* Componente)
 		{
@@ -2378,67 +2390,81 @@ void ANaveTiendaBlockout::BeginPlay()
 		};
 		for(auto* C : {Exhibidores.Get(),MostradorVentas.Get(),MostradorMisiones.Get(),Bodega.Get()}) Ocultar(C);
 		for(int32 J=0;J<Decor.Num();++J)
-			if(J!=DEspacio && J!=DVidrio && J!=DHolo && J!=DCriatura && J!=DPapel) Ocultar(Decor[J]);
-		// Dejar los huecos estelares por delante del revestimiento.
-		for(int32 J=0;J<Decor[DEspacio]->GetInstanceCount();++J)
+			if(J!=DVidrio && J!=DHolo && J!=DPapel) Ocultar(Decor[J]);
+		Ocultar(Paredes);
+		// Las macetas y los muebles del prototipo ya no existen en esta distribución.
+		for(auto* M : {Decor[DMadera].Get(),Decor[DMetal].Get(),Decor[DMetalCil].Get(),Decor[DMaceta].Get()})
 		{
-			FTransform Forma;
-			Decor[DEspacio]->GetInstanceTransform(J,Forma);
-			FVector Centro=Forma.GetLocation();
-			Centro.Y-=FMath::Sign(Centro.Y)*19.f;
-			Forma.SetLocation(Centro);
-			Decor[DEspacio]->UpdateInstanceTransform(J,Forma,false,true,true);
+			if(!M) continue;
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			if(auto** R=MapaRectos.Find(M)) (*R)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
-		if(bConTecho) KitInterior.Poner(TEXT("Artesonado"),FVector::ZeroVector);
-		KitInterior.Poner(TEXT("Parquet"),FVector::ZeroVector);
-		KitInterior.Poner(TEXT("Mostrador"),FVector(2150,0,0));
-		KitInterior.Poner(TEXT("Mostrador"),FVector(0,1100,0),90,FVector(1,.615,1));
-		KitInterior.Poner(TEXT("Santuario"),FVector(2060,0,0));
-		KitInterior.Poner(TEXT("Puerta"),FVector(2359,-1100,0));
-		KitInterior.Poner(TEXT("Puerta"),FVector(-2359,1140,0),180);
-		CartelVentas->SetRelativeLocation(FVector(1897,0,439));
-		CartelComputadora->SetRelativeLocation(FVector(2306,-1100,345));
-		CartelEntrenamiento->SetRelativeLocation(FVector(-2306,1140,345));
-		CartelMisiones->SetRelativeLocation(FVector(0,1280,425));
-		CartelTablero->SetRelativeLocation(FVector(0,-1277,430));
-		CartelBodega->SetRelativeLocation(FVector(2325,1100,330));
-		KitInterior.Poner(TEXT("Sol"),FVector(2324,0,307));
-		KitInterior.Poner(TEXT("Sol"),FVector(0,1278,234),90,FVector(.53f));
-		KitInterior.Poner(TEXT("Tablon"),FVector(0,-1301,0));
+		for(int32 S : {-1,1})
+		{
+			for(int32 Y : {-1,1}) Forja::Limite(this,FVector(1224*S,1252*Y,264),FVector(1652,148,528));
+			Forja::Limite(this,FVector(2310,S*610,54),FVector(17,690,108));
+		}
+		// La sonda de cámara debe topar con las hojas de la esclusa antes que con el casco.
+		Forja::Limite(this,FVector(2345,-1100,190),FVector(68,425,380));
+		Forja::Limite(this,FVector(-2345,1140,190),FVector(68,425,380));
+		Forja::Limite(this,FVector(2317,0,209),FVector(102,566,418));
+		auto PiezaF9=[&](const TCHAR* Id,double X,double Y,double Z=0.,float Giro=0.f,FVector Esc=FVector::OneVector)
+		{
+			KitInterior.Poner(Id,FVector(X,Y,Z),Giro,Esc);
+		};
+		Forja::Orbita(KitInterior,this,false);
+		TransporteF9=Forja::Movil(this,TEXT("F9Remolque"),FVector(3250,-1300,340));
+		PlanetaF9=Forja::Movil(this,TEXT("F9Aurea"),FVector(4100,1200,620));
+		SondaF9=Forja::Movil(this,TEXT("F9Sonda"),FVector::ZeroVector,.75f);
+		for(int32 I=0;I<10;++I)
+		{
+			const float X=-2160+480*I;
+			for(int32 K=-2;K<=2;++K) PiezaF9(TEXT("F9Plancha"),X,528*K,1.12,0,FVector(480./499.,528./499.,1));
+			PiezaF9(TEXT("F9Carril"),X,0,2.54,0,FVector(.96,1,1));
+			if(bConTecho) PiezaF9(TEXT("F9Techo"),X,0,0,0,FVector(.96,1,1));
+			for(int32 S : {-1,1}) PiezaF9(TEXT("F9Mamparo"),X,S*(I==4 || I==5 ? 1362 : 1324),0,S*90,FVector(1,.97,1));
+		}
+		if(bConTecho) for(float X : {-2170.f,-1700.f,-1220.f,-740.f,-380.f,380.f,740.f,1220.f,1700.f,2170.f})
+			PiezaF9(TEXT("F9ArmaduraD"),X,0,0,0,FVector(1,.911,1));
 		for(float S : {-1.f,1.f})
 		{
-			KitInterior.Poner(TEXT("Celosia"),FVector(2334,729*S,289),-90,FVector(.88,1,1.4));
-			KitInterior.Poner(TEXT("Celosia"),FVector(-2334,655*S,289),90,FVector(1.62,1,1.4));
-			for(float X : {-2110.f,-418.f,414.f,1910.f})
-				KitInterior.Poner(TEXT("Jardin"),FVector(X,S*1180,2));
-			KitInterior.Poner(TEXT("Jardin"),FVector(2140,S*378,2),0,FVector(.82));
-			for(int32 J=0;J<9;++J)
+			PiezaF9(TEXT("F9Bahia"),2359,S*610,0,0,FVector(1,.697,1));
+			PiezaF9(TEXT("F9Mamparo"),2418,S*1125,0,0,FVector(1,.92,1));
+			PiezaF9(TEXT("F9Mamparo"),-2418,S*1070,0,180,FVector(1,1.1,1));
+			for(float Y : {413.f,764.f}) PiezaF9(TEXT("F9Mamparo"),-2409,S*Y,0,180,FVector(1,.743,1));
+			for(int32 K=0;K<5;++K)
 			{
-				const float X=-1940+J*481;
-				if(bConTecho)
-				{
-					const float Esc=J%2 ? .82f : 1.1f;
-					KitInterior.Poner(TEXT("Farol"),FVector(X,S*412,565-157*Esc),0,FVector(Esc));
-					KitInterior.Poner(TEXT("Farol"),FVector(X,S*828,431),0,FVector(.76));
-				}
+				const float X=S*(563+329*K);
+				PiezaF9(K%2==0 ? TEXT("F9Stock") : TEXT("F9Reserva"),X,-1281,0,-90,FVector(1,1.055,1));
+				if(K%2==0) PiezaF9(K==2 ? TEXT("F9Stock") : TEXT("F9Reserva"),X,1282,0,90,FVector(1,1.02,1));
+				else PiezaF9(TEXT("Jardin"),X,1184,3);
 			}
-			auto Estantes=[&](float A0,float A1,int32 N)
-			{
-				for(int32 J=0;J<N;++J)
-					KitInterior.Poner(TEXT("Botica"),FVector(FMath::Lerp(A0,A1,(J+.5f)/N),S*1271,0),S>0 ? 0:180,FVector((A1-A0)/(N*314),1,1));
-			};
-			Estantes(-2050,-423,5);
-			Estantes(423,S<0 ? 1900 : 1400,S<0 ? 5:3);
+			PiezaF9(TEXT("F9Stock"),2335,S*145,0,0,FVector(.70,.937,.79));
+			Forja::Luz(this,FVector(1980,S*224,274),FLinearColor(1,.58f,.26f),87,550);
+			Forja::Luz(this,FVector(-172,S*808,325),FLinearColor(.56f,.81f,1),74,598);
 		}
-		for(int32 J=0;J<10 && bConTecho;++J)
-			KitInterior.Poner(TEXT("Portico"),FVector(J==4 ? -378 : (J==5 ? 378 : -2180+J*481),0,0));
+		PiezaF9(TEXT("F9Esclusa"),-2359,0,0,180);
+		PiezaF9(TEXT("F9Esclusa"),2359,-1100);
+		PiezaF9(TEXT("F9Esclusa"),-2359,1140,0,180);
+		PiezaF9(TEXT("F9Mamparo"),2365,0,0,0,FVector(1,1.13,1));
+		PiezaF9(TEXT("F9Caja"),2150,0);
+		PiezaF9(TEXT("F9Caja"),0,1100,0,90,FVector(1,.615,1));
+		PiezaF9(TEXT("Tablon"),0,-1301);
+		PiezaF9(TEXT("F9Letrero"),2070,0,417);
+		PiezaF9(TEXT("F9Letrero"),0,1230,425,90);
+		PiezaF9(TEXT("F9Letrero"),0,-1255,430,-90,FVector(1,1.19,1));
+		CartelVentas->SetRelativeLocation(FVector(2041,0,417));
+		CartelComputadora->SetRelativeLocation(FVector(2302,-1100,345));
+		CartelEntrenamiento->SetRelativeLocation(FVector(-2302,1120,345));
+		CartelEntrenamiento->SetWorldSize(34.f);
+		CartelMisiones->SetRelativeLocation(FVector(0,1202,425));
+		CartelTablero->SetRelativeLocation(FVector(0,-1227,430));
+		CartelBodega->SetRelativeLocation(FVector(2315,1100,330));
 		for(int32 J=0;J<NumExhibidores();++J)
-			KitInterior.Poner(TEXT("Vitrina"),LocalExhibidor(J));
+			KitInterior.Poner(TEXT("F9Expositor"),LocalExhibidor(J));
 		if(bMostrarBodega)
-		{
 			for(FVector P : {FVector(2150,1100,2),FVector(2040,1100,2),FVector(2150,990,2),FVector(2095,1045,82)})
-				KitInterior.Poner(TEXT("Arcon"),P);
-		}
+				KitInterior.Poner(TEXT("F9Carga"),P);
 		// Desplazar el holograma del mostrador para que el empleado siga visible.
 		if(Decor[DHolo]->GetInstanceCount()>0)
 		{
@@ -2691,12 +2717,29 @@ void ANaveTiendaBlockout::BeginPlay()
 			UKitFilo* Kit = NewObject<UKitFilo>(Jugador, TEXT("KitFilo"));
 			TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 			Kit->Bloqueado = [Yo]() { return Yo.IsValid() && (Yo->Terminal.IsValid() || Yo->Viajando()); };
-			Kit->PuntoReaparecer = [Yo]()
+			using EZona = UKitFilo::EZona;
+			Kit->Zona = [Yo, Peon = TWeakObjectPtr<APawn>(Jugador)]()
 			{
-				if (!Yo.IsValid()) return FVector::ZeroVector;
-				// En Veta-9 se reaparece junto a la nave.
-				if (Yo->Base.IsValid() && Yo->Planeta.IsValid() && Yo->Base->MundoActual() == ANaveBase::MundoMinas) return Yo->Planeta->PuntoLlegada();
-				return Yo->PuntoLocal(FVector(-Yo->Largo * 0.5f + 300.f, 0.f, 120.f));
+				if (!Yo.IsValid() || !Peon.IsValid()) return EZona::Tienda;
+				const FVector Pos = Peon->GetActorLocation();
+				if (Yo->Sala.IsValid() && FVector::Dist(Pos, Yo->Sala->GetActorLocation()) < 2500) return EZona::Sala;
+				if (Yo->Base.IsValid() && FVector::Dist(Pos, Yo->Base->GetActorLocation()) < 3200) return EZona::Nave;
+				if (Yo->Planeta.IsValid() && FVector::Dist(Pos, Yo->Planeta->GetActorLocation()) < 26000) return EZona::Veta;
+				return EZona::Tienda;
+			};
+			Kit->PuntoReaparicion = [Yo](EZona Lugar)
+			{
+				if (!Yo.IsValid()) return FTransform::Identity;
+				if (Lugar == EZona::Sala && Yo->Sala.IsValid())
+				{
+					Yo->Sala->ReiniciarMonstruos();
+					return FTransform(Yo->Sala->GiroLlegada(), Yo->Sala->PuntoLlegada());
+				}
+				if (Lugar == EZona::Veta && Yo->Planeta.IsValid())
+					return FTransform(Yo->Planeta->GiroLlegada(), Yo->Planeta->PuntoLlegada());
+				if (Lugar == EZona::Nave && Yo->Base.IsValid())
+					return FTransform(Yo->Base->GiroLlegada(), Yo->Base->PuntoLlegada());
+				return FTransform(Yo->GetActorRotation(), Yo->PuntoLocal(FVector(-Yo->Largo*.5f+675.f, 0, 110)));
 			};
 			Kit->RegisterComponent();
 		}
@@ -2863,7 +2906,27 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 		Toma(11.5f,this,FVector(1650,-605,198),FVector(2311,-1077,196),TEXT("D08_puerta"));
 		Toma(13.f,this,FVector(28,655,193),FVector(0,1240,193),TEXT("D09_misiones"));
 		Toma(14.5f,this,FVector(74,-620,184),FVector(0,-1310,230),TEXT("D10_contratos"));
-		Despues(19.2f,[this](){ UE_LOG(LogTemp,Display,TEXT("DISTRITO_FOTOS_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); });
+		Toma(16.f,Base.Get(),FVector(389,297,227),FVector(660,73,229),TEXT("D11_puente"));
+		Toma(17.5f,this,FVector(1766,572,225),FVector(3188,610,365),TEXT("D12_darsena"));
+		Toma(19.f,this,FVector(1766,572,225),FVector(3188,610,365),TEXT("D13_darsena"));
+		Toma(20.5f,this,FVector(-775,1064,194),FVector(-2315,919,197),TEXT("D14_entrenamiento"));
+		Toma(22.f,this,FVector(-829,1002,193),FVector(-2315,919,197),TEXT("D15_entrenamiento"));
+		Toma(23.5f,Base.Get(),FVector(511,-253,234),FVector(991,149,304),TEXT("D16_ventanal"));
+		Toma(25.f,this,FVector(-206,-619,176),FVector(-206,1086,68),TEXT("D17_pasillo"));
+		// Inspección a ras del cristal, también en las direcciones que antes revelaban las esquinas.
+		Toma(26.5f,this,FVector(2210,305,178),FVector(2710,1210,206),TEXT("D18_rasante"));
+		Toma(28.f,this,FVector(2190,-382,204),FVector(2790,-1190,270),TEXT("D19_babor"));
+		Toma(29.5f,this,FVector(2240,592,179),FVector(2900,738,1110),TEXT("D20_cenit"));
+		Toma(31.f,Base.Get(),FVector(728,-270,251),FVector(1075,236,370),TEXT("D21_cabina"));
+		Toma(32.5f,this,FVector(2090,439,222),FVector(3750,1061,435),TEXT("D22_orbita"));
+		Toma(34.f,this,FVector(2090,753,222),FVector(3750,1375,435),TEXT("D23_orbita"));
+		Toma(35.5f,this,FVector(1935,-503,184),FVector(2780,-806,199),TEXT("D24_acople"));
+		Toma(37.f,this,FVector(2220,-708,193),FVector(2750,-1012,218),TEXT("D25_acople"));
+		Toma(38.5f,Base.Get(),FVector(521,266,236),FVector(946,203,280),TEXT("D26_cabina"));
+		Toma(40.f,this,FVector(195,-882,198),FVector(-1368,-1262,246),TEXT("D27_columnas"));
+		Toma(41.5f,this,FVector(123,-929,192),FVector(-1440,-1309,240),TEXT("D28_columnas"));
+		Toma(43.f,Sala.Get(),FVector(-259,-268,96),FVector(150,-50,83),TEXT("D29_acechador"));
+		Despues(48.f,[this](){ UE_LOG(LogTemp,Display,TEXT("DISTRITO_FOTOS_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); });
 		return;
 	}
 	auto VolverAlJugador = [PCW]()
@@ -3389,15 +3452,10 @@ void ANaveTiendaBlockout::RefrescarPanelMejoras()
 
 void ANaveTiendaBlockout::SonarInterfaz(const TCHAR* Nombre)
 {
-	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
-	if (!FPackageName::DoesPackageExist(Paquete))
-	{
-		return;
-	}
-	if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre)))
-	{
-		UGameplayStatics::PlaySound2D(this, S, 0.7f);
-	}
+	const FString Id(Nombre);
+	if (Id.EndsWith(TEXT("NoAlcanza"))) AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Fondos"));
+	else AudioJE::Interfaz(this,Id.EndsWith(TEXT("Mover")) ? TEXT("Mover") : TEXT("Confirmar"));
+
 }
 
 void ANaveTiendaBlockout::ActualizarPantallaNave()
@@ -3475,6 +3533,7 @@ bool ANaveTiendaBlockout::CercaDePuertaTienda(const APawn* Jugador) const
 void ANaveTiendaBlockout::AbrirCerrarTienda()
 {
 	bTiendaAbierta = !bTiendaAbierta;
+	AudioJE::Mundo(this,bTiendaAbierta ? TEXT("Mercado_Abrir") : TEXT("Mercado_Cerrar"),PosicionPuertaTienda());
 	if (bTiendaAbierta)
 	{
 		// El primer cliente llega pronto.
@@ -3555,17 +3614,19 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 	FRotator Giro;
 	if (bEntrar)
 	{
+		Sala->ReiniciarMonstruos();
 		Destino = Sala->PuntoLlegada();
 		Giro = Sala->GiroLlegada();
 	}
 	else
 	{
 		// Sales por la puerta de entrenamiento de la tienda, mirando hacia adentro.
-		Destino = PuntoLocal(FVector(-Largo * 0.5f + 330.f, Ancho * 0.5f - 210.f, 100.f));
-		Giro = FRotator(0.f, GetActorRotation().Yaw, 0.f);
+		Destino = PuntoLocal(FVector(-Largo * 0.5f + 595.f, Ancho * 0.5f - 475.f, 100.f));
+		Giro = FRotator(-6.f, GetActorRotation().Yaw - 26.f, 0.f);
 	}
-	Jugador->TeleportTo(Destino, Giro);
+	Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f));
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	MostrarAviso(bEntrar ? TEXT("Sala de entrenamiento") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(255, 200, 150));
 }
 
@@ -3660,6 +3721,7 @@ void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador,
 	const FRotator Giro = bBajar ? Planeta->GiroLlegada() : Base->GiroLlegada();
 	Jugador->TeleportTo(Destino, Giro);
 	PC->SetControlRotation(Giro);
+	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	if (PC->PlayerCameraManager)
 	{
 		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.4f, FLinearColor::Black, false, false);

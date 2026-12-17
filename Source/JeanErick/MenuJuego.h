@@ -13,6 +13,7 @@ class UInterfazJE;
 enum class EPantallaMenu : uint8
 {
 	Principal,
+	Personajes,
 	Pausa,
 	Opciones,
 	Controles,
@@ -46,6 +47,8 @@ private:
 	void EnfocarPrimero();
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
 	TSharedRef<SWidget> CrearPrincipal();
+	TSharedRef<SWidget> CrearPersonajes();
+	FString AvisoPersonaje;
 	TSharedRef<SWidget> CrearPausa();
 	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
 	TSharedRef<SWidget> CrearPestanas();

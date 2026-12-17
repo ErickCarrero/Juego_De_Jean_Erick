@@ -1,8 +1,8 @@
 #include "MovimientoFilo.h"
+#include "AudioJE.h"
+#include "KitFilo.h"
 
 #include "EnhancedInputSubsystems.h"
-#include "Components/AudioComponent.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InterfazJE.h"
 #include "Materials/MaterialInterface.h"
@@ -97,7 +97,7 @@ void UMovimientoFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			S->RemoveMappingContext(Mapa);
 		}
 	}
-	if (CanalPaso) CanalPaso->DestroyComponent();
+
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -128,6 +128,9 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 
 	// Distancia real y apoyo de la cápsula, independientes de los FPS.
 	const float Rapidez = C->GetVelocity().Size2D();
+	if (C->JumpCurrentCount>SaltosPrevios && Mov->IsFalling() && C->GetVelocity().Z>0)
+		AudioJE::Local(C,TEXT("Jugador_Saltar"));
+	SaltosPrevios=C->JumpCurrentCount;
 	if (Mov->IsFalling()) Caida=FMath::Max(Caida,float(-C->GetVelocity().Z));
 	else if (Mov->IsMovingOnGround())
 	{
@@ -135,6 +138,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		// no tiene pies, por distancia como antes. Caer de alto siempre suena.
 		const bool bPieIzq = PieToca(C, 0, DeltaTime);
 		const bool bPieDer = PieToca(C, 1, DeltaTime);
+		if (Caida>320.f) AudioJE::Local(C,TEXT("Jugador_Caer"));
 		bool bPaso = Caida > 320.f;
 		if (bPaso)
 		{
@@ -176,8 +180,6 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		if (Rapidez<25.f) Recorrido=0.f;
 		Caida=0.f;
 	}
-	if (CanalPaso && CanalPaso->IsPlaying() && OndaPaso && OndaPaso->GetAvailableAudioByteCount()==0)
-		CanalPaso->Stop();
 	if (USpringArmComponent* Brazo=BrazoCamara.Get(); Brazo && Brazo->bEnableCameraLag)
 	{
 		const FVector Delta = C->GetVelocity().GetSafeNormal2D()*FMath::Clamp((Rapidez-320.f)*.062f,0.f,30.f);
@@ -343,43 +345,14 @@ void UMovimientoFilo::Apoyo(ACharacter* C,float Fuerza)
 	const auto* Suelo=C->GetCharacterMovement()->CurrentFloor.HitResult.GetComponent();
 	const auto* Mat=Suelo ? Suelo->GetMaterial(0):nullptr;
 	const FString Piso=(Mat ? Mat->GetPathName() : FString()) + (Suelo ? Suelo->GetName() : FString());
-	const bool Nave=Suelo && Suelo->GetOwner() && Suelo->GetOwner()->GetClass()->GetName().Contains(TEXT("NaveBase"));
-	const bool Metal=Nave || Piso.Contains(TEXT("PisoNave")) || Piso.Contains(TEXT("Metal")) || Piso.Contains(TEXT("Casco"));
-	const bool Madera=Piso.Contains(TEXT("Suelo")) || Piso.Contains(TEXT("Madera"));
-	constexpr int32 Hz=24000;
-	if (!CanalPaso)
-	{
-		OndaPaso=NewObject<USoundWaveProcedural>(this);
-		OndaPaso->SetSampleRate(Hz);
-		OndaPaso->NumChannels=1;
-		OndaPaso->Duration=INDEFINITELY_LOOPING_DURATION;
-		CanalPaso=NewObject<UAudioComponent>(C);
-		CanalPaso->bAutoActivate=false;
-		CanalPaso->bOverrideAttenuation=true;
-		CanalPaso->AttenuationOverrides.bSpatialize=true;
-		CanalPaso->AttenuationOverrides.AttenuationShapeExtents=FVector(480,0,0);
-		CanalPaso->AttenuationOverrides.FalloffDistance=750.f;
-		CanalPaso->SetSound(OndaPaso);
-		CanalPaso->RegisterComponent();
-	}
-	CanalPaso->Stop();
-	OndaPaso->ResetAudio();
-	FRandomStream Azar(77 + (++PasoActual));
-	const float HzBase=(Metal?182.f:(Madera?109.f:84.f))*Azar.FRandRange(.94f,1.06f);
-	TArray<int16> Datos;
-	Datos.Reserve(4320);
-	float Ruido=0;
-	for (int32 I=0;I<4320;++I)
-	{
-		const float T=float(I)/Hz;
-		Ruido=FMath::Lerp(Ruido,Azar.FRandRange(-1.f,1.f),Metal?.7f:.37f);
-		const float A=2*PI*HzBase*T;
-		const float Sonido=(.52f*FMath::Sin(A)+Ruido)*FMath::Exp(-34*T)
-			+ (Metal?.18f:.09f)*FMath::Sin(A*(Metal?5.7f:2.6f))*FMath::Exp(-25*T);
-		Datos.Add(int16(8600*Sonido*Fuerza*FMath::Min(1.f,T*800)));
-	}
-	OndaPaso->QueueAudio(reinterpret_cast<const uint8*>(Datos.GetData()),Datos.Num()*sizeof(int16));
-	CanalPaso->SetWorldLocation(C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight()) + C->GetActorRightVector()*(PasoActual%2?14:-14));
-	CanalPaso->Play();
-	if (PasoActual==1) UE_LOG(LogTemp,Display,TEXT("ORBITAL inicio de pasos sobre %s"),*Piso);
+	const bool Nave=Piso.Contains(TEXT("Metal")) || Piso.Contains(TEXT("Casco")) || Piso.Contains(TEXT("PisoNave"));
+	const auto* Kit=C->FindComponentByClass<UKitFilo>();
+	const auto Zona=Kit && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
+	const bool Mina=Zona==UKitFilo::EZona::Veta;
+	const bool Gruta=Mina && C->GetActorLocation().Z<2200;
+	const TCHAR* Material=Gruta ? TEXT("Gruta") : Nave || Zona==UKitFilo::EZona::Nave ? TEXT("Metal")
+		: Mina ? TEXT("Roca") : Piso.Contains(TEXT("Madera")) || Zona==UKitFilo::EZona::Sala ? TEXT("Madera") : TEXT("Metal");
+	const TCHAR* Ritmo=bSprint ? TEXT("Sprint") : C->GetVelocity().Size2D()>VelCaminar+35 ? TEXT("Correr") : TEXT("Andar");
+	const FVector Pie=C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight())+C->GetActorRightVector()*(++PasoActual%2 ? 14 : -14);
+	AudioJE::Mundo(this,FString::Printf(TEXT("Pies_%s%s"),Ritmo,Material),Pie,.32f*Fuerza);
 }

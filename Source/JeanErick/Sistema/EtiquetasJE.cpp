@@ -17,6 +17,7 @@ namespace EtiquetasJE
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ataque_Contraataque, "Ataque.Contraataque", "Contraataque tras un parry.");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Filo, "Personaje.Filo", "Filo, espadachin con katana.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Archer, "Personaje.Archer", "Archer, explorador con arco y daga.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Rastreadora, "Personaje.Rastreadora", "Rastreadora, cazadora que ve huellas.");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Estado_Aturdido, "Estado.Aturdido", "No puede actuar.");

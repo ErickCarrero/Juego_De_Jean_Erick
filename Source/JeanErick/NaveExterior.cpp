@@ -17,12 +17,12 @@ namespace
 	// Angulo de la rampa abierta: la punta toca el suelo (AlturaPiso por debajo de la panza).
 	const float GiroRampaAbierta = FMath::RadiansToDegrees(FMath::Asin(ANaveExterior::AlturaPiso / LargoRampa));
 
-	UStaticMesh* Malla(const TCHAR* Nombre)
+	UStaticMesh* MallaExterior(const TCHAR* Nombre)
 	{
 		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Nombre, Nombre));
 	}
 
-	void Caja(UInstancedStaticMeshComponent* L, const FVector& Centro, const FVector& Tam, const FRotator& Giro = FRotator::ZeroRotator)
+	void CajaExterior(UInstancedStaticMeshComponent* L, const FVector& Centro, const FVector& Tam, const FRotator& Giro = FRotator::ZeroRotator)
 	{
 		L->AddInstance(FTransform(Giro, Centro, Tam / 100.f));
 	}
@@ -109,10 +109,10 @@ void ANaveExterior::Armar()
 	Bisagra = Escena(TEXT("Bisagra"), Cuerpo, FVector(XCola, 0.f, 0.f));
 	Patas = Escena(TEXT("Patas"), Cuerpo, FVector::ZeroVector);
 
-	UStaticMesh* Cubo = Malla(TEXT("Cube"));
-	UStaticMesh* Cil = Malla(TEXT("Cylinder"));
-	UStaticMesh* Cono = Malla(TEXT("Cone"));
-	UStaticMesh* Esfera = Malla(TEXT("Sphere"));
+	UStaticMesh* Cubo = MallaExterior(TEXT("Cube"));
+	UStaticMesh* Cil = MallaExterior(TEXT("Cylinder"));
+	UStaticMesh* Cono = MallaExterior(TEXT("Cone"));
+	UStaticMesh* Esfera = MallaExterior(TEXT("Sphere"));
 
 	const FLinearColor Marino(.035f, .068f, .113f);
 	const FLinearColor MarinoClaro(.07f, .116f, .154f);
@@ -143,57 +143,57 @@ void ANaveExterior::Armar()
 	// ---------- Casco: corte octogonal como el interior ----------
 	const float LargoCasco = XNariz - XCola;
 	const float XMedio = (XNariz + XCola) * 0.5f;
-	Caja(Casco, FVector(XMedio, 0.f, 250.f), FVector(LargoCasco, 660.f, 500.f));
-	Caja(Casco, FVector(XMedio, 0.f, 230.f), FVector(LargoCasco, 1000.f, 140.f));
+	CajaExterior(Casco, FVector(XMedio, 0.f, 250.f), FVector(LargoCasco, 660.f, 500.f));
+	CajaExterior(Casco, FVector(XMedio, 0.f, 230.f), FVector(LargoCasco, 1000.f, 140.f));
 	for (float S : { -1.f, 1.f })
 	{
 		Placa(CascoClaro, FVector2D(S * 330.f, 500.f), FVector2D(S * 500.f, 300.f), XMedio, LargoCasco, 150.f);
 		Placa(Casco, FVector2D(S * 300.f, 0.f), FVector2D(S * 500.f, 160.f), XMedio, LargoCasco, 125.f);
 		// Franja de cobre y ventanillas turquesa a lo largo del costado.
-		Caja(Cobre, FVector(XMedio, S * 503.f, 178.f), FVector(LargoCasco - 40.f, 8.f, 14.f));
+		CajaExterior(Cobre, FVector(XMedio, S * 503.f, 178.f), FVector(LargoCasco - 40.f, 8.f, 14.f));
 		for (int32 i = 0; i < 6; ++i)
 		{
-			Caja(Guia, FVector(-560.f + i * 230.f, S * 504.f, 255.f), FVector(120.f, 6.f, 36.f));
+			CajaExterior(Guia, FVector(-560.f + i * 230.f, S * 504.f, 255.f), FVector(120.f, 6.f, 36.f));
 		}
 		// Luces del borde de arriba.
-		Caja(Guia, FVector(XMedio, S * 335.f, 503.f), FVector(LargoCasco - 200.f, 10.f, 6.f));
+		CajaExterior(Guia, FVector(XMedio, S * 335.f, 503.f), FVector(LargoCasco - 200.f, 10.f, 6.f));
 	}
 	// Arcos de cobre cada 3 m (como los del interior).
 	for (float X = XCola + 150.f; X < XNariz - 100.f; X += 300.f)
 	{
-		Caja(Cobre, FVector(X, 0.f, 503.f), FVector(26.f, 670.f, 8.f));
+		CajaExterior(Cobre, FVector(X, 0.f, 503.f), FVector(26.f, 670.f, 8.f));
 		for (float S : { -1.f, 1.f })
 		{
 			Placa(Cobre, FVector2D(S * 334.f, 506.f), FVector2D(S * 506.f, 302.f), X, 26.f, 10.f);
-			Caja(Cobre, FVector(X, S * 506.f, 230.f), FVector(26.f, 10.f, 150.f));
+			CajaExterior(Cobre, FVector(X, S * 506.f, 230.f), FVector(26.f, 10.f, 150.f));
 		}
 	}
 	// Lomo: aleta de radar, antena y paneles.
-	Caja(Grafito, FVector(-300.f, 0.f, 540.f), FVector(900.f, 220.f, 80.f));
-	Caja(CascoClaro, FVector(-420.f, 0.f, 610.f), FVector(380.f, 30.f, 120.f), FRotator(-12.f, 0.f, 0.f));
-	Caja(Guia, FVector(-300.f, 0.f, 581.f), FVector(800.f, 40.f, 4.f));
+	CajaExterior(Grafito, FVector(-300.f, 0.f, 540.f), FVector(900.f, 220.f, 80.f));
+	CajaExterior(CascoClaro, FVector(-420.f, 0.f, 610.f), FVector(380.f, 30.f, 120.f), FRotator(-12.f, 0.f, 0.f));
+	CajaExterior(Guia, FVector(-300.f, 0.f, 581.f), FVector(800.f, 40.f, 4.f));
 	CobreCil->AddInstance(FTransform(FRotator::ZeroRotator, FVector(200.f, 120.f, 620.f), FVector(.06f, .06f, 1.6f)));
-	Caja(Guia, FVector(200.f, 120.f, 702.f), FVector(14.f, 14.f, 14.f));
+	CajaExterior(Guia, FVector(200.f, 120.f, 702.f), FVector(14.f, 14.f, 14.f));
 
 	// ---------- Cabina: nariz baja y parabrisas inclinado ----------
-	Caja(Casco, FVector(XNariz + 130.f, 0.f, 170.f), FVector(260.f, 600.f, 300.f));
-	Caja(Grafito, FVector(XNariz + 280.f, 0.f, 150.f), FVector(80.f, 420.f, 200.f));
-	Caja(Cobre, FVector(XNariz + 322.f, 0.f, 150.f), FVector(10.f, 300.f, 24.f));
-	Caja(Vidrio, FVector(XNariz + 130.f, 0.f, 395.f), FVector(360.f, 560.f, 30.f), FRotator(-33.f, 0.f, 0.f));
-	Caja(Cobre, FVector(XNariz + 130.f, 0.f, 398.f), FVector(370.f, 14.f, 36.f), FRotator(-33.f, 0.f, 0.f));
+	CajaExterior(Casco, FVector(XNariz + 130.f, 0.f, 170.f), FVector(260.f, 600.f, 300.f));
+	CajaExterior(Grafito, FVector(XNariz + 280.f, 0.f, 150.f), FVector(80.f, 420.f, 200.f));
+	CajaExterior(Cobre, FVector(XNariz + 322.f, 0.f, 150.f), FVector(10.f, 300.f, 24.f));
+	CajaExterior(Vidrio, FVector(XNariz + 130.f, 0.f, 395.f), FVector(360.f, 560.f, 30.f), FRotator(-33.f, 0.f, 0.f));
+	CajaExterior(Cobre, FVector(XNariz + 130.f, 0.f, 398.f), FVector(370.f, 14.f, 36.f), FRotator(-33.f, 0.f, 0.f));
 	for (float S : { -1.f, 1.f })
 	{
-		Caja(Casco, FVector(XNariz + 120.f, S * 300.f, 330.f), FVector(330.f, 60.f, 160.f), FRotator(-30.f, 0.f, 0.f));
+		CajaExterior(Casco, FVector(XNariz + 120.f, S * 300.f, 330.f), FVector(330.f, 60.f, 160.f), FRotator(-30.f, 0.f, 0.f));
 		Placa(Casco, FVector2D(S * 300.f, 20.f), FVector2D(S * 430.f, 170.f), XNariz + 100.f, 220.f, 100.f);
 		// Faros.
-		Caja(Toberas, FVector(XNariz + 322.f, S * 150.f, 200.f), FVector(6.f, 60.f, 22.f));
+		CajaExterior(Toberas, FVector(XNariz + 322.f, S * 150.f, 200.f), FVector(6.f, 60.f, 22.f));
 	}
 
 	// ---------- Alas cortas y motores ----------
 	for (float S : { -1.f, 1.f })
 	{
-		Caja(CascoClaro, FVector(-350.f, S * 650.f, 170.f), FVector(800.f, 340.f, 50.f), FRotator(0.f, S * 6.f, S * -4.f));
-		Caja(Cobre, FVector(-350.f, S * 815.f, 170.f), FVector(760.f, 20.f, 56.f), FRotator(0.f, S * 6.f, S * -4.f));
+		CajaExterior(CascoClaro, FVector(-350.f, S * 650.f, 170.f), FVector(800.f, 340.f, 50.f), FRotator(0.f, S * 6.f, S * -4.f));
+		CajaExterior(Cobre, FVector(-350.f, S * 815.f, 170.f), FVector(760.f, 20.f, 56.f), FRotator(0.f, S * 6.f, S * -4.f));
 		// Gondola del motor.
 		const FVector Motor(-760.f, S * 720.f, 270.f);
 		CilX(Casco, Motor, 300.f, 640.f);
@@ -201,8 +201,8 @@ void ANaveExterior::Armar()
 		CilX(CobreCil, Motor + FVector(-200.f, 0.f, 0.f), 316.f, 30.f);
 		CilX(GrafitoCil, Motor + FVector(-340.f, 0.f, 0.f), 250.f, 60.f);
 		CilX(Toberas, Motor + FVector(-372.f, 0.f, 0.f), 200.f, 6.f);
-		Caja(Grafito, Motor + FVector(320.f, 0.f, 0.f), FVector(60.f, 200.f, 200.f), FRotator(0.f, 0.f, 45.f));
-		Caja(CascoClaro, FVector(-760.f, S * 600.f, 260.f), FVector(500.f, 160.f, 90.f));
+		CajaExterior(Grafito, Motor + FVector(320.f, 0.f, 0.f), FVector(60.f, 200.f, 200.f), FRotator(0.f, 0.f, 45.f));
+		CajaExterior(CascoClaro, FVector(-760.f, S * 600.f, 260.f), FVector(500.f, 160.f, 90.f));
 		// Llama trasera (cono con la punta hacia -X).
 		const FTransform Llama(FRotator(90.f, 0.f, 0.f), Motor + FVector(-600.f, 0.f, 0.f), FVector(1.8f, 1.8f, 4.6f));
 		Llamas->AddInstance(Llama);
@@ -217,29 +217,29 @@ void ANaveExterior::Armar()
 		LlamasBase.Add(Llama);
 	}
 	// Panza: placas oscuras.
-	Caja(Grafito, FVector(XMedio, 0.f, -4.f), FVector(LargoCasco - 200.f, 560.f, 12.f));
+	CajaExterior(Grafito, FVector(XMedio, 0.f, -4.f), FVector(LargoCasco - 200.f, 560.f, 12.f));
 
 	// ---------- Cola: marco de la rampa ----------
-	Caja(Grafito, FVector(XCola - 10.f, 0.f, 250.f), FVector(24.f, 640.f, 500.f));
+	CajaExterior(Grafito, FVector(XCola - 10.f, 0.f, 250.f), FVector(24.f, 640.f, 500.f));
 	for (float S : { -1.f, 1.f })
 	{
-		Caja(Cobre, FVector(XCola - 24.f, S * (AnchoRampa * 0.5f + 18.f), LargoRampa * 0.5f), FVector(12.f, 20.f, LargoRampa));
+		CajaExterior(Cobre, FVector(XCola - 24.f, S * (AnchoRampa * 0.5f + 18.f), LargoRampa * 0.5f), FVector(12.f, 20.f, LargoRampa));
 		for (int32 i = 0; i < 4; ++i)
 		{
-			Caja(RampaGuia, FVector(XCola - 26.f, S * (AnchoRampa * 0.5f + 60.f), 60.f + i * 110.f), FVector(6.f, 30.f, 50.f));
+			CajaExterior(RampaGuia, FVector(XCola - 26.f, S * (AnchoRampa * 0.5f + 60.f), 60.f + i * 110.f), FVector(6.f, 30.f, 50.f));
 		}
 	}
-	Caja(Cobre, FVector(XCola - 24.f, 0.f, LargoRampa + 10.f), FVector(12.f, AnchoRampa + 56.f, 20.f));
+	CajaExterior(Cobre, FVector(XCola - 24.f, 0.f, LargoRampa + 10.f), FVector(12.f, AnchoRampa + 56.f, 20.f));
 
 	// ---------- Rampa (gira en la bisagra; la geometria va hacia -X) ----------
-	Caja(RampaCasco, FVector(-LargoRampa * 0.5f, 0.f, -10.f), FVector(LargoRampa, AnchoRampa, 20.f));
+	CajaExterior(RampaCasco, FVector(-LargoRampa * 0.5f, 0.f, -10.f), FVector(LargoRampa, AnchoRampa, 20.f));
 	for (int32 i = 1; i < 7; ++i)
 	{
-		Caja(RampaGuia, FVector(-i * LargoRampa / 7.f, 0.f, 1.f), FVector(10.f, AnchoRampa - 60.f, 3.f));
+		CajaExterior(RampaGuia, FVector(-i * LargoRampa / 7.f, 0.f, 1.f), FVector(10.f, AnchoRampa - 60.f, 3.f));
 	}
 	for (float S : { -1.f, 1.f })
 	{
-		Caja(RampaCasco, FVector(-LargoRampa * 0.5f, S * (AnchoRampa * 0.5f - 8.f), 8.f), FVector(LargoRampa, 16.f, 26.f));
+		CajaExterior(RampaCasco, FVector(-LargoRampa * 0.5f, S * (AnchoRampa * 0.5f - 8.f), 8.f), FVector(LargoRampa, 16.f, 26.f));
 	}
 
 	// ---------- Patas de aterrizaje (se encogen al volar) ----------

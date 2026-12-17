@@ -20,6 +20,11 @@ class UKitFilo;
 struct JEANERICK_API FOpcionesJE
 {
 	float Volumen = 1.f;
+	float Musica = 1.f;
+	float Efectos = 1.f;
+	float Interfaz = 1.f;
+	float Ambiente = 1.f;
+
 	float Sensibilidad = 1.f;
 	bool bInvertirY = false;
 	float CampoVision = 95.f;
