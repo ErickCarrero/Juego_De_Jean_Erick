@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "CarretillaJE.h"
 #include "MuestraVendible.h"
 
 #include "NaveExterior.h"
@@ -176,6 +177,21 @@ void APlanetaMinas::BeginPlay()
 
 void APlanetaMinas::PrepararExpedicion()
 {
+	const FVector Aparcamiento=PosicionRampa()+GetActorRotation().RotateVector(FVector(245,205,0));
+	if(!Carretilla.IsValid())
+	{
+		FActorSpawnParameters Datos;
+		Datos.Owner=this;
+		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Carretilla=GetWorld()->SpawnActor<ACarretillaJE>(Aparcamiento,GiroLlegada(),Datos);
+	}
+	if(Carretilla.IsValid())
+	{
+		Carretilla->Aparcar(Aparcamiento,GiroLlegada());
+		// Solo se conserva lo que se descargó en el casillero de la nave.
+		while(Carretilla->Cantidad()>0)
+			if(auto* CargaAnterior=Carretilla->Sacar()) CargaAnterior->Destroy();
+	}
 	for(auto M : Monstruos) if(M.IsValid()) M->Destroy();
 	Monstruos.Reset();
 	FActorSpawnParameters Params;

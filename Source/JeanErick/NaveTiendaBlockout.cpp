@@ -1,4 +1,6 @@
 #include "NaveTiendaBlockout.h"
+#include "CarretillaJE.h"
+#include "Sistema/DanoJE.h"
 #include "AudioJE.h"
 #include "Forja.h"
 #include "ArteOrbital.h"
@@ -1546,6 +1548,63 @@ bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio
 	return true;
 }
 
+bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,float Dt)
+{
+	AyudaCarretilla.Reset();
+	auto* Carro=Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
+	if(!Carro || !Base.IsValid()) return false;
+	Carro->Actualizar(Peon,Dt);
+	if(!Carro->Empujando() && !Carro->Cerca(Peon)) return false;
+	auto* K=Peon->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto()) { Carro->Soltar(); return false; }
+	if(Tomar)
+	{
+		if(Carro->Empujando()) Carro->Soltar();
+		else if(!Cargada.IsValid() && !Carro->Agarrar(Peon))
+			MostrarAviso(TEXT("Acércate al manillar con espacio libre"),Peon->GetActorLocation(),FColor::Orange);
+		return true;
+	}
+	if(Cargada.IsValid())
+	{
+		AyudaCarretilla=TEXT("[E] Colocar en la carretilla");
+		if(Usar)
+		{
+			if(Carro->Guardar(Cargada.Get())) Cargada.Reset();
+			else MostrarAviso(TEXT("Carretilla llena"),Peon->GetActorLocation(),FColor::Orange);
+		}
+		return true;
+	}
+	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !CercaDe(Peon,Planeta->PosicionRampa(),260.f)))
+	{
+		AyudaCarretilla=TEXT("[E] Descargar en la nave    ·    [T] Agarrar / soltar");
+		if(Usar)
+		{
+			const int32 N=Carro->Descargar(Base.Get());
+			Carro->Soltar();
+			MostrarAviso(FString::Printf(TEXT("%d a bordo · %d en la carretilla"),N,Carro->Cantidad()),Peon->GetActorLocation(),FColor::Cyan);
+		}
+		return true;
+	}
+	if(Carro->Empujando())
+	{
+		AyudaCarretilla=TEXT("[T] Soltar para combatir o recoger");
+		return true;
+	}
+	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
+	{
+		AyudaCarretilla=TEXT("[T] Agarrar carretilla    ·    [E] Subir a la nave");
+		return false;
+	}
+	if(MuestraMasCercana(Peon)) return false;
+	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar carretilla");
+	if(Usar && Carro->Cantidad())
+	{
+		Cargada=Carro->Sacar();
+		if(Cargada.IsValid()) Cargada->Recoger(Peon);
+	}
+	return Carro->Cantidad()>0 || Cargada.IsValid();
+}
+
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -1608,8 +1667,11 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
 	const bool Libre = !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
-	const bool Captura = ActualizarCaptura(Jugador, Libre && bEAbajo, Libre && bUsar, DeltaSeconds);
-	if (bUsar && Libre && !Captura)
+	const bool T=PC->IsInputKeyDown(EKeys::T);
+	const bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
+	bTAnterior=T;
+	const bool Captura = ActualizarCaptura(Jugador, !Carro && Libre && bEAbajo, !Carro && Libre && bUsar, DeltaSeconds);
+	if (bUsar && Libre && !Captura && !Carro)
 	{
 		Interactuar(PC, Jugador);
 	}
@@ -2036,6 +2098,8 @@ FString ANaveTiendaBlockout::TextoHud() const
 {
 	FString Texto = FString::Printf(TEXT("%d cr   ·   Cuota %d/%d\n%s"), Creditos,VentasCiclo,MetaCiclo(),
 		ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles"));
+	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
+		Texto+=TEXT("\n")+Planeta->Carretilla->EstadoCarga();
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
 	if (FilaCaja.Num() > 0)
 	{
@@ -2405,7 +2469,8 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 	}
 
-	if(ObjetivoCaptura.IsValid())
+	if(!AyudaCarretilla.IsEmpty()) Texto=AyudaCarretilla;
+	else if(ObjetivoCaptura.IsValid())
 		Texto=FString::Printf(TEXT("[E] Mantén para capturar · %d %%"), FMath::FloorToInt(TiempoCaptura*100.f/1.5f));
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
@@ -2500,7 +2565,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	const float RY = FMath::Max(300.f,ColumnasExhibidores*SeparacionExhibidores*.5f+100.f);
 	Distrito::FKit KitInterior(this);
 	if (bDecoracion && FMath::IsNearlyEqual(Largo,4800.f) && FMath::IsNearlyEqual(Ancho,2700.f)
-		&& KitInterior.Preparar({TEXT("F9Firmamento"),TEXT("F9Viaducto"),TEXT("F9Deriva"),TEXT("F9Aurea"),TEXT("F9Acople"),TEXT("F9Mamparo"),TEXT("F9Bahia"),TEXT("F9Plancha"),TEXT("F9ArmaduraD"),TEXT("F9Techo"),TEXT("F9Carril"),TEXT("F9Expositor"),TEXT("F9Caja"),TEXT("F9Stock"),TEXT("F9Reserva"),TEXT("F9Esclusa"),TEXT("F9Letrero"),TEXT("F9Carga"),TEXT("Tablon"),TEXT("Jardin")}))
+		&& KitInterior.Preparar({TEXT("F9Firmamento"),TEXT("F9Viaducto"),TEXT("F9Deriva"),TEXT("F9Aurea"),TEXT("F9Acople"),TEXT("F9Mamparo"),TEXT("F9Bahia"),TEXT("F9Plancha"),TEXT("F9ArmaduraD"),TEXT("F9Techo"),TEXT("F9Carril"),TEXT("F9Expositor"),TEXT("F9Caja"),TEXT("F9Stock"),TEXT("F9Reserva"),TEXT("F9MarcoAcceso"),TEXT("F9HojaAcceso"),TEXT("F9Esclusa"),TEXT("F9Letrero"),TEXT("F9Carga"),TEXT("Tablon"),TEXT("Jardin")}))
 	{
 		auto Ocultar=[this](UInstancedStaticMeshComponent* Componente)
 		{
@@ -2563,7 +2628,24 @@ void ANaveTiendaBlockout::BeginPlay()
 			Forja::Luz(this,FVector(1980,S*224,274),FLinearColor(1,.58f,.26f),87,550);
 			Forja::Luz(this,FVector(-172,S*808,325),FLinearColor(.56f,.81f,1),74,598);
 		}
-		PiezaF9(TEXT("F9Esclusa"),-2359,0,0,180);
+		// La esclusa central se separa en marco y hojas. Las otras dos son portales.
+		PiezaF9(TEXT("F9MarcoAcceso"),-2359,0,0,180);
+		for(int I=0;I<2;++I)
+		{
+			auto* Hoja=Forja::Movil(this,TEXT("F9HojaAcceso"),FVector::ZeroVector);
+			if(!Hoja) continue;
+			Hoja->SetRelativeRotation(FRotator(0,180,0));
+			Hoja->SetRelativeScale3D(FVector(1,I==0 ? 1 : -1,1));
+			HojasAcceso[I]=Hoja;
+			for(int J=0;J<4;++J) PuertaTienda[4*I+J]->SetHiddenInGame(true);
+		}
+		// Colisiones de la distribución nueva, con el mismo origen y tamaño de los muebles.
+		Forja::Limite(this,FVector(2150,0,55),FVector(128,501,110));
+		Forja::Limite(this,FVector(0,1100,55),FVector(308,128,110));
+		Forja::Limite(this,FVector(0,-1301,128),FVector(310,60,256));
+		for(int J=0;J<NumExhibidores();++J)
+			Forja::Limite(this,LocalExhibidor(J)+FVector(0,0,49),FVector(104,104,98));
+		if(bMostrarBodega) Forja::Limite(this,FVector(2095,1045,61),FVector(194,194,122));
 		PiezaF9(TEXT("F9Esclusa"),2359,-1100);
 		PiezaF9(TEXT("F9Esclusa"),-2359,1140,0,180);
 		PiezaF9(TEXT("F9Mamparo"),2365,0,0,0,FVector(1,1.13,1));
@@ -2925,6 +3007,84 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	// Capturas automaticas de la nave (UnrealEditor.exe JeanErick.uproject -game -FotosNave): bahia, compra con
 	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCarro")) && Planeta.IsValid() && Planeta->Carretilla.IsValid())
+	{
+		auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+		auto* PCPrueba=GetWorld()->GetFirstPlayerController();
+		auto* Carro=Planeta->Carretilla.Get();
+		auto Bloquea=[this,P](FVector A,FVector B){
+			return GetWorld()->SweepTestByChannel(PuntoLocal(A),PuntoLocal(B),FQuat::Identity,ECC_Pawn,
+				FCollisionShape::MakeCapsule(31,80),FCollisionQueryParams(NAME_None,false,P));
+		};
+		auto Puerta=[Bloquea](){return Bloquea(FVector(-2180,0,104),FVector(-2510,0,104));};
+		auto EntradaPrueba=[PCPrueba](FKey K,bool Abajo){
+			PCPrueba->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
+				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+		};
+		Despues(.3f,[this,P,PCPrueba](){
+			P->TeleportTo(PuntoLocal(FVector(-1780,0,110)),FRotator(0,180,0));
+			PCPrueba->SetControlRotation(FRotator(-8,180,0));
+		});
+		Despues(1.f,[this,Puerta,Bloquea](){
+			UE_LOG(LogTemp,Display,TEXT("CARRO puertaCerrada=%d ventas=%d misiones=%d"),Puerta(),
+				Bloquea(FVector(1880,0,103),FVector(2150,0,103)),Bloquea(FVector(0,870,103),FVector(0,1100,103)));
+			FotoViaje(TEXT("Carro01"));
+		});
+		Despues(1.2f,[this](){AbrirCerrarTienda();});
+		Despues(2.6f,[this,Puerta](){
+			UE_LOG(LogTemp,Display,TEXT("CARRO pasoAbierto=%d"),!Puerta());
+			FotoViaje(TEXT("Carro02"));
+		});
+		Despues(3.f,[this,P,PCPrueba,Carro](){
+			Base->FijarMundoActual(ANaveBase::MundoMinas);
+			Planeta->MostrarNave(true);
+			P->TeleportTo(Carro->GetActorLocation()+FVector(-144,0,68),FRotator::ZeroRotator);
+			PCPrueba->SetControlRotation(FRotator(-17,0,0));
+			for(int I=0;I<6;++I)
+			{
+				auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation()+FVector(0,0,150),FRotator::ZeroRotator);
+				M->Configurar(I%2 ? TEXT("Cristal raro"):TEXT("Hongo brillante"),55,nullptr,nullptr,FVector(.33));
+				M->Recoger(P);
+				Cargada=M;
+				ManejarCarretilla(P,true,false,0);
+			}
+		});
+		Despues(3.6f,[this,Carro,P](){
+			const bool Agarre=Carro->Agarrar(P);
+			UE_LOG(LogTemp,Display,TEXT("CARRO agarre=%d carga=%d"),Agarre,Carro->Cantidad());
+			FotoViaje(TEXT("Carro03"));
+		});
+		Despues(3.8f,[EntradaPrueba](){for(FKey K : {EKeys::W,EKeys::LeftShift,EKeys::SpaceBar,EKeys::R,EKeys::LeftMouseButton}) EntradaPrueba(K,true);});
+		Despues(5.2f,[this,Carro,P,EntradaPrueba](){
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			UE_LOG(LogTemp,Display,TEXT("CARRO empuja=%d velocidad=%.1f altura=%.1f armado=%.1f"),Carro->Empujando(),P->GetVelocity().Size(),P->GetActorLocation().Z-Carro->GetActorLocation().Z,float(K->EnArmas()));
+			for(FKey Tecla : {EKeys::W,EKeys::LeftShift,EKeys::SpaceBar,EKeys::R,EKeys::LeftMouseButton}) EntradaPrueba(Tecla,false);
+			Carro->Soltar();
+			FotoViaje(TEXT("Carro04"));
+		});
+		Despues(5.6f,[this,Carro](){
+			FActorSpawnParameters Params;
+			Params.Owner=Planeta.Get();
+			auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Carro->GetActorLocation()+FVector(149,0,-40),FRotator(0,180,0),Params);
+			TWeakObjectPtr<AMonstruoPrueba> Atacante(M);
+			Despues(3.2f,[this,Atacante,Carro](){
+				UE_LOG(LogTemp,Display,TEXT("CARRO robo=%d estado=%s"),Carro->Cantidad(),*Carro->EstadoCarga());
+				FotoViaje(TEXT("Carro05"));
+				if(Atacante.IsValid())
+				{
+					FInfoDanoJE Info; Info.Cantidad=12;
+					Atacante->RecibirDanoJE(Info);
+				}
+			});
+		});
+		Despues(9.4f,[this,Carro](){
+			const int32 N=Carro->Cantidad();
+			Carro->Aparcar(Planeta->PosicionRampa()+FVector(245,205,0),FRotator::ZeroRotator);
+			const int32 EnNave=Carro->Descargar(Base.Get());
+			UE_LOG(LogTemp,Display,TEXT("CARRO_FIN recuperadas=%d descargadas=%d libre=%d"),N,EnNave,Base->HayCasillaLibre());
+		});
+		Despues(10.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBio")))
 	{
 		Despues(1.f,[this]()
@@ -3749,13 +3909,14 @@ void ANaveTiendaBlockout::ColocarPuertaTienda()
 	const float Puerta = FMath::Min(AnchoEntrada, Ancho - 2.f * G - 100.f);
 	const float Hoja = Puerta * 0.5f;
 	const float Alto = 368.f;
-	const float X = -L + G * 0.5f;
+	const float X = HojasAcceso[0].IsValid() ? -2359.f : -L + G * 0.5f;
 	// Cada hoja se mete dentro de su tramo de pared al abrir.
 	const float Corre = (Hoja + 8.f) * AperturaPuerta;
 	for (int32 Lado = 0; Lado < 2; ++Lado)
 	{
 		const float S = Lado == 0 ? -1.f : 1.f;
 		const float Y = S * (Hoja * 0.5f + Corre);
+		if(HojasAcceso[Lado].IsValid()) HojasAcceso[Lado]->SetRelativeLocation(FVector(-2359,Y,0));
 		auto Pon = [&](int32 i, const FVector& Centro, const FVector& Tam)
 		{
 			PuertaTienda[Lado * 4 + i]->SetRelativeLocation(Centro);
@@ -3836,6 +3997,17 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		Msg = TEXT("No hay piloto.");
 		return false;
 	}
+	if(Base->MundoActual()==ANaveBase::MundoMinas && Planeta.IsValid() && Planeta->Carretilla.IsValid() && Planeta->Carretilla->Cantidad()>0)
+	{
+		const double Ahora=FPlatformTime::Seconds();
+		if(Ahora>ConfirmarAbandonoHasta)
+		{
+			ConfirmarAbandonoHasta=Ahora+6;
+			Msg=TEXT("Queda carga en la carretilla. Repite en 6 s para abandonarla.");
+			return false;
+		}
+	}
+	ConfirmarAbandonoHasta=-1;
 	if(Destino==ANaveBase::MundoMinas && ViajesCiclo>=3)
 	{
 		if(auto* K=PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UKitFilo>() : nullptr)

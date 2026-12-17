@@ -54,6 +54,7 @@ public:
 	void Recoger(AActor* Portador);
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	void DejarEnSuelo(FVector Punto);
 	bool Soltar(const FVector& Donde);
 
 	bool EstaCargada() const { return bCargada; }

@@ -182,6 +182,8 @@ public:
 	UComponenteEquipoJE* DatosEquipo() const { return Equipo; }
 	UComponenteProgresionJE* DatosProgresion() const { return Progresion; }
 	UComponenteCombateJE* DatosCombate() const { return Combate; }
+	bool bEmpujaCarga=false;
+	bool PuedeEmpujar() const;
 	bool ControlBloqueado() const { return Bloqueado && Bloqueado(); }
 	bool EstaMuerto() const { return Muerto > 0.f; }
 	/** Segundos desde que cayo (0 si esta vivo). */

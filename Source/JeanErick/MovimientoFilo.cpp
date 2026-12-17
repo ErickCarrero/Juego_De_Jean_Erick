@@ -191,7 +191,7 @@ FString UMovimientoFilo::Reasignar(int32 I,FKey Nueva,int32* Intercambiada)
 	if (!Mapeo(I) || Originales[I].IsAnalog() || !Nueva.IsValid() || Nueva.IsAnalog() || Nueva.IsGamepadKey()!=Originales[I].IsGamepadKey())
 		return TEXT("Elige un botón del dispositivo indicado.");
 	// Estas las lee el juego directo (usar, soltar, objetos, pausa): no se pueden ocupar.
-	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::P,EKeys::Escape,EKeys::Tab,
+	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::T,EKeys::P,EKeys::Escape,EKeys::Tab,
 		EKeys::Gamepad_Special_Left,EKeys::Gamepad_Special_Right};
 	if (Reservadas.Contains(Nueva)) return TEXT("Esa tecla la usa el juego (E, G, P, Esc o Tab). Elige otra.");
 	const FKey Anterior=Tecla(I);
@@ -320,6 +320,9 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		if (Rapidez<25.f) Recorrido=0.f;
 		Caida=0.f;
 	}
+	const auto* KitCarga=C->FindComponentByClass<UKitFilo>();
+	const bool Empujando=KitCarga && KitCarga->bEmpujaCarga;
+	EncuadreCarga=FMath::FInterpTo(EncuadreCarga,Empujando?1.f:0.f,DeltaTime,7.f);
 	if (USpringArmComponent* Brazo=BrazoCamara.Get(); Brazo && Brazo->bEnableCameraLag)
 	{
 		const FVector Delta = C->GetVelocity().GetSafeNormal2D()*FMath::Clamp((Rapidez-320.f)*.062f,0.f,30.f);
@@ -327,10 +330,10 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		Adelanto = FMath::Lerp(Adelanto,Delta,1.f-FMath::Exp(-Respuesta*DeltaTime));
 		TiempoApoyo = FMath::Min(1.f,TiempoApoyo+DeltaTime);
 		const float T = TiempoApoyo * 23.f;
-		Brazo->TargetOffset = Adelanto - FVector(0,0,ImpactoSuelo*T*FMath::Exp(1.f-T));
+		Brazo->TargetOffset = Adelanto + (C->GetActorRightVector()*90.f+FVector(0,0,55))*EncuadreCarga - FVector(0,0,ImpactoSuelo*T*FMath::Exp(1.f-T));
 	}
 
-	const bool bLibre = !(Bloqueado && Bloqueado());
+	const bool bLibre = !Empujando && !(Bloqueado && Bloqueado());
 	// Sprint mientras se mantiene Shift.
 	const bool bTecla = bLibre && Pulsada(C, AccionSprint);
 	if (!bTecla)
@@ -339,7 +342,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	bSprintPedido = bTecla && !bSprintCortado;
 	bSprintTecla = bTecla;
-	bCaminar = (bLibre && Pulsada(C, AccionCaminar)) || bPruebaCaminar;
+	bCaminar = Empujando || (bLibre && Pulsada(C, AccionCaminar)) || bPruebaCaminar;
 	if (bPruebaSprint)
 	{
 		bSprintPedido = true;
@@ -394,7 +397,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 			MultSalto = ASC->GetNumericAttribute(UAtributosJE::GetMultSaltoAttribute());
 		}
 	}
-	Mov->MaxWalkSpeed = VelMaxActual * MultVel;
+	Mov->MaxWalkSpeed = Empujando ? FMath::Min(210.f,VelMaxActual*MultVel) : VelMaxActual * MultVel;
 	Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
 	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);

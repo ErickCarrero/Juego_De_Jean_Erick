@@ -578,7 +578,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 
 	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
 	// o muerto no se lee nada.
-	const bool bLibre = !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	const bool bLibre = !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
 	{
 		EsquivaHasta = -1.f;
@@ -2912,10 +2912,16 @@ void UKitFilo::CrearHud()
 	GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 5);
 }
 
+bool UKitFilo::PuedeEmpujar() const
+{
+	return !EstaMuerto() && !ControlBloqueado() && !bGuardia && !Tensando && Ocupado<=0 &&
+		TiempoCirculo<=0 && !(Combate && Combate->Ocupado());
+}
+
 bool UKitFilo::ElegirArcher(bool Nuevo)
 {
 	ACharacter* C=Personaje();
-	if (!C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || (Combate && Combate->Ocupado())) return false;
+	if (bEmpujaCarga || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || (Combate && Combate->Ocupado())) return false;
 	if (Nuevo==bArcher) return true;
 	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Siro/SKM_Umbral.SKM_Umbral") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));

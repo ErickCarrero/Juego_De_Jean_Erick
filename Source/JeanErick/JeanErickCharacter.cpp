@@ -2,6 +2,7 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "JeanErickCharacter.h"
+#include "KitFilo.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -156,6 +157,12 @@ void AJeanErickCharacter::OnMovementModeChanged(EMovementMode Anterior,uint8 Per
 
 void AJeanErickCharacter::CheckJumpInput(float Dt)
 {
+	if (const auto* Kit=FindComponentByClass<UKitFilo>(); Kit && Kit->bEmpujaCarga)
+	{
+		StopJumping();
+		SaltoPendienteHasta=-1;
+		return;
+	}
 	if (SaltoPendienteHasta>=0 && GetCharacterMovement()->IsMovingOnGround())
 	{
 		if (GetWorld()->GetTimeSeconds()<=SaltoPendienteHasta && !UInterfazJE::HayMenu(this)) Jump();

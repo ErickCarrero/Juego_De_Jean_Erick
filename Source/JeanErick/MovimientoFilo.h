@@ -138,6 +138,7 @@ private:
 	/** El pie I toco el piso este cuadro (y se lleva la cuenta de su altura). false si no hay malla con pies. */
 	bool PieToca(ACharacter* C, int32 I, float Dt);
 	FVector Adelanto = FVector::ZeroVector;
+	float EncuadreCarga=0.f;
 	float ImpactoSuelo = 0.f;
 	float TiempoApoyo = 1.f;
 	UPROPERTY(Transient)

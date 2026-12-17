@@ -1,4 +1,6 @@
 #include "EnemigoJE.h"
+#include "CarretillaJE.h"
+#include "PlanetaMinas.h"
 #include "AudioJE.h"
 #include "SubsistemaCombateJE.h"
 #include "SangreJE.h"
@@ -402,6 +404,18 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		Empuje = FMath::VInterpTo(Empuje, FVector::ZeroVector, DeltaSeconds, 8.f);
 	}
 
+	// Un solo saqueador por carretilla. Los demás conservan sus turnos de combate.
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
+	{
+		if((Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
+			Mina->Carretilla->Saquear(this,DeltaSeconds,Desplazar,DatosEnUso->Velocidad))
+		{
+			Estado=EEstadoEnemigoJE::Persiguiendo;
+			ActualizarAviso();
+			ActualizarCuerpo(DeltaSeconds);
+			return;
+		}
+	}
 	// Separar percepción y locomoción. Escalonar las consultas de los grupos.
 	if (Tiempo >= ProximaPercepcion && (Estado == EEstadoEnemigoJE::Quieto || Estado == EEstadoEnemigoJE::Persiguiendo))
 	{
@@ -808,6 +822,8 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return 0.f;
 	}
 	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
+		Mina->Carretilla->Interrumpir(this);
 	UltimoImpacto=FMath::Min(Vida,Hecho);
 	HoraImpacto=GetWorld()->GetTimeSeconds();
 	CriticoReciente=Info.bCritico;

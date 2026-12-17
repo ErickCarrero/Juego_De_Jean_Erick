@@ -209,6 +209,15 @@ bool AMuestraVendible::Soltar(const FVector& Donde)
 	return false;
 }
 
+void AMuestraVendible::DejarEnSuelo(FVector Punto)
+{
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	bCargada=bEnJaula=false;
+	SetActorLocation(Punto,false,nullptr,ETeleportType::TeleportPhysics);
+	Malla->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Malla->SetSimulatePhysics(true);
+}
+
 void AMuestraVendible::Encerrar(USceneComponent* Donde, const FVector& Posicion)
 {
 	bCargada = false;

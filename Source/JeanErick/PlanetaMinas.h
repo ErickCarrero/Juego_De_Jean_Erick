@@ -33,6 +33,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Donde queda el jugador al bajar de la nave (pie de la rampa). */
+	TWeakObjectPtr<class ACarretillaJE> Carretilla;
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;

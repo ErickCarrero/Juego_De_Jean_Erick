@@ -767,6 +767,7 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 		}
 	}
 	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), FString(), false);
+	Fila(TEXT("Agarrar / soltar carretilla"), TEXT("T"), FString(), false);
 	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), FString(), false);
 	Fila(TEXT("Ver ítems (mantener)"), TEXT("Tab"), TEXT("Select"), false);
 	Fila(TEXT("Pausa"), TEXT("Esc / P"), TEXT("Start"), false);

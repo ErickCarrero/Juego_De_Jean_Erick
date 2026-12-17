@@ -79,5 +79,7 @@ private:
 	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
 	FBoneReference Hombro, HombroDer;
 	bool bFilo = false;
+	bool bCarga=false;
+	float PesoCarga=0;
 	float Dt = 0.f;
 };
