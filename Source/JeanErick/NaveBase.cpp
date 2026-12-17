@@ -1,5 +1,5 @@
 #include "NaveBase.h"
-#include "Distrito.h"
+#include "Forja.h"
 #include "ArteOrbital.h"
 
 #include "MuestraVendible.h"
@@ -1013,6 +1013,13 @@ void ANaveBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	Forja::Horizonte(this,PlanetaF9.Get(),true);
+	Forja::Trafico(TransporteF9.Get(),SondaF9.Get(),Tiempo,true);
+	if(PilotoF9.IsValid())
+	{
+		const float Fase=Tiempo*1.85f;
+		PilotoF9->SetRelativeLocationAndRotation(FVector(559,209,247+9*FMath::Sin(Fase)),FRotator(4*FMath::Sin(Fase),24+23*FMath::Sin(.51f*Fase),0));
+	}
 	// Conservar el reloj de instalación, incluso con la cámara en la tienda.
 	APlayerCameraManager* VistaLocal=UGameplayStatics::GetPlayerCameraManager(this,0);
 	if(VistaLocal && FVector::DistSquared(VistaLocal->GetCameraLocation(),GetActorLocation())>FMath::Square(BL+1350.f))
@@ -1190,13 +1197,20 @@ void ANaveBase::BeginPlay()
 		for(float X=-BL+140; X<BL-340; X+=110)
 			Guia.Pieza(FVector(X,Signo*240,.55),FVector(68,5,.48),FRotator(0,Signo*22,0));
 		Distrito::FKit Puente(this);
-	if(Puente.Preparar({TEXT("Terminal"),TEXT("Dique"),TEXT("Proyector"),TEXT("Cuaderna")}))
+	if(Puente.Preparar({TEXT("F9Firmamento"),TEXT("F9Viaducto"),TEXT("F9Deriva"),TEXT("F9Aurea"),TEXT("F9Timon"),TEXT("F9Marco"),TEXT("F9Anclaje"),TEXT("Dique")}))
 	{
 		Consola->SetHiddenInGame(true);
-		Puente.Poner(TEXT("Terminal"),PosConsola);
-		Puente.Poner(TEXT("Proyector"),PosHolo);
+		if(Espacio->GetInstanceCount()>0) Espacio->RemoveInstance(0);
+		Forja::Orbita(Puente,this,true);
+		TransporteF9=Forja::Movil(this,TEXT("F9Remolque"),FVector(1390,-450,310),.56f);
+		PlanetaF9=Forja::Movil(this,TEXT("F9Aurea"),FVector(4100,1200,620));
+		SondaF9=Forja::Movil(this,TEXT("F9Sonda"),FVector::ZeroVector,.42f);
+		PilotoF9=Forja::Movil(this,TEXT("F9Copiloto"),FVector(559,209,244));
+		Forja::Luz(this,FVector(493,197,305),FLinearColor(.58f,.84f,1),26,276);
+		Puente.Poner(TEXT("F9Timon"),PosConsola);
+		Puente.Poner(TEXT("F9Anclaje"),PosHolo);
 		for(int32 I=0;I<MaxModulos;++I) Puente.Poner(TEXT("Dique"),LocalModulo(I));
-		for(float X=-BL+300;X<XPuente+20;X+=300) Puente.Poner(TEXT("Cuaderna"),FVector(X,0,0));
+		for(float X=-BL+300;X<XPuente+20;X+=300) Puente.Poner(TEXT("F9Marco"),FVector(X,0,0));
 		Puente.Montar();
 		// Luz de lectura en los dos grupos de tres módulos.
 		for(int32 Inicio : {1,4})

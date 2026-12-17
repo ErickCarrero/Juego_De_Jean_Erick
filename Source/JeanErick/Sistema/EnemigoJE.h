@@ -56,6 +56,9 @@ struct JEANERICK_API FAtaqueEnemigoJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
 	float DistanciaParaUsar = 190.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
+	float DistanciaMinima = 0.f;
+
 	/** Hasta donde llega el golpe (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
 	float AlcanceGolpe = 290.f;
@@ -267,6 +270,11 @@ public:
 	ETipoEnemigoJE Tipo() const;
 
 protected:
+	virtual bool EsVoladorVeta() const { return false; }
+	virtual bool UsaProyectilVeta() const { return false; }
+	APawn* PresaVeta() const { return Objetivo.Get(); }
+	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) GolpearA(P,D()->Ataques[0]); }
+
 	/** Datos por defecto de la clase (si no se asigno un Data Asset). */
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const;
 
@@ -326,7 +334,7 @@ protected:
 private:
 	APawn* BuscarObjetivo() const;
 	int32 ElegirAtaque(float Distancia) const;
-	float DistanciaDeseada() const;
+	float DistanciaDeseada(float Distancia) const;
 	void EmpezarAtaque(int32 i);
 	void Golpear();
 	void GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A);

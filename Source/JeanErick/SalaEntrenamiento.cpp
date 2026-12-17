@@ -1,5 +1,5 @@
 #include "SalaEntrenamiento.h"
-#include "Distrito.h"
+#include "Forja.h"
 #include "ArteOrbital.h"
 
 #include "MonstruoPrueba.h"
@@ -266,20 +266,30 @@ void ASalaEntrenamiento::BeginPlay()
 {
 	Super::BeginPlay();
 	Distrito::FKit Dojo(this);
-	if(Dojo.Preparar({TEXT("Tatami"),TEXT("Portico"),TEXT("Farol"),TEXT("Sol"),TEXT("Celosia")}))
+	if(Dojo.Preparar({TEXT("F9Octava"),TEXT("F9Turbina"),TEXT("F9Costilla"),TEXT("F9Diana"),TEXT("F9Letrero"),TEXT("F9Techo")}))
 	{
 		Tatami->SetHiddenInGame(true);
 		Lampara->SetHiddenInGame(true);
-		Dojo.Poner(TEXT("Tatami"),FVector::ZeroVector);
-		Dojo.Poner(TEXT("Sol"),FVector(SL-52,0,351));
-		for(float X : {-1100.f,-400.f,300.f,1000.f})
-			Dojo.Poner(TEXT("Portico"),FVector(X,0,0),0,FVector(1,.91,1.17));
-		for(float S : {-1.f,1.f})
+		Dojo.Poner(TEXT("F9Octava"),FVector::ZeroVector);
+		Dojo.Poner(TEXT("F9Diana"),FVector(SL-88,0,258),0,FVector(.68));
+		Dojo.Poner(TEXT("F9Letrero"),FVector(SL-164,0,530),0,FVector(1,1.64,.85));
+		Carteles[0]->SetWorldSize(49.f);
+		Carteles[0]->SetRelativeLocation(FVector(SL-195,0,530));
+		for(int32 K=0;K<6;++K)
 		{
-			for(float X : {-650.f,150.f,950.f}) Dojo.Poner(TEXT("Farol"),FVector(X,S*420,SH-220),0,FVector(1.18));
-			for(float X : {-1020.f,-510.f,0.f,510.f,1020.f})
-				Dojo.Poner(TEXT("Celosia"),FVector(X,S*(SA-56),344),S>0?0:180,FVector(1.13,1,1.19));
+			const float X=-1165.f+466.f*K;
+			Dojo.Poner(TEXT("F9Techo"),FVector(X,0,0),0,FVector(.94,.91,1.16));
+			for(int32 S : {-1,1}) Dojo.Poner(TEXT("F9Turbina"),FVector(X,S*1176,0),S*90,FVector(1,.96,1));
 		}
+		for(int32 S : {-1,1})
+		{
+			Forja::Limite(this,FVector(0,S*1139,329),FVector(2798,126,658));
+			for(float Y : {546.f,1007.f}) Dojo.Poner(TEXT("F9Turbina"),FVector(1375,S*Y,0),0,FVector(.77,.96,1));
+			Forja::Luz(this,FVector(985,S*394,361),FLinearColor(1,.34f,.09f),95,650);
+			Forja::Luz(this,FVector(0,S*778,342),FLinearColor(.22f,.68f,1),123,714);
+		}
+		for(float X : {-996.f,-460.f,460.f,996.f})
+			Dojo.Poner(TEXT("F9Costilla"),FVector(X,0,0),0,FVector(1,.91,1.16));
 		Dojo.Montar();
 		for(int32 Indice=0;Indice<Luces.Num();++Indice)
 		{
@@ -294,18 +304,21 @@ void ASalaEntrenamiento::BeginPlay()
 	Orbital::Tinte(Tatami,FLinearColor(.21f,.32f,.25f));
 	Orbital::Tinte(Rojo,FLinearColor(.57f,.038f,.028f));
 	Orbital::FLote Anillo(this,TEXT("Oro"),FLinearColor(.9f,.49f,.15f),.18f);
-	for(float Radio : {145.f,157.f,455.f,465.f}) Anillo.Orbita(FVector(150,0,4.45),Radio,Radio,4);
+	for(float Radio : {145.f,157.f,455.f,465.f}) Anillo.Orbita(FVector(0,0,4.45),Radio,Radio,4);
 	for(int32 I=0;I<8;++I)
 	{
 		const float A=I*PI/4;
-		Anillo.Pieza(FVector(150+118*FMath::Cos(A),118*FMath::Sin(A),4.45),FVector(25,25,.5),FRotator(0,45+45*I,0));
+		Anillo.Pieza(FVector(118*FMath::Cos(A),118*FMath::Sin(A),4.45),FVector(25,25,.5),FRotator(0,45+45*I,0));
 	}
 	Anillo.Terminar();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	int32 TurnoVeta=0;
 	for (const FVector& P : PuestosMonstruos)
 	{
-		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),
+		const int32 TipoVeta=TurnoVeta++%3;
+		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(ClaseVeta,
 			GetActorTransform().TransformPosition(P + FVector(0.f, 0.f, 20.f)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
 		{
 			Monstruos.Add(M);
@@ -347,9 +360,12 @@ void ASalaEntrenamiento::ReiniciarMonstruos()
 	Monstruos.Reset();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	int32 TurnoVeta=0;
 	for (const FVector& P : PuestosMonstruos)
 	{
-		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),
+		const int32 TipoVeta=TurnoVeta++%3;
+		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(ClaseVeta,
 			GetActorTransform().TransformPosition(P + FVector(0.f, 0.f, 20.f)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
 		{
 			Monstruos.Add(M);

@@ -69,6 +69,8 @@ public:
 	/** "Nodachi (PRUEBA), Casco (PRUEBA)" (vacio si no hay nada). */
 	FString Resumen() const;
 	/** Si el cuerpo y el arma estan separados (si no, el arma no se puede cambiar de aspecto). */
+	void VestirArcher(bool Activo);
+	bool bArcoVisible=false;
 	bool ArmaSeparada() const { return ArmaBase != nullptr; }
 	/** Filo del arma que se ve, en el mundo: Base = donde termina el mango, Punta = la punta. Se mide una vez por malla
 	 *  (los vertices respecto de hand_r en la pose de referencia), asi una nodachi mas larga corta mas lejos. */

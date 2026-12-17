@@ -305,11 +305,19 @@ USkeletalMeshComponent* UComponenteEquipoJE::CrearMalla(USkeletalMesh* Malla, FN
 	return M;
 }
 
+void UComponenteEquipoJE::VestirArcher(bool Activo)
+{
+	bArcoVisible=Activo;
+	ActualizarArmaBase();
+}
+
 void UComponenteEquipoJE::ActualizarArmaBase()
 {
+	if(auto* ArmaExtra=Mallas.Find(ERanuraEquipoJE::Arma); ArmaExtra && *ArmaExtra)
+		(*ArmaExtra)->SetVisibility(!bArcoVisible);
 	if (ArmaBase)
 	{
-		ArmaBase->SetVisibility(!Puesto.Contains(ERanuraEquipoJE::Arma));
+		ArmaBase->SetVisibility(!bArcoVisible && !Puesto.Contains(ERanuraEquipoJE::Arma));
 	}
 }
 

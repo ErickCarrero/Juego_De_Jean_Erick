@@ -25,6 +25,11 @@ UCLASS()
 class JEANERICK_API ANaveBase : public AActor
 {
 	GENERATED_BODY()
+	TWeakObjectPtr<class UStaticMeshComponent> TransporteF9;
+	TWeakObjectPtr<class UStaticMeshComponent> SondaF9;
+	TWeakObjectPtr<class UStaticMeshComponent> PlanetaF9;
+	TWeakObjectPtr<class UStaticMeshComponent> PilotoF9;
+
 
 public:
 	ANaveBase();

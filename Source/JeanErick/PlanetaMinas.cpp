@@ -167,9 +167,12 @@ void APlanetaMinas::BeginPlay()
 	// La nave empieza en Puerto Madera: aqui no hay nada aterrizado hasta que viajes.
 	MostrarNave(false);
 
+	int32 TurnoVeta=0;
 	for (const FVector& P : PuestosMonstruos)
 	{
-		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),
+		const int32 TipoVeta=TurnoVeta++%3;
+		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(ClaseVeta,
 			GetActorTransform().TransformPosition(P + FVector(0.f, 0.f, 40.f) + (P.X >= XGruta ? DesfaseGruta() : FVector::ZeroVector)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
 		{
 			Monstruos.Add(M);

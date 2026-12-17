@@ -48,6 +48,10 @@ UCLASS(Blueprintable, meta = (DisplayName = "Nave Tienda (Blockout)"))
 class JEANERICK_API ANaveTiendaBlockout : public AActor
 {
 	GENERATED_BODY()
+	TWeakObjectPtr<class UStaticMeshComponent> TransporteF9;
+	TWeakObjectPtr<class UStaticMeshComponent> SondaF9;
+	TWeakObjectPtr<class UStaticMeshComponent> PlanetaF9;
+
 	friend class AClienteNave;
 
 public:

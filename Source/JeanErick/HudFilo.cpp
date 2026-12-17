@@ -1,4 +1,6 @@
 #include "HudFilo.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
 
 #include "AtributosJE.h"
 #include "ComponenteProgresionJE.h"
@@ -125,6 +127,7 @@ namespace
 	public:
 		SLATE_BEGIN_ARGS(SIconoHabilidadJE) : _Icono(EIconoHabilidadFilo::Combo), _Lado(64.f) {}
 			SLATE_ARGUMENT(EIconoHabilidadFilo, Icono)
+			SLATE_ARGUMENT(TWeakObjectPtr<UKitFilo>, Fuente)
 			SLATE_ARGUMENT(float, Lado)
 			SLATE_ATTRIBUTE(float, Falta)
 			SLATE_ATTRIBUTE(float, Destello)
@@ -134,6 +137,17 @@ namespace
 		void Construct(const FArguments& InArgs)
 		{
 			Icono = InArgs._Icono;
+			Fuente=InArgs._Fuente;
+			static const TCHAR* Nombres[]={TEXT("Corte"),TEXT("Ruptura"),TEXT("Guardia"),TEXT("Rodar"),TEXT("Paso"),TEXT("Corona"),TEXT("Picada"),TEXT("Arco"),TEXT("Daga")};
+			for(int32 J=0;J<2;++J)
+			{
+				const int32 Id=static_cast<int32>(Icono);
+				const FString Ruta=FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id<2 ? Id+7 : Id];
+				const TCHAR* N=*Ruta;
+				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
+				Pincel[J].SetResourceObject(Imagen[J].Get());
+				Pincel[J].DrawAs=ESlateBrushDrawType::Image;
+			}
 			Lado = InArgs._Lado;
 			Falta = InArgs._Falta;
 			Destello = InArgs._Destello;
@@ -155,77 +169,10 @@ namespace
 			Caja(Capa, FVector2f::ZeroVector, T, EstiloUI::Redondo(), Borde);
 			Caja(Capa + 1, FVector2f(2.f, 2.f), T - FVector2f(4.f, 4.f), EstiloUI::Redondo(), Activa.Get(false) ? FLinearColor(0.52f,0.16f,0.028f) : EstiloUI::Oscuro);
 
-			const FLinearColor Tinta = bLista ? (Activa.Get(false) ? EstiloUI::Claro : EstiloUI::Cian) : FLinearColor(0.25f, 0.32f, 0.38f);
-			const float Grosor = T.X / 18.f;
-			// Los puntos van de 0 a 1 dentro del cuadro.
-			auto Linea = [&](TArray<FVector2f> P, float Ancho)
-			{
-				for (FVector2f& V : P)
-				{
-					V *= T;
-				}
-				FSlateDrawElement::MakeLines(E, Capa + 2, G.ToPaintGeometry(), MoveTemp(P), ESlateDrawEffect::None, Tinta, true, Grosor * Ancho);
-			};
-			auto Arco = [](float X, float Y, float R, float Desde, float Hasta)
-			{
-				TArray<FVector2f> P;
-				for (int32 i = 0; i <= 20; ++i)
-				{
-					const float A = FMath::DegreesToRadians(FMath::Lerp(Desde, Hasta, i / 20.f));
-					P.Add(FVector2f(X + R * FMath::Cos(A), Y + R * FMath::Sin(A)));
-				}
-				return P;
-			};
-			using FPuntos = TArray<FVector2f>;
-			switch (Icono)
-			{
-			case EIconoHabilidadFilo::Combo:      // tres medias lunas
-				Linea(Arco(0.12f, 0.88f, 0.68f, -84.f, -6.f), 1.2f);
-				Linea(Arco(0.12f, 0.88f, 0.48f, -78.f, -12.f), 0.8f);
-				Linea(Arco(0.12f, 0.88f, 0.29f, -70.f, -20.f), 0.5f);
-				break;
-			case EIconoHabilidadFilo::Fuerte:     // espada que cae en diagonal
-				Linea(FPuntos{ FVector2f(0.8f, 0.2f), FVector2f(0.34f, 0.66f) }, 1.5f);
-				Linea(FPuntos{ FVector2f(0.24f, 0.56f), FVector2f(0.44f, 0.76f) }, 1.f);
-				Linea(FPuntos{ FVector2f(0.32f, 0.68f), FVector2f(0.2f, 0.8f) }, 1.f);
-				Linea(FPuntos{ FVector2f(0.6f, 0.78f), FVector2f(0.8f, 0.78f) }, 0.6f);
-				Linea(FPuntos{ FVector2f(0.7f, 0.62f), FVector2f(0.82f, 0.56f) }, 0.6f);
-				break;
-			case EIconoHabilidadFilo::Guardia:    // escudo
-				Linea(FPuntos{ FVector2f(0.5f, 0.17f), FVector2f(0.79f, 0.28f), FVector2f(0.75f, 0.6f), FVector2f(0.5f, 0.84f),
-					FVector2f(0.25f, 0.6f), FVector2f(0.21f, 0.28f), FVector2f(0.5f, 0.17f) }, 1.f);
-				Linea(FPuntos{ FVector2f(0.5f, 0.3f), FVector2f(0.5f, 0.7f) }, 0.7f);
-				break;
-			case EIconoHabilidadFilo::Paso:       // flecha con estela
-				Linea(FPuntos{ FVector2f(0.56f, 0.22f), FVector2f(0.83f, 0.5f), FVector2f(0.56f, 0.78f) }, 1.2f);
-				Linea(FPuntos{ FVector2f(0.16f, 0.34f), FVector2f(0.46f, 0.34f) }, 0.6f);
-				Linea(FPuntos{ FVector2f(0.26f, 0.5f), FVector2f(0.64f, 0.5f) }, 0.8f);
-				Linea(FPuntos{ FVector2f(0.16f, 0.66f), FVector2f(0.46f, 0.66f) }, 0.6f);
-				break;
-			case EIconoHabilidadFilo::Circulo:    // aro con filos
-				Linea(Arco(0.5f, 0.5f, 0.2f, 0.f, 360.f), 1.f);
-				for (int32 i = 0; i < 6; ++i)
-				{
-					const float A = FMath::DegreesToRadians(60.f * i + 15.f);
-					const float B = A + 0.35f;
-					Linea(FPuntos{ FVector2f(0.5f + 0.27f * FMath::Cos(A), 0.5f + 0.27f * FMath::Sin(A)),
-						FVector2f(0.5f + 0.38f * FMath::Cos(B), 0.5f + 0.38f * FMath::Sin(B)) }, 0.9f);
-				}
-				break;
-			case EIconoHabilidadFilo::Picada:     // espada hacia abajo con el golpe en el piso
-				Linea(FPuntos{ FVector2f(0.5f, 0.12f), FVector2f(0.5f, 0.64f) }, 1.5f);
-				Linea(FPuntos{ FVector2f(0.38f, 0.24f), FVector2f(0.62f, 0.24f) }, 1.f);
-				Linea(FPuntos{ FVector2f(0.36f, 0.52f), FVector2f(0.5f, 0.68f), FVector2f(0.64f, 0.52f) }, 1.f);
-				Linea(FPuntos{ FVector2f(0.14f, 0.84f), FVector2f(0.86f, 0.84f) }, 0.8f);
-				Linea(FPuntos{ FVector2f(0.22f, 0.74f), FVector2f(0.3f, 0.8f) }, 0.6f);
-				Linea(FPuntos{ FVector2f(0.78f, 0.74f), FVector2f(0.7f, 0.8f) }, 0.6f);
-				break;
-			case EIconoHabilidadFilo::Esquivar:   // voltereta
-				Linea(Arco(0.48f, 0.56f, 0.27f, 150.f, 375.f), 1.f);
-				Linea(FPuntos{ FVector2f(0.6f, 0.56f), FVector2f(0.74f, 0.68f), FVector2f(0.87f, 0.52f) }, 1.f);
-				break;
-			}
-
+			const int32 J=Fuente.IsValid() && Fuente->EsArcher() ? 1 : 0;
+			Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[J],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
+			if(J && Icono==EIconoHabilidadFilo::Combo && Fuente->TensionArco()>0)
+				Caja(Capa+3,FVector2f(3,T.Y-8),FVector2f((T.X-6)*Fuente->TensionArco(),5),EstiloUI::Blanco(),EstiloUI::Ambar);
 			if (F > 0.f)
 			{
 				const FVector2f S(T.X - 4.f, (T.Y - 4.f) * F);
@@ -241,6 +188,9 @@ namespace
 		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(Lado, Lado); }
 
 	private:
+		TWeakObjectPtr<UKitFilo> Fuente;
+		TStrongObjectPtr<UTexture2D> Imagen[2];
+		FSlateBrush Pincel[2];
 		EIconoHabilidadFilo Icono = EIconoHabilidadFilo::Combo;
 		float Lado = 64.f;
 		TAttribute<float> Falta;
@@ -563,7 +513,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	for (const ERanuraEquipoJE R : RanurasHud)
 	{
 		const UDatosEquipoJE* P = Equipo ? Equipo->EnRanura(R) : nullptr;
-		const FString Base = R == ERanuraEquipoJE::Arma ? TEXT("Katana") : TEXT("-");
+		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
 	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("Estadísticas: pestaña ESTADÍSTICAS de la pausa"), 12, EstiloUI::Suave, false) ];
@@ -715,20 +665,29 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 			SAssignNew(LugarNotificacion, SBox).Visibility_Lambda(SinPanel)
 		]
 
-		// Mira: un punto con borde oscuro, para que se vea sobre cualquier fondo.
+		// El arquero apunta desde el hombro; en posición de reposo la mira queda oculta.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
 			SNew(SBorder)
 			.BorderImage(EstiloUI::RedondoChico())
 			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.5f))
 			.Padding(1.5f)
-			.Visibility_Lambda(SinPanel)
+			.Visibility_Lambda([this,SinPanel]() { return Kit.IsValid() && (Kit->EnGuardia() || Kit->TensionArco()>0) ? SinPanel() : EVisibility::Collapsed; })
 			[
 				SNew(SBox).WidthOverride(5.f).HeightOverride(5.f)
 				[
 					SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.95f))
 				]
 			]
+		]
+
+		// El anillo se cierra al llegar a la tensión máxima.
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(STextBlock).Font(EstiloUI::Titular(25)).ShadowOffset(FVector2D(1,1))
+			.Text_Lambda([this](){return FText::FromString(Kit.IsValid() && Kit->TensionArco()>=1.f ? TEXT("‹  ›") : TEXT("‹      ›"));})
+			.ColorAndOpacity_Lambda([this](){return FSlateColor(Kit.IsValid() && Kit->TensionArco()>=1.f ? EstiloUI::Ambar : EstiloUI::Cian);})
+			.Visibility_Lambda([this,SinPanel](){return Kit.IsValid() && Kit->TensionArco()>0 ? SinPanel() : EVisibility::Collapsed;})
 		]
 
 		// Pasiva Instinto: aviso rojo arriba al centro.
@@ -784,7 +743,7 @@ float SHudFilo::FraccionVida() const
 TSharedRef<SWidget> SHudFilo::CrearVida()
 {
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(6.f, 0.f, 0.f, 3.f))[ SNew(STextBlock).Text(FText::FromString(TEXT("FILO    /    RONIN"))).Font(EstiloUI::Titular(15,180)).ColorAndOpacity(EstiloUI::Ambar) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(6.f, 0.f, 0.f, 3.f))[ SNew(STextBlock).Text_Lambda([this](){ return FText::FromString(Kit.IsValid() && Kit->EsArcher() ? TEXT("ARCHER    /    UMBRAL") : TEXT("FILO    /    RONIN")); }).Font(EstiloUI::Titular(15,180)).ColorAndOpacity(EstiloUI::Ambar) ]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SOverlay)
@@ -1097,7 +1056,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 			+ SOverlay::Slot()
 			[
 				SNew(SIconoHabilidadJE)
-				.Icono(Habilidades[i].Icono)
+				.Icono(Habilidades[i].Icono).Fuente(Kit)
 				.Lado(bGrande ? 73.f : 63.f)
 				.Falta_Lambda([this, i]() { return Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
 				.Destello_Lambda([this, i]() { return Destellos[i]; })

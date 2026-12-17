@@ -28,7 +28,7 @@ public:
 
 	/** Segundos que se infla antes de pegar (el aviso visible). */
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
-	float TiempoPreparar = 0.75f;
+	float TiempoPreparar = 0.48f;
 
 	/** Dano que aguanta antes de tambalearse (0 = nunca). */
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
@@ -37,8 +37,21 @@ public:
 protected:
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const override;
 	virtual void ActualizarCuerpo(float Dt) override;
+	virtual void AlEmpezarAtaque(const FAtaqueEnemigoJE& A) override;
+	virtual void AlGolpear(const FAtaqueEnemigoJE& A) override;
+	virtual void AlMorir() override;
+	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
+	float VidaProyectil=0.f;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> ProyectilVeta;
 
 private:
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Patas;
+	FVector PosAnterior=FVector::ZeroVector;
+	float FasePaso=0.f;
+	float Marcha=0.f;
+	bool bQuitina=false;
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Cuerpo;
 	UPROPERTY(VisibleAnywhere)
@@ -53,4 +66,21 @@ private:
 	TObjectPtr<UStaticMeshComponent> OjoDer;
 	UPROPERTY(VisibleAnywhere)
 	TArray<TObjectPtr<UStaticMeshComponent>> Estrellas;
+};
+
+UCLASS()
+class JEANERICK_API AFundidorVeta : public AMonstruoPrueba
+{
+	GENERATED_BODY()
+protected:
+	virtual bool UsaProyectilVeta() const override { return true; }
+};
+
+UCLASS()
+class JEANERICK_API APolillaVeta : public AMonstruoPrueba
+{
+	GENERATED_BODY()
+protected:
+	virtual bool UsaProyectilVeta() const override { return true; }
+	virtual bool EsVoladorVeta() const override { return true; }
 };

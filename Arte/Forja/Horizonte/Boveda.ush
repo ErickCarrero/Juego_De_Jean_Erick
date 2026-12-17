@@ -1,0 +1,54 @@
+// Un único campo en la esfera de direcciones. No usa las UV ni la normal del casco.
+struct EspacioF9
+{
+ float hash(float3 p) {
+  p=frac(p*float3(.1031,.1030,.0973));
+  p+=dot(p,p.yxz+33.33);
+  return frac((p.x+p.y)*p.z);
+ }
+ float noise3(float3 p) {
+  float3 q=floor(p), f=frac(p);f=f*f*(3.-2.*f);
+  float4 z=lerp(float4(hash(q),hash(q+float3(1,0,0)),hash(q+float3(0,1,0)),hash(q+float3(1,1,0))),
+   float4(hash(q+float3(0,0,1)),hash(q+float3(1,0,1)),hash(q+float3(0,1,1)),hash(q+1.)),f.z);
+  float2 y=lerp(z.xy,z.zw,f.y);
+  return lerp(y.x,y.y,f.x);
+ }
+ float3 stars(float3 ray,float frequency,float radius,float density,float px){
+  float3 p=ray*frequency+26.32;
+  float3 cell=floor(p);
+  float key=hash(cell);
+  float2 jitter=float2(hash(cell+83.4),hash(cell-75.3));
+  float3 offset=frac(p)-.5-(float3(jitter,frac(key*34.7))-.5)*.58;
+  float d=length(offset)/frequency;
+  float r=max(radius,px*.65);
+  float v=exp2(-2.*d*d/(r*r))*min(1.,radius*radius/(r*r));
+  return step(1.-density,key)*v*lerp(float3(.43,.77,1),float3(1,.78,.51),jitter.y)*1.58;
+ }
+};
+EspacioF9 sky;
+float3 d=normalize(-Vista);
+float px=max(length(ddx(d)),length(ddy(d)));
+float3 p=d*4.9+float3(11,6,1);
+float warp=sky.noise3(p*1.27);
+float n=0.;
+float a=.52;
+[unroll] for(int i=0;i<5;i++){
+ n+=a*sky.noise3(p+warp*1.7);
+ p=p.yzx*2.08+float3(17,9,22);
+ a*=.51;
+}
+float banda=dot(d,normalize(float3(-.12,.38,1)))+.34*(warp-.5)+.16*(n-.5);
+float dust=exp2(-abs(banda)*6.8);
+float nubes=smoothstep(.26,.83,n);
+float3 neb=lerp(float3(.016,.038,.19),float3(.018,.31,.38),smoothstep(.32,.7,warp));
+neb=lerp(neb,float3(.52,.14,.085),smoothstep(.60,.86,n));
+float3 col=float3(.001,.002,.009)+neb*dust*(.049+.63*nubes*nubes);
+col+=float3(.035,.052,.105)*exp2(-abs(banda+.04)*41.)*nubes;
+col+=sky.stars(d,56.,.00235,.049,px)+sky.stars(d,134.,.0012,.045,px);
+col+=sky.stars(d,258.,.00064,.043,px)*(.22+.78*dust);
+float3 delta=d-normalize(float3(1,-.393,.095));
+float r=length(delta);
+float corona=exp2(-r*20.)*.9+exp2(-r*72.)*4.+(1.-smoothstep(.011,.014,r))*9.;
+float flare=exp2(-abs(delta.z)*470.-r*10.)+.28*exp2(-abs(delta.y)*610.-r*32.);
+return col+float3(1.,.55,.23)*(corona+.32*flare);
+
