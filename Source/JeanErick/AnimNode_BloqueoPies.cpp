@@ -1,8 +1,16 @@
 #include "AnimNode_BloqueoPies.h"
 
 #include "Animation/AnimInstanceProxy.h"
+#include "KitFilo.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNode_BloqueoPies)
+
+void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
+{
+	const AActor* Actor = Instancia->GetOwningActor();
+	const UKitFilo* Kit = Actor ? Actor->FindComponentByClass<UKitFilo>() : nullptr;
+	bFilo = Kit && !Kit->EsArcher();
+}
 
 void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Context)
 {
@@ -19,7 +27,9 @@ void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& Requi
 	CodoDer.BoneName = TEXT("lowerarm_r");
 	ManoDer.BoneName = TEXT("hand_r");
 	DedoDer.BoneName = TEXT("middle_03_r");
-	for (FBoneReference* H : { &Codo, &Mano, &Nudillo, &Dedo, &CodoDer, &ManoDer, &DedoDer })
+	Hombro.BoneName = TEXT("upperarm_l");
+	HombroDer.BoneName = TEXT("upperarm_r");
+	for (FBoneReference* H : { &Hombro, &HombroDer, &Codo, &Mano, &Nudillo, &Dedo, &CodoDer, &ManoDer, &DedoDer })
 		H->Initialize(RequiredBones);
 	for (FBoneReference* H : { &PieIzq, &BolaIzq, &ObjetivoIzq, &PieDer, &BolaDer, &ObjetivoDer })
 	{
@@ -72,6 +82,43 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			const FQuat Alinear = FQuat::FindBetweenNormals(Palma,Antebrazo);
 			const FQuat Correccion = FQuat::Slerp(FQuat::Identity,Alinear,FMath::Max(0.,1.-Limite/Angulo));
 			Ajuste = Correccion*Ajuste;
+		}
+		// En el sprint la IK original alcanza el límite de extensión en cada paso.
+		// Repartir la flexión entre ambos segmentos conserva la dirección del gesto.
+		const FBoneReference& H = bIzquierda ? Hombro : HombroDer;
+		if (bFilo && CarreraLibre > .5f && H.IsValidToEvaluate(Huesos))
+		{
+			const auto IH = H.GetCompactPoseIndex(Huesos);
+			const auto IC = Brazo.GetCompactPoseIndex(Huesos);
+			FTransform A = Output.Pose.GetComponentSpaceTransform(IH);
+			FTransform B = Output.Pose.GetComponentSpaceTransform(IC);
+			const FVector U = B.GetLocation()-A.GetLocation();
+			const FVector V = M.GetLocation()-B.GetLocation();
+			// El frente de la malla es +Y. Solo entrar con ambos segmentos hacia atrás.
+			const FVector Superior = U.GetSafeNormal();
+			// Al soltar sprint la velocidad cae antes de que los brazos vuelvan al frente.
+			const double Peso = FMath::SmoothStep(.5f, .72f, CarreraLibre)
+				* FMath::SmoothStep(.15, .67, FMath::Min(-Superior.Y, -Antebrazo.Y));
+			const FVector EjeCodo = FVector::CrossProduct(Superior, Antebrazo).GetSafeNormal();
+			if (Peso > .001 && !EjeCodo.IsNearlyZero())
+			{
+				const double Flexion = FMath::Acos(Superior | Antebrazo);
+				const FQuat Giro(EjeCodo, .5 * Peso * .90 * (Flexion-FMath::DegreesToRadians(16.0)));
+				A.SetRotation(Giro * A.GetRotation());
+				B.SetLocation(A.GetLocation()+Giro.RotateVector(U));
+				B.SetRotation(Giro.Inverse() * B.GetRotation());
+				// Partir del reposo evita que la palma gire al cruzar el límite de la IK.
+				const FQuat Neutra = B.GetRotation() * Huesos.GetRefPoseTransform(I).GetRotation();
+				const FVector Dedos = Neutra.RotateVector(M.GetRotation().UnrotateVector(Eje(Punta)));
+				const FVector Direccion = Giro.UnrotateVector(Antebrazo);
+				const FQuat Destino = FQuat::FindBetweenNormals(Dedos, Direccion) * Neutra;
+				M.SetRotation(FQuat::Slerp(Ajuste*M.GetRotation(), Destino, Peso).GetNormalized());
+				M.SetLocation(B.GetLocation()+Giro.UnrotateVector(V));
+				OutBoneTransforms.Emplace(IH,A);
+				OutBoneTransforms.Emplace(IC,B);
+				OutBoneTransforms.Emplace(I,M);
+				return;
+			}
 		}
 		if (!Ajuste.IsIdentity())
 		{

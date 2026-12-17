@@ -468,6 +468,17 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	}
 	if (bVistas)
 	{
+		static const bool bMedirBrazos = FParse::Param(FCommandLine::Get(), TEXT("MedirBrazos"));
+		if (bMedirBrazos)
+		{
+			for (const TCHAR* Lado : { TEXT("l"), TEXT("r") })
+			{
+				auto H = [&](const TCHAR* Nombre) { return C->GetMesh()->GetSocketTransform(FName(*(FString(Nombre)+Lado)), RTS_Component); };
+				const FTransform A = H(TEXT("upperarm_")), B = H(TEXT("lowerarm_")), M = H(TEXT("hand_"));
+				const FVector U = (B.GetLocation()-A.GetLocation()).GetSafeNormal(), V = (M.GetLocation()-B.GetLocation()).GetSafeNormal();
+				UE_LOG(LogTemp, Display, TEXT("BRAZO %s %.4f %.2f %s %s %s %s"), Lado, Reloj, FMath::RadiansToDegrees(FMath::Acos(U|V)), *A.GetRotation().ToString(), *B.GetRotation().ToString(), *M.GetRotation().ToString(), *M.GetLocation().ToString());
+			}
+		}
 		if (bVistasMover)
 		{
 			C->AddMovementInput(FVector::ForwardVector, 1.f);

@@ -54,6 +54,8 @@ struct JEANERICK_API FAnimNode_BloqueoPies : public FAnimNode_SkeletalControlBas
 	UPROPERTY(EditAnywhere, Category = "Manos", meta = (PinShownByDefault))
 	float CarreraLibre = 0.f;
 
+	virtual bool HasPreUpdate() const override { return true; }
+	virtual void PreUpdate(const UAnimInstance* Instancia) override;
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -75,5 +77,7 @@ private:
 	int32 PieEnPaso = INDEX_NONE;
 	float TiempoPaso = 0.f;
 	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
+	FBoneReference Hombro, HombroDer;
+	bool bFilo = false;
 	float Dt = 0.f;
 };
