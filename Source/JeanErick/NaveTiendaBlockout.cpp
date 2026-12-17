@@ -3523,6 +3523,77 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 		}
 	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRutas")))
+	{
+		Despues(1.f,[this](){
+			if(!Planeta.IsValid()) return;
+			const FVector Origen=GetActorLocation()+FVector(0,0,32500);
+			TArray<TWeakObjectPtr<AMonstruoPrueba>> Grupo;
+			TArray<FVector> Metas;
+			for(int32 I=0;I<6;++I)
+			{
+				const FVector BasePista=Origen+FVector(0,1900*I,0);
+				auto Bloque=[this,BasePista](FVector Pos,FVector Tam,float Inclinacion=0.f){
+					auto* C=NewObject<UStaticMeshComponent>(this);
+					C->SetStaticMesh(MallaCubo.Get());
+					C->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+					C->SetWorldLocationAndRotation(BasePista+Pos,FRotator(Inclinacion,0,0));
+					C->SetWorldScale3D(Tam/100.);
+					C->RegisterComponent();
+					return C;
+				};
+				if(I==2 || I==3)
+				{
+					// Zanja de 240 cm con un puente lateral.
+					for(int S:{-1,1}) Bloque(FVector(S*510,0,-50),FVector(780,1600,100));
+					Bloque(FVector(0,360,-50),FVector(240,300,100));
+				}
+				else if(I==4)
+				{
+					Bloque(FVector(-600,0,-50),FVector(600,1600,100));
+					Bloque(FVector(600,0,100),FVector(600,1600,100));
+					Bloque(FVector(0,0,65),FVector(630,1600,20),14.036f);
+				}
+				else Bloque(FVector(0,0,-50),FVector(1800,1600,100));
+				if(I==0)
+				{
+					// Salir hacia atrás de una U antes de poder avanzar.
+					Bloque(FVector(-140,0,160),FVector(40,430,320));
+					for(int S:{-1,1}) Bloque(FVector(-330,S*195,160),FVector(420,40,320));
+				}
+				if(I==1)
+					for(int S:{-1,1}) Bloque(FVector(0,S*150,160),FVector(90,220,320));
+				if(I==5)
+				{
+					auto* Puerta=Bloque(FVector(0,0,160),FVector(50,380,320));
+					Puerta->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Despues(1.f,[Puerta](){Puerta->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);});
+				}
+				FActorSpawnParameters Params;
+				Params.Owner=Planeta.Get();
+				Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				UClass* Clase=I==3 ? APolillaVeta::StaticClass() : I==1 ? AFundidorVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+				auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,BasePista+FVector(520,0,I==4 ? 190:40),FRotator::ZeroRotator,Params);
+				if(!M) return;
+				Metas.Add(M->GetActorLocation());
+				M->SetActorLocation(BasePista+FVector(I==0 ? -355 : -520,0,I==3 ? 149:0));
+				Grupo.Add(M);
+			}
+			Despues(13.f,[Grupo,Metas](){
+				int32 Pasan=0;
+				for(int32 I=0;I<Grupo.Num();++I)
+				{
+					if(!Grupo[I].IsValid()) continue;
+					const FVector Dif=Grupo[I]->GetActorLocation()-Metas[I];
+					const bool Bien=Dif.Size2D()<300. && FMath::Abs(Dif.Z)<45.;
+					Pasan+=int32(Bien);
+					UE_LOG(LogTemp,Display,TEXT("RUTA_VETA pista=%d ok=%d delta=%s"),I,int32(Bien),*Dif.ToString());
+				}
+				UE_LOG(LogTemp,Display,TEXT("RUTAS_FIN aprobadas=%d/6"),Pasan);
+			});
+		});
+		Despues(15.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaFauna")))
 	{
 		// La pista se sitúa fuera del mapa para no depender de la generación de la mina.

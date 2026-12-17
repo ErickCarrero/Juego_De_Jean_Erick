@@ -383,13 +383,16 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 	const FVector Delta = Meta-Aqui;
 	const float Distancia = Delta.Size2D();
 	const float Margen = Rastro ? (Guardia ? 425.f : 65.f) : 15.f;
-	if (Distancia > 1.f)
+	if (Distancia > 1.f && Distancia <= Margen)
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(),Delta.GetSafeNormal2D().Rotation(),Dt,5.f));
 	FVector Paso = FVector::ZeroVector;
 	if (Distancia > Margen)
 	{
 		const float Ritmo = Rastro ? .84f : Volver ? .68f : Aire ? .51f : .41f;
-		Paso = Delta.GetSafeNormal2D()*FMath::Min(Distancia-Margen,DatosEnUso->Velocidad*Ritmo*Dt);
+		const FVector Rumbo=RumboVeta(Meta,Delta.GetSafeNormal2D());
+		if(!Rumbo.IsNearlyZero())
+			SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),Dt,8.f));
+		Paso = Rumbo*FMath::Min(Distancia-Margen,DatosEnUso->Velocidad*Ritmo*Dt);
 		if (Tiempo>=RevisarAvance)
 		{
 			// Si una pared corta la ruta, interrumpir la búsqueda en vez de empujarla.
@@ -438,8 +441,9 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(DesplazamientoJE),false,this);
 		// El piso modular también puede ser WorldDynamic. Visibility incluye obstáculos y omite las cápsulas de enemigos.
 		const float R=CapsulaCuerpo->GetScaledCapsuleRadius();
-		const FCollisionShape Volumen=FCollisionShape::MakeSphere(R);
-		const FVector Eje(0,0,R+12);
+		const float Mitad=CapsulaCuerpo->GetScaledCapsuleHalfHeight();
+		const FCollisionShape Volumen=bFaunaLocal ? FCollisionShape::MakeCapsule(R,FMath::Max(R,Mitad-6.f)) : FCollisionShape::MakeSphere(R);
+		const FVector Eje(0,0,bFaunaLocal ? (EsVoladorVeta() ? Mitad : Mitad+6.f) : R+12);
 		FVector P=GetActorLocation(), Restante=Delta;
 		for (int32 I=0;I<2;++I)
 		{
@@ -453,7 +457,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		if(EsVoladorVeta()) { SetActorLocation(P); return; }
 		FHitResult Piso;
-		if (GetWorld()->LineTraceSingleByChannel(Piso,P+FVector(0,0,40),P-FVector(0,0,85),ECC_Visibility,Q)
+		if (GetWorld()->LineTraceSingleByChannel(Piso,P+FVector(0,0,bFaunaLocal ? 26 : 40),P-FVector(0,0,bFaunaLocal ? 35 : 85),ECC_Visibility,Q)
 			&& Piso.ImpactNormal.Z>.7f)
 		{
 			P.Z=Piso.ImpactPoint.Z;
@@ -568,7 +572,12 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		{
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
 		}
-		const float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*.82f : DistanciaDeseada(Dist);
+		float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*.82f : DistanciaDeseada(Dist);
+		// Aunque esté a distancia de carga, buscar el puente si falta suelo entre ambos.
+		FVector FinCarga;
+		const bool CargaCortada=bFaunaLocal && !UsaProyectilVeta() && Dist<=Deseada && Dist>155.f
+			&& !TramoVeta(GetActorLocation(),Jugador->GetActorLocation(),FinCarga);
+		if(CargaCortada) Deseada=110.f;
 		if(UsaProyectilVeta() && Dist>1.f && Dist<=Deseada)
 		{
 			const FVector Frente=Hacia/Dist;
@@ -580,14 +589,20 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		if (Dist > Deseada)
 		{
-			const FVector Rumbo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
+			const FVector Directo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
+			const FVector Rumbo = RumboVeta(Jugador->GetActorLocation(),Directo);
+			if (bFaunaLocal && !Rumbo.IsNearlyZero() && FVector::DotProduct(Directo,Rumbo)<.99)
+				SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),DeltaSeconds,16.f));
 			const float Aproximacion = FMath::Lerp(.45f,1.f,FMath::SmoothStep(0.f,125.f,Dist-Deseada));
 			Desplazar(Rumbo * FMath::Min(Vel * Aproximacion * DeltaSeconds, Dist - Deseada));
 		}
 		if (Reloj <= 0.f && Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f)
 		{
 			const int32 i = ElegirAtaque(Dist);
-			if (i != INDEX_NONE && VistaLibre(Jugador) && TurnoLibre(Jugador) && (UsaProyectilVeta() ?
+			FVector Apoyo;
+			if (i != INDEX_NONE && VistaLibre(Jugador) && TurnoLibre(Jugador)
+				&& (!bFaunaLocal || DatosEnUso->Ataques[i].Forma!=EFormaAtaqueEnemigoJE::Embestida ||
+					(!CargaCortada && TramoVeta(GetActorLocation(),GetActorLocation()+GetActorForwardVector()*FMath::Min(Dist,DatosEnUso->Ataques[i].DistanciaEmbestida),Apoyo))) && (UsaProyectilVeta() ?
 				!GetWorld()->LineTraceTestByChannel(CapsulaCuerpo->GetComponentLocation(),Jugador->GetActorLocation(),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))
 				: AlNivelJE(this,Jugador))
 				&& (DatosEnUso->Ataques[i].Forma == EFormaAtaqueEnemigoJE::Area

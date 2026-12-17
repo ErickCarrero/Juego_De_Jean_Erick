@@ -383,6 +383,9 @@ private:
 	FVector UltimaVista = FVector::ZeroVector;
 	FVector DestinoRonda = FVector::ZeroVector;
 	FVector ControlAvance = FVector::ZeroVector;
+	TSharedPtr<struct FRutaVetaJE> RutaVeta;
+	FVector RumboVeta(FVector Destino,FVector Directo);
+	bool TramoVeta(FVector Desde,FVector Hasta,FVector& Final) const;
 	bool DentroDelTerritorio(const APawn* P) const;
 	void Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover);
 	FVector Separacion = FVector::ZeroVector;
