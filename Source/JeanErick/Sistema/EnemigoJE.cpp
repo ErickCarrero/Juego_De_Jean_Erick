@@ -158,6 +158,8 @@ void AEnemigoJE::BeginPlay()
 	PegarAlSuelo();
 	if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
 	Casa = GetActorLocation();
+	bFaunaLocal = Cast<APlanetaMinas>(GetOwner()) && Tipo()==ETipoEnemigoJE::Normal;
+	DestinoRonda = ControlAvance = Casa;
 	Vida = DatosEnUso->VidaMax;
 	AguanteActual = DatosEnUso->Aguante;
 	ListoEn.Init(0.f, DatosEnUso->Ataques.Num());
@@ -233,6 +235,8 @@ bool AEnemigoJE::VistaLibre(const APawn* Jugador) const
 	const FVector Ojos = GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.48f);
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(VistaEnemigoJE),false,this);
 	Q.AddIgnoredActor(Jugador);
+	if (bFaunaLocal)
+		return !GetWorld()->LineTraceTestByChannel(Ojos,Jugador->GetActorLocation(),ECC_Visibility,Q);
 	return !GetWorld()->LineTraceTestByObjectType(Ojos,Jugador->GetActorLocation(),
 		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects),Q);
 }
@@ -290,7 +294,7 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		const FVector Dif = P->GetActorLocation()-GetActorLocation();
 		const float Dd = Dif.SizeSquared2D();
 		const float Radio = P == Objetivo.Get() ? DatosEnUso->RadioOlvido : DatosEnUso->RadioDeteccion;
-		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && FMath::Abs(Dif.Z-85.) <= 320. && VistaLibre(P))
+		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && DentroDelTerritorio(P) && FMath::Abs(Dif.Z-85.) <= 320. && VistaLibre(P))
 		{
 			MejorDist = Dd;
 			Mejor = P;
@@ -348,6 +352,66 @@ void AEnemigoJE::EmitirVoz(FName Evento,float Ganancia) const
 	if (DatosEnUso && !DatosEnUso->BancoAudio.IsNone() && !Evento.IsNone())
 		AudioJE::Local(this,DatosEnUso->BancoAudio.ToString()+TEXT("_")+Evento.ToString(),Ganancia);
 }
+
+bool AEnemigoJE::DentroDelTerritorio(const APawn* P) const
+{
+	if (!bFaunaLocal) return true;
+	const float Radio = EsVoladorVeta() ? 2450.f : UsaProyectilVeta() ? 1460.f : 2650.f;
+	return FVector::DistSquared2D(P->GetActorLocation(),Casa) <= FMath::Square(Radio);
+}
+
+void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
+{
+	const FVector Aqui = GetActorLocation();
+	const bool Aire = EsVoladorVeta();
+	const bool Guardia = UsaProyectilVeta() && !Aire;
+	const double Radio = Aire ? 275. : Guardia ? 85. : 230.;
+	const double Lejos = FVector::Dist2D(Aqui,Casa);
+	const bool Rastro = Tiempo < HastaRastro;
+	const bool Volver = !Rastro && Lejos > Radio+20.;
+	if (!bZonaActiva && !Volver) return;
+
+	if (!Rastro && !Volver && Tiempo >= SiguienteRonda)
+	{
+		const float Angulo = FMath::FRandRange(-PI,PI);
+		DestinoRonda = Casa + FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*Radio;
+		SiguienteRonda = Tiempo + (Aire ? 3.1f : Guardia ? 6.5f : 4.8f) + FMath::FRandRange(0.f,1.2f);
+		RevisarAvance = Tiempo+.7f;
+		ControlAvance = Aqui;
+	}
+	const FVector Meta = Rastro ? UltimaVista : Volver ? Casa : DestinoRonda;
+	const FVector Delta = Meta-Aqui;
+	const float Distancia = Delta.Size2D();
+	const float Margen = Rastro ? (Guardia ? 425.f : 65.f) : 15.f;
+	if (Distancia > 1.f)
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(),Delta.GetSafeNormal2D().Rotation(),Dt,5.f));
+	FVector Paso = FVector::ZeroVector;
+	if (Distancia > Margen)
+	{
+		const float Ritmo = Rastro ? .84f : Volver ? .68f : Aire ? .51f : .41f;
+		Paso = Delta.GetSafeNormal2D()*FMath::Min(Distancia-Margen,DatosEnUso->Velocidad*Ritmo*Dt);
+		if (Tiempo>=RevisarAvance)
+		{
+			// Si una pared corta la ruta, interrumpir la búsqueda en vez de empujarla.
+			if (FVector::DistSquared2D(Aqui,ControlAvance)<144.)
+			{
+				HastaRastro = -1.f;
+				DestinoRonda = Aqui;
+				SiguienteRonda = Tiempo + 1.2f;
+				Paso = FVector::ZeroVector;
+			}
+			ControlAvance = Aqui;
+			RevisarAvance = Tiempo+.7f;
+		}
+	}
+	if (Aire)
+	{
+		const double Z = Casa.Z + 32.*FMath::Sin(Tiempo*1.7 + GetUniqueID()%7);
+		Paso.Z=FMath::Clamp(Z-Aqui.Z,-85.*Dt,85.*Dt);
+	}
+	if (!Paso.IsNearlyZero()) Mover(Paso);
+}
+
 
 void AEnemigoJE::Tick(float DeltaSeconds)
 {
@@ -420,6 +484,25 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	if (Tiempo >= ProximaPercepcion && (Estado == EEstadoEnemigoJE::Quieto || Estado == EEstadoEnemigoJE::Persiguiendo))
 	{
 		Objetivo = BuscarObjetivo();
+		if (bFaunaLocal)
+		{
+			if (Objetivo.IsValid())
+			{
+				// No actualizar esta posición mientras la presa esté tras cobertura.
+				UltimaVista = Objetivo->GetActorLocation();
+				HastaRastro = Tiempo + (EsVoladorVeta() ? 2.6f : UsaProyectilVeta() ? 1.6f : 3.4f);
+				ControlAvance = GetActorLocation();
+				RevisarAvance = Tiempo + .65f;
+				DestinoRonda = Casa;
+				SiguienteRonda = HastaRastro + .6f;
+			}
+			bZonaActiva = Objetivo.IsValid() || HastaRastro > Tiempo;
+			for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator(); It && !bZonaActiva; ++It)
+			{
+				const APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
+				bZonaActiva = P && FVector::DistSquared(P->GetActorLocation(),Casa)<FMath::Square(3250.);
+			}
+		}
 		ProximaPercepcion = Tiempo + (Objetivo.IsValid() ? .09f : .22f) + .004f*(GetUniqueID()%9);
 		Separacion = FVector::ZeroVector;
 		if (Objetivo.IsValid())
@@ -462,6 +545,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	switch (Estado)
 	{
 	case EEstadoEnemigoJE::Quieto:
+		if (!Jugador && bFaunaLocal && Golpeado<=0.f) Explorar(DeltaSeconds,Desplazar);
 		if (Jugador && Dist < DatosEnUso->RadioDeteccion)
 		{
 			Estado = EEstadoEnemigoJE::Persiguiendo;
@@ -488,7 +572,11 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if(UsaProyectilVeta() && Dist>1.f && Dist<=Deseada)
 		{
 			const FVector Frente=Hacia/Dist;
-			Desplazar((FVector(-Frente.Y,Frente.X,0)*FMath::Sin(Tiempo*1.6f)*.58f - Frente*(Dist<Deseada*.57f ? .76f:0.f))*Vel*DeltaSeconds);
+			// La Polilla describe pasadas largas. El Fundidor aguanta su puesto salvo a quemarropa.
+			const float Lateral = !bFaunaLocal ? FMath::Sin(Tiempo*1.6f)*.58f :
+				EsVoladorVeta() ? .72f*FMath::Sin(Tiempo*.92f + GetUniqueID()%7) : 0.f;
+			const float Retroceso = Dist<Deseada*.57f ? .76f : 0.f;
+			Desplazar((FVector(-Frente.Y,Frente.X,0)*Lateral - Frente*Retroceso)*Vel*DeltaSeconds);
 		}
 		if (Dist > Deseada)
 		{

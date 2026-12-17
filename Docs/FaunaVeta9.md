@@ -1,0 +1,13 @@
+## Comportamiento de fauna en Veta-9
+
+Las criaturas normales patrullan cerca del punto de aparición cuando hay un jugador a menos de 32,5 m. Durante la búsqueda conservan la última posición visible. El rastreo por sí solo no autoriza ataques nuevos. Los golpes ya anunciados mantienen sus reglas de impacto. Los jefes, el dojo y la prioridad del saqueo de la carretilla conservan su lógica.
+
+| Criatura | Radio de ronda | Límite del objetivo desde el nido | Memoria |
+|---|---:|---:|---:|
+| Acechador | 2,30 m | 26,50 m | 3,4 s |
+| Fundidor | 0,85 m | 14,60 m | 1,6 s |
+| Polilla | 2,75 m | 24,50 m | 2,6 s |
+
+Con -game -SinMenu -PruebaFauna, una pista aislada usa una pared móvil que bloquea Visibility. Se mide desplazamiento sin objetivo, detección con la vía despejada, pérdida del objetivo con avance hacia la última posición y regreso a menos de 3,15 m del origen. La salida esperada es FAUNA_FIN ok=1 patrulla=3 deteccion=3 rastro=3 regreso=3.
+
+En la mina, corta la línea de visión detrás de un pilar, cambia de dirección y observa dónde termina la búsqueda. Prueba también retroceder desde la zona del Fundidor y esquivar lateralmente un disparo de Polilla. El movimiento usa barridos locales y apoyo en el suelo. El retorno puede quedar bloqueado si el recorrido exige rodear un obstáculo grande.

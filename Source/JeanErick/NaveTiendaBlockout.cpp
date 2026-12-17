@@ -3523,6 +3523,65 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 		}
 	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaFauna")))
+	{
+		// La pista se sitúa fuera del mapa para no depender de la generación de la mina.
+		Despues(1.f,[this](){
+			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+			if(!P || !Planeta.IsValid()) return;
+			const FVector Centro=GetActorLocation()+FVector(0,0,32000);
+			auto Bloque=[this,Centro](FVector Pos,FVector Tam){
+				auto* C=NewObject<UStaticMeshComponent>(this);
+				C->SetMobility(EComponentMobility::Movable);
+				C->SetStaticMesh(MallaCubo.Get());
+				C->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+				C->SetWorldLocation(Centro+Pos);
+				C->SetWorldScale3D(Tam/100.);
+				C->RegisterComponent();
+				return C;
+			};
+			Bloque(FVector(0,0,-50),FVector(4400,3200,100));
+			auto* Muro=Bloque(FVector(740,0,300),FVector(40,2900,600));
+			P->SetActorLocation(Centro+FVector(1260,0,99));
+			FActorSpawnParameters Params;
+			Params.Owner=Planeta.Get();
+			Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			TArray<AMonstruoPrueba*> Grupo;
+			TArray<FVector> Inicio;
+			for(UClass* Clase : {AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass()})
+			{
+				auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,Centro+FVector(0,520*(Grupo.Num()-1),40),FRotator::ZeroRotator,Params);
+				if(!M) return;
+				Grupo.Add(M);
+				Inicio.Add(M->GetActorLocation());
+			}
+			Despues(2.6f,[this,Grupo,Inicio,P,Muro](){
+				int32 Patrullas=0;
+				for(int32 I=0;I<3;++I)
+					if(!Grupo[I]->ApuntaA(P) && FVector::Dist2D(Grupo[I]->GetActorLocation(),Inicio[I])>35.) ++Patrullas;
+				Muro->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Despues(1.1f,[this,Grupo,Inicio,P,Muro,Patrullas](){
+					int32 Vistos=0;
+					TArray<FVector> Antes;
+					for(auto* M:Grupo){ Vistos+=int32(M->ApuntaA(P)); Antes.Add(M->GetActorLocation()); }
+					Muro->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+					Despues(.85f,[this,Grupo,Inicio,P,Antes,Patrullas,Vistos](){
+						int32 Buscan=0;
+						for(int32 I=0;I<3;++I)
+							if(!Grupo[I]->ApuntaA(P) && Grupo[I]->GetActorLocation().X>Antes[I].X+40.) ++Buscan;
+						Despues(8.f,[Grupo,Inicio,P,Patrullas,Vistos,Buscan](){
+							int32 Regresos=0;
+							for(int32 I=0;I<3;++I)
+								if(!Grupo[I]->ApuntaA(P) && FVector::Dist2D(Grupo[I]->GetActorLocation(),Inicio[I])<315.) ++Regresos;
+							UE_LOG(LogTemp,Display,TEXT("FAUNA_FIN ok=%d patrulla=%d deteccion=%d rastro=%d regreso=%d"),
+								int32(Patrullas==3 && Vistos==3 && Buscan==3 && Regresos==3),Patrullas,Vistos,Buscan,Regresos);
+						});
+					});
+				});
+			});
+		});
+		Despues(15.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBio")))
 	{
 		Despues(1.f,[this]()

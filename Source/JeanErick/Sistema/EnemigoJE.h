@@ -375,6 +375,16 @@ private:
 	APawn* BuscarObjetivo() const;
 	bool VistaLibre(const APawn* Jugador) const;
 	float ProximaPercepcion = 0.f;
+	bool bFaunaLocal = false;
+	bool bZonaActiva = false;
+	float HastaRastro = -1.f;
+	float SiguienteRonda = 0.f;
+	float RevisarAvance = 0.f;
+	FVector UltimaVista = FVector::ZeroVector;
+	FVector DestinoRonda = FVector::ZeroVector;
+	FVector ControlAvance = FVector::ZeroVector;
+	bool DentroDelTerritorio(const APawn* P) const;
+	void Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover);
 	FVector Separacion = FVector::ZeroVector;
 	int32 ElegirAtaque(float Distancia) const;
 	float DistanciaDeseada(float Distancia) const;
