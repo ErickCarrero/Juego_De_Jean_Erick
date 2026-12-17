@@ -25,7 +25,7 @@ namespace
 	const FVector PosGong(SL - 260.f, -SA + 360.f, 0.f);
 
 	// Donde esperan los monstruos (sobre el tatami).
-	const FVector PuestosMonstruos[] = { FVector(350.f, -450.f, 0.f), FVector(550.f, 300.f, 0.f), FVector(-50.f, 520.f, 0.f), FVector(150.f, -50.f, 0.f) };
+	const FVector PuestosEntrenamiento[] = { FVector(350.f, -450.f, 0.f), FVector(550.f, 300.f, 0.f), FVector(-50.f, 520.f, 0.f), FVector(150.f, -50.f, 0.f) };
 }
 
 ASalaEntrenamiento::ASalaEntrenamiento()
@@ -314,7 +314,7 @@ void ASalaEntrenamiento::BeginPlay()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	int32 TurnoVeta=0;
-	for (const FVector& P : PuestosMonstruos)
+	for (const FVector& P : PuestosEntrenamiento)
 	{
 		const int32 TipoVeta=TurnoVeta++%3;
 		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
@@ -361,7 +361,7 @@ void ASalaEntrenamiento::ReiniciarMonstruos()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	int32 TurnoVeta=0;
-	for (const FVector& P : PuestosMonstruos)
+	for (const FVector& P : PuestosEntrenamiento)
 	{
 		const int32 TipoVeta=TurnoVeta++%3;
 		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
