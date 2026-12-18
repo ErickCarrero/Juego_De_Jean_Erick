@@ -1,4 +1,5 @@
 #include "MuestraVendible.h"
+#include "Sistema/BotinNahra.h"
 #include "CurvaBotin.h"
 #include "KitFilo.h"
 #include "GameFramework/Pawn.h"
@@ -143,14 +144,15 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 	Malla->GetChildrenComponents(false,Anteriores);
 	for (USceneComponent* Hijo : Anteriores)
 		if (Hijo && Hijo->ComponentHasTag(TEXT("DetalleMuestra"))) Hijo->DestroyComponent();
-	const TCHAR* NombreModelo=Nombre.StartsWith(TEXT("Hongo")) ? TEXT("Hongo") :
+	const auto* Premio=BotinNahra::Buscar(Nombre);
+	const TCHAR* NombreModelo=Premio ? Premio->Modelo : Nombre.StartsWith(TEXT("Hongo")) ? TEXT("Hongo") :
 		Nombre.StartsWith(TEXT("Huevo")) ? TEXT("Huevo") :
 		Nombre.StartsWith(TEXT("Cristal")) ? TEXT("Cristal") :
 		Nombre.StartsWith(TEXT("Chatarra")) ? TEXT("Carga") : nullptr;
 	Malla->SetHiddenInGame(false);
 	if(NombreModelo)
 	{
-		if(auto* Modelo=Distrito::Buscar(NombreModelo))
+		if(auto* Modelo=Premio ? LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/BotinNahra/SM_%s.SM_%s"),NombreModelo,NombreModelo)) : Distrito::Buscar(NombreModelo))
 		{
 			auto* Vista=NewObject<UStaticMeshComponent>(this);
 			Vista->ComponentTags.Add(TEXT("DetalleMuestra"));

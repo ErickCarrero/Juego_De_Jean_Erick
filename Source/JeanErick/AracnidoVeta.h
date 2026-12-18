@@ -10,6 +10,7 @@ class JEANERICK_API AAracnidoVeta : public AEnemigoJE
 public:
 	enum class ECasta : uint8 { Huso, Viuda, Matriarca };
 	ECasta Casta=ECasta::Huso;
+	virtual void AlMorir() override;
 	virtual void BeginPlay() override;
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const override;
 	virtual void ActualizarCuerpo(float Dt) override;

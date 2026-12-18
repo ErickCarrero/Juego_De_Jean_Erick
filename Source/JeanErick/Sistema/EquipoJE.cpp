@@ -1,4 +1,11 @@
 #include "EquipoJE.h"
+#include "BotinNahra.h"
+#include "KitFilo.h"
+#include "EnemigoJE.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
 #include "AtributosJE.h"
@@ -76,7 +83,8 @@ const TArray<UDatosObjetoJE*>& UDatosEquipoJE::DePrueba()
 
 UComponenteEquipoJE::UComponenteEquipoJE()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
 UComponenteEquipoJE* UComponenteEquipoJE::Asegurar(AActor* Actor, const TCHAR* Cuerpo, const TCHAR* ArmaBaseRuta)
@@ -232,7 +240,7 @@ void UComponenteEquipoJE::AplicarVaina(USkeletalMeshComponent* Arma)
 	{
 		return;
 	}
-	if (!bEnvainada)
+	if (!bEnvainada && !bArcoVisible)
 	{
 		// En la mano: vuelve a seguir la pose del cuerpo hueso por hueso.
 		Arma->AttachToComponent(Cuerpo, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -318,13 +326,14 @@ void UComponenteEquipoJE::VestirArcher(bool Activo)
 {
 	bArcoVisible=Activo;
 	RestaurarVeta();
+	if(auto* Arma=Mallas.Find(ERanuraEquipoJE::Arma)) AplicarVaina(Arma->Get());
 	ActualizarArmaBase();
 }
 
 void UComponenteEquipoJE::ActualizarArmaBase()
 {
 	if(auto* ArmaExtra=Mallas.Find(ERanuraEquipoJE::Arma); ArmaExtra && *ArmaExtra)
-		(*ArmaExtra)->SetVisibility(!bArcoVisible);
+		(*ArmaExtra)->SetVisibility(!bArcoVisible || UsaPieza(5));
 	if (ArmaBase)
 	{
 		ArmaBase->SetVisibility(!bArcoVisible && !Puesto.Contains(ERanuraEquipoJE::Arma));
@@ -361,7 +370,7 @@ bool UComponenteEquipoJE::Equipar(UDatosEquipoJE* Equipo)
 		if (USkeletalMesh* Malla = Equipo->Malla.LoadSynchronous())
 		{
 			Mallas.Add(Equipo->Ranura, CrearMalla(Malla, Equipo->GetFName()));
-			if (Equipo->Ranura == ERanuraEquipoJE::Arma && bEnvainada)
+			if (Equipo->Ranura == ERanuraEquipoJE::Arma && (bEnvainada || bArcoVisible))
 			{
 				AplicarVaina(Mallas[Equipo->Ranura]);
 			}
@@ -394,6 +403,9 @@ void UComponenteEquipoJE::QuitarTodo()
 			P.Value->DestroyComponent();
 		}
 	}
+	Veneno.Reset();
+	LimpiarCrias();
+	ProximaCamada=0;
 	Puesto.Reset();
 	Mallas.Reset();
 	ActualizarArmaBase();
@@ -434,6 +446,25 @@ UDatosEquipoJE* UComponenteEquipoJE::PiezaVeta(int32 Id)
 		Add(TEXT("Veta_Sode"),TEXT("Hombreras de basalto"),TEXT("+12 defensa"),R::Hombros,TEXT("SKM_Veta_Sode"),UAtributosJE::GetDefensaAttribute(),12);
 		Add(TEXT("Veta_Pecho"),TEXT("Coraza de quitina"),TEXT("+20 defensa"),R::Pecho,TEXT("SKM_Veta_Coraza"),UAtributosJE::GetDefensaAttribute(),20);
 		Add(TEXT("Veta_Aguijon"),TEXT("Aguijón de Iria"),TEXT("+30% daño"),R::Arma,TEXT("SKM_Veta_Aguijon"),UAtributosJE::GetMultDanoAttribute(),.30f);
+		using G=ERarezaJE;
+		const G Tipos[]={G::Comun,G::PocoComun,G::Rara,G::Epica,G::Legendaria};
+		for(int I=0;I<5;++I) Piezas[I]->Rareza=Tipos[I];
+		Piezas[2]->Modificadores.Add(FModificadorJE(UAtributosJE::GetVelocidadMovAttribute(),.04f));
+		Piezas[2]->Descripcion=FText::FromString(TEXT("+12 defensa · +4% movilidad"));
+		Piezas[3]->Descripcion=FText::FromString(TEXT("+20 defensa · reduce un 25% el veneno"));
+		Piezas[4]->Descripcion=FText::FromString(TEXT("+30% daño · habilidades infligen un 20% adicional"));
+		const R Sitios[]={R::Arma,R::Pecho,R::Artefacto};
+		for(int I=0;I<3;++I)
+		{
+			const auto& F=BotinNahra::Tabla[I];
+			auto* P=CastChecked<UDatosEquipoJE>(CrearEquipoPrueba(*FString::Printf(TEXT("Nahra_%s"),F.Modelo),F.Nombre,F.Efecto,Sitios[I],F.Modelo,{}));
+			P->Rareza=G::Biologica;
+			P->PesoAparicion=0;
+			P->Icono=TSoftObjectPtr<UTexture2D>(FSoftObjectPath(FString::Printf(TEXT("/Game/BotinNahra/T_%s.T_%s"),F.Modelo,F.Modelo)));
+			P->Malla=TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/BotinNahra/SKM_%s.SKM_%s"),F.Modelo,F.Modelo)));
+			if(I==1) P->Modificadores.Add(FModificadorJE(UAtributosJE::GetDefensaAttribute(),24));
+			Piezas.Emplace(P);
+		}
 	}
 	return Piezas.IsValidIndex(Id) ? Cast<UDatosEquipoJE>(Piezas[Id].Get()) : nullptr;
 }
@@ -450,8 +481,8 @@ void UComponenteEquipoJE::GuardarVeta() const
 
 void UComponenteEquipoJE::RestaurarVeta()
 {
-	for(int32 I=0;I<5;++I)
-		if(ColeccionVeta & (1<<I))
+	for(int32 I=0;I<8;++I)
+		if((ColeccionVeta & (1<<I)) && !(I==3 && (ColeccionVeta & (1<<6))))
 		{
 			auto* P=PiezaVeta(I);
 			if((P->Ranura==ERanuraEquipoJE::Arma ? I==EspadaVeta : VestirVeta) && EnRanura(P->Ranura)!=P) Equipar(P);
@@ -462,6 +493,7 @@ bool UComponenteEquipoJE::ObtenerVeta(int32 Id)
 {
 	auto* P=PiezaVeta(Id);
 	if(!P || (ColeccionVeta & (1<<Id))) return false;
+	if(Id>=5 && !P->Malla.LoadSynchronous()) return false;
 	ColeccionVeta|=1<<Id;
 	if(P->Ranura==ERanuraEquipoJE::Arma && Id>EspadaVeta) EspadaVeta=Id;
 	if(P->Ranura!=ERanuraEquipoJE::Arma) VestirVeta=true;
@@ -472,9 +504,10 @@ bool UComponenteEquipoJE::ObtenerVeta(int32 Id)
 
 FString UComponenteEquipoJE::AlternarEspada(bool Cambiar)
 {
-	if(!(ColeccionVeta & ((1<<1)|(1<<4)))) return {};
+	if(!(ColeccionVeta & ((1<<1)|(1<<4)|(1<<5)))) return {};
 	const int32 Otra=(EspadaVeta<1 && (ColeccionVeta & (1<<1))) ? 1 :
-		(EspadaVeta<4 && (ColeccionVeta & (1<<4))) ? 4 : -1;
+		(EspadaVeta<4 && (ColeccionVeta & (1<<4))) ? 4 :
+		(EspadaVeta<5 && (ColeccionVeta & (1<<5))) ? 5 : -1;
 	if(Cambiar)
 	{
 		if(Otra==-1) RetirarPieza(ERanuraEquipoJE::Arma);
@@ -485,14 +518,130 @@ FString UComponenteEquipoJE::AlternarEspada(bool Cambiar)
 	return Otra<0 ? FString(TEXT("[E] Volver al arma inicial")) : TEXT("[E] Equipar ")+PiezaVeta(Otra)->Nombre.ToString();
 }
 
+bool UComponenteEquipoJE::UsaPieza(int32 Id) const
+{
+	const auto* P=PiezaVeta(Id);
+	return P && EnRanura(P->Ranura)==P;
+}
+
+int32 UComponenteEquipoJE::DosisActivas() const
+{
+	int32 N=0;
+	for(const auto& D:Veneno) if(D.Blanco.IsValid()) N=FMath::Max(N,D.Cargas);
+	return N;
+}
+
+float UComponenteEquipoJE::RecargaCamada() const
+{
+	return ProximaCamada>0 && UsaPieza(7) ? FMath::Max(0.f,ProximaCamada-GetWorld()->GetTimeSeconds()) : 0.f;
+}
+
+void UComponenteEquipoJE::LimpiarCrias()
+{
+	for(auto& C:Crias) if(C.IsValid()) C->DestroyComponent();
+	Crias.Reset();
+	Presa.Reset();
+}
+
+void UComponenteEquipoJE::ImpactoVeta(AActor* Blanco)
+{
+	if(!GetOwner()->HasAuthority() || !Cast<AEnemigoJE>(Blanco) || !(ColeccionVeta & ((1<<5)|(1<<7)))) return;
+	if(UsaPieza(5))
+	{
+		auto* D=Veneno.FindByPredicate([Blanco](const FDosis& F){return F.Blanco.Get()==Blanco;});
+		if(!D){D=&Veneno.AddDefaulted_GetRef();D->Blanco=Blanco;}
+		D->Cargas=FMath::Min(D->Cargas+1,5);
+		D->Pulsos=4;
+		SetComponentTickEnabled(true);
+	}
+	if(!UsaPieza(7) || GetWorld()->GetTimeSeconds()<ProximaCamada) return;
+	LimpiarCrias();
+	Presa=Blanco;
+	ProximaCamada=GetWorld()->GetTimeSeconds()+8;
+	EdadCamada=0;
+	Mordidas=0;
+	auto* Huso=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Huso.SM_M_Huso"));
+	auto* Pata=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Pata.SM_M_Pata"));
+	for(int I=0;I<18;++I)
+	{
+		const int J=I%9;
+		auto* M=NewObject<UStaticMeshComponent>(GetOwner());
+		M->SetStaticMesh(J?Pata:Huso);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetCanEverAffectNavigation(false);
+		if(!J)
+		{
+			M->SetWorldLocation(Blanco->GetActorLocation());
+			M->SetWorldScale3D(FVector(.56));
+		}
+		else
+		{
+			M->SetupAttachment(Crias[I-J].Get());
+			M->SetRelativeLocation(FVector(18-11*((J-1)%4),J<=4?13:-13,27));
+		}
+		M->RegisterComponent();
+		Crias.Add(M);
+	}
+	SetComponentTickEnabled(true);
+}
+
+void UComponenteEquipoJE::TickComponent(float Dt,ELevelTick Tipo,FActorComponentTickFunction* Funcion)
+{
+	Super::TickComponent(Dt,Tipo,Funcion);
+	const auto* K=GetOwner()->FindComponentByClass<UKitFilo>();
+	if(K && K->EstaMuerto()){Veneno.Reset();LimpiarCrias();}
+	auto Pulso=[this](AActor* Blanco,float Cantidad)
+	{
+		FInfoDanoJE Info;
+		Info.Causante=GetOwner();
+		Info.Origen=GetOwner()->GetActorLocation();
+		Info.Cantidad=Cantidad;
+		ULibreriaCombateJE::AplicarDano(Blanco,Info);
+	};
+	for(int I=Veneno.Num()-1;I>=0;--I)
+	{
+		auto& D=Veneno[I];
+		if(!D.Blanco.IsValid() || !ULibreriaCombateJE::PuedeRecibirDano(D.Blanco.Get())){Veneno.RemoveAtSwap(I);continue;}
+		D.Tiempo+=Dt;
+		if(D.Tiempo>=.75f)
+		{
+			D.Tiempo-=.75f;
+			auto* Blanco=D.Blanco.Get();
+			const int32 N=D.Cargas;
+			if(--D.Pulsos<=0) Veneno.RemoveAtSwap(I);
+			Pulso(Blanco,3.f*N);
+		}
+	}
+	if(Presa.IsValid() && ULibreriaCombateJE::PuedeRecibirDano(Presa.Get()) && UsaPieza(7) && EdadCamada<2.5f)
+	{
+		EdadCamada+=Dt;
+		for(int I=0;I<Crias.Num();++I)
+		{
+			auto* M=Crias[I].Get();
+			if(!M) continue;
+			const int J=I%9;
+			const float A=EdadCamada*3+I/9*PI;
+			if(!J)
+			{
+				const FVector D=FVector(FMath::Cos(A),FMath::Sin(A),0);
+				M->SetWorldLocationAndRotation(Presa->GetActorLocation()+D*(62+19*FMath::Cos(EdadCamada*4*PI))+FVector(0,0,4),(-D).Rotation());
+			}
+			else M->SetRelativeRotation(FRotator(16*FMath::Sin(26*EdadCamada+J*PI),(J<=4?1:-1)*(39+((J-1)%4)*34),0));
+		}
+		if(Mordidas<4 && EdadCamada>=(Mordidas+1)*.5f){++Mordidas;Pulso(Presa.Get(),12);}
+	}
+	else if(!Crias.IsEmpty()) LimpiarCrias();
+	if(Crias.IsEmpty() && Veneno.IsEmpty()) SetComponentTickEnabled(false);
+}
+
 FString UComponenteEquipoJE::AlternarArmadura(bool Cambiar)
 {
-	if(!(ColeccionVeta & ((1<<0)|(1<<2)|(1<<3)))) return {};
+	if(!(ColeccionVeta & ((1<<0)|(1<<2)|(1<<3)|(1<<6)|(1<<7)))) return {};
 	if(Cambiar)
 	{
 		VestirVeta=!VestirVeta;
 		if(VestirVeta) RestaurarVeta();
-		else for(int32 I : {0,2,3})
+		else for(int32 I : {0,2,3,6,7})
 		{
 			auto* P=PiezaVeta(I);
 			if(EnRanura(P->Ranura)==P) RetirarPieza(P->Ranura);

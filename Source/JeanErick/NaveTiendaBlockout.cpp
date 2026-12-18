@@ -1,6 +1,8 @@
 #include "NaveTiendaBlockout.h"
 #include "CarretillaJE.h"
 #include "Sistema/EquipoJE.h"
+#include "Sistema/BotinNahra.h"
+#include "Sistema/EtiquetasJE.h"
 #include "Sistema/DanoJE.h"
 #include "AudioJE.h"
 #include "Forja.h"
@@ -1857,6 +1859,24 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	const bool T=PC->IsInputKeyDown(EKeys::T);
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
+	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
+		&& FVector::Dist(Jugador->GetActorLocation(),PosicionVentas())<DistanciaVender)
+	{
+		if(const auto* F=BotinNahra::Buscar(Cargada->Nombre))
+		{
+			Carro=true;
+			const auto* E=Jugador->FindComponentByClass<UComponenteEquipoJE>();
+			const bool Conservar=F->Equipable() && E && !(E->ColeccionVeta & (1<<F->Id));
+			AyudaCarretilla=FString::Printf(TEXT("[E] Vender %s · %d cr%s"),F->Nombre,Cargada->Valor,
+				Conservar ? TEXT("    [Y] Conservar") : F->Equipable() ? TEXT(" · Ya en arsenal") : TEXT(""));
+			if(Conservar) AyudaCarretilla+=FString(TEXT("\nBiológica · "))+F->Efecto;
+			if(Conservar && PC->WasInputKeyJustPressed(EKeys::Y))
+			{
+				if(ConservarNahra(Jugador)) AyudaCarretilla.Reset();
+			}
+			else if(bUsar && HasAuthority()) { Vender(Jugador);AyudaCarretilla.Reset(); }
+		}
+	}
 	if(Libre && !Carro && !Cargada.IsValid() && Planeta.IsValid() && Base.IsValid())
 	{
 		FString Premio;
@@ -2098,6 +2118,23 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 bool ANaveTiendaBlockout::EsDelContrato(const AMuestraVendible* Muestra) const
 {
 	return Muestra && Contratos.IsValidIndex(ContratoActivo) && Contratos[ContratoActivo].Muestra == Muestra->Nombre;
+}
+
+bool ANaveTiendaBlockout::ConservarNahra(APawn* Jugador)
+{
+	if(!HasAuthority() || !Jugador || !Cargada.IsValid() || Cargada->GetAttachParentActor()!=Jugador ||
+		!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoPuerto) return false;
+	const auto* F=BotinNahra::Buscar(Cargada->Nombre);
+	auto* E=Jugador->FindComponentByClass<UComponenteEquipoJE>();
+	if(!F || !F->Equipable() || !E || !E->ObtenerVeta(F->Id)) return false;
+	auto* M=Cargada.Get();
+	Cargada.Reset();
+	M->Destroy();
+	GuardarEconomia();
+	ResumenCiclo=FString::Printf(TEXT("Biológica · %s\n%s"),F->Nombre,F->Efecto);
+	HastaResumen=GetWorld()->GetTimeSeconds()+5;
+	AudioJE::Local(Jugador,TEXT("Objetos_Tomar"));
+	return true;
 }
 
 void ANaveTiendaBlockout::Vender(APawn* Jugador)
@@ -3617,6 +3654,108 @@ void ANaveTiendaBlockout::BeginPlay()
 			UE_LOG(LogTemp,Display,TEXT("CARRO_FIN recuperadas=%d descargadas=%d libre=%d"),N,EnNave,Base->HayCasillaLibre());
 		});
 		Despues(10.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMostradorNahra")))
+	{
+		auto Tomar=[this](){
+			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+			if(!P || Cargada.IsValid())return;
+			P->TeleportTo(PosicionVentas()-GetActorForwardVector()*199+FVector(0,0,97),GetActorRotation(),false,true);
+			const auto& F=BotinNahra::Tabla[0];
+			auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation(),FRotator::ZeroRotator);
+			M->Configurar(F.Nombre,F.Precio,MallaCubo.Get(),nullptr,F.Tamano);
+			M->Recoger(P,false);
+			Cargada=M;
+		};
+		auto TeclaBotin=[this](FKey Tecla,bool Abajo){
+			auto* PC=UGameplayStatics::GetPlayerController(this,0);
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),Tecla,
+				Abajo?IE_Pressed:IE_Released,Abajo?1.f:0.f,false,FPlatformTime::Cycles64()));
+		};
+		Despues(1.f,[this,Tomar,TeclaBotin](){
+			const int Antes=Creditos,Turno=Ciclo;
+			Tomar();
+			Despues(.65f,[this](){FotoViaje(TEXT("Decidir"));});
+			Despues(.9f,[TeclaBotin](){TeclaBotin(EKeys::Y,true);});
+			Despues(1.f,[TeclaBotin](){TeclaBotin(EKeys::Y,false);});
+			Despues(1.3f,[this,Tomar,Antes](){
+				const auto* E=UGameplayStatics::GetPlayerPawn(this,0)->FindComponentByClass<UComponenteEquipoJE>();
+				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_Y ok=%d"),E && E->UsaPieza(5) && !Cargada.IsValid() && Creditos==Antes);
+				Tomar();
+			});
+			Despues(1.8f,[TeclaBotin](){TeclaBotin(EKeys::Y,true);});
+			Despues(1.9f,[TeclaBotin](){TeclaBotin(EKeys::Y,false);});
+			Despues(2.1f,[this](){UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_DUP ok=%d"),Cargada.IsValid());FotoViaje(TEXT("Duplicado"));});
+			Despues(2.4f,[TeclaBotin](){TeclaBotin(EKeys::E,true);});
+			Despues(2.6f,[TeclaBotin](){TeclaBotin(EKeys::E,false);});
+			Despues(3.f,[this,Antes,Turno](){
+				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_E ok=%d pago=%d ciclo=%d"),!Cargada.IsValid() && Creditos==Antes+340 && Ciclo==Turno+1,Creditos-Antes,Ciclo);
+				FotoViaje(TEXT("Pago"));
+			});
+		});
+		Despues(4.8f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBotinNahra")))
+	{
+		Despues(1.f,[this](){
+			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+			auto* E=P?P->FindComponentByClass<UComponenteEquipoJE>():nullptr;
+			if(!E || !Planeta.IsValid() || !Base.IsValid()){UE_LOG(LogTemp,Error,TEXT("NAHRA sin mundo"));return;}
+			const bool Arco=FParse::Param(FCommandLine::Get(),TEXT("BotinArcher"));
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			if(!K || !K->ElegirArcher(Arco)){UE_LOG(LogTemp,Error,TEXT("NAHRA personaje"));return;}
+			const FVector Sitio=P->GetActorLocation()+FVector(410,0,20);
+			auto* J=GetWorld()->SpawnActorDeferred<AAracnidoVeta>(AAracnidoVeta::StaticClass(),FTransform(Sitio),Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			J->Casta=AAracnidoVeta::ECasta::Matriarca;
+			J->FinishSpawning(FTransform(Sitio));
+			const int Antes=Planeta->RecursosVeta.Num();
+			FInfoDanoJE D;D.Causante=P;D.Cantidad=100000;D.Origen=P->GetActorLocation();
+			J->RecibirDanoJE(D);J->RecibirDanoJE(D);
+			const int Num=Planeta->RecursosVeta.Num()-Antes;
+			if(Num!=2){UE_LOG(LogTemp,Error,TEXT("NAHRA botin=%d"),Num);return;}
+			auto* Pieza=Planeta->RecursosVeta[Antes].Get();
+			auto* Material=Planeta->RecursosVeta[Antes+1].Get();
+			const int Inicial=Creditos;
+			const int Ventas=GanadoEnVentas;
+			const int Valor=Material->Valor;
+			auto* F=BotinNahra::Buscar(Pieza->Nombre);
+			const bool Carga=Base->Guardar(Pieza);
+			auto* Retirada=Base->SacarUltima();
+			if(!F || Retirada!=Pieza){UE_LOG(LogTemp,Error,TEXT("NAHRA casillero"));return;}
+			Pieza->Recoger(P,false);Cargada=Pieza;
+			const bool Conserva=ConservarNahra(P) && !Cargada.IsValid() && Creditos==Inicial && E->UsaPieza(F->Id);
+			const bool Repetida=!E->ObtenerVeta(F->Id);
+			Material->Recoger(P,false);Cargada=Material;
+			Vender(P);
+			const bool Venta=Creditos==Inicial+Valor && GanadoEnVentas==Ventas+Valor && !Cargada.IsValid();
+			for(int Id:{5,6,7}) E->ObtenerVeta(Id);
+			bool Equipado=E->UsaPieza(5) && E->UsaPieza(6) && E->UsaPieza(7);
+			const bool Bien=Carga && Conserva && Venta && Repetida && Equipado;
+			UE_LOG(LogTemp,Display,TEXT("NAHRA_INVENTARIO ok=%d carga=%d conserva=%d venta=%d duplicado=%d equipo=%d"),Bien,Carga,Conserva,Venta,Repetida,Equipado);
+			auto* Enemigo=GetWorld()->SpawnActor<AMonstruoPrueba>(Sitio,FRotator::ZeroRotator);
+			if(!Enemigo) return;
+			FInfoDanoJE Golpe;
+			Golpe.Causante=P;Golpe.Origen=P->GetActorLocation();Golpe.Cantidad=1;
+			Golpe.Tipo=EtiquetasJE::Ataque_Ligero.GetTag();
+			for(int I=0;I<2;++I) ULibreriaCombateJE::AplicarDano(Enemigo,Golpe);
+			const float Inicio=Enemigo->VidaActual();
+			TWeakObjectPtr<AMonstruoPrueba> Ref=Enemigo;
+			Despues(3.35f,[Ref,Inicio](){
+				const float D=Ref.IsValid()?Inicio-Ref->VidaActual():0.f;
+				UE_LOG(LogTemp,Display,TEXT("NAHRA_PODERES ok=%d dano=%.2f"),FMath::IsNearlyEqual(D,72.f,.2f),D);
+			});
+		});
+		Despues(2.f,[this](){FotoViaje(TEXT("NahraArsenal"));});
+		Despues(2.5f,[this](){
+			auto* PC=UGameplayStatics::GetPlayerController(this,0);
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::Tab,IE_Pressed,1.f,false,FPlatformTime::Cycles64()));
+		});
+		Despues(3.f,[this](){FotoViaje(TEXT("NahraTab"));});
+		Despues(3.2f,[this](){
+			auto* PC=UGameplayStatics::GetPlayerController(this,0);
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::Tab,IE_Released,0.f,false,FPlatformTime::Cycles64()));
+		});
+		Despues(5.f,[this](){UE_LOG(LogTemp,Display,TEXT("NAHRA_FIN"));GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMercado")) && Base.IsValid())
 	{

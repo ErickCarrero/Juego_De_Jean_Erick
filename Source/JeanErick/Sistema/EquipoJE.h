@@ -22,7 +22,8 @@ enum class ERanuraEquipoJE : uint8
 	Pecho,
 	Hombros,
 	Guantes,
-	Botas
+	Botas,
+	Artefacto
 };
 
 /** Una pieza de equipo: bonos chicos (Modificadores) + como se ve. Se tiene una por ranura. */
@@ -79,6 +80,11 @@ public:
 	int32 ColeccionVeta=0;
 	int32 EspadaVeta=-1;
 	void GuardarVeta() const;
+	bool UsaPieza(int32 Id) const;
+	void ImpactoVeta(AActor* Blanco);
+	int32 DosisActivas() const;
+	float RecargaCamada() const;
+	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcion) override;
 	void RetirarPieza(ERanuraEquipoJE Ranura);
 	bool bArcoVisible=false;
 	bool ArmaSeparada() const { return ArmaBase != nullptr; }
@@ -92,6 +98,20 @@ public:
 	FVector Vaina = FVector(16.f, -26.f, 4.f);
 
 private:
+	struct FDosis
+	{
+		TWeakObjectPtr<AActor> Blanco;
+		float Tiempo=0;
+		int32 Cargas=0;
+		int32 Pulsos=0;
+	};
+	TArray<FDosis> Veneno;
+	TWeakObjectPtr<AActor> Presa;
+	TArray<TWeakObjectPtr<class UStaticMeshComponent>> Crias;
+	float ProximaCamada=0;
+	float EdadCamada=0;
+	int32 Mordidas=0;
+	void LimpiarCrias();
 	void PrepararCuerpo(const TCHAR* Cuerpo, const TCHAR* Arma);
 	USkeletalMeshComponent* CrearMalla(USkeletalMesh* Malla, FName Nombre);
 	USkeletalMeshComponent* CuerpoPrincipal() const;

@@ -407,6 +407,7 @@ private:
 	void Interactuar(APlayerController* PC, APawn* Jugador);
 	AMuestraVendible* MuestraMasCercana(const APawn* Jugador) const;
 	void Vender(APawn* Jugador);
+	bool ConservarNahra(APawn* Jugador);
 	void RepartirMuestras();
 	void ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds);
 	TWeakObjectPtr<AMuestraVendible> Cargada;

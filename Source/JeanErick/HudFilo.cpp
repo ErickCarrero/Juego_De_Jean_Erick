@@ -340,6 +340,7 @@ namespace
 		case ERarezaJE::Rara:       return TEXT("Rara");
 		case ERarezaJE::Epica:      return TEXT("Épica");
 		case ERarezaJE::Legendaria: return TEXT("Legendaria");
+		case ERarezaJE::Biologica: return TEXT("Biológica");
 		default:                    return TEXT("Única");
 		}
 	}
@@ -352,13 +353,14 @@ namespace
 		case ERanuraEquipoJE::Casco:   return TEXT("Casco");
 		case ERanuraEquipoJE::Pecho:   return TEXT("Pecho");
 		case ERanuraEquipoJE::Hombros: return TEXT("Hombros");
+		case ERanuraEquipoJE::Artefacto: return TEXT("Artefacto");
 		case ERanuraEquipoJE::Guantes: return TEXT("Guantes");
 		default:                       return TEXT("Botas");
 		}
 	}
 
 	const ERanuraEquipoJE RanurasHud[] = { ERanuraEquipoJE::Arma, ERanuraEquipoJE::Casco, ERanuraEquipoJE::Pecho,
-		ERanuraEquipoJE::Hombros, ERanuraEquipoJE::Guantes, ERanuraEquipoJE::Botas };
+		ERanuraEquipoJE::Hombros, ERanuraEquipoJE::Guantes, ERanuraEquipoJE::Botas, ERanuraEquipoJE::Artefacto };
 
 	APlayerController* ControlDelKit(const UKitFilo* K)
 	{
@@ -1154,6 +1156,13 @@ void SHudFilo::RefrescarEfectos()
 	}
 	if (Kit.IsValid())
 	{
+		if(const auto* E=Kit->DatosEquipo())
+		{
+			const float Segundos=E->RecargaCamada();
+			const int Dosis=E->DosisActivas();
+			if(Segundos>0) Lista.Add({TEXT("Camada"),FString::Printf(TEXT("%.1fs"),Segundos),EstiloUI::Ambar,false,E->PiezaVeta(7)});
+			if(Dosis>0) Lista.Add({TEXT("Dosis"),FString::Printf(TEXT("×%d"),Dosis),EstiloUI::Cian,false,E->PiezaVeta(5)});
+		}
 		// Estados del momento.
 		if (Kit->EnGuardia()) { Lista.Add({ TEXT("GUAR"), TEXT("Guardia"), EstiloUI::Cian, false }); }
 		if (Kit->EsInvulnerable()) { Lista.Add({ TEXT("INV"), TEXT("Esquiva"), EstiloUI::Claro, false }); }

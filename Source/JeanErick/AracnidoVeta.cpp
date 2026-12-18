@@ -1,5 +1,40 @@
 #include "AracnidoVeta.h"
 #include "KitFilo.h"
+#include "PlanetaMinas.h"
+#include "MuestraVendible.h"
+#include "Sistema/BotinNahra.h"
+#include "Engine/World.h"
+
+void AAracnidoVeta::AlMorir()
+{
+	Super::AlMorir();
+	auto* Planeta=Cast<APlanetaMinas>(GetOwner());
+	if(!HasAuthority() || !Planeta || Casta!=ECasta::Matriarca) return;
+	FActorSpawnParameters Params;
+	Params.Owner=Planeta;
+	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(BotinNahra),false,this);
+	for(int I=0;I<2;++I)
+	{
+		const auto& P=BotinNahra::Tabla[I==0 ? FMath::RandRange(0,2) : FMath::RandRange(3,4)];
+		FVector Punto=GetActorLocation();
+		for(int J=0;J<9;++J)
+		{
+			const FVector Delta=FVector(0,I?86:-86,0).RotateAngleAxis(J*45,FVector::UpVector);
+			const FVector Candidato=Punto+(J==8?FVector::ZeroVector:Delta);
+			FHitResult H;
+			if(GetWorld()->LineTraceSingleByChannel(H,Punto+FVector(0,0,70),Candidato+FVector(0,0,70),ECC_WorldStatic,Q)) continue;
+			if(GetWorld()->LineTraceSingleByChannel(H,Candidato+FVector(0,0,68),Candidato-FVector(0,0,145),ECC_WorldStatic,Q) && H.ImpactNormal.Z>.72)
+			{ Punto=H.ImpactPoint;break; }
+		}
+		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(Punto+FVector(0,0,48),FRotator::ZeroRotator,Params))
+		{
+			M->Configurar(P.Nombre,P.Precio,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,P.Tamano,P.Id==9);
+			Planeta->RecursosVeta.Add(M);
+			UE_LOG(LogTemp,Display,TEXT("NAHRA_BOTIN id=%d valor=%d"),P.Id,P.Precio);
+		}
+	}
+}
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
