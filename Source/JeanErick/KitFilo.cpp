@@ -1555,6 +1555,16 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
 		K->FinContacto = K->Reloj + .155f;
 		K->bContactoFuerte = bFuerte;
+		if(K->EsArcher())
+		{
+			// La daga y las proyecciones comparten la firma violeta. Un solo destello por contacto.
+			const FLinearColor Tinta(.55f,.12f,2.f);
+			AEfectoTajo::Crear(K->GetWorld(),Sobre,FRotator(0,Eje+90,48),bFuerte ? 95.f:64.f,Tinta,.14f,false,5.f);
+			AEfectoTajo::Crear(K->GetWorld(),Sobre,FRotator(0,Eje+90,-42),bFuerte ? 78.f:33.f,
+				bFuerte ? ColorDorado : FLinearColor(.66f,.49f,1.f),.11f,true,4.f);
+			if(Info.bCritico) K->Mensaje(TEXT("CRÍTICO"),ColorDorado,.5f);
+			return;
+		}
 		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, 44.f),
 			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		if (bFuerte)
@@ -3108,25 +3118,52 @@ void UKitFilo::VolarSaetas(float Dt)
 		bool Impacto=GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(3.f),Q);
 		FVector Contacto=Impacto ? Hit.Location : B;
 		AEnemigoJE* Blanco=nullptr;
-		double Cerca=FVector::DistSquared(A,Contacto);
+		// Limitar el segmento a la primera pared y buscar la entrada en cada cápsula.
+		const FVector Limite=Contacto;
+		double Mejor=1.;
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 		{
 			FVector E,F,P,S; float Radio;
 			if(!It->EstaVivo() || !It->CuerpoGolpeJE(E,F,Radio)) continue;
-			FMath::SegmentDistToSegmentSafe(A,B,E,F,P,S);
-			if(FVector::DistSquared(A,P)<=Cerca && (P-S).Size()<=Radio+7)
-			{ Blanco=*It; Contacto=P; Cerca=FVector::DistSquared(A,P); Impacto=true; }
+			FMath::SegmentDistToSegmentSafe(A,Limite,E,F,P,S);
+			const double R2=FMath::Square(Radio+7.);
+			if(FVector::DistSquared(P,S)>R2) continue;
+			double Inicio=0., Fin=FVector::Dist(A,P)/FMath::Max(FVector::Dist(A,Limite),.001);
+			for(int32 J=0;J<9;++J)
+			{
+				const double Mitad=(Inicio+Fin)*.5;
+				const FVector X=FMath::Lerp(A,Limite,Mitad);
+				if(FVector::DistSquared(X,FMath::ClosestPointOnSegment(X,E,F))<=R2) Fin=Mitad;
+				else Inicio=Mitad;
+			}
+			if(Fin<=Mejor)
+			{
+				Mejor=Fin;
+				Blanco=*It;
+				Contacto=FMath::Lerp(A,Limite,Fin);
+				Impacto=true;
+			}
 		}
 		T.Vida-=Paso;
 		M->SetWorldLocation(Contacto);
 		if(Impacto)
 		{
-			AudioJE::Mundo(M,!Blanco ? TEXT("Archer_Piedra") : Blanco->TieneCoraza() ? TEXT("Archer_Coraza") : TEXT("Archer_Carne"),Contacto,T.Hoja ? .23f : .68f);
-			if(Blanco) Golpear(Blanco,T.Dano,A,T.Hoja ? EtiquetasJE::Ataque_Habilidad.GetTag() : EtiquetasJE::Ataque_Ligero.GetTag(),FImpactoJE(),true);
+			if(Blanco)
+			{
+				// El impacto tardío no debe detener los pies ni la siguiente acción del arquero.
+				const FGameplayTag Tipo=T.Hoja ? EtiquetasJE::Ataque_Habilidad.GetTag() : EtiquetasJE::Ataque_Ligero.GetTag();
+				const float Hecho=Combate ? Combate->GolpeDirecto(Blanco,T.Dano,Tipo,0,0,FImpactoJE(),A,false,&Contacto)
+					: ULibreriaCombateJE::AplicarDano(Blanco,ULibreriaCombateJE::CalcularDano(GetOwner(),T.Dano,Tipo,A));
+				if(Hecho>0)
+					AudioJE::Mundo(M,Blanco->TieneCoraza() ? TEXT("Archer_Coraza") : TEXT("Archer_Carne"),Contacto,T.Hoja ? .23f : .68f);
+			}
+			else
+			{
+				AudioJE::Mundo(M,TEXT("Archer_Piedra"),Contacto,T.Hoja ? .23f : .68f);
+				AEfectoTajo::Crear(GetWorld(),Contacto,T.Vel.Rotation()+FRotator(0,0,50),42.f,FLinearColor(.62f,.12f,2.f),.13f,false,3.f);
+			}
 			if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher")))
 				UE_LOG(LogTemp,Display,TEXT("UMBRAL impacto %s poder %.1f"),*GetNameSafe(Blanco),T.Dano);
-			for(int32 S : {-1,1})
-				AEfectoTajo::Crear(GetWorld(),Contacto,T.Vel.Rotation()+FRotator(0,0,50*S),Blanco ? 83.f:42.f,FLinearColor(.62f,.12f,2.f),.21f,false,5.f);
 		}
 		if(Impacto || T.Vida<=0)
 		{

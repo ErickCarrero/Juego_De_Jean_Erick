@@ -3523,6 +3523,52 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 		}
 	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaImpactos")))
+	{
+		Despues(1.f,[this](){
+			const FVector Centro=PuntoLocal(FVector(-1250,0,0));
+			if(auto* JugadorQA=UGameplayStatics::GetPlayerPawn(this,0))
+				JugadorQA->SetActorLocation(Centro+FVector(970,0,100));
+			const FVector Ojo=Centro+FVector(610,-10,212);
+			auto* Vista=GetWorld()->SpawnActor<ACameraActor>(Ojo,(Centro+FVector(0,0,119)-Ojo).Rotation());
+			if(!Vista) return;
+			Vista->GetCameraComponent()->SetFieldOfView(70);
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Vista);
+			TArray<TWeakObjectPtr<AMonstruoPrueba>> Grupo;
+			for(UClass* Clase : {AFundidorVeta::StaticClass(),AMonstruoPrueba::StaticClass(),APolillaVeta::StaticClass()})
+			{
+				auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,Centro+FVector(0,245*(Grupo.Num()-1),40),FRotator::ZeroRotator);
+				if(!M) return;
+				M->Aturdir(2.f);
+				Grupo.Add(M);
+			}
+			auto Aplicar=[Grupo](float Dano){
+				int32 N=0;
+				for(auto M : Grupo) if(M.IsValid())
+				{
+					FInfoDanoJE Info;
+					Info.Cantidad=Dano;
+					Info.Origen=M->GetActorLocation()+FVector(150,180,50);
+					Info.Empuje=200;
+					if(M->RecibirDanoJE(Info)>0) ++N;
+				}
+				return N;
+			};
+			Despues(.4f,[this](){FotoViaje(TEXT("AturdidosQA"));});
+			Despues(.75f,[Aplicar](){Aplicar(22);});
+			Despues(.82f,[this](){FotoViaje(TEXT("ReaccionQA"));});
+			Despues(1.5f,[Aplicar](){Aplicar(5000);});
+			Despues(1.63f,[this](){FotoViaje(TEXT("RupturaQA"));});
+			Despues(1.96f,[this](){FotoViaje(TEXT("CaidaQA"));});
+			Despues(2.17f,[this](){FotoViaje(TEXT("SueloQA"));});
+			Despues(2.3f,[Aplicar,Grupo](){
+				int32 Muertos=0;
+				for(auto M : Grupo) if(M.IsValid() && !M->EstaVivo()) ++Muertos;
+				UE_LOG(LogTemp,Display,TEXT("IMPACTOS_FIN muertos=%d repetidos=%d"),Muertos,Aplicar(50));
+			});
+		});
+		Despues(5.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRutas")))
 	{
 		Despues(1.f,[this](){
