@@ -235,7 +235,7 @@ def save(name, colision=True):
     bb = [o.matrix_world @ V(c) for c in o.bound_box]
     lo = [min(v[i] for v in bb) for i in range(3)]; hi = [max(v[i] for v in bb) for i in range(3)]
     assets[name] = dict(tris=len(m.loop_triangles), min=[lo[0], -hi[1], lo[2]], max=[hi[0], -lo[1], hi[2]], colision=colision)
-    if (solo_pozo and name not in ('SM_M_Pozo','SM_M_Colonia','SM_M_Gruta')) or solo_gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):
+    if (solo_pozo and name not in ('SM_M_Pozo','SM_M_Broca','SM_M_Prisma','SM_M_Colonia','SM_M_Gruta')) or solo_gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):
         assets[name]=json.loads((D/'Mallas.json').read_text())[name]
         verts.clear(); faces.clear(); uvs.clear()
         return

@@ -36,6 +36,7 @@ public:
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
 	void FijarPacifico(bool Si);
+	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
 	bool Pacifico() const { return bPacifico; }
 	void ValidarIrisQA(APawn* P);
@@ -157,6 +158,24 @@ private:
 	void GuardarLlaves() const;
 	bool PerfilLlaves() const;
 	void DistribuirBotin();
+	void MontarSondeo();
+	void RearmarSondeo();
+	void IniciarMotor();
+	void AlimentarMotor();
+	void ActualizarSondeo(float Dt);
+	UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Sensor;
+	UPROPERTY() TObjectPtr<class UPostProcessComponent> AmbienteVeta;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PolvoVeta;
+	UPROPERTY() TObjectPtr<class UAudioComponent> ZumbidoTaladro;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrocaMovil;
+	UPROPERTY() TObjectPtr<UPointLightComponent> LuzCasco;
+	UPROPERTY() TObjectPtr<UPointLightComponent> LuzGema;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Prismas;
+	TArray<FTransform> FormaInicial;
+	FLote Pulsador, Progreso, Virutas;
+	float SegundosSondeo=-1, GiroSondeo=0, RelojSensor=0;
+	int32 MuestraMotor=0;
+	FRandomStream RuidoMotor{915};
 	void MontarAscensor();
 	void MoverElevador(float Dt);
 	void CerrarMuelle(int32 Nivel,bool Cerrar);

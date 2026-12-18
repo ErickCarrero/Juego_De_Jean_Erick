@@ -120,9 +120,23 @@ for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52),
  mel.recompile_material(m);save(m)
  materials['SM_M_'+key]=m
 if not pozo:materials['SM_M_Brillo']=materials['SM_M_Gruta']
+if not gruta:
+ for pieza in ('SM_M_Broca','SM_M_Prisma'):materials[pieza]=materials['SM_M_Pozo']
+ m=lib.load_asset(target+'/M_Sondeo') if lib.does_asset_exist(target+'/M_Sondeo') else tools.create_asset('M_Sondeo',target,u.Material,u.MaterialFactoryNew())
+ m.modify()
+ mel.delete_all_material_expressions(m)
+ m.set_editor_property('two_sided',True)
+ m.set_editor_property('shading_model',u.MaterialShadingModel.MSM_UNLIT)
+ tx=mel.create_material_expression(m,u.MaterialExpressionTextureSampleParameter2D,-240,0)
+ tx.set_editor_property('parameter_name','Senal')
+ tx.set_editor_property('texture',lib.load_asset('/Engine/EngineResources/DefaultTexture'))
+ assert mel.connect_material_property(tx,'RGB',u.MaterialProperty.MP_EMISSIVE_COLOR)
+ mel.recompile_material(m)
+ save(m)
 for name,d in json.loads((folder/'Mallas.json').read_text()).items():
+ if os.getenv('VETA_SONDEO')=='1' and name not in ('SM_M_Pozo','SM_M_Broca','SM_M_Prisma'):continue
  if os.getenv('VETA_COLONIA')=='1' and name!='SM_M_Colonia':continue
- if pozo and name not in ('SM_M_Pozo','SM_M_Colonia','SM_M_Gruta'):continue
+ if pozo and name not in ('SM_M_Pozo','SM_M_Broca','SM_M_Prisma','SM_M_Colonia','SM_M_Gruta'):continue
  if gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):continue
  op=u.FbxImportUI()
  for k,v in dict(import_mesh=True,import_as_skeletal=False,mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH,import_materials=False,import_textures=False,import_animations=False).items():op.set_editor_property(k,v)

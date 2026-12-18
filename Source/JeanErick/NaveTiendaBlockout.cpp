@@ -1860,7 +1860,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	{
 		FString Premio;
 		if(Base->MundoActual()==ANaveBase::MundoMinas &&
-			(Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos)))
+			(Planeta->UsarTaladro(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos)))
 		{
 			Carro=true;
 			if(!Premio.IsEmpty())
@@ -3341,6 +3341,31 @@ void ANaveTiendaBlockout::BeginPlay()
 		};
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSondeo")) && !DirectorioVeta.IsEmpty())
+		{
+			Despues(.5f,[this,Ir,PCV](){Planeta->FijarPacifico(true);Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});
+			auto Pulsar=[this,P](){
+				FString Ayuda;
+				const bool Ok=Planeta->UsarTaladro(P,true,Ayuda);
+				UE_LOG(LogTemp,Display,TEXT("BOTON_QA ok=%d %s"),Ok,*Ayuda);
+			};
+			Despues(2.f,[this](){FotoViaje(TEXT("Consola"));});
+			Despues(3.f,Pulsar);
+			Despues(10.f,Pulsar);
+			Despues(15.f,[this](){FotoViaje(TEXT("Monitor"));});
+			Despues(17.f,[Ir](){Ir(FVector(3950,0,0),12);});
+			Despues(19.f,[this](){FotoViaje(TEXT("Umbral"));});
+			Despues(21.f,[Ir](){Ir(FVector(8450,-4500,-1500),72);});
+			Despues(24.f,[this](){FotoViaje(TEXT("Tajo"));});
+			Despues(26.f,[Ir](){Ir(FVector(17850,0,-3700),0);});
+			Despues(29.f,[this](){FotoViaje(TEXT("Fondo"));});
+			Despues(31.f,[Ir,PCV](){Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});
+			Despues(54.f,[this](){FotoViaje(TEXT("FinalCiclo"));});
+			Despues(66.f,Pulsar);
+			Despues(67.f,[this](){FotoViaje(TEXT("Roto"));});
+			Despues(68.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIris")) && !DirectorioVeta.IsEmpty())
 		{
 			Despues(1.f,[this,P](){Planeta->ValidarIrisQA(P);});

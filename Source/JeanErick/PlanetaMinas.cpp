@@ -1,4 +1,8 @@
 #include "PlanetaMinas.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "EngineUtils.h"
 #include "CarretillaJE.h"
 #include "MuestraVendible.h"
@@ -212,6 +216,7 @@ void APlanetaMinas::PrepararExpedicion()
 		return;
 	}
 	if(bPozo && !EncuentrosListos) ConstruirEncuentros();
+	RearmarSondeo();
 	if(Carretilla.IsValid())
 	{
 		Carretilla->Aparcar(Aparcamiento,GiroLlegada());
@@ -283,9 +288,10 @@ void APlanetaMinas::Armar()
 	Volumen->RegisterComponent();
 	UPostProcessComponent* Post = NewObject<UPostProcessComponent>(this, TEXT("AmbienteCueva"));
 	Post->SetupAttachment(Volumen);
-	Post->bUnbound = false;
+	Post->bUnbound = bPozo;
+	Post->BlendWeight = bPozo ? 0.f : 1.f;
 	Post->BlendRadius = 300.f;
-	Post->Priority = 5.f;
+	Post->Priority = 15.f;
 	FPostProcessSettings& S = Post->Settings;
 	S.bOverride_AutoExposureBias = true;
 	S.AutoExposureBias = 0.6f;
@@ -297,7 +303,16 @@ void APlanetaMinas::Armar()
 	S.ColorSaturation = FVector4(1.f, 1.f, 1.f, 1.1f);
 	S.bOverride_SceneColorTint = true;
 	S.SceneColorTint = FLinearColor(0.93f, 0.98f, 1.05f);
+	if(bPozo)
+	{
+		if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Minas/M_Polvo.M_Polvo")))
+		{
+			PolvoVeta=UMaterialInstanceDynamic::Create(M,this);
+			S.WeightedBlendables.Array.Add(FWeightedBlendable(1.f,PolvoVeta));
+		}
+	}
 	Post->RegisterComponent();
+	AmbienteVeta=Post;
 }
 
 void APlanetaMinas::PonerMallas3D()
@@ -358,10 +373,10 @@ void APlanetaMinas::PonerMallas3D()
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
 		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
 		const FVector D = DesfaseGruta();
-		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 270, 6350, true);
-		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 35, 2150, true);
-		Luz(D + FVector(9610,720,900), FLinearColor(.67f,.72f,1.f), 105, 2950);
-		Luz(D + FVector(8620,-2070,510), FLinearColor(.42f,.20f,1.f), 70, 2140);
+		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 23, 4300, true);
+		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 9, 1480, true);
+		Luz(D + FVector(9610,720,900), FLinearColor(.67f,.72f,1.f), 13, 1800);
+		Luz(D + FVector(8620,-2070,510), FLinearColor(.42f,.20f,1.f), 11, 1520);
 		for (FPlataforma& Pl : Plataformas)
 		{
 			Pl.Origen += DesfaseGruta() + FVector(4000,0,0);
@@ -372,14 +387,14 @@ void APlanetaMinas::PonerMallas3D()
 		{
 			const float A = PI * i / 12.f;
 			Luz(FVector(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),330-300*FMath::Clamp(i-1,0,10)),
-				FLinearColor(1,.44f,.10f),22,1150);
+				FLinearColor(1,.44f,.10f),9,840);
 		}
 		for(int I : {5,8,10})
 		{
 			const FLinearColor Tono=I==8 ? FLinearColor(.12f,.9f,1.f) : FLinearColor(1,.52f,.18f);
 			Luz(EnGaleria(I,625,0,396),Tono,20,910);
-			Luz(EnGaleria(I,2120,0,1020),FLinearColor(.44f,.74f,1),125,2130);
-			Luz(EnGaleria(I,3580,0,1070),Tono,66,1490);
+			Luz(EnGaleria(I,2120,0,1020),FLinearColor(.44f,.74f,1),20,1450);
+			Luz(EnGaleria(I,3580,0,1070),Tono,14,1190);
 		}
 		for(int I : {3,7})
 		{
@@ -388,9 +403,9 @@ void APlanetaMinas::PonerMallas3D()
 			Luz(EnPozo(I+.15,3600,H+260),Sube ? FLinearColor(1,.54f,.16f) : FLinearColor(.08f,.97f,1),23,1150);
 
 		}
-		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),445,10500,true);
-		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),415,8000);
-		Luz(FVector(6410,2400,800),FLinearColor(1,.53f,.22f),85,3900);
+		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),106,8400,true);
+		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),57,5500);
+		Luz(FVector(6410,2400,800),FLinearColor(1,.53f,.22f),20,2470);
 		Luz(FVector(3100,580,480),FLinearColor(1,.46f,.17f),38,1650);
 		Luz(FVector(13900,0,-2500),FLinearColor(.29f,.72f,1),48,1800);
 	}
@@ -1011,9 +1026,10 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	}
 	for (int32 i = 0; i < LucesBio.Num(); ++i)
 	{
-		LucesBio[i]->SetIntensity((bPozo ? 19.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
+		LucesBio[i]->SetIntensity((bPozo ? 6.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
 	MoverElevador(DeltaSeconds);
+	ActualizarSondeo(DeltaSeconds);
 	ActualizarPlataformas(DeltaSeconds);
 	ActualizarEncuentros(DeltaSeconds);
 }
@@ -1459,6 +1475,7 @@ void APlanetaMinas::DistribuirBotin()
 }
 
 #include "Ascensor.inl"
+#include "Sondeo.inl"
 
 void APlanetaMinas::ConstruirEncuentros()
 {
@@ -1471,6 +1488,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	BronceArena=Lote(TEXT("Anclas"),Cubo,FLinearColor(.68f,.29f,.08f),0,.71f,.38f,false);
 	PulsoArena=Lote(TEXT("Resonancia"),Cubo,FLinearColor(.05f,1,.88f),3,0,.34f,false);
 	MontarAscensor();
+	MontarSondeo();
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)

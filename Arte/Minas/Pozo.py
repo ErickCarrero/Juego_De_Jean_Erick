@@ -234,21 +234,6 @@ for z in (1740,3620):
 
 # Broca suspendida. Hélice continua de acero y dientes intercambiables.
 with con(T((8860,1230,-1290),pitch=-13,roll=-11)):
-    def radius(z): return 48+(z+1970)*.42
-    lathe((0,0,0),[(43,-1970),(848,-62),(885,110)],2,16)
-    for i in range(84):
-        pair=[]
-        for j in (i,i+1):
-            z=-1960+j*22
-            a=j*pi/11
-            r=radius(z)
-            edge=min(182,r*.39)
-            pair.append([(d*cos(a),d*sin(a),z+h) for d,h in
-                         [(r-60,-85),(r+edge,-161),(r+edge,35),(r-16,126)]])
-        loft(pair,6 if i%4 else 5,False)
-        if i%3==0:
-            with con(T((r*cos(a),r*sin(a),z),yaw=math.degrees(a),pitch=-17)):
-                box((edge,0,-42),(edge,93,173),4)
     for r,z,h,c in [(950,15,190,5),(1000,175,196,3),(930,365,235,2),
                     (970,520,86,5),(910,780,440,4),(947,1050,98,7),
                     (917,1380,582,3),(948,1700,106,5),(792,2040,655,4),
@@ -284,7 +269,62 @@ for p in [(3550,-536,0),(4490,-792,0),(3800,590,0),(13460,-734,-3000)]:
         lathe(a,[(7,0),(4,h)],12,6)
         lathe(a,[(h*.38,h),(h*.32,h*1.12),(4,h*1.19)],10,7)
 exec(compile((D/'Galerias.py').read_text(encoding='utf-8-sig'),'Galerias.py','exec'))
+# Nido de contención cerrado. El siguiente nivel no está abierto.
+with con(T((8425,855,-4080))):
+    lathe((0,0,0),[(58,-550),(618,-133),(718,-89),(751,-33),(740,0),(0,0)],2,32)
+    for i in range(16):
+        with con(T(yaw=i*22.5)):
+            box((702,0,3),(55,255,31),5)
+            box((704,0,21),(21,170,7),8)
+            if i%4==0:
+                rod((647,0,-80),(1810,0,-1710),23,4)
+                rod((1810,0,-1710),(3330,0,-2020),18,5)
 save('Pozo')
+with con(T()):
+    def radius(z): return 48+(z+1970)*.42
+    lathe((0,0,0),[(43,-1970),(848,-62),(885,110)],2,16)
+    for i in range(84):
+        pair=[]
+        for j in (i,i+1):
+            z=-1960+j*22
+            a=j*pi/11
+            r=radius(z)
+            edge=min(182,r*.39)
+            pair.append([(d*cos(a),d*sin(a),z+h) for d,h in
+                         [(r-60,-85),(r+edge,-161),(r+edge,35),(r-16,126)]])
+        loft(pair,6 if i%4 else 5,False)
+        if i%3==0:
+            with con(T((r*cos(a),r*sin(a),z),yaw=math.degrees(a),pitch=-17)):
+                box((edge,0,-42),(edge,93,173),4)
+
+    for i in range(12):
+        with con(T(yaw=30*i)):
+            box((831,0,-98),(69,137,89),7)
+            box((867,0,-98),(7,83,48),8)
+save('Broca')
+# Roseta de cuarzo. Cada prisma se reutiliza con su propio giro y escala.
+n=7
+def gema(j,r,h,t=0):
+    a=(j+t)*2*pi/n
+    return (r*cos(a),r*sin(a),h)
+for j in range(n):
+    p,q=j,j+1
+    a,b=gema(p,139,0),gema(q,139,0)
+    c,e=gema(p,164,591,.19),gema(q,164,591,.19)
+    f,g=gema(p,114,742,.46),gema(q,114,742,.46)
+    face([a,b,c],12 if j%2 else 15)
+    face([b,e,c],11 if j%3 else 10)
+    face([c,e,f],10 if j%3==0 else 11)
+    face([e,g,f],12)
+    face([f,g,(29,-8,913)],10 if j%2 else 11)
+    rod(c,f,3,10,4)
+    if j%2:rod(a,c,2,8,4)
+save('Prisma',False)
+for part in ('Broca','Prisma'):
+    ob=sc.objects['SM_M_'+part]
+    ob.hide_set(True)
+    ob.hide_render=True
+
 
 # Niebla luminosa acumulada en capas bajo la última pasarela.
 mist=field(8,8)*.15+field(23,23)*.09+field(63,63)*.05
@@ -311,4 +351,4 @@ for tex,socket in [('T_Pozo','Base Color'),('T_Faros','Emission Color')]:
     source.image=bpy.data.images[tex]
     preview.node_tree.links.new(source.outputs[0],shader.inputs[socket])
 shader.inputs['Emission Strength'].default_value=5
-sc.objects['SM_M_Pozo'].data.materials[0]=preview
+for piece in ('Pozo','Broca','Prisma'):sc.objects['SM_M_'+piece].data.materials[0]=preview
