@@ -1,7 +1,7 @@
 import unreal as u
 from pathlib import Path
 import json
-folder=Path(__file__).resolve().parent
+folder=Path(globals().get('directorio_fuente', Path(__file__).resolve().parent))
 target='/Game/Personajes/Eclipse'
 lib=u.EditorAssetLibrary
 tools=u.AssetToolsHelpers.get_asset_tools()
@@ -42,7 +42,7 @@ import os
 import unreal
 
 PROYECTO = unreal.SystemLibrary.get_project_directory()
-CARPETA = os.path.join(PROYECTO, "Arte", "Eclipse")
+CARPETA = str(folder)
 DESTINO = "/Game/Personajes/Eclipse"
 ESQUELETO = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
 MALLAS = ["SKM_Eclipse"]

@@ -5,7 +5,21 @@ Abre Archer.blend con Blender 5.3.1 y Git LFS instalado para descargar el archiv
 
 [Frente](Frente.png) · [Perfil](Perfil.png) · [Espalda](Espalda.png) · [Rostro](Rostro.png)
 
-La escena reutiliza los 106 huesos de Filo. Incluye las máscaras de superficie y dos mapas normales de detalle de 4096 × 4096. Los materiales se calculan en Blender. Antes de sustituir el modelo de Unreal quedan la optimización, el horneado de materiales y las pruebas de locomoción, tensado, daga y transporte con la cámara del juego.
+La escena reutiliza los 106 huesos de Filo. Incluye las máscaras de superficie y dos mapas normales de detalle de 4096 × 4096. Los materiales se calculan en Blender. En juego, el cuerpo y el arco usan cuatro atlas de 2048 px con el material M_Eclipse. La cuerda, la flecha y la daga siguen bajo control de KitFilo. La capa se deforma con el esqueleto. La brisa del estudio queda en Blender.
+
+## Integración en Unreal
+
+Archer.blend es la fuente del personaje jugable. Los archivos de Arte/Eclipse y Arte/Umbral contienen también versiones anteriores. Regenerarlas por separado puede sustituir recursos actuales. Si se regeneran, ejecutar el importador de Archer al final.
+
+Desde la raíz con los ejecutables en PATH, cerrar la partida y ejecutar los comandos siguientes. El exportador trabaja en memoria. Escribe los dos FBX y los cuatro atlas junto al archivo de Blender.
+
+```powershell
+blender -b Arte/Archer/Archer.blend --python-exit-code 1 -P Arte/Archer/Exportar.py
+UnrealEditor-Cmd.exe "$PWD/JeanErick.uproject" -run=pythonscript "-script=$PWD/Arte/Archer/Importar.py" -unattended -dx11 -AllowCommandletRendering -RenderOffscreen
+UnrealEditor.exe "$PWD/JeanErick.uproject" -game -PruebaInterfaz -PruebaArcher -UseFixedTimeStep -FPS=60 -dx11 -windowed -ResX=1280 -ResY=720
+```
+
+Verificar ARCHER_OK en la importación, UMBRAL disparo e impacto en el registro y las imágenes de Saved/Vistas. Revisar de frente, de espalda y de perfil, con la cuerda tensa, la daga y al cambiar a Filo.
 
 ## Reproducción
 
