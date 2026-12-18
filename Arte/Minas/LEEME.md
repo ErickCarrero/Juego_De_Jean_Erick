@@ -24,7 +24,11 @@ El [segundo concepto](../Conceptos/Veta-9/02-Pozo.png) guía la vista desde el m
 
 La ruta principal sale del portal de la colonia en X = 2200, gira a la izquierda y recorre medio círculo de radio 4500 cm en torno a X = 8450. Los dos descansos de los extremos son planos. Las diez rampas intermedias bajan 300 cm cada una. La entrada de la antigua bajada está en X = 14700 y Z = −3000. PlanetaMinas aplica un desplazamiento de (12500, 0, −3000) a la gruta, su fauna, sus luces y las plataformas inestables. Mantener sincronizado ese desplazamiento con ComprobarRuta.py.
 
-En el registro de la prueba de viaje buscar `POZO ruta`, `POZO rescate` y `FOTOS_VIAJE_FIN`. Revisar las capturas 11_veta9_pozo, 14_veta9_pasarela y 15_veta9_retorno. La broca y la jaula son estáticas. Las galerías inferiores ambientan el abismo y quedan fuera del recorrido.
+En el registro de la prueba de viaje buscar `POZO ruta`, `POZO rescate` y `FOTOS_VIAJE_FIN`. Revisar las capturas 11_veta9_pozo, 14_veta9_pasarela y 15_veta9_retorno. La broca y la jaula son estáticas. Los desvíos hacia el taladro en los descansos 3 y 7 conectan dos puentes altos y tres galerías bajas. La caída se recupera por debajo de Z = −8650. En las galerías primera y tercera se puede saltar por las plataformas de mantenimiento.
+
+Galerias.py genera los ramales y las salas de bombas, mineral y turbinas en los descansos 5, 8 y 10. Cada sala permite subir por una rampa o por los bloques de carga. Para actualizar solo las mallas del pozo y la colonia con sus materiales existentes, usar `$env:VETA_POZO='1'` antes de generar e importar y `Remove-Item Env:VETA_POZO` al terminar. No combinar con VETA_GRUTA. El archivo de trabajo Minas.blend se regenera completo.
+
+Ejecutar ComprobarRuta.py en Blender tras regenerar. La prueba de Unreal con `-SinMenu -ValidarVeta -ProbarGalerias -UserDir=<directorio_de_prueba>` usa un perfil desechable, toma seis capturas y valida los pisos. Buscar `GALERIAS muestras=1498 fallos=0`. Probar manualmente los saltos, la recogida de muestras y el regreso a la nave.
 
 ## Gruta bioluminiscente
 

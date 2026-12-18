@@ -64,6 +64,7 @@ def lamp(p,h=145):
             for y in (-23,23): box((x,y,h),(5,5,89),2)
 
 # Estratos verticales. Se dejan dos pasos abiertos a los túneles.
+salas={5:8,8:10,10:7}
 count=96
 levels=[-11600,-8550,-6700,-5200,-4000,-3350,-1900,-350,1370,3100,5700,8050]
 wall=[[polar(i*2*pi/count,U(5520,6130),z+U(-110,110)) for i in range(count)] for z in levels]
@@ -71,12 +72,17 @@ for ring in wall:
     for p in ring:
         if p.z>1000: p.x=max(p.x,3570)
 for i in range(count):
+    puerta=next((k for k in salas if abs(i-4*k)<=1),None)
     entrance=min(i,count-1-i)<3
     exit_side=45<=i<51
     for j,(a,b) in enumerate(zip(wall,wall[1:])):
         if (entrance and j==7) or (exit_side and j==5): continue
+        if puerta:
+            suelo=-300*(puerta-1)
+            if levels[j]<suelo+700 and levels[j+1]>suelo-160: continue
         nxt=(i+1)%count
         face([a[i],a[nxt],b[nxt],b[i]],random.choice([0,0,1,14,15]))
+    if any(abs(i-4*k-.5)<2.6 for k in salas): continue
     if entrance or exit_side or i<5 or i>=count-5: continue
     p=polar(i*2*pi/count,5790,0)
     for j in range(3):
@@ -140,6 +146,8 @@ def deck(a,b,z1,z2,r,width,detail):
         beam(pt(0,s,-52),pt(1,s,-52),24,71,4)
         beam(pt(0,s*.91,3),pt(1,s*.91,3),32,5,7)
         # Sin baranda transversal en los dos accesos a la explanada.
+        tramo=round(a*12/pi)
+        if detail and b-a<.08 and tramo in (salas if s>0 else (3,7)): continue
         if detail and a>=pi/12-.0001 and b<=11*pi/12+.0001:
             for t in (0,.5):
                 beam(pt(t,s,0),pt(t,s,112),11,11,3)
@@ -149,6 +157,7 @@ def deck(a,b,z1,z2,r,width,detail):
             beam(pt(t,-w,1),pt(t,w,1),12,4,2)
     beam(pt(0,-w,-90),pt(0,1840,-90),57,58,4)
     beam(pt(0,-w,-102),pt(0,1830,-771),45,46,2)
+    if not detail and round(a*12/pi) in ((3,7) if z1>0 else (2,7)): return
     if not detail:
         for t in (0,.33,.66):
             beam(pt(t,-w,0),pt(t,-w,90),14,14,4)
@@ -165,7 +174,7 @@ for i in range(12):
     z=-300*max(0,i-1)
     deck(a,a+pi/40,z,z,R,818,True)
     deck(a+pi/40,a+pi/12,z,z-(300 if 0<i<11 else 0),R,818,True)
-    if i in (2,5,8,10):
+    if i==2:
         with con(T(polar(a+.035,R+610,z),math.degrees(a+.035))):
             box((0,0,-60),(895,920,117),5)
             box((-260,0,304),(158,856,617),4)
@@ -180,10 +189,20 @@ for i in range(12):
 # Galerías abandonadas en las paredes inferiores y puentes en altura.
 for turn in range(3):
     for i in range(24):
-        if i in (3,4,16) and turn!=1: continue
         a=i*pi/12
         z=-3980-turn*1880
         def step(angle): return z+300*sin(angle*3+turn)
+        if i in (3,4,16) and turn!=1:
+            # Dos plataformas de mantenimiento por vano. Saltos cortos en ambos sentidos.
+            for fraccion in (.25,.75):
+                ang=a+fraccion*pi/12
+                with con(T(polar(ang,4580-110*turn,step(ang)),math.degrees(ang))):
+                    box((0,0,-42),(412,366,84),4)
+                    box((0,0,0),(405,345,8),5)
+                    for s in (-1,1):
+                        box((0,156*s,5),(404,32,6),9)
+                        box((192*s,0,6),(18,200,7),10)
+            continue
         deck(a,a+pi/12,step(a),step(a+pi/12),4580-110*turn,485,False)
         if i%4==2:
             with con(T(polar(a,5010,step(a)),math.degrees(a))):
@@ -272,6 +291,7 @@ for p in [(4460,499,0),(4490,-792,0),(3800,590,0),(13460,-734,-3000)]:
         a=(p[0]+U(-104,108),p[1]+U(-95,94),p[2])
         lathe(a,[(7,0),(4,h)],12,6)
         lathe(a,[(h*.38,h),(h*.32,h*1.12),(4,h*1.19)],10,7)
+exec(compile((D/'Galerias.py').read_text(encoding='utf-8-sig'),'Galerias.py','exec'))
 save('Pozo')
 
 # Niebla luminosa acumulada en capas bajo la última pasarela.

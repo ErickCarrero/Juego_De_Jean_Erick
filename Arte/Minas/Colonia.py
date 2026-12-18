@@ -77,7 +77,7 @@ for radius,c in [(20500,12),(13300,13),(8200,14)]:
         a=2*pi*i/32
         x,y=-3500+radius*cos(a),radius*sin(a)
         # No atravesar la cueva jugable (X 2200..7500, Z hasta 1840).
-        above = x>0 and x<24000 and abs(y)<9600
+        above = x>0 and x<24000 and abs(y)<9600 or (x>8500 and -14500<y<-9600)
         if above: x=22000+radius*.22
         cliff(x,y,radius*.18,U(.22,.51)*radius,c)
 for x in range(-9900,2600,600):
@@ -202,7 +202,8 @@ with con(T((540,-1740,0),-27)):
 # Viaducto y líneas combadas entre torres.
 box((0,-7400,1410),(14500,385,163),14)
 for x in range(-7000,7400,1400):
-    box((x,-7400,420),(202,380,1990),14)
+    base=400 if x==7000 else -575
+    box((x,-7400,(1415+base)/2),(202,380,1415-base),14)
     rod((x,-7400,240),(x+760,-7400,1410),70,14,4)
 prev=None
 for x,y,z in [(-7900,-3230,1640),(-4480,-3450,1760),(-2140,-3150,1290),(615,-2220,1750)]:

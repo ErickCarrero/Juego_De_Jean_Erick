@@ -3127,6 +3127,26 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		if(FParse::Param(FCommandLine::Get(),TEXT("ProbarGalerias")))
+		{
+			auto Foto=[this,Ir,PCV,P](float T,FVector Pie,float Giro,FString Nombre){
+				Despues(T,[Ir,Pie,Giro,PCV](){ Ir(Pie,Giro); PCV->SetControlRotation(FRotator(-3,Giro,0)); });
+				Despues(T+1.f,[this,Nombre,P,Pie](){
+					FotoViaje(Nombre);
+					const FVector Pos=Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+					UE_LOG(LogTemp,Display,TEXT("POZO prueba %s altura=%.1f"),*Nombre,Pos.Z-Pie.Z);
+				});
+			};
+			Foto(.4f,FVector(5396,-3304,-600),47,TEXT("Pozo1"));
+			Foto(1.7f,FVector(6923,-6550,-1200),-103,TEXT("Pozo2"));
+			Foto(3.f,FVector(9685,-4330,-1800),107,TEXT("Pozo3"));
+			Foto(4.3f,FVector(12042,-5750,-2100),-58,TEXT("Pozo4"));
+			Foto(5.6f,FVector(14261,-3076,-2700),-28,TEXT("Pozo5"));
+			Foto(6.9f,FVector(5673,-2131,-7943),-52,TEXT("Pozo6"));
+			Despues(8.2f,[this,P](){ Planeta->PruebaExpedicion(P); });
+			Despues(9.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
+			return;
+		}
 		Despues(.4f,[Ir](){Ir(FVector(-850,-155,0),-90);});
 		Despues(1.5f,[this](){FotoViaje(TEXT("VetaQA1"));});
 		Despues(1.7f,[Ir](){Ir(FVector(3110,-265,0),0);});
@@ -4359,7 +4379,7 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 			Despues(T, [this, PCW, Lado]()
 			{
 				if (!PCW.IsValid() || !PCW->GetPawn()) return;
-				const FVector Inicio(8450 + 1700*Lado, 0, -3670);
+				const FVector Inicio(8450 + 1700*Lado, 0, -8750);
 				PCW->GetPawn()->TeleportTo(Planeta->GetActorTransform().TransformPosition(Inicio),Planeta->GiroLlegada());
 			});
 			Despues(T+.55f, [this, PCW, Lado]()
