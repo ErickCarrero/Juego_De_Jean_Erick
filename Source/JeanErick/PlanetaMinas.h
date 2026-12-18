@@ -159,6 +159,15 @@ private:
 	bool PerfilLlaves() const;
 	void DistribuirBotin();
 	void MontarSondeo();
+	void MontarSima();
+	void PoblarSima();
+	void ActualizarSima(APawn* P,FVector Local);
+	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
+	bool bNidoPoblado=false;
+	TWeakObjectPtr<class AAracnidoVeta> Matriarca;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Garganta;
+	TArray<TWeakObjectPtr<class AAracnidoVeta>> Aranas;
+	TArray<UStaticMeshComponent*> Cria,ColoniaAerea,AlasSima,Fragmentos;
 	void RearmarSondeo();
 	void IniciarMotor();
 	void AlimentarMotor();

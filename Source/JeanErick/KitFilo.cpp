@@ -2360,6 +2360,20 @@ float UKitFilo::ProgresoFoco() const
 	return Combate && Combate->Cargando() ? Combate->Carga() : 0.f;
 }
 
+void UKitFilo::RecibirVeneno(float Dano)
+{
+	// Una dosis no causa retroceso ni abre otra ventana de parry.
+	if(EnGracia() || Invulnerable>0 || TiempoCirculo>0 || Dano<=0) return;
+	const float Defensa=Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
+	FijarVida(VidaActual()-UAtributosJE::ReducirPorDefensa(Dano,Defensa));
+	SinDano=0;
+	Destello=.36f;
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))
+		UE_LOG(LogTemp,Display,TEXT("SIMA veneno vida=%.1f"),VidaActual());
+	if(VidaActual()<=0) Morir();
+	else Mensaje(TEXT("Veneno"),FLinearColor(.59f,1,.17f),.72f);
+}
+
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 {
 	ACharacter* C = Personaje();

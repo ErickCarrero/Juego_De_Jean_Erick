@@ -93,6 +93,11 @@ void APlanetaMinas::RearmarSondeo()
 {
 	if(!BrocaMovil) return;
 	SegundosSondeo=-1;
+	Garganta->SetVisibility(false);
+	CoronaVeta->SetRelativeLocation(Geoda);
+	CoronaVeta->SetVisibility(true);
+	CoronaVeta->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	for(auto* C:Fragmentos) C->SetVisibility(false);
 	GiroSondeo=0;
 	Progreso.M->ClearInstances();
 	Virutas.M->SetVisibility(false);
@@ -103,6 +108,8 @@ void APlanetaMinas::RearmarSondeo()
 
 bool APlanetaMinas::UsarTaladro(APawn* P,bool Usar,FString& Ayuda)
 {
+	if(!P) return false;
+	if(SalidaSima(P,Usar,Ayuda)) return true;
 	if(!BrocaMovil || FVector::Dist(P->GetActorLocation(),GetActorTransform().TransformPosition(BotonVeta))>233) return false;
 	if(auto* K=P->FindComponentByClass<UKitFilo>();!K || K->EstaMuerto()) return false;
 	if(Usar && SegundosSondeo<0)
@@ -115,7 +122,7 @@ bool APlanetaMinas::UsarTaladro(APawn* P,bool Usar,FString& Ayuda)
 	}
 	if(SegundosSondeo<0) Ayuda=TEXT("[E] Activar taladro   ·   60 s");
 	else if(SegundosSondeo<CicloVeta) Ayuda=FString::Printf(TEXT("Perforando   ·   %02d s"),FMath::CeilToInt(CicloVeta-SegundosSondeo));
-	else Ayuda=TEXT("Mineral fracturado   ·   Garantía anulada");
+	else Ayuda=TEXT("Sima abierta   ·   Salta al pozo");
 	return true;
 }
 
@@ -161,9 +168,10 @@ void APlanetaMinas::AlimentarMotor()
 void APlanetaMinas::ActualizarSondeo(float Dt)
 {
 	if(!BrocaMovil) return;
-	const auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+	auto* P=UGameplayStatics::GetPlayerPawn(this,0);
 	if(!P) return;
 	const FVector Local=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+	ActualizarSima(P,Local);
 	const float Interior=FMath::Abs(Local.Y)>10000 || Local.X>25600 ? 0.f : FMath::SmoothStep(1880.f,3640.f,float(Local.X));
 	const float Profundidad=Interior*(.26f+.74f*FMath::SmoothStep(400.f,3650.f,float(-Local.Z)));
 	// Mantener despejados el exterior y la cabina de control.
@@ -217,9 +225,11 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		{
 			FTransform F=FormaInicial[I];
 			const float Rotura=FMath::SmoothStep(60.f,60.48f+I*.025f,T);
+			const float Caida=FMath::Max(0.f,T-60.f-.014f*I);
+			F.AddToTranslation(FRotator(0,137.5*I,0).Vector()*Caida*339+FVector(0,0,-1580*Caida*Caida));
 			FVector Tam=F.GetScale3D();
 			if(!I) Tam.Z-=.43f*T/60;
-			Tam.Z*=1-.88f*Rotura;
+			Tam.Z*=1-.33f*Rotura;
 			F.SetScale3D(Tam);
 			F.ConcatenateRotation(FRotator(-46*Rotura+T*.023f*FMath::Sin(T*25+I),0,0).Quaternion());
 			Prismas[I]->SetRelativeTransform(F);

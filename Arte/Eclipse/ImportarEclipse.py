@@ -32,7 +32,7 @@ for j,k in enumerate(['Color','Luz','Normal','ORM']):
  node.set_editor_property('texture',tex)
  node.set_editor_property('sampler_type',{'Normal':u.MaterialSamplerType.SAMPLERTYPE_NORMAL,'ORM':u.MaterialSamplerType.SAMPLERTYPE_MASKS}.get(k,u.MaterialSamplerType.SAMPLERTYPE_COLOR))
  if k=='ORM':
-  mel.connect_material_property(node,'G',u.MaterialProperty.MP_ROUGHNESS);mel.connect_material_property(node,'B',u.MaterialProperty.MP_METALLIC)
+  mel.connect_material_property(node,'R',u.MaterialProperty.MP_AMBIENT_OCCLUSION);mel.connect_material_property(node,'G',u.MaterialProperty.MP_ROUGHNESS);mel.connect_material_property(node,'B',u.MaterialProperty.MP_METALLIC)
  elif k=='Luz':
   mul=mel.create_material_expression(mat,u.MaterialExpressionMultiply,-320,280);mul.set_editor_property('const_b',5.0)
   mel.connect_material_expressions(node,'RGB',mul,'A');mel.connect_material_property(mul,'',u.MaterialProperty.MP_EMISSIVE_COLOR)

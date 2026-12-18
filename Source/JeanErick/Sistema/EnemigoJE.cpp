@@ -821,7 +821,9 @@ void AEnemigoJE::GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A)
 	{
 		if (Kit->GetOwner() == Jugador)
 		{
+			const float Antes=Kit->VidaActual();
 			Kit->RecibirGolpe(this, Dano, !A.bBloqueable);
+			if(Kit->VidaActual()<Antes) AlImpactarJugador(Jugador);
 			return;
 		}
 	}

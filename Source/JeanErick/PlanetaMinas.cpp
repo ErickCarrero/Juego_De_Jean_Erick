@@ -5,6 +5,8 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "EngineUtils.h"
 #include "CarretillaJE.h"
+#include "AracnidoVeta.h"
+#include "GameFramework/Controller.h"
 #include "MuestraVendible.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
@@ -217,6 +219,10 @@ void APlanetaMinas::PrepararExpedicion()
 	}
 	if(bPozo && !EncuentrosListos) ConstruirEncuentros();
 	RearmarSondeo();
+	for(auto M:Aranas) if(M.IsValid()) M->Destroy();
+	Aranas.Reset();
+	bNidoPoblado=false;
+	Matriarca.Reset();
 	if(Carretilla.IsValid())
 	{
 		Carretilla->Aparcar(Aparcamiento,GiroLlegada());
@@ -1041,7 +1047,7 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
 	auto* Kit=Jugador ? Jugador->FindComponentByClass<UKitFilo>() : nullptr;
 	if (bPozo && Local.X > -11000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
-		(Local.Z < LimiteCaidaPozo || (CoronaVeta && Jugador->GetMovementBaseObject()==CoronaVeta.Get())) && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
+		((Local.Z < LimiteCaidaPozo && (Local.Z > -12000 || Local.Z < -15600)) || (CoronaVeta && Jugador->GetMovementBaseObject()==CoronaVeta.Get())) && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
 	{
 		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
 		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
@@ -1476,6 +1482,7 @@ void APlanetaMinas::DistribuirBotin()
 
 #include "Ascensor.inl"
 #include "Sondeo.inl"
+#include "Sima.inl"
 
 void APlanetaMinas::ConstruirEncuentros()
 {
@@ -1506,6 +1513,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	}
 	MontarAscensor();
 	MontarSondeo();
+	MontarSima();
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)
@@ -1814,7 +1822,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(auto* Kit=P->FindComponentByClass<UKitFilo>();Kit && Kit->EstaMuerto()) return;
 	if(bDormida && PulsoArena.Mat)
 		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
-	if(!bPacifico) Reforzar(Dt,P,Pie);
+	if(!bPacifico && Pie.Z>CotaPaso) Reforzar(Dt,P,Pie);
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
 		C.DesdeApertura+=Dt;
@@ -1978,6 +1986,17 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 
 FString APlanetaMinas::ObjetivoMina() const
 {
+	if(auto* P=UGameplayStatics::GetPlayerPawn(this,0))
+	{
+		const FVector L=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+		if(L.Z<CotaPaso && FMath::Abs(L.Y)<3000 && L.X>1800 && L.X<14300)
+		{
+			if(bPacifico) return TEXT("Sima · Explora las galerías (F6)");
+			if(!bNidoPoblado || (Matriarca.IsValid() && Matriarca->EstaVivo()))
+				return TEXT("Sima · Derrota a Nahra");
+			return TEXT("Nahra derrotada · Busca el aro turquesa");
+		}
+	}
 	if(Cofres.IsEmpty()) return {};
 	if(AvisoTrampa) return TEXT("¡Mina! Sal del círculo");
 	int32 N=0;

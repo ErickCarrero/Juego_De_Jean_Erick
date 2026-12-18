@@ -34,6 +34,7 @@
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
 #include "PlanetaMinas.h"
+#include "AracnidoVeta.h"
 #include "ViajeNave.h"
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
@@ -3341,6 +3342,57 @@ void ANaveTiendaBlockout::BeginPlay()
 		};
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))
+		{
+			Despues(.5f,[this,Ir,P](){Planeta->FijarPacifico(true);Ir(FVector(8330,-1550,3620),-90);});
+			Despues(1.f,[this,P](){FString Msg;Planeta->UsarTaladro(P,true,Msg);});
+			auto Toma=[this,Ir,PCV](float T,FVector Punto,float Yaw,float Pitch,FString Id){
+				Despues(T,[Ir,PCV,Punto,Yaw,Pitch](){Ir(Punto,Yaw);PCV->SetControlRotation(FRotator(Pitch,Yaw,0));});
+				Despues(T+1.f,[this,Id](){FotoViaje(Id);});
+			};
+			Toma(3,{1310,0,0},0,0,TEXT("Barrera"));
+			Toma(6,{7680,-1270,3620},-117,-20,TEXT("Oficial"));
+			Toma(9,{8680,-1180,3620},-44,-23,TEXT("Capitan"));
+			Despues(12,[Ir](){Ir(FVector(1810,0,0),0);});
+			auto Andar=[P](){ P->AddMovementInput(FVector::ForwardVector,1); };
+			for(int I=0;I<200;++I) Despues(12.05f+I/60.f,Andar);
+			auto Ver=[P,this](){UE_LOG(LogTemp,Display,TEXT("SIMA posicion %s"),*Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation()).ToString());};
+			Despues(15.6f,Ver);
+			Toma(17,{8450,-4175,-1500},90,-24,TEXT("PozoAntes"));
+			Toma(54,{8330,-1550,3620},-90,8,TEXT("Nucleo"));
+			Despues(61.7f,[this](){FotoViaje(TEXT("Fractura"));});
+			Despues(64.f,[this](){FotoViaje(TEXT("Abertura"));});
+			Despues(65.f,[Ir](){Ir(FVector(6890,-1340,-2400),0);});
+			Despues(68.f,Ver);
+			Despues(68.2f,[this](){FotoViaje(TEXT("SimaEntrada"));});
+			Despues(68.3f,[Ir](){Ir(FVector(2985,0,-14900),180);});
+			Despues(68.5f,[this,P](){FString Msg;Planeta->UsarTaladro(P,true,Msg);});
+			Despues(68.7f,Ver);
+			Despues(69.f,[this,Ir](){Planeta->FijarPacifico(false);Ir(FVector(6800,-1270,-14900),0);});
+			Toma(70,{4630,1300,-14900},0,-11,TEXT("Aranas"));
+			Toma(73,{6300,-1360,-14900},0,-9,TEXT("Veneno"));
+			Toma(76,{9540,0,-14900},0,0,TEXT("Reina"));
+			Despues(79.f,[this](){FotoViaje(TEXT("ReinaCerca"));});
+			Despues(80.f,Ver);
+			Despues(80.1f,[this,P](){
+				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
+				{
+					if(It->Tipo()!=ETipoEnemigoJE::Jefe) continue;
+					FInfoDanoJE Golpe;
+					Golpe.Origen=P->GetActorLocation();
+					Golpe.Cantidad=It->VidaMaxima()*.6f;
+					It->RecibirDanoJE(Golpe);
+					UE_LOG(LogTemp,Display,TEXT("SIMA herida %.1f"),It->VidaActual());
+					It->RecibirDanoJE(Golpe);
+					UE_LOG(LogTemp,Display,TEXT("SIMA derrotada=%d %s"),!It->EstaVivo(),*Planeta->ObjetivoMina());
+				}
+			});
+			Despues(81.f,[this,Ir](){Planeta->FijarPacifico(true);Ir(FVector(12800,0,-14900),180);});
+			Despues(82.f,[this,P](){FString Msg;Planeta->UsarTaladro(P,true,Msg);});
+			Despues(83.f,Ver);
+			Despues(84.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSondeo")) && !DirectorioVeta.IsEmpty())
 		{
 			Despues(.5f,[this,Ir,PCV](){Planeta->FijarPacifico(true);Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});

@@ -4,7 +4,7 @@ El personaje sigue apareciendo como Archer. El modelo de juego es `/Game/Persona
 
 ## Edición
 
-Abre Eclipse.blend en Blender 5.3. El material incluye los cuatro mapas de 1024 px empaquetados. Para editar la forma a mano, exporta el cuerpo y el esqueleto sin huesos terminales ni animaciones. Conserva los nombres y la escala. Regenerar por código sobrescribe las ediciones manuales.
+Abre Eclipse.blend en Blender 5.3. El material incluye los cuatro mapas de 2048 px empaquetados. Para editar la forma a mano, exporta el cuerpo y el esqueleto sin huesos terminales ni animaciones. Conserva los nombres y la escala. Regenerar por código sobrescribe las ediciones manuales.
 
 Desde la raíz del proyecto, con Blender y UnrealEditor-Cmd en PATH, se puede reconstruir la versión procedural desde PowerShell.
 

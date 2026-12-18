@@ -35,24 +35,58 @@ D=Path(SALIDA).resolve()
 sc=bpy.context.scene;sc.unit_settings.system='METRIC';sc.unit_settings.scale_length=.01
 random.seed(984)
 import numpy as np
-pal=['323049','292039','834dac','553335','dea85d','070a19','593b81','ffdc93','48546b','bda5d4','101121','251938','421e92','9251ff','ba8aff','f3daff']
-y,x=np.indices((1024,1024));idx=x//256+(3-y//256)*4
+# Índices 11 y 12: bordado continuo sobre el canesú y toda la caída.
+pal=['494168','292643','9b60cd','653e38','cb8741','0b0b1a','5b3883','ffda8b','627394','c7b5db','201e31','463364','2b254b','9251ff','ba8aff','f3daff']
+N=512
 rng=np.random.default_rng(271)
-weave=np.sin(.76*x+.58*y)*np.cos(.76*x-.58*y)
-motif=np.maximum(0, np.cos(x*.098)*np.cos(y*.098))**6
-metal=(idx==7)|(idx==4)|(idx==8)
-grain=1+rng.normal(0,.036,x.shape)+np.where(metal,.065*np.sin(y*.75)+.14*np.sin(x*.032),.09*weave+.2*motif)
+y,x=np.indices((N,N),dtype='f')
+u=x/N;v=1-y/N
+def trazo(d,r):return np.clip((r-abs(d))*N,0,1)
 for layer in ['Color','Luz','Normal','ORM']:
- a=np.ones((1024,1024,4),dtype=np.float32)
- if layer=='Color':
-  a[:,:,:3]=np.array([list(bytes.fromhex(p)) for p in pal])[idx]/255*grain[:,:,None]
- elif layer=='Luz':
-  a[:,:,:3]=np.where((idx>=12)[:,:,None],np.array([.68,.28,1.]),np.array([.012,.012,.022]))
- elif layer=='Normal':
-  a[:,:,0]=.5+.08*(grain-1);a[:,:,1]=.5-.1*(grain-1)
- else:
-  a[:,:,1]=np.where(metal,.38,.78)/grain;a[:,:,2]=np.where(metal,.56,.025)
- im=bpy.data.images.new('U'+layer,width=1024,height=1024,alpha=True)
+ a=np.ones((N*4,N*4,4),dtype=np.float32)
+ for k,paleta in enumerate(pal):
+  rng=np.random.default_rng(271+k)
+  metal=k in (4,7,8)
+  tile=a[(3-k//4)*N:(4-k//4)*N,k%4*N:k%4*N+N,:3]
+  ruido=rng.normal(0,.023,x.shape)
+  weave=np.sin(x*.87+y*.88)*np.sin(x*.87-y*.88)
+  silk=.07*np.cos(u*9+np.sin(v*11))+.045*np.sin(u*25+v*8)
+  grain=1+ruido+(.035*np.sin(1.55*x)+silk if metal else .082*weave+silk)
+  c=np.array(list(bytes.fromhex(paleta)))/255
+  oro=luz=np.zeros_like(u)
+  if k in (11,12):
+   # Arcos concéntricos, plumas de hilo de oro y constelación de amatista.
+   t=v if k==12 else v*.72+.28
+   grain*=.68+.32*v+.22*np.sin(16*u+t*3.8)
+   oro=np.maximum(trazo(v-.945,.007),trazo(u-.962,.007))
+   for i in range(5):
+    X=.91-i*.176;Y=.85-i*.072
+    dx=(u-X+.27*(t-Y));dy=t-Y
+    leaf=abs(dx)*1.28+abs(dy)*.78
+    oro=np.maximum(oro,trazo(leaf-.106,.006)*np.clip((t-Y+.122)*10,0,1))
+    oro=np.maximum(oro,trazo(dx,.006)*(abs(dy)<.111))
+    luz=np.maximum(luz,(abs(dx)*2.4+abs(dy)<.04)*.6)
+   radius=np.sqrt((u*.82)**2+((t-.27)*1.45)**2)
+   for j in (.41,.44,.67):oro=np.maximum(oro,trazo(radius-j,.005))
+   for i in range(22):
+    dx,dy=u-rng.uniform(.06,.91),t-rng.uniform(.06,.84)
+    z=rng.uniform(.006,.028)
+    luz=np.maximum(luz,(abs(dx)*1.7+abs(dy)<z)*.6)
+   luz=np.maximum(luz,.45*trazo(v-.913,.004))
+  height=.022*weave+ruido*.32+.59*oro+.16*luz
+  if layer=='Color':
+   tile[:]=grain[:,:,None]*c
+   tile[:]=tile*(1-oro[:,:,None])+oro[:,:,None]*[.94,.72,.4]
+  elif layer=='Luz':
+   tile[:]=[.71,.33,1.] if k>=13 else luz[:,:,None]*[.65,.32,1.] if k in (11,12) else c*([.27,.22,.22,.25,.34,.05,.27,.44,.26,.23,.08][k])*grain[:,:,None]
+  elif layer=='Normal':
+   gy,gx=np.gradient(height)
+   tile[:,:,0]=.5-gx*.65;tile[:,:,1]=.5-gy*.65
+  else:
+   tile[:,:,0]=.95
+   tile[:,:,1]=np.clip((.31 if metal else .71)-.35*oro+ruido,.18,.94)
+   tile[:,:,2]=.73 if metal else .02+oro*.58
+ im=bpy.data.images.new('U'+layer,width=4*N,height=4*N,alpha=True)
  im.colorspace_settings.name='Non-Color'
  im.pixels.foreach_set(a.ravel());im.filepath_raw=str(D/('T_Eclipse_'+layer+'.png'));im.file_format='PNG';im.save()
 mat=bpy.data.materials.new('M_Eclipse');mat.use_nodes=True
@@ -75,7 +109,7 @@ def face(pts,c):
  a,b=[i for i in range(3) if i!=max(range(3),key=lambda j:abs(norm[j]))]
  def coord(j):
   l=[p[j] for p in pts];lo=min(l);span=max(.0001,max(l)-lo)
-  return [.035+.93*(q-lo)/span for q in l]
+  return [.5+.43*math.tanh((q-0.5*(min(l)+max(l)))/13.) for q in l]
  uvs.extend([((c%4+u)/4,1-(c//4+v)/4) for u,v in zip(coord(a),coord(b))][::-1])
 def loft(rings,c,cap=True):
  if cap:face(rings[0][::-1],c);face(rings[-1],c)
@@ -156,7 +190,15 @@ for s in [-1,1]:
   orb(row[1],.7,4,n=8)
 for k in range(-3,4):
  cord([(-16+k*.68,11,147),(-6+k*.68,18,135),(6+k*.68,18,122),(15+k*.68,12,112)],.54,4 if abs(k)==3 else 3)
-clasp((-6,19,135),3.4)
+# Costillas de plata esmaltada y broche de cuarzo.
+for s in (-1,1):
+ for i in range(3):
+  h=118+5*i
+  cone((s*1,18,h),(s*14,14.7,h+7),.92,.28,7 if i==2 else 8)
+  cone((s*2,18.3,h+1.4),(s*11,16,h+6),.37,.13,13 if i==1 else 4)
+ for j in range(4):
+  cone((s*(12+j*2),14-j,138),(s*(18+j*2),10-j,131-j*1.6),1.36,.13,7 if j==1 else 8)
+clasp((-6,19,135),4.15)
 bind('spine_04')
 lathe((0,1,156),[(9,-9),(10,5)],10)
 bind("neck_01")
@@ -170,7 +212,7 @@ for s in [-1,1]:
   pts=[(0,13,z),(s*8,8,z-1),(s*6,9,z-4),(0,13,z-5)]
   face(pts if s>0 else pts[::-1],1 if j else 8)
   cord(pts[:2],.23,4 if not j else 0)
-rows=[(149,16,-15,14,2.68),(155,15,-16,15,2.56),(161,14,-16,16,2.46),(168,13.6,-15,16,2.39),(173,13,-14,18,2.49),(177,12,-13,19,2.74),(180,11,-12,20,pi),(183,9,-12,12,pi),(185,6,-13,4,pi),(186,3,-14,-6,pi),(186.3,.1,-15,-14.8,pi)]
+rows=[(149,16,-15,14,2.68),(155,15,-16,15,2.56),(161,14,-16,16,2.46),(168,13.6,-15,16,2.39),(173,13,-14,18,2.49),(177,12,-13,19,2.74),(180,11,-12,20,pi),(183,9,-12,12,pi),(185,6,-13,4,pi),(189,3,-18,-10,pi),(189.3,.1,-19,-18.8,pi)]
 def hood(i,t):
  z,w,y,f,a=rows[i];u=t*a
  fl=1+(.038*cos(8*u+i*.32)+.029*sin(13*u))*(1-abs(t)**4)
@@ -183,7 +225,26 @@ for s in [-1,1]:
  cord(pts,1.1,6)
  cord([v+V((0,1,0)) for v in pts],.36,7)
  cord([hood(i,s*.94)+V((.36*s,0,0)) for i in range(7)],.29,4)
-star((0,21,176),2.25,3.8,7)
+# La orla se curva sobre la frente y queda cosida a la capucha.
+for s in [-1,1]:
+ path=[hood(i,s*.66)+V((s*.39,0,.24)) for i in range(1,10)]
+ cord(path,.42,4)
+ for i in (2,4,6):orb(path[i],.69,7,n=8)
+ for i in range(4):
+  t= .87-.047*i
+  path=[hood(j,s*t)+V((s*.35,.03,0)) for j in range(1+i,6)]
+  cord(path,.25,7 if i==0 else 6)
+ cone((s*8,10.6,169),(s*1,13.2,166),.49,.87,14)
+ cone((s*9,11,171),(s*.23,14,168),1.17,.66,0)
+ for j in range(3):
+  cord([(s*8.5,9.5,164-2*j),(s*4,12.5,162-2*j),(0,14.3,160-2*j)],.32,4 if not j else 6)
+star((0,20.65,176),2.6,4.2,7)
+star((0,21.64,176),1.35,2.8,13)
+for i in range(7):
+ a=i*2*pi/7
+ star((6*sin(a),-17.4,168+6*cos(a)),.67,1.34,4)
+star((0,-18,168),2.5,4.2,7)
+star((0,-19,168),1.1,2.6,14)
 bind('head')
 # Cuello cruzado y hombreras en escamas
 for j in range(4):
@@ -207,7 +268,11 @@ def drape(s,u,t,short):
  z=149-t*((33+17*(1-u)-7*u*u) if short else (79+26*sin(u*4.6)-7*u*u+(14 if s<0 else 0)))
  x=s*(u*(22+(7 if short else 3)*t)+ (0 if short else t*t*11))
  y=-17-7*t-15*t*t+u*u*11+2.25*sin(15*u+3*t+s*.5*u)*(t+.49)
- if short:y+=-3+7*t*t
+ if short:y+=-3+4*t*t
+ else:
+  z-=t**7*(9*cos(15*u)+6*sin(26*u+1)+6)
+  x+=s*t**2*(5+3*sin(10*u+t*6))
+  y-=t*t*(4+3*sin(12*u))
  return V((x,y,z))
 for short in [False,True]:
  for s in [-1,1]:
@@ -216,12 +281,31 @@ for short in [False,True]:
    for j,(a,b) in enumerate(zip(steps,steps[1:])):
     pts=[drape(s,u,t,short) for u,t in [(i/24,a),(i/24,b),((i+1)/24,b),((i+1)/24,a)]]
     c=(4 if j==11 or i==23 else 7 if j==8 else 6 if j>=9 else 0 if short else 1)
-    for pt in pts:weights.append('spine_05' if short or pt.z>134 else 'spine_03' if pt.z>112 else 'pelvis')
-    face(pts if s>0 else pts[::-1],c)
+    ordered=pts if s>0 else pts[::-1]
+    for pt in ordered:weights.append('spine_05' if short or pt.z>134 else 'spine_03' if pt.z>112 else 'pelvis')
+    face(ordered,c)
+    if i!=23 and j<11:
+     col=11 if short else 12
+     coords=[(i/24,a),(i/24,b),((i+1)/24,b),((i+1)/24,a)]
+     uvs[-4:]=[((col%4+.015+.97*u)/4,1-(col//4+.015+.97*t)/4) for u,t in (coords[::-1] if s>0 else coords)]
   for i in [3,8,13,18]:
    q=drape(s,i/24,.822,short)
    star(q+V((0,-1,0)),1.6,3 if short else 5,7)
   bind('spine_05' if short else 'pelvis')
+# Aletas de tela con puntas de plata y cordón retorcido sobre el borde.
+for s in [-1,1]:
+ for j in range(4):
+  p=V((s*(16+2*j),-12+j*3,147-j*1.7))
+  q=V((s*(36+3*j),-34+6*j,110-6*j))
+  m=p.lerp(q,.57)+V((s*6,-3,4))
+  c=V((0,5,1))
+  face([p,m-c,q,m+c],6 if j%2 else 0)
+  cone(p,m-c,.71,.5,4);cone(m-c,q,.49,.04,7)
+  cone(m,q,1.2,.07,2)
+ for i in range(6):
+  p=V((s*(5+i*2.45),-25+i*.94,139-i*1.12))
+  orb(p,.76,7 if i%2 else 4,n=8)
+bind('spine_05')
 # Emblema de eclipse sobre el canesú
 ring((0,-29,134),8,.72,4,48,1,.6,5.68)
 ring((0,-29,134),6.5,.24,7,48,1,.87,5.41)
@@ -288,8 +372,11 @@ for s,suf in [(1,'_l'),(-1,'_r')]:
    bind(bone)
 
 
- box((s*15,6,6),(14,27,11),0,4);box((s*15,6,1.7),(15,28,3),10,2)
- box((s*15,15,6),(14,9,7),7,2);bind('foot'+suf)
+ lathe((s*15,6,0),[(7,0),(7.3,2),(7,5),(6,8),(4,11)],10,16,1.95)
+ lathe((s*15,7,0),[(7.28,2),(7.4,3.4)],4,16,1.91)
+ orb((s*15,14,5),6.7,8,1.26,.62)
+ for i in range(3):cord([(s*15-6,7+i*3,6),(s*15,6+i*3,11-i*.6),(s*15+6,7+i*3,6)],.68,3)
+ bind('foot'+suf)
 m=bpy.data.meshes.new('Eclipse');m.from_pydata([V(v)/100 for v in verts],[],faces);m.update();m.materials.append(mat)
 m.uv_layers.new(name='UVMap').data.foreach_set('uv',[q for uv in uvs for q in uv])
 body=bpy.data.objects.new('SKM_Eclipse',m);sc.collection.objects.link(body)

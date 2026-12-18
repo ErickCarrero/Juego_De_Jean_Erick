@@ -151,6 +151,7 @@ public:
 	/** Un monstruo te pega (aqui se resuelve el bloqueo y el parry). */
 	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
 	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
+	void RecibirVeneno(float Dano);
 
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;

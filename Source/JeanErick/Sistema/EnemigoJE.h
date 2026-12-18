@@ -329,6 +329,7 @@ protected:
 	virtual void AlRecibirGolpe(const FInfoDanoJE& Info) {}
 	virtual void AlEmpezarAtaque(const FAtaqueEnemigoJE& Ataque) {}
 	virtual void AlGolpear(const FAtaqueEnemigoJE& Ataque) {}
+	virtual void AlImpactarJugador(APawn* P) {}
 	virtual void AlStagger() {}
 	virtual void AlMorir() {}
 	virtual void AlReaparecer() {}
