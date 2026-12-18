@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "EngineUtils.h"
 #include "CarretillaJE.h"
 #include "MuestraVendible.h"
 #include "AudioJE.h"
@@ -160,9 +161,22 @@ UPointLightComponent* APlanetaMinas::Luz(const FVector& Donde, const FLinearColo
 	return L;
 }
 
+void APlanetaMinas::FijarPacifico(bool Si)
+{
+	bPacifico=Si;
+	int32 Total=0;
+	for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+	{
+		It->PausarHostilidad(Si);
+		++Total;
+	}
+	UE_LOG(LogTemp,Display,TEXT("PACIFICO activo=%d enemigos=%d"),Si,Total);
+}
+
 void APlanetaMinas::BeginPlay()
 {
 	Super::BeginPlay();
+	if(FParse::Param(FCommandLine::Get(),TEXT("Pacifico"))) FijarPacifico(true);
 	Armar();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -999,6 +1013,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	{
 		LucesBio[i]->SetIntensity((bPozo ? 19.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
+	MoverElevador(DeltaSeconds);
 	ActualizarPlataformas(DeltaSeconds);
 	ActualizarEncuentros(DeltaSeconds);
 }
@@ -1008,13 +1023,15 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0);
 	const FVector Local = Jugador ? GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()) : FVector(1e9f);
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
-	if (bPozo && Local.X > 2350 && Local.X < 14700 && FMath::Abs(Local.Y)<6000 && Local.Z < LimiteCaidaPozo)
+	auto* Kit=Jugador ? Jugador->FindComponentByClass<UKitFilo>() : nullptr;
+	if (bPozo && Local.X > -11000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
+		Local.Z < LimiteCaidaPozo && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
 	{
 		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
 		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
 		{
 			if (auto* Movimiento = Jugador->GetMovementComponent()) Movimiento->StopMovementImmediately();
-			if(auto* K=Jugador->FindComponentByClass<UKitFilo>()) K->CaerAlVacio();
+			Kit->CaerAlVacio();
 		}
 	}
 	for (FPlataforma& P : Plataformas)
@@ -1441,6 +1458,8 @@ void APlanetaMinas::DistribuirBotin()
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_VETA cofres=%d trampas=%d"),Cofres.Num(),Trampas.Num());
 }
 
+#include "Ascensor.inl"
+
 void APlanetaMinas::ConstruirEncuentros()
 {
 	if(!bPozo) return;
@@ -1451,6 +1470,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	PisoArena=Lote(TEXT("Iris"),Cubo,FLinearColor(.038f,.065f,.11f),0,.78f,.39f,false);
 	BronceArena=Lote(TEXT("Anclas"),Cubo,FLinearColor(.68f,.29f,.08f),0,.71f,.38f,false);
 	PulsoArena=Lote(TEXT("Resonancia"),Cubo,FLinearColor(.05f,1,.88f),3,0,.34f,false);
+	MontarAscensor();
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)
@@ -1585,7 +1605,7 @@ void APlanetaMinas::MontarArena()
 
 bool APlanetaMinas::ActivarArena(APawn* P,bool Usar)
 {
-	if(!bDormida) return false;
+	if(!bDormida || bPacifico) return false;
 	const FVector Centro=GetActorTransform().TransformPosition(ArenaIria+FVector(0,0,62));
 	FCollisionQueryParams Q(NAME_None,false,P);
 	if(FVector::Dist(P->GetActorLocation(),Centro)>182 ||
@@ -1759,7 +1779,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(auto* Kit=P->FindComponentByClass<UKitFilo>();Kit && Kit->EstaMuerto()) return;
 	if(bDormida && PulsoArena.Mat)
 		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
-	Reforzar(Dt,P,Pie);
+	if(!bPacifico) Reforzar(Dt,P,Pie);
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
 		C.DesdeApertura+=Dt;
@@ -1794,7 +1814,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		Sueltas.RemoveAtSwap(I);
 	}
 	for(int I=0;I<2;++I)
-		if((I==0 || !bDormida) && !Derrotado[I] && (!Guardianes[I].IsValid() || !Guardianes[I]->EstaVivo()))
+		if(!bPacifico && (I==0 || !bDormida) && !Derrotado[I] && (!Guardianes[I].IsValid() || !Guardianes[I]->EstaVivo()))
 		{
 			Derrotado[I]=true;
 		}
@@ -1927,6 +1947,7 @@ FString APlanetaMinas::ObjetivoMina() const
 	if(AvisoTrampa) return TEXT("¡Mina! Sal del círculo");
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
+	if(bPacifico) return FString::Printf(TEXT("Cofres %d/%d · Pacífico (F6)"),N,Cofres.Num());
 	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
 		!Derrotado[1] ? TEXT("Busca a Iria en las profundidades") : TEXT("Iria derrotada · Vuelve a la nave"));
 }

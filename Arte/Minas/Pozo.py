@@ -96,7 +96,7 @@ loft([[polar(i*pi/32,r,z) for i in range(64)] for r,z in
       [(6400,5700),(4740,7150),(1100,7870)]],2,False)
 disc((CX,0,7870),1130,100,2,32)
 for i in range(18):
-    x,y=U(4190,5110),-7550+900*i
+    x,y=U(4050,4480),-7550+900*i
     h=U(6800,9630)
     with con(T((x,y,1750),yaw=U(-15,15))):
         loft([[(r*cos(a),r*sin(a),z+U(-290,290)) for a in [j*pi/4 for j in range(8)]]
@@ -157,7 +157,7 @@ def deck(a,b,z1,z2,r,width,detail):
             beam(pt(t,-w,1),pt(t,w,1),12,4,2)
     beam(pt(0,-w,-90),pt(0,1840,-90),57,58,4)
     beam(pt(0,-w,-102),pt(0,1830,-771),45,46,2)
-    if not detail and round(a*12/pi) in ((3,7) if z1>0 else (2,7)): return
+    if not detail and round(a*12/pi) in ((3,7,16) if z1>0 else (2,7)): return
     if not detail:
         for t in (0,.33,.66):
             beam(pt(t,-w,0),pt(t,-w,90),14,14,4)
@@ -218,10 +218,19 @@ for z in (1740,3620):
     for i in range(0,9):
         x=10600
         y=-4500+i*1000
-        box((x,y+500,z-117),(291,1000,185),2)
+        box((x,y+500,z-90),(291,1000,180),2)
         beam((x-150,y,z-70),(x-150,y+1000,z-498),44,55,4)
-        box((x,y,z-285),(334,92,510),4)
-        lamp((x,y,z))
+        box((x,y,z-290),(334,92,510),4)
+        # Luces en el borde. Reservar el desembarco del centro de operaciones.
+        if i and not (i==3 and z==3620):lamp((x-132,y,z),110)
+        for k in range(5):
+            a=y+k*200
+            if abs(a+100)>4190:continue
+            for lado in [-1,1]:
+                if lado==-1 and z==3620 and -1500<=a<-900:continue
+                box((x+lado*137,a+100,z+89),(9,203,12),7)
+                box((x+lado*137,a,z+44),(11,11,91),2)
+                box((x+lado*116,a+100,z+1),(12,200,2),3)
 
 # Broca suspendida. Hélice continua de acero y dientes intercambiables.
 with con(T((8860,1230,-1290),pitch=-13,roll=-11)):
@@ -262,30 +271,13 @@ with con(T((8860,1230,-1290),pitch=-13,roll=-11)):
                 for side in (-1,1):
                     rod((1060,side*92,1480),(1880,side*139,8410),31,2)
 
-# Ascensor detenido a la derecha y sus cables.
-with con(T((7330,2040,-2200),yaw=-31)):
-    for z in (0,689):
-        box((0,0,z),(717,618,73),4)
-        box((0,0,z+41),(657,546,24),5)
-    for x in (-313,313):
-        for y in (-266,266):
-            box((x,y,357),(43,42,715),3)
-            rod((x,y,720),(x,y,8200),15,2)
-        for z in (141,290,616):
-            box((x,0,z),(25,558,21),7)
-        for j in range(-3,4):
-            box((x,j*73,358),(13,13,635),2)
-    for y in (-266,266):
-        box((0,y,200),(653,32,25),3)
-        beam((-313,y,20),(313,y,658),20,22,4)
-    box((0,0,612),(232,77,28),8)
-    lamp((-269,-229,743))
-for x,y,z in [(3460,-816,0),(3710,-799,0),(4340,685,0),(12800,806,-3000)]:
+exec(compile((D/'Operaciones.py').read_text(encoding='utf-8-sig'),'Operaciones.py','exec'))
+for x,y,z in [(3460,-816,0),(3710,-799,0),(3480,652,0),(12800,806,-3000)]:
     with con(T((x,y,z),U(-13,13))):
         box((0,0,103),(210,191,205),4)
         for h in (14,188): box((0,0,h),(226,206,24),5)
         for s in (-1,1): box((s*79,0,106),(15,211,190),7)
-for p in [(4460,499,0),(4490,-792,0),(3800,590,0),(13460,-734,-3000)]:
+for p in [(3550,-536,0),(4490,-792,0),(3800,590,0),(13460,-734,-3000)]:
     for i in range(13):
         h=U(24,106)
         a=(p[0]+U(-104,108),p[1]+U(-95,94),p[2])

@@ -23,6 +23,8 @@ gruta=os.getenv('VETA_GRUTA')=='1'
 mat=lib.load_asset(target+'/M_Minas') if gruta else None
 materials={}
 if pozo:
+ materials['SM_M_Gruta']=lib.load_asset(target+'/M_Gruta')
+ assert materials['SM_M_Gruta']
  materials['SM_M_Pozo']=lib.load_asset(target+'/M_Pozo')
  materials['SM_M_Colonia']=lib.load_asset(target+'/M_Colonia')
  assert materials['SM_M_Pozo'] and materials['SM_M_Colonia']
@@ -120,7 +122,7 @@ for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52),
 if not pozo:materials['SM_M_Brillo']=materials['SM_M_Gruta']
 for name,d in json.loads((folder/'Mallas.json').read_text()).items():
  if os.getenv('VETA_COLONIA')=='1' and name!='SM_M_Colonia':continue
- if pozo and name not in ('SM_M_Pozo','SM_M_Colonia'):continue
+ if pozo and name not in ('SM_M_Pozo','SM_M_Colonia','SM_M_Gruta'):continue
  if gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):continue
  op=u.FbxImportUI()
  for k,v in dict(import_mesh=True,import_as_skeletal=False,mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH,import_materials=False,import_textures=False,import_animations=False).items():op.set_editor_property(k,v)

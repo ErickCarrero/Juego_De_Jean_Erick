@@ -299,7 +299,8 @@ public:
 	bool TurnoLibre(APawn* Jugador) const;
 	virtual bool EnVuelo() const { return false; }
 	virtual void CancelarProyectil() {}
-	bool EstaVivo() const { return Estado != EEstadoEnemigoJE::Muerto; }
+	void PausarHostilidad(bool Si);
+	bool EstaVivo() const { return !bEnPausa && Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
 	float UltimoImpacto = 0.f;
@@ -373,6 +374,7 @@ private:
 	APawn* BuscarObjetivo() const;
 	bool VistaLibre(const APawn* Jugador) const;
 	float ProximaPercepcion = 0.f;
+	bool bEnPausa=false;
 	bool bFaunaLocal = false;
 	bool bZonaActiva = false;
 	float HastaRastro = -1.f;

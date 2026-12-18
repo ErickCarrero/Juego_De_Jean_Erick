@@ -1848,12 +1848,19 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
 	const bool Libre = !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
+	if(Libre && Planeta.IsValid() && PC->WasInputKeyJustPressed(EKeys::F6))
+	{
+		Planeta->FijarPacifico(!Planeta->Pacifico());
+		ResumenCiclo=Planeta->Pacifico()?TEXT("Modo pacífico activado"):TEXT("Modo pacífico desactivado");
+		HastaResumen=World->GetTimeSeconds()+3;
+	}
 	const bool T=PC->IsInputKeyDown(EKeys::T);
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
 	if(Libre && !Carro && !Cargada.IsValid() && Planeta.IsValid() && Base.IsValid())
 	{
 		FString Premio;
-		if(Base->MundoActual()==ANaveBase::MundoMinas && Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos))
+		if(Base->MundoActual()==ANaveBase::MundoMinas &&
+			(Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos)))
 		{
 			Carro=true;
 			if(!Premio.IsEmpty())
@@ -3332,6 +3339,8 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		#include "RecorridoVeta.inl"
+#include "PruebaOperaciones.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIris")) && !DirectorioVeta.IsEmpty())
 		{
 			Despues(1.f,[this,P](){Planeta->ValidarIrisQA(P);});

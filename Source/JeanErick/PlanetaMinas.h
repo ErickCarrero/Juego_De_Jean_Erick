@@ -1,6 +1,6 @@
 // Veta-9, el planeta de las minas (prototipo del primer mundo).
 // Una colonia minera industrial abandonada donde algo salio mal: la nave baja por un pozo hasta una
-// caverna enorme. Arriba esta la zona industrial (taladro, rieles y vagonetas, ascensor roto, luces de
+// caverna enorme. Arriba esta la zona industrial (taladro, rieles y vagonetas, ascensor de operaciones, luces de
 // emergencia que fallan, el campamento de una expedicion anterior). Una bajada lleva a la gruta de
 // abajo, cada vez menos industrial y mas biologica: hongos y cristales que brillan, raices y un charco
 // luminoso, con plataformas inestables que se caen al pisarlas.
@@ -35,6 +35,9 @@ public:
 	TWeakObjectPtr<class ACarretillaJE> Carretilla;
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
+	void FijarPacifico(bool Si);
+	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
+	bool Pacifico() const { return bPacifico; }
 	void ValidarIrisQA(APawn* P);
 	FVector ArenaQA() const { return ArenaIria; }
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
@@ -154,6 +157,17 @@ private:
 	void GuardarLlaves() const;
 	bool PerfilLlaves() const;
 	void DistribuirBotin();
+	void MontarAscensor();
+	void MoverElevador(float Dt);
+	void CerrarMuelle(int32 Nivel,bool Cerrar);
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> PisoElevador;
+	// Lotes mantiene vivos los componentes de la cabina y los dos accesos.
+	UInstancedStaticMeshComponent *Baranda=nullptr, *Piloto=nullptr, *GuiaMovil=nullptr, *Reja=nullptr, *RejaSur=nullptr;
+	UInstancedStaticMeshComponent* Portones[2]={};
+	double AlturaElevador=0.,AvanceElevador=0.;
+	bool EnMarcha=false,Subiendo=false;
+	bool bPacifico=false;
 	bool EncuentrosListos=false;
 	TArray<FCofreVeta> Cofres;
 	TArray<FTrampaVeta> Trampas;

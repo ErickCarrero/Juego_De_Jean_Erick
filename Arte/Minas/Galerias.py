@@ -13,11 +13,11 @@ def galeria(k,luz):
             def borde(n):
                 return marco(y,595*(n-filas[0])/len(filas))
             face([wall[j][i],wall[j+1][i],borde(j+1),borde(j)],4)
-    for j,h in [(filas[0],0),(filas[-1]+1,595)]:
+    for j,h in [(filas[0],-138),(filas[-1]+1,595)]:
         for i in range(iz,de):
             face([wall[j][i],wall[j][i+1],marco(328-(i+1-iz)*656/3,h),marco(328-(i-iz)*656/3,h)],2)
     with con(T(polar(a,5270,z),math.degrees(a)+180)):
-        box((414,0,-61),(1580,816,116),5)
+        box((394,0,-59),(1616,816,118),5)
         box((602,0,608),(1250,770,64),2)
         for s in (-1,1):
             box((603,351*s,287),(1240,60,584),0)
@@ -56,7 +56,7 @@ def galeria(k,luz):
             for y in (-970,-480,480,970):
                 box((3410,y,231),(87,81,462),3)
             for y in (-425,425):
-                box((3320,y,533),(26,848,36),9)
+                box((3320,y,530),(26,848,36),9)
             lado=-1 if k==8 else 1
             y=lado*748
             loft([[(x,y+d,h+dz) for x,d,h in [(1710,-225,4),(3320,-225,550),(3320,225,550),(1710,225,4)]]

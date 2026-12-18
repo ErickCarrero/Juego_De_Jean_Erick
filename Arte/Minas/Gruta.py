@@ -142,7 +142,10 @@ with con(T((0,0,ZGruta))):
         for i in range(4):
             face([a[i],b[i],b[i+1],a[i+1]],2)
         for p,q in [(a[-1],b[-1]),(b[0],a[0])]:
-            face([p,q,(*q[:2],-58),(*p[:2],-58)],bank_color)
+            # La orilla norte antes caía a plomo de +33 a -32 cm.
+            # Compartir vértices con el lecho, incluso en las caras de retorno.
+            dy=212 if p[1]>-1200 else -174
+            face([p,q,(q[0],q[1]+dy,-36),(p[0],p[1]+dy,-36)],bank_color)
         ledge(x,-820,z-5,520,U(470,820),160,2)
         if j>5 and j<17:
             ledge(x+94,edge-58,z-11,314,U(132,270),92,2)
@@ -208,7 +211,7 @@ with con(T((0,0,ZGruta))):
     lathe((10900,-1030,0),[(330,-70),(287,76),(202,48)],5,12,.12)
     for j in range(8):
         lathe((10900+151*cos(j*.785),-1030+151*sin(j*.785),45),[(32,0),(42,45),(24,93),(5,109)],9,7)
-    with con(T((7060,1070,25),yaw=24,roll=-9)):
+    with con(T((7060,1370,25),yaw=24,roll=-9)):
         ledge(0,0,16,397,270,119,2)
         for s in (-1,1):
             box((0,s*68,20),(578,9,11),14)

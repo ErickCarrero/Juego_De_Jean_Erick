@@ -72,12 +72,38 @@ def malacate(x,y,z,yaw):
                 lathe((0,0,0),[(30,0),(32,7),(30,13),(30,89),(32,94),(32,99),(0,99)],4,12)
                 for h in (19,71):lathe((0,0,h),[(31,0),(31,9)],3,12)
 
+# Proyectar en las mallas ya trianguladas, en coordenadas de la colonia.
+# La gruta se coloca en Unreal a (12500,0,-3000); Blender invierte Y.
+from mathutils.bvhtree import BVHTree
+def base_terreno(nombre):
+    mesh=sc.objects['SM_M_'+nombre].data
+    return BVHTree.FromPolygons([v.co for v in mesh.vertices],[tuple(p.vertices) for p in mesh.polygons])
+suelos=[base_terreno(n) for n in ('Explanada','Gruta')]
+def apoyar(x,y,z):
+    fondo=int(x>12500)
+    loc,_,_,_=suelos[fondo].ray_cast((x-12500*fondo,-y,z+3000*fondo+70),(0,0,-1),175)
+    return loc.z-3000*fondo if loc else z
+def sentar(inicio,x,y,z):
+    # Evitar que una roca aislada estire las piezas pequeñas.
+    plano=apoyar(x,y,z)
+    for i in range(inicio,len(verts)):
+        a,b,c=verts[i]
+        desnivel=max(-14,min(14,apoyar(a,-b,z)-plano))
+        verts[i]=(a,b,c+plano-z+desnivel*max(0,1-max(0,c-z-10)/110))
+    print('APOYO',x,y,round(plano-z,2))
+
+
 for p in [(-3540,1120,0,9),(-1080,-1190,0,163),(17650,-1350,-3700,175),(20260,1380,-3700,0)]:
+    inicio=len(verts)
     malacate(*p)
+    sentar(inicio,*p[:3])
 for p in [(-2250,-1570,0,180),(-460,2040,0,0),(18240,1530,-3700,0),(19610,-1530,-3700,180),(21950,993,-3700,0)]:
+    inicio=len(verts)
     derrumbe(*p)
+    sentar(inicio,*p[:3])
 # Batería de tubos rotos y cabrestantes desmantelados.
 for x,y,z in [(-4300,-920,0),(-2700,1250,0),(16820,990,-3700),(21380,-892,-3700)]:
+    inicio=len(verts)
     for s in (-1,1):box((x+s*139,y,z+13),(42,188,32),6)
     for j in range(5):
         a=y+(j%3-1)*53+(26 if j>=3 else 0)
@@ -88,6 +114,7 @@ for x,y,z in [(-4300,-920,0),(-2700,1250,0),(16820,990,-3700),(21380,-892,-3700)
             rod((x+l*s,a,h),(x+(l+3)*s,a,h),20,2,10)
             rod((x+142*s,a,h),(x+152*s,a,h),28,5,10)
     tambor(x-326,y,z+81,81,120)
+    sentar(inicio,x,y,z)
 random.setstate(estado)
 # Último turno. Trajes de presión de tres dedos y cresta bifurcada.
 def oval(p,r,c):
@@ -105,7 +132,7 @@ def turno(x,y,z,ang,caido,tono):
             for a in (-31,31):
                 rod((-38,a,93),(-38,a,117),15,3,10)
                 rod((-38,a,116),(-38,a,126),7,2,8)
-        with con(T((0,0,23 if caido else 17),0,88 if caido else 11)):
+        with con(T((0,0,18 if caido else 17),0,88 if caido else 11)):
             oval((0,0,8),(15,22,15),2)
             oval((0,0,36),(17,26,28),tono)
             for h in (20,26,32):oval((2,0,h),(17,24,4),5)
@@ -148,8 +175,10 @@ def turno(x,y,z,ang,caido,tono):
         rod((34,-116,6),(50,-78,6),6,5)
         for i in range(3):
             rod((118,10+i*10,5),(149+i*6,10+i*10,5),4,13,7)
-for u in [(-3370,795,0,-67,False,3),(-1980,-778,0,15,True,7),
-          (-680,860,0,-80,True,12),(17850,-811,-3700,68,False,7),
-          (19220,794,-3700,158,True,3),(21670,-616,-3700,35,False,12),
+for u in [(-3370,795,0,-67,False,3),(-1980,-661,0,15,True,7),
+          (-680,650,0,-80,True,12),(17850,-811,-3700,68,False,7),
+          (19220,215,-3700,158,True,3),(21670,-616,-3700,35,False,12),
           (21950,564,-3700,54,True,7)]:
+    inicio=len(verts)
     turno(*u)
+    sentar(inicio,*u[:3])

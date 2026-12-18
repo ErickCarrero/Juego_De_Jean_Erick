@@ -488,7 +488,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		const bool Gruta=Mina && C->GetActorLocation().Z<2200;
 		const float Angulo=FMath::FRandRange(-PI,PI);
 		const FVector Origen=C->GetActorLocation()+FVector(FMath::Cos(Angulo)*460,FMath::Sin(Angulo)*460,126);
-		AudioJE::Mundo(this,Gruta?TEXT("Fondo_Gruta"):Mina?TEXT("Fondo_Veta"):TEXT("Fondo_Ventilacion"),Origen,Mina?.32f:.19f);
+		if(!Mina || Gruta) AudioJE::Mundo(this,Gruta?TEXT("Fondo_Gruta"):TEXT("Fondo_Ventilacion"),Origen,Mina?.32f:.19f);
 		ProximoAmbiente=Reloj+FMath::FRandRange(Mina?3.f:6.f,Mina?7.f:12.f);
 	}
 	if (auto Paso=ImpulsoLibre.Pin())

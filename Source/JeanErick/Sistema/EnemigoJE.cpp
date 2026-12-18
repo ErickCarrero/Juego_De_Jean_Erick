@@ -150,6 +150,8 @@ void AEnemigoJE::BeginPlay()
 	if (USubsistemaCombateJE* Sub = USubsistemaCombateJE::De(this))
 	{
 		Sub->Registrar(this);
+		if(const auto* Mina=Cast<APlanetaMinas>(UGameplayStatics::GetActorOfClass(this,APlanetaMinas::StaticClass())))
+			PausarHostilidad(Mina->Pacifico());
 	}
 }
 
@@ -161,6 +163,20 @@ void AEnemigoJE::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Sub->Quitar(this);
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void AEnemigoJE::PausarHostilidad(bool Si)
+{
+	if(bEnPausa==Si) return;
+	bEnPausa=Si;
+	if(Si)
+	{
+		CancelarProyectil();
+		QuitarBarraJefe();
+	}
+	SetActorHiddenInGame(Si);
+	SetActorEnableCollision(!Si);
+	SetActorTickEnabled(!Si);
 }
 
 void AEnemigoJE::PegarAlSuelo()
