@@ -78,7 +78,7 @@ private:
 	TSharedRef<SWidget> CrearNivel();
 	/** Arriba a la derecha (estilo RoR2): shift, tiempo, nivel de los enemigos, bajas y objetivos. */
 	TSharedRef<SWidget> CrearShift();
-	/** Efectos activos (lo que suman los items y los estados de Filo), debajo del nivel. */
+	/** Activaciones y recargas sobre las habilidades. */
 	void RefrescarEfectos();
 	void RefrescarObjetivos();
 	TSharedRef<SWidget> CrearHabilidades();
@@ -111,7 +111,9 @@ private:
 	};
 	TSharedPtr<SWrapBox> FilaObjetos;
 	TSharedPtr<SWrapBox> FilaEfectos;
-	FString ClaveEfectos;
+	FString ClaveEfectos, ClaveObjetos;
+	int32 LlavesHud[3]={};
+	TWeakObjectPtr<class APlanetaMinas> MinaHud;
 	TSharedPtr<SVerticalBox> ListaObjetivos;
 	FString ClaveObjetivos;
 	float RefrescoEfectos = 0.f;

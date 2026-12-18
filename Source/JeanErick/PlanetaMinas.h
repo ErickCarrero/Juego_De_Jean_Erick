@@ -39,7 +39,8 @@ public:
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina() const;
 	void PruebaExpedicion(APawn* P);
-	FVector PuntoBotinQA(bool Trampa) const;
+	int32 NumeroLlaves(int32 Grado) const { return Grado>=0 && Grado<3 ? Llaves[Grado] : 0; }
+	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	FRotator GiroLlegada() const;
@@ -117,6 +118,7 @@ private:
 	TArray<TWeakObjectPtr<AMonstruoPrueba>> Monstruos;
 	struct FCofreVeta
 	{
+		FVector Acceso;
 		FVector Pos;
 		int32 Id;
 		int32 Grado=0;

@@ -50,6 +50,9 @@ class JEANERICK_API UComponenteProgresionJE : public UActorComponent
 
 public:
 	UComponenteProgresionJE();
+	const TArray<FEstadoObjetoJE>& ObjetosHud() const { return Inventario; }
+	float TiempoDesdeProc(const UDatosObjetoJE* Objeto,int32 Indice) const;
+	bool TieneSinergia(const UDatosObjetoJE* Objeto) const { return SinergiasActivas.Contains(Objeto); }
 
 	/** Se asegura de que el actor tenga sistema de habilidades (GAS), atributos y progresion, y devuelve la progresion. */
 	static UComponenteProgresionJE* Asegurar(AActor* Actor);
@@ -131,6 +134,7 @@ private:
 	TArray<FEstadoObjetoJE> Inventario;
 
 	TArray<FActiveGameplayEffectHandle> EfectosSinergia;
+	TSet<const UDatosObjetoJE*> SinergiasActivas;
 	/** Ultima vez (segundos de juego) que se activo cada activacion, por objeto e indice. */
 	TMap<TPair<const UDatosObjetoJE*, int32>, float> UltimaActivacion;
 };
