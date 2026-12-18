@@ -42,7 +42,10 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   anticipacion, carga y recuperacion temprana solo esquivar; desde `Cancelable` todo). Lo apretado antes de
   tiempo espera `TiempoBuffer` (0.3 s); en Filo, `UKitFilo::AccionGuardada` guarda ataques y habilidades.
 - Habilidades de Filo: su enfriamiento usa `ReduccionEnfriamiento` (`UKitFilo::Enfriamiento`), avisan
-  `Evento.UsarHabilidad` (para objetos que reaccionen) y el Paso fantasma abre combo (`ContinuarCombo`).
+  `Evento.UsarHabilidad` (para objetos que reaccionen) y el Paso fantasma con objetivo abre combo (`ContinuarCombo`).
+- Mantener el ataque ligero de Filo encadena cortes en la primera ventana válida. Soltar evita el siguiente corte automático. El ataque explícito conserva su cola y la esquiva tiene prioridad. En carrera, los cortes dejan que el tren inferior siga el ciclo de locomoción.
+- Sin enemigo seleccionado, Paso fantasma usa la dirección del control o el frente de la cámara. Recorre unos 6 m en 0,2 s si hay espacio y consume la misma recarga. No inflige daño en este modo.
+- Para medir el combo en carrera, el salto y la colisión del paso contra una pared, ejecutar `-game -SinMenu -PruebaCombate -PruebaFluidez -usefixedtimestep -fps=60` con un perfil de prueba. Comparar `FLUIDEZ paso` a 30, 60 y 120 FPS y comprobar `FLUIDEZ soltar=1` y `FLUIDEZ muro=1`. Las seis capturas se guardan en Vistas.
 - Feedback: `IntensidadSacudida` (0.6), `SacudidaMaxima` (3 cm) y `PausaMaxima` (0.09 s) en el componente de
   combate limitan todas las sacudidas y pausas. Los enemigos reaccionan a cada golpe con
   `AEnemigoJE::DesplazamientoGolpe/LadeoGolpe` (se van hacia atras y se ladean, mas en los pesados).

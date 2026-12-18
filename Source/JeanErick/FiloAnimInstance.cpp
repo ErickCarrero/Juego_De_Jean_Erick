@@ -408,7 +408,10 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	ManosLibres = bOcupadas ? 0.f : FMath::Lerp(ManosLibres,Libre,1.f-FMath::Exp(-18.f*Dt));
 	// Al soltar el control durante un corte, terminar de frenar antes de plantar los pies.
 	const float PesoObj = bRaizMontaje ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
-	PesoSoloTorso = FMath::Lerp(PesoSoloTorso, PesoObj, 1.f-FMath::Exp(-(PesoObj > PesoSoloTorso ? 17.f : 10.f)*Dt));
+	// Liberar las piernas antes del primer contacto al arrancar durante un corte.
+	const bool bCorteMovil=bMontaje && !bRaizMontaje && Kit && !Kit->EsArcher();
+	const float Respuesta=PesoObj>PesoSoloTorso ? (bCorteMovil ? 32.f : 17.f) : (bCorteMovil ? 14.f : 10.f);
+	PesoSoloTorso=FMath::Lerp(PesoSoloTorso,PesoObj,1.f-FMath::Exp(-Respuesta*Dt));
 
 	// ---------------------------------------------------------------- Foot IK
 	// Se mide el piso debajo de cada pie: si un pie queda mas abajo (escalon, rampa) baja la cadera y la pierna

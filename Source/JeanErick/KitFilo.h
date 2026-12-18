@@ -62,6 +62,8 @@ public:
 	float Edad = 0.f;
 	float Brillo = 6.f;
 	bool bInvertir = false;
+	TWeakObjectPtr<AActor> Portador;
+	FVector OrigenPortador = FVector::ZeroVector;
 };
 
 /** Nube de niebla: bolas de humo que salen, crecen, suben un poco y se desvanecen. */
@@ -327,6 +329,9 @@ private:
 	TArray<TObjectPtr<UAnimSequence>> AnimCortes;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> AnimPaso;
+	// Mantener los recursos de los cortes residentes antes del primer ataque.
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> RecursosCorte;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> AnimCirculoCarga;
 	UPROPERTY()
@@ -435,6 +440,11 @@ private:
 	bool bF = false, bEsq = false;
 	// Solo pruebas automaticas: F mantenida y direccion de caminar forzadas.
 	bool bPruebaMantenerF = false;
+	bool bPruebaLigero = false;
+	bool bRepetirCortes = false;
+	float MovilidadCorte = 1.f;
+	void PasoLibre(ACharacter* C);
+	TWeakPtr<struct FRootMotionSource_MoveToDynamicForce> ImpulsoLibre;
 	FVector PruebaMover = FVector::ZeroVector;
 	// Prueba automatica (-PruebaFilo).
 	bool bPrueba = false;

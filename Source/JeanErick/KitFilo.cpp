@@ -1,4 +1,6 @@
 #include "KitFilo.h"
+#include "GameFramework/RootMotionSource.h"
+#include "Curves/CurveFloat.h"
 #include "MuestraVendible.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Animation/AnimSequence.h"
@@ -57,7 +59,7 @@ namespace
 {
 	TArray<TWeakObjectPtr<UKitFilo>> GKits;
 
-	// Colores de Filo: tajos rojo vivo con centro blanco, final dorado, espaditas de acero palido.
+	// Colores de Filo: tajos turquesa con centro blanco, final dorado, espaditas de acero palido.
 	const FLinearColor ColorTajo(0.035f, 0.94f, 0.72f);
 	const FLinearColor ColorTajoClaro(0.67f, 1.0f, 0.9f);
 	const FLinearColor ColorDorado(1.0f, 0.48f, 0.105f);
@@ -124,8 +126,16 @@ void AEfectoTajo::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Edad += DeltaSeconds;
 	const float T = FMath::Clamp(Edad / Vida, 0.f, 1.f);
-	// La cabeza recorre la media luna en el primer tercio; despues la estela se va apagando detras.
-	const float Avance = 1.75f * SalidaSuave(FMath::Min(1.f,T*1.16f));
+	// Arrastrar la cabeza del corte con el torso y dejar la cola en el mundo.
+	if (AActor* C=Portador.Get())
+	{
+		const FVector Delta=C->GetActorLocation()-OrigenPortador;
+		if (Delta.SizeSquared()>FMath::Square(180.f)) Portador.Reset();
+		else AddActorWorldOffset(Delta*(1.f-FMath::SmoothStep(.22f,.65f,T)));
+		OrigenPortador=C->GetActorLocation();
+	}
+	// La punta cruza durante el contacto. La cola se extingue antes del siguiente golpe.
+	const float Avance = Portador.IsValid() ? 1.45f*SalidaSuave(T) : 1.75f*SalidaSuave(FMath::Min(1.f,T*1.16f));
 	const float Fuerza = Brillo * (1.f+.22f*(1.f-FMath::SmoothStep(.03f,.19f,T))) * (1.f - FMath::SmoothStep(.19f, .96f, T));
 	const float S = Radio / 100.f * (0.78f + 0.29f * SalidaSuave(T));
 	Hoja->SetRelativeScale3D(FVector(S, bInvertir ? -S : S, S*(1.f-.72f*FMath::SmoothStep(.18f,1.f,T))));
@@ -268,6 +278,9 @@ void UKitFilo::BeginPlay()
 	};
 	AnimCortes = { Anim(TEXT("Filo_Corte1")), Anim(TEXT("Filo_Corte2")), Anim(TEXT("Filo_Corte3")) };
 	AnimPaso = Anim(TEXT("Filo_Paso"));
+	RecursosCorte.Add(LoadObject<UStaticMesh>(nullptr,RutaTajo));
+	RecursosCorte.Add(LoadObject<UMaterialInterface>(nullptr,RutaMatTajo));
+	RecursosCorte.Add(LoadObject<UMaterialInterface>(nullptr,RutaMatNiebla));
 	AnimCirculoCarga = Anim(TEXT("Filo_CirculoCarga"));
 	AnimCirculoFinal = Anim(TEXT("Filo_CirculoFinal"));
 	AnimGuardia = Anim(TEXT("Filo_Guardia"));
@@ -463,6 +476,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return;
 	}
 	Reloj += DeltaTime;
+	if (auto Paso=ImpulsoLibre.Pin())
+	{
+		// La caída y las rampas cambian Z. El límite de velocidad de la fuente
+		// se calcula en 3D antes de ignorar Z, por eso nivelamos el trayecto.
+		Paso->StartLocation.Z=Paso->TargetLocation.Z=C->GetActorLocation().Z;
+	}
 	if (bPrueba)
 	{
 		MedirPrueba(DeltaTime);
@@ -587,7 +606,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		AccionGuardada = EAccionGuardadaFilo::Nada;
 	}
 	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
-	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero);
+	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero) || bPruebaLigero;
 	const bool bDerAhora = bLibre && !Manos && UMovimientoFilo::Pulsada(C, IAGuardia);
 	const bool bQAhora = UMovimientoFilo::Pulsada(C, IAPaso);
 	const bool bRAhora = UMovimientoFilo::Pulsada(C, IACirculo);
@@ -606,6 +625,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),bDerAhora || bEsqAhora || Paso || Lluvia || Aereo);
 		if(bLibre && !Manos && !bEsqAhora && (Paso || Lluvia || Aereo)) ForjaUmbral(Paso,Lluvia,Aereo);
 	}
+	// Un flanco válido inicia la serie. No rearmar el botón al cerrar un menú o soltar carga.
+	if (!bLibre || bArcher || Manos || !bIzqAhora || bDerAhora || bFAhora || bEsqAhora ||
+		(bQAhora && !bQ) || (bRAhora && !bR) || TiempoCirculo>0.f)
+		bRepetirCortes=false;
+	else if (!bIzq && !bGuardia && Reloj>EsquivaHasta)
+		bRepetirCortes=true;
 	const bool bEnCirculo = TiempoCirculo > 0.f;
 	if (bEnCirculo)
 	{
@@ -645,6 +670,10 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			GuardarAccion(EAccionGuardadaFilo::Circulo);
 		}
+		// Mantener no deja otro golpe en la cola al soltar. Una pulsación explícita siempre gana.
+		if (bAceptar && bRepetirCortes && bIzq && !bGuardia && Ocupado<=0.f &&
+			AccionGuardada==EAccionGuardadaFilo::Nada && Combate && Combate->PuedeCancelarCon(EAccionJE::Ligero))
+			Combo();
 		if (bAceptar) IntentarAccionGuardada(DeltaTime);
 		// Guardia móvil. El primer instante abre la defensa perfecta.
 		if (!bPrioridad && bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
@@ -674,9 +703,13 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		}
 		if (Movimiento)
 		{
-			// Atacando se mueve a menos de la mitad: puede acomodarse, pero el corte pesa y no se patina por el mapa.
-			// En cuanto el ataque se suelta (moverse lo corta desde SalidaMovimiento) vuelve a la velocidad normal.
-			Movimiento->FactorVelocidad = bGuardia ? .29f : (Combate && Combate->Atacando() ? FactorAlAtacar : 1.f);
+			const bool Ataca=Combate && Combate->Atacando();
+			const bool Ligero=Ataca && Combate->SerieActual()==ESerieAtaqueJE::Ligero;
+			float Meta=1.f;
+			if (Ligero && C->GetCharacterMovement()->IsMovingOnGround())
+				Meta=Combate->PasoActual()==2 ? .74f : .88f;
+			MovilidadCorte=FMath::Lerp(MovilidadCorte,Meta,1.f-FMath::Exp(-21.f*DeltaTime));
+			Movimiento->FactorVelocidad=bGuardia ? .29f : (Ataca && !Ligero ? FactorAlAtacar : MovilidadCorte);
 		}
 	}
 	// Katana envainada: sale al atacar (o al ponerse en guardia / el circulo) y vuelve a la vaina despues de un rato.
@@ -810,6 +843,55 @@ void UKitFilo::PrepararPruebaCombate()
 		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA t=%.2f %s | monstruo vida=%.0f aturdido=%d | Filo vida=%.0f cdQ=%.1f cdR=%.1f"), GetWorld()->GetTimeSeconds(), Que,
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
+
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaFluidez")))
+	{
+		if (Monstruo.IsValid()) Monstruo->Destroy();
+		C->GetController()->SetControlRotation(FRotator(-10,0,0));
+		Despues(.4f,[this](){PruebaMover=FVector::ForwardVector; Movimiento->bPruebaSprint=true;});
+		Despues(1.f,[this](){ bPruebaLigero=true; });
+		Despues(1.92f,[this](){ Personaje()->Jump(); });
+		Despues(2.13f,[this](){ Personaje()->StopJumping(); });
+		Despues(2.48f,[this](){ bPruebaLigero=false; });
+		Despues(3.14f,[this](){ PruebaMover=FVector::ZeroVector; Movimiento->bPruebaSprint=false; });
+		Despues(3.5f,[this](){
+			UE_LOG(LogTemp,Display,TEXT("FLUIDEZ soltar=%d"),int32(!Combate->Atacando()));
+			const FVector Inicio=Personaje()->GetActorLocation();
+			PasoFantasma();
+			Despues(.45f,[this,Inicio](){
+				const float D=FVector::Dist2D(Inicio,Personaje()->GetActorLocation());
+				UE_LOG(LogTemp,Display,TEXT("FLUIDEZ paso=%.1f recarga=%.2f"),D,CdPaso);
+			});
+		});
+		int I=0;
+		for(float T : {1.19f,1.44f,1.77f,2.09f,2.35f,3.62f})
+		{
+			Despues(T,[this,N=++I](){
+				Foto(FString::Printf(TEXT("Flujo%d"),N));
+				UE_LOG(LogTemp,Display,TEXT("FLUIDEZ %d velocidad=%.1f aire=%d corte=%d"),N,
+					Personaje()->GetVelocity().Size2D(),int32(Personaje()->GetCharacterMovement()->IsFalling()),Combate->PasoActual());
+			});
+		}
+		Despues(4.1f,[this](){
+			auto* Ch=Personaje();
+			const FVector Inicio=Ch->GetActorLocation();
+			FActorSpawnParameters Datos;
+			Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			auto* Muro=GetWorld()->SpawnActor<AStaticMeshActor>(Inicio+FVector(280,0,0),FRotator::ZeroRotator,Datos);
+			if(!Muro) return;
+			Muro->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Muro->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Muro->SetActorScale3D(FVector(.5,8,8));
+			CdPaso=0.f;
+			PasoFantasma();
+			Despues(.45f,[this,Inicio](){
+				const float D=FVector::Dist2D(Inicio,Personaje()->GetActorLocation());
+				UE_LOG(LogTemp,Display,TEXT("FLUIDEZ muro=%d distancia=%.1f"),int32(D>120 && D<250),D);
+			});
+		});
+		Despues(4.8f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
+		return;
+	}
 
 	// -PruebaCombate -PruebaRespuesta. Usa la cola real y el movimiento de la cápsula.
 	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaRespuesta")))
@@ -1478,7 +1560,7 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		}
 		if (K->Movimiento)
 		{
-			K->Movimiento->CortarSprint();
+			if (S != ESerieAtaqueJE::Ligero) K->Movimiento->CortarSprint();
 			if (S == ESerieAtaqueJE::Pesado)
 			{
 				K->Movimiento->BloquearGiro(0.85f);
@@ -1656,21 +1738,30 @@ void UKitFilo::TajoDelCombo(int32 Paso)
 	const FVector Pos = C->GetActorLocation();
 	const FVector Fwd = C->GetActorForwardVector();
 	const float Yaw = C->GetActorRotation().Yaw;
+	auto Seguir=[C](AEfectoTajo* E){
+		if(E)
+		{
+			E->Portador=C;
+			E->OrigenPortador=C->GetActorLocation();
+			E->AddTickPrerequisiteComponent(C->GetCharacterMovement());
+			E->Brillo*=1.4f;
+		}
+	};
 	// Corte 1: horizontal, de derecha a izquierda. Corte 2: diagonal hacia arriba, de abajo-izquierda
 	// a arriba-derecha. Corte 3: vertical, de arriba abajo, mas grande.
 	switch (Paso)
 	{
 	case 0:
-		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 200.f, ColorTajo, 0.24f, true, 7.f);
-		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 170.f, ColorTajoClaro, 0.2f, true, 4.f);
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 200.f, ColorTajo, 0.24f, true, 7.f));
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 25.f), FRotator(-4.f, Yaw, -12.f), 170.f, ColorTajoClaro, 0.2f, true, 4.f));
 		break;
 	case 1:
-		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 200.f, ColorTajo, 0.24f, false, 7.f);
-		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 170.f, ColorTajoClaro, 0.2f, false, 4.f);
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 30.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 200.f, ColorTajo, 0.24f, false, 7.f));
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 20.f + FVector(0.f, 0.f, 30.f), FRotator(0.f, Yaw, -38.f), 170.f, ColorTajoClaro, 0.2f, false, 4.f));
 		break;
 	default:
-		AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 10.f + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 230.f, ColorTajo, 0.3f, false, 9.f);
-		AEfectoTajo::Crear(GetWorld(), Pos + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 195.f, ColorDorado, 0.26f, false, 5.f);
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos - Fwd * 10.f + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 230.f, ColorTajo, 0.3f, false, 9.f));
+		Seguir(AEfectoTajo::Crear(GetWorld(), Pos + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, 90.f), 195.f, ColorDorado, 0.26f, false, 5.f));
 		break;
 	}
 }
@@ -1841,6 +1932,57 @@ AEnemigoJE* UKitFilo::ObjetivoApuntado() const
 	return Mejor;
 }
 
+// Sin blanco, Q impulsa la cápsula en la dirección elegida. CharacterMovement
+// resuelve muros y pendientes y entrega la velocidad residual al trote.
+void UKitFilo::PasoLibre(ACharacter* C)
+{
+	auto* Mov=C->GetCharacterMovement();
+	if (!Mov || !(Mov->IsMovingOnGround() || Mov->IsFalling())) return;
+	FVector Dir=Movimiento ? Movimiento->DireccionPedida() : FVector::ZeroVector;
+	if (Dir.IsNearlyZero()) Dir=FRotator(0,C->GetControlRotation().Yaw,0).Vector();
+	if (Combate) Combate->Interrumpir();
+	bGuardia=false;
+	constexpr float Duracion=.2f;
+	auto Paso=MakeShared<FRootMotionSource_MoveToDynamicForce>();
+	Paso->InstanceName=TEXT("FiloPasoLibre");
+	Paso->AccumulateMode=ERootMotionAccumulateMode::Override;
+	Paso->Priority=650;
+	Paso->Duration=Duracion;
+	// Distancia acumulada en lugar de integrar velocidad por fotograma.
+	Paso->StartLocation=C->GetActorLocation();
+	Paso->InitialTargetLocation=Paso->TargetLocation=Paso->StartLocation+Dir*600.f;
+	Paso->bRestrictSpeedToExpected=true;
+	Paso->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
+	Paso->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::ClampVelocity;
+	Paso->FinishVelocityParams.ClampVelocity=Movimiento && !Movimiento->DireccionPedida().IsNearlyZero() ? 600.f : 160.f;
+	UCurveFloat* Pulso=NewObject<UCurveFloat>(this);
+	for(int I=0;I<=16;++I)
+	{
+		const float U=I/16.f;
+		Pulso->FloatCurve.AddKey(U,.2f*U+.8f*U*U*(3.f-2.f*U));
+	}
+	Paso->TimeMappingCurve=Pulso;
+	ImpulsoLibre=Paso;
+	Mov->ApplyRootMotionSource(Paso);
+	if (Movimiento)
+	{
+		Movimiento->GirarHacia(Dir.Rotation().Yaw,.055f);
+		Movimiento->BloquearGiro(Duracion);
+	}
+	TocarAnim(AnimPaso,1.38f,.055f,.14f);
+	AudioJE::Local(C,TEXT("Filo_Salida"),.6f);
+	AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation(),.78f,.38f,6);
+	for(int I=1;I<=3;++I)
+		Despues(I*.055f,[this](){
+			if(auto* Ch=Personaje(); Ch && Muerto<=0.f)
+				AEfectoNiebla::Crear(GetWorld(),Ch->GetActorLocation()-FVector(0,0,26),.42f,.25f,3);
+		});
+	SinUsarKatana=0.f;
+	Ocupado=Duracion+.025f;
+	CdPaso=Enfriamiento(EsperaPaso);
+	Avisar(EtiquetasJE::Evento_UsarHabilidad);
+}
+
 void UKitFilo::PasoFantasma()
 {
 	ACharacter* C = Personaje();
@@ -1856,7 +1998,7 @@ void UKitFilo::PasoFantasma()
 	AEnemigoJE* M = ObjetivoApuntado();
 	if (!M)
 	{
-		Mensaje(TEXT("Sin objetivo"), FLinearColor(0.7f, 0.7f, 0.7f), 0.8f);
+		PasoLibre(C);
 		return;
 	}
 	// Se deshace en niebla donde estaba, deja un rastro de humo y reaparece detras del monstruo
@@ -1908,7 +2050,7 @@ void UKitFilo::PasoFantasma()
 	MirarHacia(M->GetActorLocation());
 	AudioJE::Local(C,TEXT("Filo_Llegada"),.65f);
 	AEfectoNiebla::Crear(GetWorld(), Llegada, 1.0f, 0.85f, 10);
-	const float Vel = 1.15f;
+	const float Vel = 1.32f;
 	SinUsarKatana = 0.f;
 	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
 	if (!bConAnim)
@@ -1946,7 +2088,7 @@ void UKitFilo::PasoFantasma()
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, -40.f), 130.f, ColorTajo, 0.26f, true, 6.f);
 	});
 	CdPaso = Enfriamiento(EsperaPaso);
-	Ocupado = 0.35f;
+	Ocupado = 0.26f;
 	Avisar(EtiquetasJE::Evento_UsarHabilidad);
 	// El corte del paso abre el combo: el siguiente clic sale como segundo corte (y el tercero aturde).
 	if (Combate)
@@ -2928,11 +3070,11 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		H.Espera = Espera;
 		H.bActiva = bActiva;
 	};
-	Poner(EIconoHabilidadFilo::Combo, bArcher ? TEXT("Flecha umbral · soltar o mantener") : TEXT("Combo de katana"), IALigero, 0.f, 0.f, Tensando);
+	Poner(EIconoHabilidadFilo::Combo, bArcher ? TEXT("Flecha umbral · soltar o mantener") : TEXT("Combo de katana · pulsar o mantener"), IALigero, 0.f, 0.f, Tensando);
 	Poner(EIconoHabilidadFilo::Fuerte, bArcher ? TEXT("Daga · corte rápido") : TEXT("Ataque fuerte (mantener: cargar)"), IAFuerte, 0.f, 0.f, false);
 	Poner(EIconoHabilidadFilo::Guardia, bArcher ? TEXT("Espejo de obsidiana · parada y réplica") : TEXT("Guardia de acero"), IAGuardia, 0.f, 0.f, bGuardia);
 	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
-	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Repliegue · tres hojas") : TEXT("Paso fantasma"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
+	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Repliegue · tres hojas") : TEXT("Paso fantasma · libre o con objetivo"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
 	Poner(EIconoHabilidadFilo::Circulo, bArcher ? TEXT("Cielo roto · lluvia de dagas") : TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
 	Poner(EIconoHabilidadFilo::Picada, bArcher ? TEXT("Abanico espectral (en el aire)") : TEXT("Picada (en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
 		Combate && Combate->Atacando() && Combate->SerieActual() == ESerieAtaqueJE::Aereo);
