@@ -1,4 +1,6 @@
 #include "CarretillaJE.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "AudioJE.h"
 #include "Forja.h"
 #include "KitFilo.h"
@@ -25,6 +27,9 @@ void ACarretillaJE::BeginPlay()
 {
 	Super::BeginPlay();
 	Chasis=Forja::Movil(this,TEXT("F9Carretilla"),FVector(0,0,-42));
+	if(Chasis.IsValid())
+		if(auto* Tolva=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_VagonExpedicion.SM_M_VagonExpedicion")))
+			Chasis->SetStaticMesh(Tolva);
 	for(int X : {-50,50}) for(int Y : {-57,57})
 		Ruedas.Add(Forja::Movil(this,TEXT("F9RuedaCarga"),FVector(X,Y,-21)));
 }
@@ -134,7 +139,7 @@ int32 ACarretillaJE::Descargar(ANaveBase* Nave)
 
 FString ACarretillaJE::EstadoCarga() const
 {
-	FString Estado=FString::Printf(TEXT("Carretilla   %d/%d"),Cantidad(),Capacidad);
+	FString Estado=FString::Printf(TEXT("Vagón   %d/%d"),Cantidad(),Capacidad);
 	if(Robada.IsValid()) Estado+=FString::Printf(TEXT("   ·   ¡Recupera %s!  %.1f s"),*Robada->Nombre,8.f-TiempoHuida);
 	else if(Intento>0) Estado+=FString::Printf(TEXT("   ·   ¡Robo!  %.1f s"),2.5f-Intento);
 	else if(Ladron.IsValid()) Estado+=TEXT("   ·   ¡Defiende la carga!");

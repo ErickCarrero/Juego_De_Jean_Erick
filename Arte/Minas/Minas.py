@@ -235,6 +235,8 @@ def save(name, colision=True):
         portal = {}
         exec((D/'Boca.py').read_text(encoding='utf-8-sig'),portal)
         portal['perforar'](o)
+        exec((D/'Empalme.py').read_text(encoding='utf-8-sig'),portal)
+        portal['liberar'](o)
         m = o.data
     m.calc_loop_triangles()
     bb = [o.matrix_world @ V(c) for c in o.bound_box]

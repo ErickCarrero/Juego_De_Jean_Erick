@@ -1750,11 +1750,11 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(Cargada.IsValid())
 	{
-		AyudaCarretilla=TEXT("[E] Colocar en la carretilla");
+		AyudaCarretilla=TEXT("[E] Colocar en el vagón");
 		if(Usar)
 		{
 			if(Carro->Guardar(Cargada.Get())) Cargada.Reset();
-			else MostrarAviso(TEXT("Carretilla llena"),Peon->GetActorLocation(),FColor::Orange);
+			else MostrarAviso(TEXT("Vagón lleno"),Peon->GetActorLocation(),FColor::Orange);
 		}
 		return true;
 	}
@@ -1765,7 +1765,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 		{
 			const int32 N=Carro->Descargar(Base.Get());
 			Carro->Soltar();
-			MostrarAviso(FString::Printf(TEXT("%d a bordo · %d en la carretilla"),N,Carro->Cantidad()),Peon->GetActorLocation(),FColor::Cyan);
+			MostrarAviso(FString::Printf(TEXT("%d a bordo · %d en el vagón"),N,Carro->Cantidad()),Peon->GetActorLocation(),FColor::Cyan);
 		}
 		return true;
 	}
@@ -1776,11 +1776,11 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
 	{
-		AyudaCarretilla=TEXT("[T] Agarrar carretilla    ·    [E] Subir a la nave");
+		AyudaCarretilla=TEXT("[T] Agarrar vagón    ·    [E] Subir a la nave");
 		return false;
 	}
 	if(MuestraMasCercana(Peon)) return false;
-	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar carretilla");
+	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar vagón");
 	if(Usar && Carro->Cantidad())
 	{
 		Cargada=Carro->Sacar();
@@ -3414,7 +3414,24 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 			Momento+=.85f;
 			}
-			Despues(14.65f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			Vista(14.65f,FVector(-4480,52,6),12,TEXT("Apartadero"));
+			Vista(16.f,FVector(1380,0,4),0,TEXT("Porton"));
+			if(auto* V=Planeta->Carretilla.Get())
+			{
+				Despues(17.f,[this,V,Ir](){
+					V->Aparcar(Planeta->GetActorTransform().TransformPosition(FVector(1850,0,0)),Planeta->GiroLlegada());
+					Ir(FVector(1710,0,5),0);
+				});
+				Despues(17.65f,[V,P](){V->Agarrar(P);});
+				for(int I=0;I<310;++I)
+					Despues(17.7f+I/60.f,[P](){P->AddMovementInput(FVector::ForwardVector,1.f);});
+				Despues(20.f,[this](){FotoViaje(TEXT("Cruce"));});
+				Despues(22.9f,[this,V](){
+					UE_LOG(LogTemp,Display,TEXT("CRUCE_VAGON empuja=%d local=%s"),int(V->Empujando()),*Planeta->GetActorTransform().InverseTransformPosition(V->GetActorLocation()).ToString());
+					FotoViaje(TEXT("DespuesPorton"));
+				});
+			}
+			Despues(23.4f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
 		#include "RecorridoVeta.inl"
@@ -5106,7 +5123,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		if(Ahora>ConfirmarAbandonoHasta)
 		{
 			ConfirmarAbandonoHasta=Ahora+6;
-			Msg=TEXT("Queda carga en la carretilla. Repite en 6 s para abandonarla.");
+			Msg=TEXT("Queda carga en el vagón. Repite en 6 s para abandonarla.");
 			return false;
 		}
 	}

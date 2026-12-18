@@ -770,7 +770,7 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 		}
 	}
 	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), FString(), false);
-	Fila(TEXT("Agarrar / soltar carretilla"), TEXT("T"), FString(), false);
+	Fila(TEXT("Agarrar / soltar vagón"), TEXT("T"), FString(), false);
 	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), FString(), false);
 	Fila(TEXT("Cámara frontal"), TEXT("V"), FString(), false);
 	Fila(TEXT("Gestos · ratón o 1–5"), TEXT("Mantener B"), FString(), false);

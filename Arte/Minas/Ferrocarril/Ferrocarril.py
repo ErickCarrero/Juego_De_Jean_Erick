@@ -54,10 +54,13 @@ def polar(i,r,z):
 def gal(k,x,y,h):
  a=k*pi/12+.035
  return polar(k+.035*12/pi,5270+x,h-300*(k-1))+V((-sin(a)*y,cos(a)*y,0))
-road([(2240,650,4),(2650,580,3),(3150,300,2),(3600,74,2),(4050,0,3)])
+# Eje libre de la rotura de cuarentena. Las dos ruedas cruzan a Y=±70.
+road([(-160+1980*t,568.406*(1-t*t*(3-2*t)),3) for t in (i/13 for i in range(14))]+[(4050,0,3)])
+# Apartadero de expediciones junto a la rampa.
+road([(-4400,205,-2),(-3950,205,-2),(-3650,263,-2),(-3460,390,-2),(-3080,787,-2),(-2820,933,-2),(-2530,976,-2),(-2100,989,-2)],114)
 # Línea muerta de carga sobre la sima, con un desvío hacia la bajada.
 road([(4050,0,3),(10800,0,3)])
-road([(3000,384,4),(3410,33,4),(3770,-394,4),(4000,-845,2),(4100,-1170,1)])
+road([(3000,0,3),(3410,33,4),(3770,-394,4),(4000,-845,2),(4100,-1170,1)])
 for i in range(12):
  z=-300*max(0,i-1)
  road([polar(i,4500,z),polar(i+.30,4500,z),polar(i+1,4500,z-300*(0<i<11))])
@@ -165,6 +168,25 @@ for s in (-1,1):
 box((10815,0,58),(50,608,117),9)
 tunnel(4830,7340,True)
 save('Socavon')
+# Tolva móvil en centímetros. Se reutilizan los ejes y ruedas animados de Forja.
+box((0,0,39),(146,101,11),5)
+box((0,0,47),(138,92,6),0)
+for s in (-1,1):
+ with con(T((0,s*51,64),roll=-s*10)):
+  box((0,0,0),(145,5,40),8)
+  box((0,s*3,4),(138,3,8),3)
+  box((0,0,21),(153,8,6),5)
+  for x in (-66,-27,27,66):
+   box((x,s*4,0),(6,4,41),4)
+   for z in (-12,13):rod((x,s*6,z),(x,s*9,z),2,5,6)
+ with con(T((s*69,0,64),pitch=s*10)):
+  box((0,0,0),(6,106,40),8)
+  box((0,0,21),(8,119,6),5)
+  box((s*4,0,0),(5,53,17),0)
+  box((s*7,0,0),(3,44,6),14)
+ rod((-67,41*s,72),(-91,41*s,92),4,5,8)
+rod((-91,-46,92),(-91,46,92),5,4,12)
+save('VagonExpedicion',False)
 def wagon(p,yaw,mode):
  with con(T(p,yaw)):
   trim=8 if mode=='uso' else 4
@@ -218,7 +240,11 @@ sc.display.shading.color_type='TEXTURE'
 sc.display.shading.show_cavity=True
 nt.nodes.active=next(n for n in nt.nodes if n.type=='TEX_IMAGE')
 sc.render.resolution_x=860;sc.render.resolution_y=490
-for name,eye,look in [('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-7990,-2130,224),(-9940,-2350,240))]:
+for ob in sc.objects:
+ if ob.type=='MESH':ob.hide_render=ob.name=='SM_M_VagonExpedicion'
+for name,eye,look in [('Vagon',(-220,-200,156),(0,0,58)),('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-7990,-2130,224),(-9940,-2350,240))]:
+ for ob in sc.objects:
+  if ob.type=='MESH':ob.hide_render=(ob.name=='SM_M_VagonExpedicion')!=(name=='Vagon')
  cam.location=eye
  cam.rotation_euler=(V(look)-V(eye)).to_track_quat('-Z','Y').to_euler()
  sc.render.filepath=str(D/(name+'.png'))

@@ -708,6 +708,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if(FinCenit>0)
 		{
 			const float Tiempo=Reloj-FinCenit+5.f;
+			ActualizarAura(Tiempo);
 			SoltarCenit|=!bFAhora;
 			if(!bLibre || Manos || bEsqAhora || EstaMuerto() || C->GetCharacterMovement()->MovementMode!=MOVE_None)
 				TerminarCenit(false);
@@ -3235,6 +3236,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 		if(!AnimTensar) return false;
 		Aguja=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_Aguja.SM_Aguja"));
 		FlechaNormal=Distrito::Buscar(TEXT("F9UmbralFlecha"));
+		MallaAura=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_AuraCenit.SM_AuraCenit"));
 		MallaOrla=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_Orla.SM_Orla"));
 		AnimCenit=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Cenit.Siro_Cenit"));
 		AnimCielo=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Cielo.Siro_Cielo"));
@@ -3309,6 +3311,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	}
 	for(auto M : ArmasArcher) if(M) M->SetVisibility(false);
 	if(ResplandorArco) ResplandorArco->SetVisibility(false);
+	ApagarAura();
 	FinCenit=0; CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
 	if(Nuevo) ColocarArco();
 	if(!FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
@@ -3408,8 +3411,44 @@ void UKitFilo::MoverManto(float Dt)
 	}
 }
 
+void UKitFilo::ActualizarAura(float Tiempo)
+{
+	auto* C=Personaje();
+	if(!C || !MallaAura) return;
+	const float Entrada=FMath::Clamp(Tiempo/.17f,0.f,1.f);
+	for(int I=0; I<2; ++I)
+	{
+		if(!Aura[I].IsValid())
+		{
+			auto* M=NewObject<UStaticMeshComponent>(C);
+			M->SetStaticMesh(MallaAura);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetCanEverAffectNavigation(false);
+			M->SetCastShadow(false);
+			M->SetupAttachment(C->GetRootComponent());
+			M->RegisterComponent();
+			M->CreateDynamicMaterialInstance(0);
+			Aura[I]=M;
+		}
+		const float Fase=FMath::Frac(Tiempo*1.65f+.25f+I*.5f);
+		const float Pulso=FMath::Sin(PI*Fase);
+		const float Radio=(.83f+.25f*Fase+.04f*FMath::Sin(Tiempo*22))*(.72f+.28f*Entrada);
+		auto* M=Aura[I].Get();
+		M->SetRelativeLocationAndRotation(FVector(0,0,-27+58*Fase),FRotator(0,I*73+(I?-76:90)*Tiempo,0));
+		M->SetRelativeScale3D(FVector(Radio,Radio,(.84f+.26f*Fase)*Entrada));
+		if(auto* Luz=Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+			Luz->SetScalarParameterValue(TEXT("Brillo"),Entrada*Pulso*Pulso*(1.55f+.14f*Tiempo));
+	}
+}
+
+void UKitFilo::ApagarAura()
+{
+	for(auto& M:Aura) if(M.IsValid()) { M->DestroyComponent(); M.Reset(); }
+}
+
 void UKitFilo::TerminarCenit(bool Disparar)
 {
+	ApagarAura();
 	if(FinCenit<=0.f) return;
 	auto* Yo=Personaje();
 	const float Tiempo=Reloj-FinCenit+5.f;

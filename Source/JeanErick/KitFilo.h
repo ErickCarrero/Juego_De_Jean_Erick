@@ -293,6 +293,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> MallaOrla;
 	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> MallaAura;
+	TWeakObjectPtr<UStaticMeshComponent> Aura[2];
+	void ActualizarAura(float Tiempo);
+	void ApagarAura();
+	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> Aguja;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> FlechaNormal;

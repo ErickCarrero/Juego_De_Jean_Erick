@@ -1503,6 +1503,8 @@ void APlanetaMinas::DistribuirBotin()
 	auto Colocar=[&](FVector Local){
 		FVector P;
 		if(!Piso(Local,P) || !Separado(P)) return false;
+		// El vagón no puede esquivar una mina dentro del portón de cuarentena.
+		if(P.Z>-150 && P.X>1400 && P.X<3100 && FMath::Abs(P.Y)<340) return false;
 		for(int J=0;J<8;++J)
 		{
 			FVector B;

@@ -1,6 +1,6 @@
 # Transporte en Veta-9 y entrada de Forja
 
-La carretilla aparece junto a la rampa en cada expedición. Tiene espacio para seis muestras. La tecla T está reservada para agarrar o soltar el manillar.
+El vagón azul aparece sobre el apartadero de la rampa en cada expedición. Sustituye a la carretilla y se puede empujar fuera de los rieles por el suelo transitable. Tiene espacio para seis muestras. La tecla T está reservada para agarrar o soltar el manillar.
 
 ## Prueba local
 
