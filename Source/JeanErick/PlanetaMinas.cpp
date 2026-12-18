@@ -1361,23 +1361,28 @@ void APlanetaMinas::DistribuirBotin()
 			Mundo.GetRotation(),ECC_Pawn,FCollisionShape::MakeBox(FVector(106,106,86)),Q)) return false;
 		FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
 		T.Pos=P;
-		T.Modelo=PiezaBotin(this,TEXT("Trampa"),P,-1);
+		T.Modelo=PiezaBotin(this,TEXT("Mina"),P,-1);
 		T.Pulso=NewObject<UStaticMeshComponent>(this);
 		T.Pulso->SetupAttachment(Raiz);
-		T.Pulso->SetStaticMesh(MallaMinas(TEXT("Cylinder")));
-		T.Pulso->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/MI_Nave_FrascoAmbar.MI_Nave_FrascoAmbar")));
+		T.Pulso->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Botin/SM_Bio_Cerco.SM_Bio_Cerco")));
 		T.Pulso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		T.Pulso->SetCastShadow(false);
 		T.Pulso->SetVisibility(false);
 		T.Pulso->RegisterComponent();
 		return true;
 	};
-	for(const auto& Z:Zonas)
+	TArray<int32> Salas={0,1,2,3,4};
+	while(Salas.Num() && Trampas.Num()<3)
+	{
+		const int32 K=Azar.RandRange(0,Salas.Num()-1);
+		const auto& Z=Zonas[Salas[K]];
+		Salas.RemoveAtSwap(K);
 		for(int32 J=0;J<30;++J)
 				if(Colocar(FVector(FMath::FRandRange(Z.Min,Z.Max),FMath::FRandRange(-290.f,290.f),Z.Z))) break;
+	}
 	TArray<int32> Tramos;
 	for(int32 I=1;I<12;++I) Tramos.Add(I);
-	while(Tramos.Num() && Trampas.Num()<12)
+	while(Tramos.Num() && Trampas.Num()<5)
 	{
 		const int32 I=Tramos[FMath::RandRange(0,Tramos.Num()-1)];
 		Tramos.Remove(I);
@@ -1486,22 +1491,70 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		}
 	for(auto& T : Trampas)
 	{
-		const bool Dentro=FVector::Dist2D(Pie,T.Pos)<130 && FMath::Abs(Pie.Z-T.Pos.Z)<76;
-		if(T.Reloj<0){ T.Reloj=FMath::Min(0.f,T.Reloj+Dt); continue; }
-		if(T.Reloj==0 && !Dentro) continue;
-		if(T.Reloj==0) AudioJE::Mundo(this,TEXT("Mercado_Fondos"),GetActorTransform().TransformPosition(T.Pos));
+		if(T.Reloj<0) continue;
+		const double D=FVector::Dist2D(Pie,T.Pos);
+		const bool AlNivel=FMath::Abs(Pie.Z-T.Pos.Z)<106;
+		const FVector Centro=GetActorTransform().TransformPosition(T.Pos+FVector(0,0,24));
+		if(T.Reloj==0)
+		{
+			if(!AlNivel || D>106) continue;
+			AudioJE::Mundo(this,TEXT("Fundidor_Aviso"),Centro,.86f);
+		}
 		T.Reloj+=Dt;
+		const bool Dentro=AlNivel && D<=182;
 		AvisoTrampa|=Dentro;
 		const float Frac=FMath::Min(T.Reloj/.78f,1.f);
 		T.Pulso->SetVisibility(true);
-		T.Pulso->SetRelativeScale3D(FVector(2.6f*Frac,2.6f*Frac,.045));
-		T.Pulso->SetRelativeLocation(T.Pos+FVector(0,0,17));
+		T.Pulso->SetRelativeScale3D(FVector(1.82,1.82,2+2*Frac));
+		T.Pulso->SetRelativeRotation(FRotator(0,Frac*Frac*95,0));
+		T.Pulso->SetRelativeLocation(T.Pos+FVector(0,0,8));
+		T.Modelo->SetRelativeLocation(T.Pos+FVector(0,0,8*Frac));
 		if(Frac>=1)
 		{
-			if(Dentro) if(auto* K=P->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,18,true);
-			AudioJE::Mundo(this,TEXT("Objetos_Colocar"),GetActorTransform().TransformPosition(T.Pos));
+			T.Reloj=-1;
 			T.Pulso->SetVisibility(false);
-			T.Reloj=-3.f;
+			T.Modelo->SetVisibility(false);
+			FCollisionQueryParams Q(NAME_None,false,P);
+			if(Dentro && !GetWorld()->LineTraceTestByChannel(Centro,P->GetActorLocation(),ECC_Visibility,Q))
+				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
+			AudioJE::Mundo(this,TEXT("Fundidor_Morir"),Centro,1.f);
+			AudioJE::Mundo(this,TEXT("Fundidor_Ataque"),Centro,.8f);
+			for(int I=0;I<6;++I)
+				AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,60*I,I%2?66:8),I%2?125:182,FLinearColor(3,.52f,.044f),.32f,I%2!=0,8);
+			AEfectoNiebla::Crear(GetWorld(),Centro,1.6f,.85f,18);
+			// Chispas balísticas en una sola instancia de dibujo y luz sin sombras.
+			auto* Chispas=NewObject<UInstancedStaticMeshComponent>(this);
+			Chispas->SetupAttachment(Raiz);
+			Chispas->SetRelativeLocation(T.Pos+FVector(0,0,20));
+			Chispas->SetStaticMesh(MallaMinas(TEXT("Sphere")));
+			Chispas->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/MI_Nave_Lampara.MI_Nave_Lampara")));
+			Chispas->SetCanEverAffectNavigation(false);
+			Chispas->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Chispas->SetCastShadow(false);
+			Chispas->RegisterComponent();
+			auto* Fogon=Luz(T.Pos+FVector(0,0,86),FLinearColor(1,.21f,.024f),175,575,false);
+			for(int I=0;I<26;++I) Chispas->AddInstance(FTransform(FQuat::Identity,FVector::ZeroVector,FVector(.06)));
+			const double InicioFogon=GetWorld()->GetTimeSeconds();
+			auto Temporizador=MakeShared<FTimerHandle>();
+			GetWorldTimerManager().SetTimer(*Temporizador,FTimerDelegate::CreateWeakLambda(this,[this,Chispas,Fogon,InicioFogon,Temporizador](){
+				const float Edad=GetWorld()->GetTimeSeconds()-InicioFogon;
+				if(Edad>=.56f)
+				{
+					GetWorldTimerManager().ClearTimer(*Temporizador);
+					Chispas->DestroyComponent();
+					Fogon->DestroyComponent();
+					return;
+				}
+				const float Fuerza=FMath::Max(0.f,1-Edad/.33f);
+				Fogon->SetIntensity(175*PotenciaLuz*Fuerza*Fuerza);
+				for(int I=0;I<26;++I)
+				{
+					const FVector V=FRotator(14+(I*37)%64,I*137.5,0).Vector()*(345+I%7*60);
+					const FVector Pos=Edad*V-FVector(0,0,610*Edad*Edad);
+					const float K=FMath::Max(0.f,1-Edad/.56f);
+					Chispas->UpdateInstanceTransform(I,FTransform((V-FVector(0,0,1220*Edad)).Rotation(),Pos,FVector(.32,.047,.047)*K),false,I==25,true);
+				}
+			}),.022f,true);
 		}
 	}
 }
@@ -1539,7 +1592,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 FString APlanetaMinas::ObjetivoMina() const
 {
 	if(Cofres.IsEmpty()) return {};
-	if(AvisoTrampa) return TEXT("¡Trampa! Sal del círculo");
+	if(AvisoTrampa) return TEXT("¡Mina! Sal del círculo");
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
 	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
@@ -1590,7 +1643,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		const bool Alerta=AvisoTrampa;
 		ActualizarEncuentros(.5f);
 		ActualizarEncuentros(.01f);
-		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f"),Alerta,Antes,K->VidaActual());
+		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f consumida=%d"),Alerta,Antes,K->VidaActual(),Trampas[0].Reloj<0 && !Trampas[0].Modelo->IsVisible());
 	}
 	if(auto* K=P->FindComponentByClass<UKitFilo>())
 	{

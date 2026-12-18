@@ -23,7 +23,7 @@ Cada baja de fauna en la mina hace dos sorteos si el primero da una llave. La ca
 
 La recogida es automática a 1,64 m con paso libre. Las llaves recogidas quedan en el perfil local y las abandonadas desaparecen en la siguiente expedición. Cada cofre consume una llave de su color. Las piezas repetidas valen 45 créditos. Los jefes siguen siendo objetivos de expedición. Su derrota ya no es un requisito de apertura.
 
-Cada expedición sortea las cinco piezas y su posición por separado. Se conservan dos cofres comunes, dos raros y uno épico. Se prueban uno o dos descansos de la curva y el resto se reparte entre salas que pueden quedar vacías o recibir varios cofres. Se evitan los puntos del viaje anterior salvo si se agotan los intentos preferentes. Se comprueban el suelo de las esquinas, la altura libre de la caja, la línea de interacción y el trayecto para una cápsula desde el camino. Si no hay una ubicación válida se omite ese cofre. Se colocan hasta 12 trampas por viaje. Las trampas comprueban ocho puntos de apoyo y evitan los cofres. Sal del círculo antes de 0,78 s. El retorno por caída descuenta un cuarto de la vida máxima, incluso si resulta letal.
+Cada expedición sortea las cinco piezas y su posición por separado. Se conservan dos cofres comunes, dos raros y uno épico. Se prueban uno o dos descansos de la curva y el resto se reparte entre salas que pueden quedar vacías o recibir varios cofres. Se evitan los puntos del viaje anterior salvo si se agotan los intentos preferentes. Se comprueban el suelo de las esquinas, la altura libre de la caja, la línea de interacción y el trayecto para una cápsula desde el camino. Si no hay una ubicación válida se omite ese cofre. Las minas comprueban ocho puntos de apoyo y evitan los cofres. Sal del círculo antes de 0,78 s. El retorno por caída descuenta un cuarto de la vida máxima, incluso si resulta letal.
 
 ## Arte y pruebas
 
@@ -43,3 +43,20 @@ Revisar manualmente el ajuste de las manos durante giros, la legibilidad de cada
 Debajo del nivel se ve el saldo de llaves comunes, raras y épicas. Arriba al centro se agrupan las reliquias y el equipo activo por objeto. Tab muestra los atributos. Encima de la barra de habilidades aparecen estados temporales, sinergias y, para objetos con activaciones, el tiempo de recarga restante. Las piezas que solo dan atributos no generan temporizadores.
 
 Para comprobar los repartos, ejecuta la prueba de Veta anterior varias veces guardando un log distinto por arranque. Ejecuta `python Tools/VerificarSorteos.py sorteo1.log sorteo2.log`. Cada arranque verifica el acceso y consumo de llaves del primer viaje y la distribución de ambos.
+
+## Encuentros del nido
+
+Se generan hasta cinco minas por expedición, tres en salas y dos en descansos si hay suelo libre. Cada mina se arma dentro de 106 cm y explota una vez tras 0,78 s. El cerco marca los 182 cm del estallido. Un obstáculo sólido detiene el daño. Las muestras ligeras ruedan al rozarlas, mientras que las cargas pesadas conservan su colisión.
+
+El Centinela y la Matriarca tienen tres fases. Conservan sus recompensas. La barra superior muestra el nombre, la vida, la fase y el ataque en preparación. Los patrones de combate son presión cercana (tijera y pulso), carga perforante y tiro de cristal. Al 66 % de vida el tiro se abre en abanico y al 30 % se acelera de nuevo. Una salva solo puede hacer daño una vez por jugador en la partida individual.
+
+### Repetir la prueba de juego
+
+Usa UnrealEditor-Cmd con el proyecto, un directorio de usuario exclusivo para cada prueba, sin menús y sin paso de tiempo fijo. Por ejemplo, desde la raíz del repositorio en PowerShell, con UnrealEditor-Cmd en PATH.
+
+```powershell
+UnrealEditor-Cmd "$PWD/JeanErick.uproject" -game -dx11 -SinMenu -PruebaNido "-UserDir=$PWD/Saved/TestFilo/" -RenderOffscreen -windowed -ResX=1152 -ResY=648 -unattended
+UnrealEditor-Cmd "$PWD/JeanErick.uproject" -game -dx11 -SinMenu -PruebaNido -NidoArcher "-UserDir=$PWD/Saved/TestArcher/" -RenderOffscreen -windowed -ResX=1152 -ResY=648 -unattended
+```
+
+Cada sesión dura 300 segundos reales desde la selección del personaje. Añadir `-NidoCorto` limita el ensayo a 32 segundos. Se usan entradas por controlador, teletransporte entre zonas y apuntado automático al enemigo cercano. Incluye pisar una mina sin esquivarla, por lo que las muertes no sirven para comparar la dificultad entre personajes. Los registros `NIDO`, `NIDO_FIN` y `VETA_PATRON` acompañan las capturas en Saved/FotosViaje. La prueba queda excluida de Shipping.

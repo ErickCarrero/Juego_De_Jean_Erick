@@ -841,7 +841,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		]
 
 		// Pasiva Instinto: aviso rojo arriba al centro.
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 175.f, 0.f, 0.f))
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 211.f, 0.f, 0.f))
 		[
 			SNew(STextBlock)
 			.Font(EstiloUI::Letra(30))

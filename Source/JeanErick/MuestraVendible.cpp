@@ -1,6 +1,8 @@
 #include "MuestraVendible.h"
 #include "CurvaBotin.h"
 #include "KitFilo.h"
+#include "GameFramework/Pawn.h"
+#include "Components/SphereComponent.h"
 #include "MonstruoPrueba.h"
 #include "AudioJE.h"
 #include "Distrito.h"
@@ -30,6 +32,21 @@ AMuestraVendible::AMuestraVendible()
 	Malla->SetSimulatePhysics(true);
 	Malla->CanCharacterStepUpOn = ECB_No;
 	Malla->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
+}
+
+void AMuestraVendible::NotifyActorBeginOverlap(AActor* Otro)
+{
+	Super::NotifyActorBeginOverlap(Otro);
+	auto* P=Cast<APawn>(Otro);
+	if(!P || !P->IsPlayerControlled() || Pesada() || bCargada || bEnJaula || !Malla->IsSimulatingPhysics()) return;
+	const FVector V=P->GetVelocity();
+	const FVector N=(GetActorLocation()-P->GetActorLocation()).GetSafeNormal2D();
+	if(V.Size2D()<20 || FVector::DotProduct(V,N)<0) return;
+	const FVector Dir=(N+.4*V.GetSafeNormal2D()).GetSafeNormal2D();
+	const double Vel=FMath::Clamp(V.Size2D()*.24,58.,135.);
+	Malla->SetPhysicsLinearVelocity(Dir*Vel+FVector(0,0,12));
+	Malla->SetPhysicsAngularVelocityInRadians(FVector::CrossProduct(FVector::UpVector,Dir)*(Vel/16.));
+	UE_LOG(LogTemp,Verbose,TEXT("Muestra rueda %s"),*Nombre);
 }
 
 void AMuestraVendible::BeginPlay()
@@ -98,6 +115,29 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 		Malla->SetMaterial(0, Material);
 	}
 	Malla->SetWorldScale3D(Escala);
+	TArray<USceneComponent*> Previos;
+	Malla->GetChildrenComponents(false,Previos);
+	for(auto* Hijo:Previos) if(Hijo && Hijo->ComponentHasTag(TEXT("SensorRodar"))) Hijo->DestroyComponent();
+	Malla->SetCollisionResponseToChannel(ECC_Pawn,Pesada()?ECR_Block:ECR_Ignore);
+	// Separar el sensor del cuerpo físico. CharacterMovement repele cuerpos solapados
+	// y de otro modo lanza la muestra varios metros por delante del jugador.
+	Malla->SetGenerateOverlapEvents(false);
+	if(!Pesada())
+	{
+		auto* Sensor=NewObject<USphereComponent>(this);
+		Sensor->ComponentTags.Add(TEXT("SensorRodar"));
+		Sensor->SetupAttachment(Malla);
+		Sensor->InitSphereRadius(52.f);
+		Sensor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Sensor->SetCollisionObjectType(ECC_WorldDynamic);
+		Sensor->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Sensor->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
+		Sensor->SetCanEverAffectNavigation(false);
+		Sensor->RegisterComponent();
+	}
+	Malla->SetMassOverrideInKg(NAME_None,Pesada()?8.f:1.25f,true);
+	Malla->SetAngularDamping(Pesada()?3.8f:2.8f);
+	Malla->SetLinearDamping(Pesada()?.8f:2.15f);
 	// Detalles únicamente visuales. La forma primaria conserva la física y el tamaño de recogida.
 	TArray<USceneComponent*> Anteriores;
 	Malla->GetChildrenComponents(false,Anteriores);
@@ -115,6 +155,8 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 			auto* Vista=NewObject<UStaticMeshComponent>(this);
 			Vista->ComponentTags.Add(TEXT("DetalleMuestra"));
 			Vista->SetupAttachment(Malla);
+			// El aspecto lo da Vista. Un núcleo redondo evita las aristas de la caja al rodar.
+			if(!Pesada()) Malla->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
 			Vista->SetStaticMesh(Modelo);
 			Vista->SetCanEverAffectNavigation(false);
 			Vista->SetCollisionEnabled(ECollisionEnabled::NoCollision);

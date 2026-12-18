@@ -579,6 +579,18 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 
 	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
 	// o muerto no se lee nada.
+	// Al comprimirse la cámara contra una pared, despejar la mira solo para el dueño.
+	if(auto* Cam=C->FindComponentByClass<UCameraComponent>(); Cam && C->IsLocallyControlled())
+	{
+		const double Dist=FVector::Dist2D(Cam->GetComponentLocation(),C->GetActorLocation());
+		const bool Ocultar=Dist<(C->GetMesh()->bOwnerNoSee ? 139. : 114.);
+		if(C->GetMesh()->bOwnerNoSee!=Ocultar)
+		{
+			TInlineComponentArray<USkeletalMeshComponent*> Partes(C);
+			for(auto* M:Partes) M->SetOwnerNoSee(Ocultar);
+		}
+		for(auto Arma:ArmasArcher) if(Arma && Arma->bOwnerNoSee!=Ocultar) Arma->SetOwnerNoSee(Ocultar);
+	}
 	const int32 Manos=ManosOcupadas();
 	const bool bLibre = !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
@@ -3360,7 +3372,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 				}
 			});
 		}
-		else if(Flecha && !bIzq && !Tensando)
+		else if(Flecha && !Tensando && !Cancelar && !Cuchillo)
 		{
 			AudioJE::Local(C,TEXT("Archer_Tensar"),.65f);
 			Tensando=true; DuracionArco=0;

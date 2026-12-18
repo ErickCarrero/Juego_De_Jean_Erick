@@ -18,7 +18,7 @@ def comprobar(ruta):
             lote[pieza] = pos.strip()
         total = re.search(r"BOTIN_VETA cofres=(\d+) trampas=(\d+)", linea)
         if total:
-            if len(lote) != 5 or total[1] != "5" or not 0 < int(total[2]) <= 12:
+            if len(lote) != 5 or total[1] != "5" or not 0 < int(total[2]) <= 5:
                 raise ValueError(f"{ruta}: reparto incompleto o fuera de límites. {linea}")
             mapas.append(frozenset(lote.values()))
             lote.clear()
@@ -27,6 +27,8 @@ def comprobar(ruta):
     for patron in (r"VETA_QA cofre=(\d+) .*acceso=1 libre=1 abierto=1", r"LLAVE_QA id=(\d+) rechazo=1 consumo=1"):
         if sorted(re.findall(patron, texto)) != list("01234"):
             raise ValueError(f"{ruta}: falló el acceso o el uso de llaves. Revisa {patron}")
+    if not re.search(r"VETA_QA trampa aviso=1 .*consumida=1", texto):
+        raise ValueError(f"{ruta}: falta aviso o la mina no se consumió")
     return mapas
 
 

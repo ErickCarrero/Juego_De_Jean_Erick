@@ -58,6 +58,8 @@ struct JEANERICK_API FAtaqueEnemigoJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
 	FName Nombre;
 
+	bool bEsquirla=false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
 	EFormaAtaqueEnemigoJE Forma = EFormaAtaqueEnemigoJE::Frontal;
 
@@ -313,6 +315,7 @@ protected:
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
 	APawn* PresaVeta() const { return Objetivo.Get(); }
+	void ImpactarCristal(APawn* P,const FAtaqueEnemigoJE& A) { GolpearA(P,A); }
 	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) GolpearA(P,D()->Ataques[0]); }
 
 	/** Datos por defecto de la clase (si no se asigno un Data Asset). */
@@ -400,6 +403,7 @@ private:
 	void PegarAlSuelo();
 	void ActualizarBarra();
 	void ActualizarAviso();
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Abanico;
 	void MostrarAviso(bool bVisible);
 	void Stagger();
 	void RevisarFase();

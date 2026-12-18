@@ -3316,6 +3316,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	// Capturas automaticas de la nave (UnrealEditor.exe JeanErick.uproject -game -FotosNave): bahia, compra con
 	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
 	FString DirectorioVeta;
+#include "PruebaNido.inl"
 	if(FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && Planeta.IsValid() && Base.IsValid())
 	{
 		auto* PCV=GetWorld()->GetFirstPlayerController();

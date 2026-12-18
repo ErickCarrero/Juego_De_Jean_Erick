@@ -1,0 +1,111 @@
+// Solo para partidas con perfil de prueba. Las entradas pasan por el controlador de Unreal.
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaNido")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
+		&& !DirectorioVeta.IsEmpty() && Planeta.IsValid() && Base.IsValid())
+	{
+		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("NidoArcher"));
+		const bool Corta=FParse::Param(FCommandLine::Get(),TEXT("NidoCorto"));
+		Base->FijarMundoActual(ANaveBase::MundoMinas);
+		Planeta->MostrarNave(true);
+		Despues(1.f,[this,Arquero,Corta](){
+			auto* Control=GetWorld()->GetFirstPlayerController();
+			if(!Control || !Control->GetPawn()) return;
+			auto* Inicial=Control->GetPawn()->FindComponentByClass<UKitFilo>();
+			if(!Inicial) return;
+			Inicial->ElegirArcher(Arquero);
+			struct FRonda
+			{
+				double Inicio=FPlatformTime::Seconds();
+				int32 Paso=-1, Tramo=-1, Ultima=-1, Muertes=0;
+				bool Caido=false;
+				TSet<FKey> Pulsadas;
+				FTimerHandle Timer;
+				TWeakObjectPtr<AMuestraVendible> Cristal;
+				FVector Punto;
+			};
+			auto R=MakeShared<FRonda>();
+			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,R,Corta](){
+				auto* PCN=GetWorld()->GetFirstPlayerController();
+				APawn* P=PCN ? PCN->GetPawn():nullptr;
+				auto* K=P ? P->FindComponentByClass<UKitFilo>():nullptr;
+				if(!K || !Planeta.IsValid()) return;
+				const double T=FPlatformTime::Seconds()-R->Inicio;
+				const int32 J=FMath::FloorToInt(T*10.);
+				if(J==R->Paso) return;
+				R->Paso=J;
+				auto Boton=[&](FKey B,bool On){
+					if(R->Pulsadas.Contains(B)==On) return;
+					if(On) R->Pulsadas.Add(B); else R->Pulsadas.Remove(B);
+					PCN->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+						B,On ? IE_Pressed:IE_Released,On?1.f:0.f,false,FPlatformTime::Cycles64()));
+				};
+				if(T>=(Corta?32.:300.))
+				{
+					for(auto B:R->Pulsadas.Array()) Boton(B,false);
+					UE_LOG(LogTemp,Display,TEXT("NIDO_FIN archer=%d segundos=%.2f muertes=%d"),K->EsArcher(),T,R->Muertes);
+					GetWorldTimerManager().ClearTimer(R->Timer);
+					GEngine->Exec(GetWorld(),TEXT("quit"));
+					return;
+				}
+				const int32 Tramo=T<8?0:T<14?1:2+int32((T-14)/57);
+				const bool Cambio=R->Tramo!=Tramo;
+				const bool Regreso=R->Caido && !K->EstaMuerto();
+				if(!R->Caido && K->EstaMuerto()) ++R->Muertes;
+				R->Caido=K->EstaMuerto();
+				if(Cambio || Regreso)
+				{
+					for(auto B:R->Pulsadas.Array()) Boton(B,false);
+					if(Cambio && Tramo>=3) Planeta->PrepararExpedicion();
+					R->Tramo=Tramo;
+					const FVector Local=Tramo==0 ? FVector(-2800,0,110) : Tramo==1 ? Planeta->PuntoBotinQA(true)+FVector(0,0,102) :
+						Tramo%2==0 ? FVector(2690,-240,105) : FVector(20850,0,-3592);
+					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local),Planeta->GetActorRotation());
+					PCN->SetControlRotation(Planeta->GetActorRotation()+FRotator(-12,0,0));
+					if(Tramo==0)
+					{
+						R->Punto=P->GetActorLocation()+P->GetActorForwardVector()*150-FVector(0,0,60);
+						R->Cristal=GetWorld()->SpawnActor<AMuestraVendible>(R->Punto,FRotator::ZeroRotator);
+						if(R->Cristal.IsValid()) R->Cristal->Configurar(TEXT("Cristal de ensayo"),30,MallaCubo.Get(),nullptr,FVector(.32),false);
+					}
+				}
+				AMonstruoPrueba* Blanco=nullptr;
+				float Dist=2500;
+				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+				{
+					if(!It->EstaVivo() || It->IsHidden() || It->GetOwner()!=Planeta.Get()) continue;
+					const float D=P->GetDistanceTo(*It);
+					if(D<Dist && FMath::Abs(P->GetActorLocation().Z-It->GetActorLocation().Z)<300){Dist=D; Blanco=*It;}
+				}
+				const bool Lucha=Tramo>=2 && !R->Caido && Blanco;
+				if(Lucha)
+				{
+					auto Vista=(Blanco->GetActorLocation()+FVector(0,0,112)-P->GetActorLocation()).Rotation();
+					Vista.Pitch=FMath::Clamp(Vista.Pitch-4.,-23.,7.);
+					PCN->SetControlRotation(Vista);
+				}
+				Boton(EKeys::W,(T>.6 && T<2.1) || (Lucha && Dist>(Arquero?850:207)));
+				Boton(EKeys::S,Lucha && Arquero && Dist<380 && J%55<32);
+				Boton(EKeys::A,Lucha && J%80<18);
+				Boton(EKeys::D,Lucha && J%80>=40 && J%80<58);
+				Boton(EKeys::LeftMouseButton,Lucha && J%(Arquero?16:6)<(Arquero?13:3));
+				Boton(EKeys::RightMouseButton,Lucha && J%130>=117);
+				Boton(EKeys::F,Lucha && J%42<3);
+				Boton(EKeys::Q,Lucha && J%91<3);
+				Boton(EKeys::R,Lucha && J%167<3);
+				Boton(EKeys::SpaceBar,Lucha && J%121<3);
+				Boton(EKeys::LeftControl,Lucha && Blanco->EstaPreparando() && J%21<4);
+				const int32 Seg=int32(T);
+				if(J==85 || J==89) FotoViaje(J==85 ? TEXT("Nido_Aviso"):TEXT("Nido_Explosion"));
+				if(Seg!=R->Ultima)
+				{
+					R->Ultima=Seg;
+					UE_LOG(LogTemp,Display,TEXT("NIDO t=%d archer=%d vida=%.0f tramo=%d distancia=%.0f rival=%.0f vel=%.0f arco=%.2f cristal=%.0f"),
+						Seg,K->EsArcher(),K->VidaActual(),Tramo,Dist,Blanco?Blanco->VidaActual():0.f,P->GetVelocity().Size2D(),K->TensionArco(),
+						R->Cristal.IsValid()?FVector::Dist2D(R->Cristal->GetActorLocation(),R->Punto):0.);
+					if(Seg==2 || Seg==8 || Seg==15 || Seg%15==3 || Seg%57==16)
+						FotoViaje(FString::Printf(TEXT("Nido_%03d"),Seg));
+				}
+			}),.08f,true);
+		});
+	}
+#endif

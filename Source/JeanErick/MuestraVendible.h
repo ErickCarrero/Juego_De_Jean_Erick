@@ -52,6 +52,7 @@ public:
 
 	/** La pega al jugador (sin fisica ni colision) o la suelta delante de el. */
 	void Recoger(AActor* Portador, bool Sonar=true);
+	virtual void NotifyActorBeginOverlap(AActor* Otro) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	void DejarEnSuelo(FVector Punto);

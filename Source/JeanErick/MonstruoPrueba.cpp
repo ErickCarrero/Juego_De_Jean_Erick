@@ -88,21 +88,25 @@ void AMonstruoPrueba::BeginPlay()
 	if(RangoVeta!=ETipoEnemigoJE::Normal)
 	{
 		const bool Reina=RangoVeta==ETipoEnemigoJE::Jefe;
-		auto* Placa=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
-		auto* Metal=LoadObject<UMaterialInterface>(nullptr,Reina ?
-			TEXT("/Game/Nave/Materiales/MI_Nave_FrascoMorado.MI_Nave_FrascoMorado") :
-			TEXT("/Game/Nave/Materiales/MI_Nave_Oro.MI_Nave_Oro"));
-		for(int32 S : {-1,1}) for(int32 I=0;I<(Reina ? 4 : 2);++I)
+		auto Crear=[this,Reina](const TCHAR* Nombre,USceneComponent* Padre)
 		{
-			auto* Pua=NewObject<UStaticMeshComponent>(this);
-			Pua->SetupAttachment(Cuerpo);
-			Pua->SetStaticMesh(Placa);
-			Pua->SetMaterial(0,I%2 ? OjoIzq->GetMaterial(0) : Metal);
-			Pua->SetRelativeLocation(FVector(27-I*25,S*(27+I*3),44-I*3));
-			Pua->SetRelativeRotation(FRotator(-30-I*5,0,-S*(24+I*7)));
-			Pua->SetRelativeScale3D(FVector(.34,.29,Reina ? .96-I*.09 : .62));
-			Pua->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Pua->RegisterComponent();
+			auto* Pieza=NewObject<UStaticMeshComponent>(this);
+			Pieza->SetupAttachment(Padre);
+			Pieza->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Botin/SM_Bio_%s.SM_Bio_%s"),Nombre,Nombre)));
+			if(!Reina) Pieza->SetMaterialByName(TEXT("Banda"),LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/MI_Nave_FrascoAmbar.MI_Nave_FrascoAmbar")));
+			Pieza->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Pieza->SetCanEverAffectNavigation(false);
+			Pieza->RegisterComponent();
+			return Pieza;
+		};
+		Corona=Crear(TEXT("Corona"),Cuerpo);
+		Crear(TEXT("Yelmo"),Cabeza);
+		for(int32 I=0;I<3;++I)
+		{
+			auto* Dardo=Crear(TEXT("Esquirla"),Raiz);
+			Dardo->SetAbsolute(true,true,true);
+			Dardo->SetVisibility(false);
+			Dardos.Add(Dardo);
 		}
 	}
 	PosAnterior=GetActorLocation();
@@ -180,9 +184,20 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->VidaMax=Reina ? 1850 : 930;
 	Dd->ResistenciaAturdir=Reina ? .65f : .38f;
 	Dd->Aguante=Reina ? 380 : 240;
-	Dd->RadioDeteccion=Reina ? 1170 : 1020;
-	Dd->RadioOlvido=1710;
-	Dd->Velocidad=Reina ? 305 : 242;
+	Dd->RadioDeteccion=Reina ? 1670 : 1490;
+	Dd->RadioOlvido=2150;
+	Dd->Velocidad=Reina ? 395 : 340;
+	Dd->Giro=14;
+	Dd->PausaEntreAtaques=FVector2D(.09f,.21f);
+	Dd->Ataques[0].Nombre=TEXT("Tijera de obsidiana");
+	Dd->Ataques[0].Telegrafo=.49f;
+	Dd->Ataques[0].Recuperacion=.43f;
+	Dd->Ataques[1].Nombre=TEXT("Carga perforante");
+	Dd->Ataques[1].Dano=Reina ? 28 : 22;
+	Dd->Ataques[1].Recuperacion=.65f;
+	Dd->Ataques[1].Enfriamiento=3.25f;
+	Dd->Ataques[1].Telegrafo=.72f;
+	Dd->Ataques[1].ColorAviso=FLinearColor(1,.25f,.03f);
 	Dd->Ataques[0].AlcanceGolpe=Reina ? 290 : 238;
 	Dd->Ataques[0].DistanciaParaUsar=Reina ? 233 : 196;
 	Dd->Ataques[0].Dano=Reina ? 24 : 20;
@@ -190,7 +205,29 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->Ataques[1].DistanciaParaUsar=Reina ? 660 : 505;
 	FFaseEnemigoJE Ira;
 	Ira.Aviso=FText::FromString(Reina ? TEXT("Frenesí de la colmena") : TEXT("Sobrecarga"));
+	Ira.UmbralVida=.66f;
+	Ira.MultTelegrafo=.92f;
+	Ira.MultVelocidad=1.1f;
+	Ira.MultDano=1.08f;
 	Dd->Fases.Add(Ira);
+	Ira.UmbralVida=.30f;
+	Ira.Aviso=FText::FromString(TEXT("Ruptura del núcleo"));
+	Ira.MultVelocidad=1.21f;
+	Ira.MultTelegrafo=.83f;
+	Ira.MultDano=1.16f;
+	Dd->Fases.Add(Ira);
+	FAtaqueEnemigoJE Tiro;
+	Tiro.Nombre=TEXT("Salva de cristal");
+	Tiro.bEsquirla=true;
+	Tiro.DistanciaMinima=480;
+	Tiro.DistanciaParaUsar=Reina ? 1520:1360;
+	Tiro.AlcanceGolpe=Tiro.DistanciaParaUsar+100;
+	Tiro.Telegrafo=.92f;
+	Tiro.Dano=Reina ? 20:16;
+	Tiro.Recuperacion=.52f;
+	Tiro.Enfriamiento=3.6f;
+	Tiro.ColorAviso=FLinearColor(.82f,.16f,1);
+	Dd->Ataques.Add(Tiro);
 	FAtaqueEnemigoJE Onda;
 	Onda.Nombre=TEXT("Pulso de fractura");
 	Onda.Forma=EFormaAtaqueEnemigoJE::Area;
@@ -211,6 +248,33 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	const float TrasMuerte=EstaVivo() ? 0.f : (1.f-RestanteMuerte())*5.f;
 	const float Colapso=FMath::SmoothStep(0.f,.38f,TrasMuerte);
 	const float Tamano=1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
+	if(Corona.IsValid())
+	{
+		const float Pulso=EstaPreparando()?ProgresoTelegrafo():0;
+		Corona->SetRelativeScale3D(FVector(1,1+.12*FaseJefe, (RangoVeta==ETipoEnemigoJE::Jefe?.92:.68)+.16*FaseJefe+.12*Pulso));
+		for(int32 I=0;I<Dardos.Num();++I)
+		{
+			if(!Dardos[I].IsValid()) continue;
+			auto* Dardo=Dardos[I].Get();
+			if(Vuelo[I]>0)
+			{
+				const FVector A=Dardo->GetComponentLocation(), B=A+Trayectoria[I]*FMath::Min(Dt,Vuelo[I]);
+				FHitResult H;
+				if(GetWorld()->SweepSingleByChannel(H,A,B,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(13),FCollisionQueryParams(NAME_None,false,this)))
+				{
+					Vuelo[I]=0;
+					AEfectoTajo::Crear(GetWorld(),H.Location,Dardo->GetComponentRotation(),48,FLinearColor(.7f,.05f,1));
+					if(auto* P=Cast<APawn>(H.GetActor()); P && !SalvaAcerto)
+					{
+						SalvaAcerto=true;
+						ImpactarCristal(P,Salva);
+					}
+				}
+				else {Vuelo[I]-=Dt; Dardo->SetWorldLocation(B);}
+			}
+			Dardo->SetVisibility(Vuelo[I]>0);
+		}
+	}
 	MostrarAturdimiento(UsaProyectilVeta() ? 134.f:190.f);
 	if(UsaProyectilVeta())
 	{
@@ -355,7 +419,8 @@ void AMonstruoPrueba::AlStagger()
 
 void AMonstruoPrueba::AlEmpezarAtaque(const FAtaqueEnemigoJE& A)
 {
-	if(UsaProyectilVeta() && PresaVeta())
+	if(RangoVeta!=ETipoEnemigoJE::Normal) UE_LOG(LogTemp,Display,TEXT("VETA_PATRON %s fase=%d ataque=%s"),*NombreVisible().ToString(),FaseJefe+1,*A.Nombre.ToString());
+	if((UsaProyectilVeta() || A.bEsquirla) && PresaVeta())
 	{
 		BlancoVeta=PresaVeta()->GetActorLocation();
 		SetActorRotation(FRotator(0,(BlancoVeta-GetActorLocation()).Rotation().Yaw,0));
@@ -363,6 +428,24 @@ void AMonstruoPrueba::AlEmpezarAtaque(const FAtaqueEnemigoJE& A)
 }
 void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 {
+	if(A.bEsquirla)
+	{
+		const FVector Boca=GetActorLocation()+GetActorForwardVector()*105+FVector(0,0,126);
+		if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,90),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
+		Salva=A;
+		SalvaAcerto=false;
+		const float Rapidez=940+75*FaseJefe;
+		for(int32 I=0;I<Dardos.Num();++I)
+		{
+			if(!Dardos[I].IsValid() || (I>0 && FaseJefe==0)) continue;
+			Trayectoria[I]=(BlancoVeta-Boca).GetSafeNormal().RotateAngleAxis(I==0?0:(I==1?14:-14),FVector::UpVector)*Rapidez;
+			Vuelo[I]=(A.AlcanceGolpe-105)/Rapidez;
+			Dardos[I]->SetWorldLocationAndRotation(Boca,Trayectoria[I].Rotation());
+			Dardos[I]->SetWorldScale3D(FVector(1.3));
+		}
+		AudioJE::Mundo(this,TEXT("Fundidor_Proyectil"),Boca);
+		return;
+	}
 	if(!UsaProyectilVeta() || !ProyectilVeta) return;
 	const FVector Boca=GetActorTransform().TransformPosition(EsVoladorVeta() ? FVector(42,0,52) : FVector(73,0,72));
 	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
@@ -397,8 +480,17 @@ void AMonstruoPrueba::AlMorir()
 		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
 	CancelarProyectil();
 }
+void AMonstruoPrueba::AlCambiarFase(int32 NuevaFase)
+{
+	if(RangoVeta==ETipoEnemigoJE::Normal) return;
+	const FVector Punto=GetActorLocation()+FVector(0,0,135);
+	for(int I=0;I<4;++I) AEfectoTajo::Crear(GetWorld(),Punto,FRotator(0,I*90,24),175,FLinearColor(.76f,.12f,1),.45f);
+	AudioJE::Mundo(this,TEXT("Fundidor_Morir"),Punto,.78f);
+}
+
 void AMonstruoPrueba::CancelarProyectil()
 {
+	for(int32 I=0;I<Dardos.Num();++I){Vuelo[I]=0; if(Dardos[I].IsValid()) Dardos[I]->SetVisibility(false);}
 	VidaProyectil=0;
 	if(ProyectilVeta) ProyectilVeta->SetVisibility(false);
 }

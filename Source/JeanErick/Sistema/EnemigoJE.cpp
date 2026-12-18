@@ -523,6 +523,9 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 	}
 	APawn* Jugador = Objetivo.Get();
+	// Una flecha o un aturdimiento pueden saltarse la transición desde Quieto.
+	if(Tipo()!=ETipoEnemigoJE::Normal && EstaVivo() && Jugador && !IsHidden() && Jugador->GetDistanceTo(this)<DatosEnUso->RadioOlvido)
+		CrearBarraJefe();
 	EsperaVoz -= DeltaSeconds;
 	if (Estado==EEstadoEnemigoJE::Quieto && EsperaVoz<=0)
 	{
@@ -587,6 +590,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const float Retroceso = Dist<Deseada*.57f ? .76f : 0.f;
 			Desplazar((FVector(-Frente.Y,Frente.X,0)*Lateral - Frente*Retroceso)*Vel*DeltaSeconds);
 		}
+		if(Tipo()!=ETipoEnemigoJE::Normal && Dist>1 && Dist<CapsulaCuerpo->GetScaledCapsuleRadius()+66)
+			Desplazar(-Hacia.GetSafeNormal2D()*FMath::Min(175.f*DeltaSeconds,CapsulaCuerpo->GetScaledCapsuleRadius()+66-Dist));
 		if (Dist > Deseada)
 		{
 			const FVector Directo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
@@ -637,6 +642,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 
 	case EEstadoEnemigoJE::Atacando:
 	{
+		const float ContactoCarga=Tipo()==ETipoEnemigoJE::Normal ? RadioCargaJE :
+			CapsulaCuerpo->GetScaledCapsuleRadius()+63.f;
 		// Embestida: recorre su distancia en 0.35 s y golpea a todo lo que toca en el camino.
 		const FAtaqueEnemigoJE* A = AtaqueActual();
 		if (!A)
@@ -654,8 +661,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const FVector V = PeonEnRuta->GetActorLocation() - Desde;
 			const float Frente = FVector::DotProduct(V,GetActorForwardVector());
 			const float Lado = FVector::DotProduct(V,GetActorRightVector());
-			if (Frente < 0.f || Frente > Paso + RadioCargaJE || FMath::Abs(Lado) >= RadioCargaJE) continue;
-			const float Contacto = Frente - FMath::Sqrt(RadioCargaJE * RadioCargaJE - Lado * Lado);
+			if (Frente < 0.f || Frente > Paso + ContactoCarga || FMath::Abs(Lado) >= ContactoCarga) continue;
+			const float Contacto = Frente - FMath::Sqrt(ContactoCarga * ContactoCarga - Lado * Lado);
 			if (Contacto <= Paso && AlNivelJE(this,PeonEnRuta))
 				Paso = FMath::Min(Paso,FMath::Max(0.f,Contacto + .05f));
 		}
@@ -672,8 +679,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const FVector Cerca = FMath::ClosestPointOnSegment(Centro,Desde,FVector(Hasta.X,Hasta.Y,Desde.Z));
 			const FVector Relativo = Centro - InicioEmbestida;
 			if (FVector::DotProduct(Relativo,GetActorForwardVector()) >= 0.f
-				&& FMath::Abs(FVector::DotProduct(Relativo,GetActorRightVector())) <= RadioCargaJE
-				&& FVector::Dist2D(Centro,Cerca) <= RadioCargaJE && AlNivelJE(this,P))
+				&& FMath::Abs(FVector::DotProduct(Relativo,GetActorRightVector())) <= ContactoCarga
+				&& FVector::Dist2D(Centro,Cerca) <= ContactoCarga && AlNivelJE(this,P))
 			{
 				GolpeadosEmbestida.Add(P);
 				GolpearA(P, *A);
@@ -772,6 +779,29 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 		MatRelleno->SetVectorParameterValue(TEXT("Color"), A.ColorAviso);
 		MatBorde->SetScalarParameterValue(TEXT("Fuerza"), 0.35f);
 	}
+	if(A.bEsquirla && FaseJefe>0 && MatBorde)
+	{
+		if(Abanico.IsEmpty()) for(int32 I=0;I<2;++I)
+		{
+			auto* Haz=NewObject<UStaticMeshComponent>(this);
+			Haz->SetupAttachment(Raiz);
+			Haz->SetStaticMesh(Cubo);
+			Haz->SetMaterial(0,MatBorde);
+			Haz->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Haz->SetCastShadow(false);
+			Haz->RegisterComponent();
+			Abanico.Add(Haz);
+		}
+		for(int32 I=0;I<Abanico.Num();++I)
+		{
+			auto* Haz=Abanico[I].Get();
+			const FRotator Angulo(0,I?14:-14,0);
+			const float Largo=A.AlcanceGolpe-105;
+			Haz->SetRelativeLocationAndRotation((FVector(105,0,3)+Angulo.Vector()*Largo*.5)/GetActorScale3D(),Angulo);
+			Haz->SetRelativeScale3D(FVector(Largo/100,.45,.02)/GetActorScale3D());
+			Haz->SetVisibility(true);
+		}
+	}
 	MostrarAviso(true);
 	EmitirVoz(A.SonidoAviso,.94f);
 	AlEmpezarAtaque(A);
@@ -779,6 +809,7 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 
 void AEnemigoJE::MostrarAviso(bool bVisible)
 {
+	if(!bVisible) for(auto Haz:Abanico) if(Haz.IsValid()) Haz->SetVisibility(false);
 	AvisoBorde->SetVisibility(bVisible && MatBorde != nullptr);
 	AvisoRelleno->SetVisibility(bVisible && MatRelleno != nullptr);
 }
@@ -808,8 +839,9 @@ void AEnemigoJE::ActualizarAviso()
 	default:
 	{
 		const bool bEmb = A->Forma == EFormaAtaqueEnemigoJE::Embestida;
-		const float Largo = bEmb ? A->DistanciaEmbestida + RadioCargaJE : A->AlcanceGolpe;
-		const float Ancho = UsaProyectilVeta() ? 52.f : 2.f * (bEmb ? RadioCargaJE : SemiAnchoJE(*A));
+		const float RadioAviso=Tipo()==ETipoEnemigoJE::Normal ? RadioCargaJE : CapsulaCuerpo->GetScaledCapsuleRadius()+63.f;
+		const float Largo = bEmb ? A->DistanciaEmbestida + RadioAviso : A->AlcanceGolpe;
+		const float Ancho = (UsaProyectilVeta() || A->bEsquirla) ? 52.f : 2.f * (bEmb ? RadioAviso : SemiAnchoJE(*A));
 		AvisoBorde->SetRelativeLocation(FVector(Largo * 0.5f, 0.f, Z));
 		AvisoBorde->SetRelativeScale3D(FVector(Largo / 100.f, Ancho / 100.f, 0.02f));
 		AvisoRelleno->SetRelativeLocation(FVector(Largo * P * 0.5f, 0.f, Z + 1.f));
@@ -845,7 +877,7 @@ void AEnemigoJE::Golpear()
 	}
 	EmitirVoz(A->SonidoAtaque);
 	AlGolpear(*A);
-	if(UsaProyectilVeta()){TerminarAtaque(); return;}
+	if(UsaProyectilVeta() || A->bEsquirla){TerminarAtaque(); return;}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
@@ -1096,12 +1128,15 @@ void AEnemigoJE::CrearBarraJefe()
 	const float AnchoBarra = bJefe ? 720.f : 520.f;
 	const FLinearColor ColorBarra = bJefe ? FLinearColor(0.85f, 0.18f, 0.12f) : FLinearColor(0.9f, 0.55f, 0.15f);
 	BarraJefe = SNew(SOverlay)
-		.Visibility_Lambda([Yo]() { return UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+		.Visibility_Lambda([Yo]() { return !Yo.IsValid() || !Yo->EstaVivo() || Yo->IsHidden() || UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(0.f, 92.f, 0.f, 0.f))
+		.Padding(FMargin(0.f, 118.f, 0.f, 0.f))
 		[
+			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(.008f,.012f,.026f,.76f)).Padding(9,4)
+			[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot()
 			.AutoHeight()
@@ -1111,7 +1146,9 @@ void AEnemigoJE::CrearBarraJefe()
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", bJefe ? 18 : 14))
 				.ColorAndOpacity(FLinearColor(1.f, 0.93f, 0.85f))
 				.ShadowOffset(FVector2D(1.f, 1.f))
-				.Text_Lambda([Yo]() { return Yo.IsValid() ? Yo->NombreVisible() : FText::GetEmpty(); })
+				.Text_Lambda([Yo]() { if(!Yo.IsValid()) return FText::GetEmpty();
+					return FText::FromString(FString::Printf(TEXT("%s   /   FASE %d     %d / %d"),*Yo->NombreVisible().ToString(),
+						Yo->FaseJefe+1,FMath::CeilToInt(Yo->VidaActual()),FMath::CeilToInt(Yo->VidaMaxima()))); })
 			]
 			+ SVerticalBox::Slot()
 			.AutoHeight()
@@ -1119,7 +1156,7 @@ void AEnemigoJE::CrearBarraJefe()
 			[
 				SNew(SBox)
 				.WidthOverride(AnchoBarra)
-				.HeightOverride(bJefe ? 14.f : 10.f)
+				.HeightOverride(bJefe ? 18.f : 14.f)
 				[
 					SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -1144,10 +1181,13 @@ void AEnemigoJE::CrearBarraJefe()
 				SNew(STextBlock)
 				.Font(FCoreStyle::GetDefaultFontStyle("Italic", 12))
 				.ColorAndOpacity(FLinearColor(1.f, 0.7f, 0.4f))
-				.Text_Lambda([Yo]() { return Yo.IsValid() && Yo->TextoFaseRestante > 0.f ? Yo->TextoFase : FText::GetEmpty(); })
+				.Text_Lambda([Yo]() { if(!Yo.IsValid()) return FText::GetEmpty();
+					if(Yo->EstaPreparando() && Yo->AtaqueActual()) return FText::FromName(Yo->AtaqueActual()->Nombre);
+					return Yo->TextoFaseRestante > 0.f ? Yo->TextoFase : FText::GetEmpty(); })
+			]
 			]
 		];
-	GEngine->GameViewport->AddViewportWidgetContent(BarraJefe.ToSharedRef(), 5);
+	GEngine->GameViewport->AddViewportWidgetContent(BarraJefe.ToSharedRef(), 32);
 }
 
 void AEnemigoJE::QuitarBarraJefe()

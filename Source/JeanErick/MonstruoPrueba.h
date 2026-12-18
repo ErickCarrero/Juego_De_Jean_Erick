@@ -44,10 +44,17 @@ protected:
 	virtual void AlStagger() override;
 	void MostrarAturdimiento(float Altura);
 	float CaidaPolilla=0.f;
-	virtual bool EnVuelo() const override { return VidaProyectil > 0.f; }
+	virtual bool EnVuelo() const override { return VidaProyectil > 0.f || Vuelo[0]>0 || Vuelo[1]>0 || Vuelo[2]>0; }
 	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
 	float VidaProyectil=0.f;
+	TWeakObjectPtr<UStaticMeshComponent> Corona;
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Dardos;
+	float Vuelo[3]={};
+	FVector Trayectoria[3]={};
+	FAtaqueEnemigoJE Salva;
+	bool SalvaAcerto=false;
+	virtual void AlCambiarFase(int32 NuevaFase) override;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> ProyectilVeta;
 
