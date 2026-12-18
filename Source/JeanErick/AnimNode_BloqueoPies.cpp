@@ -1,6 +1,8 @@
 #include "AnimNode_BloqueoPies.h"
 
 #include "Animation/AnimInstanceProxy.h"
+#include "ComponenteCombateJE.h"
+#include "FiloAnimInstance.h"
 #include "KitFilo.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNode_BloqueoPies)
@@ -13,6 +15,10 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && !Kit->EsArcher();
+	const auto* Anim=Cast<UFiloAnimInstance>(Instancia);
+	// PreUpdate puede ver el peso anterior. Ceder el brazo al iniciar el golpe.
+	PesoKatana=Anim && bFilo && !Manos && !bCarga && !Kit->EnGuardia() && !Instancia->IsAnyMontagePlaying()
+		&& !(Kit->DatosCombate() && Kit->DatosCombate()->Atacando()) ? Anim->CarreraKatana : 0.f;
 }
 
 void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -68,7 +74,8 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		FTransform M = Output.Pose.GetComponentSpaceTransform(I);
 		// IK de dos segmentos en espacio de malla para el manillar de Forja.
 		const auto& HombroCarga=bIzquierda ? Hombro : HombroDer;
-		const float PesoMano=bIzquierda ? PesoCarga : PesoDer;
+		const bool Katana=!bIzquierda && PesoDer<=.001f && PesoKatana>.001f;
+		const float PesoMano=bIzquierda ? PesoCarga : Katana ? PesoKatana : PesoDer;
 		if(PesoMano>.001f && HombroCarga.IsValidToEvaluate(Huesos))
 		{
 			const auto IH=HombroCarga.GetCompactPoseIndex(Huesos);
@@ -80,11 +87,23 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			const double A=U.Size(), B=V.Size(), Signo=bIzquierda ? 1. : -1.;
 			if(A>1 && B>1)
 			{
-				const FVector Destino=Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
+				FVector Destino=Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
 					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*24,28,103);
+				double Paso=0;
+				if(Katana)
+				{
+					// En espacio de malla +Y es frente y -X es la derecha.
+					// Tomar la fase real de los pies, incluso con Motion Matching.
+					auto Avance=[&](const FBoneReference& Pie){
+						return Output.Pose.GetComponentSpaceTransform(Pie.GetCompactPoseIndex(Huesos)).GetLocation().Y;
+					};
+					Paso=FMath::Clamp((Avance(PieDer)-Avance(PieIzq))/90.,-1.,1.);
+					const double Inclinado=FMath::SmoothStep(12.,43.,Origen.Y);
+					Destino=FVector(-41.-2.*Paso,-38.-4.*Paso,Origen.Z-35.+30.*Inclinado+2.*Paso);
+				}
 				const FVector Objetivo=Destino-Origen;
 				const FVector Dir=Objetivo.GetSafeNormal();
-				const FVector Polo=FVector::VectorPlaneProject(FVector(Signo*.65,-1,-.5),Dir).GetSafeNormal();
+				const FVector Polo=FVector::VectorPlaneProject(Katana ? FVector(-.6,-1,.55) : FVector(Signo*.65,-1,-.5),Dir).GetSafeNormal();
 				const double Dist=FMath::Clamp(Objetivo.Size(),FMath::Abs(A-B)+.1,A+B-.1);
 				const double X=(A*A-B*B+Dist*Dist)/(2*Dist);
 				const FVector Flexion=Dir*X+Polo*FMath::Sqrt(FMath::Max(0.,A*A-X*X));
@@ -97,7 +116,17 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 				C.SetLocation(Origen+Q1.RotateVector(U));
 				C.SetRotation(Q2*C.GetRotation());
 				M.SetLocation(C.GetLocation()+Q2.RotateVector(V));
-				if(Manos && (bIzquierda || Manos==2))
+				if(Katana)
+				{
+					// Girar el agarre con la muñeca, sin separar la malla del arma.
+					const FVector Eje=FVector(-104.1,-2.4,14.2).GetSafeNormal();
+					const FVector Hoja=FVector(.86,-.85,-.28+.06*Paso).GetSafeNormal();
+					const FQuat Neutra=FQuat::FindBetweenNormals(V.GetSafeNormal(),(Dir*Dist-Flexion).GetSafeNormal())
+						*Output.Pose.GetComponentSpaceTransform(IC).GetRotation()*Huesos.GetRefPoseTransform(I).GetRotation();
+					const FQuat Agarre=FQuat::FindBetweenNormals(Neutra.RotateVector(Eje),Hoja)*Neutra;
+					M.SetRotation(FQuat::Slerp(M.GetRotation(),Agarre,PesoMano).GetNormalized());
+				}
+				else if(Manos && (bIzquierda || Manos==2))
 				{
 					// Apoyar el cristal por debajo o abrazar los laterales de la jaula.
 					const FVector Dedos=Output.Pose.GetComponentSpaceTransform(Punta.GetCompactPoseIndex(Huesos)).GetLocation()
@@ -178,7 +207,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		}
 	};
 	AlinearMano(Codo,Mano,Dedo,true);
-	if (CarreraLibre > .001f || PesoCarga>.001f)
+	if (CarreraLibre > .001f || PesoCarga>.001f || PesoKatana>.001f)
 		AlinearMano(CodoDer,ManoDer,DedoDer,false);
 	const FBoneReference* Refs[2][3] = { { &PieIzq, &BolaIzq, &ObjetivoIzq }, { &PieDer, &BolaDer, &ObjetivoDer } };
 

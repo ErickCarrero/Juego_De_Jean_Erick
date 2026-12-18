@@ -83,6 +83,7 @@ private:
 	int32 Manos=0;
 	float Ajuste=0;
 	float PesoDer=0;
+	float PesoKatana=0;
 	float PesoCarga=0;
 	float Dt = 0.f;
 };

@@ -2956,6 +2956,14 @@ void UKitFilo::PrepararVistas()
 			const FVector Dedos = (M->GetSocketLocation(TEXT("middle_03_l"))-Mano).GetSafeNormal();
 			const double Desvio = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Antebrazo,Dedos)));
 			const bool bSprintLibre = FCString::Strcmp(Nombre,TEXT("sprint"))==0;
+			FVector Base, Punta;
+			if(Equipo && !Equipo->EstaEnvainada() && Equipo->LineaHoja(Base,Punta))
+			{
+				const auto Actor=Personaje()->GetActorTransform();
+				const FVector Hoja=Actor.InverseTransformVectorNoScale((Punta-Base).GetSafeNormal());
+				const FVector Der=Actor.InverseTransformPosition(M->GetSocketLocation(TEXT("hand_r")));
+				UE_LOG(LogTemp,Display,TEXT("CARRERA_KATANA %s mano=%s hoja=%s atras=%d"),Nombre,*Der.ToString(),*Hoja.ToString(),int32(Der.X<-12 && Hoja.X<-.4 && Hoja.Y<-.35));
+			}
 			UE_LOG(LogTemp,Display,TEXT("POSTURA %s v=%.0f cadera=%.2f torso=%.2f vaina=%.2f guardia=%d envainada=%d muneca=%.1f dedos=%.1f valida=%d"),
 				Nombre,Personaje()->GetVelocity().Size2D(),Anim?Anim->PesoBaseCombate:0.f,Anim?Anim->PesoEnArmas:0.f,Anim?Anim->PesoVaina:0.f,
 				int32(bGuardia),int32(Equipo && Equipo->EstaEnvainada()),Angulo,Desvio,int32(Anim && Angulo<21. && (!bSprintLibre || (Desvio<12. && Anim->ManosLibres>.95f))));
@@ -2969,7 +2977,18 @@ void UKitFilo::PrepararVistas()
 		Despues(3.15f,[Ver](){Ver(TEXT("avance"));});
 		Despues(3.25f,[this](){Combo();});
 		Despues(3.52f,[Ver](){Ver(TEXT("movil"));});
-		Despues(3.9f,[this](){PruebaMover=FVector::ZeroVector;});
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaKatana")))
+		{
+			Despues(3.95f,[this](){Movimiento->bPruebaSprint=true;});
+			Despues(4.65f,[Ver](){Ver(TEXT("sprint_armado"));});
+			Despues(4.73f,[this](){
+				if(auto* Camara=Personaje()->FindComponentByClass<USpringArmComponent>())
+					Camara->SetWorldRotation(FRotator(-10.f,0.f,0.f));
+			});
+			Despues(5.05f,[Ver](){Ver(TEXT("espalda"));});
+			Despues(5.35f,[this](){PruebaMover=FVector::ZeroVector; Movimiento->bPruebaSprint=false;});
+		}
+		else Despues(3.9f,[this](){PruebaMover=FVector::ZeroVector;});
 		Despues(5.7f,[Ver](){Ver(TEXT("renovada"));});
 		Despues(7.1f,[Ver](){Ver(TEXT("retorno"));});
 		Despues(8.55f,[Ver](){Ver(TEXT("final"));});
