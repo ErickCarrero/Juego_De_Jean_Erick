@@ -6,6 +6,14 @@ Los vídeos son revisiones de Blender sin la mezcla de locomoción, los efectos 
 
 ## Alcance
 
+### Carrera con la katana desenvainada
+
+Generar con `blender -b --python-exit-code 1 -P Arte/Ritmo/CarreraKatana.py -- Arte/Ritmo/Filo`. El ciclo dura 28 intervalos a 60 fps. La capa desde spine_01 sigue al grupo Pasos y se mezcla antes de la vaina y los montajes. Los pies del archivo de Blender sirven para previsualizar la zancada. Unreal conserva las piernas de locomoción.
+
+Importar con ImportarRitmo.py y `-SoloCarreraKatana`. Para reconstruir el grafo usar Tools/ConstruirBusquedaFilo.py con `-SoloBusquedaFilo`. Verificar con `-game -PruebaVistas -PruebaPostura -PruebaKatana` en un perfil aislado. Buscar CARRERA_KATANA con atras=1 en avance, sprint_armado y espalda, y atras=0 en movil.
+
+### Personajes y acciones
+
 - 25 secuencias de Filo. Incluyen los tres cortes, ataque fuerte, paso, círculo, impacto, guardia, giros, salida, frenada, marcha, carrera, sprint, salto y evasión. Se mantienen las poses estáticas de vaina y brazo. Agarre.py articula quince huesos de la mano en seis ataques.
 - Archer conserva su carga, con aproximación al anclaje y una suelta animada a partir de 0,46 s. Los disparos anteriores a ese momento vuelven desde la pose alcanzada. La daga tiene un clip propio con contacto en el cuadro 14 de 60 a velocidad 1,65 (0,141 s). Los eventos de daño y el proyectil siguen en KitFilo. Humo conserva la trayectoria del frasco.
 - Cinco gestos comunes. Avión y Sentarse cierran con una pose completa para evitar que una clave parcial herede el pie o la mirada anterior.

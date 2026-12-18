@@ -3,6 +3,7 @@
 
 #include "MovimientoFilo.h"
 #include "KitFilo.h"
+#include "EquipoJE.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -401,6 +402,15 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Plantado = (bQuiereMoverse || !bEnSuelo) ? 0.f : 1.f-FMath::SmoothStep(10.f,85.f,Velocidad);
 	PesoBaseCombate = FMath::Lerp(PesoBaseCombate,Alerta*Plantado,1.f-FMath::Exp(-(Plantado>0.f?12.f:28.f)*Dt));
 	const float Vaina = Kit ? Kit->GestoVaina() : 0.f;
+	// Base del torso antes de los slots. Los montajes entran y salen sobre
+	// la carrera sin obligar al brazo a pasar por la pose desarmada.
+	const auto* Equipo=Kit && !Kit->EsArcher() && Kit->EnArmas() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+	const bool PuedeLlevar=Equipo && !Equipo->EstaEnvainada() && !Kit->bEmpujaCarga && !Kit->ManosOcupadas()
+		&& !Kit->EnGuardia() && !Kit->EnCirculo();
+	const float Frente=FVector::DotProduct(V.GetSafeNormal2D(),C->GetActorForwardVector());
+	const float Meta=PuedeLlevar && Mov->IsMovingOnGround() ? FMath::SmoothStep(260.f,540.f,Velocidad)
+		*FMath::SmoothStep(.05f,.65f,Frente)*(1.f-Vaina) : 0.f;
+	CarreraKatana=Equipo ? FMath::Lerp(CarreraKatana,Meta,1.f-FMath::Exp(-19.f*Dt)) : 0.f;
 	PesoVaina = FMath::Lerp(PesoVaina,Vaina,1.f-FMath::Exp(-32.f*Dt));
 	// En carrera sin katana alinear hasta la última falange, sin tocar el agarre al atacar.
 	const bool bOcupadas = bMontaje || (Kit && Kit->EnArmas());
