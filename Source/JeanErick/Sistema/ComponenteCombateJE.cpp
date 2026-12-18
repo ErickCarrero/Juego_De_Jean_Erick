@@ -797,7 +797,7 @@ void UComponenteCombateJE::TickPaso(ACharacter* C, const FPasoAtaqueJE& P, float
 }
 
 float UComponenteCombateJE::GolpeDirecto(AActor* Objetivo, float DanoBase, FGameplayTag Tipo, float Aturdir, float Empuje,
-	const FImpactoJE& ImpactoHab, const FVector& Desde, bool bFeedback)
+	const FImpactoJE& ImpactoHab, const FVector& Desde, bool bFeedback, const FVector* Contacto)
 {
 	ACharacter* C = Personaje();
 	if (!C || !Objetivo)
@@ -813,7 +813,7 @@ float UComponenteCombateJE::GolpeDirecto(AActor* Objetivo, float DanoBase, FGame
 		FPasoAtaqueJE Paso;
 		Paso.Tipo = Tipo;
 		Paso.Impacto = ImpactoHab;
-		Impacto(Objetivo, Info, Paso, nullptr, bFeedback);
+		Impacto(Objetivo, Info, Paso, Contacto, bFeedback);
 	}
 	return Hecho;
 }

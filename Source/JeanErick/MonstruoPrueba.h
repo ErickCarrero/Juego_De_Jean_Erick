@@ -41,6 +41,9 @@ protected:
 	virtual void AlEmpezarAtaque(const FAtaqueEnemigoJE& A) override;
 	virtual void AlGolpear(const FAtaqueEnemigoJE& A) override;
 	virtual void AlMorir() override;
+	virtual void AlStagger() override;
+	void MostrarAturdimiento(float Altura);
+	float CaidaPolilla=0.f;
 	virtual bool EnVuelo() const override { return VidaProyectil > 0.f; }
 	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;

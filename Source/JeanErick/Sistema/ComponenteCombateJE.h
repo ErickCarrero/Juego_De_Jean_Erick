@@ -137,7 +137,7 @@ public:
 	 *  multiplicadores y critico, aturdir, empuje, y el impacto completo (pausa, sacudida, sonido, particulas, efectos
 	 *  del personaje). bFeedback = false: sin pausa ni sacudida (golpes muy seguidos). Devuelve el dano hecho. */
 	float GolpeDirecto(AActor* Objetivo, float DanoBase, FGameplayTag Tipo, float Aturdir, float Empuje, const FImpactoJE& Impacto,
-		const FVector& Desde, bool bFeedback = true);
+		const FVector& Desde, bool bFeedback = true, const FVector* Contacto = nullptr);
 
 private:
 	ACharacter* Personaje() const;

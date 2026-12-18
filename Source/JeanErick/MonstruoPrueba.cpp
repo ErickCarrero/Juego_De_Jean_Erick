@@ -2,6 +2,7 @@
 #include "PlanetaMinas.h"
 #include "MuestraVendible.h"
 #include "AudioJE.h"
+#include "KitFilo.h"
 #include "Distrito.h"
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
@@ -207,14 +208,30 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 {
+	const float TrasMuerte=EstaVivo() ? 0.f : (1.f-RestanteMuerte())*5.f;
+	const float Colapso=FMath::SmoothStep(0.f,.38f,TrasMuerte);
+	const float Tamano=1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
+	MostrarAturdimiento(UsaProyectilVeta() ? 134.f:190.f);
 	if(UsaProyectilVeta())
 	{
 		const float T=ProgresoTelegrafo();
 		const bool Aire=EsVoladorVeta();
-		const float Escala=FMath::Max(.01f,FMath::SmoothStep(.75f,1.f,RestanteMuerte()));
-		Cuerpo->SetRelativeScale3D(FVector(Escala,Escala,Escala*(1+.14f*T)));
-		Cuerpo->SetRelativeLocationAndRotation(FVector(-T*8,0,Aire ? 51+7*FMath::Sin(Tiempo*5) : 55+1.2*FMath::Sin(Tiempo*6)),
-			FRotator(EstaAturdido() ? -25 : T*7,0,Aire ? 13*FMath::Sin(Tiempo*4):0));
+		const float Reaccion=FuerzaGolpeado();
+		const float Recoil=Estado==EEstadoEnemigoJE::Recuperando && AtaqueActual() ?
+			1.f-FMath::SmoothStep(.0f,.26f,AtaqueActual()->Recuperacion-Reloj):0.f;
+		const float ImpactoSuelo=FMath::Sqrt(CaidaPolilla/490.f);
+		const float Rebote=Aire && TrasMuerte>ImpactoSuelo ?
+			9.f*FMath::Sin(PI*FMath::Clamp((TrasMuerte-ImpactoSuelo)/.19f,0.f,1.f)):0.f;
+		const float Caida=Aire ? FMath::Min(CaidaPolilla,490.f*TrasMuerte*TrasMuerte)-Rebote : 0.f;
+		const float Z=Aire ? 51+7*FMath::Sin(Tiempo*5)*(1-Colapso)-Caida :
+			55+1.2*FMath::Sin(Tiempo*6)-18*Colapso;
+		const float Hundido=EstaAturdido() ? (Aire ? 24.f : 12.f) : 0.f;
+		const FVector Sacudida=DesplazamientoGolpe()*(Aire ? 1.4f : .8f);
+		const FRotator Actitud=FRotator((EstaAturdido() ? -25 : T*7)-Recoil*12-12*Colapso,0,
+			Aire ? 10*FMath::Sin(Tiempo*4)+148*Colapso : 26*Colapso);
+		Cuerpo->SetRelativeScale3D(FVector(Tamano,Tamano,Tamano*(1+.1f*T-.11f*Reaccion)));
+		Cuerpo->SetRelativeLocationAndRotation(Sacudida+FVector(-T*8-Recoil*17,0,Z-Hundido-(Aire?14:7)*Reaccion),
+			Actitud+LadeoGolpe());
 		if(!ProyectilVeta) return;
 		if(VidaProyectil>0)
 		{
@@ -246,7 +263,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	const float Golpe = Ataque+Salida;
 	const float Recoge = Carga*(1.f-Ataque);
 	const bool bTambalea = Estado == EEstadoEnemigoJE::Stagger;
-	const float Vivo = FMath::Max(.01f,FMath::SmoothStep(.75f,1.f,RestanteMuerte()));
+	const float Vivo = Tamano;
 	const float Susto = FuerzaGolpeado();
 	const float Paso = Estado==EEstadoEnemigoJE::Persiguiendo ? FMath::Sin(Tiempo*10.f) : 0.f;
 	const float Aire = FMath::Sin(Tiempo*3.f);
@@ -254,7 +271,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	const float Ancho = 1.f+.2f*Recoge+.06f*Susto-.025f*Paso;
 	const FVector Centro = DesplazamientoGolpe()+FVector(8*Golpe,0,(65*Vertical+6)*Vivo);
 	const FRotator Giro = LadeoGolpe()+FRotator(9*Recoge-13*Golpe-(bTambalea ? 14.f : 0.f),0,
-		(bTambalea ? 10.f*FMath::Sin(Tiempo*12.f) : Paso*4.f)+32*(1-Vivo));
+		(bTambalea ? 10.f*FMath::Sin(Tiempo*12.f) : Paso*4.f)+18*Colapso);
 	if(bQuitina)
 	{
 		const float Viaje=FVector::Dist2D(PosAnterior,GetActorLocation());
@@ -263,10 +280,10 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		FasePaso=FMath::Fmod(FasePaso+FMath::Min(Viaje,36.f)*2.f*PI/142.f,2.f*PI);
 		const bool bCarga=Estado==EEstadoEnemigoJE::Atacando;
 		const float Estira=bCarga ? 1.f : Golpe;
-		const FVector Pecho=DesplazamientoGolpe()+FVector(12*Estira-11*Recoge,0,84+3*Aire-22*Recoge-12*Susto+Marcha*4*FMath::Cos(2*FasePaso))*Vivo;
+		const FVector Pecho=DesplazamientoGolpe()+FVector(12*Estira-11*Recoge,0,84+3*Aire-22*Recoge-12*Susto+Marcha*4*FMath::Cos(2*FasePaso)-43*Colapso-(EstaAturdido()?17:0))*Vivo;
 		Cuerpo->SetRelativeLocationAndRotation(Pecho,Giro);
 		Cuerpo->SetRelativeScale3D(FVector(Vivo));
-		const FVector Foco=Pecho+Giro.RotateVector(FVector(52+25*Estira-10*Recoge,0,19+5*Aire)*Vivo);
+		const FVector Foco=Pecho+Giro.RotateVector(FVector(52+25*Estira-10*Recoge,0,19+5*Aire-25*Colapso-15*Susto)*Vivo);
 		Cabeza->SetRelativeLocationAndRotation(Foco,Giro);
 		Cabeza->SetRelativeScale3D(FVector(Vivo));
 		for(int32 S : {-1,1})
@@ -289,8 +306,8 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			const int32 J=I%3-1;
 			const float F=FasePaso+(I%2)*PI;
 			const FVector A=Pecho+Giro.RotateVector(FVector(33*J-9,32*S,-6)*Vivo);
-			const FVector Pie=FVector(79*J-9+Marcha*34*FMath::Cos(F),S*(J==0 ? 99:79),2+Marcha*28*FMath::Max(0.f,FMath::Sin(F)))*Vivo;
-			const FVector Rodilla=(Pie+A)*.5+FVector(18*J,42*S,64-14*Recoge+7*Marcha*FMath::Sin(F))*Vivo;
+			const FVector Pie=FVector(79*J-9+Marcha*34*FMath::Cos(F),S*(J==0 ? 99:79)*(1-.34f*Colapso),2+Marcha*28*FMath::Max(0.f,FMath::Sin(F)))*Vivo;
+			const FVector Rodilla=(Pie+A)*.5+FVector(18*J,42*S,64-14*Recoge-49*Colapso-18*Susto+7*Marcha*FMath::Sin(F))*Vivo;
 			Tramo(I*2,A,Rodilla); Tramo(I*2+1,Rodilla,Pie);
 		}
 	}
@@ -312,17 +329,28 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			Cuerno->SetRelativeScale3D(FVector(.2,.2,.5)*Vivo);
 		}
 	}
-	// Estrellitas girando cuando esta aturdido o tambaleando.
-	const bool bEstrellas = EstaAturdido();
-	for (int32 i = 0; i < Estrellas.Num(); ++i)
+}
+
+void AMonstruoPrueba::MostrarAturdimiento(float Altura)
+{
+	for(int32 I=0; I<Estrellas.Num(); ++I)
 	{
-		Estrellas[i]->SetVisibility(bEstrellas);
-		if (bEstrellas)
-		{
-			const float A = Tiempo * (bTambalea ? 8.f : 5.f) + i * 2.094f;
-			Estrellas[i]->SetRelativeLocation(FVector(FMath::Cos(A) * 45.f, FMath::Sin(A) * 45.f, 190.f));
-		}
+		auto* E=Estrellas[I].Get();
+		E->SetVisibility(EstaAturdido());
+		if(!EstaAturdido()) continue;
+		const float A=Tiempo*5.f+I*2.0944f;
+		E->SetRelativeLocationAndRotation(FVector(42*FMath::Cos(A),42*FMath::Sin(A),Altura+6*FMath::Sin(2*A)),
+			FRotator(0,FMath::RadiansToDegrees(A),22));
+		E->SetRelativeScale3D(FVector(.055,.16,.06));
 	}
+}
+
+void AMonstruoPrueba::AlStagger()
+{
+	const FVector Centro=GetActorLocation()+FVector(0,0,UsaProyectilVeta()?63:96);
+	for(int S : {-1,1})
+		AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,GetActorRotation().Yaw+90,S*18),
+			120,FLinearColor(1.f,.72f,.2f),.22f,S<0,4.f);
 }
 
 void AMonstruoPrueba::AlEmpezarAtaque(const FAtaqueEnemigoJE& A)
@@ -346,6 +374,25 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 }
 void AMonstruoPrueba::AlMorir()
 {
+	CaidaPolilla=0;
+	if(EsVoladorVeta())
+	{
+		const FVector Desde=GetActorLocation();
+		FHitResult Piso;
+		if(GetWorld()->LineTraceSingleByChannel(Piso,Desde,Desde-FVector(0,0,650),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this)))
+			CaidaPolilla=FMath::Max(0.f,float(Desde.Z-Piso.ImpactPoint.Z));
+		else CaidaPolilla=650.f;
+	}
+	const FLinearColor Tinta=EsVoladorVeta() ? FLinearColor(.08f,.84f,1.5f) :
+		UsaProyectilVeta() ? FLinearColor(1.8f,.35f,.025f) : FLinearColor(.14f,1.f,.46f);
+	for(int32 I=0; I<3; ++I)
+	{
+		const FRotator Giro(0,GetActorRotation().Yaw+I*120,EsVoladorVeta() ? 65:UsaProyectilVeta() ? 8:32);
+		AEfectoTajo::Crear(GetWorld(),GetActorLocation()+FVector(0,0,60)+Giro.Vector()*30,
+			Giro,110+I*14,Tinta,.19f+.045f*I,I==1,3.f);
+	}
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()))
+		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
 	if (Cast<APlanetaMinas>(GetOwner()))
 		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
 	CancelarProyectil();

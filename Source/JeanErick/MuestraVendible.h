@@ -51,12 +51,14 @@ public:
 	void Encerrar(USceneComponent* Donde, const FVector& Posicion);
 
 	/** La pega al jugador (sin fisica ni colision) o la suelta delante de el. */
-	void Recoger(AActor* Portador);
+	void Recoger(AActor* Portador, bool Sonar=true);
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	void DejarEnSuelo(FVector Punto);
 	bool Soltar(const FVector& Donde);
 
+	bool Pesada() const { return Nombre.StartsWith(TEXT("Jaula")) || Nombre.StartsWith(TEXT("Chatarra")) || EscalaBase.GetMax()>.45; }
+	float AjusteManos() const;
 	bool EstaCargada() const { return bCargada; }
 
 private:

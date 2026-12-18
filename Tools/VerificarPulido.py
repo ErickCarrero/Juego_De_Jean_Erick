@@ -25,7 +25,7 @@ def revisar(ruta):
         assert 'PULIDO_SALIDA tiempo=0.000' in texto and 'PULIDO_MENU tiempo=0.000' in texto
         assert cuenta['Jugador_Revivir']==cuenta['Jugador_Morir']==12
     elif 'PRUEBA_ARCHER_FIN' in texto:
-        assert 'PULIDO_NODACHI filtrada=1' in texto
+        assert 'PULIDO_NODACHI universal=1' in texto
         assert cuenta['Archer_Soltar']==texto.count('UMBRAL disparo')==cuenta['Archer_Vuelo']>0
     elif 'COMBATE_PRUEBA_FIN' in texto:
         assert cuenta['Filo_AbrirCorte'] and cuenta['Filo_Ligero']

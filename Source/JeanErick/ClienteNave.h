@@ -32,6 +32,7 @@ public:
 	bool EsperandoCobro() const { return Estado == EEstado::Esperando; }
 	/** La tienda ya le cobro: se lleva la compra y se va. */
 	void Cobrado();
+	AMuestraVendible* CompraPendiente() const;
 
 	FString NombreEspecie;
 	FString Prefiere;

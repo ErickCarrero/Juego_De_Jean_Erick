@@ -1003,13 +1003,14 @@ void SHudFilo::RefrescarObjetivos()
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
 	bool bContrato = false;
-	FString ObjetivoVeta;
+	FString ObjetivoVeta, Guia;
 	if (Kit.IsValid() && Kit->GetWorld())
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
 			ObjetivoVeta=It->ObjetivoExpedicion();
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
+			if (!bContrato && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
 		}
 	}
 	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
@@ -1017,9 +1018,9 @@ void SHudFilo::RefrescarObjetivos()
 	{
 		Lista.Add({ FString::Printf(TEXT("%s  (%d/%d)"), *Texto, Hechas, Pedidas), Hechas >= Pedidas });
 	}
-	else if(ObjetivoVeta.IsEmpty())
+	else if(!Guia.IsEmpty())
 	{
-		Lista.Add({ TEXT("Acepta un contrato en el tablero de la tienda"), false });
+		Lista.Add({ Guia, false });
 	}
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
 	Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
@@ -1168,7 +1169,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 				SNew(SIconoHabilidadJE)
 				.Icono(Habilidades[i].Icono).Fuente(Kit)
 				.Lado(bGrande ? 73.f : 63.f)
-				.Falta_Lambda([this, i]() { return Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
+				.Falta_Lambda([this, i]() { return Habilidades[i].bSinManos ? 1.f : Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
 				.Destello_Lambda([this, i]() { return Destellos[i]; })
 				.Activa_Lambda([this, i]() { return Habilidades[i].bActiva; })
 			]
@@ -1182,6 +1183,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 				{
 					// Los enfriamientos muy cortos (esquivar) no muestran numero: solo la sombra.
 					const FHabilidadHudFilo& H = Habilidades[i];
+					if (H.bSinManos) return FText::FromString(TEXT("×"));
 					if (H.Restante <= 0.f || H.Espera <= 2.f)
 					{
 						return FText::GetEmpty();

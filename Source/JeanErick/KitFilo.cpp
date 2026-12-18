@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "MuestraVendible.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimMontage.h"
@@ -578,6 +579,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 
 	// Controles de Enhanced Input (Content/Input/Filo/IMC_Filo), leidos por flancos. Con la terminal abierta
 	// o muerto no se lee nada.
+	const int32 Manos=ManosOcupadas();
 	const bool bLibre = !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
 	{
@@ -586,7 +588,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	}
 	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
 	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero);
-	const bool bDerAhora = bLibre && UMovimientoFilo::Pulsada(C, IAGuardia);
+	const bool bDerAhora = bLibre && !Manos && UMovimientoFilo::Pulsada(C, IAGuardia);
 	const bool bQAhora = UMovimientoFilo::Pulsada(C, IAPaso);
 	const bool bRAhora = UMovimientoFilo::Pulsada(C, IACirculo);
 	const bool bFAhora = UMovimientoFilo::Pulsada(C, IAFuerte) || bPruebaMantenerF;
@@ -601,8 +603,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		const bool Aereo=bFAhora && !bF && C->GetCharacterMovement()->IsFalling();
 		const bool Paso=bQAhora && !bQ, Lluvia=bRAhora && !bR;
-		AccionesArcher(DeltaTime,bLibre,bIzqAhora,bFAhora && !C->GetCharacterMovement()->IsFalling(),bDerAhora || bEsqAhora || Paso || Lluvia || Aereo);
-		if(bLibre && !bEsqAhora && (Paso || Lluvia || Aereo)) ForjaUmbral(Paso,Lluvia,Aereo);
+		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),bDerAhora || bEsqAhora || Paso || Lluvia || Aereo);
+		if(bLibre && !Manos && !bEsqAhora && (Paso || Lluvia || Aereo)) ForjaUmbral(Paso,Lluvia,Aereo);
 	}
 	const bool bEnCirculo = TiempoCirculo > 0.f;
 	if (bEnCirculo)
@@ -615,12 +617,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		// el golpe termine (el ataque se compromete) y sale solo.
 		if (Combate)
 		{
-			Combate->FijarPesadoMantenido(bLibre && !bArcher && bFAhora);
+			Combate->FijarPesadoMantenido(bLibre && !Manos && !bArcher && bFAhora);
 		}
 		// Esquivar tiene prioridad: borra lo que estuviera guardado.
 		if (bLibre && bEsqAhora && !bEsq) PedirEsquiva();
 		const bool bPrioridad = Reloj <= EsquivaHasta;
-		const bool bAceptar = bLibre && !bArcher && !bPrioridad;
+		const bool bAceptar = bLibre && Manos<2 && !bArcher && !bPrioridad;
 		if (bPrioridad && CdEsquivar <= 0.f && Ocupado <= 0.f && C->GetCharacterMovement()->IsMovingOnGround()
 			&& (!Combate || Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
 		{
@@ -631,15 +633,15 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			GuardarAccion(EAccionGuardadaFilo::Ligero);
 		}
-		if (bAceptar && bFAhora && !bF && !bGuardia)
+		if (bAceptar && !Manos && bFAhora && !bF && !bGuardia)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Pesado);
 		}
-		if (bAceptar && bQAhora && !bQ)
+		if (bAceptar && !Manos && bQAhora && !bQ)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Paso);
 		}
-		if (bAceptar && bRAhora && !bR)
+		if (bAceptar && !Manos && bRAhora && !bR)
 		{
 			GuardarAccion(EAccionGuardadaFilo::Circulo);
 		}
@@ -682,7 +684,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		const bool bUsa = (Combate && Combate->Atacando()) || bGuardia || TiempoCirculo > 0.f;
 		SinUsarKatana = bUsa ? 0.f : SinUsarKatana + DeltaTime;
-		Equipo->Envainar(!EnArmas());
+		Equipo->Envainar(Manos==2 || !EnArmas());
 	}
 	bIzq = bIzqAhora;
 	bDer = bDerAhora;
@@ -1555,6 +1557,16 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		const bool bFuerte = Info.bCritico || Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
 		K->FinContacto = K->Reloj + .155f;
 		K->bContactoFuerte = bFuerte;
+		if(K->EsArcher())
+		{
+			// La daga y las proyecciones comparten la firma violeta. Un solo destello por contacto.
+			const FLinearColor Tinta(.55f,.12f,2.f);
+			AEfectoTajo::Crear(K->GetWorld(),Sobre,FRotator(0,Eje+90,48),bFuerte ? 95.f:64.f,Tinta,.14f,false,5.f);
+			AEfectoTajo::Crear(K->GetWorld(),Sobre,FRotator(0,Eje+90,-42),bFuerte ? 78.f:33.f,
+				bFuerte ? ColorDorado : FLinearColor(.66f,.49f,1.f),.11f,true,4.f);
+			if(Info.bCritico) K->Mensaje(TEXT("CRÍTICO"),ColorDorado,.5f);
+			return;
+		}
 		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, 44.f),
 			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		if (bFuerte)
@@ -1593,8 +1605,39 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 	};
 }
 
+int32 UKitFilo::ManosOcupadas() const
+{
+	if(!CargaManual.IsValid() || !CargaManual->EstaCargada() || CargaManual->GetAttachParentActor()!=GetOwner()) return 0;
+	return CargaManual->Pesada() ? 2 : 1;
+}
+
+float UKitFilo::AlturaRecogida() const
+{
+	return ManosOcupadas() ? CargaManual->AjusteManos() : 0.f;
+}
+
+void UKitFilo::TomarCarga(AMuestraVendible* Objeto)
+{
+	CargaManual=Objeto;
+	AccionGuardada=EAccionGuardadaFilo::Nada;
+	if(Combate) Combate->Interrumpir();
+	if(Tensando) AccionesArcher(0,false,false,false,true);
+	HastaDaga=0;
+}
+
+void UKitFilo::CaerAlVacio()
+{
+	if(EstaMuerto()) return;
+	FijarVida(VidaActual()-VidaMaxima()*.25f);
+	SinDano=0; Destello=1.f; ++GolpesRecibidos;
+	if(Combate) Combate->Interrumpir();
+	if(VidaActual()<=0) Morir();
+	else AudioJE::Local(GetOwner(),TEXT("Jugador_Herida"));
+}
+
 void UKitFilo::Combo()
 {
+	if(ManosOcupadas()==2) return;
 	// Los tiempos, el dano y el feedback del combo vienen del arma (LlenarKatana o DA_Katana_Filo).
 	if (Ocupado > 0.f || !Combate)
 	{
@@ -2894,6 +2937,15 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 	Poner(EIconoHabilidadFilo::Picada, bArcher ? TEXT("Abanico espectral (en el aire)") : TEXT("Picada (en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
 		Combate && Combate->Atacando() && Combate->SerieActual() == ESerieAtaqueJE::Aereo);
 	Salida.Last().Prefijo = TEXT("Aire ");
+	const int32 Manos=ManosOcupadas();
+	if(Manos || bEmpujaCarga)
+	{
+		for(auto& H:Salida)
+		{
+			const bool UnaMano=H.Icono==(bArcher ? EIconoHabilidadFilo::Fuerte : EIconoHabilidadFilo::Combo);
+			H.bSinManos=bEmpujaCarga || (H.Icono!=EIconoHabilidadFilo::Esquivar && !(Manos==1 && UnaMano));
+		}
+	}
 }
 
 void UKitFilo::CrearHud()
@@ -2921,9 +2973,9 @@ bool UKitFilo::PuedeEmpujar() const
 bool UKitFilo::ElegirArcher(bool Nuevo)
 {
 	ACharacter* C=Personaje();
-	if (bEmpujaCarga || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || (Combate && Combate->Ocupado())) return false;
+	if (bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || (Combate && Combate->Ocupado())) return false;
 	if (Nuevo==bArcher) return true;
-	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Siro/SKM_Umbral.SKM_Umbral") :
+	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_Eclipse.SKM_Eclipse") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
 	if (!Modelo) return false;
 	if (Nuevo && ArmasArcher.IsEmpty())
@@ -2969,7 +3021,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	if(ResplandorArco) ResplandorArco->SetVisibility(false);
 	CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
 	if(Nuevo) EquipoArcher(0.f);
-	if(!FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")))
+	if(!FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
 	{
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Nuevo,GGameUserSettingsIni);
 		GConfig->Flush(false,GGameUserSettingsIni);
@@ -2989,14 +3041,15 @@ void UKitFilo::EquipoArcher(float Dt)
 	const FVector Mano=M->GetSocketLocation(TEXT("middle_01_l"));
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Espalda=M->GetSocketLocation(TEXT("spine_04"))+R.RotateVector(FVector(-24,0,5));
-	const bool Daga=Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando());
+	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
+	const bool GuardarArco=Daga || ManosOcupadas()>0;
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);
 		if(Ver) ArmasArcher[I]->SetWorldLocationAndRotation(P,Rot);
 	};
-	const FVector Centro=Daga ? Espalda : Mano;
-	const FRotator Giro(0,R.Yaw,Daga ? -52 : (Tensando ? 22 : 34));
+	const FVector Centro=GuardarArco ? Espalda : Mano;
+	const FRotator Giro(0,R.Yaw,GuardarArco ? -52 : (Tensando ? 22 : 34));
 	Poner(0,Centro,Giro,true);
 	Poner(1,Daga ? Der : M->GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0)),
 		Daga ? FRotator(19,R.Yaw+8,0) : FRotator(-68,R.Yaw+180,0),true);
@@ -3108,25 +3161,52 @@ void UKitFilo::VolarSaetas(float Dt)
 		bool Impacto=GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(3.f),Q);
 		FVector Contacto=Impacto ? Hit.Location : B;
 		AEnemigoJE* Blanco=nullptr;
-		double Cerca=FVector::DistSquared(A,Contacto);
+		// Limitar el segmento a la primera pared y buscar la entrada en cada cápsula.
+		const FVector Limite=Contacto;
+		double Mejor=1.;
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 		{
 			FVector E,F,P,S; float Radio;
 			if(!It->EstaVivo() || !It->CuerpoGolpeJE(E,F,Radio)) continue;
-			FMath::SegmentDistToSegmentSafe(A,B,E,F,P,S);
-			if(FVector::DistSquared(A,P)<=Cerca && (P-S).Size()<=Radio+7)
-			{ Blanco=*It; Contacto=P; Cerca=FVector::DistSquared(A,P); Impacto=true; }
+			FMath::SegmentDistToSegmentSafe(A,Limite,E,F,P,S);
+			const double R2=FMath::Square(Radio+7.);
+			if(FVector::DistSquared(P,S)>R2) continue;
+			double Inicio=0., Fin=FVector::Dist(A,P)/FMath::Max(FVector::Dist(A,Limite),.001);
+			for(int32 J=0;J<9;++J)
+			{
+				const double Mitad=(Inicio+Fin)*.5;
+				const FVector X=FMath::Lerp(A,Limite,Mitad);
+				if(FVector::DistSquared(X,FMath::ClosestPointOnSegment(X,E,F))<=R2) Fin=Mitad;
+				else Inicio=Mitad;
+			}
+			if(Fin<=Mejor)
+			{
+				Mejor=Fin;
+				Blanco=*It;
+				Contacto=FMath::Lerp(A,Limite,Fin);
+				Impacto=true;
+			}
 		}
 		T.Vida-=Paso;
 		M->SetWorldLocation(Contacto);
 		if(Impacto)
 		{
-			AudioJE::Mundo(M,!Blanco ? TEXT("Archer_Piedra") : Blanco->TieneCoraza() ? TEXT("Archer_Coraza") : TEXT("Archer_Carne"),Contacto,T.Hoja ? .23f : .68f);
-			if(Blanco) Golpear(Blanco,T.Dano,A,T.Hoja ? EtiquetasJE::Ataque_Habilidad.GetTag() : EtiquetasJE::Ataque_Ligero.GetTag(),FImpactoJE(),true);
+			if(Blanco)
+			{
+				// El impacto tardío no debe detener los pies ni la siguiente acción del arquero.
+				const FGameplayTag Tipo=T.Hoja ? EtiquetasJE::Ataque_Habilidad.GetTag() : EtiquetasJE::Ataque_Ligero.GetTag();
+				const float Hecho=Combate ? Combate->GolpeDirecto(Blanco,T.Dano,Tipo,0,0,FImpactoJE(),A,false,&Contacto)
+					: ULibreriaCombateJE::AplicarDano(Blanco,ULibreriaCombateJE::CalcularDano(GetOwner(),T.Dano,Tipo,A));
+				if(Hecho>0)
+					AudioJE::Mundo(M,Blanco->TieneCoraza() ? TEXT("Archer_Coraza") : TEXT("Archer_Carne"),Contacto,T.Hoja ? .23f : .68f);
+			}
+			else
+			{
+				AudioJE::Mundo(M,TEXT("Archer_Piedra"),Contacto,T.Hoja ? .23f : .68f);
+				AEfectoTajo::Crear(GetWorld(),Contacto,T.Vel.Rotation()+FRotator(0,0,50),42.f,FLinearColor(.62f,.12f,2.f),.13f,false,3.f);
+			}
 			if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher")))
 				UE_LOG(LogTemp,Display,TEXT("UMBRAL impacto %s poder %.1f"),*GetNameSafe(Blanco),T.Dano);
-			for(int32 S : {-1,1})
-				AEfectoTajo::Crear(GetWorld(),Contacto,T.Vel.Rotation()+FRotator(0,0,50*S),Blanco ? 83.f:42.f,FLinearColor(.62f,.12f,2.f),.21f,false,5.f);
 		}
 		if(Impacto || T.Vida<=0)
 		{
@@ -3263,7 +3343,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 			TocarAnim(AnimCortes[0],1.65f);
 			Despues(.14f,[this](){
 				ACharacter* Yo=Personaje();
-				if(!Yo || !bArcher || EstaMuerto()) return;
+				if(!Yo || !bArcher || EstaMuerto() || ManosOcupadas()==2) return;
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(DagaArcher),false,Yo);
 				for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 				{

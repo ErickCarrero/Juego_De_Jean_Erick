@@ -1084,6 +1084,11 @@ bool ANaveBase::HayCasillaLibre() const
 	return NumGuardadas() < NumCasillas;
 }
 
+AMuestraVendible* ANaveBase::GuardadaEnOrden(int32 I) const
+{
+	return Orden.IsValidIndex(I) ? Casillas[Orden[I]].Get() : nullptr;
+}
+
 int32 ANaveBase::NumGuardadas() const
 {
 	int32 N = 0;
