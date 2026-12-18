@@ -159,7 +159,7 @@ if grupo in ('Filo','Archer','Gestos','Humo'):
     sys.argv=['blender','--']+([str(out),'combate'] if filo else [str(arte/'Filo/SKM_Filo.fbx'),str(out),'--gestos'])
     if filo:
         txt=cambiar(txt,'        yield f,p\n\ndef animacion','        yield f,barrido(poses,f,p)\n\ndef animacion')
-        txt=cambiar(txt,'if COMBATE and nombre not in','if False and nombre not in')
+        txt=cambiar(txt,'elif COMBATE and nombre not in','elif False and nombre not in')
         txt=cambiar(txt,'if not COMBATE:', 'if True:')
     if grupo=='Gestos':
         # Las poses parciales arrastraban la pierna y el cuello de la clave anterior.

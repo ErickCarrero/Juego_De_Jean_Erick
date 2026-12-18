@@ -6,6 +6,12 @@ Los vídeos son revisiones de Blender sin la mezcla de locomoción, los efectos 
 
 ## Alcance
 
+### Carrera con la katana desenvainada
+
+Generar con `blender -b --python-exit-code 1 -P Arte/Ritmo/CarreraKatana.py -- Arte/Ritmo/Filo`. El ciclo dura 28 intervalos a 60 fps. La capa desde spine_01 sigue al grupo Pasos y se mezcla antes de la vaina y los montajes. Los pies del archivo de Blender sirven para previsualizar la zancada. Unreal conserva las piernas de locomoción.
+
+Importar con ImportarRitmo.py y `-SoloCarreraKatana`. Para reconstruir el grafo usar Tools/ConstruirBusquedaFilo.py con `-SoloBusquedaFilo`. Verificar con `-game -PruebaVistas -PruebaPostura -PruebaKatana` en un perfil aislado. Buscar CARRERA_KATANA con atras=1 en avance, sprint_armado y espalda, y atras=0 en movil.
+
 ### Pulido de combate
 
 Los tres cortes ligeros usan tangentes continuas en las poses intermedias y arcos de mano sobre el paso original. Revisar los cuadros 14, 16 y 20 a 60 fps. En la fauna, la última pose de Carga coincide con la primera de Ataque. La descarga del cuerpo anticipa el evento de la IA y los apéndices terminan el movimiento durante la recuperación.

@@ -32,7 +32,7 @@ for f in sorted(base.glob('*/*.fbx')):
   assert all(math.isfinite(m.translation.length) and m.translation.length<1500 for m in pts.values()),(f,k)
   if f.parent.name!='Fauna':
    assert len(pts)==106 and 5<(pts['head'].translation-pts['pelvis'].translation).length<110,(f,k,len(pts))
- if f.stem.split('_')[-1] in ('Marcha','Reposo','Aturdido','Caminar','Correr','SprintNinja','Idle','EnArmas','Guardia','CirculoCarga','SaltoBucle','Caer','Baile','Avion','Sentarse'):
+ if f.stem.split('_')[-1] in ('Marcha','Reposo','Aturdido','Caminar','Correr','CarreraKatana','SprintNinja','Idle','EnArmas','Guardia','CirculoCarga','SaltoBucle','Caer','Baile','Avion','Sentarse'):
   a,z=poses
   err,bone=max(((a[n].translation-z[n].translation).length,n) for n in a)
   assert err<.05,(f,err,bone)

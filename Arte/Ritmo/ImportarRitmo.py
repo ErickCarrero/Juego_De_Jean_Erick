@@ -13,6 +13,7 @@ for f in sorted(src.glob('*/*.fbx')):
     if '-SoloGestosRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Gestos':continue
     if '-SoloArcherRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Archer':continue
     n=f.stem
+    if '-SoloCarreraKatana' in u.SystemLibrary.get_command_line().split() and n!='Filo_CarreraKatana':continue
     if '-PulidoCombate' in u.SystemLibrary.get_command_line().split():
         if n not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3') and not (f.parent.name=='Fauna' and n.endswith(('_Carga','_Ataque'))):continue
     if '-KitArcher' in u.SystemLibrary.get_command_line().split() and n not in ('Siro_Tensar','Siro_Soltar','Siro_Cenit','Siro_Repliegue','Siro_Cielo','AN_Humo'):continue
@@ -22,7 +23,7 @@ for f in sorted(src.glob('*/*.fbx')):
     target='/Game/'+folder
     path=target+'/'+n
     old=u.load_asset(path) if lib.does_asset_exist(path) else None
-    if not old:assert n in ('Siro_Daga','Siro_Soltar','Siro_Cenit','Siro_Cielo','Siro_Repliegue'),path
+    if not old:assert n in ('Filo_CarreraKatana','Siro_Daga','Siro_Soltar','Siro_Cenit','Siro_Cielo','Siro_Repliegue'),path
     sk=old.get_editor_property('skeleton') if old else u.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin')
     props={}
     if old:
