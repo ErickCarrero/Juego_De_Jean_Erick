@@ -1559,7 +1559,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		if(GetWorld()->LineTraceTestByObjectType(P->GetActorLocation(),W,Obstaculos,FCollisionQueryParams(NAME_None,false,P))) continue;
 		++Llaves[L.Grado];
 		GuardarLlaves();
-		AudioJE::Mundo(this,TEXT("Objetos_Tomar"),W);
+		AudioJE::Mundo(this,TEXT("Objetos_Llave"),W);
 		L.Modelo->DestroyComponent();
 		Carteles.Remove(L.Texto.Get());
 		L.Texto->DestroyComponent();
@@ -1660,7 +1660,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		const float S=C.Pos.Y>C.Acceso.Y ? 1.f : -1.f;
 		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,56*S,105),FRotator(0,0,84*S));
 		C.Rotulo->SetText(FText::GetEmpty());
-		AudioJE::Mundo(this,TEXT("Objetos_Tomar"),Pos);
+		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),Pos);
 		if(Equipo->ObtenerVeta(C.Id))
 			Premio=FString(TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
 		else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }

@@ -1,5 +1,6 @@
 #include "AudioJE.h"
 #include "InterfazJE.h"
+#include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundMix.h"
@@ -78,13 +79,40 @@ namespace AudioJE
 			Ganancia*FOpcionesJE::Get().Efectos,FMath::FRandRange(.97f,1.03f),0,Espacio(),Voces(0));
 	}
 
+	UAudioComponent* Tensar(AActor* Actor)
+	{
+		if(!Actor) return nullptr;
+		auto* S=Recurso<USoundBase>(FString::Printf(TEXT("Archer_Tensar_%d"),FMath::RandRange(0,2)));
+		return S ? UGameplayStatics::SpawnSoundAttached(S,Actor->GetRootComponent(),NAME_None,FVector::ZeroVector,
+			EAttachLocation::KeepRelativeOffset,true,.72f,1.f,0,Espacio(),Voces(0)) : nullptr;
+	}
+
 	static void Emitir(const UObject* Contexto,const FString& Evento,const FVector& Punto,float Ganancia,bool UI)
 	{
 		if (!Contexto || Evento.IsEmpty() || !Contexto->GetWorld()) return;
-		if (!UI && (Evento.EndsWith(TEXT("_Reposo")) || Evento.EndsWith(TEXT("_Paso"))))
+		// Agrupar contactos casi simultáneos. Los pasos de la fauna ceden espacio a la acción.
+		const bool Paso=Evento.EndsWith(TEXT("_Paso"));
+		const bool Leve=Paso || Evento.EndsWith(TEXT("_Reposo"));
+		const bool Fondo=Evento.StartsWith(TEXT("Fondo_"));
+		const bool Mina=Evento==TEXT("Mina_Aviso");
+		const auto* MundoAudio=Contexto->GetWorld();
+		static TWeakObjectPtr<const UWorld> Escena;
+		static TMap<FString,double> Ultimo;
+		static double PrioridadHasta=0;
+		if(Escena.Get()!=MundoAudio){ Escena=MundoAudio; Ultimo.Reset(); PrioridadHasta=0; }
+		const double Ahora=MundoAudio->GetTimeSeconds();
+		if(!UI)
 		{
 			const auto* Camara=UGameplayStatics::GetPlayerCameraManager(Contexto,0);
-			if (Camara && FVector::DistSquared(Camara->GetCameraLocation(),Punto)>FMath::Square(2400.)) return;
+			const double Dist=Camara ? FVector::Dist(Camara->GetCameraLocation(),Punto) : 0.;
+			if(Dist>(Leve ? 1350. : 2340.)) return;
+			double& Anterior=Ultimo.FindOrAdd(Evento,-1.);
+			if(Ahora>=Anterior && Ahora-Anterior<(Paso?.128:Leve?.45:Mina?.015:.042)) return;
+			Anterior=Ahora;
+			if(Mina || Evento==TEXT("Jugador_Herida") || Evento==TEXT("Nido_Fase"))
+				PrioridadHasta=Ahora+(Mina?.78:.36);
+			if(Ahora<PrioridadHasta && (Leve || Fondo || Evento.StartsWith(TEXT("Pies_")))) Ganancia*=.29f;
+			if(Leve) Ganancia*=1.f-FMath::SmoothStep(480.f,1360.f,float(Dist));
 		}
 		static TMap<FString,int32> Ultimas;
 		int32& Anterior=Ultimas.FindOrAdd(Evento,-1);
@@ -95,7 +123,7 @@ namespace AudioJE
 		const float G=Ganancia*FMath::FRandRange(.92f,1.f);
 		const float T=FMath::FRandRange(.964f,1.038f);
 		const int32 Grupo=Evento.EndsWith(TEXT("_Aviso")) ? 2 :
-			(Evento.StartsWith(TEXT("Pies_")) || Evento.EndsWith(TEXT("_Paso"))) ? 1 : 0;
+			(Evento.StartsWith(TEXT("Pies_")) || Leve) ? 1 : 0;
 		if (UI) UGameplayStatics::PlaySound2D(Contexto,S,G,T,0,Voces(3));
 		else UGameplayStatics::PlaySoundAtLocation(Contexto,S,Punto,FRotator::ZeroRotator,G,T,0,Espacio(),Voces(Grupo));
 		static const bool Prueba=FCString::Stristr(FCommandLine::Get(),TEXT("-Prueba"))!=nullptr;

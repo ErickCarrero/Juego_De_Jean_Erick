@@ -389,8 +389,36 @@ LISTO = dict(REPOSO)
 GUARDIA_L = (-0.28, 0.22, 1.02)
 
 
-tensa=dict(mano=(.095,.105,1.53),manoL=(-.085,.695,1.5),giro=-18,torso=-38,cabeza=51,hoja=(0,1,0),filo=(0,0,1),codo=(.44,-.33,1.6))
-animacion("Siro_Tensar",0,[(0,dict(LISTO)),(5,dict(tensa,mano=(.13,.41,1.42),manoL=(-.16,.5,1.42))),(17,tensa),(55,tensa)])
+if "--gestos" in argv:
+    # Mano izquierda libre para que Filo no salude con el filo de la katana.
+    saludo=[(0,LISTO),(8,dict(manoL=(-.43,.22,1.39),torso=-8))]
+    for k in range(7):
+        saludo.append((14+7*k,dict(manoL=(-.65 if k%2 else -.31,.21,1.78),
+            giroL=(15,25 if k%2 else -20),codo=(.35,-.21,.23),ladea=3 if k%2 else -2,cabeza=7)))
+    animacion("Gesto_Saludo",0,saludo+[(68,LISTO)])
+    asiento=dict(cadera=(0,-.14,-.78),pieR=(.12,.62,.005,-18,52),pieL=(-.16,.43,.008,18,38),
+        mano=(.32,.28,.31),manoL=(-.31,.28,.36),inclina=12,hoja=(.8,.3,-.1),filo=(0,0,-1))
+    animacion("Gesto_Sentarse",90,[(0,asiento),(39,dict(inclina=9,cabeza=14)),(74,dict(inclina=13,cabeza=-6)),(104,asiento)],True)
+    baile=[]
+    for k in range(33):
+        a=k*math.pi/4
+        x,y=math.sin(a),math.cos(a)
+        baile.append((k*4,dict(cadera=(.115*x,.015*y,-.095+.056*math.cos(2*a)),
+            giro=17*x,torso=-32*x,ladea=11*y,cabeza=14*x,mano=(.38+.2*y,.33,1.29+.32*x),
+            manoL=(-.38+.2*y,.33,1.29-.32*x),pieR=(.09,.14*max(0,-x),.13*max(0,-x),-13),
+            pieL=(-.09,.14*max(0,x),.13*max(0,x),13),hoja=(.7,.5,.25))))
+    animacion("Gesto_Baile",220,baile,True)
+    duda=dict(mano=(.58,.22,1.35),manoL=(-.58,.22,1.35),codo=(.14,-.33,-.33),
+              hoja=(.9,.24,.1),giroL=(65,10),cabeza_alza=13,ladea=5)
+    animacion("Gesto_Duda",370,[(0,LISTO),(10,duda),(19,dict(cabeza=43)),(39,dict(cabeza=-38,ladea=-6)),(55,duda),(69,LISTO)])
+    avion=dict(mano=(.82,.05,1.43),manoL=(-.82,.05,1.43),hoja=(1,.15,.2),inclina=14)
+    animacion("Gesto_Avion",470,[(0,avion),(19,dict(ladea=26,giro=16,cadera=(.1,0,-.075),
+        mano=(.84,0,1.06),manoL=(-.64,0,1.79),pieL=(0,-.22,.23,0))),(39,avion),
+        (58,dict(ladea=-26,giro=-16,cadera=(-.1,0,-.075),mano=(.64,0,1.79),manoL=(-.84,0,1.06),
+        pieR=(0,-.22,.23,0))),(78,avion)],True)
+else:
+    tensa=dict(mano=(.095,.105,1.53),manoL=(-.085,.695,1.5),giro=-18,torso=-38,cabeza=51,hoja=(0,1,0),filo=(0,0,1),codo=(.44,-.33,1.6))
+    animacion("Siro_Tensar",0,[(0,dict(LISTO)),(5,dict(tensa,mano=(.13,.41,1.42),manoL=(-.16,.5,1.42))),(17,tensa),(55,tensa)])
 # ---------------------------------------------------------------- exportar cada animacion
 for nombre, (ini, fin, loop) in ANIMS.items():
     scn.frame_start = ini; scn.frame_end = fin

@@ -250,8 +250,8 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	const float Tamano=1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
 	if(Corona.IsValid())
 	{
-		const float Pulso=EstaPreparando()?ProgresoTelegrafo():0;
-		Corona->SetRelativeScale3D(FVector(1,1+.12*FaseJefe, (RangoVeta==ETipoEnemigoJE::Jefe?.92:.68)+.16*FaseJefe+.12*Pulso));
+
+		Corona->SetRelativeScale3D(FVector(1,1+.12*FaseJefe, (RangoVeta==ETipoEnemigoJE::Jefe?.92:.68)+.16*FaseJefe));
 		for(int32 I=0;I<Dardos.Num();++I)
 		{
 			if(!Dardos[I].IsValid()) continue;
@@ -310,12 +310,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			}
 			else { VidaProyectil-=Dt; ProyectilVeta->SetWorldLocation(Hasta); }
 		}
-		else if(EstaPreparando())
-		{
-			ProyectilVeta->SetWorldLocation(GetActorTransform().TransformPosition(Aire ? FVector(42,0,52):FVector(73,0,72)));
-			ProyectilVeta->SetWorldScale3D(FVector(.09+.22*T));
-		}
-		ProyectilVeta->SetVisibility(VidaProyectil>0 || EstaPreparando());
+		ProyectilVeta->SetVisibility(VidaProyectil>0);
 		return;
 	}
 	// Pose continua en el mismo reloj que resuelve el impacto.
@@ -451,6 +446,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
 	const float Rapidez=EsVoladorVeta() ? 940.f : 730.f;
 	VelVeta=(BlancoVeta-Boca).GetSafeNormal()*Rapidez;
+	ProyectilVeta->SetWorldScale3D(FVector(.29));
 	VidaProyectil=A.AlcanceGolpe/Rapidez;
 	EmitirVoz(A.SonidoProyectil,.4f);
 	ProyectilVeta->SetWorldLocation(Boca);

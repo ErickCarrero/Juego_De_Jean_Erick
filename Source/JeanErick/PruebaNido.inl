@@ -1,5 +1,39 @@
 // Solo para partidas con perfil de prueba. Las entradas pasan por el controlador de Unreal.
 #if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGestos")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && !DirectorioVeta.IsEmpty())
+	{
+		auto Tecla=[this](FKey B,bool On){
+			GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+				B,On?IE_Pressed:IE_Released,On?1.f:0.f,false,FPlatformTime::Cycles64()));
+		};
+		Despues(.7f,[this](){
+			auto* PC=GetWorld()->GetFirstPlayerController();
+			PC->GetPawn()->FindComponentByClass<UKitFilo>()->ElegirArcher(true);
+			PC->SetControlRotation(FRotator(-86,PC->GetPawn()->GetActorRotation().Yaw,0));
+		});
+		Despues(1.26f,[this](){FotoViaje(TEXT("Cenital"));});
+		Despues(1.5f,[Tecla](){Tecla(EKeys::V,true);});
+		Despues(1.65f,[Tecla](){Tecla(EKeys::V,false);});
+		for(int I=0;I<5;++I)
+		{
+			const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five};
+			const auto Key=Keys[I];
+			const float T=2.f+2.f*I;
+			Despues(T,[Tecla](){Tecla(EKeys::B,true);});
+			Despues(T+.11f,[Tecla,Key](){Tecla(Key,true);});
+			if(!I) Despues(T+.29f,[this](){FotoViaje(TEXT("Rueda"));});
+			Despues(T+.39f,[Tecla,Key](){Tecla(Key,false);Tecla(EKeys::B,false);});
+			Despues(T+1.21f,[this,I](){FotoViaje(FString::Printf(TEXT("Gesto_%d"),I));});
+		}
+		Despues(12.f,[Tecla](){Tecla(EKeys::W,true);});
+		Despues(12.27f,[Tecla](){Tecla(EKeys::W,false);});
+		Despues(12.81f,[this](){GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>()->ElegirArcher(false);});
+		Despues(13.2f,[Tecla](){Tecla(EKeys::B,true);});
+		Despues(13.32f,[Tecla](){Tecla(EKeys::Three,true);});
+		Despues(13.58f,[Tecla](){Tecla(EKeys::Three,false);Tecla(EKeys::B,false);});
+		Despues(14.52f,[this](){FotoViaje(TEXT("BaileFilo"));});
+		Despues(15.f,[this](){UE_LOG(LogTemp,Display,TEXT("GESTOS_FIN"));GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaBalance")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && !DirectorioVeta.IsEmpty())
 	{
 		Despues(1.f,[this](){

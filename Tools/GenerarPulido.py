@@ -7,12 +7,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1] / 'Arte' / 'Sonidos'
 FS = 32000
 EVENTOS = {
+    'Fondo': 'Veta Gruta Ventilacion',
     'Mina': 'Aviso Estallido',
     'Nido': 'Fase Carga_Aviso Cristal_Aviso Pulso_Aviso Garra_Aviso',
-    'Filo': 'Salida Destello Llegada AbrirCorte Barrido Cierre Picada Ligero Pesado Acero Martillo',
+    'Filo': 'Salida Destello Llegada AbrirCorte Barrido Cierre Picada Ligero Pesado Acero Martillo Corte Coraza Parry Bloqueo Carga Critico',
     'Archer': 'Tensar Lista Soltar Vuelo Carne Coraza Piedra Daga Repliegue Cielo Abanico Espejo Parry',
     'Jugador': 'Esquiva Herida Pulso Morir Revivir Saltar Caer Nivel',
-    'Objetos': 'Tomar Soltar Colocar Premio',
+    'Objetos': 'Tomar Soltar Colocar Premio Llave Cofre',
     'Mercado': 'Abrir Cerrar Cliente Venta Contrato Cumplido Fondos',
     'Cabina': 'Puerta Despegue Viaje Aterrizar Instalar',
     'UI': 'Mover Confirmar Volver Error',
@@ -23,183 +24,300 @@ for especie in ('Acechador','Fundidor','Polilla'):
 
 
 def sintetizar(grupo, evento, toma):
-    rng = np.random.default_rng(zlib.crc32(f'{grupo}/{evento}/{toma}'.encode()))
-    f = rng.uniform(.93,1.07)
-    t = np.arange(2*FS)/FS
-    mezcla = np.zeros_like(t)
-
-    def capa(inicio, largo, hz, fin, nivel, ruido=0., ataque=.003, vib=0.):
-        a = round(inicio*FS)
-        x = t[:round(largo*FS)]
-        u = x/largo
-        fase = 2*np.pi*f*(hz*x+(fin-hz)*u*x/2)
-        env = np.minimum(1,x/ataque)*(1-u)**2
-        if vib:
-            env *= .59+.41*np.cos(2*np.pi*x*vib)
-        osc = np.sin(fase)
-        if ruido:
-            n = rng.normal(size=len(x))
-            espectro = np.fft.rfft(n)
-            frecs = np.fft.rfftfreq(len(x),1/FS)
-            aire = np.fft.irfft(espectro*np.exp(-((frecs-hz)/fin)**2),n=len(x))
-            osc = (1-ruido)*osc+ruido*aire/(aire.std()+1e-8)
-        mezcla[a:a+len(x)] += env*osc*nivel
-
-    def golpe(hz, fuerza=1., inicio=0.):
-        capa(inicio,.157,hz*1.8,hz*.74,.95*fuerza)
-        capa(inicio,.064,1450,1900,.39*fuerza,1)
-        capa(inicio+.012,.22,hz,hz*.82,.42*fuerza,.23)
-
-    def metal(hz, inicio=0., nivel=1.):
-        for r in (1,1.47,2.79,4.12):
-            capa(inicio,.43/r**.55,hz*r,hz*r*.984,nivel/r)
-
-    if grupo=='Mina':
-        if evento=='Aviso':
-            for i,s in enumerate((0,.21,.39,.55,.68)):
-                capa(s,.084,860+i*140,1040+i*140,.58)
-                capa(s,.045,1710+i*280,1950+i*280,.16)
+    """Capas originales de aire filtrado, impactos y resonancias de materiales."""
+    g,e = grupo,evento
+    rng=np.random.default_rng(zlib.crc32(f'{g}/{e}/{toma}'.encode()))
+    rand=rng.uniform
+    pitch=rand(.955,1.045)
+    buf=np.zeros(3*FS)
+    def layer(start,dur,vol,attack,hz,end=None,width=0,flutter=0):
+        i=round(start*FS)
+        t=np.arange(round(dur*FS))/FS
+        if width:
+            # Espectro de banda suave, sin el siseo de ruido blanco directo.
+            f=np.fft.rfftfreq(len(t),1/FS)
+            spec=np.exp(-.5*((f-hz*pitch)/width)**2)*np.minimum(f/85,1)
+            x=np.fft.irfft(np.fft.rfft(rng.normal(size=len(t)))*spec,len(t))
+            x=x/(x.std()+1e-8)*.54
         else:
-            golpe(86,1.6)
-            capa(0,1.25,119,27,1.1,.42)
-            capa(.01,.82,1600,110,.84,1)
-            for s in sorted(rng.uniform(.08,.58,8)):
-                capa(s,.16,rng.uniform(860,2400),280,.23,.4)
-    elif grupo=='Nido':
-        if evento=='Fase':
-            golpe(76)
-            for r in (1,1.49,2.04):
-                capa(0,1.26,92*r,262*r,.46,.13,.14,5)
-                capa(.38,1.05,260*r,69*r,.32,.19,.07,4)
-        elif evento=='Carga_Aviso':
-            for r in (1,2,3.04):
-                capa(0,.5,75*r,328*r,.48,.12,.05)
-        elif evento=='Cristal_Aviso':
-            for i,r in enumerate((1,1.19,1.5)):
-                metal(820*r,i*.082,.82)
-        elif evento=='Pulso_Aviso':
-            for s in (0,.21):
-                golpe(116,1,s)
-                capa(s,.29,390,113,.44,.16)
+            stop=hz if end is None else end
+            phase=stop*t+(hz-stop)*dur/6*(1-np.exp(-6*t/dur))
+            x=np.sin(2*np.pi*pitch*phase)
+        env=np.minimum(t/attack,1)**1.45*np.exp(-5.6*np.maximum(t-attack,0)/(dur-attack))
+        if flutter:
+            env*=.58+.42*np.sin(2*np.pi*flutter*t)
+        buf[i:i+len(t)] += x*vol*env
+    def air(s,d,a,f,w,rise=.003,mod=0):
+        layer(s,d,a,rise,f,width=w,flutter=mod)
+    def hit(s,f,v):
+        layer(s,.144,v*.76,.002,f*1.46,f*.77)
+        air(s,.192,v*.86,f*1.2,f*.52)
+        air(s,.085,v*.75,245,170)
+        air(s,.033,v*.75,1600,900,.001)
+    def ring(s,f,v,d=.4,ratios=(1,1.48,2.69,4.07)):
+        for j,r in enumerate(ratios):
+            layer(s,d/(1+.28*j),v/(1+j*.69),.0015,f*r*rand(.992,1.008))
+    def chips(s,d,n,v,f):
+        for k in range(n):
+            b=rand(.0,d)
+            a=v*(1-.7*b/d)*rand(.4,1)
+            h=f*rand(.55,1.65)
+            air(s+b,rand(.021,.064),a,h,h*.49,.001)
+            layer(s+b,.042,a*.6,.001,h,h*.8)
+    def slash(d,v=1):
+        for h,w,a,r in [(520,380,1,.27),(1880,940,.72,.38),(4300,1800,.27,.46)]:
+            air(0,d,v*a,h,w,d*r)
+        air(d*.21,d*.54,v*.64,156,100,d*.14)
+    def plate(s,v):
+        hit(s,116,v)
+        ring(s,483,v*.34,.53)
+        air(s+.002,.28,v*.64,1720,770)
+        ring(s,1670,v*.23,.27)
+        chips(s,.098,8,v*.44,3100)
+    def cut(s,v):
+        hit(s,86,v)
+        air(s,.13,v,1150,780)
+        chips(s,.091,14,v*.6,1860)
+        air(s+.018,.154,v*.55,3420,1690,.016)
+    def crystal(s,v):
+        ring(s,1120,v*.48,.57,(1,1.34,2.19,3.09))
+        ring(s+.043,1680,v*.31,.42)
+        chips(s,.14,8,v*.31,3400)
+    gain=.105
+    if g=='Pies':
+        k=0 if e.startswith('Andar') else 1 if e.startswith('Correr') else 2
+        gain=[.058,.074,.083][k]
+        heel=rand(.038,.066)-k*.008
+        hit(0,100-k*10,.84)
+        air(heel,.124,.54,760,550,.014)
+        if e.endswith('Metal'):
+            ring(.004,184,.29,.29)
+            air(heel,.21,.51,1230,670,.019)
+            ring(heel,620,.19,.16)
+            air(.01,.105,.42,2650,1050)
+        elif e.endswith('Madera'):
+            ring(.006,174,.61,.16,(1,2.19,3.31))
+            air(heel,.08,.42,510,240)
         else:
-            for s in (0,.13):
-                capa(s,.23,1580,256,.7,.46)
-                metal(580,s,.45)
-    elif grupo=='Pies':
-        peso = 0 if evento.startswith('Andar') else 1 if evento.startswith('Correr') else 2
-        base = [126,102,76][peso]
-        golpe(base)
-        capa(.055-peso*.013,.14,520,840,.22+.19*peso,1)
-        if evento.endswith('Metal'):
-            metal(418,.008,.55)
-        elif evento.endswith('Madera'):
-            golpe(204,.56,.044)
-            capa(.01,.14,612,365,.22,0,.005,53)
+            chips(.005,.133,24,.42,2600)
+            air(.024,.15,.53,1640,810,.015)
+            if e.endswith('Gruta'):
+                air(.078,.21,.29,510,350,.015)
+                chips(.047,.13,6,.32,1000)
+    elif g=='Filo':
+        if e in ('Acero','Martillo','Coraza','Bloqueo','Parry'):
+            plate(.001,1)
+            if e=='Martillo': hit(.026,60,1.4)
+            if e in ('Parry','Bloqueo','Coraza'):
+                ring(.008,1080 if e=='Parry' else 781,.65,.81 if e=='Parry' else .32)
+            gain=.14
+        elif e=='Corte':
+            cut(0,1)
+            gain=.134
+        elif e in ('Carga','Critico'):
+            ring(0,810,.58,.3)
+            ring(.046,1215,.37,.32)
+            if e=='Critico': cut(.003,1)
         else:
-            for i in range(10):
-                capa(rng.uniform(.01,.086),.037,2850,1740,.22,1)
-            if evento.endswith('Gruta'):
-                metal(721,.035,.38)
-                golpe(142,.31,.129)
-    elif grupo in ('Acechador','Fundidor','Polilla'):
-        k = EVENTOS[grupo].split().index(evento)
-        tono = [1,.72,1.4,.88,1.67,.54,.43,1.8][k]
-        largo = [.52,.16,.51,.29,.22,.49,.81,.32][k]
-        if grupo=='Acechador':
-            capa(0,largo,1650,1100,.54,1,.008,47)
-            for i in range(3):
-                capa(i*largo*.18,.055,932*tono,190,.91,.16)
-        elif grupo=='Fundidor':
-            capa(0,largo,196,352,.85,1,.013,16)
-            for i in range(6):
-                capa(i*largo*.12,.085,94*tono,423*tono,.65)
+            d={'Ligero':.192,'Pesado':.34,'Barrido':.22,'Destello':.14,'Picada':.26}.get(e,.32)
+            slash(d)
+            if e in ('Picada','Cierre','Llegada'):
+                hit(.012,64,1.24)
+                chips(.02,.24,17,.47,1500)
+            elif e in ('Salida','Destello','AbrirCorte'):
+                ring(.023,720,.24,.48)
+                air(.043,.36,.48,570,380,.02)
+            elif e=='Pesado': air(.02,.32,.76,167,93,.08)
+            else: air(.043,.112,.32,3140,430,.044)
+    elif g=='Archer':
+        if e=='Tensar':
+            air(0,.74,.53,640,385,.31,23)
+            air(.032,.61,.64,2070,980,.16)
+            for j in range(12):
+                s=j*.049+rand(.001,.039)
+                ring(s,270+9*j,.086,.094,(1,1.89,3.2))
+                air(s,.084,.32,1570,860,.004)
+            gain=.064
+        elif e=='Lista':
+            crystal(0,.62)
+            gain=.064
+        elif e=='Soltar':
+            hit(0,107,.9)
+            for j in (1,2.03,3.06,5.08):
+                layer(.004,.296,.51/j,.001,188*j,164*j)
+                layer(.009,.216,.21/j,.002,196*j,168*j)
+            air(.007,.32,1.16,1970,1200,.024)
+            ring(.017,1210,.15,.29)
+            gain=.139
+        elif e=='Vuelo':
+            air(0,.31,1,2850,1040,.04)
+            air(.019,.18,.58,980,245,.05)
+            gain=.057
+        elif e=='Carne': cut(0,1)
+        elif e in ('Coraza','Parry','Espejo'):
+            plate(0,.92)
+            if e!='Coraza': crystal(.024,.9)
+        elif e=='Piedra':
+            hit(0,192,.84)
+            chips(0,.27,21,.82,2150)
         else:
-            capa(0,largo,277*tono,437*tono,.83,.08,.016,75)
-            metal(1280*tono,.032,.48)
-        if evento=='Aviso':
-            capa(.008,.42,290*tono,920,.86,0,.097,9)
-            metal({'Fundidor':310,'Polilla':1180,'Acechador':685}[grupo],.14,.7)
-        elif evento=='Morir':
-            capa(0,.86,420,47,1,.12,.023,22)
-            golpe(68,.85,.34)
-        elif evento in ('Ataque','Stagger','Herida'):
-            golpe(85+18*k)
-        elif evento=='Proyectil':
-            capa(0,.28,1480,245,.9,.11)
-    elif grupo=='UI':
-        a,b = [(760,958),(660,990),(880,554),(285,209)][EVENTOS[grupo].split().index(evento)]
-        capa(0,.058,a,a,.7)
-        capa(.034,.087,b,b,1)
-        if evento=='Error':
-            capa(.109,.109,191,158,.65,.14)
-    elif grupo=='Archer':
-        k = EVENTOS[grupo].split().index(evento)
-        capa(0,.33,88+8*k,52,.5,.09,.017,15)
-        if evento=='Tensar':
-            capa(0,.65,190,580,1,.12,.23,39)
-            capa(.02,.58,1700,1160,.37,1,.12,18)
-        elif evento=='Lista':
-            metal(1046)
-        elif evento=='Soltar':
-            capa(0,.12,2200,1850,1,1)
-            for r in (1,2,3):
-                capa(0,.24,345*r,142*r,1/r,0,.001,34)
-        elif evento in ('Carne','Coraza','Piedra'):
-            golpe([68,179,121][k-4])
-            if evento=='Coraza':
-                metal(763)
-            elif evento=='Piedra':
-                for i in range(6):
-                    capa(i*.014,.06,2970,2240,.29,1)
+            slash(.158 if e=='Daga' else .35)
+            if e!='Daga':
+                crystal(.065,.64)
+                air(.056,.6,.54,490,250,.056)
+    elif g in ('Acechador','Polilla','Fundidor','Nido'):
+        if e=='Paso':
+            gain=.046
+            if g=='Polilla': air(0,.24,.7,650,344,.05,52)
             else:
-                capa(.018,.137,316,550,.71,1,.009,59)
+                hit(.002,76 if g=='Fundidor' else 155,.69)
+                chips(0,.108,6,.4,1630)
+                if g=='Fundidor': ring(.013,260,.31,.16)
+        elif e in ('Herida','Stagger','Morir','Reposo','Fase','Aviso') or e.endswith('_Aviso'):
+            dying=e in ('Morir','Fase')
+            alarm=e.endswith('Aviso')
+            d=1.26 if dying else .43 if alarm else .54 if e=='Reposo' else .212
+            gain=.045 if e=='Reposo' else .066 if e=='Herida' else .128 if alarm else .098
+            base={'Polilla':710,'Acechador':323,'Fundidor':155,'Nido':107}[g]
+            if e=='Cristal_Aviso': crystal(.004,1)
+            elif e=='Pulso_Aviso':
+                hit(.003,76,1)
+                hit(.177,71,.92)
+            elif e=='Garra_Aviso':
+                ring(0,630,.56,.153)
+                ring(.082,540,.55,.164)
+            elif e=='Carga_Aviso':
+                air(.003,.48,1,357,132,.21,36)
+                chips(0,.25,14,.55,1100)
+            mod=rand(26,41) if g!='Polilla' else 71
+            for j in (1,2.1,3.25):
+                air(.001,d,1/j,base*j,base*j*.29,d*(.31 if alarm else .056),mod)
+            if alarm or dying:
+                layer(.012,d,.49,.056,base*.69 if alarm else base,base*1.43 if alarm else base*.36,flutter=mod)
+                air(.03,d,.44,1800,800,.09,mod)
+            if dying:
+                hit(.27,58,1.1)
+                chips(.21,.63,26,.46,1100)
+                if e=='Fase': ring(.13,290,.44,1.27)
         else:
-            for i in range(4 if evento in ('Cielo','Abanico') else 1):
-                capa(i*.078,.24,774+45*k,176,.71,.12,.042)
-                capa(i*.078,.19,2800,1450,.53,1,.04)
-            if evento in ('Parry','Daga','Espejo'):
-                metal(280+52*k)
-            if evento=='Repliegue':
-                golpe(95)
-    elif grupo=='Filo':
-        k = EVENTOS[grupo].split().index(evento)
-        capa(0,.24,500+175*k,900,.68,1,.051)
-        capa(.008,.21,640+43*k,75,.92,0,.038)
-        if evento in ('Picada','Acero','Martillo','Cierre','Pesado','Llegada'):
-            golpe(69+k*4,1.4,.065)
-        metal(410+56*k,.054,.45 if evento in ('Ligero','Barrido') else .88)
-    elif grupo=='Cabina':
-        k = EVENTOS[grupo].split().index(evento)
-        largo = [.61,1.32,1.85,1.27,.57][k]
-        capa(0,largo,178,301,.87,1,.18,24)
-        capa(0,largo,42+k*14,211 if k<3 else 44,1,0,.16)
-        golpe(93,1.1,.37 if k==0 else .02)
-        if k in (3,4):
-            metal(392,.258)
-    elif grupo=='Jugador' and evento not in ('Revivir','Nivel'):
-        k = EVENTOS[grupo].split().index(evento)
-        if evento=='Pulso':
-            golpe(59)
-            golpe(72,.82,.149)
+            slash(.23)
+            if g=='Fundidor': hit(.01,77,1.04)
+            if g=='Polilla':air(0,.29,.7,1420,600,.034,59)
+            if e=='Proyectil': chips(.01,.17,9,.48,2130)
+    elif g=='Mina':
+        if e=='Aviso':
+            ring(0,562,.65,.131)
+            for j,s in enumerate((0,.19,.35,.49,.603,.698)):
+                layer(s,.085,.58,.003,1180+55*j)
+                air(s,.032,.42,2900,900)
         else:
-            capa(0,.79 if evento=='Morir' else .267,246+156*k,650,.68,1,.029)
-            capa(0,.68 if evento=='Morir' else .25,230,58,.76,.12,.013,22)
-            if evento in ('Herida','Caer','Morir'):
-                golpe(64,1.34)
+            hit(0,61,1.65)
+            air(0,.81,1.2,188,132)
+            air(.004,.61,.91,1310,920)
+            air(.018,1.27,.88,70,36,.044)
+            chips(.031,.85,48,.73,1710)
+            gain=.164
+    elif g=='Fondo':
+        gain=.065
+        if e=='Gruta':
+            air(0,2.7,.5,198,133,.52)
+            for s in (0,.39,.91):
+                h=rand(530,980)
+                layer(s,.134,.35,.006,h,h*1.67)
+                ring(s+.026,h*1.65,.075,.64)
+        elif e=='Veta':
+            air(0,2.84,.92,137,72,.38,13)
+            air(.08,2.68,.37,440,220,.47)
+            hit(.12,58,.7)
+            chips(.2,1.2,22,.11,1180)
+        else:
+            air(0,2.62,.72,322,180,.52)
+            air(.02,2.34,.54,972,488,.29)
+            ring(.045,265,.17,.53)
+            ring(.15,384,.09,.43)
+    elif g=='Objetos':
+        if e=='Llave':
+            ring(0,1770,.54,.21)
+            ring(.038,2110,.46,.28)
+            ring(.097,1380,.35,.2)
+            chips(0,.094,8,.26,3100)
+        elif e=='Cofre':
+            plate(.001,.77)
+            hit(.106,98,.85)
+            air(.063,.4,.49,1250,691,.06)
+            ring(.187,292,.41,.39)
+            crystal(.276,.68)
+        elif e=='Premio': crystal(0,.86)
+        else:
+            air(0,.19,.59,774,536,.021)
+            hit(.027,145 if e=='Tomar' else 96,.76)
+            if e=='Colocar': ring(.05,343,.19,.15)
+            if e=='Tomar': ring(.044,656,.19,.17)
+            gain=.072
+    elif g=='Jugador':
+        if e=='Esquiva': slash(.245)
+        elif e in ('Herida','Caer'):
+            hit(0,71,1)
+            air(.005,.26,.77,350,230)
+            chips(.007,.094,9,.44,1250)
+            if e=='Herida':air(0,.21,.67,1770,950)
+        elif e=='Saltar':
+            air(0,.24,1,627,420,.04)
+            hit(.014,121,.51)
+        elif e in ('Morir','Pulso'):
+            for s in (0,.146,.59,.74):
+                hit(s,53,.78 if s<.5 else .52)
+                air(s,.39,.6,94,42)
+            if e=='Morir': air(.01,1.64,.7,210,136,.24)
+        else:
+            air(0,.61,.5,440,180,.12)
+            crystal(.042,.78)
+            ring(.14,549,.38,.67)
+    elif g=='Cabina' or e in ('Abrir','Cerrar'):
+        d=.61 if e in ('Puerta','Abrir','Cerrar','Instalar') else 1.88
+        hit(.001,94,.83)
+        air(.018,d,.76,212,147,d*.21,18)
+        air(.03,d,.49,1500,800,d*.16)
+        hit(d*.54,73,.63)
+        ring(d*.54,280,.29,.31)
+        if d>1: air(.1,2.53,.84,75,35,.54)
     else:
-        k = EVENTOS[grupo].split().index(evento)
-        raiz = {'Mercado':329,'Objetos':440,'Jugador':523}[grupo]*2**(k/12)
-        notas = [1,1.25,1.5,2] if evento in ('Venta','Revivir','Nivel','Cumplido','Premio') else [1,1.5]
-        if evento in ('Cerrar','Fondos','Soltar'):
-            notas = [1,.72]
-        if grupo=='Objetos' or evento in ('Abrir','Cerrar'):
-            golpe(169,.75)
-        for i,r in enumerate(notas):
-            metal(raiz*r,i*.092,.78)
-    y = mezcla[:np.flatnonzero(abs(mezcla)>1e-4)[-1]+1]
-    y = np.tanh(y*1.6)
-    y *= np.minimum(1,np.arange(len(y))[::-1]/150)
-    return y*min(.79/max(abs(y)),.135/np.mean(y*y)**.5)
+        gain=.061 if g=='UI' else .088
+        hit(0,226,.49)
+        if e in ('Venta','Contrato','Cumplido'):
+            ring(0,944,.54,.18)
+            ring(.068,1416,.39,.29)
+            chips(0,.134,9,.24,2400)
+        elif e=='Cliente':
+            ring(0,760,.54,.43)
+            ring(.116,612,.36,.49)
+        elif e in ('Error','Fondos'):
+            ring(0,330,.48,.17)
+            ring(.08,254,.44,.13)
+        else:
+            ring(0,{'Mover':740,'Confirmar':978,'Volver':522}.get(e,550),.32,.091)
+    # Reflexiones tempranas de sala, con poca energía aguda.
+    if g not in ('UI','Mercado'):
+        dry=buf.copy()
+        for delay,a in ((.018,.105),(.031,.063),(.058,.043),(.095,.025)):
+            i=int(delay*FS)
+            buf[i:]+=dry[:-i]*a
+    # Cola difusa corta con reflexiones irregulares, sin eco rítmico.
+    if g not in ('UI','Mercado','Fondo'):
+        length=.67 if e in ('Estallido','Fase','Cofre','Cristal_Aviso') or e.endswith('Gruta') else .32
+        a=np.arange(round(FS*length))/FS
+        ir=rng.standard_normal(len(a))*np.exp(-6*a/length)*np.minimum(1,a/.014)
+        ir=np.convolve(ir,[.13,.22,.3,.22,.13],mode='same')
+        ir*=.195/np.linalg.norm(ir)
+        n=131072
+        buf+=np.fft.irfft(np.fft.rfft(buf,n)*np.fft.rfft(ir,n),n)[:len(buf)]
+    y=np.tanh(buf*1.12)
+    y=y[:np.flatnonzero(abs(y)>.001)[-1]+1]
+    y*=np.minimum(1,np.arange(len(y))[::-1]/140)
+    y*=min(.81/max(abs(y)),gain/np.mean(y*y)**.5)
+    y=y[:np.flatnonzero(abs(y)>.006)[-1]+round(.026*FS)]
+    y*=np.minimum(1,np.arange(len(y))[::-1]/420)
+    return y
 
 
 if __name__=='__main__':
@@ -220,6 +338,7 @@ if __name__=='__main__':
                     y = np.frombuffer(archivo.readframes(archivo.getnframes()),'<i2')/32768.
                 activos = np.flatnonzero(abs(y)>.005)
                 hueco = np.diff(np.r_[0,activos,len(y)]).max()/FS
+                if hueco>=.2: print(ruta.name,hueco)
                 niveles.append([20*np.log10(max(abs(y))),20*np.log10(np.mean(y*y)**.5),hueco])
     print(len(niveles),'archivos, pico dBFS / RMS dBFS / silencio s, min y max')
     print(np.min(niveles,axis=0), np.max(niveles,axis=0))

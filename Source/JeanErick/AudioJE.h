@@ -2,10 +2,12 @@
 #include "CoreMinimal.h"
 
 class USoundBase;
+class UAudioComponent;
 class USoundAttenuation;
 class USoundClass;
 namespace AudioJE
 {
+	UAudioComponent* Tensar(AActor* Actor);
 	void Mezclar(const UObject* Contexto);
 	USoundAttenuation* Espacio();
 	USoundClass* Clase(const TCHAR* Canal);

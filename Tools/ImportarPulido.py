@@ -18,7 +18,7 @@ for canal in ('Musica','Efectos','Interfaz','Ambiente'):
 
 tareas = []
 import os
-for grupo in (('Mina','Nido') if os.getenv('JE_SOLO_NIDO') else ('Mina','Nido','Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos')):
+for grupo in (('Mina','Nido') if os.getenv('JE_SOLO_NIDO') else ('Mina','Nido','Fondo','Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos')):
     for wav in sorted((directorio/grupo).glob(grupo+'_*.wav')):
         tarea = ue.AssetImportTask()
         tarea.filename = str(wav)
@@ -32,7 +32,7 @@ for tarea in tareas:
     archivo = Path(tarea.filename)
     sonido = lib.load_asset(destino+'/'+archivo.stem)
     assert sonido, archivo
-    sonido.set_editor_property('sound_class_object',clases['Interfaz' if archivo.stem.startswith('UI_') else 'Efectos'])
+    sonido.set_editor_property('sound_class_object',clases['Ambiente' if archivo.stem.startswith('Fondo_') else 'Interfaz' if archivo.stem.startswith('UI_') else 'Efectos'])
     sonido.set_editor_property('priority', 9.0 if '_Aviso_' in archivo.stem else .35 if archivo.stem.startswith('Pies_') else 1.0)
     lib.save_loaded_asset(sonido,False)
 ue.log(f'PULIDO_IMPORT {len(tareas)} WAV y {len(clases)} clases')

@@ -355,12 +355,6 @@ protected:
 	/** Cuerpo fisico: bloquea al jugador (no a la camara) y lo toca la katana. Se apaga al morir. */
 	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
 	TObjectPtr<class UCapsuleComponent> CapsulaCuerpo;
-	/** Aviso en el piso: el borde de la zona y el relleno que crece hasta el golpe. */
-	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
-	TObjectPtr<UStaticMeshComponent> AvisoBorde;
-	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
-	TObjectPtr<UStaticMeshComponent> AvisoRelleno;
-
 	EEstadoEnemigoJE Estado = EEstadoEnemigoJE::Quieto;
 	float Tiempo = 0.f;
 	float Reloj = 0.f;
@@ -402,9 +396,6 @@ private:
 	void Reaparecer();
 	void PegarAlSuelo();
 	void ActualizarBarra();
-	void ActualizarAviso();
-	TArray<TWeakObjectPtr<UStaticMeshComponent>> Abanico;
-	void MostrarAviso(bool bVisible);
 	void Stagger();
 	void RevisarFase();
 	float MultFase(int32 Que) const;
@@ -413,15 +404,6 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
-	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> MatBorde;
-	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> MatRelleno;
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> Cubo;
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> Cilindro;
-
 	float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;

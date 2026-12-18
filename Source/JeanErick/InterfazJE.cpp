@@ -597,7 +597,7 @@ void UInterfazJE::PrepararPrueba()
 				auto* PC=CastChecked<APlayerController>(C->GetController());
 				const float Dist=FVector::Dist(C->GetActorLocation(),PC->PlayerCameraManager->GetCameraLocation());
 				const bool Sala=Z==EZona::Sala;
-				const bool Ok=K->Zona()==Z && K->ZonaMuerte==Z && Dist>180 && !K->EstaMuerto() && !K->HayAviso()
+				const bool Ok=K->Zona()==Z && K->ZonaMuerte==Z && Dist>180 && !K->EstaMuerto()
 					&& K->DatosPartida()->Numero()==*Shift+(Sala ? 0 : 1) && K->DatosPartida()->Resumen().Contains(TEXT("Nodachi"))==Sala;
 				UE_LOG(LogTemp,Display,TEXT("PULIDO_REVIVIR i=%d zona=%d cam=%.0f tiempo=%.2f ok=%d"),i,int(K->Zona()),Dist,K->DatosPartida()->Tiempo(),int(Ok));
 				Foto(*FString::Printf(TEXT("P%02d_vivo"),i+1));

@@ -1,6 +1,7 @@
 #include "ComponenteCombateJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "EnemigoJE.h"
 #include "SubsistemaCombateJE.h"
 #include "AtributosJE.h"
 #include "DanoJE.h"
@@ -880,13 +881,19 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 	}
 
 	const auto* KitAudio=GetOwner()->FindComponentByClass<UKitFilo>();
-	if (bFeedback && !(KitAudio && KitAudio->EsArcher()))
+	if (bFeedback)
 	{
-		Sonar(I.Sonido.IsNull() ? D.Sonido : I.Sonido, Donde);
-		if (Info.bCritico && Arma)
+		const auto* Rival=Cast<AEnemigoJE>(Objetivo);
+		if(KitAudio && Rival)
 		{
-			Sonar(Arma->Sonidos.Critico, Donde, 0.8f);
+			const bool Blindado=Rival->TieneCoraza() || Rival->Tipo()!=ETipoEnemigoJE::Normal;
+			const bool Pesado=I.Sonido.ToSoftObjectPath().GetAssetName()==TEXT("S_Impacto_Pesado");
+			const TCHAR* Evento=KitAudio->EsArcher() ? (Blindado ? TEXT("Archer_Coraza") : TEXT("Archer_Carne")) :
+				Blindado ? TEXT("Filo_Coraza") : Pesado ? TEXT("Filo_Martillo") : TEXT("Filo_Corte");
+			AudioJE::Mundo(this,Evento,Donde,Pesado?.78f:.69f);
 		}
+		else Sonar(I.Sonido.IsNull() ? D.Sonido : I.Sonido, Donde);
+		if(Info.bCritico) AudioJE::Mundo(this,TEXT("Filo_Critico"),Donde,.39f);
 	}
 	const TSoftObjectPtr<UNiagaraSystem>& Part = I.Particulas.IsNull() ? D.Particulas : I.Particulas;
 	if (UNiagaraSystem* Sis = Part.LoadSynchronous())
@@ -1047,7 +1054,8 @@ void UComponenteCombateJE::Sonar(const TSoftObjectPtr<USoundBase>& Sonido, const
 		Anterior = Ahora;
 		const float Ganancia = FMath::Lerp(.48f,1.f,FMath::SmoothStep(.021f,.105f,Separacion));
 		const FString Id=S->GetName();
-		const TCHAR* Evento = Id==TEXT("S_Aire_Ligero") ? TEXT("Filo_Ligero") : Id==TEXT("S_Aire_Pesado") ? TEXT("Filo_Pesado")
+		const TCHAR* Evento = Id==TEXT("S_Parry") ? TEXT("Filo_Parry") : Id==TEXT("S_Bloqueo") ? TEXT("Filo_Bloqueo")
+			: Id==TEXT("S_CargaLista") ? TEXT("Filo_Carga") : Id==TEXT("S_Aire_Ligero") ? TEXT("Filo_Ligero") : Id==TEXT("S_Aire_Pesado") ? TEXT("Filo_Pesado")
 			: Id==TEXT("S_Impacto_Corte") ? TEXT("Filo_Acero") : Id==TEXT("S_Impacto_Pesado") ? TEXT("Filo_Martillo") : nullptr;
 		if (Evento) AudioJE::Mundo(this,Evento,Donde,Volumen*Ganancia*.61f);
 		else AudioJE::Original(this,S,Donde,Volumen*Ganancia);

@@ -39,26 +39,9 @@ AEnemigoJE::AEnemigoJE()
 	Raiz = CreateDefaultSubobject<USceneComponent>(TEXT("Raiz"));
 	SetRootComponent(Raiz);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CuboM(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CilM(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	Cubo = CuboM.Object;
-	Cilindro = CilM.Object;
-
 	Malla = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Malla"));
 	Malla->SetupAttachment(Raiz);
 	Malla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	auto Aviso = [this](const TCHAR* Nombre)
-	{
-		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nombre);
-		C->SetupAttachment(Raiz);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(false);
-		C->SetVisibility(false);
-		return C;
-	};
-	AvisoBorde = Aviso(TEXT("AvisoBorde"));
-	AvisoRelleno = Aviso(TEXT("AvisoRelleno"));
 
 	Barra = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Barra"));
 	Barra->SetupAttachment(Raiz);
@@ -144,15 +127,6 @@ void AEnemigoJE::BeginPlay()
 		const float Alto = FMath::Max(2.f * R, DatosEnUso->AltoCuerpo > 0.f ? DatosEnUso->AltoCuerpo : DatosEnUso->AlturaBarra * 0.9f);
 		CapsulaCuerpo->SetCapsuleSize(R, Alto * 0.5f);
 		CapsulaCuerpo->SetRelativeLocation(FVector(0.f, 0.f, Alto * 0.5f));
-	}
-
-	// Aviso en el piso: material de brillo aditivo de los efectos de Filo.
-	if (UMaterialInterface* Brillo = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo")))
-	{
-		MatBorde = UMaterialInstanceDynamic::Create(Brillo, this);
-		MatRelleno = UMaterialInstanceDynamic::Create(Brillo, this);
-		AvisoBorde->SetMaterial(0, MatBorde);
-		AvisoRelleno->SetMaterial(0, MatRelleno);
 	}
 
 	PegarAlSuelo();
@@ -479,7 +453,6 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			Mina->Carretilla->Saquear(this,DeltaSeconds,Desplazar,DatosEnUso->Velocidad))
 		{
 			Estado=EEstadoEnemigoJE::Persiguiendo;
-			ActualizarAviso();
 			ActualizarCuerpo(DeltaSeconds);
 			return;
 		}
@@ -728,7 +701,6 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		break;
 	}
 
-	ActualizarAviso();
 	ActualizarCuerpo(DeltaSeconds);
 }
 
@@ -741,7 +713,7 @@ void AEnemigoJE::ActualizarCuerpo(float Dt)
 		return;
 	}
 	const float Resp = 1.f + FMath::Sin(Tiempo * 3.f) * 0.03f;
-	float Escala = Resp * (1.f + 0.2f * ProgresoTelegrafo());
+	float Escala = Resp;
 	if (Estado == EEstadoEnemigoJE::Muerto)
 	{
 		Escala = FMath::Max(0.01f, RestanteMuerte());
@@ -764,112 +736,7 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 	TelegrafoTotal = A.Telegrafo * MultFase(2);
 	Reloj = TelegrafoTotal;
 	ListoEn[i] = Tiempo + TelegrafoTotal + A.Enfriamiento;
-	// Instinto de Filo (y cualquier aviso de peligro de los personajes).
-	for (UKitFilo* Kit : UKitFilo::Kits())
-	{
-		Kit->AvisoDeAtaque(this, TelegrafoTotal);
-	}
-	// La forma del aviso en el piso.
-	const bool bArea = A.Forma == EFormaAtaqueEnemigoJE::Area;
-	AvisoBorde->SetStaticMesh(bArea ? Cilindro : Cubo);
-	AvisoRelleno->SetStaticMesh(bArea ? Cilindro : Cubo);
-	if (MatBorde && MatRelleno)
-	{
-		MatBorde->SetVectorParameterValue(TEXT("Color"), A.ColorAviso);
-		MatRelleno->SetVectorParameterValue(TEXT("Color"), A.ColorAviso);
-		MatBorde->SetScalarParameterValue(TEXT("Fuerza"), 0.35f);
-	}
-	if(A.bEsquirla && FaseJefe>0 && MatBorde)
-	{
-		if(Abanico.IsEmpty()) for(int32 I=0;I<2;++I)
-		{
-			auto* Haz=NewObject<UStaticMeshComponent>(this);
-			Haz->SetupAttachment(Raiz);
-			Haz->SetStaticMesh(Cubo);
-			Haz->SetMaterial(0,MatBorde);
-			Haz->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Haz->SetCastShadow(false);
-			Haz->RegisterComponent();
-			Abanico.Add(Haz);
-		}
-		for(int32 I=0;I<Abanico.Num();++I)
-		{
-			auto* Haz=Abanico[I].Get();
-			const FRotator Angulo(0,I?14:-14,0);
-			const float Largo=A.AlcanceGolpe-105;
-			Haz->SetRelativeLocationAndRotation((FVector(105,0,3)+Angulo.Vector()*Largo*.5)/GetActorScale3D(),Angulo);
-			Haz->SetRelativeScale3D(FVector(Largo/100,.45,.02)/GetActorScale3D());
-			Haz->SetVisibility(true);
-		}
-	}
-	MostrarAviso(true);
-	if (Tipo() == ETipoEnemigoJE::Normal)
-		EmitirVoz(A.SonidoAviso,.94f);
-	else
-		AudioJE::Local(this, A.bEsquirla ? TEXT("Nido_Cristal_Aviso") :
-			A.Forma == EFormaAtaqueEnemigoJE::Embestida ? TEXT("Nido_Carga_Aviso") :
-			bArea ? TEXT("Nido_Pulso_Aviso") : TEXT("Nido_Garra_Aviso"), .82f);
 	AlEmpezarAtaque(A);
-}
-
-void AEnemigoJE::MostrarAviso(bool bVisible)
-{
-	if(!bVisible) for(auto Haz:Abanico) if(Haz.IsValid()) Haz->SetVisibility(false);
-	AvisoBorde->SetVisibility(bVisible && MatBorde != nullptr);
-	AvisoRelleno->SetVisibility(bVisible && MatRelleno != nullptr);
-}
-
-void AEnemigoJE::ActualizarAviso()
-{
-	const FAtaqueEnemigoJE* A = AtaqueActual();
-	if (Estado != EEstadoEnemigoJE::Telegrafiando || !A)
-	{
-		MostrarAviso(false);
-		return;
-	}
-	const float P = ProgresoTelegrafo();
-	const float Z = EsVoladorVeta() ? -145.f : 3.f;
-	// El relleno crece desde el enemigo hasta cubrir la zona: cuando llena el borde, golpea.
-	switch (A->Forma)
-	{
-	case EFormaAtaqueEnemigoJE::Area:
-	{
-		const float S = A->AlcanceGolpe * 2.f / 100.f;
-		AvisoBorde->SetRelativeLocation(FVector(0.f, 0.f, Z));
-		AvisoBorde->SetRelativeScale3D(FVector(S, S, 0.02f));
-		AvisoRelleno->SetRelativeLocation(FVector(0.f, 0.f, Z + 1.f));
-		AvisoRelleno->SetRelativeScale3D(FVector(S * P, S * P, 0.02f));
-		break;
-	}
-	default:
-	{
-		const bool bEmb = A->Forma == EFormaAtaqueEnemigoJE::Embestida;
-		const float RadioAviso=Tipo()==ETipoEnemigoJE::Normal ? RadioCargaJE : CapsulaCuerpo->GetScaledCapsuleRadius()+63.f;
-		const float Largo = bEmb ? A->DistanciaEmbestida + RadioAviso : A->AlcanceGolpe;
-		const float Ancho = (UsaProyectilVeta() || A->bEsquirla) ? 52.f : 2.f * (bEmb ? RadioAviso : SemiAnchoJE(*A));
-		AvisoBorde->SetRelativeLocation(FVector(Largo * 0.5f, 0.f, Z));
-		AvisoBorde->SetRelativeScale3D(FVector(Largo / 100.f, Ancho / 100.f, 0.02f));
-		AvisoRelleno->SetRelativeLocation(FVector(Largo * P * 0.5f, 0.f, Z + 1.f));
-		AvisoRelleno->SetRelativeScale3D(FVector(FMath::Max(0.01f, Largo * P / 100.f), Ancho / 100.f, 0.02f));
-		break;
-	}
-	}
-	// El alcance del golpe está en centímetros de mundo, incluso en jefes ampliados.
-	if(Tipo()==ETipoEnemigoJE::Jefe || Tipo()==ETipoEnemigoJE::MiniJefe)
-	{
-		const FVector Escala=GetActorScale3D();
-		for(auto* Indicador : {AvisoBorde.Get(),AvisoRelleno.Get()})
-		{
-			Indicador->SetRelativeLocation(Indicador->GetRelativeLocation()/Escala);
-			Indicador->SetRelativeScale3D(Indicador->GetRelativeScale3D()/Escala);
-		}
-	}
-	if (MatRelleno)
-	{
-		// Al final parpadea: ya viene.
-		const float Parpadeo = P > 0.75f ? 0.6f + 0.4f * FMath::Abs(FMath::Sin(Tiempo * 30.f)) : 1.f;
-		MatRelleno->SetScalarParameterValue(TEXT("Fuerza"), (0.6f + 1.2f * P) * Parpadeo);
-	}
 }
 
 void AEnemigoJE::Golpear()
@@ -930,7 +797,6 @@ void AEnemigoJE::TerminarAtaque()
 	const FAtaqueEnemigoJE* A = AtaqueActual();
 	Estado = EEstadoEnemigoJE::Recuperando;
 	Reloj = A ? A->Recuperacion : 1.f;
-	MostrarAviso(false);
 }
 
 // =====================================================================
@@ -1048,7 +914,6 @@ void AEnemigoJE::Stagger()
 	Estado = EEstadoEnemigoJE::Stagger;
 	Reloj = DatosEnUso->DuracionStagger;
 	Empuje *= 1.6f;
-	MostrarAviso(false);
 	EmitirVoz(DatosEnUso->SonidoStagger);
 	AlStagger();
 }
@@ -1077,7 +942,6 @@ void AEnemigoJE::Aturdir(float Segundos)
 	if (Estado != EEstadoEnemigoJE::Aturdido && !(KitPresa && KitPresa->EstaMuerto()))
 		EmitirVoz(DatosEnUso->SonidoStagger);
 	Estado = EEstadoEnemigoJE::Aturdido;
-	MostrarAviso(false);
 }
 
 void AEnemigoJE::RevisarFase()
@@ -1098,7 +962,6 @@ void AEnemigoJE::Morir()
 	Estado = EEstadoEnemigoJE::Muerto;
 	Reloj = DatosEnUso->TiempoMuerte;
 	CapsulaCuerpo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	MostrarAviso(false);
 	ActualizarBarra();
 	QuitarBarraJefe();
 	EmitirVoz(DatosEnUso->SonidoMorir);
@@ -1188,7 +1051,6 @@ void AEnemigoJE::CrearBarraJefe()
 				.Font(FCoreStyle::GetDefaultFontStyle("Italic", 12))
 				.ColorAndOpacity(FLinearColor(1.f, 0.7f, 0.4f))
 				.Text_Lambda([Yo]() { if(!Yo.IsValid()) return FText::GetEmpty();
-					if(Yo->EstaPreparando() && Yo->AtaqueActual()) return FText::FromName(Yo->AtaqueActual()->Nombre);
 					return Yo->TextoFaseRestante > 0.f ? Yo->TextoFase : FText::GetEmpty(); })
 			]
 			]

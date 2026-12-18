@@ -1,5 +1,5 @@
 // Filo: espadachin veloz con katana. Kit:
-//  - Pasiva "Instinto": un aviso en pantalla justo antes de que algo te ataque, aunque no lo veas.
+//  - V: cámara frontal. Mantener B: gestos.
 //  - Clic izquierdo: combo de 3 cortes; el tercero aturde.
 //  - Q "Paso fantasma": apareces detras del monstruo que apuntas, lo cortas y lo aturdes.
 //  - Clic derecho (mantener) "Guardia de acero": bloqueas; si lo pulsas justo antes del golpe, parry y contraataque.
@@ -148,8 +148,6 @@ public:
 	/** Todos los Filo en juego (para que los monstruos les avisen y les peguen). */
 	static TArray<UKitFilo*> Kits();
 
-	/** Un monstruo empieza a preparar un golpe: aqui entra la pasiva Instinto. */
-	void AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos);
 	/** Un monstruo te pega (aqui se resuelve el bloqueo y el parry). */
 	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
 	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
@@ -200,7 +198,6 @@ public:
 	const FString& ResumenMuerte() const { return TextoMuerte; }
 	/** 1 al recibir un golpe y baja a 0. */
 	float DestelloDano() const { return Destello; }
-	bool HayAviso() const { return AvisoRestante > 0.f; }
 	// Estados que el HUD muestra como efectos activos.
 	bool ElegirArcher(bool Nuevo);
 	static constexpr float PotenciaFilo = 2.8f;
@@ -222,11 +219,21 @@ public:
 	float PulsoContacto() const { return FMath::Clamp((FinContacto-Reloj)/.155f,0.f,1.f); }
 	bool ContactoFuerte() const { return bContactoFuerte; }
 	bool EnCirculo() const { return TiempoCirculo > 0.f; }
-	FString TextoAviso() const;
 	FString MensajeVisible() const { return MensajeRestante > 0.f ? TextoMensaje : FString(); }
 	FLinearColor MensajeColor() const { return ColorMensaje; }
 
 private:
+	void ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponible);
+	void CerrarRueda(APlayerController* PC);
+	void CerrarRetrato(APlayerController* PC);
+	TWeakObjectPtr<class ACameraActor> Retrato;
+	TSharedPtr<class SWidget> RuedaSocial;
+	TWeakObjectPtr<UAnimMontage> GestoActual;
+	FVector2f DesplazamientoGesto=FVector2f::ZeroVector;
+	bool BAnterior=false;
+	uint32 UltimosGolpesSocial=0;
+	TWeakObjectPtr<class UAudioComponent> CuerdaArco;
+	float ProximoAmbiente=2.f;
 	bool bArcher=false, Tensando=false;
 	float CargaArco=0, HastaDaga=0, DuracionArco=0;
 	struct FSaeta
@@ -485,9 +492,6 @@ private:
 	float InicioGuardia = 0.f;
 	float Reloj = 0.f;
 
-	// Instinto
-	float AvisoRestante = 0.f;
-	TWeakObjectPtr<AEnemigoJE> AvisoDe;
 
 	FString TextoMensaje;
 	FLinearColor ColorMensaje = FLinearColor::White;

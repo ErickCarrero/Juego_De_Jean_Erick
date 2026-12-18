@@ -6,6 +6,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimMontage.h"
 #include "AudioJE.h"
+#include "Components/AudioComponent.h"
 #include "TimerManager.h"
 #include "Distrito.h"
 #include "Components/PointLightComponent.h"
@@ -50,6 +51,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
 
 // =====================================================================
 // Efectos: tajo en media luna y nube de niebla
@@ -457,6 +459,9 @@ void UKitFilo::BeginPlay()
 
 void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	auto* Control=Personaje()?Cast<APlayerController>(Personaje()->GetController()):nullptr;
+	CerrarRueda(Control);
+	CerrarRetrato(Control);
 	GKits.Remove(this);
 	if (Hud.IsValid() && GEngine && GEngine->GameViewport)
 	{
@@ -476,6 +481,15 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return;
 	}
 	Reloj += DeltaTime;
+	if(C->IsLocallyControlled() && Zona && Reloj>=ProximoAmbiente && !EstaMuerto())
+	{
+		const bool Mina=Zona()==EZona::Veta;
+		const bool Gruta=Mina && C->GetActorLocation().Z<2200;
+		const float Angulo=FMath::FRandRange(-PI,PI);
+		const FVector Origen=C->GetActorLocation()+FVector(FMath::Cos(Angulo)*460,FMath::Sin(Angulo)*460,126);
+		AudioJE::Mundo(this,Gruta?TEXT("Fondo_Gruta"):Mina?TEXT("Fondo_Veta"):TEXT("Fondo_Ventilacion"),Origen,Mina?.32f:.19f);
+		ProximoAmbiente=Reloj+FMath::FRandRange(Mina?3.f:6.f,Mina?7.f:12.f);
+	}
 	if (auto Paso=ImpulsoLibre.Pin())
 	{
 		// La caída y las rampas cambian Z. El límite de velocidad de la fuente
@@ -512,7 +526,6 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
 	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
-	AvisoRestante = FMath::Max(0.f, AvisoRestante - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	SinDano += DeltaTime;
 	Destello = FMath::Max(0.f, Destello - DeltaTime * 2.5f);
@@ -601,8 +614,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	// Al comprimirse la cámara contra una pared, despejar la mira solo para el dueño.
 	if(auto* Cam=C->FindComponentByClass<UCameraComponent>(); Cam && C->IsLocallyControlled())
 	{
-		const double Dist=FVector::Dist2D(Cam->GetComponentLocation(),C->GetActorLocation());
-		const bool Ocultar=Dist<(C->GetMesh()->bOwnerNoSee ? 139. : 114.);
+		const double Dist=FVector::Dist(Cam->GetComponentLocation(),C->GetActorLocation());
+		const bool Ocultar=!Retrato.IsValid() && Dist<(C->GetMesh()->bOwnerNoSee ? 139. : 114.);
 		if(C->GetMesh()->bOwnerNoSee!=Ocultar)
 		{
 			TInlineComponentArray<USkeletalMeshComponent*> Partes(C);
@@ -611,7 +624,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		for(auto Arma:ArmasArcher) if(Arma && Arma->bOwnerNoSee!=Ocultar) Arma->SetOwnerNoSee(Ocultar);
 	}
 	const int32 Manos=ManosOcupadas();
-	const bool bLibre = !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	ActualizarGestos(C,PC,!bEmpujaCarga);
+	const bool bLibre = !RuedaSocial && !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
 	{
 		EsquivaHasta = -1.f;
@@ -2340,21 +2354,6 @@ void UKitFilo::TerminarCirculo()
 	Ocupado = 0.6f;
 }
 
-void UKitFilo::AvisoDeAtaque(AEnemigoJE* Monstruo, float Segundos)
-{
-	ACharacter* C = Personaje();
-	if (!C || !Monstruo || EnGracia())
-	{
-		return;
-	}
-	// Instinto: avisa solo si el golpe va contigo (el monstruo esta cerca).
-	if (FVector::Dist2D(C->GetActorLocation(), Monstruo->GetActorLocation()) < 500.f)
-	{
-		AvisoDe = Monstruo;
-		AvisoRestante = Segundos;
-	}
-}
-
 float UKitFilo::ProgresoFoco() const
 {
 	if (bGuardia && VentanaParry > 0.f)
@@ -2370,7 +2369,6 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		return;
 	}
 	SinUsarKatana = 0.f;
-	AvisoRestante = 0.f;
 	FVector Hacia = Monstruo ? Monstruo->GetActorLocation() - C->GetActorLocation() : C->GetActorForwardVector();
 	Hacia.Z = 0.f;
 	const bool bDeFrente = FVector::DotProduct(Hacia.GetSafeNormal(), C->GetActorForwardVector()) > 0.f;
@@ -2513,9 +2511,9 @@ void UKitFilo::Morir()
 	AudioJE::Local(C,TEXT("Jugador_Morir"),.65f);
 	Muerto = DuracionMuerte;
 	ZonaMuerte = Zona ? Zona() : EZona::Tienda;
-	AvisoDe.Reset();
-	AvisoRestante = MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
+	MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
 	Tensando = false;
+		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);
 	AccionGuardada = EAccionGuardadaFilo::Nada;
 	if (!bPrueba) Pendientes.Reset();
 	MostrarBurbuja(false);
@@ -3052,23 +3050,6 @@ void UKitFilo::Mensaje(const FString& Texto, const FLinearColor& Color, float Se
 	MensajeRestante = Segundos;
 }
 
-FString UKitFilo::TextoAviso() const
-{
-	// De donde viene el golpe, visto desde la camara.
-	ACharacter* C = Personaje();
-	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
-	if (!AvisoDe.IsValid() || !PC)
-	{
-		return TEXT("!");
-	}
-	FVector D = AvisoDe->GetActorLocation() - C->GetActorLocation();
-	D.Z = 0.f;
-	const float Yaw = FRotator::NormalizeAxis(D.Rotation().Yaw - PC->GetControlRotation().Yaw);
-	if (FMath::Abs(Yaw) < 45.f) return TEXT("!  ATAQUE AL FRENTE  !");
-	if (FMath::Abs(Yaw) > 135.f) return TEXT("!  ATAQUE POR DETRAS  !");
-	return Yaw > 0.f ? TEXT("!  ATAQUE POR LA DERECHA  >>") : TEXT("<<  ATAQUE POR LA IZQUIERDA  !");
-}
-
 void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 {
 	Salida.Reset();
@@ -3196,7 +3177,7 @@ void UKitFilo::EquipoArcher(float Dt)
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Espalda=M->GetSocketLocation(TEXT("spine_04"))+R.RotateVector(FVector(-24,0,5));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
-	const bool GuardarArco=Daga || ManosOcupadas()>0;
+	const bool GuardarArco=Daga || ManosOcupadas()>0 || GestoActual.IsValid() || RuedaSocial.IsValid();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);
@@ -3483,6 +3464,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 	if(Tensando && (!Puede || !Flecha || Cuchillo))
 	{
 		Tensando=false;
+		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);
 		if(auto* Anim=C->GetMesh()->GetAnimInstance();Anim && PoseTiro.IsValid()) Anim->Montage_Stop(.12f,PoseTiro.Get());
 		if(Puede && !Cuchillo) DispararArcher();
 		CargaArco=0;
@@ -3516,7 +3498,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 		}
 		else if(Flecha && !Tensando && !Cancelar && !Cuchillo)
 		{
-			AudioJE::Local(C,TEXT("Archer_Tensar"),.65f);
+			CuerdaArco=AudioJE::Tensar(C);
 			Tensando=true; DuracionArco=0;
 			HastaDaga=0;
 			if(auto* Anim=C->GetMesh()->GetAnimInstance())

@@ -848,17 +848,6 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 			]
 		]
 
-		// Pasiva Instinto: aviso rojo arriba al centro.
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 211.f, 0.f, 0.f))
-		[
-			SNew(STextBlock)
-			.Font(EstiloUI::Letra(30))
-			.ShadowOffset(FVector2D(2.f, 2.f))
-			.ColorAndOpacity_Lambda([this]() { return FSlateColor(FLinearColor(1.f, 0.2f, 0.15f, 0.6f + 0.4f * FMath::Abs(FMath::Sin(Reloj * 20.f)))); })
-			.Visibility_Lambda([this]() { return Kit.IsValid() && Kit->HayAviso() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			.Text_Lambda([this]() { return Kit.IsValid() ? FText::FromString(Kit->TextoAviso()) : FText::GetEmpty(); })
-		]
-
 		// Mensajes cortos (Parry, Bloqueado...), al centro un poco abajo.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 160.f, 0.f, 0.f))
 		[
@@ -1140,7 +1129,6 @@ void SHudFilo::RefrescarEfectos()
 		if (Kit->EnGuardia()) { Lista.Add({ TEXT("GUAR"), TEXT("Guardia"), EstiloUI::Cian, false }); }
 		if (Kit->EsInvulnerable()) { Lista.Add({ TEXT("INV"), TEXT("Esquiva"), EstiloUI::Claro, false }); }
 		if (Kit->EnCirculo()) { Lista.Add({ TEXT("CÍRC"), TEXT("Círculo"), EstiloUI::Ambar, false }); }
-		if (Kit->HayAviso()) { Lista.Add({ TEXT("!"), TEXT("Peligro"), EstiloUI::Rojo, true }); }
 		if (FraccionVida() <= 0.3f) { Lista.Add({ TEXT("VIDA"), TEXT("Baja"), EstiloUI::Rojo, true }); }
 	}
 
