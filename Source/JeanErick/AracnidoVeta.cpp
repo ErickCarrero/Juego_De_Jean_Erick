@@ -55,9 +55,9 @@ void AAracnidoVeta::BeginPlay()
 {
 	Super::BeginPlay();
 	const bool Jefa=Casta==ECasta::Matriarca;
-	const FString Nombre=Jefa?TEXT("Matriarca"):Casta==ECasta::Viuda?TEXT("Viuda"):TEXT("Huso");
+	const FString Nombre=Jefa?TEXT("Nahra"):Casta==ECasta::Viuda?TEXT("Viuda"):TEXT("Huso");
 	Malla->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/SM_M_%s.SM_M_%s"),*Nombre,*Nombre)));
-	auto* Pie=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Pata.SM_M_Pata"));
+	auto* Pie=LoadObject<UStaticMesh>(nullptr,Jefa?TEXT("/Game/Minas/SM_M_NahraPata.SM_M_NahraPata"):TEXT("/Game/Minas/SM_M_Pata.SM_M_Pata"));
 	for(int I=0;I<8;++I)
 	{
 		auto* C=NewObject<UStaticMeshComponent>(this);

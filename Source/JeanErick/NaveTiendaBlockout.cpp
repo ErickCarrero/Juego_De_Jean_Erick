@@ -3373,6 +3373,9 @@ void ANaveTiendaBlockout::BeginPlay()
 			Toma(73,{6300,-1360,-14900},0,-9,TEXT("Veneno"));
 			Toma(76,{9540,0,-14900},0,0,TEXT("Reina"));
 			Despues(79.f,[this](){FotoViaje(TEXT("ReinaCerca"));});
+			// Ver el visor y las articulaciones sin que Filo tape el centro.
+			Despues(79.1f,[PCV](){PCV->SetControlRotation(FRotator(-22,24,0));});
+			Despues(79.9f,[this](){FotoViaje(TEXT("NahraPerfil"));});
 			Despues(80.f,Ver);
 			Despues(80.1f,[this,P](){
 				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
