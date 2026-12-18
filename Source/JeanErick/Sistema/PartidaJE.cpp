@@ -37,16 +37,16 @@ const TArray<UDatosObjetoJE*>& ULibreriaPartidaJE::ObjetosDePrueba()
 	static TArray<UDatosObjetoJE*> Lista;
 	if (Lista.Num() == 0)
 	{
-		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Botas"), TEXT("Botas de impulso (PRUEBA)"),
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Botas"), TEXT("Botas de impulso"),
 			TEXT("+12% velocidad al moverte. Cada copia rinde un poco menos."), UAtributosJE::GetVelocidadMovAttribute(), 0.12f, EtiquetasJE::Rasgo_Movilidad)));
-		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Resortes"), TEXT("Resortes (PRUEBA)"),
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Resortes"), TEXT("Resortes"),
 			TEXT("+20% altura de salto. Cada copia rinde un poco menos."), UAtributosJE::GetMultSaltoAttribute(), 0.2f, EtiquetasJE::Rasgo_Movilidad)));
-		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Afilador"), TEXT("Piedra de afilar (PRUEBA)"),
+		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("PRUEBA_Afilador"), TEXT("Piedra de afilar"),
 			TEXT("+10% de daño. Cada copia rinde un poco menos."), UAtributosJE::GetMultDanoAttribute(), 0.1f, EtiquetasJE::Rasgo_Filo)));
 		Fuertes.Add(TStrongObjectPtr<UDatosObjetoJE>(CrearPrueba(TEXT("Veta_Micelio"), TEXT("Micelio reparador"),
 			TEXT("Recupera 2 de vida por segundo tras 4 s sin recibir daño. Las copias tienen rendimiento decreciente."),
 			UAtributosJE::GetRegeneracionAttribute(), 2.f, EtiquetasJE::Rasgo_Tiempo)));
-		UDatosObjetoJE* Reloj = CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena (PRUEBA)"),
+		UDatosObjetoJE* Reloj = CrearPrueba(TEXT("PRUEBA_Reloj"), TEXT("Reloj de arena"),
 			TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% crítico."),
 			UAtributosJE::GetReduccionEnfriamientoAttribute(), 0.1f, EtiquetasJE::Rasgo_Tiempo);
 		// Sinergia de PRUEBA: el reloj con cualquier objeto de corte da critico (una vez, no por copia).
@@ -245,7 +245,7 @@ UDatosObjetoJE* UComponentePartidaJE::ElegirAlAzar() const
 	float Total = 0.f;
 	for (UDatosObjetoJE* O : ULibreriaPartidaJE::ObjetosDePartida())
 	{
-		if (O && O->PesoAparicion > 0.f && O->Rareza != ERarezaJE::Unica && (!Prog || Prog->PuedeAdquirir(O)))
+		if (O && O->IsA<UDatosReliquiaJE>() && O->PesoAparicion > 0.f && O->Rareza != ERarezaJE::Unica && (!Prog || Prog->PuedeAdquirir(O)))
 		{
 			Candidatos.Add(O);
 			Total += O->PesoAparicion;
@@ -296,8 +296,5 @@ void UComponentePartidaJE::AlEvento(const FInfoEventoJE& Evento)
 		AudioJE::Local(GetOwner(),TEXT("Jugador_Nivel"));
 		UE_LOG(LogTemp, Display, TEXT("PARTIDA_NIVEL nivel=%d bajas=%d"), NivelPartida, BajasPartida);
 	}
-	if (FMath::FRand() < ProbObjetoAlMatar)
-	{
-		Ganar(ElegirAlAzar());
-	}
+	// Las bajas conceden experiencia. El equipo y las reliquias salen de los cofres.
 }

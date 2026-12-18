@@ -52,7 +52,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Partida")
 	bool Ganar(UDatosObjetoJE* Objeto);
 
-	/** Un objeto al azar de los que se pueden tener (por PesoAparicion). Null si no hay ninguno. */
+	/** Una reliquia compatible para un cofre (por PesoAparicion). Null si no hay ninguno. */
 	UDatosObjetoJE* ElegirAlAzar() const;
 
 	int32 Numero() const { return NumeroPartida; }
@@ -78,10 +78,6 @@ public:
 	const TArray<TObjectPtr<UDatosObjetoJE>>& Objetos() const { return Ganados; }
 	/** "Botas de impulso x2, Piedra de afilar x1" (vacio si no hay nada). */
 	FString Resumen() const;
-
-	/** Probabilidad de ganar un objeto al matar un enemigo. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Partida", meta = (ClampMin = "0", ClampMax = "1"))
-	float ProbObjetoAlMatar = 0.35f;
 
 	FAlGanarObjetoJE AlGanarObjeto;
 	FAlEmpezarPartidaJE AlEmpezarPartida;

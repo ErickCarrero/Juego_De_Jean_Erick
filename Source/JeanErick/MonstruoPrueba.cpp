@@ -184,8 +184,8 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->VidaMax=Reina ? 3200 : 1450;
 	Dd->ResistenciaAturdir=Reina ? .65f : .38f;
 	Dd->Aguante=Reina ? 380 : 240;
-	Dd->RadioDeteccion=Reina ? 1670 : 1490;
-	Dd->RadioOlvido=2150;
+	Dd->RadioDeteccion=Reina ? 2600 : 1490;
+	Dd->RadioOlvido=Reina ? 4700 : 2150;
 	Dd->Velocidad=Reina ? 395 : 340;
 	Dd->Giro=14;
 	Dd->PausaEntreAtaques=FVector2D(.09f,.21f);

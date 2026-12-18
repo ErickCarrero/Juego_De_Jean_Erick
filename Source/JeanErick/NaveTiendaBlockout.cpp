@@ -2326,10 +2326,14 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 	}
 }
 
+FString ANaveTiendaBlockout::EconomiaHud() const
+{
+	return FString::Printf(TEXT("Créditos %d   ·   Cuota %d/%d"),Creditos,VentasCiclo,MetaCiclo());
+}
+
 FString ANaveTiendaBlockout::TextoHud() const
 {
-	FString Texto = FString::Printf(TEXT("%d cr   ·   Cuota %d/%d\n%s"), Creditos,VentasCiclo,MetaCiclo(),
-		ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles"));
+	FString Texto = ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles");
 	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Texto+=TEXT("\n")+Planeta->Carretilla->EstadoCarga();
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
@@ -3327,6 +3331,58 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && !DirectorioVeta.IsEmpty())
+		{
+			Despues(.4f,[Ir](){Ir(FVector(-4020,335,0),33);});
+			Despues(1.4f,[this](){FotoViaje(TEXT("Malacate"));});
+			Despues(1.6f,[Ir](){Ir(FVector(-2600,-635,0),-72);});
+			Despues(2.55f,[this](){FotoViaje(TEXT("Derrumbe"));});
+			Despues(2.8f,[this,Ir](){
+				float S;
+				const FVector Pos=Planeta->PuntoBotinQA(false,&S);
+				Ir(Pos-FVector(0,145*S,0),90*S);
+			});
+			Despues(3.6f,[this,P](){Planeta->AbrirQA(P);});
+			Despues(4.5f,[this](){FotoViaje(TEXT("Premio"));});
+			Despues(4.7f,[this,P](){
+				if(auto* K=P->FindComponentByClass<UKitFilo>())
+				{
+					const int32 Antes=Planeta->NumeroLlaves(0)+Planeta->NumeroLlaves(1)+Planeta->NumeroLlaves(2);
+					K->RecibirGolpe(nullptr,99999,true);
+					UE_LOG(LogTemp,Display,TEXT("VIVA_MUERTE antes=%d muerto=%d despues=%d"),Antes,K->EstaMuerto(),
+						Planeta->NumeroLlaves(0)+Planeta->NumeroLlaves(1)+Planeta->NumeroLlaves(2));
+				}
+			});
+			auto Caminar=[PCV](bool Activo){
+				PCV->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+					EKeys::W,Activo?IE_Pressed:IE_Released,Activo?1.f:0.f,false,FPlatformTime::Cycles64()));
+			};
+			Despues(9.f,[Ir,Caminar](){Ir(FVector(-4020,0,0),0); Caminar(true);});
+			Despues(10.5f,[Ir](){Ir(FVector(8450,-4500,-1500),0);});
+			Despues(11.6f,[Ir](){Ir(FVector(18200,0,-3700),0);});
+			Despues(12.9f,[this,Caminar,P,Ir](){
+				Caminar(false);
+				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+				{
+					if(It->GetOwner()!=Planeta.Get() || It->Tipo()!=ETipoEnemigoJE::Jefe) continue;
+					auto* K=P->FindComponentByClass<UKitFilo>();
+					if(K && K->DatosPartida()) K->DatosPartida()->AvanzarExpedicion(91);
+					const FVector Inicio=It->GetActorLocation();
+					const FVector Local=Planeta->GetActorTransform().InverseTransformPosition(Inicio);
+					Ir(FVector(Local.X,Local.Y>0?-510:510,Local.Z),Local.Y>0?90:-90);
+					UE_LOG(LogTemp,Display,TEXT("VIVA_IRIA inicio=%s vida=%.0f"),*Inicio.ToString(),It->VidaMaxima());
+					break;
+				}
+			});
+			Despues(16.7f,[this](){
+				FotoViaje(TEXT("IriaMovil"));
+				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+					if(It->GetOwner()==Planeta.Get() && It->Tipo()==ETipoEnemigoJE::Jefe)
+						UE_LOG(LogTemp,Display,TEXT("VIVA_IRIA final=%s vida=%.0f"),*It->GetActorLocation().ToString(),It->VidaMaxima());
+			});
+			Despues(17.4f,[this](){UE_LOG(LogTemp,Display,TEXT("VIVA_FIN"));GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("ProbarGalerias")))
 		{
 			auto Foto=[this,Ir,PCV,P](float T,FVector Pie,float Giro,FString Nombre){

@@ -674,7 +674,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	{
 		Izquierda->AddSlot().AutoHeight()
 		[
-			EstiloUI::Texto(TEXT("Todavía no tienes ítems.\nAlgunos enemigos dan uno al caer."), 15, EstiloUI::Suave, false)
+			EstiloUI::Texto(TEXT("Todavía no tienes ítems.\nEncuentra llaves y abre cofres."), 15, EstiloUI::Suave, false)
 		];
 	}
 	else if (bInteractivo)
@@ -1028,7 +1028,7 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 				SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f)).Padding(FMargin(14.f, 8.f, 14.f, 10.f))
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 6.f))[ EstiloUI::Texto(TEXT("OBJETIVO"), 14, EstiloUI::Claro) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 6.f))[ EstiloUI::Texto(TEXT("OBJETIVOS"), 14, EstiloUI::Claro) ]
 					+ SVerticalBox::Slot().AutoHeight()[ SAssignNew(ListaObjetivos, SVerticalBox) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 8.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("TAB  Inventario"), 11, EstiloUI::Suave, false) ]
 				]
@@ -1043,11 +1043,16 @@ void SHudFilo::RefrescarObjetivos()
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
 	bool bContrato = false;
-	FString ObjetivoVeta, Guia;
+	FString ObjetivoVeta, Guia, Cuenta;
+	const auto Zona=Kit.IsValid() && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
+	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("VETA-9  /  MINA ABANDONADA") :
+		Zona==UKitFilo::EZona::Sala ? TEXT("ENTRENAMIENTO") :
+		Zona==UKitFilo::EZona::Nave ? TEXT("NAVE") : TEXT("PUERTO MADERA");
 	if (Kit.IsValid() && Kit->GetWorld())
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
+			Cuenta=It->EconomiaHud();
 			ObjetivoVeta=It->ObjetivoExpedicion();
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
 			if (!bContrato && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
@@ -1065,7 +1070,7 @@ void SHudFilo::RefrescarObjetivos()
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
 	Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
 
-	FString Clave;
+	FString Clave=Mapa+Cuenta;
 	for (const FObjetivo& O : Lista)
 	{
 		Clave += O.Texto + (O.bHecho ? TEXT("1|") : TEXT("0|"));
@@ -1076,6 +1081,8 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	ClaveObjetivos = Clave;
 	ListaObjetivos->ClearChildren();
+	ListaObjetivos->AddSlot().AutoHeight()[EstiloUI::Texto(Mapa,12,EstiloUI::Cian,true)];
+	ListaObjetivos->AddSlot().AutoHeight().Padding(0,3,0,6)[EstiloUI::Texto(Cuenta,12,EstiloUI::Ambar,true)];
 	for (const FObjetivo& O : Lista)
 	{
 		ListaObjetivos->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f))
@@ -1094,11 +1101,13 @@ void SHudFilo::RefrescarObjetivos()
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
-				SNew(STextBlock).Text(FText::FromString(O.Texto)).Font(EstiloUI::Letra(12, false)).AutoWrapText(true)
+				SNew(STextBlock).Text(FText::FromString(O.Texto)).Font(EstiloUI::Letra(12, false)).WrapTextAt(244.f)
 				.ColorAndOpacity(O.bHecho ? EstiloUI::Suave : EstiloUI::Claro)
 			]
 		];
 	}
+	// El inventario se actualiza durante Tick, después de medir los widgets.
+	ListaObjetivos->SlatePrepass(FSlateApplication::Get().GetApplicationScale());
 }
 
 void SHudFilo::RefrescarEfectos()

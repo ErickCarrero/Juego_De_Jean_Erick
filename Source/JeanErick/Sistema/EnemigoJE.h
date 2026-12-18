@@ -308,6 +308,7 @@ public:
 	float AlturaIndicador() const { return DatosEnUso ? DatosEnUso->AlturaBarra : 180.f; }
 	float VidaActual() const { return Vida; }
 	float VidaMaxima() const;
+	void EscalarNivel(int32 Nuevo);
 	FText NombreVisible() const;
 	ETipoEnemigoJE Tipo() const;
 
@@ -404,6 +405,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
+	int32 NivelVeta=1;
 	float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;

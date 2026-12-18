@@ -119,6 +119,7 @@ for key,strength in [('Explanada',.19),('Rayos',.83),('Vapor',.52),('Pozo',.52),
  materials['SM_M_'+key]=m
 if not pozo:materials['SM_M_Brillo']=materials['SM_M_Gruta']
 for name,d in json.loads((folder/'Mallas.json').read_text()).items():
+ if os.getenv('VETA_COLONIA')=='1' and name!='SM_M_Colonia':continue
  if pozo and name not in ('SM_M_Pozo','SM_M_Colonia'):continue
  if gruta and name not in ('SM_M_Cueva','SM_M_Gruta','SM_M_Brillo','SM_M_Agua','SM_M_LuzGruta'):continue
  op=u.FbxImportUI()

@@ -485,17 +485,21 @@ bool UMovimientoFilo::PieToca(ACharacter* C, int32 I, float Dt)
 void UMovimientoFilo::Apoyo(ACharacter* C,float Fuerza)
 {
 	if (!GetWorld()->GetAudioDeviceRaw()) return;
-	const auto* Suelo=C->GetCharacterMovement()->CurrentFloor.HitResult.GetComponent();
+	const auto& H=C->GetCharacterMovement()->CurrentFloor.HitResult;
+	const auto* Suelo=H.GetComponent();
 	const auto* Mat=Suelo ? Suelo->GetMaterial(0):nullptr;
-	const FString Piso=(Mat ? Mat->GetPathName() : FString()) + (Suelo ? Suelo->GetName() : FString());
-	const bool Nave=Piso.Contains(TEXT("Metal")) || Piso.Contains(TEXT("Casco")) || Piso.Contains(TEXT("PisoNave"));
+	const FString Piso=GetNameSafe(Suelo)+TEXT(" ")+GetNameSafe(Mat);
 	const auto* Kit=C->FindComponentByClass<UKitFilo>();
 	const auto Zona=Kit && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
-	const bool Mina=Zona==UKitFilo::EZona::Veta;
-	const bool Gruta=Mina && C->GetActorLocation().Z<2200;
-	const TCHAR* Material=Gruta ? TEXT("Gruta") : Nave || Zona==UKitFilo::EZona::Nave ? TEXT("Metal")
-		: Mina ? TEXT("Roca") : Piso.Contains(TEXT("Madera")) || Zona==UKitFilo::EZona::Sala ? TEXT("Madera") : TEXT("Metal");
+	const bool Madera=Piso.Contains(TEXT("Madera")) || Piso.Contains(TEXT("Tablon")) || Piso.Contains(TEXT("Wood"));
+	const bool Metal=Piso.Contains(TEXT("Metal")) || Piso.Contains(TEXT("Casco")) || Piso.Contains(TEXT("Acero"))
+		|| Piso.Contains(TEXT("MallaPozo")) || Piso.Contains(TEXT("MallaIndustria")) || Piso.Contains(TEXT("Rampa"))
+		|| Piso.Contains(TEXT("Pasarela")) || Piso.Contains(TEXT("Rejilla")) || Piso.Contains(TEXT("Plataforma"));
+	const bool Gruta=Piso.Contains(TEXT("Gruta")) || Piso.Contains(TEXT("Cueva")) || Piso.Contains(TEXT("Losa"));
+	const bool Roca=Piso.Contains(TEXT("Roca")) || Piso.Contains(TEXT("Explanada")) || Piso.Contains(TEXT("Colonia"));
+	const TCHAR* Material=Madera ? TEXT("Madera") : Metal ? TEXT("Metal") : Gruta ? TEXT("Gruta") :
+		Roca || Zona==UKitFilo::EZona::Veta ? TEXT("Roca") : Zona==UKitFilo::EZona::Sala ? TEXT("Madera") : TEXT("Metal");
 	const TCHAR* Ritmo=bSprint ? TEXT("Sprint") : C->GetVelocity().Size2D()>VelCaminar+35 ? TEXT("Correr") : TEXT("Andar");
 	const FVector Pie=C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight())+C->GetActorRightVector()*(++PasoActual%2 ? 14 : -14);
-	AudioJE::Mundo(this,FString::Printf(TEXT("Pies_%s%s"),Ritmo,Material),Pie,.32f*Fuerza);
+	AudioJE::Mundo(this,FString::Printf(TEXT("Pies_%s%s"),Ritmo,Material),Pie,.135f*Fuerza);
 }

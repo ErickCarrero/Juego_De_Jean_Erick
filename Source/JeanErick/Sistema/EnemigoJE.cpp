@@ -89,7 +89,15 @@ void AEnemigoJE::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 float AEnemigoJE::VidaMaxima() const
 {
-	return DatosEnUso ? DatosEnUso->VidaMax : 1.f;
+	return DatosEnUso ? DatosEnUso->VidaMax*(1.f+.12f*(NivelVeta-1)) : 1.f;
+}
+
+void AEnemigoJE::EscalarNivel(int32 Nuevo)
+{
+	if(Nuevo<1 || Nuevo==NivelVeta || !EstaVivo() || !DatosEnUso) return;
+	const float Fraccion=Vida/FMath::Max(1.f,VidaMaxima());
+	NivelVeta=Nuevo;
+	Vida=Fraccion*VidaMaxima();
 }
 
 FText AEnemigoJE::NombreVisible() const
@@ -132,7 +140,7 @@ void AEnemigoJE::BeginPlay()
 	PegarAlSuelo();
 	if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
 	Casa = GetActorLocation();
-	bFaunaLocal = Cast<APlanetaMinas>(GetOwner()) && Tipo()==ETipoEnemigoJE::Normal;
+	bFaunaLocal = Cast<APlanetaMinas>(GetOwner()) && Tipo()!=ETipoEnemigoJE::MiniJefe;
 	DestinoRonda = ControlAvance = Casa;
 	Vida = DatosEnUso->VidaMax;
 	AguanteActual = DatosEnUso->Aguante;
@@ -329,7 +337,7 @@ void AEnemigoJE::EmitirVoz(FName Evento,float Ganancia) const
 
 bool AEnemigoJE::DentroDelTerritorio(const APawn* P) const
 {
-	if (!bFaunaLocal) return true;
+	if (!bFaunaLocal || Tipo()==ETipoEnemigoJE::Jefe) return true;
 	const float Radio = EsVoladorVeta() ? 2450.f : UsaProyectilVeta() ? 1460.f : 2650.f;
 	return FVector::DistSquared2D(P->GetActorLocation(),Casa) <= FMath::Square(Radio);
 }
@@ -339,16 +347,17 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 	const FVector Aqui = GetActorLocation();
 	const bool Aire = EsVoladorVeta();
 	const bool Guardia = UsaProyectilVeta() && !Aire;
-	const double Radio = Aire ? 275. : Guardia ? 85. : 230.;
+	const bool Reina=Tipo()==ETipoEnemigoJE::Jefe;
+	const double Radio = Reina ? 960. : Aire ? 275. : Guardia ? 85. : 230.;
 	const double Lejos = FVector::Dist2D(Aqui,Casa);
 	const bool Rastro = Tiempo < HastaRastro;
-	const bool Volver = !Rastro && Lejos > Radio+20.;
+	const bool Volver = !Reina && !Rastro && Lejos > Radio+20.;
 	if (!bZonaActiva && !Volver) return;
 
 	if (!Rastro && !Volver && Tiempo >= SiguienteRonda)
 	{
 		const float Angulo = FMath::FRandRange(-PI,PI);
-		DestinoRonda = Casa + FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*Radio;
+		DestinoRonda = (Reina ? Aqui : Casa) + FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*Radio;
 		SiguienteRonda = Tiempo + (Aire ? 3.1f : Guardia ? 6.5f : 4.8f) + FMath::FRandRange(0.f,1.2f);
 		RevisarAvance = Tiempo+.7f;
 		ControlAvance = Aqui;
@@ -477,7 +486,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator(); It && !bZonaActiva; ++It)
 			{
 				const APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
-				bZonaActiva = P && FVector::DistSquared(P->GetActorLocation(),Casa)<FMath::Square(3250.);
+				bZonaActiva = P && FVector::DistSquared(P->GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? GetActorLocation() : Casa)<FMath::Square(Tipo()==ETipoEnemigoJE::Jefe ? 5100. : 3250.);
 			}
 		}
 		ProximaPercepcion = Tiempo + (Objetivo.IsValid() ? .09f : .22f) + .004f*(GetUniqueID()%9);
@@ -775,7 +784,7 @@ void AEnemigoJE::GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A)
 {
 	const float Z = Jugador->GetActorLocation().Z-GetActorLocation().Z;
 	if (Z < -35.f || Z > DatosEnUso->AlturaBarra+60.f || !VistaLibre(Jugador)) return;
-	const float Dano = A.Dano * MultFase(1);
+	const float Dano = A.Dano * MultFase(1) * (1.f+.055f*(NivelVeta-1));
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{
 		if (Kit->GetOwner() == Jugador)

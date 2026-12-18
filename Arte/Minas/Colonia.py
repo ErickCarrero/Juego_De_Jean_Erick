@@ -251,6 +251,7 @@ for i in range(13):
     roca((x,-5150,U(4250,5000)),U(1340,1860),0,.56,8,4)
 for i in range(8):
     roca((-4310+i*414,-3790,4930+i*84),1060,0,.53,7,4)
+exec(compile((D/'Abandono.py').read_text(encoding='utf8'),'Abandono.py','exec'))
 save('Colonia')
 exec(compile((D/'LuzColonia.py').read_text(encoding='utf8'),'LuzColonia.py','exec'))
 exec(compile((D/'Lanzadera.py').read_text(encoding='utf8'),'Lanzadera.py','exec'))

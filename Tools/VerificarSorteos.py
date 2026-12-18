@@ -32,6 +32,14 @@ def comprobar(ruta):
     caida = re.search(r"VACIO_QA perdidos=([\d.]+) esperado=([\d.]+)", texto)
     if not caida or abs(float(caida[1]) - float(caida[2])) > 0.02:
         raise ValueError(f"{ruta}: el retorno del pozo no descontó el 25 % de vida")
+    if texto.count("PREMIO_QA suelo=1 recogido=1") != 5:
+        raise ValueError(f"{ruta}: cada cofre debe soltar una pieza y una reliquia antes de recoger")
+    if "MUERTE_QA llaves=0" not in texto:
+        raise ValueError(f"{ruta}: quedan llaves tras la pérdida de inventario")
+    if not re.search(r"OLA_VETA nivel=2 .*nuevos=[1-4]", texto):
+        raise ValueError(f"{ruta}: sin refuerzos al pasar al nivel 2")
+    if len(re.findall(r"IRIA_VETA opciones=[1-5] lugar=X=1[3-9]\d{3}|IRIA_VETA opciones=[1-5] lugar=X=2[0-2]\d{3}", texto)) != 2:
+        raise ValueError(f"{ruta}: revisar la aparición de Iria lejos de la nave")
     return mapas
 
 

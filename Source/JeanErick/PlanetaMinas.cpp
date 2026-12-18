@@ -5,6 +5,10 @@
 #include "KitFilo.h"
 #include "TimerManager.h"
 #include "Sistema/EquipoJE.h"
+#include "Sistema/PartidaJE.h"
+#include "Sistema/DatosJE.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 
 #include "NaveExterior.h"
 #include "MonstruoPrueba.h"
@@ -250,18 +254,7 @@ void APlanetaMinas::PrepararExpedicion()
 	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(9330,200,ZGruta+95),TEXT("Cristal raro"),70,false);
 	Recurso(FVector(9800,-180,ZGruta+95),TEXT("Cristal raro"),70,false);
-	int32 TurnoVeta=0;
-	for (const FVector& P : PuestosMonstruosMinas)
-	{
-		const int32 TipoVeta=TurnoVeta++%3;
-		UClass* ClaseVeta=TipoVeta==1 ? AFundidorVeta::StaticClass() : TipoVeta==2 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
-		if (AMonstruoPrueba* M = GetWorld()->SpawnActor<AMonstruoPrueba>(ClaseVeta,
-			GetActorTransform().TransformPosition(P + FVector(0.f, 0.f, 40.f) + (P.X >= XGruta ? DesfaseGruta() : FVector::ZeroVector)), GetActorRotation() + FRotator(0.f, 180.f, 0.f), Params))
-		{
-			Monstruos.Add(M);
-		}
-	}
-	ReiniciarEncuentros(Params);
+	ReiniciarEncuentros();
 	UE_LOG(LogTemp, Display, TEXT("VETA9 lista en %s lotes=%d luces=%d monstruos=%d"), *GetActorLocation().ToString(), Lotes.Num(),
 		LucesEmergencia.Num() + LucesFalla.Num() + LucesBio.Num(), Monstruos.Num());
 }
@@ -1275,6 +1268,18 @@ UStaticMeshComponent* PiezaBotin(APlanetaMinas* Mina, const TCHAR* Id, FVector L
 }
 }
 
+void APlanetaMinas::PerderLlaves()
+{
+	for(auto& L:Llaves) L=0;
+	GuardarLlaves();
+	for(auto& L:Sueltas)
+	{
+		if(L.Modelo.IsValid()) L.Modelo->DestroyComponent();
+		if(L.Texto.IsValid()){Carteles.Remove(L.Texto.Get()); L.Texto->DestroyComponent();}
+	}
+	Sueltas.Reset();
+}
+
 void APlanetaMinas::GuardarLlaves() const
 {
 	if(!GConfig || !PerfilLlaves()) return;
@@ -1315,6 +1320,7 @@ void APlanetaMinas::DistribuirBotin()
 	for(auto& C:Cofres)
 	{
 		Anteriores.Add(C.Pos);
+		if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
 		if(C.Tapa.IsValid()) C.Tapa->DestroyComponent();
 		if(C.Rotulo.IsValid()){ Carteles.Remove(C.Rotulo.Get()); C.Rotulo->DestroyComponent(); }
@@ -1508,33 +1514,159 @@ void APlanetaMinas::ConstruirEncuentros()
 		}
 		Luz(D+FVector(9540,S*617,-270),S<0 ? FLinearColor(.68f,.085f,.49f) : FLinearColor(.12f,.65f,.81f),57,1070);
 	}
-	Cartel(D+FVector(8475,0,-233),180,TEXT("NIDO DE IRIA"),52,FColor(255,145,65));
+	Cartel(D+FVector(8475,0,-233),180,TEXT("SECTOR DE EXTRACCIÓN"),52,FColor(255,145,65));
 
 }
 
-void APlanetaMinas::ReiniciarEncuentros(FActorSpawnParameters& Params)
+// Los anclajes coinciden con el recorrido jugable. Probar apoyos y espacio
+// de cápsula en la geometría real antes de ocupar cada lugar.
+bool APlanetaMinas::LugarFauna(FVector& Pie,float Radio) const
 {
-	if(!bPozo) return;
-	DistribuirBotin();
-	for(int I=0;I<12;++I)
+	const FTransform T=GetActorTransform();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(FaunaVeta),false);
+	for(const auto& C:Cofres) if(FVector::Dist(Pie,C.Pos)<330) return false;
+	for(const auto& Mina:Trampas) if(FVector::Dist(Pie,Mina.Pos)<245) return false;
+	for(const auto& M:Monstruos)
+		if(M.IsValid() && M->EstaVivo() && FVector::Dist(M->GetActorLocation(),T.TransformPosition(Pie))<355) return false;
+	FVector Centro=Pie;
+	for(const FVector& Delta : {FVector::ZeroVector,FVector(Radio,0,0),FVector(-Radio,0,0),FVector(0,Radio,0),FVector(0,-Radio,0)})
 	{
-		const FVector P=DescansoVeta(I)+FVector(-170*FMath::Cos(PI*I/12),-170*FMath::Sin(PI*I/12),0);
-		UClass* Clase=I%3==0 ? AFundidorVeta::StaticClass() : I%3==1 ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
-		auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,GetActorTransform().TransformPosition(P+FVector(0,0,42)),GetActorRotation(),Params);
-		if(M) Monstruos.Add(M);
+		const FVector W=T.TransformPosition(Pie+Delta);
+		FHitResult H;
+		if(!GetWorld()->LineTraceSingleByChannel(H,W+FVector(0,0,100),W-FVector(0,0,132),ECC_Visibility,Q)
+			|| H.bStartPenetrating || H.ImpactNormal.Z<.86f) return false;
+		const FVector Local=T.InverseTransformPosition(H.ImpactPoint);
+		if(FMath::Abs(Local.Z-Pie.Z)>67) return false;
+		if(Delta.IsNearlyZero()) Centro=Local;
+		else if(FMath::Abs(Local.Z-Centro.Z)>28) return false;
 	}
-	for(int I=0;I<2;++I)
+	Pie=Centro;
+	const float Alto=Radio>80 ? 158.f : 105.f;
+	return !GetWorld()->OverlapBlockingTestByChannel(T.TransformPosition(Pie+FVector(0,0,Alto+26)),
+		FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(Radio,Alto),Q);
+}
+
+bool APlanetaMinas::CrearFauna(FVector Centro,int32 Nivel,bool Refuerzo)
+{
+	for(int32 I=0;I<9;++I)
 	{
-		Derrotado[I]=false;
-		const FVector P=I ? DesfaseGruta()+FVector(9530,0,-660) : FVector(3790,-245,48);
-		const FTransform T(GetActorRotation()+FRotator(0,180,0),GetActorTransform().TransformPosition(P),FVector(I ? 1.85 : 1.45));
-		auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-		Guardianes[I]=M;
+		FVector Pos=Centro+FVector(AzarFauna.FRandRange(-285.f,285.f),AzarFauna.FRandRange(-295.f,295.f),0);
+		if(Refuerzo && (Pos.X<-3350 || Pos.X>22600)) continue;
+		if(!LugarFauna(Pos,56)) continue;
+		const int32 ClaseId=AzarFauna.RandRange(0,2);
+		UClass* Clase=ClaseId==0 ? AMonstruoPrueba::StaticClass() : ClaseId==1 ? AFundidorVeta::StaticClass() : APolillaVeta::StaticClass();
+		const FVector W=GetActorTransform().TransformPosition(Pos+FVector(0,0,40));
+		FActorSpawnParameters Datos;
+		Datos.Owner=this;
+		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Clase,W,FRotator(0,AzarFauna.FRandRange(-180.f,180.f),0),Datos);
 		if(!M) continue;
-		M->RangoVeta=I ? ETipoEnemigoJE::Jefe : ETipoEnemigoJE::MiniJefe;
-		M->FinishSpawning(T);
+		M->EscalarNivel(Nivel);
 		Monstruos.Add(M);
+		UE_LOG(LogTemp,Verbose,TEXT("FAUNA pos=%s clase=%d refuerzo=%d"),*Pos.ToString(),ClaseId,Refuerzo);
+		return true;
 	}
+	return false;
+}
+
+void APlanetaMinas::ReiniciarEncuentros()
+{
+	AzarFauna.Initialize(FGuid::NewGuid().A);
+	AnclasFauna.Reset();
+	for(const FVector& P:PuestosMonstruosMinas)
+		AnclasFauna.Add(P+(P.X>=XGruta ? DesfaseGruta():FVector::ZeroVector));
+	if(bPozo)
+	{
+		DistribuirBotin();
+		for(int32 N=0;N<12;++N) AnclasFauna.Add(DescansoVeta(N));
+		for(int32 I : {5,8,10}) AnclasFauna.Add(EnGaleria(I,3640,0,550));
+		AnclasFauna.Add(FVector(13800,0,-3000));
+		AnclasFauna.Add(FVector(14200,0,-3000));
+		// Cinco sectores profundos, a más de 190 m de la nave. Alternativas
+		// dentro del mismo sector si la tirada cae sobre maquinaria o botín.
+		const FVector Sitios[]={{13950,0,-3000},{17650,0,-3700},{18850,0,-3700},{19970,0,-3700},{22030,0,-3700}};
+		TArray<FVector> Opciones;
+		for(const auto& Sitio:Sitios)
+		{
+			for(int32 J=0;J<25;++J)
+			{
+				FVector Candidato=Sitio+FVector((J%5-2)*150,(J/5-2)*195,0);
+				if(!LugarFauna(Candidato,105)) continue;
+				Opciones.Add(Candidato);
+				break;
+			}
+		}
+		const FVector Elegido=Opciones.IsEmpty()?Sitios[4]:Opciones[AzarFauna.RandRange(0,Opciones.Num()-1)];
+		UE_LOG(LogTemp,Display,TEXT("IRIA_VETA opciones=%d lugar=%s"),Opciones.Num(),*Elegido.ToString());
+		for(int I=0;I<2;++I)
+		{
+			Derrotado[I]=false;
+			const FVector P=I ? Elegido+FVector(0,0,40) : FVector(3790,-245,48);
+			const FTransform T(GetActorRotation()+FRotator(0,180,0),GetActorTransform().TransformPosition(P),FVector(I ? 1.85 : 1.45));
+			auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			Guardianes[I]=M;
+			if(!M) continue;
+			M->RangoVeta=I ? ETipoEnemigoJE::Jefe : ETipoEnemigoJE::MiniJefe;
+			M->FinishSpawning(T);
+			Monstruos.Add(M);
+		}
+	}
+	for(int32 I=AnclasFauna.Num()-1;I>0;--I) AnclasFauna.Swap(I,AzarFauna.RandRange(0,I));
+	for(const auto& Ancla:AnclasFauna)
+	{
+		if(Monstruos.Num()>=21) break;
+		CrearFauna(Ancla,1,false);
+	}
+	ProximaOla=19.f;
+	NivelActual=0;
+}
+
+void APlanetaMinas::Reforzar(float Dt,APawn* P,FVector Pie)
+{
+	auto* K=P->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado()) return;
+	const int32 Nivel=K->DatosPartida()?K->DatosPartida()->NivelEnemigos():1;
+	if(NivelActual!=Nivel)
+	{
+		NivelActual=Nivel;
+		for(auto M:Monstruos) if(M.IsValid()) M->EscalarNivel(Nivel);
+	}
+	ProximaOla-=Dt;
+	if(ProximaOla>0 || AnclasFauna.IsEmpty()) return;
+	ProximaOla=FMath::Max(12.f,23.f-Nivel)+AzarFauna.FRandRange(0.f,4.f);
+	Monstruos.RemoveAll([](const auto& M){return !M.IsValid();});
+	int32 Cerca=0, Total=0, Nuevos=0;
+	const int32 Objetivo=FMath::Min(4,2+Nivel/4);
+	for(auto M:Monstruos) if(M.IsValid() && M->EstaVivo() && M->Tipo()==ETipoEnemigoJE::Normal)
+	{
+		++Total;
+		if(M->GetDistanceTo(P)<2850) ++Cerca;
+	}
+	// Reciclar solo fauna distante sin recompensas, nunca un guardián.
+	if(Total+Objetivo>40 && Cerca<8)
+	{
+		for(auto& M:Monstruos)
+		{
+			if(Total+Objetivo<=40) break;
+			if(M.IsValid() && M->EstaVivo() && M->Tipo()==ETipoEnemigoJE::Normal && M->GetDistanceTo(P)>6500)
+			{
+				M->Destroy();
+				--Total;
+			}
+		}
+	}
+	const int32 Arranque=AzarFauna.RandRange(0,AnclasFauna.Num()-1);
+	for(int32 J=0;J<AnclasFauna.Num()+14 && Nuevos<Objetivo && Cerca+Nuevos<8 && Total+Nuevos<40;++J)
+	{
+		const float Angulo=AzarFauna.FRandRange(-PI,PI);
+		const FVector A=J<14 ? Pie+FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*AzarFauna.FRandRange(1390.f,1530.f)
+			: AnclasFauna[(J+Arranque)%AnclasFauna.Num()];
+		const double Dist=FVector::Dist2D(Pie,A);
+		if(Dist<1360 || Dist>2060 || FMath::Abs(A.Z-Pie.Z)>240 || A.X<-3350 || A.X>22600) continue;
+		if(FVector::DotProduct(P->GetControlRotation().Vector(),GetActorTransform().TransformVector((A-Pie).GetSafeNormal2D()))>.62 && J<12) continue;
+		if(CrearFauna(A,Nivel,true)) ++Nuevos;
+	}
+	UE_LOG(LogTemp,Display,TEXT("OLA_VETA nivel=%d vivos=%d cerca=%d nuevos=%d"),Nivel,Total,Cerca,Nuevos);
 }
 
 void APlanetaMinas::ActualizarEncuentros(float Dt)
@@ -1544,6 +1676,25 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(!P) return;
 	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight()));
 	AvisoTrampa=false;
+	if(auto* Kit=P->FindComponentByClass<UKitFilo>();Kit && Kit->EstaMuerto()) return;
+	Reforzar(Dt,P,Pie);
+	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
+	{
+		C.DesdeApertura+=Dt;
+		const float T=FMath::Min(C.DesdeApertura/.48f,1.f);
+		// Mantener la pieza a un lado de la silueta al mirar de frente.
+		const double S=C.Pos.Y>C.Acceso.Y ? -1. : 1.;
+		const FVector Meta=C.Pos+FVector(-S*79,S*86,82);
+		const FVector Centro=FMath::Lerp(C.Pos+FVector(0,0,84),Meta,T)+FVector(0,0,273*T*(1-T)+4*FMath::Sin(Tiempo*3));
+		if(auto* M=C.Premio.Get())
+		{
+			const FRotator R(0,Tiempo*58,0);
+			const FVector Origen=M->GetSkeletalMeshAsset()->GetBounds().Origin;
+			M->SetRelativeLocationAndRotation(Centro-R.RotateVector(Origen*M->GetRelativeScale3D()),R);
+		}
+		C.Rotulo->SetRelativeLocation(Centro+FVector(0,0,85));
+		C.Rotulo->SetWorldRotation((P->GetActorLocation()-GetActorTransform().TransformPosition(Centro)).GetSafeNormal2D().Rotation());
+	}
 	for(int32 I=Sueltas.Num()-1;I>=0;--I)
 	{
 		auto& L=Sueltas[I];
@@ -1647,10 +1798,24 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 	for(auto& C : Cofres)
 	{
 		const FVector Pos=GetActorTransform().TransformPosition(C.Pos);
-		if(C.Abierto || FVector::Dist(P->GetActorLocation(),Pos)>213) continue;
+		if(C.Recogido || FVector::Dist(P->GetActorLocation(),Pos)>(C.Abierto?257:213)) continue;
 		if(GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),Pos+FVector(0,0,114),ECC_Visibility,FCollisionQueryParams(NAME_None,false,P))) continue;
 		auto* E=Equipo->PiezaVeta(C.Id);
 		if(!E) continue;
+		if(C.Abierto)
+		{
+			Ayuda=FString(TEXT("[E] Recoger "))+E->Nombre.ToString();
+			if(C.Reliquia.IsValid()) Ayuda+=FString(TEXT(" + "))+C.Reliquia->Nombre.ToString();
+			if(!Usar || C.DesdeApertura<.48f) return true;
+			C.Recogido=true;
+			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
+			C.Rotulo->SetText(FText::GetEmpty());
+			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
+			else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
+			if(C.Reliquia.IsValid() && K->DatosPartida() && K->DatosPartida()->Ganar(C.Reliquia.Get()))
+				Premio+=FString(TEXT("\n+ "))+C.Reliquia->Nombre.ToString();
+			return true;
+		}
 		Ayuda=FString::Printf(TEXT("%sLlave %s (%d) · %s"),Llaves[C.Grado]>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · "),
 			GradoVeta(C.Grado),Llaves[C.Grado],*E->Nombre.ToString());
 		if(!Usar || Llaves[C.Grado]<=0) return true;
@@ -1659,11 +1824,23 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		C.Abierto=true;
 		const float S=C.Pos.Y>C.Acceso.Y ? 1.f : -1.f;
 		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,56*S,105),FRotator(0,0,84*S));
-		C.Rotulo->SetText(FText::GetEmpty());
 		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),Pos);
-		if(Equipo->ObtenerVeta(C.Id))
-			Premio=FString(TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
-		else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
+		if(auto* Partida=K->DatosPartida()) C.Reliquia=Partida->ElegirAlAzar();
+		C.Rotulo->SetText(E->Nombre);
+		C.Rotulo->SetWorldSize(11.f);
+		if(auto* Modelo=E->Malla.LoadSynchronous())
+		{
+			auto* M=NewObject<USkeletalMeshComponent>(this);
+			M->SetupAttachment(GetRootComponent());
+			M->SetSkeletalMesh(Modelo);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetCanEverAffectNavigation(false);
+			M->SetRelativeLocation(C.Pos+FVector(0,0,90));
+			M->SetRelativeScale3D(FVector(43.f/FMath::Max(1.f,float(Modelo->GetBounds().BoxExtent.GetMax()))));
+			M->RegisterComponent();
+			C.Premio=M;
+		}
+		Ayuda=TEXT("Abriendo cofre…");
 		return true;
 	}
 	return false;
@@ -1676,7 +1853,7 @@ FString APlanetaMinas::ObjetivoMina() const
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
 	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
-		!Derrotado[1] ? TEXT("Busca a Iria en el nido") : TEXT("Iria derrotada · Vuelve a la nave"));
+		!Derrotado[1] ? TEXT("Busca a Iria en las profundidades") : TEXT("Iria derrotada · Vuelve a la nave"));
 }
 
 FVector APlanetaMinas::PuntoBotinQA(bool Trampa,float* Lado) const
@@ -1684,6 +1861,15 @@ FVector APlanetaMinas::PuntoBotinQA(bool Trampa,float* Lado) const
 	if(Lado && !Cofres.IsEmpty()) *Lado=Cofres[0].Pos.Y>Cofres[0].Acceso.Y ? 1.f:-1.f;
 	if(Trampa && !Trampas.IsEmpty()) return Trampas[0].Pos;
 	return Cofres.IsEmpty() ? FVector::ZeroVector : Cofres[0].Pos;
+}
+
+void APlanetaMinas::AbrirQA(APawn* P)
+{
+	if(Cofres.IsEmpty() || !P || PerfilLlaves()) return;
+	for(auto& L:Llaves) L=2;
+	FString Ayuda,Premio;
+	int32 Saldo=0;
+	UsarCofre(P,true,Ayuda,Premio,Saldo);
 }
 
 void APlanetaMinas::PruebaExpedicion(APawn* P)
@@ -1711,11 +1897,17 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		const bool Rechazo=!C.Abierto && Llaves[(C.Grado+1)%3]==1 && !Ayuda.IsEmpty();
 		Llaves[C.Grado]=2;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
+		const bool EnSuelo=C.Premio.IsValid() && C.Reliquia.IsValid() && !C.Recogido;
+		C.DesdeApertura=.51f;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
+		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d"),EnSuelo,C.Recogido);
 		UE_LOG(LogTemp,Display,TEXT("LLAVE_QA id=%d rechazo=%d consumo=%d"),C.Id,Rechazo,Llaves[C.Grado]==1);
 		UE_LOG(LogTemp,Display,TEXT("VETA_QA cofre=%d pos=%s acceso=%d libre=%d abierto=%d"),C.Id,*C.Pos.ToString(),Acceso,Libre,C.Abierto);
 	}
-	if(auto* K=P->FindComponentByClass<UKitFilo>(); K && !Trampas.IsEmpty())
+	// La visita previa al nido puede haber detonado la primera mina.
+	const int32 Intacta=Trampas.IndexOfByPredicate([](const FTrampaVeta& Mina){return Mina.Reloj==0;});
+	if(Intacta!=INDEX_NONE) Trampas.Swap(0,Intacta);
+	if(auto* K=P->FindComponentByClass<UKitFilo>(); K && Intacta!=INDEX_NONE)
 	{
 		const float Antes=K->VidaActual();
 		P->TeleportTo(GetActorTransform().TransformPosition(Trampas[0].Pos+FVector(0,0,96)),FRotator::ZeroRotator);
@@ -1749,6 +1941,14 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		ActualizarEncuentros(.01f);
 	}
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_BAJAS total=%d llaves=%d recogidas=%d"),BajasQA,Generadas,Generadas-Sueltas.Num());
+	PerderLlaves();
+	UE_LOG(LogTemp,Display,TEXT("MUERTE_QA llaves=%d"),Llaves[0]+Llaves[1]+Llaves[2]+Sueltas.Num());
+	P->SetActorLocation(GetActorTransform().TransformPosition(FVector(-1430,0,110)));
+	if(auto* Kit=P->FindComponentByClass<UKitFilo>(); Kit && Kit->DatosPartida())
+	{
+		Kit->DatosPartida()->AvanzarExpedicion(92);
+		Reforzar(26,P,FVector(-1430,0,0));
+	}
 	for(int32 I=0;I<3;++I) E->AlternarEspada(true);
 	E->AlternarArmadura(true);
 	UE_LOG(LogTemp,Display,TEXT("VETA_QA sin placas=%s"),*E->Resumen());

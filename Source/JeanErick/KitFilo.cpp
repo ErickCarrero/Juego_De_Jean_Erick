@@ -6,6 +6,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimMontage.h"
 #include "AudioJE.h"
+#include "PlanetaMinas.h"
 #include "Components/AudioComponent.h"
 #include "TimerManager.h"
 #include "Distrito.h"
@@ -1125,8 +1126,6 @@ void UKitFilo::PrepararPruebaCombate()
 		AnotarAtributos(TEXT("base"));
 		if (Partida)
 		{
-			// Sin objetos al azar al matar: la prueba tiene que dar igual cada vez.
-			Partida->ProbObjetoAlMatar = 0.f;
 			auto Dar = [this](const TCHAR* Que, int32 N) { for (int32 i = 0; i < N; ++i) { Partida->Ganar(ULibreriaPartidaJE::Buscar(Que)); } };
 			const bool bTodo = Build == TEXT("todo");
 			if (Build == TEXT("dano") || bTodo) { Dar(TEXT("Afilador"), 4); Dar(TEXT("Nodachi"), 1); }
@@ -2511,6 +2510,7 @@ void UKitFilo::Morir()
 	AudioJE::Local(C,TEXT("Jugador_Morir"),.65f);
 	Muerto = DuracionMuerte;
 	ZonaMuerte = Zona ? Zona() : EZona::Tienda;
+	for(TActorIterator<APlanetaMinas> Mina(GetWorld());Mina;++Mina) Mina->PerderLlaves();
 	MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
 	Tensando = false;
 		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);

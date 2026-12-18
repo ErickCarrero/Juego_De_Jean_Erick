@@ -39,6 +39,8 @@ public:
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina() const;
 	void PruebaExpedicion(APawn* P);
+	void AbrirQA(APawn* P);
+	void PerderLlaves();
 	int32 NumeroLlaves(int32 Grado) const { return Grado>=0 && Grado<3 ? Llaves[Grado] : 0; }
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
@@ -125,6 +127,10 @@ private:
 		TWeakObjectPtr<UStaticMeshComponent> Caja;
 		TWeakObjectPtr<class UBoxComponent> Tope;
 		bool Abierto=false;
+		bool Recogido=false;
+		float DesdeApertura=0;
+		TWeakObjectPtr<class USkeletalMeshComponent> Premio;
+		TWeakObjectPtr<class UDatosObjetoJE> Reliquia;
 		TWeakObjectPtr<UStaticMeshComponent> Tapa;
 		TWeakObjectPtr<UTextRenderComponent> Rotulo;
 	};
@@ -153,7 +159,14 @@ private:
 	bool Derrotado[2]={false,false};
 	bool AvisoTrampa=false;
 	void ConstruirEncuentros();
-	void ReiniciarEncuentros(FActorSpawnParameters& Params);
+	FRandomStream AzarFauna;
+	TArray<FVector> AnclasFauna;
+	float ProximaOla=19;
+	int32 NivelActual=0;
+	bool LugarFauna(FVector& Pie,float Radio) const;
+	bool CrearFauna(FVector Centro,int32 Nivel,bool Refuerzo);
+	void Reforzar(float Dt,APawn* P,FVector Pie);
+	void ReiniciarEncuentros();
 	void ActualizarEncuentros(float Dt);
 	float Tiempo = 0.f;
 };
