@@ -200,6 +200,43 @@ void APlanetaMinas::BeginPlay()
 	PrepararExpedicion();
 }
 
+bool APlanetaMinas::UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<AMuestraVendible>& Mano)
+{
+	if(!P || !bPozo || DepositosVeta.Num()!=4) return false;
+	const FVector Centros[]={FVector(-6230,2323,145),FVector(5300,0,145),EnGaleria(5,730,-158,145),FVector(14100,366,-2855)};
+	for(int I=0;I<4;++I)
+	{
+		const FVector Lugar=GetActorTransform().TransformPosition(Centros[I]);
+		if(FVector::DistSquared(P->GetActorLocation(),Lugar)>FMath::Square(225.)) continue;
+		auto& Caja=DepositosVeta[I];
+		if(Mano.IsValid() && Caja.IsValid()) return false;
+		if(!Mano.IsValid() && !Caja.IsValid())
+		{
+			Ayuda=TEXT("Vagón vacío · trae una muestra");
+			return false;
+		}
+		Ayuda=Mano.IsValid() ? TEXT("[E] Guardar muestra en el vagón") : TEXT("[E] Retirar muestra del vagón");
+		if(Usar && HasAuthority())
+		{
+			if(Mano.IsValid())
+			{
+				Caja=Mano;
+				Caja->Encerrar(Raiz,Lugar);
+				Mano.Reset();
+				AudioJE::Local(P,TEXT("Objetos_Tomar"),.46f);
+			}
+			else
+			{
+				Mano=Caja;
+				Caja.Reset();
+				Mano->Recoger(P);
+			}
+		}
+		return true;
+	}
+	return false;
+}
+
 void APlanetaMinas::PrepararExpedicion()
 {
 	const FVector Aparcamiento=PosicionRampa()+GetActorRotation().RotateVector(FVector(245,205,0));
@@ -236,6 +273,9 @@ void APlanetaMinas::PrepararExpedicion()
 	Params.Owner=this;
 	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	// No retirar las muestras que ya se transportaron a la nave.
+	for(auto M:DepositosVeta) if(M.IsValid() && M->bEnJaula) M->Destroy();
+	DepositosVeta.Reset();
+	DepositosVeta.SetNum(4);
 	for(auto M : RecursosVeta)
 		if(M.IsValid() && !M->EstaCargada() && !M->bEnJaula && M->GetOwner()==this)
 			M->Destroy();
@@ -337,7 +377,7 @@ void APlanetaMinas::PonerMallas3D()
 	const FPieza Lista[] = { { TEXT("Colonia"), true, true }, { TEXT("Explanada"), true, true },
 		{ TEXT("Rayos"), false, false }, { TEXT("Cueva"), true, true }, { TEXT("Industria"), true, true },
 		{ TEXT("Gruta"), true, true }, { TEXT("Agua"), false, false }, { TEXT("LuzGruta"), false, false }, { TEXT("Brillo"), false, false },
-		{ TEXT("Pozo"), true, true }, { TEXT("Vapor"), false, false } };
+		{ TEXT("Pozo"), true, true }, { TEXT("Carriles"), false, false }, { TEXT("Socavon"), true, true }, { TEXT("Tolvas"), true, true }, { TEXT("Vapor"), false, false } };
 	for (const FPieza& P : Lista)
 	{
 		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Minas/SM_M_%s.SM_M_%s"), P.Nombre, P.Nombre));
@@ -379,6 +419,8 @@ void APlanetaMinas::PonerMallas3D()
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
 		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
 		const FVector D = DesfaseGruta();
+		for(const FVector& Centro : {FVector(-8250,2460,350),FVector(-7050,2400,350),FVector(5360,0,350),FVector(6770,0,350)})
+			Luz(Centro,FLinearColor(1,.63f,.33f),22,1030);
 		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 82, 5350, true);
 		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 9, 1480, true);
 		Luz(D + FVector(9610,720,900), FLinearColor(.67f,.72f,1.f), 13, 1800);

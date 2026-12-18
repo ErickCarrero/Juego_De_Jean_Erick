@@ -37,6 +37,7 @@ public:
 	void PrepararExpedicion();
 	void FijarPacifico(bool Si);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
+	bool UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<class AMuestraVendible>& Mano);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
 	bool Pacifico() const { return bPacifico; }
 	void ValidarIrisQA(APawn* P);
@@ -52,6 +53,7 @@ public:
 	void PremioJefe(const AActor* Enemigo);
 	FString AvisoArsenal;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
+	TArray<TWeakObjectPtr<class AMuestraVendible>> DepositosVeta;
 	FRotator GiroLlegada() const;
 	/** Donde se presiona E para subir a la nave. */
 	FVector PosicionRampa() const;

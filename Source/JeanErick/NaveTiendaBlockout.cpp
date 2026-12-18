@@ -1864,6 +1864,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	const bool T=PC->IsInputKeyDown(EKeys::T);
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
+	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
+		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
 		&& FVector::Dist(Jugador->GetActorLocation(),PosicionVentas())<DistanciaVender)
 	{
@@ -3382,6 +3384,37 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaTren")))
+		{
+			Planeta->FijarPacifico(true);
+			auto Vista=[this,Ir](float T,FVector Lugar,float Yaw,FString Nombre){
+				Despues(T,[Ir,Lugar,Yaw](){Ir(Lugar,Yaw);});
+				Despues(T+.85f,[this,Nombre](){FotoViaje(Nombre);});
+			};
+			Vista(.5f,FVector(-5830,2130,8),166,TEXT("Tunel"));
+			Vista(2.f,FVector(-6860,2260,5),162,TEXT("Interior"));
+			Vista(3.5f,FVector(4700,-153,5),7,TEXT("Viaducto"));
+			Vista(5.f,FVector(8350,-140,4),9,TEXT("Centro"));
+			Vista(6.5f,FVector(4050,-410,4),-68,TEXT("Bajada"));
+			float Momento=8.f;
+			for(FVector Pos : {FVector(5300,-167,2),FVector(-6230,2156,3),FVector(7110,-5850,-1200),FVector(14100,199,-3000)})
+			{
+			Despues(Momento,[Ir,Pos](){Ir(Pos,90);});
+			Despues(Momento+.48f,[this,P](){
+				auto* Obj=GetWorld()->SpawnActor<AMuestraVendible>();
+				if(!Obj) return;
+				FString Aviso;
+				TWeakObjectPtr<AMuestraVendible> Mano=Obj;
+				const bool Guarda=Planeta->UsarVagon(P,true,Aviso,Mano) && !Mano.IsValid() && Obj->bEnJaula;
+				const bool Saca=Planeta->UsarVagon(P,true,Aviso,Mano) && Mano.Get()==Obj && Obj->EstaCargada();
+				UE_LOG(LogTemp,Display,TEXT("VAGON guardar=%d retirar=%d"),int(Guarda),int(Saca));
+				Obj->Destroy();
+			});
+			Momento+=.85f;
+			}
+			Despues(11.65f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))

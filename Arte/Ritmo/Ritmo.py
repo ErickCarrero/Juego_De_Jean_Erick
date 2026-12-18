@@ -192,9 +192,9 @@ for ini,filas in poses.items():
 # Girar el plano del brazo sobre hombro-muñeca. Compensar la mano en espacio local.
 from mathutils import Quaternion
 for inicio,fin,claves in [
-    (0,110,[(0,0),(14,0),(20,20),(24,34),(28,32),(36,25),(110,25)]),
-    (200,216,[(200,25),(204,7),(208,0),(216,0)]),
-    (600,636,[(600,0),(606,0),(612,26),(616,22),(618,22),(624,0),(636,0)])]:
+    (0,110,[(0,0),(14,0),(20,39),(24,57),(28,53),(36,46),(110,46)]),
+    (200,216,[(200,46),(204,25),(208,8),(216,0)]),
+    (600,636,[(600,0),(606,0),(612,47),(616,43),(618,43),(624,9),(636,0)])]:
     for f in range(inicio,fin+1):
         scn.frame_set(f)
         u,e,h=cadena

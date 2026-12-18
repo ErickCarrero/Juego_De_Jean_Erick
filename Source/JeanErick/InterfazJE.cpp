@@ -717,6 +717,12 @@ void UInterfazJE::PrepararPrueba()
 			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
 				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
 		};
+		if(HayParametro(TEXT("CodoPuerto")))
+		{
+			En(3.21f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
+			En(3.93f,[Foto](){Foto(TEXT("CodoPuerto"));});
+			En(3.98f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+		}
 		if(HayParametro(TEXT("PruebaTension")))
 		{
 			En(4.7f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
