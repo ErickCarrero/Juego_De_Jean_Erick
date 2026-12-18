@@ -1774,6 +1774,10 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	if(Carro->Empujando())
 	{
 		AyudaCarretilla=Carro->AyudaMarcha();
+		if(bDuoLocal && Invitado.IsValid() && Invitado->GetPawn() &&
+			FVector::DistSquared(Carro->GetActorLocation(),Invitado->GetPawn()->GetActorLocation())<FMath::Square(165.) &&
+			FVector::DotProduct(Invitado->GetPawn()->GetActorLocation()-Carro->GetActorLocation(),Carro->GetActorForwardVector())>0)
+			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [T] Soltar");
 		return true;
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
@@ -1810,6 +1814,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		return;
 	}
 
+	ActualizarDuo(DeltaSeconds,PC,Jugador);
 	if(bMedirCuadros && !UInterfazJE::HayMenu(this) && DeltaSeconds>0.f)
 	{
 		MuestraCuadros.Add(DeltaSeconds*1000.f);
@@ -2452,7 +2457,9 @@ void ANaveTiendaBlockout::CrearHud()
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Bottom)
-		.Padding(FMargin(0.f,0.f,0.f,164.f))
+		.Padding(TAttribute<FMargin>::CreateLambda([Yo](){
+			return Yo.IsValid() && Yo->bDuoLocal ? FMargin(0,0,295,28) : FMargin(0,0,0,164);
+		}))
 		[
 			SNew(SBorder)
 			.ColorAndOpacity_Lambda([Yo](){
@@ -2560,7 +2567,9 @@ void ANaveTiendaBlockout::CrearHud()
 				})
 			]
 		];
-	GEngine->GameViewport->AddViewportWidgetContent(HudContrato.ToSharedRef(), 5);
+	if(auto* Titular=GetWorld()->GetFirstPlayerController()) TitularContrato=Titular->GetLocalPlayer();
+	if(TitularContrato.IsValid()) GEngine->GameViewport->AddViewportWidgetForPlayer(TitularContrato.Get(),HudContrato.ToSharedRef(),5);
+	else GEngine->GameViewport->AddViewportWidgetContent(HudContrato.ToSharedRef(),5);
 }
 
 void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds)
@@ -4463,9 +4472,11 @@ void ANaveTiendaBlockout::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	CerrarTerminal();
 	if (HudContrato.IsValid() && GEngine && GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(HudContrato.ToSharedRef());
+		if(TitularContrato.IsValid()) GEngine->GameViewport->RemoveViewportWidgetForPlayer(TitularContrato.Get(),HudContrato.ToSharedRef());
+		else GEngine->GameViewport->RemoveViewportWidgetContent(HudContrato.ToSharedRef());
 	}
 	HudContrato.Reset();
+	CerrarDuo();
 	Super::EndPlay(EndPlayReason);
 }
 

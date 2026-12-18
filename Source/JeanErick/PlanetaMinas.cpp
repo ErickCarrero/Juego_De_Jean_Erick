@@ -1087,8 +1087,13 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 
 void APlanetaMinas::ActualizarPlataformas(float Dt)
 {
-	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0);
-	const FVector Local = Jugador ? GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()) : FVector(1e9f);
+	TArray<FVector,TInlineAllocator<2>> Pisadas;
+	for(int32 J=0; J<UGameplayStatics::GetNumLocalPlayerControllers(this); ++J)
+	{
+	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this,J);
+	if(!Jugador) continue;
+	const FVector Local = GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation());
+	Pisadas.Add(Local);
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
 	auto* Kit=Jugador ? Jugador->FindComponentByClass<UKitFilo>() : nullptr;
 	if (bPozo && Local.X > -13000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
@@ -1100,6 +1105,7 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 			if (auto* Movimiento = Jugador->GetMovementComponent()) Movimiento->StopMovementImmediately();
 			Kit->CaerAlVacio();
 		}
+	}
 	}
 	for (FPlataforma& P : Plataformas)
 	{
@@ -1125,8 +1131,11 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 			}
 			continue;
 		}
-		const FVector D = Local - P.Origen;
-		const bool bEncima = FMath::Abs(D.X) < P.Tam.X * 0.5f + 30.f && FMath::Abs(D.Y) < P.Tam.Y * 0.5f + 30.f && D.Z > 0.f && D.Z < 140.f;
+		const bool bEncima = Pisadas.ContainsByPredicate([&P](const FVector& Local)
+		{
+			const FVector D = Local - P.Origen;
+			return FMath::Abs(D.X) < P.Tam.X * 0.5f + 30.f && FMath::Abs(D.Y) < P.Tam.Y * 0.5f + 30.f && D.Z > 0.f && D.Z < 140.f;
+		});
 		if (bEncima && P.TPisada < 0.f)
 		{
 			P.TPisada = 0.f;
@@ -1937,16 +1946,27 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	for(auto& T : Trampas)
 	{
 		if(T.Reloj<0) continue;
-		const double D=FVector::Dist2D(Pie,T.Pos);
-		const bool AlNivel=FMath::Abs(Pie.Z-T.Pos.Z)<106;
+		TArray<APawn*,TInlineAllocator<2>> Alcanzados;
+		bool Activada=false;
+		for(int32 J=0; J<UGameplayStatics::GetNumLocalPlayerControllers(this); ++J)
+		{
+			APawn* Candidato=UGameplayStatics::GetPlayerPawn(this,J);
+			auto* Equipo=Candidato ? Candidato->FindComponentByClass<UKitFilo>() : nullptr;
+			if(!Equipo || Equipo->EstaMuerto()) continue;
+			const FVector Pos=GetActorTransform().InverseTransformPosition(Candidato->GetActorLocation()-FVector(0,0,Candidato->GetSimpleCollisionHalfHeight()));
+			if(FMath::Abs(Pos.Z-T.Pos.Z)>=106) continue;
+			const double Dist=FVector::Dist2D(Pos,T.Pos);
+			Activada|=Dist<=106;
+			if(Dist<=182) Alcanzados.Add(Candidato);
+		}
 		const FVector Centro=GetActorTransform().TransformPosition(T.Pos+FVector(0,0,24));
 		if(T.Reloj==0)
 		{
-			if(!AlNivel || D>106) continue;
+			if(!Activada) continue;
 			AudioJE::Mundo(this,TEXT("Mina_Aviso"),Centro,.86f);
 		}
 		T.Reloj+=Dt;
-		const bool Dentro=AlNivel && D<=182;
+		const bool Dentro=!Alcanzados.IsEmpty();
 		AvisoTrampa|=Dentro;
 		const float Frac=FMath::Min(T.Reloj/.78f,1.f);
 		T.Pulso->SetVisibility(true);
@@ -1959,9 +1979,12 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			T.Reloj=-1;
 			T.Pulso->SetVisibility(false);
 			T.Modelo->SetVisibility(false);
-			FCollisionQueryParams Q(NAME_None,false,P);
-			if(Dentro && !GetWorld()->LineTraceTestByChannel(Centro,P->GetActorLocation(),ECC_Visibility,Q))
-				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
+			for(APawn* Afectado : Alcanzados)
+			{
+				FCollisionQueryParams Q(NAME_None,false,Afectado);
+				if(!GetWorld()->LineTraceTestByChannel(Centro,Afectado->GetActorLocation(),ECC_Visibility,Q))
+					if(auto* K=Afectado->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
+			}
 			AudioJE::Mundo(this,TEXT("Mina_Estallido"),Centro,1.f);
 			for(int I=0;I<6;++I)
 				AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,60*I,I%2?66:8),I%2?125:182,FLinearColor(3,.52f,.044f),.32f,I%2!=0,8);

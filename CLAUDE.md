@@ -15,7 +15,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 - **Inspiración:** mezcla original de Lethal Company, Risk of Rain 2, Zombie Catcher, Moonlighter y algo de
   Monster Hunter. **No se copian nombres, personajes, arte ni niveles de esos juegos.**
 - **Estilo visual:** estilizado, más cerca de Risk of Rain 2. Materiales creíbles (madera, cemento, faroles).
-- **Jugadores:** hasta 4 (coop online es la meta, pero hoy **no hay multijugador** implementado).
+- **Jugadores:** [dúo local experimental en Veta-9](Docs/DuoVeta.md) con F8, teclado y mando. La meta sigue siendo cooperativo en línea para cuatro.
 - **Bucle:** expedición a un planeta (capturar o matar criaturas, conseguir materiales) → volver a la nave →
   vender en la tienda a clientes NPC (exhibidores + mostrador) → cumplir la cuota de dinero → mejorar.
   Tablero de contratos con encargos de clientes NPC (recolectar, cazar, matar X, captura limpia).
@@ -36,7 +36,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 - Abre JeanErick.uproject en la raíz de la copia de OneDrive/Documents/GitHub/Juego_De_Jean_Erick. Para las pruebas locales utiliza DirectX 11. Evita trabajar en la copia antigua del Escritorio.
 - Personajes permite seleccionar a Filo o Archer (Umbral) desde el menú o la pausa. Ambos usan KitFilo. Archer usa arco, daga, Repliegue, Cielo roto, Cénit (mantener F en el aire hasta 5 s y soltar para disparar) y bomba de humo (clic derecho). Shift activa la movilidad, Q esquiva y R activa la especial. Las animaciones editables están en Arte/Ritmo. La capa de Archer, Cénit y el audio de habilidades se regeneran desde Arte/Archer/Tormenta. Arte/Umbral y Arte/Siro contienen el modelo, las armas y la animación. El contenido importado vive en Content/Personajes/Siro y Content/Distrito/Forja.
 - ViajeNave y PlanetaMinas conectan la nave con Veta-9. MonstruoPrueba incluye Acechador, Fundidor y Polilla. NaveTiendaBlockout y Forja.h construyen la tienda y su entorno. Conserva Arte/Forja, incluidos sus scripts y archivos editables.
-- La selección se guarda en GameUserSettings.ini. La captura, cuota, catálogo definitivo y multijugador siguen pendientes. El estado de los comandos en el código tiene prioridad sobre las notas antiguas.
+- La selección se guarda en GameUserSettings.ini. La captura, cuota, catálogo definitivo y multijugador en línea siguen pendientes. El estado de los comandos en el código tiene prioridad sobre las notas antiguas.
 
 ## Reglas del proyecto (respetarlas siempre)
 

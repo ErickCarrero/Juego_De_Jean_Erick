@@ -329,6 +329,8 @@ private:
 	void DispararArcher();
 	/** La prueba -PruebaInterfaz pone enfriamientos, dano y muerte para las capturas. */
 	friend class UInterfazJE;
+	friend class ANaveTiendaBlockout;
+	TWeakObjectPtr<class ULocalPlayer> JugadorHud;
 	static constexpr float DuracionMuerte = 2.8f;
 	FString TextoMuerte;
 	float Destello = 0.f;

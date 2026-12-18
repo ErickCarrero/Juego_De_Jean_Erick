@@ -350,6 +350,21 @@ protected:
 	TObjectPtr<UMaterialInterface> MaterialBase;
 
 private:
+	void ActualizarDuo(float Dt,APlayerController* PC,APawn* P);
+	void CerrarDuo();
+	TWeakObjectPtr<APlayerController> Invitado;
+	bool bDuoLocal=false, bMandoOriginal=false;
+	int32 IndiceTinta=INDEX_NONE;
+	float PesoTinta=1, EcoTiempo=0;
+	bool EcoArmado=false, EcoHecho=false;
+	TWeakObjectPtr<class ULocalPlayer> TitularContrato;
+#if !UE_BUILD_SHIPPING
+	void ProbarDuo(float Dt,APlayerController* PC);
+	int32 TurnoDuo=0;
+	float TiempoDuo=0;
+	double LeerDuo=0;
+	FVector OrdenDuo[2];
+#endif
 	UInstancedStaticMeshComponent* CrearPieza(const FName& Nombre);
 	UTextRenderComponent* CrearCartel(const FName& Nombre, const FString& Texto);
 
