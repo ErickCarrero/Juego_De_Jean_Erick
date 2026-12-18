@@ -629,8 +629,8 @@ void UInterfazJE::PrepararPrueba()
 		En(2.65f,[Kit](){
 			if(!Kit()) return;
 			auto* Arma=ULibreriaPartidaJE::Buscar(TEXT("Nodachi"));
-			const bool Filtrada=Arma && Kit()->EsArcher() && !Kit()->DatosPartida()->Ganar(Arma);
-			UE_LOG(LogTemp,Display,TEXT("PULIDO_NODACHI filtrada=%d"),int(Filtrada));
+			const bool Universal=Arma && Kit()->EsArcher() && Kit()->DatosPartida()->Ganar(Arma);
+			UE_LOG(LogTemp,Display,TEXT("PULIDO_NODACHI universal=%d"),int(Universal));
 		});
 		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
 		En(3.1f,[this](){PedirJugar();});

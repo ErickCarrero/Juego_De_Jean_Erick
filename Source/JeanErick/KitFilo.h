@@ -121,6 +121,7 @@ struct FHabilidadHudFilo
 	float Restante = 0.f;
 	float Espera = 0.f;
 	bool bActiva = false;
+	bool bSinManos = false;
 	/** Antes de la tecla en el HUD (la picada es la F en el aire: "Aire F"). */
 	const TCHAR* Prefijo = nullptr;
 };
@@ -183,6 +184,11 @@ public:
 	UComponenteProgresionJE* DatosProgresion() const { return Progresion; }
 	UComponenteCombateJE* DatosCombate() const { return Combate; }
 	bool bEmpujaCarga=false;
+	void TomarCarga(class AMuestraVendible* Objeto);
+	int32 ManosOcupadas() const;
+	float AlturaRecogida() const;
+	void CaerAlVacio();
+	TWeakObjectPtr<class AMuestraVendible> CargaManual;
 	bool PuedeEmpujar() const;
 	bool ControlBloqueado() const { return Bloqueado && Bloqueado(); }
 	bool EstaMuerto() const { return Muerto > 0.f; }

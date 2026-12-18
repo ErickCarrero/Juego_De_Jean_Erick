@@ -1,4 +1,6 @@
 #include "MuestraVendible.h"
+#include "CurvaBotin.h"
+#include "KitFilo.h"
 #include "MonstruoPrueba.h"
 #include "AudioJE.h"
 #include "Distrito.h"
@@ -39,15 +41,28 @@ void AMuestraVendible::BeginPlay()
 	Malla->SetAngularDamping(3.8f);
 }
 
+static float CanalRecogida(float Tiempo,bool Pesada,int32 Canal)
+{
+	const float F=FMath::Clamp(Tiempo/(Pesada ? .51f : .37f),0.f,1.f)*19;
+	const int32 I=FMath::Min(18,FMath::FloorToInt(F));
+	return FMath::Lerp(CurvaBotin[I][Canal],CurvaBotin[I+1][Canal],F-I);
+}
+
+float AMuestraVendible::AjusteManos() const
+{
+	return CanalRecogida(TiempoRecogida,Pesada(),2);
+}
+
 void AMuestraVendible::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (!bCargada || !GetAttachParentActor()) { SetActorTickEnabled(false); return; }
 	TiempoRecogida += Dt;
-	const float T = FMath::SmoothStep(0.f,0.21f,TiempoRecogida);
-	const FVector Destino(74.f,0.f,20.f);
-	SetActorRelativeLocation(FMath::Lerp(OrigenRecogida,Destino,T) + FVector(0,0,12.f*FMath::Sin(T*PI)));
-	if (T >= 1.f) SetActorTickEnabled(false);
+	const bool Doble=Pesada();
+	const float T=CanalRecogida(TiempoRecogida,Doble,0);
+	const FVector Destino=Doble ? FVector(49,0,20) : FVector(39,-31,16);
+	SetActorRelativeLocation(FMath::Lerp(OrigenRecogida,Destino,T)+FVector(0,0,CanalRecogida(TiempoRecogida,Doble,1)));
+	if(TiempoRecogida>=(Doble ? .51f:.37f)) SetActorTickEnabled(false);
 }
 
 AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector Pos, bool bCaptura)
@@ -240,7 +255,8 @@ void AMuestraVendible::Recoger(AActor* Portador,bool Sonar)
 	AttachToActor(Portador, FAttachmentTransformRules::KeepWorldTransform);
 	// Delante del pecho del personaje.
 	OrigenRecogida = Malla->GetRelativeLocation();
-	TiempoRecogida = 0.f;
+	TiempoRecogida = Sonar ? 0.f : 1.f;
+	if(auto* K=Portador->FindComponentByClass<UKitFilo>()) K->TomarCarga(this);
 	SetActorTickEnabled(true);
 	SetActorRelativeRotation(FRotator::ZeroRotator);
 }

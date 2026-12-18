@@ -80,6 +80,9 @@ private:
 	FBoneReference Hombro, HombroDer;
 	bool bFilo = false;
 	bool bCarga=false;
+	int32 Manos=0;
+	float Ajuste=0;
+	float PesoDer=0;
 	float PesoCarga=0;
 	float Dt = 0.f;
 };

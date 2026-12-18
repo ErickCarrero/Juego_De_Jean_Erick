@@ -1169,7 +1169,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 				SNew(SIconoHabilidadJE)
 				.Icono(Habilidades[i].Icono).Fuente(Kit)
 				.Lado(bGrande ? 73.f : 63.f)
-				.Falta_Lambda([this, i]() { return Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
+				.Falta_Lambda([this, i]() { return Habilidades[i].bSinManos ? 1.f : Habilidades[i].Espera > 0.f ? Habilidades[i].Restante / Habilidades[i].Espera : 0.f; })
 				.Destello_Lambda([this, i]() { return Destellos[i]; })
 				.Activa_Lambda([this, i]() { return Habilidades[i].bActiva; })
 			]
@@ -1183,6 +1183,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 				{
 					// Los enfriamientos muy cortos (esquivar) no muestran numero: solo la sombra.
 					const FHabilidadHudFilo& H = Habilidades[i];
+					if (H.bSinManos) return FText::FromString(TEXT("×"));
 					if (H.Restante <= 0.f || H.Espera <= 2.f)
 					{
 						return FText::GetEmpty();

@@ -57,6 +57,8 @@ public:
 	void DejarEnSuelo(FVector Punto);
 	bool Soltar(const FVector& Donde);
 
+	bool Pesada() const { return Nombre.StartsWith(TEXT("Jaula")) || Nombre.StartsWith(TEXT("Chatarra")) || EscalaBase.GetMax()>.45; }
+	float AjusteManos() const;
 	bool EstaCargada() const { return bCargada; }
 
 private:

@@ -36,8 +36,6 @@ namespace
 		E->Descripcion = FText::FromString(Descripcion);
 		E->Rareza = ERarezaJE::PocoComun;
 		E->Ranura = Ranura;
-		if (Ranura == ERanuraEquipoJE::Arma)
-			E->Restricciones.SoloPersonajes.AddTag(EtiquetasJE::Personaje_Filo);
 		E->Malla = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/Personajes/Filo/Equipo/%s.%s"), Malla, Malla)));
 		E->Modificadores = Mods;
 		if (Ranura == ERanuraEquipoJE::Arma)
@@ -319,17 +317,7 @@ USkeletalMeshComponent* UComponenteEquipoJE::CrearMalla(USkeletalMesh* Malla, FN
 void UComponenteEquipoJE::VestirArcher(bool Activo)
 {
 	bArcoVisible=Activo;
-	if(Activo)
-	{
-		for(int32 I=0;I<5;++I)
-		{
-			auto* P=PiezaVeta(I);
-			if(EnRanura(P->Ranura)==P) RetirarPieza(P->Ranura);
-		}
-	}
-	else RestaurarVeta();
-	for(auto& Par : Mallas)
-		if(Par.Value && Par.Key!=ERanuraEquipoJE::Arma) Par.Value->SetVisibility(!Activo);
+	RestaurarVeta();
 	ActualizarArmaBase();
 }
 
@@ -462,7 +450,6 @@ void UComponenteEquipoJE::GuardarVeta() const
 
 void UComponenteEquipoJE::RestaurarVeta()
 {
-	if(bArcoVisible) return;
 	for(int32 I=0;I<5;++I)
 		if(ColeccionVeta & (1<<I))
 		{
@@ -485,7 +472,7 @@ bool UComponenteEquipoJE::ObtenerVeta(int32 Id)
 
 FString UComponenteEquipoJE::AlternarEspada(bool Cambiar)
 {
-	if(bArcoVisible || !(ColeccionVeta & ((1<<1)|(1<<4)))) return {};
+	if(!(ColeccionVeta & ((1<<1)|(1<<4)))) return {};
 	const int32 Otra=(EspadaVeta<1 && (ColeccionVeta & (1<<1))) ? 1 :
 		(EspadaVeta<4 && (ColeccionVeta & (1<<4))) ? 4 : -1;
 	if(Cambiar)
@@ -495,12 +482,12 @@ FString UComponenteEquipoJE::AlternarEspada(bool Cambiar)
 		EspadaVeta=Otra;
 		GuardarVeta();
 	}
-	return Otra<0 ? FString(TEXT("[E] Equipar katana inicial")) : TEXT("[E] Equipar ")+PiezaVeta(Otra)->Nombre.ToString();
+	return Otra<0 ? FString(TEXT("[E] Volver al arma inicial")) : TEXT("[E] Equipar ")+PiezaVeta(Otra)->Nombre.ToString();
 }
 
 FString UComponenteEquipoJE::AlternarArmadura(bool Cambiar)
 {
-	if(bArcoVisible || !(ColeccionVeta & ((1<<0)|(1<<2)|(1<<3)))) return {};
+	if(!(ColeccionVeta & ((1<<0)|(1<<2)|(1<<3)))) return {};
 	if(Cambiar)
 	{
 		VestirVeta=!VestirVeta;

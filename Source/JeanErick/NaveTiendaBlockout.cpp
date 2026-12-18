@@ -2648,7 +2648,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = FString::Printf(TEXT("%s  (%d cr)   [G] Soltar"), *Cargada->Nombre, Cargada->Valor);
+				Texto = FString::Printf(TEXT("%s · %d cr · %s · [G] Soltar"), *Cargada->Nombre, Cargada->Valor, Cargada->Pesada() ? TEXT("Dos manos") : TEXT("Una mano"));
 				Donde = Jugador->GetActorLocation() + FVector(0.f, 0.f, 130.f);
 				Color = FColor(220, 220, 220);
 			}
@@ -3326,9 +3326,13 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
-		Despues(.4f,[Ir](){Ir(FVector(-850,-155,0),-90);});
+		Despues(.4f,[this,Ir](){
+			const FVector C=Planeta->PuntoBotinQA(false);
+			const float S=C.Y>0 ? 1.f:-1.f;
+			Ir(C-FVector(110,S*170,0),S*74);
+		});
 		Despues(1.5f,[this](){FotoViaje(TEXT("VetaQA1"));});
-		Despues(1.7f,[Ir](){Ir(FVector(3110,-265,0),0);});
+		Despues(1.7f,[this,Ir](){Ir(Planeta->PuntoBotinQA(true)-FVector(245,152,0),13);});
 		Despues(2.6f,[this](){FotoViaje(TEXT("VetaQA2"));});
 		Despues(2.8f,[Ir](){Ir(FVector(8450,-4500,-1500),0);});
 		Despues(3.6f,[this](){FotoViaje(TEXT("VetaQA3"));});
@@ -3568,6 +3572,54 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 		});
 		Despues(5.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaManos")))
+	{
+		auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+		auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
+		auto* PCManos=GetWorld()->GetFirstPlayerController();
+		if(!K || !PCManos) return;
+		auto Tecla=[PCManos](FKey TeclaQA,bool Abajo){
+			PCManos->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+				TeclaQA,Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f:0.f,false,FPlatformTime::Cycles64()));
+		};
+		auto Dar=[this,P](bool Pesada){
+			if(Cargada.IsValid()) Cargada->Destroy();
+			Cargada=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation()+P->GetActorForwardVector()*84-FVector(0,0,52),FRotator::ZeroRotator);
+			if(!Cargada.IsValid()) return;
+			Cargada->Configurar(Pesada ? TEXT("Jaula · Polilla"):TEXT("Cristal raro"),70,MallaCubo.Get(),nullptr,Pesada ? FVector(.42,.36,.48):FVector(.28),Pesada);
+			Cargada->Recoger(P);
+		};
+		Despues(.5f,[this,PCManos,P,K](){
+			K->ElegirArcher(true);
+			const FVector Ojo=P->GetActorLocation()+P->GetActorRotation().RotateVector(FVector(235,-180,57));
+			auto* Vista=GetWorld()->SpawnActor<ACameraActor>(Ojo,(P->GetActorLocation()+FVector(0,0,16)-Ojo).Rotation());
+			if(Vista){Vista->GetCameraComponent()->SetFieldOfView(53); PCManos->SetViewTarget(Vista);}
+		});
+		Despues(.9f,[Dar](){Dar(false);});
+		Despues(1.45f,[this](){FotoViaje(TEXT("ManoArcher"));});
+		Despues(1.6f,[Tecla](){Tecla(EKeys::LeftMouseButton,true);});
+		Despues(2.1f,[K,Tecla](){
+			UE_LOG(LogTemp,Display,TEXT("MANOS arco=%f carga=%d archer=%d"),K->TensionArco(),K->ManosOcupadas(),K->EsArcher());
+			Tecla(EKeys::LeftMouseButton,false);
+		});
+		Despues(2.3f,[Tecla](){Tecla(EKeys::F,true);});
+		Despues(2.5f,[Tecla](){Tecla(EKeys::F,false);});
+		Despues(3.1f,[Dar](){Dar(true);});
+		Despues(3.8f,[this,Tecla](){FotoViaje(TEXT("DosManos"));Tecla(EKeys::F,true);});
+		Despues(4.1f,[Tecla,K](){Tecla(EKeys::F,false); UE_LOG(LogTemp,Display,TEXT("MANOS pesada=%d"),K->ManosOcupadas());});
+		Despues(4.5f,[this,P,K](){
+			if(Cargada.IsValid()) Cargada->Soltar(P->GetActorLocation()+P->GetActorForwardVector()*120);
+			UE_LOG(LogTemp,Display,TEXT("MANOS libre=%d"),K->ManosOcupadas());
+			K->ElegirArcher(false);
+		});
+		Despues(5.f,[Dar](){Dar(true);});
+		Despues(5.7f,[this,Tecla](){FotoViaje(TEXT("DosFilo"));Tecla(EKeys::LeftMouseButton,true);});
+		Despues(6.f,[Tecla](){Tecla(EKeys::LeftMouseButton,false);});
+		Despues(6.5f,[Dar](){Dar(false);});
+		Despues(7.1f,[Tecla](){Tecla(EKeys::LeftMouseButton,true);});
+		Despues(7.4f,[Tecla](){Tecla(EKeys::LeftMouseButton,false);});
+		Despues(8.f,[this,K](){UE_LOG(LogTemp,Display,TEXT("MANOS_FIN filo=%d carga=%d"),!K->EsArcher(),K->ManosOcupadas());GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRutas")))
 	{

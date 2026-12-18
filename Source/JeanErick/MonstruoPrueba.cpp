@@ -391,6 +391,8 @@ void AMonstruoPrueba::AlMorir()
 		AEfectoTajo::Crear(GetWorld(),GetActorLocation()+FVector(0,0,60)+Giro.Vector()*30,
 			Giro,110+I*14,Tinta,.19f+.045f*I,I==1,3.f);
 	}
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()))
+		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
 	if (Cast<APlanetaMinas>(GetOwner()))
 		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
 	CancelarProyectil();

@@ -39,6 +39,8 @@ public:
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina() const;
 	void PruebaExpedicion(APawn* P);
+	FVector PuntoBotinQA(bool Trampa) const;
+	void SortearLlave(FVector Lugar,int32 Nivel);
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	FRotator GiroLlegada() const;
 	/** Donde se presiona E para subir a la nave. */
@@ -117,7 +119,9 @@ private:
 	{
 		FVector Pos;
 		int32 Id;
-		int32 Guardian;
+		int32 Grado=0;
+		TWeakObjectPtr<UStaticMeshComponent> Caja;
+		TWeakObjectPtr<class UBoxComponent> Tope;
 		bool Abierto=false;
 		TWeakObjectPtr<UStaticMeshComponent> Tapa;
 		TWeakObjectPtr<UTextRenderComponent> Rotulo;
@@ -126,8 +130,21 @@ private:
 	{
 		FVector Pos;
 		float Reloj=0;
-		TWeakObjectPtr<UStaticMeshComponent> Pulso;
+		TWeakObjectPtr<UStaticMeshComponent> Modelo, Pulso;
 	};
+	struct FLlaveVeta
+	{
+		FVector Pos;
+		int32 Grado=0;
+		TWeakObjectPtr<UStaticMeshComponent> Modelo;
+		TWeakObjectPtr<UTextRenderComponent> Texto;
+	};
+	TArray<FLlaveVeta> Sueltas;
+	int32 Llaves[3]={};
+	void GuardarLlaves() const;
+	bool PerfilLlaves() const;
+	void DistribuirBotin();
+	bool EncuentrosListos=false;
 	TArray<FCofreVeta> Cofres;
 	TArray<FTrampaVeta> Trampas;
 	TWeakObjectPtr<AMonstruoPrueba> Guardianes[2];

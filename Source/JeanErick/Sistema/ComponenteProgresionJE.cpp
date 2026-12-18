@@ -163,10 +163,6 @@ bool UComponenteProgresionJE::PuedeAdquirir(const UDatosObjetoJE* Objeto) const
 		return false;
 	}
 	const FRestriccionesJE& R = Objeto->Restricciones;
-	if (!R.SoloPersonajes.IsEmpty() && !(EtiquetaPersonaje.IsValid() && R.SoloPersonajes.HasTag(EtiquetaPersonaje)))
-	{
-		return false;
-	}
 	if (R.MaxCopias > 0 && Copias(Objeto) >= R.MaxCopias)
 	{
 		return false;
