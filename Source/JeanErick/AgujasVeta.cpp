@@ -80,12 +80,14 @@ bool APlanetaMinas::UsarPalanca(APawn* P,bool Usar,FString& Ayuda)
 				if(T.Id==I && T.Modo==int(A.Alterna) && FVector::Dist(V,FMath::ClosestPointOnSegment(V,T.A,T.B))<102)
 					{ Ocupada=true; break; }
 		}
-		if(Usar && !Ocupada && HasAuthority())
+		if(Usar && !Ocupada && FMath::Abs(A.Angulo)>=38.9f && HasAuthority())
 		{
 			SeleccionarVia(I,!A.Alterna);
-			AudioJE::Mundo(this,TEXT("Objetos_Cofre"),A.Brazo->GetComponentLocation(),.48f);
+			AudioJE::Mundo(this,TEXT("Via_Cambio"),A.Brazo->GetComponentLocation(),.48f);
 		}
-		Ayuda=FString::Printf(TEXT("Vía: %s   ·   %s"),Destinos[I][A.Alterna],Ocupada?TEXT("Retira el vagón"):*FString::Printf(TEXT("[E] Cambiar a %s"),Destinos[I][!A.Alterna]));
+		const FString Accion=Ocupada ? TEXT("Despeja la aguja para cambiar") :
+			FString::Printf(TEXT("[E] Cambiar a %s"),Destinos[I][!A.Alterna]);
+		Ayuda=FString::Printf(TEXT("Vía: %s   ·   %s"),Destinos[I][A.Alterna],*Accion);
 		return true;
 	}
 	return false;

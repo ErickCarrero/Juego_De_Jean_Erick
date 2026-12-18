@@ -16,6 +16,8 @@ ACarretillaJE::ACarretillaJE()
 {
 	auto* Caja=CreateDefaultSubobject<UBoxComponent>(TEXT("Bastidor"));
 	SetRootComponent(Caja);
+	PlataformaMovil=CreateDefaultSubobject<USceneComponent>(TEXT("SuspensionCarga"));
+	PlataformaMovil->SetupAttachment(Caja);
 	Caja->InitBoxExtent(FVector(76,59,33));
 	Caja->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	Caja->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
@@ -32,12 +34,15 @@ void ACarretillaJE::BeginPlay()
 			Chasis->SetStaticMesh(Tolva);
 	for(int X : {-50,50}) for(int Y : {-57,57})
 		Ruedas.Add(Forja::Movil(this,TEXT("F9RuedaCarga"),FVector(X,Y,-21)));
+	if(Chasis.IsValid()) Chasis->AttachToComponent(PlataformaMovil,FAttachmentTransformRules::KeepRelativeTransform);
+	for(auto R:Ruedas) if(R.IsValid()) R->AttachToComponent(PlataformaMovil,FAttachmentTransformRules::KeepRelativeTransform);
 }
 
 void ACarretillaJE::Aparcar(FVector Lugar,FRotator Giro)
 {
 	Soltar();
 	Interrumpir(Ladron.Get());
+	PlataformaMovil->SetRelativeRotation(FRotator::ZeroRotator);
 	SetActorLocationAndRotation(Lugar+FVector(0,0,45),Giro,false,nullptr,ETeleportType::TeleportPhysics);
 }
 
@@ -59,6 +64,7 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 {
 	const FVector Antes=GetActorLocation();
 	FRotator Giro(0,P->GetActorRotation().Yaw,0);
+	float Pendiente=0;
 	FVector Centro=P->GetActorLocation()+Giro.Vector()*140;
 	if(bGuiado)
 	{
@@ -77,6 +83,10 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 			}
 			P->SetActorRotation(Giro);
 			Centro=FVector(Objetivo.X,Objetivo.Y,Objetivo.Z+92);
+			// Orientar la tolva, las ruedas y su contenido según el desnivel entre ejes.
+			FVector Trasero,Delantero;
+			if(Mina->SeguirVia(Pie,Giro.Vector(),90,Trasero) && Mina->SeguirVia(Pie,Giro.Vector(),190,Delantero))
+				Pendiente=FMath::Clamp(float((Delantero-Trasero).Rotation().Pitch),-32.f,32.f);
 		}
 		else
 		{
@@ -110,6 +120,18 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 		return false;
 	}
 	SetActorLocationAndRotation(Destino,Giro);
+	const float Inclinacion=FMath::FInterpTo(float(PlataformaMovil->GetRelativeRotation().Pitch),Pendiente,Dt,18.f);
+	PlataformaMovil->SetRelativeRotation(FRotator(Inclinacion,0,0));
+	const double Distancia=FVector::Dist2D(Antes,Destino);
+	if(bGuiado && Dt>0 && Distancia>.05)
+	{
+		Rodado+=Distancia;
+		if(Rodado>=184.f)
+		{
+			Rodado=FMath::Fmod(Rodado,184.f);
+			AudioJE::Mundo(this,TEXT("Via_Rodaje"),Destino,.18f+.012f*Cantidad());
+		}
+	}
 	GiroRuedas=FMath::Fmod(GiroRuedas-FMath::RadiansToDegrees(((Destino-Antes)|Giro.Vector())/21.),360.);
 	for(auto R : Ruedas) if(R.IsValid()) R->SetRelativeRotation(FRotator(GiroRuedas,0,0));
 	return true;
@@ -137,28 +159,59 @@ bool ACarretillaJE::Agarrar(APawn* P)
 	return true;
 }
 
+FString ACarretillaJE::AyudaMarcha() const
+{
+	if(!bGuiado) return TEXT("Libre   ·   Alinea el vagón con la vía para volver   ·   [T] Soltar");
+	if(Freno>0) return TEXT("Paso cerrado   ·   [S] Retroceder   ·   [A/D] Salir de vía");
+	if(Freno<0) return TEXT("Fin de vía   ·   [W] Avanzar   ·   [T] Soltar");
+	return TEXT("[W/S] Avanzar / retroceder   ·   [A/D] Salir de vía   ·   [T] Soltar");
+}
+
+bool ACarretillaJE::Frenar(int32 Sentido)
+{
+	if(Freno!=Sentido) AudioJE::Mundo(this,TEXT("Via_Freno"),GetActorLocation(),.44f);
+	Freno=Sentido;
+	return true;
+}
+
 bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 {
-	if(!bGuiado || P!=Conductor.Get()) return false;
-	if(FMath::Abs(Lateral)>.5f){ bGuiado=false;return false; }
-	if(FMath::IsNearlyZero(Avance)) return true;
+	if(P!=Conductor.Get()) return false;
+	if(FMath::Abs(Lateral)>.5f)
+	{
+		bGuiado=false;
+		LibreHasta=GetWorld()->GetTimeSeconds()+.65f;
+		Freno=0;
+		return false;
+	}
+	if(FMath::IsNearlyZero(Avance)) return bGuiado;
 	auto* Mina=Cast<APlanetaMinas>(GetOwner());
 	const FVector Pie=P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight());
 	FVector Punto,Frente;
+	if(!bGuiado)
+	{
+		if(!Mina || Avance<=0 || GetWorld()->GetTimeSeconds()<LibreHasta ||
+			!Mina->SeguirVia(Pie,GetActorForwardVector(),140,Frente) ||
+			FVector::Dist2D(Frente,GetActorLocation())>21) return false;
+		bGuiado=true;
+		AudioJE::Mundo(this,TEXT("Via_Freno"),GetActorLocation(),.25f);
+	}
 	if(!Mina || !Mina->SeguirVia(Pie,GetActorForwardVector(),Avance>0?55:-55,Punto)) return false;
 	if(Avance>0)
 	{
 		// Anticipar el tope o una tolva estacionada antes del barrido físico.
 		if(Mina->SeguirVia(Pie,GetActorForwardVector(),185,Frente) && FVector::Dist2D(Frente,Pie)<166)
-			return true;
+			return Frenar(1);
 		FCollisionQueryParams Filtro(SCENE_QUERY_STAT(FrenoVagon),false,this);
 		Filtro.AddIgnoredActor(P);
 		const FVector Origen=GetActorLocation()+FVector(0,0,23);
 		if(GetWorld()->SweepTestByChannel(Origen,Origen+GetActorForwardVector()*48,
 			GetActorQuat(),ECC_Visibility,FCollisionShape::MakeBox(FVector(75,57,18)),Filtro))
-			return true;
+			return Frenar(1);
 	}
-	if(FVector::Dist2D(Punto,Pie)>4) P->AddMovementInput((Punto-Pie).GetSafeNormal2D(),FMath::Abs(Avance));
+	if(FVector::Dist2D(Punto,Pie)<=4) return Frenar(Avance>0?1:-1);
+	Freno=0;
+	P->AddMovementInput((Punto-Pie).GetSafeNormal2D(),FMath::Abs(Avance));
 	return true;
 }
 
@@ -167,6 +220,7 @@ void ACarretillaJE::Soltar()
 	if(Conductor.IsValid())
 		if(auto* K=Conductor->FindComponentByClass<UKitFilo>()){ K->bEmpujaCarga=false; K->VagonGuiado.Reset(); }
 	bGuiado=false;
+	Freno=0; Rodado=0; LibreHasta=0;
 	Conductor.Reset();
 }
 
@@ -188,7 +242,7 @@ bool ACarretillaJE::Guardar(AMuestraVendible* M)
 {
 	if(!M || Cantidad()>=Capacidad) return false;
 	const int32 I=Carga.Num();
-	M->Encerrar(GetRootComponent(),GetActorTransform().TransformPosition(FVector(48*(I/2-1),I%2 ? 24:-24,28)));
+	M->Encerrar(PlataformaMovil,PlataformaMovil->GetComponentTransform().TransformPosition(FVector(48*(I/2-1),I%2 ? 24:-24,28)));
 	M->SetActorRelativeRotation(FRotator::ZeroRotator);
 	Carga.Add(M);
 	AudioJE::Mundo(this,TEXT("Objetos_Colocar"),GetActorLocation());

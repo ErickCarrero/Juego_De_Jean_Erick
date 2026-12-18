@@ -65,6 +65,17 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAgujas")) && Planeta->Carretill
 		Despues(T+1.f,[this,J](){FotoViaje(FString::Printf(TEXT("Palanca%d"),J));});
 		Despues(T+1.25f,Cambiar);
 	}
-	Despues(183.5f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	// Probar salida manual y nuevo enganche sobre el mismo tramo recto.
+	Despues(183.f,[Preparar](){Preparar(FVector(1940,0,0));});
+	Despues(183.6f,[P,V](){
+		V->Agarrar(P);
+		V->Guiar(P,1,0);
+		UE_LOG(LogTemp,Display,TEXT("VIA_LIBRE libre=%d"),int(!V->SobreVia() && V->Empujando()));
+	});
+	Despues(184.35f,[P,V](){
+		V->Guiar(P,0,1);
+		UE_LOG(LogTemp,Display,TEXT("VIA_LIBRE reenganche=%d"),int(V->SobreVia() && V->Empujando()));
+	});
+	Despues(185.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	return;
 }

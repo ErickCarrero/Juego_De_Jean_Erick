@@ -123,11 +123,25 @@ def via(p,span,riel=True,baseVia=True):
      up=V((0,0,z))
      beam(u+up,v+up,w,h,c)
    mid=(prev[0]+prev[1]+par[0]+par[1])*.25
+   if riel and not baseVia and (a-path[i-1]).length>38:
+    # Doble reflector de la vía activa, empotrado entre las mordazas.
+    for lado in (-1,1):
+     pie=mid+l*(lado*31)
+     with con(T(pie,deg(math.atan2(d.y,d.x)))):
+      box((0,0,4),(32,43,6),4)
+      box((0,0,8),(29,40,4),0)
+      box((0,0,12),(24,34,6),10)
+      box((0,0,16),(10,23,3),14)
    if baseVia and (a-path[i-1]).length>38:
     beam((prev[0]+par[0])*.5-l*24,(prev[1]+par[1])*.5+l*24,22,7,6)
     for s in ((-1,1) if i%3==0 else ()):
      with con(T((prev[s==1]+par[s==1])*.5+V((0,0,4)),deg(math.atan2(d.y,d.x)))):
       box((0,0,0),(18,27,5),5)
+   if riel and not baseVia:
+    for u,v in zip(prev,par):
+     # Inserto de luz sobre la cara superior del riel activo.
+     up=V((0,0,12.5))
+     beam(u+up,v+up,7,2,10)
   prev=par
 for idx,modo,p,span in red:
  via(p,span,idx<0,True)
@@ -145,11 +159,21 @@ for s in (-1,1):
  for x in (-23,23):disc((x,s*16,12),4,5,4,8)
  box((s*18,0,32),(8,39,6),9)
 rod((0,-28,58),(0,28,58),8,4,12)
+for s in (-1,1):
+ box((0,s*21,30),(39,8,27),0)
+ box((0,s*26,30),(30,4,21),4)
+ box((0,s*29,30),(21,3,12),10)
+ for x in (-16,16):rod((x,s*26,31),(x,s*30,31),2,5,8)
+ box((s*23,0,42),(6,40,7),9)
 save('BancaVia',False)
 rod((0,0,0),(0,0,72),4,5,12)
 rod((0,0,44),(0,0,65),6,14,12)
 rod((0,-24,72),(0,24,72),8,3,12)
 for s in (-1,1):rod((0,s*20,72),(0,s*25,72),9,4,10)
+for s in (-1,1):
+ rod((0,s*18,72),(0,s*22,72),10,10,10)
+box((0,0,38),(12,12,18),4)
+for s in (-1,1):box((s*6,0,38),(2,9,12),10)
 save('MandoVia',False)
 def cpp(v):return 'FVector('+','.join('%.3f'%x for x in v)+')'
 txt=['// Generado en Blender por Red.py. Coordenadas locales en cm.']

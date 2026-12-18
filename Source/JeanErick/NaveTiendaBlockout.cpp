@@ -1773,7 +1773,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(Carro->Empujando())
 	{
-		AyudaCarretilla=Carro->SobreVia() ? TEXT("[W/S] Avanzar / retroceder   ·   [A/D] Salir de vía   ·   [T] Soltar") : TEXT("[T] Soltar para combatir o recoger");
+		AyudaCarretilla=Carro->AyudaMarcha();
 		return true;
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))

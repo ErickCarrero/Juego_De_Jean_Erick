@@ -9,7 +9,7 @@ Las cuatro tolvas azules con banda turquesa almacenan una muestra cada una. Usar
 
 ## Cambios de vía
 
-Con el vagón alineado, T toma o suelta el manillar. W y S siguen el trazado sin depender de la orientación de la cámara. A o D permite salir al suelo libre. Para volver a encarrilar, alinear las ruedas en el tramo elegido y soltar y retomar el manillar con T.
+Con el vagón alineado, T toma o suelta el manillar. W y S siguen el trazado sin depender de la orientación de la cámara. A o D permite salir al suelo libre. Para volver a encarrilar, alinear el vagón sobre un tramo recto y avanzar sin pulsar A ni D. Tras soltar la dirección lateral hay 0,65 s de margen para maniobrar. Los pares de reflectores turquesa señalan el trazado activo en cada desvío.
 
 Acercarse a la palanca con las manos vacías o empujando el vagón. E selecciona la otra ruta. Si el vagón ocupa la aguja, retroceder hasta despejarla. En la colonia se puede elegir entre nave y túnel. Al cruzar el portón, pasar de puente a descenso para bajar al pozo. En las galerías 5, 8 y 10 se puede seguir bajando o desviarse a la galería. La última palanca alterna entre la gruta y el depósito. Las tolvas fijas siguen siendo topes de carga. Los anillos de mantenimiento y las plataformas de salto quedan fuera del itinerario continuo.
 
@@ -18,7 +18,7 @@ Acercarse a la palanca con las manos vacías o empujando el vagón. E selecciona
 
 ## Prueba en Unreal
 
-Ejecutar con -game -SinMenu -ValidarVeta -PruebaAgujas -UseFixedTimeStep -FPS=60 y -UserDir apuntando a un perfil de pruebas. El paseo inicial sale al puente, vuelve en reversa y cambia a la bajada. A continuación se coloca el personaje y el carro en la rampa para bajar con una muestra. Comprobar CAMBIO_QA Fondo, las capturas y PALANCA_QA en ambos sentidos para cada destino. Con -RegresoVagon se sustituye el repaso individual de palancas por el regreso por la misma vía. Comprobar VUELTA_VAGON rampa=1 carga=1 guiado=1.
+Ejecutar con -game -SinMenu -ValidarVeta -PruebaAgujas -UseFixedTimeStep -FPS=60 y -UserDir apuntando a un perfil de pruebas. El paseo inicial sale al puente, vuelve en reversa y cambia a la bajada. A continuación se coloca el personaje y el carro en la rampa para bajar con una muestra. Comprobar VIA_LIBRE libre=1 y reenganche=1, CAMBIO_QA Fondo, las capturas y PALANCA_QA en ambos sentidos para cada destino. Con -RegresoVagon se sustituye el repaso individual de palancas por el regreso por la misma vía. Comprobar VUELTA_VAGON rampa=1 carga=1 guiado=1.
 
 ## Regeneración
 
