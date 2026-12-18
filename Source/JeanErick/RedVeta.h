@@ -31,6 +31,28 @@ private:
 };
 
 UCLASS()
+class ACargaPatrulla : public AActor
+{
+	GENERATED_BODY()
+public:
+	ACargaPatrulla();
+	virtual void Tick(float Dt) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+	UPROPERTY(Replicated) FString Nombre;
+	UPROPERTY(Replicated) int32 Valor=0;
+	UPROPERTY(Replicated) FVector Escala=FVector(.32,.32,.41);
+	UPROPERTY(Replicated) bool Viva=false;
+	UPROPERTY(Replicated) FVector_NetQuantize10 Lugar;
+	UPROPERTY(Replicated) FRotator Giro=FRotator::ZeroRotator;
+	UPROPERTY(Replicated) TObjectPtr<ACharacter> Mano;
+	UPROPERTY(Replicated) bool EnVagon=false;
+	TWeakObjectPtr<class AMuestraVendible> Pieza;
+	void Vincular(AMuestraVendible* M);
+	bool Cerca(ACharacter* P) const;
+};
+
+UCLASS()
 class AExploradorVeta : public AActor
 {
 	GENERATED_BODY()
@@ -61,7 +83,20 @@ public:
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 private:
+	friend class SHudFilo;
 	TWeakObjectPtr<class APlanetaMinas> Mina;
+	UPROPERTY(Replicated) int32 Bodega=0;
+	UPROPERTY(Replicated) int32 ValorBodega=0;
+	UPROPERTY(Replicated) int32 EnCarro=0;
+	UPROPERTY(Replicated) FIntVector Maquinas=FIntVector(0,0,-1);
+	FIntVector Visto=FIntVector(0,0,-1);
+	UFUNCTION(Server,Reliable) void Operar(uint8 Accion,ACargaPatrulla* Objetivo);
+	void Interacciones(float Hora,UKitFilo* K,APlayerController* PC);
+	TWeakObjectPtr<ACargaPatrulla> EnMano;
+	float UltimaOperacion=-2;
+	int32 PasoQA=0;
+	float InicioQA=0;
+	int32 CorteRed=0;
 	float Espera=0;
 	float Ultimo=-1;
 	float Uso=-1;

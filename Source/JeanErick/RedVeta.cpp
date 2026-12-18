@@ -1,4 +1,7 @@
 #include "RedVeta.h"
+#include "MuestraVendible.h"
+#include "AracnidoVeta.h"
+#include "Components/StaticMeshComponent.h"
 #include "Sistema/DatosJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
@@ -15,6 +18,169 @@
 #include "Net/UnrealNetwork.h"
 #include "Sistema/EnemigoJE.h"
 #include "UnrealClient.h"
+
+ACargaPatrulla::ACargaPatrulla()
+{
+	bReplicates=true;
+	bAlwaysRelevant=true;
+	PrimaryActorTick.bCanEverTick=true;
+	SetNetUpdateFrequency(15);
+}
+void ACargaPatrulla::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ACargaPatrulla,Nombre);
+	DOREPLIFETIME(ACargaPatrulla,Valor);
+	DOREPLIFETIME(ACargaPatrulla,Escala);
+	DOREPLIFETIME(ACargaPatrulla,Viva);
+	DOREPLIFETIME(ACargaPatrulla,Lugar);
+	DOREPLIFETIME(ACargaPatrulla,Giro);
+	DOREPLIFETIME(ACargaPatrulla,Mano);
+	DOREPLIFETIME(ACargaPatrulla,EnVagon);
+}
+void ACargaPatrulla::Vincular(AMuestraVendible* M)
+{
+	Pieza=M;
+	Nombre=M->Nombre;
+	Valor=M->Valor;
+	Escala=M->EscalaBase;
+	Viva=M->bVivo;
+	Lugar=M->GetActorLocation();
+	Giro=M->GetActorRotation();
+}
+void ACargaPatrulla::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if(Pieza.IsValid() && Reason==EEndPlayReason::Destroyed) Pieza->Destroy();
+	Super::EndPlay(Reason);
+}
+bool ACargaPatrulla::Cerca(ACharacter* P) const
+{
+	auto* M=Pieza.Get();
+	if(!M || !P || EnVagon || Mano || M->EstaCargada() || M->bEnJaula || M->GetDistanceTo(P)>195) return false;
+	FCollisionQueryParams Q(NAME_None,false,P);
+	Q.AddIgnoredActor(M);
+	return !GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),M->GetActorLocation(),ECC_Visibility,Q);
+}
+void ACargaPatrulla::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	auto* M=Pieza.Get();
+	if(HasAuthority())
+	{
+		if(!M){Destroy();return;}
+		if(M->EstaCargada())
+		{
+			auto* C=Cast<ACharacter>(M->GetAttachParentActor());
+			auto* K=C?C->FindComponentByClass<UKitFilo>():nullptr;
+			if(!K || K->EstaMuerto() || !C->GetController()) M->DejarEnSuelo(M->GetActorLocation());
+		}
+		Mano=M->EstaCargada()?Cast<ACharacter>(M->GetAttachParentActor()):nullptr;
+		EnVagon=M->bEnJaula;
+		if(!Mano){Lugar=M->GetActorLocation();Giro=M->GetActorRotation();}
+		return;
+	}
+	if(Nombre.IsEmpty()) return;
+	if(!M)
+	{
+		M=GetWorld()->SpawnActor<AMuestraVendible>(Lugar,Giro);
+		if(!M) return;
+		Pieza=M;
+		M->Configurar(Nombre,Valor,nullptr,nullptr,Escala,Viva);
+		M->Malla->SetSimulatePhysics(false);
+		M->SetActorEnableCollision(false);
+	}
+	if(Mano)
+	{
+		if(Mano->FindComponentByClass<UKitFilo>() && M->GetAttachParentActor()!=Mano) M->Recoger(Mano);
+		return;
+	}
+	if(M->EstaCargada()) M->Encerrar(nullptr,Lugar);
+	M->bEnJaula=EnVagon;
+	M->SetActorLocationAndRotation(FMath::VInterpTo(M->GetActorLocation(),Lugar,Dt,28),Giro);
+}
+namespace Patrulla
+{
+	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer };
+}
+void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetivo)
+{
+	using namespace Patrulla;
+	const float Ahora=GetWorld()->GetTimeSeconds();
+	if(!IsValid(Cuerpo) || !Mina.IsValid() || Ahora-UltimaOperacion<.21f) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga) return;
+	UltimaOperacion=Ahora;
+	auto* V=Mina->Carretilla.Get();
+	auto* M=EnMano.IsValid()?EnMano->Pieza.Get():nullptr;
+	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
+	if(Accion==Mecanismo)
+	{
+		FString A;
+		if(!Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
+	}
+	else if(Accion==Tomar && !M && IsValid(Objetivo) && Objetivo->Cerca(Cuerpo))
+	{
+		Objetivo->Pieza->Recoger(Cuerpo);
+		EnMano=Objetivo;
+	}
+	else if(Accion==Dejar && M && M->Soltar(Cuerpo->GetActorLocation()+Cuerpo->GetActorForwardVector()*110)) EnMano.Reset();
+	else if(Accion==Guardar && M && V && V->Cerca(Cuerpo) && V->Guardar(M)) EnMano.Reset();
+	else if(Accion==Retirar && !M && V && V->Cerca(Cuerpo) && V->Cantidad()>0)
+	{
+		auto* Ultima=V->UltimaCarga();
+		for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
+			if(Ultima && It->Pieza.Get()==Ultima){ V->Sacar(); Ultima->Recoger(Cuerpo); EnMano=*It; break; }
+	}
+	else if(Accion==Extraer && FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390)
+	{
+		for(TActorIterator<AExploradorVeta> Equipo(GetWorld());Equipo;++Equipo) if(!Equipo->Arquero)
+		{
+			auto Asegurar=[&](AMuestraVendible* Objeto)
+			{
+				if(!IsValid(Objeto)) return;
+				Equipo->Bodega++;
+				Equipo->ValorBodega+=Objeto->Valor;
+				Objeto->Destroy();
+			};
+			if(M){ Asegurar(M); EnMano.Reset(); }
+			if(V && V->EnRampa() && V->Cerca(Cuerpo)) while(V->Cantidad()) Asegurar(V->Sacar());
+			Equipo->ForceNetUpdate();
+			UE_LOG(LogTemp,Display,TEXT("PATRULLA_BODEGA unidades=%d valor=%d"),Equipo->Bodega,Equipo->ValorBodega);
+			break;
+		}
+	}
+}
+void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC)
+{
+	using namespace Patrulla;
+	if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || UInterfazJE::HayMenu(this)) return;
+	auto* V=Mina->Carretilla.Get();
+	const bool Carro=V && V->Cerca(Cuerpo);
+	const bool Lleva=K->ManosOcupadas()>0;
+	const bool Rampa=FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390;
+	ACargaPatrulla* Mejor=nullptr;
+	if(!Lleva) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
+		if(It->Cerca(Cuerpo) && (!Mejor || It->Pieza->GetDistanceTo(Cuerpo)<Mejor->Pieza->GetDistanceTo(Cuerpo))) Mejor=*It;
+	FString Texto;
+	const bool Maquina=Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
+	if(!Maquina && !Cercano.IsValid())
+	{
+		if(Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
+		if(Carro && (Lleva || EnCarro>0)) Texto+=Lleva?TEXT(" [T] Cargar"):TEXT(" [G] Retirar");
+		if(Lleva) Texto+=TEXT(" [G] Soltar");
+		if(Rampa && (Lleva || (Carro && EnCarro>0 && V->EnRampa()))) Texto+=TEXT(" [X] Extraer");
+	}
+	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
+	if(PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		if(Maquina) Operar(Mecanismo,nullptr);
+		else if(Cercano.IsValid()) Abrir(Cercano.Get());
+		else if(Mejor) Operar(Tomar,Mejor);
+	}
+	else if(PC->WasInputKeyJustPressed(EKeys::G)) Operar(Lleva?Dejar:Retirar,nullptr);
+	else if(PC->WasInputKeyJustPressed(EKeys::X)) Operar(Extraer,nullptr);
+	else if(Lleva && PC->WasInputKeyJustPressed(EKeys::T)) Operar(Guardar,nullptr);
+}
 
 APartidaVeta::APartidaVeta()
 {
@@ -64,6 +230,10 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
+	DOREPLIFETIME(AExploradorVeta,Bodega);
+	DOREPLIFETIME(AExploradorVeta,ValorBodega);
+	DOREPLIFETIME(AExploradorVeta,EnCarro);
+	DOREPLIFETIME(AExploradorVeta,Maquinas);
 	DOREPLIFETIME(AExploradorVeta,Bajas);
 	DOREPLIFETIME(AExploradorVeta,Acciones);
 	DOREPLIFETIME(AExploradorVeta,Montado);
@@ -87,7 +257,7 @@ void AExploradorVeta::AlternarAsiento_Implementation()
 	if(auto* V=Mina->Carretilla.Get())
 	{
 		if(V->Lleva(Cuerpo)) V->Bajar();
-		else V->Montar(Cuerpo);
+		else if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>(); K && !K->EstaMuerto() && !K->ManosOcupadas()) V->Montar(Cuerpo);
 	}
 }
 
@@ -201,6 +371,10 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			const FVector L=T.TransformPosition(FVector(-4345,Arquero?5:205,104));
 			Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
+#if !UE_BUILD_SHIPPING
+			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4240,60,104)),FRotator::ZeroRotator);
+#endif
 			PC->ClientSetRotation(FRotator(-12,0,0));
 			Cuerpo->bAlwaysRelevant=true;
 			Cuerpo->SetReplicateMovement(true);
@@ -222,7 +396,96 @@ void AExploradorVeta::Tick(float Dt)
 	const float Hora=GetWorld()->GetTimeSeconds();
 	auto* V=Mina->Carretilla.Get();
 	Botin(Hora,Local,K,PC);
-	if(Local && PC && Cercano.IsValid() && !UInterfazJE::HayMenu(this) && PC->WasInputKeyJustPressed(EKeys::E)) Abrir(Cercano.Get());
+	if(HasAuthority())
+	{
+		EnCarro=V?V->Cantidad():0;
+		if(!Arquero) Maquinas=FIntVector(Mina->EnMarcha || Mina->AvanceElevador>0 ? (Mina->Subiendo?1:-1):0,FMath::RoundToInt(Mina->AvanceElevador*8000.),FMath::RoundToInt(Mina->SegundosSondeo*1000.f));
+	}
+	else if(!Arquero && Maquinas!=Visto)
+	{
+		Mina->SincronizarMaquinas(Maquinas);
+		Visto=Maquinas;
+	}
+	const bool TeniaCarga=K->ManosOcupadas()!=0;
+	if(Local && PC) Interacciones(Hora,K,PC);
+#if !UE_BUILD_SHIPPING
+	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if(Ensayo && HasAuthority() && !Arquero && GetWorld()->GetNumPlayerControllers()==2)
+	{
+		if(!InicioQA) InicioQA=Hora;
+		const float t=Hora-InicioQA;
+		if((PasoQA==0 && t>9) || (PasoQA==1 && t>22))
+		{
+			for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+			{
+				const FVector Destino=PasoQA==0?FVector(6150,It->Arquero?1760:1940,100):FVector(It->Arquero?8300:8100,-1570,3720);
+				It->Cuerpo->TeleportTo(T.TransformPosition(Destino),FRotator::ZeroRotator);
+			}
+			++PasoQA;
+		}
+	}
+	if(Ensayo && HasAuthority() && !Arquero && PasoQA==2 && Mina->SegundosSondeo>11)
+	{
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+			It->Cuerpo->TeleportTo(T.TransformPosition(FVector(6150,It->Arquero?1760:1940,3720)),FRotator::ZeroRotator);
+		PasoQA=3;
+	}
+	if(Ensayo && HasAuthority() && !Arquero && PasoQA==3 && Mina->SegundosSondeo>13)
+	{
+		Operar(Patrulla::Mecanismo,nullptr);
+		PasoQA=4;
+	}
+	if(Ensayo && HasAuthority() && !Arquero && PasoQA==4 && Mina->SegundosSondeo>=62)
+	{
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+			It->Cuerpo->TeleportTo(T.TransformPosition(FVector(It->Arquero?8720:8450,-170,-4100)),FRotator::ZeroRotator,false,true);
+		PasoQA=5;
+	}
+	if(Ensayo && Local && Arquero)
+	{
+		const FVector L=T.InverseTransformPosition(Cuerpo->GetActorLocation());
+		if(PasoQA==0 && Hora>1)
+		{
+			for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
+				if(It->Cerca(Cuerpo)){ Operar(Patrulla::Tomar,*It);++PasoQA;break; }
+		}
+		else if(PasoQA==1 && Hora>2 && K->ManosOcupadas()){Operar(Patrulla::Guardar,nullptr);++PasoQA;}
+		else if(PasoQA==2 && Hora>3 && EnCarro){Operar(Patrulla::Retirar,nullptr);++PasoQA;}
+		else if(PasoQA==3 && Hora>4 && K->ManosOcupadas()){Operar(Patrulla::Guardar,nullptr);++PasoQA;}
+		else if(PasoQA==4 && Hora>5 && EnCarro){Operar(Patrulla::Extraer,nullptr);++PasoQA;}
+		if(L.X>6000 && L.X<6300 && L.Z<115 && Hora>8 && PasoQA<6){Operar(Patrulla::Mecanismo,nullptr);PasoQA=6;}
+		if(L.X>8000 && PasoQA<7){Operar(Patrulla::Mecanismo,nullptr);PasoQA=7;}
+	}
+	if(Ensayo && int(Hora)!=int(Hora-Dt))
+	{
+		if(Local && Mina->SegundosSondeo>=63)
+		{
+			int32 N=0,J=0;
+			for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It){++N; if(It->Casta==AAracnidoVeta::ECasta::Matriarca) ++J;}
+			int32 Objetos=0;
+			for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It) if(T.InverseTransformPosition(It->Lugar).Z<-12000) ++Objetos;
+			UE_LOG(LogTemp,Display,TEXT("SIMARED aranas=%d matriarcas=%d muestras=%d"),N,J,Objetos);
+			if(HasAuthority() && PasoQA==5 && Hora-InicioQA>90 && J==1)
+			{
+				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
+					if(It->Casta==AAracnidoVeta::ECasta::Matriarca)
+					{
+						FInfoDanoJE Golpe;
+						Golpe.Cantidad=It->VidaMaxima()*100;
+						Golpe.Causante=Cuerpo;
+						Golpe.Origen=Cuerpo->GetActorLocation();
+						It->RecibirDanoJE(Golpe);
+						PasoQA=6;
+					}
+			}
+		}
+		if(Local && (int(Hora)==14 || int(Hora)==30 || int(Hora)==88)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Operacion%d.png"),int(Hora)),true,false);
+		UE_LOG(LogTemp,Display,TEXT("CARGA_QA t=%d archer=%d z=%.1f mano=%d carro=%d bodega=%d altura=%.1f taladro=%.2f paso=%d"),int(Hora),Arquero,T.InverseTransformPosition(Cuerpo->GetActorLocation()).Z,K->ManosOcupadas(),EnCarro,Bodega,Mina->AlturaElevador,Mina->SegundosSondeo,PasoQA);
+	}
+#else
+	const bool Ensayo=false;
+#endif
+
 	if(Local && PC)
 	{
 		uint8 M=0;
@@ -230,10 +493,10 @@ void AExploradorVeta::Tick(float Dt)
 		for(int i=0;i<6;i++) if(UMovimientoFilo::Pulsada(Cuerpo,Atajos[i])) M|=1<<i;
 		if(K->Movimiento && K->Movimiento->EnSprint()) M|=64;
 		if(UInterfazJE::HayMenu(this)) M=0;
-		if(Arquero && PC->WasInputKeyJustPressed(EKeys::Z)) AlternarAsiento();
+		if(Arquero && !K->ManosOcupadas() && PC->WasInputKeyJustPressed(EKeys::Z)) AlternarAsiento();
 		if(!Arquero && V)
 		{
-			if(PC->WasInputKeyJustPressed(EKeys::T))
+			if(!TeniaCarga && !K->ManosOcupadas() && !UInterfazJE::HayMenu(this) && PC->WasInputKeyJustPressed(EKeys::T))
 			{
 				if(V->Empujando()) V->Soltar(); else V->Agarrar(Cuerpo);
 			}
@@ -259,8 +522,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(Arquero && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(Arquero && !Montado && Hora>4)
+			else if(!Ensayo && Arquero && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -273,9 +536,9 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
-			if(!Arquero && Hora>45) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(Arquero && Hora>15) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!Arquero && Hora>(Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(Arquero && Hora>(Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif
 		Espera-=Dt;
@@ -315,10 +578,28 @@ void AExploradorVeta::Tick(float Dt)
 		if(!Arquero && !Local)
 		{
 			K->bEmpujaCarga=Conduce;
-			if(!UbicacionFilo.IsNearlyZero() && Cuerpo->GetVelocity().IsNearlyZero() &&
-				FVector::Dist(Cuerpo->GetActorLocation(),UbicacionFilo)>25)
+			// Al entrar con una base móvil ya asignada, puede llegar primero el movimiento
+			// relativo al suelo. Corregir también si el proxy ya está cayendo.
+			const double Desfase=FVector::Dist(Cuerpo->GetActorLocation(),UbicacionFilo);
+			if(!UbicacionFilo.IsNearlyZero() && (Desfase>600 || (Desfase>25 && !Mina->EnMarcha && Cuerpo->GetVelocity().IsNearlyZero())))
+			{
+				if(Desfase>600)
+				{
+					Cuerpo->SetBase(static_cast<UPrimitiveComponent*>(nullptr));
+					Cuerpo->GetCharacterMovement()->StopMovementImmediately();
+				}
 				Cuerpo->SetActorLocation(UbicacionFilo,false,nullptr,ETeleportType::TeleportPhysics);
-			if((Acciones&1) && !(Anterior&1) && K->AnimCortes.Num()) K->TocarAnim(K->AnimCortes[0],1.3f);
+			}
+			const uint8 Inicio=Acciones&~Anterior;
+			if(!Conduce && !K->EstaMuerto())
+			{
+				if(Inicio&32) K->TocarMontaje(K->AMEsquivar,1.f);
+				else if(Inicio&16) K->TocarAnim(K->AnimCirculoCarga,1.f);
+				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
+				else if(Inicio&4) K->TocarMontaje(K->AMFuerte,1.f);
+				else if(Inicio&2) K->TocarAnim(K->AnimGuardia,1.f);
+				else if((Inicio&1) && K->AnimCortes.Num()) K->TocarAnim(K->AnimCortes[CorteRed++%K->AnimCortes.Num()],1.3f);
+			}
 			Anterior=Acciones;
 		}
 		if(!Arquero && V && !CarroPos.IsNearlyZero()) V->SetActorLocationAndRotation(CarroPos,FRotator(0,CarroYaw,0));

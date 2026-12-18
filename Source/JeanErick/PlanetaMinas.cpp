@@ -264,7 +264,17 @@ void APlanetaMinas::PrepararExpedicion()
 		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Carretilla=GetWorld()->SpawnActor<ACarretillaJE>(Aparcamiento,GiroLlegada(),Datos);
 	}
-	if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && bPozo)
+	{
+		if(!EncuentrosListos) ConstruirEncuentros();
+		if(GetNetMode()==NM_Client){RearmarSondeo();return;}
+		if(Tiempo==0.f)
+		{
+			FTimerHandle Inicio;
+			GetWorldTimerManager().SetTimer(Inicio,this,&APlanetaMinas::PrepararExpedicion,.14f,false);
+			return;
+		}
+	}
 	// La física del escenario importado se registra al terminar BeginPlay.
 	if(bPozo && !EncuentrosListos && Tiempo==0.f)
 	{
@@ -305,6 +315,8 @@ void APlanetaMinas::PrepararExpedicion()
 		{
 			M->Configurar(Nombre,Precio,MallaMinas(TEXT("Cube")),nullptr,FVector(.32,.32,.41),Vivo);
 			RecursosVeta.Add(M);
+			if(GetNetMode()==NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+				if(auto* B=GetWorld()->SpawnActor<ACargaPatrulla>()) B->Vincular(M);
 		}
 	};
 	if(bPozo)
@@ -314,6 +326,10 @@ void APlanetaMinas::PrepararExpedicion()
 		Recurso(EnPozo(3.5,4110,3705),TEXT("Huevo de bicho"),95,true,true);
 		Recurso(EnPozo(2.5,3960,-7943+85),TEXT("Huevo de bicho"),95,true,true);
 	}
+	#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		Recurso(FVector(-4150,0,80),TEXT("Cristal raro"),70,false);
+#endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,360,80),TEXT("Huevo de bicho"),95,true);
 	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);
@@ -1096,9 +1112,9 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	{
 		LucesBio[i]->SetIntensity((bPozo ? 13.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
-	if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	MoverElevador(DeltaSeconds);
 	ActualizarSondeo(DeltaSeconds);
+	if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	ActualizarPlataformas(DeltaSeconds);
 	ActualizarEncuentros(DeltaSeconds);
 }
@@ -1659,6 +1675,40 @@ void APlanetaMinas::DistribuirBotin()
 #include "Ascensor.inl"
 #include "Sondeo.inl"
 #include "Sima.inl"
+void APlanetaMinas::SincronizarMaquinas(FIntVector D)
+{
+	if(!PisoElevador || !BrocaMovil) return;
+	const bool Sube=D.X>0;
+	if(D.X!=0 && (EnMarcha || D.Y<8000 || FMath::Abs(AlturaElevador-(Sube?AlturaControl:0.))>1))
+	{
+		if(!EnMarcha || Subiendo!=Sube)
+		{
+			EnMarcha=true;
+			Subiendo=Sube;
+			CerrarMuelle(0,true);
+			CerrarMuelle(1,true);
+			for(auto* R:{Reja,RejaSur})
+			{
+				R->SetVisibility(true);
+				R->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			}
+			AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PisoElevador->GetComponentLocation(),.55f);
+		}
+		AvanceElevador=double(D.Y)/8000.;
+		MoverElevador(0);
+	}
+	if(D.Z>=0)
+	{
+		if(SegundosSondeo<0)
+		{
+			Pulsador.M->SetRelativeLocation(FVector(0,0,-12));
+			if(D.Z<60000) IniciarMotor();
+		}
+		if(D.Z>=60000 && ZumbidoTaladro && ZumbidoTaladro->IsPlaying()) ZumbidoTaladro->Stop();
+		SegundosSondeo=D.Z*.001f;
+	}
+}
+
 
 void APlanetaMinas::ConstruirEncuentros()
 {

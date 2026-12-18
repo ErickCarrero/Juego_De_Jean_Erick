@@ -32,6 +32,7 @@ public:
 	bool Empujando() const { return Conductor.IsValid(); }
 	bool Guardar(AMuestraVendible* M);
 	AMuestraVendible* Sacar();
+	AMuestraVendible* UltimaCarga() const { return Carga.IsEmpty()?nullptr:Carga.Last().Get(); }
 	int32 Descargar(ANaveBase* Nave);
 	int32 Cantidad() const { return Carga.Num(); }
 	FString EstadoCarga() const;

@@ -140,9 +140,10 @@ void APlanetaMinas::ActualizarSima(APawn* P,FVector Local)
 	const bool Dentro=Local.Z<CotaPaso && FMath::Abs(Local.Y)<3000 && Local.X>1800 && Local.X<14300;
 	auto* K=P->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta) return;
+	if(GetNetMode()==NM_Client) return;
 	if(!Dentro && T>=1.4 && Local.Z < -3450 && Local.Z > -8900 && FVector::Dist2D(Local,FVector(8450,0,0))<3740)
 	{
-		if(P->TeleportTo(GetActorTransform().TransformPosition(BocaSima+FVector(0,0,425)),FRotator::ZeroRotator))
+		if(P->TeleportTo(GetActorTransform().TransformPosition(BocaSima+FVector(0,GetNetMode()==NM_ListenServer && !P->IsLocallyControlled()?190:0,425)),FRotator::ZeroRotator))
 		{
 			if(P->GetMovementComponent()) P->GetMovementComponent()->StopMovementImmediately();
 			if(P->GetController()) P->GetController()->SetControlRotation(FRotator(-9,0,0));

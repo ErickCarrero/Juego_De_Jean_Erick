@@ -2,6 +2,7 @@
 #include "KitFilo.h"
 #include "PlanetaMinas.h"
 #include "MuestraVendible.h"
+#include "RedVeta.h"
 #include "Sistema/BotinNahra.h"
 #include "Engine/World.h"
 
@@ -31,6 +32,8 @@ void AAracnidoVeta::AlMorir()
 		{
 			M->Configurar(P.Nombre,P.Precio,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,P.Tamano,P.Id==11);
 			Planeta->RecursosVeta.Add(M);
+			if(GetNetMode()==NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+				if(auto* B=GetWorld()->SpawnActor<ACargaPatrulla>()) B->Vincular(M);
 			UE_LOG(LogTemp,Display,TEXT("NAHRA_BOTIN id=%d valor=%d"),P.Id,P.Precio);
 		}
 	}
@@ -86,8 +89,15 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->Fases.AddDefaulted_GetRef().UmbralVida=.48f;
 }
 
+#include "Net/UnrealNetwork.h"
+void AAracnidoVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AAracnidoVeta,VarianteRed);
+}
 void AAracnidoVeta::BeginPlay()
 {
+	if(HasAuthority()) VarianteRed=uint8(Casta); else Casta=ECasta(VarianteRed);
 	Super::BeginPlay();
 	const bool Jefa=Casta==ECasta::Matriarca;
 	const FString Nombre=Jefa?TEXT("Nahra"):Casta==ECasta::Viuda?TEXT("Viuda"):TEXT("Huso");

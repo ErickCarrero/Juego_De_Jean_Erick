@@ -16,13 +16,22 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. En el HUD se ve la vida y distancia del compañero.
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **T** cerca del vagón y **W/S** para empujar. Archer se acerca al costado y pulsa **Z** para sentarse o bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
 6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
-7. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
+7. Pulsa **E** cerca de una muestra del terreno para recogerla, **G** para soltarla y **T** junto al vagón para guardarla. Con las manos libres, **G** retira la última muestra. La capacidad es de seis. Suelta el manillar antes de manipular la carga.
+8. Cerca del pie de la rampa pulsa **X** para poner a salvo lo que llevas en la mano. Si el vagón está junto a ti en la zona de la rampa, también se descarga. Ambos ven en el HUD el número de muestras extraídas y su valor estimado. Son totales de la patrulla actual. No se vende nada ni se modifica la cuota o el perfil de campaña. Terminar la sesión borra la bodega.
+9. Para subir juntos, entren en el centro de la plataforma antes de pulsar **E**. Cualquiera puede llamar al ascensor desde el desembarco si está en el otro piso. En operaciones, **E** en la consola inicia un único ciclo del taladro de 60 segundos.
+10. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
 
 ## Alcance
 
 El servidor controla enemigos, impactos, vida y reaparición. La partida usa replicación de movimiento y llamadas remotas para las acciones de Archer. La representación de algunos efectos y animaciones del compañero aún es parcial. Los contadores individuales de progresión son provisionales.
 
-El recorrido completo de campaña, contratos, tienda, inventario compartido, extracción, trampas, mercancía transportable, equipo permanente, taladro, ascensor y avance a la Sima quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+El recorrido completo de campaña, contratos, tienda, inventario permanente compartido, trampas, venta de la carga extraída y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+
+## Prueba local automatizada
+
+Usar dos procesos de desarrollo con los argumentos normales de patrulla, servidor limitado a loopback y directorios de prueba separados. En ambos procesos añadir `-RedQA -RedCargaQA -UserDir=<carpeta_de_prueba>`. No usar un perfil habitual. La prueba carga un cristal de 70 cr, lo retira y lo vuelve a cargar. Comprueba la bodega, lleva a los dos personajes a la plataforma, hace que Archer accione el ascensor y el taladro y que Filo ponga en marcha el descenso. Una vez roto el mineral, coloca a los personajes dentro del pozo. Un golpe de prueba contra Nahra verifica la aparición del botín. Los traslados entre puntos de prueba son automáticos y no verifican la ruta a pie.
+
+Buscar en ambos registros `CARGA_QA` con la plataforma a 3620 y después a 0, las dos posiciones en la Sima, `SIMARED aranas=7 matriarcas=1` y dos muestras al morir la jefa. El anfitrión debe registrar una única línea `PATRULLA_BODEGA unidades=1 valor=70`. Los totales de bodega se leen del actor de Filo en las dos instancias.
 
 ## Referencia técnica
 

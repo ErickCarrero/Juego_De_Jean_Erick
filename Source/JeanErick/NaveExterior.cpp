@@ -226,7 +226,7 @@ void ANaveExterior::Armar()
 		CajaExterior(Cobre, FVector(XCola - 24.f, S * (AnchoRampa * 0.5f + 18.f), LargoRampa * 0.5f), FVector(12.f, 20.f, LargoRampa));
 		for (int32 i = 0; i < 4; ++i)
 		{
-			CajaExterior(RampaGuia, FVector(XCola - 26.f, S * (AnchoRampa * 0.5f + 60.f), 60.f + i * 110.f), FVector(6.f, 30.f, 50.f));
+			CajaExterior(Guia, FVector(XCola - 26.f, S * (AnchoRampa * 0.5f + 60.f), 60.f + i * 110.f), FVector(6.f, 30.f, 50.f));
 		}
 	}
 	CajaExterior(Cobre, FVector(XCola - 24.f, 0.f, LargoRampa + 10.f), FVector(12.f, AnchoRampa + 56.f, 20.f));

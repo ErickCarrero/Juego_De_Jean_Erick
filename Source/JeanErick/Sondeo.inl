@@ -172,6 +172,10 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	if(!P) return;
 	const FVector Local=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 	ActualizarSima(P,Local);
+	if(GetNetMode()==NM_ListenServer && SegundosSondeo>=61.4f)
+		for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
+			if(APawn* Otro=It->IsValid()?It->Get()->GetPawn():nullptr; Otro && Otro!=P)
+				ActualizarSima(Otro,GetActorTransform().InverseTransformPosition(Otro->GetActorLocation()));
 	const float Interior=FMath::Abs(Local.Y)>10000 || Local.X>25600 ? 0.f : FMath::SmoothStep(1880.f,3640.f,float(Local.X));
 	const float Profundidad=Interior*(.26f+.74f*FMath::SmoothStep(400.f,3650.f,float(-Local.Z)));
 	// Mantener despejados el exterior y la cabina de control.

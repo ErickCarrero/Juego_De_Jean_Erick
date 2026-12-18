@@ -207,6 +207,8 @@ private:
 	int32 MuestraMotor=0;
 	FRandomStream RuidoMotor{915};
 	void MontarAscensor();
+	friend class AExploradorVeta;
+	void SincronizarMaquinas(FIntVector D);
 	void MoverElevador(float Dt);
 	void CerrarMuelle(int32 Nivel,bool Cerrar);
 	UPROPERTY()

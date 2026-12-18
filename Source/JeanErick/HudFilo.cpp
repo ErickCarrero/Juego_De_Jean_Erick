@@ -1151,18 +1151,20 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	if(Kit.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 	{
-		int32 Total=0;
+		int32 Total=0,Stock=0,Precio=0,Vagon=0;
 		Cuenta=TEXT("Esperando al compañero");
 		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
 		{
 			Total+=It->Bajas;
+			if(!It->Arquero){Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
 			if(It->Cuerpo==Kit->GetOwner()) Guia=It->Ayuda;
 			if(It->Cuerpo && It->Cuerpo!=Kit->GetOwner())
 				Cuenta=FString::Printf(TEXT("%s  ·  %.0f PV  ·  %.0f m"),It->Arquero?TEXT("ARCHER"):TEXT("FILO"),It->Salud,
 					FVector::Dist(It->Cuerpo->GetActorLocation(),Kit->GetOwner()->GetActorLocation())*.01);
 		}
 		bContrato=false;
-		ObjetivoVeta=FString::Printf(TEXT("Patrulla  ·  %d %s en equipo"),Total,Total==1?TEXT("baja"):TEXT("bajas"));
+		if(Guia.IsEmpty()) Guia=FString::Printf(TEXT("Bajas en equipo · %d"),Total);
+		ObjetivoVeta=FString::Printf(TEXT("Vagón %d/6 · Bodega %d · %d cr"),Vagon,Stock,Precio);
 	}
 	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
 	if (bContrato)
@@ -1174,7 +1176,7 @@ void SHudFilo::RefrescarObjetivos()
 		Lista.Add({ Guia, false });
 	}
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
-	Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
+	if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
 
 	FString Clave=Mapa+Cuenta;
 	for (const FObjetivo& O : Lista)
