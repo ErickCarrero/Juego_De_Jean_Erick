@@ -263,6 +263,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> AnimTensar;
 	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimSoltarArco;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimDaga;
+	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> LanzamientoHumo;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> VeloHumo;

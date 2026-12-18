@@ -1,0 +1,33 @@
+# Bioprospectores · Animación en Blender 5.3
+
+[Trío de cortes de Filo a media velocidad](Muestras/Filo.mp4) · [Fauna de Veta-9](Muestras/Fauna.mp4) · [Arco en el dojo](Muestras/Arco.png) · [Daga](Muestras/Daga.png)
+
+Los vídeos son revisiones de Blender sin la mezcla de locomoción, los efectos ni las correcciones de manos de Unreal. Los cortes se presentan consecutivos, sin las transiciones del montaje. Los archivos de trabajo de los héroes usan el maniquí de Filo de 106 huesos. Cortes.py viste ese rig con el Ronin. El aspecto de Archer y sus accesorios se verifica en el juego.
+
+## Alcance
+
+- 25 secuencias de Filo. Incluyen los tres cortes, ataque fuerte, paso, círculo, impacto, guardia, giros, salida, frenada, marcha, carrera, sprint, salto y evasión. Se mantienen las poses estáticas de vaina y brazo. Agarre.py articula quince huesos de la mano en seis ataques.
+- Archer conserva su carga, con aproximación al anclaje y una suelta animada a partir de 0,46 s. Los disparos anteriores a ese momento vuelven desde la pose alcanzada. La daga tiene un clip propio con contacto en el cuadro 14 de 60 a velocidad 1,65 (0,141 s). Los eventos de daño y el proyectil siguen en KitFilo. Humo conserva la trayectoria del frasco.
+- Cinco gestos comunes. Avión y Sentarse cierran con una pose completa para evitar que una clave parcial herede el pie o la mirada anterior.
+- Siete acciones para cada una de las tres criaturas con rig de Fauna. El movimiento del tórax, las alas y la mandíbula responde con desfase a la carga, el ataque y la caída. Nahra y las arañas articuladas por código quedan fuera de esta tanda.
+
+## Reproducción
+
+Desde la raíz del repositorio con Git LFS hidratado, Blender en PATH y una carpeta nueva por generación. Ritmo.py utiliza los generadores locales de Filo, Siro, Humo y Enemigos. Conserva los originales. Los controles editables de los personajes están en la línea de tiempo con marcadores y las acciones de fauna en el editor de acciones.
+
+```powershell
+$dest="$PWD/Saved/RitmoNuevo"
+foreach ($grupo in 'Filo','Archer','Humo','Gestos','Fauna') {
+    blender -b --python-exit-code 1 -P Arte/Ritmo/Ritmo.py -- "$PWD" "$dest" $grupo
+}
+blender -b "$dest/Filo/Filo.blend" --python-exit-code 1 -P Arte/Ritmo/Agarre.py -- "$dest/Revision/Filo"
+blender -b --python-exit-code 1 -P Arte/Ritmo/validarRitmo.py -- "$PWD/Arte/Ritmo"
+```
+
+Tras revisar las poses, integrar manualmente las salidas en Arte/Ritmo. Los seis FBX y el archivo Filo.blend de Revision/Filo tienen prioridad. Omitir Filo_anims.blend, Filo_BrazoKatana y Filo_Vaina. Ejecutar ImportarRitmo.py mediante UnrealEditor-Cmd con -run=pythonscript. Las opciones -SoloGestosRitmo y -SoloAgarre limitan la reimportación. Buscar RITMO_IMPORT_OK y revisar cualquier RITMO_OMITIR. Validación de esta versión con 55 FBX y 21 ciclos, tolerancia de cierre de posición de 0,05 cm.
+
+## Pruebas e incidencias
+
+Usar -game -dx11 -UseFixedTimeStep -FPS=60 y perfiles -UserDir separados. Para Archer usar -PruebaInterfaz -PruebaArcher. Para cada una de las otras pruebas usar -SinMenu con -PruebaFilo, -PruebaGestos, -PruebaFauna o -PruebaCombate -Build=base. El seguimiento de fauna fue intermitente en el ensayo de oclusión, dos de tres en la primera ejecución y tres de tres en las dos repeticiones, una con -FixedSeed. La prueba de movimiento sigue detectando deslizamiento durante algunas transiciones. El cierre de los ciclos en Blender y el deslizamiento en el mundo miden fenómenos distintos.
+
+El estudio por intervalos incluyó [poses de ataque](https://www.youtube.com/watch?v=Kq2L951viB4&t=352s) y [curvas y contacto de pies](https://www.youtube.com/watch?v=JQT9sT1YuAI&t=1809s).

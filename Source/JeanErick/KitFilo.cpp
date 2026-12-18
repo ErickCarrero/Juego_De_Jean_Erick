@@ -3158,6 +3158,8 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	{
 		AnimTensar=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Tensar.Siro_Tensar"));
 		if(!AnimTensar) return false;
+		AnimDaga=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Daga.Siro_Daga"));
+		AnimSoltarArco=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Soltar.Siro_Soltar"));
 		LanzamientoHumo=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Humo/AN_Humo.AN_Humo"));
 		VeloHumo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Humo/M_Velo.M_Velo"));
 #if WITH_EDITOR
@@ -3473,6 +3475,8 @@ void UKitFilo::DispararArcher()
 	const FVector Pos=C->GetMesh()->GetSocketLocation(TEXT("middle_01_l"));
 	const FVector Meta=MiraUmbral(6200);
 	AudioJE::Local(C,TEXT("Archer_Soltar"),.65f);
+	// Una suelta temprana todavía no ha alcanzado el anclaje de la cuerda.
+	if(DuracionArco>=.46f) TocarAnim(AnimSoltarArco,1.f,.025f,.10f);
 	CrearSaeta(Pos,Meta,FlechaBase+58*CargaArco,2450+1050*CargaArco,6200,0,false);
 	AEfectoTajo::Crear(GetWorld(),Pos,(Meta-Pos).Rotation(),48.f,FLinearColor(.42f,.07f,2.f),.17f,true,4.f);
 	Ocupado=.28f;
@@ -3591,7 +3595,7 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 			MirarComoLaCamara();
 			AudioJE::Local(C,TEXT("Archer_Daga"),.65f);
 			Ocupado=.41f; HastaDaga=Reloj+.62f;
-			TocarAnim(AnimCortes[0],1.65f);
+			if(!TocarAnim(AnimDaga,1.65f,.035f,.115f)) TocarAnim(AnimCortes[0],1.65f);
 			Despues(.14f,[this](){
 				ACharacter* Yo=Personaje();
 				if(!Yo || !bArcher || EstaMuerto() || ManosOcupadas()==2) return;
