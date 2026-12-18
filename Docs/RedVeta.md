@@ -15,13 +15,14 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
 4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. En el HUD se ve la vida y distancia del compañero.
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **T** cerca del vagón y **W/S** para empujar. Archer se acerca al costado y pulsa **Z** para sentarse o bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
-6. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
+6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
+7. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
 
 ## Alcance
 
 El servidor controla enemigos, impactos, vida y reaparición. La partida usa replicación de movimiento y llamadas remotas para las acciones de Archer. La representación de algunos efectos y animaciones del compañero aún es parcial. Los contadores individuales de progresión son provisionales.
 
-El recorrido completo de campaña, contratos, tienda, inventario compartido, extracción, trampas, botín, taladro, ascensor y avance a la Sima quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+El recorrido completo de campaña, contratos, tienda, inventario compartido, extracción, trampas, mercancía transportable, equipo permanente, taladro, ascensor y avance a la Sima quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
 
 ## Referencia técnica
 

@@ -13,6 +13,9 @@
 #include "TimerManager.h"
 #include "Sistema/EquipoJE.h"
 #include "Sistema/PartidaJE.h"
+#include "RedVeta.h"
+#include "Net/UnrealNetwork.h"
+#include "GameFramework/Character.h"
 #include "Sistema/DatosJE.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -1325,7 +1328,7 @@ const TCHAR* GradoVeta(int32 R)
 {
 	return R==2 ? TEXT("Épica") : R==1 ? TEXT("Rara") : TEXT("Común");
 }
-UStaticMeshComponent* PiezaBotin(APlanetaMinas* Mina, const TCHAR* Id, FVector Local, int32 Grado)
+UStaticMeshComponent* PiezaBotin(AActor* Mina, const TCHAR* Id, FVector Local, int32 Grado)
 {
 	auto* Parte=NewObject<UStaticMeshComponent>(Mina);
 	Parte->SetupAttachment(Mina->GetRootComponent());
@@ -1342,6 +1345,61 @@ UStaticMeshComponent* PiezaBotin(APlanetaMinas* Mina, const TCHAR* Id, FVector L
 	Parte->RegisterComponent();
 	return Parte;
 }
+}
+
+
+ABotinRedVeta::ABotinRedVeta()
+{
+	bReplicates=true;
+	bAlwaysRelevant=true;
+	auto* Caja=CreateDefaultSubobject<UBoxComponent>(TEXT("BaseBotin"));
+	SetRootComponent(Caja);
+	Caja->SetBoxExtent(FVector(71,46,44));
+	Caja->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Caja->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
+	Caja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Caja->SetCanEverAffectNavigation(false);
+}
+void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre)
+{
+	if(!Mina->HasAuthority()) return;
+	FActorSpawnParameters Params;
+	const FVector Pos=Mina->GetActorTransform().TransformPosition(Local+FVector(0,0,Cofre?44:0));
+	if(auto* B=Mina->GetWorld()->SpawnActor<ABotinRedVeta>(Pos,Mina->GetActorRotation(),Params))
+	{
+		B->Tipo=Grado+(Cofre?3:0);
+		B->Mostrar();
+		if(!Cofre) B->SetLifeSpan(180);
+	}
+}
+void ABotinRedVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ABotinRedVeta,Tipo);
+}
+void ABotinRedVeta::Mostrar()
+{
+	if(Tipo<0) return;
+	if(!Creado)
+	{
+		Creado=true;
+		if(Tipo<3){ PiezaBotin(this,TEXT("Llave"),FVector::ZeroVector,Tipo); return; }
+		CastChecked<UBoxComponent>(GetRootComponent())->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		PiezaBotin(this,TEXT("Cofre"),FVector(0,0,-44),Tipo%3);
+		Tapa=PiezaBotin(this,TEXT("Tapa"),FVector(0,0,17),Tipo%3);
+	}
+	if(Tipo>=6 && Tapa.IsValid())
+	{
+		Tapa->SetRelativeLocationAndRotation(FVector(0,56,61),FRotator(0,0,84));
+		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),GetActorLocation());
+	}
+}
+bool ABotinRedVeta::Alcance(ACharacter* P) const
+{
+	if(!P || Tipo<0 || Tipo>=6 || GetDistanceTo(P)>(Tipo<3?164:213)) return false;
+	FCollisionQueryParams Q(NAME_None,false,P);
+	Q.AddIgnoredActor(this);
+	return !GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),GetActorLocation(),ECC_Visibility,Q);
 }
 
 void APlanetaMinas::PerderLlaves()
@@ -1366,7 +1424,7 @@ void APlanetaMinas::GuardarLlaves() const
 bool APlanetaMinas::PerfilLlaves() const
 {
 	const FString Cmd=FCommandLine::Get();
-	return !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !Cmd.Contains(TEXT("-Validar"));
+	return !FParse::Param(*Cmd,TEXT("RedVeta")) && !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !Cmd.Contains(TEXT("-Validar"));
 }
 
 void APlanetaMinas::PremioJefe(const AActor* Enemigo)
@@ -1405,6 +1463,11 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 	if(GetWorld()->LineTraceSingleByChannel(Hit,Inicio,Lugar-FVector(0,0,450),ECC_Visibility))
 		Lugar=Hit.ImpactPoint;
 	else if(auto* P=UGameplayStatics::GetPlayerPawn(this,0)) Lugar=P->GetActorLocation()-FVector(0,0,60);
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		ABotinRedVeta::Crear(this,GetActorTransform().InverseTransformPosition(Lugar)+FVector(0,0,76),Grado,false);
+		return;
+	}
 	FLlaveVeta& L=Sueltas.AddDefaulted_GetRef();
 	L.Pos=GetActorTransform().InverseTransformPosition(Lugar)+FVector(0,0,76);
 	L.Grado=Grado;
@@ -1515,6 +1578,11 @@ void APlanetaMinas::DistribuirBotin()
 			FCofreVeta& C=Cofres.AddDefaulted_GetRef();
 			C.Id=Premios[I]; C.Pos=Pos; C.Grado=Grados[C.Id]; C.Acceso=Centro;
 			UE_LOG(LogTemp,Display,TEXT("VETA_SORTEO id=%d grado=%d pos=%s"),C.Id,C.Grado,*Pos.ToString());
+			if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+			{
+				ABotinRedVeta::Crear(this,Pos,C.Grado,true);
+				break;
+			}
 			C.Caja=PiezaBotin(this,TEXT("Cofre"),Pos,C.Grado);
 			C.Tapa=PiezaBotin(this,TEXT("Tapa"),Pos+FVector(0,0,61),C.Grado);
 			auto* Caja=NewObject<UBoxComponent>(this);
@@ -1527,6 +1595,17 @@ void APlanetaMinas::DistribuirBotin()
 			C.Tope=Caja;
 			break;
 		}
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			ABotinRedVeta::Crear(this,FVector(-4345,5,76),0,false);
+			ABotinRedVeta::Crear(this,FVector(-4195,5,0),0,true);
+		}
+#endif
+		return;
 	}
 	auto Colocar=[&](FVector Local){
 		FVector P;
@@ -1807,7 +1886,7 @@ void APlanetaMinas::ReiniciarEncuentros()
 		AnclasFauna.Add(P+(P.X>=XGruta ? DesfaseGruta():FVector::ZeroVector));
 	if(bPozo)
 	{
-		if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) DistribuirBotin();
+		DistribuirBotin();
 		for(int32 N=0;N<12;++N) AnclasFauna.Add(DescansoVeta(N));
 		for(int32 I : {5,8,10}) AnclasFauna.Add(EnGaleria(I,3640,0,550));
 		AnclasFauna.Add(FVector(13800,0,-3000));

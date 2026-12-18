@@ -15,6 +15,22 @@ public:
 };
 
 UCLASS()
+class ABotinRedVeta : public AActor
+{
+	GENERATED_BODY()
+public:
+	ABotinRedVeta();
+	static void Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre);
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+	UPROPERTY(ReplicatedUsing=Mostrar) int32 Tipo=-1; // 0..2 llave, 3..5 cofre, 6..8 abierto
+	UFUNCTION() void Mostrar();
+	bool Alcance(ACharacter* P) const;
+private:
+	TWeakObjectPtr<class UStaticMeshComponent> Tapa;
+	bool Creado=false;
+};
+
+UCLASS()
 class AExploradorVeta : public AActor
 {
 	GENERATED_BODY()
@@ -31,6 +47,13 @@ public:
 	UPROPERTY(Replicated) FVector_NetQuantize10 UbicacionFilo;
 	UPROPERTY(Replicated) float RelojEquipo=0;
 	UPROPERTY(Replicated) int32 NivelEquipo=1;
+	UPROPERTY(Replicated) FIntVector Claves=FIntVector::ZeroValue;
+	UFUNCTION(Server,Reliable) void Abrir(ABotinRedVeta* B);
+	UFUNCTION(Client,Reliable) void Premiar(const FString& Id);
+	void Botin(float Hora,bool Local,class UKitFilo* K,APlayerController* PC);
+	TWeakObjectPtr<ABotinRedVeta> Cercano;
+	FString Ayuda,Aviso;
+	float Hasta=0,ProximaBusqueda=0;
 	bool PruebaSubio=false, PruebaBajo=false;
 	UPROPERTY(Replicated) int32 Bajas=0;
 	UPROPERTY(Replicated) FVector_NetQuantize10 CarroPos;

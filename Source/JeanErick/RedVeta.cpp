@@ -1,4 +1,6 @@
 #include "RedVeta.h"
+#include "Sistema/DatosJE.h"
+#include "AudioJE.h"
 #include "KitFilo.h"
 #include "Sistema/PartidaJE.h"
 #include "PlanetaMinas.h"
@@ -59,6 +61,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AExploradorVeta,Cuerpo);
+	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
 	DOREPLIFETIME(AExploradorVeta,Bajas);
@@ -86,6 +89,95 @@ void AExploradorVeta::AlternarAsiento_Implementation()
 		if(V->Lleva(Cuerpo)) V->Bajar();
 		else V->Montar(Cuerpo);
 	}
+}
+
+
+void AExploradorVeta::Premiar_Implementation(const FString& Id)
+{
+	if(!Cuerpo) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	auto* R=ULibreriaPartidaJE::Buscar(Id);
+	if(!K || !K->DatosPartida() || !R) return;
+	if(!HasAuthority() && !K->DatosPartida()->Ganar(R)) return;
+	Aviso=R->Nombre.ToString();
+	Hasta=GetWorld()->GetTimeSeconds()+3;
+}
+void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
+{
+	if(!IsValid(B) || B->Tipo<3 || B->Tipo>=6 || !B->Alcance(Cuerpo)) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	const int32 I=B->Tipo%3;
+	if(!K || K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || Claves[I]<=0 || !K->DatosPartida()) return;
+	auto* R=K->DatosPartida()->ElegirAlAzar();
+	if(!R || !K->DatosPartida()->Ganar(R)) return;
+	--Claves[I];
+	B->Tipo+=3;
+	B->Mostrar();
+	B->ForceNetUpdate();
+	Premiar(R->GetName());
+	int32 Premios=1;
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+	{
+		if(*It==this || !It->Cuerpo) continue;
+		auto* Otro=It->Cuerpo->FindComponentByClass<UKitFilo>();
+		if(!Otro || Otro->EstaMuerto() || !Otro->DatosPartida()) continue;
+		auto* Extra=Otro->DatosPartida()->ElegirAlAzar();
+		if(Extra && Otro->DatosPartida()->Ganar(Extra)){ It->Premiar(Extra->GetName()); ++Premios; }
+	}
+	UE_LOG(LogTemp,Display,TEXT("RED_COFRE archer=%d grado=%d quedan=%d premios=%d"),Arquero,I,Claves[I],Premios);
+}
+void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController* PC)
+{
+	if(!Local && !HasAuthority()) return;
+	if(K->EstaMuerto())
+	{
+		if(HasAuthority()) Claves=FIntVector::ZeroValue;
+		Ayuda.Reset();
+		return;
+	}
+	if(Hora<ProximaBusqueda) return;
+	ProximaBusqueda=Hora+.09f;
+	Cercano=nullptr;
+	if(Local) Ayuda=Hora<Hasta ? Aviso : FString();
+	if(K->bPasajero || K->bEmpujaCarga) return;
+	int32 Abiertos=0,Total=0;
+	for(TActorIterator<ABotinRedVeta> It(GetWorld());It;++It)
+	{
+		if(It->Tipo>=3) ++Total;
+		if(It->Tipo>=6){++Abiertos;continue;}
+		if(!It->Alcance(Cuerpo)) continue;
+		if(It->Tipo<3)
+		{
+			if(!HasAuthority()) continue;
+			++Claves[It->Tipo];
+			UE_LOG(LogTemp,Display,TEXT("RED_LLAVE archer=%d grado=%d"),Arquero,It->Tipo);
+			It->Destroy();
+		}
+		else if(Local && (!Cercano.IsValid() || It->GetDistanceTo(Cuerpo)<Cercano->GetDistanceTo(Cuerpo))) Cercano=*It;
+	}
+	if(!Local) return;
+	if(Cercano.IsValid())
+	{
+		const int32 I=Cercano->Tipo%3;
+		const TCHAR* Grado=I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común");
+		Ayuda=FString(Claves[I]>0?TEXT("[E] Abrir · llave "):TEXT("Falta llave "))+Grado;
+	}
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		if(Arquero && Hora>2 && !PruebaSubio && Cercano.IsValid())
+		{
+			Abrir(Cercano.Get());
+			Abrir(Cercano.Get());
+			PruebaSubio=true;
+		}
+		if(Hora>4 && !PruebaBajo)
+		{
+			UE_LOG(LogTemp,Display,TEXT("RED_BOTIN archer=%d abiertos=%d total=%d saldo=%d premio=%s"),Arquero,Abiertos,Total,Claves.X,*Aviso);
+			PruebaBajo=true;
+		}
+	}
+#endif
 }
 
 void AExploradorVeta::Tick(float Dt)
@@ -129,6 +221,8 @@ void AExploradorVeta::Tick(float Dt)
 	if(!K) return;
 	const float Hora=GetWorld()->GetTimeSeconds();
 	auto* V=Mina->Carretilla.Get();
+	Botin(Hora,Local,K,PC);
+	if(Local && PC && Cercano.IsValid() && !UInterfazJE::HayMenu(this) && PC->WasInputKeyJustPressed(EKeys::E)) Abrir(Cercano.Get());
 	if(Local && PC)
 	{
 		uint8 M=0;
@@ -165,7 +259,7 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(Arquero && Hora<4) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			else if(Arquero && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
 			if(Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;

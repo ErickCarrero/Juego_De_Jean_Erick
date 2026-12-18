@@ -1156,12 +1156,12 @@ void SHudFilo::RefrescarObjetivos()
 		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
 		{
 			Total+=It->Bajas;
+			if(It->Cuerpo==Kit->GetOwner()) Guia=It->Ayuda;
 			if(It->Cuerpo && It->Cuerpo!=Kit->GetOwner())
 				Cuenta=FString::Printf(TEXT("%s  ·  %.0f PV  ·  %.0f m"),It->Arquero?TEXT("ARCHER"):TEXT("FILO"),It->Salud,
 					FVector::Dist(It->Cuerpo->GetActorLocation(),Kit->GetOwner()->GetActorLocation())*.01);
 		}
 		bContrato=false;
-		Guia.Reset();
 		ObjetivoVeta=FString::Printf(TEXT("Patrulla  ·  %d %s en equipo"),Total,Total==1?TEXT("baja"):TEXT("bajas"));
 	}
 	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
@@ -1224,6 +1224,9 @@ void SHudFilo::RefrescarEfectos()
 	if(Kit.IsValid() && !MinaHud.IsValid() && Kit->GetWorld())
 		for(TActorIterator<APlanetaMinas> It(Kit->GetWorld());It;++It){MinaHud=*It;break;}
 	for(int32 I=0;I<3;++I) LlavesHud[I]=MinaHud.IsValid()?MinaHud->NumeroLlaves(I):0;
+	if(Kit.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
+			if(It->Cuerpo==Kit->GetOwner()) for(int32 I=0;I<3;++I) LlavesHud[I]=It->Claves[I];
 	if(Prog) for(const auto& Entrada:Prog->ObjetosHud())
 	{
 		auto* O=Entrada.Datos.Get();

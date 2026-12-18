@@ -541,7 +541,7 @@ void AMonstruoPrueba::AlMorir()
 	}
 	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()))
 		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
-	if (Cast<APlanetaMinas>(GetOwner()))
+	if (Cast<APlanetaMinas>(GetOwner()) && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
 	CancelarProyectil();
 }
