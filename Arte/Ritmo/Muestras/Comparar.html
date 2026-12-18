@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archer · Estudio de movimiento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c111d;color:#e9eefb;font:16px system-ui}main{max-width:1180px;margin:auto;padding:3vh 3vw}header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}small{color:#65dfce;letter-spacing:.16em}h1{font-size:clamp(22px,3vw,34px);margin:.35em 0 .6em}button{background:#1d293e;color:inherit;border:1px solid #415273;border-radius:7px;padding:9px 15px;cursor:pointer;font:inherit}button[aria-pressed=true]{background:#76eddb;color:#101826}button:focus-visible{outline:3px solid orange}figure{margin:16px 0;position:relative;overflow:hidden;aspect-ratio:16/9;cursor:pointer;border-radius:9px;background:#141e30}img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;transform-origin:50% 47%}figure.zoom img{transform:scale(2.1)}figcaption{position:absolute;bottom:14px;left:14px;padding:6px 12px;background:#091425ec;border-left:3px solid #ffbd65}#modo{margin-left:auto}p{margin:.6em 0;color:#aec1d8;line-height:1.5}
+</style>
+<main><small>BIOPROSPECTORES　/　DOJO</small><h1>Archer en tercera persona</h1>
+<nav><button data-i="0">Tensión</button><button data-i="1">Suelta</button><button data-i="2">Daga</button><button id="modo">Ampliar</button></nav>
+<figure class="zoom"><img id="foto" alt="Archer en el dojo desde la cámara de juego"><figcaption></figcaption></figure>
+<footer><button id="antes">Anterior</button><button id="ahora">Actual</button></footer>
+<p>Haz clic en la captura para alternar versiones. Las dos tomas usan el mismo ensayo de Unreal. Los efectos y los enemigos pueden variar.</p>
+<p>Secuencia actual de daga · preparación, contacto y recuperación</p>
+<div style="display:flex;gap:1%;overflow:hidden"><a style="position:relative;width:32.5%;aspect-ratio:1.25;overflow:hidden" href="DagaCarga.png"><img style="transform:scale(1.6)" src="DagaCarga.png" alt="Carga"></a><a style="position:relative;width:32.5%;aspect-ratio:1.25;overflow:hidden" href="DagaContacto.png"><img style="transform:scale(1.6)" src="DagaContacto.png" alt="Contacto"></a><a style="position:relative;width:32.5%;aspect-ratio:1.25;overflow:hidden" href="DagaSalida.png"><img style="transform:scale(1.6)" src="DagaSalida.png" alt="Salida"></a></div></main>
+<script>
+const q=s=>document.querySelector(s), figs=q('figure'), tabs=[...document.querySelectorAll('[data-i]')];
+let i=1,n=true;
+function show(){
+q('#foto').src=['Arco','Suelta','Daga'][i]+(n?'':'Antes')+'.png';
+q('figcaption').textContent=(n?'Actual':'Anterior')+' · '+tabs[i].textContent;
+tabs.forEach((t,j)=>t.setAttribute('aria-pressed',i===j));q('#antes').setAttribute('aria-pressed',!n);q('#ahora').setAttribute('aria-pressed',n);
+q('#modo').textContent=figs.classList.contains('zoom')?'Cámara completa':'Ampliar';
+}
+tabs.forEach((t,j)=>t.onclick=()=>{i=j;show()});
+figs.onclick=()=>{n=!n;show()};q('#antes').onclick=()=>{n=false;show()};q('#ahora').onclick=()=>{n=true;show()};q('#modo').onclick=()=>{figs.classList.toggle('zoom');show()};show()
+</script></html>

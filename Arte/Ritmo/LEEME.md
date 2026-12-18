@@ -24,10 +24,12 @@ blender -b "$dest/Filo/Filo.blend" --python-exit-code 1 -P Arte/Ritmo/Agarre.py 
 blender -b --python-exit-code 1 -P Arte/Ritmo/validarRitmo.py -- "$PWD/Arte/Ritmo"
 ```
 
-Tras revisar las poses, integrar manualmente las salidas en Arte/Ritmo. Los seis FBX y el archivo Filo.blend de Revision/Filo tienen prioridad. Omitir Filo_anims.blend, Filo_BrazoKatana y Filo_Vaina. Ejecutar ImportarRitmo.py mediante UnrealEditor-Cmd con -run=pythonscript. Las opciones -SoloGestosRitmo y -SoloAgarre limitan la reimportación. Buscar RITMO_IMPORT_OK y revisar cualquier RITMO_OMITIR. Validación de esta versión con 55 FBX y 21 ciclos, tolerancia de cierre de posición de 0,05 cm.
+Tras revisar las poses, integrar manualmente las salidas en Arte/Ritmo. Los seis FBX y el archivo Filo.blend de Revision/Filo tienen prioridad. Omitir Filo_anims.blend, Filo_BrazoKatana y Filo_Vaina. Ejecutar ImportarRitmo.py mediante UnrealEditor-Cmd con -run=pythonscript. Las opciones -SoloArcherRitmo, -SoloGestosRitmo y -SoloAgarre limitan la reimportación. Buscar RITMO_IMPORT_OK y revisar cualquier RITMO_OMITIR. Validación de esta versión con 55 FBX y 21 ciclos, tolerancia de cierre de posición de 0,05 cm.
 
 ## Pruebas e incidencias
 
 Usar -game -dx11 -UseFixedTimeStep -FPS=60 y perfiles -UserDir separados. Para Archer usar -PruebaInterfaz -PruebaArcher. Para cada una de las otras pruebas usar -SinMenu con -PruebaFilo, -PruebaGestos, -PruebaFauna o -PruebaCombate -Build=base. El seguimiento de fauna fue intermitente en el ensayo de oclusión, dos de tres en la primera ejecución y tres de tres en las dos repeticiones, una con -FixedSeed. La prueba de movimiento sigue detectando deslizamiento durante algunas transiciones. El cierre de los ciclos en Blender y el deslizamiento en el mundo miden fenómenos distintos.
 
 El estudio por intervalos incluyó [poses de ataque](https://www.youtube.com/watch?v=Kq2L951viB4&t=352s) y [curvas y contacto de pies](https://www.youtube.com/watch?v=JQT9sT1YuAI&t=1809s).
+
+[Comparar Archer en el dojo](Muestras/Comparar.html) · Abre el HTML local con las imágenes en la misma carpeta. La referencia anterior corresponde a 1e25cb9. La revisión cambia la apertura de piernas, el brazo de contrapeso, la orientación de la daga según la muñeca y el retorno visual del arco después del disparo.

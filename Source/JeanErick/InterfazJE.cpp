@@ -751,7 +751,10 @@ void UInterfazJE::PrepararPrueba()
 		En(5.1f,Medir); En(6.6f,Medir); En(8.5f,Medir);
 		En(5.67f,[Foto](){Foto(TEXT("A04_arco"));});
 		En(7.1f,[Foto](){Foto(TEXT("A05_veta"));});
+		En(8.29f,[Foto](){Foto(TEXT("DagaCarga"));});
+		En(8.36f,[Foto](){Foto(TEXT("DagaContacto"));});
 		En(8.4f,[Foto](){Foto(TEXT("A06_daga"));});
+		En(8.49f,[Foto](){Foto(TEXT("DagaSalida"));});
 		En(9.1f,[this](){AbrirMenu(false);});
 		En(9.15f,[Ver](){Ver(EPantallaMenu::Personajes);});
 		En(9.5f,[Foto](){Foto(TEXT("A08_pausa"));});

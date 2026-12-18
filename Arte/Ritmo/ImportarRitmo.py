@@ -10,6 +10,7 @@ def root(seq,t):
 total=0
 for f in sorted(src.glob('*/*.fbx')):
     if '-SoloGestosRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Gestos':continue
+    if '-SoloArcherRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Archer':continue
     n=f.stem
     if '-SoloAgarre' in u.SystemLibrary.get_command_line().split() and n not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_CirculoFinal','Filo_Paso'):continue
     if n in ('Filo_BrazoKatana','Filo_Vaina'):continue

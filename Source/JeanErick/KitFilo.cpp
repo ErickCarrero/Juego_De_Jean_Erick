@@ -3288,11 +3288,13 @@ void UKitFilo::ColocarArco()
 	const FVector EjeReposo=(Arriba+Tangente*.66).GetSafeNormal();
 	const FQuat Reposo=FRotationMatrix::MakeFromZX(EjeReposo,Tangente).ToQuat();
 	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
-	const FQuat Tiro=FRotationMatrix::MakeFromXZ(Direccion,Arriba+Izquierda*.18).ToQuat();
+	const double Retorno=(!Tensando && !GuardarArco) ? FMath::SmoothStep(0.,.19,double(FinSueltaVisual-Reloj)) : 0.;
+	const FVector EjeTiro=FMath::Lerp(Direccion,R.Vector(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
+	const FQuat Tiro=FRotationMatrix::MakeFromXZ(EjeTiro,Arriba+Izquierda*(.55+.23*Retorno)).ToQuat();
 	// No tensar la cuerda a través del pecho mientras se levantan los brazos.
 	const double Apertura=FVector::DotProduct(Mano-Pecho,R.Vector());
 	const double Tension=Tensando && !GuardarArco ? FMath::SmoothStep(24.,49.,Apertura) : 0.;
-	const FQuat EnMano=FQuat::Slerp(Reposo,Tiro,Tension);
+	const FQuat EnMano=FQuat::Slerp(Reposo,Tiro,FMath::Max(Tension,Retorno));
 	const FVector Cadera=M->GetSocketLocation(TEXT("pelvis"));
 	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
 	const FVector Atras=FVector::CrossProduct(Espina,C->GetActorRightVector()).GetSafeNormal();
@@ -3303,7 +3305,8 @@ void UKitFilo::ColocarArco()
 	const FVector Centro=GuardarArco ? Espalda : Mano+Radial*(2.5*(1.-Tension));
 	Poner(0,Centro,Giro,true);
 	Poner(1,Daga ? Der : M->GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0)),
-		Daga ? FRotator(19,R.Yaw+8,0) : FRotator(-68,R.Yaw+180,0),true);
+		Daga ? M->GetSocketQuaternion(TEXT("hand_r")).RotateVector(FVector(-104.1,-2.4,14.2)).Rotation()
+		     : FRotator(-68,R.Yaw+180,0),true);
 	const FVector Nudo=FMath::Lerp(Centro-Giro.Vector()*9.,Der,Tension);
 	for(int32 I=3;I<5;I++)
 	{
@@ -3476,7 +3479,8 @@ void UKitFilo::DispararArcher()
 	const FVector Meta=MiraUmbral(6200);
 	AudioJE::Local(C,TEXT("Archer_Soltar"),.65f);
 	// Una suelta temprana todavía no ha alcanzado el anclaje de la cuerda.
-	if(DuracionArco>=.46f) TocarAnim(AnimSoltarArco,1.f,.025f,.10f);
+	if(DuracionArco>=.46f && TocarAnim(AnimSoltarArco,1.f,.025f,.10f))
+		FinSueltaVisual=Reloj+.245f;
 	CrearSaeta(Pos,Meta,FlechaBase+58*CargaArco,2450+1050*CargaArco,6200,0,false);
 	AEfectoTajo::Crear(GetWorld(),Pos,(Meta-Pos).Rotation(),48.f,FLinearColor(.42f,.07f,2.f),.17f,true,4.f);
 	Ocupado=.28f;

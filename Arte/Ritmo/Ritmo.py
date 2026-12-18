@@ -70,11 +70,30 @@ def detalle(nombre,f,d,p):
         if n=='Saludo':mover('manoL',0,.03*sin(5*a)*q,.045*cos(5*a)*q)
     return p
 ARCHER="""
-tensa=dict(mano=(.095,.105,1.53),manoL=(-.085,.695,1.5),giro=-18,torso=-38,cabeza=51,hoja=(0,1,0),filo=(0,0,1),codo=(.44,-.33,1.6),cadera=(-.02,.012,-.055),inclina=3)
-presenta=dict(tensa,mano=(.14,.415,1.40),manoL=(-.17,.5,1.43),giro=-10,torso=-20,cabeza=26,inclina=8)
-animacion('Siro_Tensar',0,[(0,LISTO),(3,dict(presenta,mano=(.23,.31,1.22),manoL=(-.22,.38,1.32))),(6,presenta),(11,dict(tensa,mano=(.115,.275,1.54),manoL=(-.10,.66,1.525),torso=-31)),(16,dict(tensa,mano=(.09,.095,1.54))),(19,tensa),(55,tensa)])
-animacion('Siro_Soltar',100,[(0,tensa),(2,dict(tensa,mano=(.15,-.085,1.53),manoL=(-.085,.69,1.515),torso=-41)),(4,dict(tensa,mano=(.21,-.115,1.49),manoL=(-.11,.675,1.47),torso=-39)),(8,dict(presenta,mano=(.31,.02,1.22),manoL=(-.18,.52,1.27)))])
-animacion('Siro_Daga',200,[(0,LISTO),(3,dict(giro=-13,torso=-27,mano=(.43,.045,1.22),hoja=(.7,.18,.44),cadera=(.04,0,-.085),manoL=(-.29,.24,1.1))),(5,dict(giro=-3,mano=(.4,.35,1.31),hoja=(.6,.65,.31),torso=-16)),(7,dict(giro=8,torso=9,mano=(.06,.615,1.21),hoja=(0,1,-.15),cadera=(-.02,.058,-.12),manoL=(-.38,-.07,1.02),inclina=12)),(10,dict(mano=(-.275,.35,.96),hoja=(-.81,.4,-.38),torso=32,giro=13)),(14,dict(mano=(-.12,.41,.89),torso=16)),(19,LISTO)])
+baseArco=dict(pieL=(-.125,.18,0,-24),pieR=(.145,-.20,0,42),cadera=(-.055,.01,-.127))
+tensa=dict(baseArco,mano=(.090,.105,1.48),manoL=(-.125,.685,1.43),giro=-29,torso=-34,cabeza=58,hoja=(0,1,0),filo=(0,0,1),codo=(.49,-.41,1.76),inclina=9,ladea=-10,cabeza_alza=4)
+presenta=dict(tensa,mano=(.18,.42,1.41),manoL=(-.27,.5,1.52),giro=-19,torso=-21,cabeza=35,inclina=14)
+animacion('Siro_Tensar',0,[
+ (0,LISTO),(3,dict(presenta,mano=(.31,.26,1.20),manoL=(-.38,.25,1.28),pieR=(.08,-.09,.085,23),cadera=(.035,-.025,-.155))),
+ (6,presenta),(10,dict(tensa,mano=(.16,.30,1.53),manoL=(-.135,.64,1.50),torso=-29)),
+ (15,dict(tensa,mano=(.09,.077,1.485),inclina=7)),(19,tensa),(55,tensa)])
+animacion('Siro_Soltar',100,[
+ (0,tensa),(1,dict(tensa,mano=(.175,-.065,1.525),torso=-41)),
+ (2,dict(tensa,mano=(.33,-.19,1.525),manoL=(-.19,.67,1.52),codo=(.58,-.47,1.52),torso=-44,inclina=1,ladea=-15)),
+ (4,dict(tensa,mano=(.48,-.16,1.45),manoL=(-.24,.63,1.46),torso=-35,inclina=3,ladea=-9)),
+ (6,dict(presenta,mano=(.5,.005,1.23),manoL=(-.31,.48,1.25),cadera=(0,.025,-.107))),
+ (8,dict(LISTO,mano=(.35,.13,1.12),manoL=(-.33,.27,1.04),cadera=(0,0,-.07)))])
+# Corte oblicuo corto. El brazo libre contrapesa la hoja y la pierna derecha absorbe el peso.
+animacion('Siro_Daga',200,[
+ (0,LISTO),
+ (2,dict(giro=-17,torso=-29,mano=(.49,.01,1.30),hoja=(.72,.14,.65),cadera=(.06,-.035,-.15),manoL=(-.26,.39,1.12),pieL=(-.13,-.13,0,-27),pieR=(.065,.052,.036,15))),
+ (4,dict(giro=-26,torso=-32,ladea=-13,mano=(.63,.045,1.55),hoja=(.91,-.28,.37),filo=(0,1,-.42),cadera=(.09,-.045,-.20),inclina=14,pieR=(.13,.22,.105,21))),
+ (6,dict(giro=2,torso=-12,mano=(.47,.46,1.42),hoja=(.57,.82,-.10),filo=(-.5,.26,-.66),cadera=(.072,.10,-.20),manoL=(-.54,-.03,1.19),pieR=(.138,.354,0,19),inclina=23,ladea=1)),
+ (7,dict(giro=15,torso=13,mano=(.075,.775,1.19),hoja=(-.29,.91,-.29),filo=(-.62,-.3,-.59),cadera=(.044,.153,-.225),manoL=(-.59,-.155,1.33),inclina=27,ladea=11)),
+ (9,dict(mano=(-.41,.49,.83),hoja=(-.91,.05,-.42),filo=(.12,-.65,-.81),torso=36,giro=22,cadera=(-.042,.16,-.251),manoL=(-.50,-.37,1.33),inclina=29,ladea=15)),
+ (12,dict(mano=(-.46,.29,.79),hoja=(-.8,-.47,-.38),torso=28,giro=19,manoL=(-.47,-.21,1.10),inclina=23,ladea=9)),
+ (15,dict(mano=(-.065,.46,.89),torso=7,giro=5,cadera=(0,.056,-.14),inclina=14,pieR=(.076,.18,.078,12),manoL=(-.43,.036,1.02))),
+ (19,LISTO)])
 """
 if grupo in ('Filo','Archer','Gestos','Humo'):
     filo=grupo=='Filo'
