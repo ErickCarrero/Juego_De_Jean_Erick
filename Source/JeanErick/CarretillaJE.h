@@ -17,6 +17,11 @@ public:
 	virtual void BeginPlay() override;
 	void Aparcar(FVector Lugar, FRotator Giro);
 	void Soltar();
+	bool Montar(ACharacter* C);
+	bool TocarBocina(APawn* P);
+	bool LibreParaViajar() const { return !Pasajero.IsValid(); }
+	bool Bajar(bool Forzar=false);
+	bool Lleva(const APawn* P) const;
 	bool Agarrar(APawn* P);
 	bool Guiar(APawn* P,float Lateral,float Avance);
 	bool SobreVia() const { return bGuiado; }
@@ -46,7 +51,11 @@ private:
 	TObjectPtr<USceneComponent> PlataformaMovil;
 	bool bGuiado=false;
 	int32 Freno=0;
+	float OtraBocina=0;
 	float Rodado=0.f,LibreHasta=0.f;
+	TWeakObjectPtr<ACharacter> Pasajero;
+	TWeakObjectPtr<class UAnimMontage> Viaje;
+	FVector Asiento(const FVector& Centro,const FRotator& Giro) const;
 	bool Frenar(int32 Sentido);
 	bool Situar(APawn* P,float Dt);
 };

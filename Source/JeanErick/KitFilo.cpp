@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "CarretillaJE.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/RootMotionSource.h"
 #include "Curves/CurveFloat.h"
@@ -321,7 +322,7 @@ void UKitFilo::BeginPlay()
 			Movimiento->RegisterComponent();
 		}
 		TWeakObjectPtr<UKitFilo> Yo(this);
-		Movimiento->Bloqueado = [Yo]() { return Yo.IsValid() && ((Yo->Bloqueado && Yo->Bloqueado()) || Yo->Muerto > 0.f); };
+		Movimiento->Bloqueado = [Yo]() { return Yo.IsValid() && ((Yo->Bloqueado && Yo->Bloqueado()) || Yo->Muerto > 0.f || Yo->bPasajero); };
 		// Motion Warping: ajusta el root motion del ataque fuerte para llegar al monstruo.
 		Warping = C->FindComponentByClass<UMotionWarpingComponent>();
 		if (!Warping)
@@ -685,8 +686,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		for(auto Arma:ArmasArcher) if(Arma && Arma->bOwnerNoSee!=Ocultar) Arma->SetOwnerNoSee(Ocultar);
 	}
 	const int32 Manos=ManosOcupadas();
-	ActualizarGestos(C,PC,!bEmpujaCarga);
-	const bool bLibre = !RuedaSocial && !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	ActualizarGestos(C,PC,!bEmpujaCarga && !bPasajero);
+	const bool bLibre = !RuedaSocial && !bPasajero && !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
 	{
 		EsquivaHasta = -1.f;
@@ -2569,6 +2570,8 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		AudioJE::Local(C,TEXT("Jugador_Herida"));
 		if (AnteriorVida>VidaMaxima()*.25f && VidaActual()<=VidaMaxima()*.25f) AudioJE::Local(C,TEXT("Jugador_Pulso"));
 	}
+	if(bPasajero)
+		if(auto* Carro=Cast<ACarretillaJE>(C->GetAttachParentActor())) Carro->Bajar(true);
 	++GolpesRecibidos;
 	SinDano = 0.f;
 	Destello = 1.f;
@@ -3192,12 +3195,12 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		Salida.Last().Restante=FMath::Clamp(FinCenit-Reloj,0.f,5.f);
 	}
 	const int32 Manos=ManosOcupadas();
-	if(Manos || bEmpujaCarga)
+	if(Manos || bEmpujaCarga || bPasajero)
 	{
 		for(auto& H:Salida)
 		{
 			const bool UnaMano=H.Icono==(bArcher ? EIconoHabilidadFilo::Fuerte : EIconoHabilidadFilo::Combo);
-			H.bSinManos=bEmpujaCarga || (H.Icono!=EIconoHabilidadFilo::Esquivar && !(Manos==1 && UnaMano));
+			H.bSinManos=bPasajero || bEmpujaCarga || (H.Icono!=EIconoHabilidadFilo::Esquivar && !(Manos==1 && UnaMano));
 		}
 	}
 }
@@ -3223,14 +3226,14 @@ void UKitFilo::CrearHud()
 
 bool UKitFilo::PuedeEmpujar() const
 {
-	return !EstaMuerto() && !ControlBloqueado() && !bGuardia && !Tensando && FinCenit<=0 && Ocupado<=0 &&
+	return !bPasajero && !EstaMuerto() && !ControlBloqueado() && !bGuardia && !Tensando && FinCenit<=0 && Ocupado<=0 &&
 		TiempoCirculo<=0 && !(Combate && Combate->Ocupado());
 }
 
 bool UKitFilo::ElegirArcher(bool Nuevo)
 {
 	ACharacter* C=Personaje();
-	if (bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || FinCenit>0 || (Combate && Combate->Ocupado())) return false;
+	if (bPasajero || bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || FinCenit>0 || (Combate && Combate->Ocupado())) return false;
 	if (Nuevo==bArcher) return true;
 	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));

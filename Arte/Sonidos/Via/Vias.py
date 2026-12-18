@@ -15,9 +15,18 @@ for toma in range(3):
   y=sum(g*np.sin(2*np.pi*t*f*r)*np.exp(-t/(cola*b)) for r,g,b in
    [(1,.95,.5),(2.33,.49,.48),(4.82,.26,.71),(7.06,.17,1),(11.3,.14,.55),(16.66,.08,.32)])
   return (y+roce(t,9)*np.exp(-t/.012)*.8)*(1-np.exp(-t/.0007))
- for evento,largo in [('Cambio',.69),('Rodaje',.48),('Freno',.44)]:
+ for evento,largo in [('Cambio',.69),('Rodaje',.48),('Freno',.44),('Bocina',.55)]:
   t=np.arange(int(hz*largo))/hz
-  if evento=='Cambio':
+  if evento=='Bocina':
+   # Pera de goma, lengüeta doble y una segunda nota que pierde presión.
+   y=golpe(t,156,.045)*.13
+   for inicio,dur,tono,vol in [(0,.153,415,.93),(.18,.325,332,.75)]:
+    m=(t>=inicio)&(t<inicio+dur)
+    u=(t[m]-inicio)/dur
+    fase=np.cumsum(2*np.pi*tono*(1+.017*toma+.09*np.sin(np.pi*u)-.19*u**3)/hz)
+    env=(1-np.exp(-u*45))*(1-u**3)
+    y[m]+=vol*env*(np.sin(fase)+.44*np.sin(2*fase+.12)+.25*np.sin(3*fase)+.14*np.sin(1.027*fase))
+  elif evento=='Cambio':
    # Pestillo, corredera y encaje de las agujas tras el giro de 78 grados.
    y=golpe(t,322,.047)*.45
    m=(t>.027)&(t<.228)

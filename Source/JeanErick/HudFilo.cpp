@@ -843,7 +843,12 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 					auto* K=Pareja();
 					if(!K || !Kit.IsValid()) return FText::GetEmpty();
 					const double Metros=FVector::Dist(Kit->GetOwner()->GetActorLocation(),K->GetOwner()->GetActorLocation())*.01;
-					return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV   ·   %.0f m"),K->EsArcher()?TEXT("ARCHER"):TEXT("FILO"),K->VidaActual(),Metros));
+					const TCHAR* Info=K->EsArcher()?TEXT("ARCHER"):TEXT("FILO");
+					if(Kit->bPuedeMontar && !Kit->bPasajero)
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     Cruceta arriba · Sentarse"),Info,K->VidaActual()));
+					if(Kit->bPasajero && ControlDelKit(Kit.Get())!=Kit->GetWorld()->GetFirstPlayerController())
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     Cruceta arriba · Bajar   |   Derecha · Bocina"),Info,K->VidaActual()));
+					return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV   ·   %.0f m"),Info,K->VidaActual(),Metros));
 				})
 			]
 		]

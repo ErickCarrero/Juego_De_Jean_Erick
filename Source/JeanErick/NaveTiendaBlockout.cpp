@@ -1738,6 +1738,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	auto* Carro=Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
 	if(!Carro || !Base.IsValid()) return false;
 	Carro->Actualizar(Peon,Dt);
+	if(Carro->Lleva(Peon)){ AyudaCarretilla=TEXT("[Z] Bajar del vagón    ·    [H] Bocina"); return true; }
 	if(!Tomar && !Cargada.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas &&
 		Planeta->UsarPalanca(Peon,Usar,AyudaCarretilla)) return true;
 	if(!Carro->Empujando() && !Carro->Cerca(Peon)) return false;
@@ -1774,7 +1775,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	if(Carro->Empujando())
 	{
 		AyudaCarretilla=Carro->AyudaMarcha();
-		if(bDuoLocal && Invitado.IsValid() && Invitado->GetPawn() &&
+		if(bDuoLocal && Invitado.IsValid() && Invitado->GetPawn() && !Carro->Lleva(Invitado->GetPawn()) &&
 			FVector::DistSquared(Carro->GetActorLocation(),Invitado->GetPawn()->GetActorLocation())<FMath::Square(165.) &&
 			FVector::DotProduct(Invitado->GetPawn()->GetActorLocation()-Carro->GetActorLocation(),Carro->GetActorForwardVector())>0)
 			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [T] Soltar");
@@ -1782,11 +1783,11 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
 	{
-		AyudaCarretilla=TEXT("[T] Agarrar vagón    ·    [E] Subir a la nave");
+		AyudaCarretilla=TEXT("[T] Agarrar   ·   [Z] Sentarse   ·   [E] Subir a la nave");
 		return false;
 	}
 	if(MuestraMasCercana(Peon)) return false;
-	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar vagón");
+	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar vagón    ·    [Z] Sentarse");
 	if(Usar && Carro->Cantidad())
 	{
 		Cargada=Carro->Sacar();

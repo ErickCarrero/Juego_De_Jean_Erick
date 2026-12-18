@@ -10,11 +10,19 @@ En una partida local, conecta un mando y aterriza en Veta-9. Cierra los menús y
 - En pantalla dividida se suspende el contorno que consulta la profundidad de la pantalla completa. Se restaura al salir. Falta adaptar ese material a dos cámaras.
 - El modo en línea, el chat de voz y el guardado independiente quedan pendientes.
 
+## Pasajero del vagón
+
+Acércate por el costado con las manos vacías. El anfitrión puede sentarse y bajarse con Z, y tocar la bocina con H. El acompañante usa la cruceta arriba para subir o bajar y derecha para la bocina. La pausa mínima entre toques es de 1,8 segundos.
+
+Solo hay un asiento, en el borde delantero del vagón de expedición. En dúo, el anfitrión empuja con T y el acompañante viaja. Si el anfitrión se sienta, el carro queda estacionado. El asiento no quita capacidad de carga. Mientras viajas puedes mirar alrededor pero no atacar. Un golpe que causa daño te tira del vagón. Si se oye el freno al intentar bajar, avanzad hasta que haya suelo libre.
+
+La animación editable está en `Arte/Siro/Pasajero.blend`. Para regenerarla, ejecuta Blender con `-b -P Arte/Siro/Tensar.py -- Arte/Filo/SKM_Filo.fbx carpeta_nueva --pasajero` y revisa el resultado antes de sustituir los archivos. En Unreal usa el importador de gestos con `-SoloPasajero`.
+
 ## Reproducir la sesión en desarrollo
 
 Con el juego cerrado, prepara una carpeta nueva y aislada. Crea los archivos de turno en su subcarpeta `Saved` antes de lanzar el juego. Usa `-game -SinMenu -DuoQA -UserDir=<carpeta>/ -UseFixedTimeStep -FPS=60 -dx11` en UnrealEditor-Cmd. Solo para desarrollo.
 
-Cada `Turno1.txt`, `Turno2.txt` y sucesivos contiene siete números separados por espacios. Primero la duración en segundos. Después X, Y locales en cm y acción de cada personaje. 1 empuja el carro (solo anfitrión), 2 ataca con el principal al objetivo visible más cercano, 3 camina y 4 intenta un salto y ataque aéreo de Archer en un turno de tres segundos. La cámara y el movimiento de prueba son automáticos. Al acabar cada turno el tiempo se ralentiza hasta recibir el siguiente. Termina siempre con `-1 0 0 0 0 0 0`. Las capturas quedan en `Saved/FotosViaje` y las trazas llevan el prefijo DUO.
+Cada `Turno1.txt`, `Turno2.txt` y sucesivos contiene siete números separados por espacios. Primero la duración en segundos. Después X, Y locales en cm y acción de cada personaje. 1 empuja el carro (solo anfitrión), 2 ataca con el principal al objetivo visible más cercano, 3 camina y 4 intenta un salto y ataque aéreo de Archer en un turno de tres segundos. El modo 5 intenta montar y el 6 bajar. En estos modos Y indica el ángulo de cámara y X normalmente vale 0. Para probar la bocina usa X=1. Para simular un impacto usa X=2 durante un solo cuadro de 0,015 segundos. Los parámetros opcionales `-DuoPacifico` y `-DuoInvertido` permiten ensayar sin enemigos o intercambiar personajes. La cámara y el movimiento de prueba son automáticos. Al acabar cada turno el tiempo se ralentiza hasta recibir el siguiente. Termina siempre con `-1 0 0 0 0 0 0`. Las capturas quedan en `Saved/FotosViaje` y las trazas llevan el prefijo DUO.
 
 Ejemplo con un archivo por línea
 

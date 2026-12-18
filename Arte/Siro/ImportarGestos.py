@@ -14,6 +14,8 @@ COMPRESION = [
 ]
 
 nombres=["Gesto_"+g for g in ("Saludo","Sentarse","Baile","Duda","Avion")]
+if "-SoloPasajero" in unreal.SystemLibrary.get_command_line():
+    nombres=["Gesto_Pasajero"]
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX False")
 herramientas = unreal.AssetToolsHelpers.get_asset_tools()
 EAL = unreal.EditorAssetLibrary

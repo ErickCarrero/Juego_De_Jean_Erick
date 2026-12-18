@@ -389,7 +389,26 @@ LISTO = dict(REPOSO)
 GUARDIA_L = (-0.28, 0.22, 1.02)
 
 
-if "--gestos" in argv:
+if "--pasajero" in argv:
+    # Pelvis a 55 cm sobre la raíz. La raíz viaja 42 cm por encima de los raíles.
+    scn.render.fps = 60
+    ruta = os.path.join(OUT, "Pasajero.blend")
+    if os.path.exists(ruta):
+        raise RuntimeError("Conserva la edición de Pasajero.blend y elige otra salida")
+    viaje = []
+    for i in range(25):
+        fase = math.tau*i/24
+        d = .115*math.sin(2*fase)
+        def bota(lado, avance):
+            return (.145*lado, .436+avance, .06+avance*avance*1.18, -9*lado, -19+avance*80)
+        viaje.append((i*6, dict(cadera=(0,0,-.43), pieR=bota(1,d), pieL=bota(-1,-d),
+            mano=(.29,.045,.465), manoL=(-.29,.045,.465), inclina=6+2*math.cos(2*fase),
+            ladea=2*math.sin(fase), cabeza=9*math.sin(fase), hoja=(.8,.3,-.1), filo=(0,0,-1))))
+    animacion("Gesto_Pasajero",0,viaje,True)
+    scn.frame_start, scn.frame_end = 0, 144
+    scn.frame_set(0)
+    bpy.ops.wm.save_as_mainfile(filepath=ruta)
+elif "--gestos" in argv:
     # Mano izquierda libre para que Filo no salude con el filo de la katana.
     saludo=[(0,LISTO),(8,dict(manoL=(-.43,.22,1.39),torso=-8))]
     for k in range(7):

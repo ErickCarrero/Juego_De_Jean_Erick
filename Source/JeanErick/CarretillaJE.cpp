@@ -2,6 +2,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "AudioJE.h"
+#include "Components/CapsuleComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Forja.h"
 #include "KitFilo.h"
 #include "MuestraVendible.h"
@@ -40,6 +44,7 @@ void ACarretillaJE::BeginPlay()
 
 void ACarretillaJE::Aparcar(FVector Lugar,FRotator Giro)
 {
+	Bajar(true);
 	Soltar();
 	Interrumpir(Ladron.Get());
 	PlataformaMovil->SetRelativeRotation(FRotator::ZeroRotator);
@@ -96,6 +101,7 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 	}
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(RutaCarretilla),false,this);
 	Q.AddIgnoredActor(P);
+	if(Pasajero.IsValid()) Q.AddIgnoredActor(Pasajero.Get());
 	FVector Destino;
 	if(bGuiado)
 	{
@@ -118,6 +124,11 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 	{
 		UE_LOG(LogTemp,Verbose,TEXT("VAGON_BLOQUEO %s %s"),*GetNameSafe(Bloqueo.GetComponent()),*Bloqueo.ImpactNormal.ToString());
 		return false;
+	}
+	if(auto* C=Pasajero.Get())
+	{
+		if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Asiento(Destino,Giro),FQuat::Identity,
+			ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(),Q)) return false;
 	}
 	SetActorLocationAndRotation(Destino,Giro);
 	const float Inclinacion=FMath::FInterpTo(float(PlataformaMovil->GetRelativeRotation().Pitch),Pendiente,Dt,18.f);
@@ -204,6 +215,7 @@ bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 			return Frenar(1);
 		FCollisionQueryParams Filtro(SCENE_QUERY_STAT(FrenoVagon),false,this);
 		Filtro.AddIgnoredActor(P);
+		if(Pasajero.IsValid()) Filtro.AddIgnoredActor(Pasajero.Get());
 		const FVector Origen=GetActorLocation()+FVector(0,0,23);
 		if(GetWorld()->SweepTestByChannel(Origen,Origen+GetActorForwardVector()*48,
 			GetActorQuat(),ECC_Visibility,FCollisionShape::MakeBox(FVector(75,57,18)),Filtro))
@@ -214,6 +226,88 @@ bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 	P->AddMovementInput((Punto-Pie).GetSafeNormal2D(),FMath::Abs(Avance));
 	return true;
 }
+
+
+// El borde frontal deja libre el manillar y las dos hileras de carga.
+FVector ACarretillaJE::Asiento(const FVector& Centro,const FRotator& Giro) const
+{
+	return Centro+Giro.RotateVector(FVector(68,0,85));
+}
+
+bool ACarretillaJE::Montar(ACharacter* C)
+{
+	if(!C || Pasajero.IsValid() || C==Conductor.Get() || !Cerca(C)) return false;
+	auto* K=C->FindComponentByClass<UKitFilo>();
+	auto* Mov=C->GetCharacterMovement();
+	auto* Anim=C->GetMesh()->GetAnimInstance();
+	if(!K || K->bPasajero || !K->PuedeEmpujar() || K->ManosOcupadas() || !Mov->IsMovingOnGround() || !Anim) return false;
+	const FVector Pos=Asiento(GetActorLocation(),GetActorRotation());
+	FCollisionQueryParams Q(NAME_None,false,this);
+	Q.AddIgnoredActor(C);
+	if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Pos,FQuat::Identity,ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(-2),Q)) return false;
+	auto* Sec=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Gesto_Pasajero.Gesto_Pasajero"));
+	if(!Sec) return false;
+	auto* Gesto=Anim->PlaySlotAnimationAsDynamicMontage(Sec,TEXT("DefaultSlot"),.22f,.16f,1.f,9999);
+	if(!Gesto) return false;
+	Mov->StopMovementImmediately();
+	Mov->DisableMovement();
+	C->SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+	C->AttachToActor(this,FAttachmentTransformRules::KeepWorldTransform);
+	C->SetActorLocationAndRotation(Pos,GetActorRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+	K->bPasajero=true;
+	Pasajero=C;
+	Viaje=Gesto;
+	AudioJE::Mundo(this,TEXT("Objetos_Colocar"),Pos,.3f);
+	return true;
+}
+
+bool ACarretillaJE::TocarBocina(APawn* P)
+{
+	const float Ahora=GetWorld()->GetTimeSeconds();
+	if(!Lleva(P) || Ahora<OtraBocina) return false;
+	OtraBocina=Ahora+1.8f;
+	AudioJE::Mundo(this,TEXT("Via_Bocina"),P->GetActorLocation(),.23f);
+	return true;
+}
+
+bool ACarretillaJE::Bajar(bool Forzar)
+{
+	ACharacter* C=Pasajero.Get();
+	if(!C) return false;
+	FCollisionQueryParams Q(NAME_None,false,this);
+	Q.AddIgnoredActor(C);
+	FVector Destino=C->GetActorLocation();
+	bool Libre=false;
+	for(const FVector& D : {FVector(22,145,0),FVector(22,-145,0),FVector(172,0,0),FVector(-90,150,0),FVector(-90,-150,0)})
+	{
+		FHitResult Piso;
+		const FVector Punto=GetActorLocation()+GetActorQuat().RotateVector(D);
+		if(!GetWorld()->LineTraceSingleByChannel(Piso,Punto+FVector(0,0,54),Punto-FVector(0,0,110),ECC_Visibility,Q)
+			|| !C->GetCharacterMovement()->IsWalkable(Piso)) continue;
+		const FVector Meta=Piso.ImpactPoint+FVector(0,0,C->GetSimpleCollisionHalfHeight()+4);
+		if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Meta,FQuat::Identity,ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(),Q)) continue;
+		Destino=Meta;
+		Libre=true;
+		break;
+	}
+	if(!Libre && !Forzar)
+	{
+		AudioJE::Mundo(this,TEXT("Via_Freno"),GetActorLocation(),.28f);
+		return false;
+	}
+	C->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	if(auto* K=C->FindComponentByClass<UKitFilo>()) K->bPasajero=false;
+	if(auto* Anim=C->GetMesh()->GetAnimInstance(); Anim && Viaje.IsValid()) Anim->Montage_Stop(.16f,Viaje.Get());
+	C->SetActorLocation(Destino,false,nullptr,ETeleportType::TeleportPhysics);
+	auto* Mov=C->GetCharacterMovement();
+	Mov->StopMovementImmediately();
+	if(Mov->MovementMode==MOVE_None) Mov->SetMovementMode(MOVE_Falling);
+	Pasajero.Reset();
+	Viaje.Reset();
+	return true;
+}
+
+bool ACarretillaJE::Lleva(const APawn* P) const { return P && Pasajero.Get()==P; }
 
 void ACarretillaJE::Soltar()
 {
@@ -226,6 +320,11 @@ void ACarretillaJE::Soltar()
 
 void ACarretillaJE::Actualizar(APawn* P,float Dt)
 {
+	if(auto* C=Pasajero.Get())
+	{
+		auto* K=C->FindComponentByClass<UKitFilo>();
+		if(!K || K->EstaMuerto() || C->GetAttachParentActor()!=this) Bajar(true);
+	}
 	if(Chasis.IsValid()) Chasis->SetRelativeRotation(FRotator(0,0,3.f*FMath::Sin(Intento*17.f)));
 	Descanso=FMath::Max(0.f,Descanso-Dt);
 	Carga.RemoveAll([](const auto& M){return !M.IsValid();});

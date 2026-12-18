@@ -18,6 +18,8 @@
 void ANaveTiendaBlockout::CerrarDuo()
 {
 	if(!bDuoLocal) return;
+	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Invitado.IsValid() && Planeta->Carretilla->Lleva(Invitado->GetPawn()))
+		Planeta->Carretilla->Bajar(true);
 	bDuoLocal=false;
 	if(Postproceso && Postproceso->Settings.WeightedBlendables.Array.IsValidIndex(IndiceTinta))
 		Postproceso->Settings.WeightedBlendables.Array[IndiceTinta].Weight=PesoTinta;
@@ -59,15 +61,40 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 	{
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
-		Planeta->FijarPacifico(false);
+		Planeta->FijarPacifico(FParse::Param(FCommandLine::Get(),TEXT("DuoPacifico")));
 		P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(-4345,205,106)),FRotator::ZeroRotator);
 		PC->SetControlRotation(FRotator(-12,0,0));
-		P->FindComponentByClass<UKitFilo>()->ElegirArcher(false);
+		P->FindComponentByClass<UKitFilo>()->ElegirArcher(FParse::Param(FCommandLine::Get(),TEXT("DuoInvertido")));
 		Alternar=true;
 		TurnoDuo=1;
 	}
 #endif
 	const bool Disponible=Base->MundoActual()==ANaveBase::MundoMinas && !Viajando();
+	if(auto* V=Planeta->Carretilla.Get())
+	{
+		if(!Disponible) V->Bajar(true);
+		else if(!UInterfazJE::HayMenu(this))
+		{
+			auto Sentar=[V](APlayerController* Control,FKey Tecla){
+				if(Control && Control->WasInputKeyJustPressed(Tecla))
+				{
+					ACharacter* C=Control->GetCharacter();
+					if(V->Lleva(C)) V->Bajar();
+					else V->Montar(C);
+				}
+			};
+			if(Invitado.IsValid() && Invitado->GetPawn())
+			{
+				APawn* Otro=Invitado->GetPawn();
+				if(auto* Kit=Otro->FindComponentByClass<UKitFilo>())
+					Kit->bPuedeMontar=V->LibreParaViajar() && V->Cerca(Otro) && !Kit->ManosOcupadas();
+				if(Invitado->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)) V->TocarBocina(Otro);
+			}
+			if(PC->WasInputKeyJustPressed(EKeys::H)) V->TocarBocina(P);
+			Sentar(PC,EKeys::Z);
+			Sentar(Invitado.Get(),EKeys::Gamepad_DPad_Up);
+		}
+	}
 	if(bDuoLocal && (Alternar || !Disponible || !Invitado.IsValid() || !Invitado->GetPawn()))
 	{
 		CerrarDuo();
@@ -169,6 +196,12 @@ void ANaveTiendaBlockout::ProbarDuo(float Dt,APlayerController* PC)
 		const auto Loc=P->GetActorLocation();
 		const auto L=T.InverseTransformPosition(Loc);
 		const int M=int(OrdenDuo[i].Z);
+		if(V && M==5 && !V->Lleva(P)) V->Montar(Cast<ACharacter>(P));
+		if(V && M==6 && V->Lleva(P)) V->Bajar();
+		if(V && M==5 && OrdenDuo[i].X==1 && V->TocarBocina(P))
+			UE_LOG(LogTemp,Display,TEXT("VIAJERO bocina doble=%d"),V->TocarBocina(P));
+		if(V && M==5 && OrdenDuo[i].X==2 && V->Lleva(P))
+			K->RecibirGolpe(nullptr,10,true);
 		if(!i && V)
 		{
 			if(M==1 && !V->Empujando()) V->Agarrar(P);
@@ -197,7 +230,12 @@ void ANaveTiendaBlockout::ProbarDuo(float Dt,APlayerController* PC)
 			if(M==4 && K->EsArcher() && TiempoDuo>2.8f) CastChecked<ACharacter>(P)->Jump();
 			if(!K->EsArcher()) DirPaso=D>155 ? E->GetActorLocation()-Loc : FVector::ZeroVector;
 		}
-		if(M!=1 && DirPaso.Size2D()>55) P->AddMovementInput(DirPaso.GetSafeNormal2D());
+		if(M!=1 && M!=5 && M!=6 && DirPaso.Size2D()>55) P->AddMovementInput(DirPaso.GetSafeNormal2D());
+		if(M==5 || M==6)
+		{
+			R=FRotator(-12,OrdenDuo[i].Y,0);
+			if(TiempoDuo<=0) UE_LOG(LogTemp,Display,TEXT("VIAJERO sentado=%d local=%s"),K->bPasajero,*P->GetRootComponent()->GetRelativeLocation().ToString());
+		}
 		Control->SetControlRotation(R);
 		K->bPruebaLigero=Atacar && M==2 && FMath::Fmod(TiempoDuo,K->EsArcher()?1.22f:.46f)>.12f;
 		K->bPruebaMantenerF=Atacar && M==4 && TiempoDuo<2.7f && TiempoDuo>1.65f;
