@@ -24,12 +24,12 @@ def atlas():
         return ((1-a)*grid[j,i]+a*grid[j,i+1])*(1-b)+((1-a)*grid[j+1,i]+a*grid[j+1,i+1])*b
     def clip(a):return np.clip(a,0,1)
     albedo=[]; masks=[]
-    # grafito, titanio, bronce, goma, visor, núcleo, acero, esmalte oscuro
+    # Quitina, seda vieja, pintura minera, piel, veneno, ojos, hierro y espinas
     for k,(rgb,rough,metal,emit) in enumerate([
-        ((60,65,74),.34,.74,0),((161,163,162),.32,.87,0),
-        ((161,106,67),.38,.79,0),((25,24,29),.61,.15,0),
-        ((255,19,4),.21,.14,.52),((255,145,68),.19,.1,1),
-        ((102,106,116),.39,.82,0),((78,23,28),.37,.58,.27)]):
+        ((78,48,48),.73,.0,0),((180,160,125),.79,0,0),
+        ((173,81,30),.59,.53,0),((31,21,29),.7,0,0),
+        ((146,216,38),.22,0,.17),((240,57,6),.16,0,.205),
+        ((85,86,84),.46,.73,0),((123,73,51),.63,.02,0)]):
         dirt=ruido(21,6)*.55+ruido(89,23)*.35+ruido(310,75)*.19
         grain=ruido(68,220)*.36+rng.standard_normal(x.shape)*.27
         dist=np.minimum(y,h-1-y)/h
@@ -41,9 +41,17 @@ def atlas():
             dy=(j+dx*rng.uniform(-.8,.8)).astype(int)
             ok=(dy>=0)&(dy<h)
             cuts[dy[ok],i+dx[ok]]=rng.uniform(.11,.52)
-        wear=clip(wear+cuts)*(0 if emit else .14 if k==3 else .84)
+        if k in (2,6):
+            wear=clip(wear+cuts+.68*clip(dirt-1))*.88
+        else:
+            wear=np.zeros_like(dist)
+            # Manchas y estrías longitudinales de la cutícula, sin cantos metálicos.
+            dirt+=ruido(83,5)*.41+ruido(32,10)*.52
+            if k==4:dirt-=clip(1-abs(ruido(26,7))*9)*2.7
+            if k==7:dirt+=3*(y/h-.5)
+            if k==0:dirt+=.46*np.sin(33*y/h+np.sin(38*x/w)+ruido(30,13))
         stain=clip(-dirt-.24)*(1 if not emit else 0)
-        tint=np.array(rgb)[None,None,:]*(1+.12*dirt+.065*grain-.22*stain)[:,:,None]
+        tint=np.array(rgb)[None,None,:]*(1+.21*dirt+.095*grain-.22*stain)[:,:,None]
         albedo.append(clip((tint*(1-wear[:,:,None])+wear[:,:,None]*[191,180,163])/255))
         masks.append(np.stack([clip(rough+.065*dirt+.05*grain+.16*stain-.09*wear),
                                clip(metal-.23*stain+.1*wear),np.full_like(dist,emit)],axis=-1))
@@ -112,66 +120,124 @@ def export(name):
         axis_forward='-Y',axis_up='Z',apply_unit_scale=True,mesh_smooth_type='FACE')
     verts.clear();faces.clear();uv.clear()
     return o
-# Caparazón segmentado sobre el abdomen. La corona conserva los ocho picos.
-orb((-16,0,30),32,24,22,3)
-for i,(x,r,s) in enumerate([(-48,5,19),(-40,19,25),(-30,25,27),(-19,27,26),(-8,26,21),(3,21,14)]):
-    a=(x,0,31);b=(x+11,0,31)
-    arc=(-.51,pi+.51)
-    shell(a,b,[(0,r-2),(.04,r),(.48,(r+s)/2+1),(.93,s),(1,s-2)],0,36,arc,.91)
-    shell(a,b,[(.86,s+.05),(.91,s+.36),(.98,s-.85)],2 if i in (1,4) else 6,36,arc,.91)
-    for sign in (-1,1):
-        orb((x+7,sign*(.35*r+.65*s),34),1,1,.9,1,10)
-for sign in (-1,1):
-    for i in range(4):
-        x=-33+9*i
-        a=V((x,sign*11,44))
-        d=V((-8,sign*(4+i),19+6*(i%2)))
-        plate(a,a+d*.39,5.4,4.6,6,8)
-        plate(a+d*.32,a+d*.39,4.9,4.7,2)
-        plate(a+d*.39,a+d,4.5,.13,0,8)
-    for i in range(3):
-        x=-35+11*i
-        plate((x,sign*21,22),(x+6,sign*23,22),1.1,1.1,4)
-# Cabeza acorazada, óptica concéntrica con hendidura incandescente.
-orb((14,0,25),21,21,16,0)
-for x,r,k in [(23,18,6),(26,16,2),(28,15,0),(31,13,1),(32,12.4,3),(33,10.8,2),(34,10,7)]:
-    plate((x,0,27),(x+3,0,27),r,r*.94,k,32,.78)
-orb((37,0,27),1.6,10,1.44,4)
-orb((38.4,0,27),.7,7.7,.48,5)
-for sign in (-1,1):
+# Volúmenes y seis ojos de la casta Viuda de Sima.py.
+def thorn(a,b,c,r,k=7):
+    # Púa curvada, perfil continuo en la base, afinado en la punta.
+    a,b,c=V(a),V(b),V(c)
+    axis=(c-a).normalized()
+    side=axis.orthogonal().normalized()
+    up=axis.cross(side)
+    start=len(verts)
+    for j in range(7):
+        t=j/6
+        p=(1-t)**2*a+2*(1-t)*t*b+t*t*c
+        for i in range(7):
+            angle=2*pi*i/6
+            verts.append(p+(side*cos(angle)+up*sin(angle))*r*(1-.995*t)**1.3)
+            if not i or not j:continue
+            q=start+j*7+i
+            faces.append((q-8,q-7,q,q-1))
+            for u,v in [(i-1,j-1),(i,j-1),(i,j),(i-1,j)]:
+                uv.extend((u/6,(k+.08+.84*v/6)/8))
+
+def silk(a,b,w=.16):
+    shell(a,b,[(0,w),(.53,w*.78),(1,w)],1,5)
+orb((-16,0,31),32,25,24,0,36)
+orb((12,0,23),20,20,15,3,32)
+orb((16,0,28),18,19.7,13,0,32)
+for s in (-1,1):
+    # Saco de veneno y racimo de glándulas bajo el costado.
     for j in range(3):
-        a=V((27-j*4,sign*(13+j*2.4),31-j))
-        orb(a,3.35,3.12,3.55,2,16)
-        orb(a+V((1.55,sign*1.2,0)),2.05,2.05,2.1,4,16)
-    a=(22,sign*10,21);b=(38,sign*13,15)
-    plate(a,b,6,4.8,6)
-    orb(b,4.7,5,4.9,2,16)
-    plate(b,(36,sign*9,5),3.8,.24,1,8)
+        orb((21-j*4,s*(8+j*2),39-j*.65),1.8,1.45,1.22,7,10)
+    orb((-19,s*20,26),14,6,10,3)
+    for i in range(5):
+        x=-30+i*5.5
+        orb((x,s*(23.6-abs(i-2)),25+sin(i)*1.7),3.7,3.6,5.2-abs(i-2),4,14)
+        thorn((x,s*21,36),(x-1,s*30,31),(x-3,s*26,21),2.6,0)
+    for i in range(4):
+        x=-33+10*i
+        z=49-abs(i-1.6)*3
+        h=(16,22,19,14)[i]
+        thorn((x,s*10,z-4),(x-2,s*16,z+h*.72),(x-13,s*19,z+h),6.1)
     for i in range(3):
-        a=V((2+i*7,sign*16,35))
-        d=V((-13,sign*12,14-i*3))
-        plate(a,a+d,5.8,.36,0,8)
-        plate(a+d*.17,a+d*.26,5.2,4.9,2,8)
+        x=5+i*6
+        thorn((x,s*13,32),(x-4,s*20,45),(x-11,s*26,47-i*2),4.5)
+    # Ocelos hundidos bajo cejas de quitina.
+    for i in range(3):
+        p=V((32.5-i*2.65,s*(4.1+i*5.4),31-i*.8))
+        r=3.25-i*.57
+        orb(p,r*1.22,r*1.17,r*1.36,3,18)
+        orb(p+V((1.1,.55*s,.45)),r,r*.93,r*1.09,5,18)
+        orb(p+V((r+.96,.62*s,.5)),.38,.55,r*.84,3,10)
+    thorn((27,s*5,34),(30,s*12,43),(13,s*25,41),3.1,0)
+    # Quelíceros, colmillos ganchudos y gotas.
+    orb((34,s*11,21.5),3.86,3.71,2.24,4,18)
+    orb((30,s*9,20),7,6,8,0,18)
+    thorn((33,s*10,19),(49,s*13,10),(36,s*4,5),4.8)
+    orb((37.1,s*4.5,5.45),1,.9,1.4,4,12)
+    if s<0:thorn((37.1,s*4.5,5),(36.7,s*4.4,3),(36.7,s*4.4,2),.55,4)
+    thorn((25,s*14,23),(36,s*23,19),(39,s*17,13),3.1)
+    for i in range(16):
+        p=V((rng.uniform(17,28),s*rng.uniform(10,15),rng.uniform(19,31)))
+        thorn(p,p+V((5,s*5,0)),p+V((8,s*7,-2)),.38,7)
+
+# Retales del puesto de rescate. Placas abolladas, galones y un cartucho
+# atados con seda al lomo, sin duplicar el equipo a ambos lados.
+def scrap(a,b,r,arc,k):
+    start=len(verts)
+    shell(a,b,[(0,r-1.8),(.03,r),(.09,r+.5),(.91,r+.2),(.98,r),(1,r-1.9)],k,14,arc)
+    for i in range(start,len(verts)):
+        v=verts[i]
+        v.x+=rng.uniform(-.6,.6)
+        v.z+=rng.uniform(-.33,.33)
+# Coraza rescatada sobre la parte alta, parcialmente cubierta de hilos.
+scrap((-24,0,30),(-6,0,30),26.1,(1.03,2.04),6)
+scrap((-22,0,30),(-8,0,30),26.9,(1.22,1.92),2)
+for x in (-21,-10):
+    for y in (-6,6):
+        orb((x,y,56.6),.95,.95,.83,6,10)
+for j in range(6):
+    silk((-22+j*.72,-11,54.5),(-10+j*.42,9,56.7),.18)
+    silk((-23+j*.46,10,55),(-19+j*.38,-10,56),.13)
+scrap((-27,0,30),(-9,0,32),26.1,(1.96,3.23),6)
+scrap((-25,0,30),(-11,0,32),27,(2.13,3.04),2)
+scrap((-7,0,28),(6,0,28),23,(.14,1.02),6)
+scrap((6,0,24),(20,0,26),20.4,(2.18,3.17),2)
+# Fragmento de hombrera con dos bandas sobre el cefalotórax.
+scrap((14,0,22),(24,0,21),20,(1.14,2.02),6)
+scrap((15,0,22),(23,0,21),20.8,(1.23,1.96),2)
+for x in (17,20):
+    shell((x,0,22),(x+1.2,0,22),[(0,21),(1,21)],1,8,(1.31,1.89))
+for i in range(3):
+    x=-23+3*i
+    shell((x,0,31),(x+1.5,0,31),[(0,28),(1,28)],1,8,(2.41,2.82))
+for x in (-24,-12):
+    for angle in (2.25,2.95):
+        orb((x,27.6*cos(angle),31+27.6*sin(angle)),.88,.94,.9,6,8)
+plate((-35,17,43),(-14,22,48),3.6,3.6,2)
+plate((-15,22,48),(-11,23,49),2,1.5,6)
+for i in range(6):
+    silk((-31+i*.67,13,46),(-24-i*.4,25,43))
+    silk((-29+i*.51,-15,53),(-21+i*.9,-28,32))
+    silk((8+i*.5,-10,43),(16+i*.58,-21,26))
+for i in range(4):
+    silk((-12+i*.8,-18,52),(-18+i*.7,-26,28),.23)
 body=export('SM_M_Nahra')
-# Coxa, fémur y tibia con el mismo origen y punto de apoyo del ciclo original.
-for a,b,r,s in [((0,0,0),(22,0,20),5,4),((22,0,20),(36,0,9),4,3.6),((36,0,9),(48,0,-24),3.8,2)]:
+# Patas orgánicas. Conservar los puntos de apoyo del ciclo de marcha.
+for a,b,r,s in [((0,0,0),(22,0,20),5,3.6),((22,0,20),(36,0,9),4.3,3.2),((36,0,9),(48,0,-24),3.45,1.1)]:
     a=V(a);b=V(b);d=b-a
-    plate(a,b,r*.79,s*.81,3)
-    plate(a+d*.12,a+d*.81,r*1.12,s,0,10)
-    for t,k in [(.13,6),(.25,2),(.76,1)]:
-        w=(1-t)*r*1.12+t*s+.52
-        plate(a+d*t,a+d*(t+.054),w,w*.99,k)
-    for sign in (-1,1):
-        off=V((0,sign*r*.91,0))
-        plate(a+d*.33+off,a+d*.72+off*.92,.55,.44,6,8)
-for x,z,r in [(22,20,5.5),(36,9,4.4)]:
-    plate((x,-r,z),(x,r,z),r,r,6,16)
-    for sign in (-1,1):
-        for i,k in enumerate([2,3,7]):
-            w=r*(.82-.27*i)
-            plate((x,sign*(r+i*.43),z),(x,sign*(r+i*.43+.51),z),w,w,k,16)
-plate((47,0,-21),(48,0,-24),2.8,2.9,6)
-plate((48,0,-24),(45,0,-27),2.6,.25,1)
+    shell(a,b,[(0,r*.63),(.12,r),(.33,r*1.08),(.69,s*1.15),(.94,s),(1,s*.67)],0,12)
+    for j in range(13):
+        t=rng.uniform(.14,.87)
+        p=a+d*t
+        v=V((rng.uniform(-.5,1),(-1)**j,rng.uniform(-1,1))).normalized()
+        length=r*(1-t)+s*t
+        thorn(p+v*length*.57,p+v*(length+2),p+v*(length+3.1)+d*.14,.32)
+    thorn(a+d*.3,a+d*.43+V((3,1,6)),a+d*.52+V((6,1,7)),2.3)
+orb((22,0,20),4.75,4.3,4,3,14)
+thorn((21,0,21),(24,0,28),(31,0,30),3.1)
+orb((36,0,9),3.75,3.4,3.7,3,14)
+thorn((46.8,0,-21),(50,0,-25),(46,0,-27),1.7)
 leg=export('SM_M_NahraPata')
 for i in range(8):
     o=leg if i==0 else leg.copy()
@@ -186,7 +252,7 @@ for loc,c,e,size in [((72,-65,131),(1,.87,.73),350000,85),((-76,67,92),(.45,.73,
     bpy.ops.object.light_add(type='AREA',location=loc)
     l=bpy.context.object;l.data.energy=e;l.data.size=size;l.data.color=c;mirar(l)
 bpy.ops.object.camera_add(location=(162,-107,89))
-cam=sc.camera=bpy.context.object;cam.data.lens=44;mirar(cam)
+cam=sc.camera=bpy.context.object;cam.data.lens=40;mirar(cam)
 sc.world=bpy.data.worlds.new('Estudio')
 sc.world.color=(.032,.045,.067)
 sc.render.engine='CYCLES';sc.cycles.samples=5
