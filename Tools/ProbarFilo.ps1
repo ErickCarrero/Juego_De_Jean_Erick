@@ -29,6 +29,12 @@ function Invoke-PruebaFilo {
 $Casos = 'direccion_y_prioridad','esquiva_perfecta','caducidad','fin_recarga','inversion','aterrizaje','otro_piso','mismo_piso'
 foreach ($FPS in $Limites) {
     if ($FPS -lt 1) { throw 'El límite de cuadros debe ser positivo.' }
+    if ($Completa) {
+        Invoke-PruebaFilo 'Fluidez' "-SinMenu -PruebaCombate -PruebaFluidez -usefixedtimestep -fps=$FPS" $FPS @(
+            'FLUIDEZ soltar=1','FLUIDEZ muro=1','FLUIDEZ paso=(59[0-9]|60[0-9])\.',
+            'FLUIDEZ [45] velocidad=[6-9][0-9]{2}.*aire=1'
+        )
+    }
     Invoke-PruebaFilo 'Respuesta' '-PruebaCombate -PruebaRespuesta' $FPS ($Casos | ForEach-Object { "RESPUESTA $_=1" })
 }
 if ($Completa) {

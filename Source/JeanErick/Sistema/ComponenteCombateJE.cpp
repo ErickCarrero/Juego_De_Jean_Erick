@@ -306,7 +306,12 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	MontajeEnCurso = nullptr;
 	if (UAnimInstance* Anim = Animacion())
 	{
-		if (P.Montaje && Anim->Montage_Play(P.Montaje, RitmoBase) > 0.f)
+		FAlphaBlendArgs Mezcla;
+		Mezcla.BlendOption=EAlphaBlendOption::Cubic;
+		Mezcla.BlendTime=FMath::Clamp(.092f/RitmoBase,.035f,.085f);
+		if (P.Montaje && (S==ESerieAtaqueJE::Ligero
+			? Anim->Montage_PlayWithBlendIn(P.Montaje,Mezcla,RitmoBase)
+			: Anim->Montage_Play(P.Montaje,RitmoBase)) > 0.f)
 		{
 			MontajeEnCurso = P.Montaje;
 			if (!P.Seccion.IsNone())
@@ -327,13 +332,13 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	}
 	else if (S == ESerieAtaqueJE::Ligero && C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling())
 	{
-		// Combo en el aire: los primeros cortes del salto lo sostienen un momento (no sube: deja de caer) y frenan
-		// el avance, asi los cortes conectan con quien esta al lado. Despues cae normal.
+		// Conservar el salto al atacar en carrera. Frenar sólo cuando se suelta el control.
 		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
 		if (GolpesAire < GolpesAireMaximos)
 		{
 			const float Sosten = GolpesAire == 0 ? 260.f : 160.f;
-			Mov->Velocity = FVector(Mov->Velocity.X * 0.35f, Mov->Velocity.Y * 0.35f, FMath::Max(Mov->Velocity.Z, Sosten));
+			const float Inercia=DireccionPedida && !DireccionPedida().IsNearlyZero() ? .96f : .54f;
+			Mov->Velocity = FVector(Mov->Velocity.X * Inercia, Mov->Velocity.Y * Inercia, FMath::Max(Mov->Velocity.Z, Sosten));
 		}
 		++GolpesAire;
 	}
@@ -851,6 +856,10 @@ void UComponenteCombateJE::Impacto(AActor* Objetivo, const FInfoDanoJE& Info, co
 	{
 		// Pausa de golpe: corta, mas larga en pesados cargados y criticos, nunca exagerada.
 		float PausaS = (I.PausaGolpe > 0.f ? I.PausaGolpe : D.PausaGolpe) * (1.f + 0.6f * CargaUsada) + (Info.bCritico ? 0.015f : 0.f);
+		// En carrera se pausa el montaje del torso, no la zancada ni la cámara.
+		bPausaMovil=Atacando() && Serie==ESerieAtaqueJE::Ligero && DireccionPedida &&
+			!DireccionPedida().IsNearlyZero() && C->GetVelocity().SizeSquared2D()>FMath::Square(230.f);
+		if (bPausaMovil) PausaS*=.65f;
 		PausaGolpe(Objetivo, FMath::Min(PausaS, PausaMaxima));
 
 		// Sacudida: la clase del arma si tiene; si no, la propia (EscalaSacudida = cm).
@@ -910,8 +919,8 @@ void UComponenteCombateJE::PausaGolpe(AActor* Objetivo, float Segundos)
 		Pausados.FindOrAdd(Objetivo,Objetivo->CustomTimeDilation);
 		Objetivo->CustomTimeDilation = FMath::Min(.05f,Objetivo->CustomTimeDilation);
 	}
-	// El cuerpo de Filo tambien se frena: si no, la animacion queda congelada y la capsula sigue deslizandose.
-	if (ACharacter* C = Personaje())
+	// Detener la cápsula cuando la pose congelada incluye las piernas.
+	if (ACharacter* C = Personaje(); C && !bPausaMovil)
 	{
 		if (UCharacterMovementComponent* Mov = C->GetCharacterMovement(); Mov && Mov->IsMovingOnGround())
 		{
@@ -934,13 +943,14 @@ void UComponenteCombateJE::TickPausa(float Dt)
 	Pausa -= Dt;
 	ACharacter* C = Personaje();
 	UCharacterMovementComponent* Mov = C ? C->GetCharacterMovement() : nullptr;
-	if (Pausa > 0.f && Mov && Mov->IsMovingOnGround())
+	if (!bPausaMovil && Pausa > 0.f && Mov && Mov->IsMovingOnGround())
 	{
 		Mov->Velocity = FVector(0.f, 0.f, Mov->Velocity.Z);
 	}
 	if (Pausa <= 0.f)
 	{
 		Pausa = 0.f;
+		bPausaMovil=false;
 		if (Mov && !VelocidadAntesPausa.IsZero() && Mov->IsMovingOnGround())
 		{
 			// No devolver inercia anterior si se soltó el control o se invirtió en la pausa.

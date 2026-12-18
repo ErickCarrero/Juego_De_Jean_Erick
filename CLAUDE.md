@@ -16,7 +16,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
   Monster Hunter. **No se copian nombres, personajes, arte ni niveles de esos juegos.**
 - **Estilo visual:** estilizado, más cerca de Risk of Rain 2. Materiales creíbles (madera, cemento, faroles).
 - **Jugadores:** hasta 4 (coop online es la meta, pero hoy **no hay multijugador** implementado).
-- **Bucle propuesto (captura y cuota pendientes de decisión):** expedición a un planeta (capturar o matar criaturas, conseguir materiales) → volver a la nave →
+- **Bucle:** expedición a un planeta (capturar o matar criaturas, conseguir materiales) → volver a la nave →
   vender en la tienda a clientes NPC (exhibidores + mostrador) → cumplir la cuota de dinero → mejorar.
   Tablero de contratos con encargos de clientes NPC (recolectar, cazar, matar X, captura limpia).
 - **Tienda y base están separadas:** la tienda vende a NPC; la nave es la base personal (terminal de mejoras,

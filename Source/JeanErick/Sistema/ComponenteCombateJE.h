@@ -228,6 +228,7 @@ private:
 
 	// Pausa de golpe.
 	float Pausa = 0.f;
+	bool bPausaMovil = false;
 	TMap<TWeakObjectPtr<AActor>,float> Pausados;
 	void RestaurarPausa();
 

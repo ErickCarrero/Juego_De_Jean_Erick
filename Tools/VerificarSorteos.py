@@ -29,6 +29,9 @@ def comprobar(ruta):
             raise ValueError(f"{ruta}: falló el acceso o el uso de llaves. Revisa {patron}")
     if not re.search(r"VETA_QA trampa aviso=1 .*consumida=1", texto):
         raise ValueError(f"{ruta}: falta aviso o la mina no se consumió")
+    caida = re.search(r"VACIO_QA perdidos=([\d.]+) esperado=([\d.]+)", texto)
+    if not caida or abs(float(caida[1]) - float(caida[2])) > 0.02:
+        raise ValueError(f"{ruta}: el retorno del pozo no descontó el 25 % de vida")
     return mapas
 
 

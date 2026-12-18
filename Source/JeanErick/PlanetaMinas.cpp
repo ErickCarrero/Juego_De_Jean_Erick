@@ -41,6 +41,7 @@ namespace
 	const FVector Plataforma(-6000.f, 0.f, 0.f);
 	// Las luces de la cueva necesitan mas fuerza que las de cuartos chicos (en candelas, a mucha distancia).
 	constexpr float PotenciaLuz = 8.f;
+	constexpr float LimiteCaidaPozo = -8650.f;
 
 	const FVector PuestosMonstruosMinas[] = {
 		FVector(-1350,450,0), FVector(1150,-490,0), FVector(2350,390,0),
@@ -48,6 +49,20 @@ namespace
 		FVector(5600,420,ZGruta), FVector(6700,300,ZGruta), FVector(8800,-390,ZGruta),
 		FVector(8030,340,ZGruta),
 		FVector(7300.f, -590.f, ZGruta), FVector(8200.f, 445.f, ZGruta), FVector(9680.f, -560.f, ZGruta) };
+
+	// Mismas coordenadas polares que en Arte/Minas/Galerias.py.
+	FVector EnPozo(double Tramo,double Radio,double Altura)
+	{
+		const double A=Tramo*UE_DOUBLE_PI/12.;
+		return FVector(8450-Radio*FMath::Cos(A),-Radio*FMath::Sin(A),Altura);
+	}
+
+	FVector EnGaleria(int I,double X,double Y,double H)
+	{
+		const double T=I+.035*12/UE_DOUBLE_PI;
+		if(I==10 && X>=1200) { X=660+.45*X; Y*=.8; H*=.8; }
+		return EnPozo(T,5270+X,H-300*(I-1))+FRotator(0,15*T-90,0).Vector()*Y;
+	}
 
 	UStaticMesh* MallaMinas(const TCHAR* Nombre)
 	{
@@ -214,15 +229,22 @@ void APlanetaMinas::PrepararExpedicion()
 		if(M.IsValid() && !M->EstaCargada() && !M->bEnJaula && M->GetOwner()==this)
 			M->Destroy();
 	RecursosVeta.Reset();
-	auto Recurso=[&](FVector Local,const TCHAR* Nombre,int32 Precio,bool Vivo)
+	auto Recurso=[&](FVector Local,const TCHAR* Nombre,int32 Precio,bool Vivo,bool EnPozoIndustrial=false)
 	{
-		if(Local.X>=XGruta) Local+=DesfaseGruta();
+		if(!EnPozoIndustrial && Local.X>=XGruta) Local+=DesfaseGruta();
 		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(GetActorTransform().TransformPosition(Local),FRotator::ZeroRotator,Params))
 		{
 			M->Configurar(Nombre,Precio,MallaMinas(TEXT("Cube")),nullptr,FVector(.32,.32,.41),Vivo);
 			RecursosVeta.Add(M);
 		}
 	};
+	if(bPozo)
+	{
+		for(int I : {5,8,10})
+			Recurso(EnGaleria(I,3640,0,550)+FVector(0,0,85),TEXT("Cristal raro"),70,false,true);
+		Recurso(EnPozo(3.5,4110,3705),TEXT("Huevo de bicho"),95,true,true);
+		Recurso(EnPozo(2.5,3960,-7943+85),TEXT("Huevo de bicho"),95,true,true);
+	}
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,360,80),TEXT("Huevo de bicho"),95,true);
 	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);
@@ -267,7 +289,7 @@ void APlanetaMinas::Armar()
 	if (bPozo)
 	{
 		Volumen->SetRelativeLocation(FVector(7900,0,0));
-		Volumen->SetBoxExtent(FVector(17700,6200,6800));
+		Volumen->SetBoxExtent(FVector(17700,10000,9000));
 	}
 	Volumen->RegisterComponent();
 	UPostProcessComponent* Post = NewObject<UPostProcessComponent>(this, TEXT("AmbienteCueva"));
@@ -323,6 +345,12 @@ void APlanetaMinas::PonerMallas3D()
 		{
 			C->SetRelativeLocation(DesfaseGruta());
 		}
+		if (Pieza == TEXT("Vapor"))
+		{
+			// Concentrar las capas bajo la última galería transitable.
+			C->SetRelativeScale3D(FVector(1,1,.35));
+			C->SetRelativeLocation(FVector(0,0,-7070));
+		}
 		if (P.bChoque)
 		{
 			C->SetCollisionProfileName(TEXT("BlockAll"));
@@ -356,6 +384,22 @@ void APlanetaMinas::PonerMallas3D()
 			const float A = PI * i / 12.f;
 			Luz(FVector(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),330-300*FMath::Clamp(i-1,0,10)),
 				FLinearColor(1,.44f,.10f),22,1150);
+		}
+		for(int I : {5,8,10})
+		{
+			const FLinearColor Tono=I==8 ? FLinearColor(.12f,.9f,1.f) : FLinearColor(1,.52f,.18f);
+			Luz(EnGaleria(I,625,0,396),Tono,20,910);
+			Luz(EnGaleria(I,2120,0,1020),FLinearColor(.44f,.74f,1),125,2130);
+			Luz(EnGaleria(I,3580,0,1070),Tono,66,1490);
+			Cartel(EnGaleria(I,-80,0,520),15*I+2.f,I==5 ? TEXT("BOMBAS") : I==8 ? TEXT("MINERAL") : TEXT("TURBINAS"),40,FColor::White);
+		}
+		for(int I : {3,7})
+		{
+			const bool Sube=I==3;
+			const int H=-300*(I-1);
+			Luz(EnPozo(I+.15,3600,H+260),Sube ? FLinearColor(1,.54f,.16f) : FLinearColor(.08f,.97f,1),23,1150);
+			Cartel(EnPozo(I+.15,3370,H+245),15*I+182.25f,Sube ? TEXT("PUENTES  +2") : TEXT("GALERIAS  -3"),37,
+				Sube ? FColor(255,192,87) : FColor(86,255,238));
 		}
 		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),445,10500,true);
 		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),415,8000);
@@ -999,7 +1043,7 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0);
 	const FVector Local = Jugador ? GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()) : FVector(1e9f);
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
-	if (bPozo && Local.X > 2350 && Local.X < 14700 && FMath::Abs(Local.Y)<6000 && Local.Z < -3600)
+	if (bPozo && Local.X > 2350 && Local.X < 14700 && FMath::Abs(Local.Y)<6000 && Local.Z < LimiteCaidaPozo)
 	{
 		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
 		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
@@ -1137,6 +1181,40 @@ void APlanetaMinas::ComprobarPozo() const
 			}
 		}
 		UE_LOG(LogTemp,Display,TEXT("POZO ruta muestras=481 fallos=%d"),Fallos);
+		int32 Muestras=0,Errores=0;
+		auto Revisar=[&](FVector P)
+		{
+			++Muestras;
+			const FVector Suelo=GetActorTransform().TransformPosition(P);
+			FHitResult Hit;
+			if(!GetWorld()->LineTraceSingleByChannel(Hit,Suelo+FVector(0,0,195),Suelo-FVector(0,0,70),ECC_Visibility)
+				|| FMath::Abs(Hit.ImpactPoint.Z-Suelo.Z)>40 || Hit.ImpactNormal.Z<.70)
+			{
+				if(++Errores<6) UE_LOG(LogTemp,Warning,TEXT("GALERIA fallo %s"),*P.ToString());
+			}
+		};
+		for(int I : {5,8,10})
+		{
+			for(int X=-760;X<=1500;X+=20) Revisar(EnGaleria(I,X,0,0));
+			for(int X=1500;X<=3750;X+=20)
+				Revisar(EnGaleria(I,X,I==8 ? -748 : 748,FMath::Clamp((X-1710)*546./1610.,0.,546.)));
+			for(int J=0;J<4;++J) Revisar(EnGaleria(I,1810+420*J,I==8 ? 748 : -748,110*(J+1)));
+		}
+		auto Rampa=[&](double A,double H,double B,double Z,double R)
+		{
+			const double M=FMath::Asin(231./R)*12/UE_DOUBLE_PI;
+			for(int J=0;J<=160;++J)
+			{
+				const double T=J/160., D=FMath::Abs(A-B);
+				Revisar(EnPozo(A+(B-A)*T,R,H+(Z-H)*FMath::Clamp((D*T-M)/(D-2*M),0.,1.)));
+			}
+		};
+		Rampa(3.15,-600,7.5,1740,3390);
+		Rampa(7.5,1740,3.5,3620,2760);
+		Rampa(7.15,-1800,2.5,-3724,3390);
+		Rampa(2.5,-3724,7.5,-5702,2760);
+		Rampa(7.5,-5702,2.5,-7943,3390);
+		UE_LOG(LogTemp,Display,TEXT("GALERIAS muestras=%d fallos=%d"),Muestras,Errores);
 		// El lecho sumergido también debe permitir regresar sin saltar.
 		int32 ErroresGruta = 0;
 		for (int32 Y : {-120,0,120})
@@ -1381,12 +1459,15 @@ void APlanetaMinas::DistribuirBotin()
 				if(Colocar(FVector(FMath::FRandRange(Z.Min,Z.Max),FMath::FRandRange(-290.f,290.f),Z.Z))) break;
 	}
 	TArray<int32> Tramos;
-	for(int32 I=1;I<12;++I) Tramos.Add(I);
+	// Mantener libres los dos desvíos y las tres entradas del pozo.
+	for(int32 I=1;I<12;++I)
+		if(I!=3 && I!=7) Tramos.Add(I);
 	while(Tramos.Num() && Trampas.Num()<5)
 	{
 		const int32 I=Tramos[FMath::RandRange(0,Tramos.Num()-1)];
 		Tramos.Remove(I);
-		Colocar(DescansoVeta(I)+FVector(FMath::RandRange(-65,65),FMath::RandRange(-65,65),0));
+		const FVector Sitio=(I==5 || I==8 || I==10) ? EnGaleria(I,1580,350,0) : DescansoVeta(I);
+		Colocar(Sitio+FVector(FMath::RandRange(-65,65),FMath::RandRange(-65,65),0));
 	}
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_VETA cofres=%d trampas=%d"),Cofres.Num(),Trampas.Num());
 }
@@ -1648,7 +1729,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 	if(auto* K=P->FindComponentByClass<UKitFilo>())
 	{
 		const float Salud=K->VidaActual();
-		P->SetActorLocation(GetActorTransform().TransformPosition(FVector(6500,-3500,-3900)));
+		P->SetActorLocation(GetActorTransform().TransformPosition(FVector(6500,-3500,LimiteCaidaPozo-250.f)));
 		ActualizarPlataformas(.01f);
 		ActualizarPlataformas(.01f);
 		UE_LOG(LogTemp,Display,TEXT("VACIO_QA perdidos=%.2f esperado=%.2f"),Salud-K->VidaActual(),K->VidaMaxima()*.25f);
