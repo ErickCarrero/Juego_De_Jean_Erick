@@ -9,9 +9,12 @@ def root(seq,t):
     return u.AnimationLibrary.get_bone_pose_for_time(seq,'root',t,False).translation
 total=0
 for f in sorted(src.glob('*/*.fbx')):
+    if f.parent.name=='Aura':continue  # Malla estática con importador propio
     if '-SoloGestosRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Gestos':continue
     if '-SoloArcherRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Archer':continue
     n=f.stem
+    if '-PulidoCombate' in u.SystemLibrary.get_command_line().split():
+        if n not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3') and not (f.parent.name=='Fauna' and n.endswith(('_Carga','_Ataque'))):continue
     if '-KitArcher' in u.SystemLibrary.get_command_line().split() and n not in ('Siro_Tensar','Siro_Soltar','Siro_Cenit','Siro_Repliegue','Siro_Cielo','AN_Humo'):continue
     if '-SoloAgarre' in u.SystemLibrary.get_command_line().split() and n not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_CirculoFinal','Filo_Paso'):continue
     if n in ('Filo_BrazoKatana','Filo_Vaina'):continue

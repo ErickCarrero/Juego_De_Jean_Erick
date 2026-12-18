@@ -6,6 +6,14 @@ Los vídeos son revisiones de Blender sin la mezcla de locomoción, los efectos 
 
 ## Alcance
 
+### Pulido de combate
+
+Los tres cortes ligeros usan tangentes continuas en las poses intermedias y arcos de mano sobre el paso original. Revisar los cuadros 14, 16 y 20 a 60 fps. En la fauna, la última pose de Carga coincide con la primera de Ataque. La descarga del cuerpo anticipa el evento de la IA y los apéndices terminan el movimiento durante la recuperación.
+
+Regenerar Filo, Agarre y Fauna como se indica abajo. Para esta revisión copiar sólo los tres cortes desde Revision/Filo, las seis acciones Carga y Ataque desde Fauna y los dos archivos editables. Ejecutar validarRitmo.py y comprobar tres líneas CONTACTO_CONTINUO. Importar con -PulidoCombate y comprobar RITMO_IMPORT_OK 9. En Unreal usar -game -PruebaCombate y repetir con -PruebaFluidez para comprobar los cortes corriendo y en el aire.
+
+### Personajes y acciones
+
 - 25 secuencias de Filo. Incluyen los tres cortes, ataque fuerte, paso, círculo, impacto, guardia, giros, salida, frenada, marcha, carrera, sprint, salto y evasión. Se mantienen las poses estáticas de vaina y brazo. Agarre.py articula quince huesos de la mano en seis ataques.
 - Archer conserva su carga, con aproximación al anclaje y una suelta animada a partir de 0,46 s. Los disparos anteriores a ese momento vuelven desde la pose alcanzada. La daga tiene un clip propio con contacto en el cuadro 14 de 60 a velocidad 1,65 (0,141 s). Los eventos de daño y el proyectil siguen en KitFilo. Humo conserva la trayectoria del frasco.
 - Cinco gestos comunes. Avión y Sentarse cierran con una pose completa para evitar que una clave parcial herede el pie o la mirada anterior.

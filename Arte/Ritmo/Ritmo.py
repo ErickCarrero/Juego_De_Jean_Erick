@@ -16,6 +16,31 @@ def curva(t,*puntos):
             k=max(0,(t-a)/(b-a))
             return x+(y-x)*k*k*(3-2*k)
     return puntos[-1][1]
+def barrido(poses,f,p):
+    # Hermite monótona. Atravesar las claves de contacto sin frenar en cada
+    # una, con velocidad cero sólo al invertir el sentido o cerrar el clip.
+    j=next(i for i in range(1,len(poses)) if f<=poses[i][0])
+    a,u=poses[j-1]; b,v=poses[j]
+    t=(f-a)/(b-a)
+    for k in ('mano','manoL','hoja','filo','giro','torso','inclina','cadera'):
+        def valor(i):
+            x=poses[i][1][k]
+            return x[c] if isinstance(x,tuple) else x
+        def pendiente(i):
+            if not 0<i<len(poses)-1:return 0.
+            l=(valor(i)-valor(i-1))/(poses[i][0]-poses[i-1][0])
+            r=(valor(i+1)-valor(i))/(poses[i+1][0]-poses[i][0])
+            return 2*l*r/(l+r) if l*r>0 else 0.
+        x=p[k]
+        # La pelvis ya incluye la compensación de avance de cortes_con_paso.
+        vals=[]
+        for c in range(len(x) if isinstance(x,tuple) else 1):
+            ajuste=(b-a)*t*(1-t)*((1-t)*pendiente(j-1)-t*pendiente(j))
+            if k=='cadera':ajuste*=(1,.30,0)[c]
+            vals.append((x[c] if isinstance(x,tuple) else x)+ajuste)
+        p[k]=tuple(vals) if isinstance(x,tuple) else vals[0]
+    return p
+
 def detalle(nombre,f,d,p):
     # Ajustes sobre las poses completas. Los objetivos de pie y la raíz siguen el recorrido original.
     p=p.copy()
@@ -40,6 +65,17 @@ def detalle(nombre,f,d,p):
         mover('cadera',lado*.032*c,.019*b,-.026*abs(c))
         p['cadera_lad']+=lado*3*c
         p['cabeza_alza']+=3*h
+        if n in ('Corte1','Corte2','Corte3'):
+            # Describir el arco exterior de la mano desde la preparación.
+            # El desplazamiento se anula en contacto y al final del arrastre.
+            inicio,fin={'Corte1':(4,10),'Corte2':(4,11),'Corte3':(6,12)}[n]
+            if inicio<f<hit:
+                arco=sin(pi*(f-inicio)/(hit-inicio))**2
+                mover('mano',(.012 if alto else .062*lado)*arco,.025*arco,.038*arco)
+                if alto:mover('manoL',.012*arco,.025*arco,.038*arco)
+            elif hit<f<fin and not alto:
+                arco=sin(pi*(f-hit)/(fin-hit))**2
+                mover('mano',-.026*lado*arco,.036*arco,-.015*lado*arco)
         if not alto and n!='Daga':
             mover('manoL',-.036*abs(h),-.06*h,.04*abs(h))
             mover('mano',-.024*lado*h,0,.039*(b-h))
@@ -122,6 +158,7 @@ if grupo in ('Filo','Archer','Gestos','Humo'):
     txt=leer(src)
     sys.argv=['blender','--']+([str(out),'combate'] if filo else [str(arte/'Filo/SKM_Filo.fbx'),str(out),'--gestos'])
     if filo:
+        txt=cambiar(txt,'        yield f,p\n\ndef animacion','        yield f,barrido(poses,f,p)\n\ndef animacion')
         txt=cambiar(txt,'if COMBATE and nombre not in','if False and nombre not in')
         txt=cambiar(txt,'if not COMBATE:', 'if True:')
     if grupo=='Gestos':
@@ -222,7 +259,7 @@ for inicio,fin,claves in [
     if grupo=='Humo':
         humo=leer('Humo/Humo.py')
         txt=txt[:txt.index('if "--gestos" in argv:')].replace('inicio*=2','inicio*=1').replace('2*frame','frame')+humo[humo.index("animacion('AN_Humo'"):humo.index('exec(rig[rig.index')]+txt[txt.index('for nombre, (ini, fin, loop) in ANIMS.items():'):]
-    ctx=dict(__file__=str(src),detalle=detalle,curva=curva)
+    ctx=dict(__file__=str(src),detalle=detalle,curva=curva,barrido=barrido)
     exec(compile(txt,str(src),'exec'),ctx)
     s=bpy.context.scene
     for k,(i,j,loop) in ctx['ANIMS'].items():
@@ -234,8 +271,18 @@ elif grupo=='Fauna':
     # Las curvas se expresan en tiempo normalizado para respetar las ventanas de IA.
     txt=leer('Enemigos/Animar.py')
     txt=cambiar(txt,'out.mkdir(exist_ok=False)','b.ops.wm.open_mainfile(filepath=str(arte/"Enemigos/Fauna.blend"))')
-    txt=cambiar(txt,'strike=sin(pi*min(1,t*1.7))**2 if kind==\'Ataque\' else 0',"""strike=curva(t,(0,0),(.22 if name=='Acechador' else .31,1),(.66,-.13),(1,0)) if kind=='Ataque' else 0
-   eco=curva(t,(0,0),(.39,1),(.77,-.17),(1,0)) if kind=='Ataque' else 0
+    txt=cambiar(txt,'strike=sin(pi*min(1,t*1.7))**2 if kind==\'Ataque\' else 0',"""strike=eco=0
+   # El reloj de IA dispara en la unión Carga/Ataque. Compartir pose
+   # y dejar el rebote de la cabeza y los apéndices para después.
+   salida,rebote={'Acechador':(.86,.19),'Fundidor':(.78,.34),'Polilla':(.83,.24)}[name]
+   if kind=='Carga':
+    charge=curva(t,(0,0),(.65,.94),(salida,1),(1,0))
+    strike=curva(t,(0,0),(salida,0),(1,1))
+    eco=curva(t,(0,0),(salida,0),(1,.32))
+   elif kind=='Ataque':
+    charge=0
+    strike=curva(t,(0,1),(.35*rebote,1.055),(.68,-.11),(1,0))
+    eco=curva(t,(0,.32),(rebote,1),(.82,-.13),(1,0))
    retro=sin(pi*t)**2 if kind=='Carga' else 0
    ruido=sin(w*4)*sin(pi*t)**2 if kind=='Golpe' else 0""")
     txt=cambiar(txt,'    r=p.bone.matrix_local.to_3x3()',"""    # Segundo movimiento de las masas tras la aceleración principal.
@@ -263,7 +310,8 @@ elif grupo=='Fauna':
      rx+=.09*ruido+.14*eco+.045*cos(w*2)*run
     elif n=='Fuelle':
      x+=1.3*sin(w-.35)*run
-     k=.062*sin(w-.9)*(kind=='Reposo')+.065*retro-.071*eco
+     compresion=curva(t,(0,0),(.34,1),(.82,-.13),(1,0)) if kind=='Ataque' else 0
+     k=.062*sin(w-.9)*(kind=='Reposo')+.065*retro-.071*compresion
      scale=tuple(v+k for v in scale)
     elif n.startswith('Ala'):
      freq={'Reposo':7,'Marcha':4,'Aturdido':3}.get(kind,2)
