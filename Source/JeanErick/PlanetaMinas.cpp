@@ -1232,8 +1232,11 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 
 void APlanetaMinas::DistribuirBotin()
 {
+	TArray<FVector> Anteriores;
+	FRandomStream Azar(FGuid::NewGuid().A);
 	for(auto& C:Cofres)
 	{
+		Anteriores.Add(C.Pos);
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
 		if(C.Tapa.IsValid()) C.Tapa->DestroyComponent();
 		if(C.Rotulo.IsValid()){ Carteles.Remove(C.Rotulo.Get()); C.Rotulo->DestroyComponent(); }
@@ -1268,7 +1271,7 @@ void APlanetaMinas::DistribuirBotin()
 	};
 	auto Acceso=[&](FVector Centro,FVector& Sitio){
 		// Desde el eje transitable de cada tramo hasta la cara de apertura.
-		const float Signo=Sitio.Y>0 ? 1.f:-1.f;
+		const float Signo=Sitio.Y>Centro.Y ? 1.f:-1.f;
 		FVector Ultimo;
 		if(!Piso(Centro,Ultimo)) return false;
 		const FVector Frente=Sitio-FVector(0,Signo*144,0);
@@ -1296,19 +1299,41 @@ void APlanetaMinas::DistribuirBotin()
 	struct FZonaBotin {float Min,Max,Z;};
 	const FZonaBotin Zonas[]={{-2630,500,0},{850,3350,0},{13090,14550,-3000},{17250,20250,-3700},{21250,22450,-3700}};
 	const int32 Grados[]={0,1,0,1,2};
+	// Sortear los premios por separado del terreno. Se permite repetir una sala
+	// grande, pero no la misma zona de apertura del viaje anterior.
+	int32 Premios[]={0,1,2,3,4};
+	for(int32 I=4;I>0;--I) Swap(Premios[I],Premios[Azar.RandRange(0,I)]);
+	const int32 Descansos=Azar.RandRange(1,2);
 	for(int32 I=0;I<5;++I)
 	{
-		const auto& Z=Zonas[I];
-		for(int32 Intento=0;Intento<100;++Intento)
+		for(int32 Intento=0;Intento<240;++Intento)
 		{
-			const float S=FMath::RandBool()?1.f:-1.f;
-			const FVector Centro(FMath::FRandRange(Z.Min,Z.Max),0,Z.Z);
+			FVector Centro, Lugar;
+			if(I<Descansos && Intento<50)
+			{
+				// Lado interior del pozo, opuesto al punto de aparición de la fauna.
+				const int32 N=Azar.RandRange(2,10);
+				const double Angulo=PI*(N+.15)/12;
+				Centro=DescansoVeta(N);
+				Lugar=Centro+FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*Azar.FRandRange(188.f,275.f);
+			}
+			else
+			{
+				const auto& Z=Zonas[Azar.RandRange(0,4)];
+				Centro=FVector(Azar.FRandRange(Z.Min,Z.Max),0,Z.Z);
+				Lugar=Centro+FVector(0,(Azar.RandRange(0,1)?1:-1)*Azar.FRandRange(215.f,670.f),0);
+			}
+			if(FMath::Abs(Lugar.Y-Centro.Y)<132) continue;
+			const float S=Lugar.Y>Centro.Y ? 1.f:-1.f;
 			FVector Pos;
-			if(!Piso(Centro+FVector(0,S*FMath::FRandRange(200.f,600.f),0),Pos) ||
-				!Separado(Pos) || !Acceso(Centro,Pos)) continue;
+			if(!Piso(Lugar,Pos) || !Separado(Pos)) continue;
+			if(Intento<190 && (Anteriores.ContainsByPredicate([&](FVector A){return FVector::Dist2D(A,Pos)<700;}) ||
+				Cofres.ContainsByPredicate([&](const FCofreVeta& C){return FVector::Dist2D(C.Pos,Pos)<1450;}))) continue;
+			if(!Acceso(Centro,Pos)) continue;
 			if(Pos.X>16000) Pos.Z=FMath::Max(Pos.Z,-3696.);
 			FCofreVeta& C=Cofres.AddDefaulted_GetRef();
-			C.Id=I; C.Pos=Pos; C.Grado=Grados[I];
+			C.Id=Premios[I]; C.Pos=Pos; C.Grado=Grados[C.Id]; C.Acceso=Centro;
+			UE_LOG(LogTemp,Display,TEXT("VETA_SORTEO id=%d grado=%d pos=%s"),C.Id,C.Grado,*Pos.ToString());
 			C.Caja=PiezaBotin(this,TEXT("Cofre"),Pos,C.Grado);
 			C.Tapa=PiezaBotin(this,TEXT("Tapa"),Pos+FVector(0,0,61),C.Grado);
 			C.Rotulo=Cartel(Pos+FVector(0,0,133),-90*S,*FString::Printf(TEXT("Llave %s"),GradoVeta(C.Grado)),16,TonoVeta(C.Grado));
@@ -1348,12 +1373,11 @@ void APlanetaMinas::DistribuirBotin()
 		return true;
 	};
 	for(const auto& Z:Zonas)
-		for(int32 N=0;N<2;++N)
-			for(int32 J=0;J<30;++J)
+		for(int32 J=0;J<30;++J)
 				if(Colocar(FVector(FMath::FRandRange(Z.Min,Z.Max),FMath::FRandRange(-290.f,290.f),Z.Z))) break;
 	TArray<int32> Tramos;
 	for(int32 I=1;I<12;++I) Tramos.Add(I);
-	while(Tramos.Num() && Trampas.Num()<16)
+	while(Tramos.Num() && Trampas.Num()<12)
 	{
 		const int32 I=Tramos[FMath::RandRange(0,Tramos.Num()-1)];
 		Tramos.Remove(I);
@@ -1500,7 +1524,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		--Llaves[C.Grado];
 		GuardarLlaves();
 		C.Abierto=true;
-		const float S=C.Pos.Y>0 ? 1.f : -1.f;
+		const float S=C.Pos.Y>C.Acceso.Y ? 1.f : -1.f;
 		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,56*S,105),FRotator(0,0,84*S));
 		C.Rotulo->SetText(FText::GetEmpty());
 		AudioJE::Mundo(this,TEXT("Objetos_Tomar"),Pos);
@@ -1518,12 +1542,13 @@ FString APlanetaMinas::ObjetivoMina() const
 	if(AvisoTrampa) return TEXT("¡Trampa! Sal del círculo");
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
-	return FString::Printf(TEXT("Cofres %d/%d · Llaves C %d / R %d / É %d · %s"),N,Cofres.Num(),Llaves[0],Llaves[1],Llaves[2],!Derrotado[0] ? TEXT("Derrota al Centinela") :
+	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
 		!Derrotado[1] ? TEXT("Busca a Iria en el nido") : TEXT("Iria derrotada · Vuelve a la nave"));
 }
 
-FVector APlanetaMinas::PuntoBotinQA(bool Trampa) const
+FVector APlanetaMinas::PuntoBotinQA(bool Trampa,float* Lado) const
 {
+	if(Lado && !Cofres.IsEmpty()) *Lado=Cofres[0].Pos.Y>Cofres[0].Acceso.Y ? 1.f:-1.f;
 	if(Trampa && !Trampas.IsEmpty()) return Trampas[0].Pos;
 	return Cofres.IsEmpty() ? FVector::ZeroVector : Cofres[0].Pos;
 }
@@ -1540,12 +1565,12 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 	for(auto& C : Cofres)
 	{
 		FString Ayuda,Premio;
-		const float S=C.Pos.Y>0 ? 1 : -1;
+		const float S=C.Pos.Y>C.Acceso.Y ? 1 : -1;
 		const FVector Pie=C.Pos-FVector(0,144*S,0);
 		const bool Acceso=P->TeleportTo(GetActorTransform().TransformPosition(Pie+FVector(0,0,101)),FRotator(0,90*S,0));
 		FCollisionQueryParams PasoQA(NAME_None,false,P);
 		for(auto M:Monstruos) if(M.IsValid()) PasoQA.AddIgnoredActor(M.Get());
-		const bool Libre=!GetWorld()->SweepTestByChannel(GetActorTransform().TransformPosition(FVector(Pie.X,0,Pie.Z+105)),
+		const bool Libre=!GetWorld()->SweepTestByChannel(GetActorTransform().TransformPosition(C.Acceso+FVector(0,0,105)),
 			GetActorTransform().TransformPosition(Pie+FVector(0,0,105)),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(32,85),PasoQA);
 		Llaves[C.Grado]=0;
 		Llaves[(C.Grado+1)%3]=1;

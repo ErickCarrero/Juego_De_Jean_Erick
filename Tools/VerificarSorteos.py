@@ -1,0 +1,39 @@
+"""Ejecutar con los logs de -ValidarVeta -PruebaBotin de uno o más arranques."""
+import re
+import sys
+from pathlib import Path
+
+
+def comprobar(ruta):
+    datos = ruta.read_bytes()
+    texto = datos.decode("utf-16" if datos.startswith(b"\xff\xfe") else "utf-8-sig", errors="replace")
+    mapas = []
+    lote = {}
+    for linea in texto.splitlines():
+        punto = re.search(r"VETA_SORTEO id=(\d+) grado=(\d+) pos=(X=.+)", linea)
+        if punto:
+            pieza, grado, pos = punto.groups()
+            if pieza in lote or grado != "01012"[int(pieza)]:
+                raise ValueError(f"{ruta}: pieza repetida o grado incorrecto. {linea}")
+            lote[pieza] = pos.strip()
+        total = re.search(r"BOTIN_VETA cofres=(\d+) trampas=(\d+)", linea)
+        if total:
+            if len(lote) != 5 or total[1] != "5" or not 0 < int(total[2]) <= 12:
+                raise ValueError(f"{ruta}: reparto incompleto o fuera de límites. {linea}")
+            mapas.append(frozenset(lote.values()))
+            lote.clear()
+    if len(mapas) != 2 or not mapas[0].isdisjoint(mapas[1]):
+        raise ValueError(f"{ruta}: faltan dos viajes independientes o se repitió una posición")
+    for patron in (r"VETA_QA cofre=(\d+) .*acceso=1 libre=1 abierto=1", r"LLAVE_QA id=(\d+) rechazo=1 consumo=1"):
+        if sorted(re.findall(patron, texto)) != list("01234"):
+            raise ValueError(f"{ruta}: falló el acceso o el uso de llaves. Revisa {patron}")
+    return mapas
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit("Uso: python Tools/VerificarSorteos.py sorteo1.log [sorteo2.log ...]")
+    mapas = [m for ruta in sys.argv[1:] for m in comprobar(Path(ruta))]
+    if len(set(mapas)) != len(mapas):
+        sys.exit("Se repitió una distribución entre arranques")
+    print(f"{len(mapas)} distribuciones distintas. {5 * len(sys.argv[1:])} aperturas verificadas.")

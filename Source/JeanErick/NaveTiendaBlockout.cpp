@@ -3327,8 +3327,8 @@ void ANaveTiendaBlockout::BeginPlay()
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
 		Despues(.4f,[this,Ir](){
-			const FVector C=Planeta->PuntoBotinQA(false);
-			const float S=C.Y>0 ? 1.f:-1.f;
+			float S=1.f;
+			const FVector C=Planeta->PuntoBotinQA(false,&S);
 			Ir(C-FVector(110,S*170,0),S*74);
 		});
 		Despues(1.5f,[this](){FotoViaje(TEXT("VetaQA1"));});

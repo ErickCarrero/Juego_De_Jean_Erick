@@ -305,6 +305,12 @@ bool UComponenteProgresionJE::Quitar(UDatosObjetoJE* Objeto)
 	return true;
 }
 
+float UComponenteProgresionJE::TiempoDesdeProc(const UDatosObjetoJE* Objeto,int32 Indice) const
+{
+	const float* Ultima=UltimaActivacion.Find(TPair<const UDatosObjetoJE*,int32>(Objeto,Indice));
+	return Ultima && GetWorld() ? GetWorld()->GetTimeSeconds()-*Ultima : -1.f;
+}
+
 void UComponenteProgresionJE::RecalcularSinergias()
 {
 	UAbilitySystemComponent* ASC = SistemaHabilidades();
@@ -317,6 +323,7 @@ void UComponenteProgresionJE::RecalcularSinergias()
 		ASC->RemoveActiveGameplayEffect(H);
 	}
 	EfectosSinergia.Reset();
+	SinergiasActivas.Reset();
 	for (const FEstadoObjetoJE& E : Inventario)
 	{
 		if (!E.Datos || E.Datos->Sinergias.Num() == 0)
@@ -342,6 +349,7 @@ void UComponenteProgresionJE::RecalcularSinergias()
 			{
 				continue;
 			}
+			SinergiasActivas.Add(E.Datos.Get());
 			const FActiveGameplayEffectHandle H = AplicarModificadores(S.Modificadores);
 			if (H.IsValid())
 			{
