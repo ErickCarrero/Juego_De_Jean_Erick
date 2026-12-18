@@ -40,3 +40,11 @@ El estudio por intervalos incluyó [poses de ataque](https://www.youtube.com/wat
 Generar Archer y Humo por separado con Ritmo.py en un destino nuevo. El brazo derecho de Archer queda horneado en FK. Para volver a editar la cadena IK, reactivar su restricción y regenerar desde las poses del script en otra carpeta. ImportarRitmo.py con -KitArcher actualiza los seis clips de esta revisión y conserva la daga. Comprobar RITMO_IMPORT_OK 6.
 
 En el aire, F dispara Cénit a los 0,30 s. Daño base máximo de 125, radio de 320 cm y atenuación lineal hasta el 35 %. Revisar los registros CENIT impacto y PRUEBA_FRASCO con -PruebaInterfaz -PruebaArcher. Ejecutar -PruebaInterfaz -PruebaTeclas y repetir con -Segunda en el mismo perfil aislado para verificar que persiste la reasignación.
+
+## Archer · anclaje y puntería
+
+![Codo anterior y actual en Blender. Mira, Repliegue y Cénit en Unreal](Muestras/ArcherMira.png)
+
+Ritmo.py gira el brazo derecho sobre la línea entre el hombro y la muñeca y compensa la rotación de la mano en Tensar, Soltar y Cénit. En el cuadro 40 el codo queda a 149 cm y la muñeca a 151 cm. La mira dorada señala adquisición de blanco, sin garantizar impacto. Las marcas de Shift y R muestran el destino al activar la habilidad. El círculo de Cénit indica el tiempo restante.
+
+Con -PruebaInterfaz -PruebaArcher se disparan doce flechas verticales en el dojo. Comparar PRUEBA_CLAVADAS con los impactos en suelo de poder 0, descontando los que intercepten enemigos. Sólo se conservan las diez últimas flechas normales de suelo, sin colisión.

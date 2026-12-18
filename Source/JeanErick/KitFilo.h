@@ -210,6 +210,8 @@ public:
 	float FraccionHumo() const { return HumoRestante/2.f; }
 	uint32 GolpesRecibidos = 0;
 	float TensionArco() const { return CargaArco; }
+	float TiempoCenit() const { return FMath::Max(0.f,FinCenit-Reloj); }
+	bool IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia) const;
 	bool EnGuardia() const { return bGuardia; }
 	bool EnArmas() const { return SinUsarKatana <= TiempoParaEnvainar; }
 	float GestoVaina() const
@@ -258,7 +260,12 @@ private:
 	TObjectPtr<class UPointLightComponent> ResplandorArco;
 	void CrearSaeta(FVector Desde,FVector Hasta,float Fuerza,float Rapidez,float Alcance,float Retardo,bool Hoja);
 	void VolarSaetas(float Dt);
-	FVector MiraUmbral(float Alcance) const;
+	FVector MiraUmbral(float Alcance,bool* Adquirido=nullptr) const;
+	FVector DestinoEspecial=FVector::ZeroVector;
+	float FinIndicador=0.f;
+	bool bMarcaLluvia=false;
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Clavadas;
+	int32 SiguienteClavada=0;
 	void ForjaUmbral(bool Paso,bool Lluvia,bool Aereo);
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmasArcher;

@@ -189,6 +189,23 @@ for ini,filas in poses.items():
             b.rotation_mode='QUATERNION'
             b.rotation_quaternion=q
             b.keyframe_insert("rotation_quaternion",frame=ini+j)
+# Girar el plano del brazo sobre hombro-muñeca. Compensar la mano en espacio local.
+from mathutils import Quaternion
+for inicio,fin,claves in [
+    (0,110,[(0,0),(14,0),(20,20),(24,34),(28,32),(36,25),(110,25)]),
+    (200,216,[(200,25),(204,7),(208,0),(216,0)]),
+    (600,636,[(600,0),(606,0),(612,26),(616,22),(618,22),(624,0),(636,0)])]:
+    for f in range(inicio,fin+1):
+        scn.frame_set(f)
+        u,e,h=cadena
+        ang=curva(f,*claves)
+        if not ang:continue
+        rot=Quaternion((h.head-u.head).normalized(),math.radians(ang))
+        qu=u.matrix.to_quaternion()
+        qh=h.matrix.to_quaternion()
+        u.rotation_quaternion=u.rotation_quaternion @ (qu.inverted() @ rot @ qu)
+        h.rotation_quaternion=h.rotation_quaternion @ (qh.inverted() @ rot.inverted() @ qh)
+        for b in (u,h):b.keyframe_insert("rotation_quaternion",frame=f)
 """
         # Orientar la palma por sus ejes anatómicos en lugar de arrastrar la pose de reposo.
         clave='    poner_matriz(E_ManoL, Tv @ mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))'
@@ -205,7 +222,7 @@ for ini,filas in poses.items():
     if grupo=='Humo':
         humo=leer('Humo/Humo.py')
         txt=txt[:txt.index('if "--gestos" in argv:')].replace('inicio*=2','inicio*=1').replace('2*frame','frame')+humo[humo.index("animacion('AN_Humo'"):humo.index('exec(rig[rig.index')]+txt[txt.index('for nombre, (ini, fin, loop) in ANIMS.items():'):]
-    ctx=dict(__file__=str(src),detalle=detalle)
+    ctx=dict(__file__=str(src),detalle=detalle,curva=curva)
     exec(compile(txt,str(src),'exec'),ctx)
     s=bpy.context.scene
     for k,(i,j,loop) in ctx['ANIMS'].items():

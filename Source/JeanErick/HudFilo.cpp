@@ -192,19 +192,60 @@ namespace
 			if (!K) return Capa;
 			const float F = K->ProgresoFoco();
 			const float Pulso = K->PulsoContacto();
-			if (F <= 0.f && Pulso <= 0.f && K->TensionArco()<=0.f) return Capa;
+			FVector2D Blanco(-1,-1),Especial(-1,-1);
+			bool Lluvia=false;
+			const bool Mira=K->EsArcher() && K->IndicadoresArcher(Blanco,Especial,Lluvia);
+			if (!Mira && F <= 0.f && Pulso <= 0.f) return Capa;
 			const FVector2f Centro = FVector2f(G.GetLocalSize())*.5f;
 			const FLinearColor Oro(1.f,.65f,.13f);
 			auto Trazo = [&](TArray<FVector2f> P,FLinearColor Color)
 			{
-				FSlateDrawElement::MakeLines(E,Capa,G.ToPaintGeometry(),P,ESlateDrawEffect::None,FLinearColor(0,0,0,.7f*Color.A),true,4.f);
-				FSlateDrawElement::MakeLines(E,Capa+1,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,2.f);
+				FSlateDrawElement::MakeLines(E,Capa,G.ToPaintGeometry(),P,ESlateDrawEffect::None,FLinearColor(0,0,0,(Mira ? .98f : .7f)*Color.A),true,Mira ? 6.f : 4.f);
+				FSlateDrawElement::MakeLines(E,Capa+1,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,Mira ? 3.f : 2.f);
 			};
-			if (K->TensionArco()>0.f)
+			if(Mira)
+			{
+				const bool Aire=K->TiempoCenit()>0.f;
+				const FLinearColor Tinta=Blanco.X>=0 ? Oro : (Aire ? EstiloUI::Cian : FLinearColor::White);
+				const float Rayo=FMath::Lerp(16.f,10.f,K->TensionArco());
+				FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(10,10),FSlateLayoutTransform(Centro-FVector2f(5,5))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,FLinearColor::Black);
+				FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(6,6),FSlateLayoutTransform(Centro-FVector2f(3,3))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,Tinta);
+				for(float Signo : {-1.f,1.f})
+				{
+					const FVector2f P=Centro+FVector2f(Signo*Rayo,0);
+					Trazo({P+FVector2f(Signo*8,-8),P,P+FVector2f(Signo*8,8)},Tinta);
+				}
+				if(Aire)
+				{
+					TArray<FVector2f> Cuenta;
+					for(int i=0;i<=48;++i)
+					{
+						const float A=2.f*PI*K->TiempoCenit()/5.f*i/48.f;
+						Cuenta.Add(Centro+FVector2f(FMath::Sin(A),-FMath::Cos(A))*26.f);
+					}
+					Trazo(MoveTemp(Cuenta),EstiloUI::Cian);
+				}
+				auto Marca=[&](FVector2D P,float Radio,FLinearColor Color,int N)
+				{
+					if(P.X<0) return;
+					const FVector2f B=FVector2f(P)*FVector2f(G.GetLocalSize());
+					for(int I=0;I<N;++I)
+					{
+						const float A=2.f*PI*I/N;
+						const FVector2f D(FMath::Sin(A),-FMath::Cos(A)),L(-D.Y,D.X);
+						const FVector2f Punta=B+D*Radio;
+						Trazo({Punta+D*4.f-L*4.f,Punta,Punta+D*4.f+L*4.f},Color);
+					}
+				};
+				if(Blanco.X>=0 && (Blanco-FVector2D(.5,.5)).Size()>.014)
+					Marca(Blanco,6.f,Oro,4);
+				Marca(Especial,22.f,Lluvia ? FLinearColor(1,.36f,.8f) : EstiloUI::Cian,Lluvia ? 4 : 3);
+			}
+			if (Mira && K->TensionArco()>0.f)
 			{
 				const float T=K->TensionArco();
 				const float Radio=FMath::Lerp(24.f,6.f,T);
-				for (const FVector2f D : {FVector2f(1,0), FVector2f(-1,0), FVector2f(0,1), FVector2f(0,-1)})
+				for (const FVector2f D : {FVector2f(0,1), FVector2f(0,-1)})
 					Trazo({Centro+D*Radio,Centro+D*(Radio+6)},T>=1 ? Oro : FLinearColor(.72f,.55f,1,.68f));
 			}
 			if (F>0.f)
@@ -831,8 +872,8 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 			SAssignNew(LugarNotificacion, SBox).Visibility_Lambda(SinPanel)
 		]
 
-		// El arquero apunta desde el hombro; en posición de reposo la mira queda oculta.
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		// El centro corresponde al rayo de cámara; las marcas usan todo el visor.
+		+ SOverlay::Slot()
 		[
 			SNew(SFocoCombateJE).Fuente(Kit).Visibility_Lambda(SinPanel)
 		]
@@ -842,7 +883,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 			.BorderImage(EstiloUI::RedondoChico())
 			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.5f))
 			.Padding(1.5f)
-			.Visibility_Lambda([this,SinPanel]() { return Kit.IsValid() && (Kit->EnGuardia() || Kit->TensionArco()>0) ? SinPanel() : EVisibility::Collapsed; })
+			.Visibility_Lambda([this,SinPanel]() { return Kit.IsValid() && Kit->EnGuardia() ? SinPanel() : EVisibility::Collapsed; })
 			[
 				SNew(SBox).WidthOverride(5.f).HeightOverride(5.f)
 				[

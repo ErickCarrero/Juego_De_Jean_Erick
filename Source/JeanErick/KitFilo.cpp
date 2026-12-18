@@ -3290,6 +3290,10 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 		HumoRestante=0.f;
 		MostrarVelo(false);
 	}
+	FinIndicador=0.f;
+	for(auto& M:Clavadas) if(M.IsValid()) M->DestroyComponent();
+	Clavadas.Reset();
+	SiguienteClavada=0;
 	bArcher=Nuevo;
 	if(Progresion) Progresion->EtiquetaPersonaje=Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
 	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>()) Brazo->SocketOffset.Y=Nuevo ? -43.f : 0.f;
@@ -3551,7 +3555,30 @@ void UKitFilo::ColocarArco()
 }
 
 // Apuntar desde la cámara y salir de la mano evita el desfase de la vista de hombro.
-FVector UKitFilo::MiraUmbral(float Alcance) const
+// El HUD usa la misma adquisición que la suelta. Coordenadas normalizadas para cualquier DPI.
+bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia) const
+{
+	auto* C=Personaje();
+	auto* PC=C ? Cast<APlayerController>(C->GetController()) : nullptr;
+	if(!bArcher || !PC || PC->GetViewTarget()!=C || EstaMuerto() || ManosOcupadas()>0) return false;
+	int32 X,Y;
+	PC->GetViewportSize(X,Y);
+	if(X<=0 || Y<=0) return false;
+	auto Proyectar=[&](FVector P,FVector2D& Salida)
+	{
+		FVector2D Pixel;
+		if(PC->ProjectWorldLocationToScreen(P,Pixel) && Pixel.X>0 && Pixel.Y>0 && Pixel.X<X && Pixel.Y<Y)
+			Salida=FVector2D(Pixel.X/X,Pixel.Y/Y);
+	};
+	bool Adquirido=false;
+	const FVector Meta=MiraUmbral(FinCenit>0 ? 5200 : 6200,&Adquirido);
+	if(Adquirido) Proyectar(Meta,Blanco);
+	Lluvia=bMarcaLluvia;
+	if(Reloj<FinIndicador) Proyectar(DestinoEspecial,Especial);
+	return true;
+}
+
+FVector UKitFilo::MiraUmbral(float Alcance,bool* Adquirido) const
 {
 	auto* C=Personaje();
 	FVector O; FRotator R;
@@ -3569,7 +3596,7 @@ FVector UKitFilo::MiraUmbral(float Alcance) const
 		FMath::SegmentDistToSegmentSafe(O,Fin,A,B,P,S);
 		const double Dist=(P-O).Size();
 		if(Dist<Mejor && (P-S).Size()<=Radio+11 && FVector::DotProduct(P-C->GetActorLocation(),R.Vector())>0)
-		{ Mejor=Dist; Punto=(A+B)*.5; }
+		{ Mejor=Dist; Punto=(A+B)*.5; if(Adquirido) *Adquirido=true; }
 	}
 	return Punto;
 }
@@ -3696,7 +3723,24 @@ void UKitFilo::VolarSaetas(float Dt)
 		if(Impacto || T.Vida<=0)
 		{
 			if(T.Estela.IsValid()) T.Estela->DestroyComponent();
-			M->DestroyComponent();
+			if(!T.Explosiva && !T.Hoja && !Blanco && Hit.IsValidBlockingHit() && Hit.ImpactNormal.Z>.6
+				&& T.Vel.Z<0 && Hit.GetComponent() && M->GetStaticMesh())
+			{
+				// Usar el extremo delantero de la malla y seguir plataformas móviles.
+				const double Punta=M->GetStaticMesh()->GetBoundingBox().Max.X*M->GetComponentScale().X;
+				const FVector Pos=Hit.ImpactPoint-T.Vel.GetSafeNormal()*(Punta-5.);
+				if(Clavadas.Num()<10) Clavadas.Add(M);
+				else
+				{
+					auto& Hueco=Clavadas[SiguienteClavada];
+					if(Hueco.IsValid()) Hueco->DestroyComponent();
+					Hueco=M;
+					SiguienteClavada=(SiguienteClavada+1)%10;
+				}
+				M->SetWorldLocation(Pos);
+				M->AttachToComponent(Hit.GetComponent(),FAttachmentTransformRules::KeepWorldTransform);
+			}
+			else M->DestroyComponent();
 			Saetas.RemoveAtSwap(I);
 		}
 	}
@@ -3764,6 +3808,7 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 		MirarComoLaCamara();
 		FVector D=Movimiento ? Movimiento->DireccionPedida().GetSafeNormal2D() : FVector::ZeroVector;
 		if(D.IsNearlyZero()) D=-C->GetActorForwardVector();
+		DestinoEspecial=Meta; FinIndicador=Reloj+.52f; bMarcaLluvia=false;
 		TocarAnim(AnimRepliegue,1.f,.035f,.095f);
 		AudioJE::Local(C,TEXT("Eclipse_Impulso"),.74f);
 		Orla(Centro,D,101,.29f);
@@ -3814,6 +3859,7 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 			Mensaje(TEXT("Cielo roto necesita espacio"),FLinearColor(1,.56f,.18f),1.4f);
 			return;
 		}
+		DestinoEspecial=Foco; FinIndicador=Reloj+1.05f; bMarcaLluvia=true;
 		TocarAnim(AnimCielo,1.27f,.04f,.12f);
 		AudioJE::Local(C,TEXT("Archer_Cielo"),.48f);
 		AudioJE::Mundo(C,TEXT("Eclipse_Raudal"),Foco,.68f);

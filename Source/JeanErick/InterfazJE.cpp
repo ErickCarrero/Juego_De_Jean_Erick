@@ -785,6 +785,7 @@ void UInterfazJE::PrepararPrueba()
 			CastChecked<APlayerController>(C->GetController())->SetViewTarget(C);
 			Kit()->ElegirArcher(true);
 		});
+		En(13.91f,[Foto](){Foto(TEXT("MiraTensa"));});
 		En(12.95f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
 		En(14.37f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
 		En(14.85f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
@@ -839,7 +840,26 @@ void UInterfazJE::PrepararPrueba()
 		En(19.f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
 		En(19.14f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
 		En(19.45f,[VerHumo,Foto](){VerHumo(false); Foto(TEXT("A15_visible"));});
-		En(19.9f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
+		En(19.66f,[Kit](){
+			auto* K=Kit();
+			if(!K || !K->EsArcher()) return;
+			const FVector P=K->Personaje()->GetActorLocation()+K->Personaje()->GetActorForwardVector()*210.;
+			for(int I=0;I<12;++I)
+			{
+				const FVector A=P+K->Personaje()->GetActorRightVector()*(I-6)*20.;
+				K->CrearSaeta(A,A-FVector(0,0,200),0,2300,200,0,false);
+			}
+		});
+		En(20.4f,[Kit,Foto](){
+			if(auto* K=Kit())
+			{
+				int32 Num=0;
+				for(auto M:K->Clavadas) if(M.IsValid() && M->GetAttachParent() && M->GetCollisionEnabled()==ECollisionEnabled::NoCollision) ++Num;
+				UE_LOG(LogTemp,Display,TEXT("PRUEBA_CLAVADAS validas=%d"),Num);
+				Foto(TEXT("FlechasSuelo"));
+			}
+		});
+		En(20.85f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
 		return;
 	}
 
