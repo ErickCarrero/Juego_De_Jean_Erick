@@ -17,15 +17,24 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **T** cerca del vagón y **W/S** para empujar. Archer se acerca al costado y pulsa **Z** para sentarse o bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
 6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
 7. Pulsa **E** cerca de una muestra del terreno para recogerla, **G** para soltarla y **T** junto al vagón para guardarla. Con las manos libres, **G** retira la última muestra. La capacidad es de seis. Suelta el manillar antes de manipular la carga.
-8. Cerca del pie de la rampa pulsa **X** para poner a salvo lo que llevas en la mano. Si el vagón está junto a ti en la zona de la rampa, también se descarga. Ambos ven en el HUD el número de muestras extraídas y su valor estimado. Son totales de la patrulla actual. No se vende nada ni se modifica la cuota o el perfil de campaña. Terminar la sesión borra la bodega.
+8. Cerca del pie de la rampa pulsa **X** para poner a salvo lo que llevas en la mano. Si el vagón está junto a ti en la zona de la rampa, también se descarga. Ambos ven en el HUD el número de muestras extraídas y su valor estimado. Son totales de la patrulla actual. La extracción conserva la mercancía hasta que su dueño decida venderla.
 9. Para subir juntos, entren en el centro de la plataforma antes de pulsar **E**. Cualquiera puede llamar al ascensor desde el desembarco si está en el otro piso. En operaciones, **E** en la consola inicia un único ciclo del taladro de 60 segundos.
 10. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
+
+## Créditos individuales y cuota común
+
+Cada puesto de la patrulla empieza con 0 cr. La cuota inicial del equipo es de 300 cr por defecto, configurable con `je.CuotaInicial`. La bodega cuenta para ambos. El dinero de una venta se acredita únicamente al dueño de la mercancía.
+
+- En la rampa, **Y** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
+- Junto a la rampa, **U** aporta hasta 10 cr, **I** hasta 50 cr y **O** intenta cubrir lo que falta. El servidor limita cada aporte al saldo del jugador y al importe pendiente. No hay aportes automáticos ni devoluciones.
+- El HUD indica tus créditos, tu aporte acumulado y el total de la cuota. Cumplirla marca el objetivo y cierra los aportes. La patrulla puede seguir explorando.
+- Las cuentas pertenecen a las plazas de Filo y Archer durante esa sesión. Si se reconecta el invitado, recupera la cuenta de Archer. Cerrar la partida del anfitrión borra las cuentas, la bodega y la cuota de patrulla. Nada de esto altera la campaña individual.
 
 ## Alcance
 
 El servidor controla enemigos, impactos, vida y reaparición. La partida usa replicación de movimiento y llamadas remotas para las acciones de Archer. La representación de algunos efectos y animaciones del compañero aún es parcial. Los contadores individuales de progresión son provisionales.
 
-El recorrido completo de campaña, contratos, tienda, inventario permanente compartido, trampas, venta de la carga extraída y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+El recorrido completo de campaña, contratos, tienda, inventario permanente compartido, trampas y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
 
 ## Prueba local automatizada
 

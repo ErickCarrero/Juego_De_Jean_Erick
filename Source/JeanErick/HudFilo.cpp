@@ -1152,17 +1152,30 @@ void SHudFilo::RefrescarObjetivos()
 	if(Kit.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 	{
 		int32 Total=0,Stock=0,Precio=0,Vagon=0;
+		AExploradorVeta *Equipo=nullptr,*Yo=nullptr;
 		Cuenta=TEXT("Esperando al compañero");
 		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
 		{
 			Total+=It->Bajas;
-			if(!It->Arquero){Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
-			if(It->Cuerpo==Kit->GetOwner()) Guia=It->Ayuda;
+			if(!It->Arquero){Equipo=*It; Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
+			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda;}
 			if(It->Cuerpo && It->Cuerpo!=Kit->GetOwner())
 				Cuenta=FString::Printf(TEXT("%s  ·  %.0f PV  ·  %.0f m"),It->Arquero?TEXT("ARCHER"):TEXT("FILO"),It->Salud,
 					FVector::Dist(It->Cuerpo->GetActorLocation(),Kit->GetOwner()->GetActorLocation())*.01);
 		}
 		bContrato=false;
+		if(Equipo && Yo)
+		{
+			const int32 Saldo=Yo->Arquero?Equipo->Creditos.Y:Equipo->Creditos.X;
+			const int32 Venta=Yo->Arquero?Equipo->PorVender.Y:Equipo->PorVender.X;
+			const int32 Aportado=Yo->Arquero?Equipo->Aportes.Y:Equipo->Aportes.X;
+			const int32 Pagado=Equipo->Aportes.X+Equipo->Aportes.Y;
+			const bool Cumplida=Pagado>=Equipo->MetaCuota;
+			Cuenta+=FString::Printf(TEXT("\nTus créditos %d  ·  Aportaste %d"),Saldo,Aportado);
+			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"),Pagado,Equipo->MetaCuota),Cumplida});
+			if(Yo->EnRampa && Venta>0) Lista.Add({FString::Printf(TEXT("[Y] Vender tu carga · %d cr"),Venta),false});
+			if(Yo->EnRampa && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
+		}
 		if(Guia.IsEmpty()) Guia=FString::Printf(TEXT("Bajas en equipo · %d"),Total);
 		ObjetivoVeta=FString::Printf(TEXT("Vagón %d/6 · Bodega %d · %d cr"),Vagon,Stock,Precio);
 	}

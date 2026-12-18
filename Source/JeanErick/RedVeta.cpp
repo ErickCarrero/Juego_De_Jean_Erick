@@ -100,7 +100,35 @@ void ACargaPatrulla::Tick(float Dt)
 }
 namespace Patrulla
 {
-	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer };
+	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, Vender, Diez, Cincuenta, Completar };
+}
+void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
+{
+	using namespace Patrulla;
+	// El RPC pertenece al jugador que lo envía. El servidor elige la cuenta y el importe.
+	int32& Saldo=Arquero?Equipo.Creditos.Y:Equipo.Creditos.X;
+	int32& Aporte=Arquero?Equipo.Aportes.Y:Equipo.Aportes.X;
+	int32& Precio=Arquero?Equipo.PorVender.Y:Equipo.PorVender.X;
+	int32& Unidades=Arquero?Equipo.Existencias.Y:Equipo.Existencias.X;
+	if(Accion==Vender)
+	{
+		if(Precio<=0 || Unidades<=0) return;
+		Saldo+=Precio;
+		Equipo.Bodega-=Unidades;
+		Equipo.ValorBodega-=Precio;
+		Unidades=Precio=0;
+	}
+	else
+	{
+		const int32 Falta=Equipo.MetaCuota-Equipo.Aportes.X-Equipo.Aportes.Y;
+		const int32 Solicitado=Accion==Diez?10:Accion==Cincuenta?50:Accion==Completar?Falta:0;
+		const int32 Pago=FMath::Min3(Solicitado,Saldo,Falta);
+		if(Pago<=0) return;
+		Saldo-=Pago;
+		Aporte+=Pago;
+	}
+	Equipo.ForceNetUpdate();
+	UE_LOG(LogTemp,Display,TEXT("ECONOMIA_RED archer=%d saldo=%d aporte=%d cuota=%d/%d"),Arquero,Saldo,Aporte,Equipo.Aportes.X+Equipo.Aportes.Y,Equipo.MetaCuota);
 }
 void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetivo)
 {
@@ -113,6 +141,13 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	auto* V=Mina->Carretilla.Get();
 	auto* M=EnMano.IsValid()?EnMano->Pieza.Get():nullptr;
 	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
+	if(Accion>=Vender)
+	{
+		if(FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390) return;
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+			if(!It->Arquero){Liquidar(**It,Accion);break;}
+		return;
+	}
 	if(Accion==Mecanismo)
 	{
 		FString A;
@@ -124,7 +159,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 		EnMano=Objetivo;
 	}
 	else if(Accion==Dejar && M && M->Soltar(Cuerpo->GetActorLocation()+Cuerpo->GetActorForwardVector()*110)) EnMano.Reset();
-	else if(Accion==Guardar && M && V && V->Cerca(Cuerpo) && V->Guardar(M)) EnMano.Reset();
+	else if(Accion==Guardar && M && V && V->Cerca(Cuerpo) && V->Guardar(M)){ M->GuardadaPorArcher=Arquero; EnMano.Reset(); }
 	else if(Accion==Retirar && !M && V && V->Cerca(Cuerpo) && V->Cantidad()>0)
 	{
 		auto* Ultima=V->UltimaCarga();
@@ -138,6 +173,9 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 			auto Asegurar=[&](AMuestraVendible* Objeto)
 			{
 				if(!IsValid(Objeto)) return;
+				const bool DeArcher=Objeto==M?Arquero:Objeto->GuardadaPorArcher;
+				(DeArcher?Equipo->PorVender.Y:Equipo->PorVender.X)+=Objeto->Valor;
+				++(DeArcher?Equipo->Existencias.Y:Equipo->Existencias.X);
 				Equipo->Bodega++;
 				Equipo->ValorBodega+=Objeto->Valor;
 				Objeto->Destroy();
@@ -153,11 +191,20 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC)
 {
 	using namespace Patrulla;
+	EnRampa=false;
 	if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	const bool Carro=V && V->Cerca(Cuerpo);
 	const bool Lleva=K->ManosOcupadas()>0;
 	const bool Rampa=FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390;
+	EnRampa=Rampa;
+	if(Rampa)
+	{
+		if(PC->WasInputKeyJustPressed(EKeys::Y)){Operar(Vender,nullptr);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::U)){Operar(Diez,nullptr);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::I)){Operar(Cincuenta,nullptr);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::O)){Operar(Completar,nullptr);return;}
+	}
 	ACargaPatrulla* Mejor=nullptr;
 	if(!Lleva) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
 		if(It->Cerca(Cuerpo) && (!Mejor || It->Pieza->GetDistanceTo(Cuerpo)<Mejor->Pieza->GetDistanceTo(Cuerpo))) Mejor=*It;
@@ -208,6 +255,8 @@ void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 	Datos.Owner=NewPlayer;
 	auto* E=GetWorld()->SpawnActor<AExploradorVeta>(Datos);
 	E->Arquero=!NewPlayer->IsLocalController();
+	if(auto* Meta=IConsoleManager::Get().FindConsoleVariable(TEXT("je.CuotaInicial")))
+		E->MetaCuota=FMath::Clamp(Meta->GetInt(),1,1000000);
 	UE_LOG(LogTemp,Display,TEXT("RED_VETA entrada=%d remoto=%d"),GetNumPlayers(),E->Arquero);
 }
 void APartidaVeta::Logout(AController* Exiting)
@@ -230,6 +279,10 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
+	DOREPLIFETIME(AExploradorVeta,Creditos);
+	DOREPLIFETIME(AExploradorVeta,Aportes);
+	DOREPLIFETIME(AExploradorVeta,PorVender);
+	DOREPLIFETIME(AExploradorVeta,MetaCuota);
 	DOREPLIFETIME(AExploradorVeta,Bodega);
 	DOREPLIFETIME(AExploradorVeta,ValorBodega);
 	DOREPLIFETIME(AExploradorVeta,EnCarro);
@@ -410,7 +463,30 @@ void AExploradorVeta::Tick(float Dt)
 	if(Local && PC) Interacciones(Hora,K,PC);
 #if !UE_BUILD_SHIPPING
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
-	if(Ensayo && HasAuthority() && !Arquero && GetWorld()->GetNumPlayerControllers()==2)
+	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
+	if(EconomiaQA && Local)
+	{
+		using namespace Patrulla;
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero)
+		{
+			if(!Arquero && !PasoQA)
+			{
+				// Saldo de pruebas para comprobar el último aporte con sobrante.
+				Creditos.X=260;
+				PasoQA=1;
+			}
+			if(Arquero && PasoQA==5 && Hora>6 && It->PorVender.Y==70){Operar(Vender,nullptr);PasoQA++;}
+			else if(Arquero && PasoQA==6 && Hora>6.5f){Operar(Vender,nullptr);PasoQA++;}
+			else if(Arquero && PasoQA==7 && Hora>7){Operar(Cincuenta,nullptr);PasoQA++;}
+			else if(Arquero && PasoQA==8 && Hora>7.5f){Operar(Diez,nullptr);PasoQA++;}
+			else if(!Arquero && PasoQA==1 && Aportes.Y==60){Operar(Completar,nullptr);PasoQA++;}
+			else if(Arquero && PasoQA==9 && Hora>8.5f){Operar(Completar,nullptr);PasoQA++;}
+			if(int(Hora)!=int(Hora-Dt))
+				UE_LOG(LogTemp,Display,TEXT("CUOTA_QA saldos=%d,%d aportes=%d,%d bodega=%d valor=%d"),It->Creditos.X,It->Creditos.Y,It->Aportes.X,It->Aportes.Y,It->Bodega,It->ValorBodega);
+			if(Arquero && int(Hora)==10 && int(Hora-Dt)==9) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Cuota.png"),true,false);
+		}
+	}
+	if(Ensayo && !EconomiaQA && HasAuthority() && !Arquero && GetWorld()->GetNumPlayerControllers()==2)
 	{
 		if(!InicioQA) InicioQA=Hora;
 		const float t=Hora-InicioQA;
@@ -483,7 +559,7 @@ void AExploradorVeta::Tick(float Dt)
 		UE_LOG(LogTemp,Display,TEXT("CARGA_QA t=%d archer=%d z=%.1f mano=%d carro=%d bodega=%d altura=%.1f taladro=%.2f paso=%d"),int(Hora),Arquero,T.InverseTransformPosition(Cuerpo->GetActorLocation()).Z,K->ManosOcupadas(),EnCarro,Bodega,Mina->AlturaElevador,Mina->SegundosSondeo,PasoQA);
 	}
 #else
-	const bool Ensayo=false;
+	const bool Ensayo=false,EconomiaQA=false;
 #endif
 
 	if(Local && PC)
@@ -537,8 +613,8 @@ void AExploradorVeta::Tick(float Dt)
 				}
 			}
 			if(!Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
-			if(!Arquero && Hora>(Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(Arquero && Hora>(Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!Arquero && Hora>(EconomiaQA?35:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(Arquero && Hora>(EconomiaQA?13:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif
 		Espera-=Dt;

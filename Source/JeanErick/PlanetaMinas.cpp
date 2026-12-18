@@ -211,7 +211,8 @@ void APlanetaMinas::BeginPlay()
 		{
 			NaveAterrizada->SetNetAddressable();
 			TInlineComponentArray<UPrimitiveComponent*> Rampa(NaveAterrizada.Get());
-			for(auto* Pieza:Rampa) if(Pieza->IsCollisionEnabled()) Pieza->SetNetAddressable();
+			// La rampa se registra con la colisión desactivada hasta MostrarNave(true).
+			for(auto* Pieza:Rampa) Pieza->SetNetAddressable();
 		}
 	}
 }

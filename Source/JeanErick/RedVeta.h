@@ -84,6 +84,15 @@ public:
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 private:
 	friend class SHudFilo;
+	friend class APartidaVeta;
+	// El anfitrión conserva las cuentas de la sesión. X = Filo, Y = Archer.
+	UPROPERTY(Replicated) FIntPoint Creditos=FIntPoint::ZeroValue;
+	UPROPERTY(Replicated) FIntPoint Aportes=FIntPoint::ZeroValue;
+	UPROPERTY(Replicated) FIntPoint PorVender=FIntPoint::ZeroValue;
+	FIntPoint Existencias=FIntPoint::ZeroValue;
+	UPROPERTY(Replicated) int32 MetaCuota=300;
+	bool EnRampa=false;
+	void Liquidar(AExploradorVeta& Equipo,uint8 Accion);
 	TWeakObjectPtr<class APlanetaMinas> Mina;
 	UPROPERTY(Replicated) int32 Bodega=0;
 	UPROPERTY(Replicated) int32 ValorBodega=0;
