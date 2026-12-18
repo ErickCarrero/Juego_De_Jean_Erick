@@ -463,6 +463,8 @@ void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	auto* Control=Personaje()?Cast<APlayerController>(Personaje()->GetController()):nullptr;
 	CerrarRueda(Control);
 	CerrarRetrato(Control);
+	if(EnlaceArco.IsValid() && Personaje() && Personaje()->GetMesh())
+		Personaje()->GetMesh()->UnregisterOnBoneTransformsFinalizedDelegate(EnlaceArco);
 	GKits.Remove(this);
 	if (Hud.IsValid() && GEngine && GEngine->GameViewport)
 	{
@@ -523,6 +525,17 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	Ocupado = FMath::Max(0.f, Ocupado - DeltaTime);
 	VentanaCombo = FMath::Max(0.f, VentanaCombo - DeltaTime);
 	CdPaso = FMath::Max(0.f, CdPaso - DeltaTime);
+	CdHumo=FMath::Max(0.f,CdHumo-DeltaTime);
+	if(HumoRestante>0.f)
+	{
+		HumoRestante=EstaMuerto() ? 0.f : FMath::Max(0.f,HumoRestante-DeltaTime);
+		if(HumoRestante<=0.f)
+		{
+			C->GetMesh()->SetVisibility(true);
+			ColocarArco();
+			if(!EstaMuerto()) AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation()-FVector(0,0,52),.62f,.36f,5);
+		}
+	}
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
@@ -649,7 +662,21 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		const bool Aereo=bFAhora && !bF && C->GetCharacterMovement()->IsFalling();
 		const bool Paso=bQAhora && !bQ, Lluvia=bRAhora && !bR;
-		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),bDerAhora || bEsqAhora || Paso || Lluvia || Aereo);
+		const bool LanzarHumo=bDerAhora && !bDer && CdHumo<=0 && Ocupado<=0 && TiempoCirculo<=0 &&
+			!bEsqAhora && !Paso && !Lluvia && !Aereo && !(Combate && Combate->Ocupado());
+		if(LanzarHumo)
+		{
+			HumoRestante=2.f;
+			CdHumo=RecargaHumo();
+			C->GetMesh()->SetVisibility(false);
+			for(auto Arma:ArmasArcher) if(Arma) Arma->SetVisibility(false);
+			if(ResplandorArco) ResplandorArco->SetVisibility(false);
+			const FVector Base=C->GetActorLocation()-FVector(0,0,74);
+			AEfectoNiebla::Crear(GetWorld(),Base,1.75f,1.3f,17);
+			AEfectoNiebla::Crear(GetWorld(),Base+FVector(0,0,66),1.15f,.82f,9);
+			AudioJE::Mundo(C,TEXT("Archer_Repliegue"),Base,.54f);
+		}
+		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),LanzarHumo || bEsqAhora || Paso || Lluvia || Aereo);
 		if(bLibre && !Manos && !bEsqAhora && (Paso || Lluvia || Aereo)) ForjaUmbral(Paso,Lluvia,Aereo);
 	}
 	// Un flanco válido inicia la serie. No rearmar el botón al cerrar un menú o soltar carga.
@@ -703,7 +730,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			Combo();
 		if (bAceptar) IntentarAccionGuardada(DeltaTime);
 		// Guardia móvil. El primer instante abre la defensa perfecta.
-		if (!bPrioridad && bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
+		if (!bArcher && !bPrioridad && bDerAhora && !bGuardia && Ocupado <= 0.f && !(Combate && Combate->Ocupado()))
 		{
 			bGuardia = true;
 			if (Combate)
@@ -2413,15 +2440,6 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 			// Parry: desvias el golpe y contraatacas (y sueltas la guardia).
 			bGuardia = false;
 			Ocupado = 0.45f;
-			if(bArcher)
-			{
-				if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher"))) UE_LOG(LogTemp,Display,TEXT("UMBRAL parada"));
-				const FVector Dest=Monstruo->GetActorLocation()+FVector(0,0,75);
-				for(int32 I=-1;I<=1;++I)
-					CrearSaeta(Choque+C->GetActorRightVector()*I*42,Dest,18,2900,1700,.07f*(I+1),true);
-				Avisar(EtiquetasJE::Evento_Parry);
-				return;
-			}
 			Monstruo->Aturdir(2.5f);
 			Golpear(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque, FImpactoJE(), false);
 			Avisar(EtiquetasJE::Evento_Parry);
@@ -3079,7 +3097,8 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 	};
 	Poner(EIconoHabilidadFilo::Combo, bArcher ? TEXT("Flecha umbral · soltar o mantener") : TEXT("Combo de katana · pulsar o mantener"), IALigero, 0.f, 0.f, Tensando);
 	Poner(EIconoHabilidadFilo::Fuerte, bArcher ? TEXT("Daga · corte rápido") : TEXT("Ataque fuerte (mantener: cargar)"), IAFuerte, 0.f, 0.f, false);
-	Poner(EIconoHabilidadFilo::Guardia, bArcher ? TEXT("Espejo de obsidiana · parada y réplica") : TEXT("Guardia de acero"), IAGuardia, 0.f, 0.f, bGuardia);
+	Poner(EIconoHabilidadFilo::Guardia, bArcher ? TEXT("Bomba de humo · invisible 2 s") : TEXT("Guardia de acero"),
+		IAGuardia, bArcher ? CdHumo : 0.f, bArcher ? RecargaHumo() : 0.f, bArcher ? EnHumo() : bGuardia);
 	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
 	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Repliegue · tres hojas") : TEXT("Paso fantasma · libre o con objetivo"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
 	Poner(EIconoHabilidadFilo::Circulo, bArcher ? TEXT("Cielo roto · lluvia de dagas") : TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
@@ -3153,6 +3172,14 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 			M->RegisterComponent();
 			ArmasArcher.Add(M);
 		}
+		// La mano aún lleva la pose anterior durante TG_PrePhysics.
+		EnlaceArco=C->GetMesh()->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this,&UKitFilo::ColocarArco));
+	}
+	if(HumoRestante>0.f)
+	{
+		HumoRestante=0.f;
+		C->GetMesh()->SetVisibility(true);
 	}
 	bArcher=Nuevo;
 	if(Progresion) Progresion->EtiquetaPersonaje=Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
@@ -3169,7 +3196,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	for(auto M : ArmasArcher) if(M) M->SetVisibility(false);
 	if(ResplandorArco) ResplandorArco->SetVisibility(false);
 	CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
-	if(Nuevo) EquipoArcher(0.f);
+	if(Nuevo) ColocarArco();
 	if(!FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
 	{
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Nuevo,GGameUserSettingsIni);
@@ -3179,17 +3206,15 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	return true;
 }
 
-void UKitFilo::EquipoArcher(float Dt)
+void UKitFilo::ColocarArco()
 {
 	auto* C=Personaje();
-	if(!C || ArmasArcher.Num()!=5) return;
-	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>())
-		Brazo->SocketOffset.Y=FMath::FInterpTo(float(Brazo->SocketOffset.Y),Tensando ? -94.f : -43.f,Dt,12.f);
+	if(!bArcher || EnHumo() || !C || ArmasArcher.Num()!=5) return;
 	const auto R=C->GetActorRotation();
 	auto* M=C->GetMesh();
 	const FVector Mano=M->GetSocketLocation(TEXT("middle_01_l"));
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
-	const FVector Espalda=M->GetSocketLocation(TEXT("spine_04"))+R.RotateVector(FVector(-24,0,5));
+	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
 	const bool GuardarArco=Daga || ManosOcupadas()>0 || GestoActual.IsValid() || RuedaSocial.IsValid();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
@@ -3197,19 +3222,40 @@ void UKitFilo::EquipoArcher(float Dt)
 		ArmasArcher[I]->SetVisibility(Ver);
 		if(Ver) ArmasArcher[I]->SetWorldLocationAndRotation(P,Rot);
 	};
-	const FVector Centro=GuardarArco ? Espalda : Mano;
-	const FRotator Giro(0,R.Yaw,GuardarArco ? -52 : (Tensando ? 22 : 34));
+	// Plano tangente al costado. La inclinación se hace dentro de ese plano
+	// para que ninguna de las palas de 78 cm se incline hacia las costillas.
+	const FVector Arriba=FVector::UpVector;
+	const FVector Izquierda=-C->GetActorRightVector();
+	const FVector Radial=(Mano-Pecho).GetSafeNormal2D(UE_SMALL_NUMBER,Izquierda);
+	const FVector Tangente=FVector::CrossProduct(Arriba,Radial);
+	const FVector EjeReposo=(Arriba+Tangente*.66).GetSafeNormal();
+	const FQuat Reposo=FRotationMatrix::MakeFromZX(EjeReposo,Tangente).ToQuat();
+	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
+	const FQuat Tiro=FRotationMatrix::MakeFromXZ(Direccion,Arriba+Izquierda*.18).ToQuat();
+	// No tensar la cuerda a través del pecho mientras se levantan los brazos.
+	const double Apertura=FVector::DotProduct(Mano-Pecho,R.Vector());
+	const double Tension=Tensando && !GuardarArco ? FMath::SmoothStep(24.,49.,Apertura) : 0.;
+	const FQuat EnMano=FQuat::Slerp(Reposo,Tiro,Tension);
+	const FVector Cadera=M->GetSocketLocation(TEXT("pelvis"));
+	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
+	const FVector Atras=FVector::CrossProduct(Espina,C->GetActorRightVector()).GetSafeNormal();
+	// El carcaj sobresale de la capa. El arco se sujeta por fuera, en diagonal.
+	const FVector Espalda=Pecho+Atras*49.+Espina*2.;
+	const FVector EjeGuardado=(Espina+Izquierda*1.32-Atras*.37).GetSafeNormal();
+	const FRotator Giro=GuardarArco ? FRotationMatrix::MakeFromZX(EjeGuardado,Izquierda).Rotator() : EnMano.Rotator();
+	const FVector Centro=GuardarArco ? Espalda : Mano+Radial*(2.5*(1.-Tension));
 	Poner(0,Centro,Giro,true);
 	Poner(1,Daga ? Der : M->GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0)),
 		Daga ? FRotator(19,R.Yaw+8,0) : FRotator(-68,R.Yaw+180,0),true);
-	const FVector Nudo=Tensando ? Der : Centro+Giro.RotateVector(FVector(-10,0,0));
+	const FVector Nudo=FMath::Lerp(Centro-Giro.Vector()*9.,Der,Tension);
 	for(int32 I=3;I<5;I++)
 	{
 		const FVector Extremo=Centro+Giro.RotateVector(FVector(-9,0,I==3 ? 78 : -78));
 		Poner(I,Extremo,(Extremo-Nudo).Rotation(),true);
 		ArmasArcher[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
 	}
-	Poner(2,Mano+R.Vector()*12,(Mano-Der).Rotation(),Tensando);
+	// La flecha local mide 70 cm desde el culatín hasta el origen.
+	Poner(2,Nudo+Direccion*70.,Direccion.Rotation(),Tension>.65);
 	if(ResplandorArco)
 	{
 		ResplandorArco->SetVisibility(Tensando);
@@ -3528,5 +3574,6 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 		if(auto* Anim=C->GetMesh()->GetAnimInstance())
 			if(auto* Montaje=Anim->GetCurrentActiveMontage();Montaje && Montaje==PoseTiro.Get() && Anim->Montage_GetPosition(Montaje)>.65f) { Anim->Montage_SetPosition(Montaje,.65f); Anim->Montage_Pause(Montaje); }
 	}
-	EquipoArcher(Dt);
+	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>())
+		Brazo->SocketOffset.Y=FMath::FInterpTo(float(Brazo->SocketOffset.Y),Tensando ? -94.f : -43.f,Dt,12.f);
 }

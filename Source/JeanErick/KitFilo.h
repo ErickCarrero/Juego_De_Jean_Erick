@@ -206,6 +206,8 @@ public:
 	static constexpr float FlechaBase = 32.f;
 	float AtaquePrimario() const { return bArcher ? FlechaBase : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
+	bool EnHumo() const { return bArcher && HumoRestante>0.f && !EstaMuerto(); }
+	float FraccionHumo() const { return HumoRestante/2.f; }
 	uint32 GolpesRecibidos = 0;
 	float TensionArco() const { return CargaArco; }
 	bool EnGuardia() const { return bGuardia; }
@@ -261,7 +263,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> AnimTensar;
 	TWeakObjectPtr<UAnimMontage> PoseTiro;
-	void EquipoArcher(float Dt);
+	FDelegateHandle EnlaceArco;
+	void ColocarArco();
 	void AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool Cancelar);
 	void DispararArcher();
 	/** La prueba -PruebaInterfaz pone enfriamientos, dano y muerte para las capturas. */
@@ -486,6 +489,9 @@ private:
 	int32 AvisosTela = 0;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
+	float HumoRestante = 0.f;
+	float CdHumo = 0.f;
+	float RecargaHumo() const { return FMath::Max(2.f,Enfriamiento(8.f)); }
 	float CdCirculo = 0.f;
 	float TiempoCirculo = 0.f;
 	float TicCirculo = 0.f;

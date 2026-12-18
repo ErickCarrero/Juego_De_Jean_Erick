@@ -746,18 +746,21 @@ void UInterfazJE::PrepararPrueba()
 		En(15.6f,[Entrada](){Entrada(EKeys::F,true);});
 		En(15.71f,[Entrada](){Entrada(EKeys::F,false);});
 		En(16.8f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
-		En(16.88f,[this,Kit](){
-			if(!Kit()) return;
-			auto* C=Kit()->Personaje();
-			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
-			{
-				if(!It->EstaVivo() || FVector::Dist(It->GetActorLocation(),C->GetActorLocation())>1900)continue;
-				C->SetActorRotation(FRotator(0,(It->GetActorLocation()-C->GetActorLocation()).Rotation().Yaw,0));
-				Kit()->RecibirGolpe(*It,10,false);break;
-			}
-		});
+		auto VerHumo=[Kit](bool Activo)
+		{
+			auto* K=Kit();
+			const bool Ok=K && K->EnHumo()==Activo && !K->EnGuardia() && K->Personaje()->GetMesh()->IsVisible()!=Activo
+				&& K->CdHumo>0 && (!Activo || !K->ArmasArcher.ContainsByPredicate([](const auto& A){return A && A->IsVisible();}));
+			UE_LOG(LogTemp,Display,TEXT("PRUEBA_HUMO activo=%d ok=%d"),int(Activo),int(Ok));
+		};
 		En(17.08f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
-		En(17.9f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
+		En(17.16f,[Foto,VerHumo](){VerHumo(true); Foto(TEXT("A14_humo"));});
+		En(18.72f,[VerHumo](){VerHumo(true);});
+		En(18.92f,[VerHumo](){VerHumo(false);});
+		En(19.f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
+		En(19.14f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
+		En(19.22f,[VerHumo,Foto](){VerHumo(false); Foto(TEXT("A15_visible"));});
+		En(19.5f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
 		return;
 	}
 

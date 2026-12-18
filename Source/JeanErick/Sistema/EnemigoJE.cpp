@@ -288,7 +288,7 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		{
 			continue;
 		}
-		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && Kit->EnGracia()) continue;
+		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && (Kit->EnGracia() || Kit->EnHumo())) continue;
 		const FVector Dif = P->GetActorLocation()-GetActorLocation();
 		const float Dd = Dif.SizeSquared2D();
 		const float Radio = P == Objetivo.Get() ? DatosEnUso->RadioOlvido : DatosEnUso->RadioDeteccion;
@@ -496,6 +496,16 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			Estado=EEstadoEnemigoJE::Persiguiendo;
 			ActualizarCuerpo(DeltaSeconds);
 			return;
+		}
+	}
+	// Conservar sólo el último rastro, sin seguir al jugador oculto.
+	if(Objetivo.IsValid())
+	{
+		const auto* Kit=Objetivo->FindComponentByClass<UKitFilo>();
+		if(Kit && Kit->EnHumo())
+		{
+			Objetivo.Reset();
+			ProximaPercepcion=Tiempo;
 		}
 	}
 	// Separar percepción y locomoción. Escalonar las consultas de los grupos.
