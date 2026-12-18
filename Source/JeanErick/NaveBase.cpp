@@ -14,12 +14,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/AudioComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Sound/SoundBase.h"
-#include "Misc/PackageName.h"
 
 namespace
 {
@@ -290,11 +288,6 @@ ANaveBase::ANaveBase()
 	CartelPantalla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CartelPantalla->SetText(FText::FromString(TEXT("BIO-TERMINAL\n[E] abrir")));
 
-	// Zumbido de fondo de la nave (si el sonido existe).
-	Zumbido = CreateDefaultSubobject<UAudioComponent>(TEXT("Zumbido"));
-	Zumbido->SetupAttachment(Raiz);
-	Zumbido->bAutoActivate = false;
-	Zumbido->bAllowSpatialization = true;
 }
 
 void ANaveBase::CrearBahia()
@@ -876,15 +869,6 @@ void ANaveBase::FijarTextoPantalla(const FString& Texto)
 	CartelPantalla->SetText(FText::FromString(Texto));
 }
 
-USoundBase* ANaveBase::Sonido(const TCHAR* Nombre) const
-{
-	const FString Paquete = FString::Printf(TEXT("/Game/Audio/Nave/%s"), Nombre);
-	if (!FPackageName::DoesPackageExist(Paquete))
-	{
-		return nullptr;
-	}
-	return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Paquete, Nombre));
-}
 
 void ANaveBase::AnimarBahia(float Dt)
 {
@@ -1027,11 +1011,6 @@ void ANaveBase::Tick(float DeltaSeconds)
 	APlayerCameraManager* VistaLocal=UGameplayStatics::GetPlayerCameraManager(this,0);
 	if(VistaLocal && FVector::DistSquared(VistaLocal->GetCameraLocation(),GetActorLocation())>FMath::Square(BL+1350.f))
 	{
-		if(bAmbienteAudible)
-		{
-			bAmbienteAudible=false;
-			Zumbido->FadeOut(.4f,0.f);
-		}
 		if(Modulos.ContainsByPredicate([](const FModuloBahia& M){return M.TInstalar>=0.f;})) AnimarBahia(DeltaSeconds);
 		return;
 	}
@@ -1042,13 +1021,6 @@ void ANaveBase::Tick(float DeltaSeconds)
 	AnimarAmbiente(DeltaSeconds);
 	if (APlayerCameraManager* Cam = VistaLocal)
 	{
-		const bool Dentro=FVector::DistSquared(Cam->GetCameraLocation(),GetActorLocation()) < FMath::Square(BL+(bAmbienteAudible ? 1350.f : 1100.f));
-		if (Dentro!=bAmbienteAudible && Zumbido->GetSound())
-		{
-			bAmbienteAudible=Dentro;
-			if (Dentro) Zumbido->FadeIn(.56f,1.f);
-			else Zumbido->FadeOut(.4f,0.f);
-		}
 		FVector Dir = Cam->GetCameraLocation() - Carteles[4]->GetComponentLocation();
 		Dir.Z = 0.f;
 		Carteles[4]->SetWorldRotation(Dir.Rotation());
@@ -1322,14 +1294,6 @@ void ANaveBase::BeginPlay()
 	if (Modulos.Num() == 0)
 	{
 		ArmarBahia();
-	}
-	if (USoundBase* S = Sonido(TEXT("S_Nave_Zumbido")))
-	{
-		Zumbido->SoundClassOverride=AudioJE::Clase(TEXT("Ambiente"));
-		Zumbido->AttenuationSettings=AudioJE::Espacio();
-		Zumbido->SetSound(S);
-		Zumbido->SetVolumeMultiplier(0.35f);
-		// El primer cruce de la cámara inicia el ambiente.
 	}
 }
 

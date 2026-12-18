@@ -24,12 +24,16 @@ void APlanetaMinas::MontarSondeo()
 	auto* Barrena=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Broca.SM_M_Broca"));
 	auto* Gema=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Prisma.SM_M_Prisma"));
 	auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Minas/M_Sondeo.M_Sondeo"));
-	if(!Barrena || !Gema || !Material)
+	auto* Corona=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_Corona.SM_M_Corona"));
+	if(!Barrena || !Gema || !Material || !Corona)
 	{
 		UE_LOG(LogTemp,Error,TEXT("SONDEO faltan recursos de operaciones"));
 		return;
 	}
 	BrocaMovil=Pieza(Barrena,Motor,true);
+	CoronaVeta=Pieza(Corona,Geoda,true);
+	CoronaVeta->SetCastShadow(false);
+	Azurita=CoronaVeta->CreateDynamicMaterialInstance(0);
 	for(int I=0;I<19;++I)
 	{
 		const float A=I*137.508f;
@@ -42,7 +46,7 @@ void APlanetaMinas::MontarSondeo()
 		Prismas.Add(C);
 		FormaInicial.Add(C->GetRelativeTransform());
 	}
-	LuzCasco=Luz(Geoda,FLinearColor(.29f,.82f,.86f),0,550);
+	LuzCasco=Luz(Geoda,FLinearColor(.29f,.82f,.86f),0,880);
 	LuzGema=Luz(Geoda+FVector(0,-442,680),FLinearColor(.12f,1,.83f),125,2250);
 	Luz(Motor+FVector(124,-1160,-543),FLinearColor(.92f,.39f,.12f),180,2460);
 	Luz(BotonVeta+FVector(0,48,220),FLinearColor(.23f,.56f,.96f),17,850);
@@ -69,10 +73,10 @@ void APlanetaMinas::MontarSondeo()
 	Sensor->bCaptureEveryFrame=false;
 	Sensor->bCaptureOnMovement=false;
 	Sensor->bAlwaysPersistRenderingState=true;
-	Sensor->FOVAngle=62;
+	Sensor->FOVAngle=79;
 	Sensor->HiddenComponents.Add(Pantalla);
-	Sensor->SetRelativeLocation(FVector(10230,-1860,-2170));
-	Sensor->SetRelativeRotation((Geoda+FVector(0,0,660)-Sensor->GetRelativeLocation()).Rotation());
+	Sensor->SetRelativeLocation(FVector(10230,-2080,-1700));
+	Sensor->SetRelativeRotation((Geoda+FVector(0,0,380)-Sensor->GetRelativeLocation()).Rotation());
 	Sensor->RegisterComponent();
 	// Reflectores industriales, cada vez más aislados bajo el muelle.
 	for(int I=0;I<12;++I)
@@ -163,17 +167,17 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	const float Interior=FMath::Abs(Local.Y)>10000 || Local.X>25600 ? 0.f : FMath::SmoothStep(1880.f,3640.f,float(Local.X));
 	const float Profundidad=Interior*(.26f+.74f*FMath::SmoothStep(400.f,3650.f,float(-Local.Z)));
 	// Mantener despejados el exterior y la cabina de control.
-	const float Polvo=.67f*Profundidad*(1-FMath::SmoothStep(320.f,2200.f,float(Local.Z)));
+	const float Polvo=.205f*Profundidad*(1-FMath::SmoothStep(320.f,2200.f,float(Local.Z)));
 	if(PolvoVeta) PolvoVeta->SetScalarParameterValue(TEXT("Descenso"),Polvo);
 	LuzCasco->SetRelativeLocation(Local+FVector(0,0,100)+GetActorTransform().InverseTransformVectorNoScale(P->GetActorForwardVector())*130);
-	LuzCasco->SetIntensity(58*Profundidad);
+	LuzCasco->SetIntensity(89*Profundidad);
 	if(AmbienteVeta)
 	{
 		auto& S=AmbienteVeta->Settings;
-		AmbienteVeta->BlendWeight=FMath::SmoothStep(0.f,.24f,Polvo);
-		S.AutoExposureBias=.6f-Polvo*1.05f;
+		AmbienteVeta->BlendWeight=FMath::SmoothStep(0.f,.145f,Polvo);
+		S.AutoExposureBias=.7f-Polvo*.65f;
 		S.SceneColorTint=FLinearColor(1-.31f*Polvo,1-.17f*Polvo,1-.06f*Polvo);
-		S.VignetteIntensity=.55f+.32f*Profundidad;
+		S.VignetteIntensity=.36f+.14f*Profundidad;
 		S.ColorSaturation=FVector4(1,1,1,1.1f-.36f*Profundidad);
 	}
 	const bool Marcha=SegundosSondeo>=0 && SegundosSondeo<CicloVeta;
@@ -200,6 +204,11 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	const float Avance=(119*FMath::SmoothStep(0.f,2.f,T)+391*T/60)*(1-Fin);
 	BrocaMovil->SetRelativeLocationAndRotation(Motor+Eje.RotateVector(FVector(0,0,-Avance)),Eje*FRotator(0,GiroSondeo,0).Quaternion());
 	const float Pulso=1+.22f*FMath::Sin(Tiempo*2+T*.34f);
+	if(Azurita)
+	{
+		const float Destello=FMath::Max(0.f,1.f-FMath::Abs(T-60.f)*2.f);
+		Azurita->SetScalarParameterValue(TEXT("Brillo"),T<60?.52f*Pulso+.006f*T:.19f+Destello*1.8f);
+	}
 	LuzGema->SetIntensity((T>=60?62+3940*FMath::Max(0.f,1-(T-60)*2):390*Pulso+T*6)*1.f);
 	if(Pulsador.Mat) Pulsador.Mat->SetVectorParameterValue(TEXT("EmissiveColor"),T>=60?FLinearColor(.04f,.95f,.68f):FLinearColor(1,.19f,.02f)*Pulso);
 	if(T>0 && T<63)

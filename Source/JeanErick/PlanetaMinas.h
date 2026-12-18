@@ -168,6 +168,8 @@ private:
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PolvoVeta;
 	UPROPERTY() TObjectPtr<class UAudioComponent> ZumbidoTaladro;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrocaMovil;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> CoronaVeta;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Azurita;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzCasco;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzGema;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Prismas;

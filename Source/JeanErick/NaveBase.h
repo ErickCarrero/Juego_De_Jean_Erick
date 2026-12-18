@@ -14,12 +14,10 @@ class UInstancedStaticMeshComponent;
 class UPointLightComponent;
 class UTextRenderComponent;
 class AMuestraVendible;
-class UAudioComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
-class USoundBase;
 
 UCLASS()
 class JEANERICK_API ANaveBase : public AActor
@@ -189,7 +187,6 @@ private:
 	void PintarModulo(int32 i);
 	void AnimarBahia(float Dt);
 	FVector LocalModulo(int32 i) const;
-	USoundBase* Sonido(const TCHAR* Nombre) const;
 
 	UPROPERTY()
 	TArray<TObjectPtr<USceneComponent>> Soportes;
@@ -237,12 +234,9 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> MatOnda;
 	UPROPERTY()
 	TObjectPtr<UTextRenderComponent> CartelPantalla;
-	UPROPERTY()
-	TObjectPtr<UAudioComponent> Zumbido;
 	void AnimarAmbiente(float Dt);
 
 	TWeakObjectPtr<AMuestraVendible> Casillas[NumCasillas];
 	TArray<int32> Orden;
 	float Tiempo = 0.f;
-	bool bAmbienteAudible = false;
 };

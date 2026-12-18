@@ -3360,6 +3360,11 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(26.f,[Ir](){Ir(FVector(17850,0,-3700),0);});
 			Despues(29.f,[this](){FotoViaje(TEXT("Fondo"));});
 			Despues(31.f,[Ir,PCV](){Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});
+			Despues(34.f,[Ir,PCV](){Ir(FVector(8450,-4175,-1500),90);PCV->SetControlRotation(FRotator(-31,90,0));});
+			Despues(37.f,[this](){FotoViaje(TEXT("Corona"));});
+			Despues(39.f,[Ir,PCV](){Ir(FVector(4270,0,0),0);PCV->SetControlRotation(FRotator(-32,0,0));});
+			Despues(42.f,[this](){FotoViaje(TEXT("Mirador"));});
+			Despues(44.f,[Ir,PCV](){Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});
 			Despues(54.f,[this](){FotoViaje(TEXT("FinalCiclo"));});
 			Despues(66.f,Pulsar);
 			Despues(67.f,[this](){FotoViaje(TEXT("Roto"));});

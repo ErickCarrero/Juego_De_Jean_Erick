@@ -373,7 +373,7 @@ void APlanetaMinas::PonerMallas3D()
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
 		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
 		const FVector D = DesfaseGruta();
-		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 23, 4300, true);
+		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 82, 5350, true);
 		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 9, 1480, true);
 		Luz(D + FVector(9610,720,900), FLinearColor(.67f,.72f,1.f), 13, 1800);
 		Luz(D + FVector(8620,-2070,510), FLinearColor(.42f,.20f,1.f), 11, 1520);
@@ -403,8 +403,8 @@ void APlanetaMinas::PonerMallas3D()
 			Luz(EnPozo(I+.15,3600,H+260),Sube ? FLinearColor(1,.54f,.16f) : FLinearColor(.08f,.97f,1),23,1150);
 
 		}
-		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),106,8400,true);
-		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),57,5500);
+		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),212,9500,true);
+		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),143,7100);
 		Luz(FVector(6410,2400,800),FLinearColor(1,.53f,.22f),20,2470);
 		Luz(FVector(3100,580,480),FLinearColor(1,.46f,.17f),38,1650);
 		Luz(FVector(13900,0,-2500),FLinearColor(.29f,.72f,1),48,1800);
@@ -1026,7 +1026,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	}
 	for (int32 i = 0; i < LucesBio.Num(); ++i)
 	{
-		LucesBio[i]->SetIntensity((bPozo ? 6.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
+		LucesBio[i]->SetIntensity((bPozo ? 13.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
 	MoverElevador(DeltaSeconds);
 	ActualizarSondeo(DeltaSeconds);
@@ -1041,7 +1041,7 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
 	auto* Kit=Jugador ? Jugador->FindComponentByClass<UKitFilo>() : nullptr;
 	if (bPozo && Local.X > -11000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
-		Local.Z < LimiteCaidaPozo && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
+		(Local.Z < LimiteCaidaPozo || (CoronaVeta && Jugador->GetMovementBaseObject()==CoronaVeta.Get())) && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
 	{
 		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
 		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
@@ -1487,6 +1487,23 @@ void APlanetaMinas::ConstruirEncuentros()
 	PisoArena=Lote(TEXT("Iris"),Cubo,FLinearColor(.038f,.065f,.11f),0,.78f,.39f,false);
 	BronceArena=Lote(TEXT("Anclas"),Cubo,FLinearColor(.68f,.29f,.08f),0,.71f,.38f,false);
 	PulsoArena=Lote(TEXT("Resonancia"),Cubo,FLinearColor(.05f,1,.88f),3,0,.34f,false);
+	// Anillo inferior, vano 16 de Pozo.py. Enlazar los bordes de las dos
+	// plataformas a sus cotas reales sin cubrir los saltos de entrada y salida.
+	{
+		auto Borde=[](double I,double Tangente)
+		{
+			const double A=I*UE_DOUBLE_PI/24;
+			return EnPozo(I,4360,-7740+300*FMath::Sin(3*A+2))+FVector(FMath::Sin(A),-FMath::Cos(A),0)*Tangente;
+		};
+		const FVector A=Borde(16.25,162), B=Borde(16.75,-162);
+		const FRotator Giro=(B-A).Rotation();
+		const FVector N=Giro.RotateVector(FVector::UpVector), L=Giro.RotateVector(FVector::RightVector);
+		const FVector Centro=(A+B)*.5+N*5;
+		auto Piso=Lote(TEXT("PasarelaServicio"),Cubo,FLinearColor(.23f,.33f,.42f),0,.53f,.5f,true);
+		auto Guias=Lote(TEXT("BordesServicio"),Cubo,FLinearColor(1,.47f,.052f),.7f,.3f,.44f,false);
+		CajaMinas(Piso.M,Centro-N*14,FVector((B-A).Size()+6,332,28),Giro);
+		for(int Signo:{-1,1}) CajaMinas(Guias.M,Centro+L*(Signo*152)+N*2,FVector((B-A).Size(),15,3),Giro);
+	}
 	MontarAscensor();
 	MontarSondeo();
 	EncuentrosListos=true;
