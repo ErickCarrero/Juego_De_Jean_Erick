@@ -749,11 +749,20 @@ void UInterfazJE::PrepararPrueba()
 		auto VerHumo=[Kit](bool Activo)
 		{
 			auto* K=Kit();
-			const bool Ok=K && K->EnHumo()==Activo && !K->EnGuardia() && K->Personaje()->GetMesh()->IsVisible()!=Activo
+			const bool Ok=K && K->EnHumo()==Activo && !K->EnGuardia() && K->Personaje()->GetMesh()->IsVisible()
+				&& K->VeloHumo && (K->Personaje()->GetMesh()->GetMaterial(0)==K->VeloHumo.Get())==Activo
 				&& K->CdHumo>0 && (!Activo || !K->ArmasArcher.ContainsByPredicate([](const auto& A){return A && A->IsVisible();}));
 			UE_LOG(LogTemp,Display,TEXT("PRUEBA_HUMO activo=%d ok=%d"),int(Activo),int(Ok));
 		};
 		En(17.08f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
+		En(16.99f,[Foto,Kit](){
+			auto* K=Kit();
+			const bool Ok=K && K->FrascoHumo && K->FrascoHumo->IsVisible() &&
+				K->FrascoHumo->GetComponentLocation().Equals(K->Personaje()->GetMesh()->GetSocketLocation(TEXT("middle_01_r")),20.);
+			UE_LOG(LogTemp,Display,TEXT("PRUEBA_FRASCO mano=%d"),int(Ok));
+			Foto(TEXT("A16_prepara"));
+		});
+		En(17.48f,[Foto](){Foto(TEXT("A17_nube"));});
 		En(17.16f,[Foto,VerHumo](){VerHumo(true); Foto(TEXT("A14_humo"));});
 		En(18.72f,[VerHumo](){VerHumo(true);});
 		En(18.92f,[VerHumo](){VerHumo(false);});

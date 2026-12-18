@@ -10,6 +10,7 @@
 #include "Components/AudioComponent.h"
 #include "TimerManager.h"
 #include "Distrito.h"
+#include "Forja.h"
 #include "Components/PointLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "HudFilo.h"
@@ -531,7 +532,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		HumoRestante=EstaMuerto() ? 0.f : FMath::Max(0.f,HumoRestante-DeltaTime);
 		if(HumoRestante<=0.f)
 		{
-			C->GetMesh()->SetVisibility(true);
+			MostrarVelo(false);
 			ColocarArco();
 			if(!EstaMuerto()) AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation()-FVector(0,0,52),.62f,.36f,5);
 		}
@@ -668,12 +669,18 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		{
 			HumoRestante=2.f;
 			CdHumo=RecargaHumo();
-			C->GetMesh()->SetVisibility(false);
+			MostrarVelo(true);
 			for(auto Arma:ArmasArcher) if(Arma) Arma->SetVisibility(false);
 			if(ResplandorArco) ResplandorArco->SetVisibility(false);
 			const FVector Base=C->GetActorLocation()-FVector(0,0,74);
-			AEfectoNiebla::Crear(GetWorld(),Base,1.75f,1.3f,17);
-			AEfectoNiebla::Crear(GetWorld(),Base+FVector(0,0,66),1.15f,.82f,9);
+			// El sigilo comienza al pulsar. Sólo la nube espera el contacto del frasco.
+			Despues(.44f,[this]()
+			{
+				if(!EnHumo() || !Personaje()) return;
+				const FVector Punto=Personaje()->GetActorLocation()+Personaje()->GetActorForwardVector()*72.-FVector(0,0,74);
+				AEfectoNiebla::Crear(GetWorld(),Punto,1.75f,1.3f,17);
+				AEfectoNiebla::Crear(GetWorld(),Punto+FVector(0,0,66),1.15f,.82f,9);
+			});
 			AudioJE::Mundo(C,TEXT("Archer_Repliegue"),Base,.54f);
 		}
 		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),LanzarHumo || bEsqAhora || Paso || Lluvia || Aereo);
@@ -3150,6 +3157,19 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	{
 		AnimTensar=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Tensar.Siro_Tensar"));
 		if(!AnimTensar) return false;
+		LanzamientoHumo=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Humo/AN_Humo.AN_Humo"));
+		VeloHumo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Humo/M_Velo.M_Velo"));
+#if WITH_EDITOR
+		// Preparar el shader al elegir al personaje, nunca en el primer lanzamiento.
+		if(VeloHumo) VeloHumo->EnsureIsComplete();
+#endif
+		FrascoHumo=Forja::Movil(C,TEXT("F9Humo"),FVector::ZeroVector);
+		if(FrascoHumo)
+		{
+			FrascoHumo->SetVisibility(false);
+			FrascoHumo->SetOnlyOwnerSee(true);
+			FrascoHumo->AttachToComponent(C->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,TEXT("ik_hand_gun"));
+		}
 		if(auto* Brillo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Siro/M_FlechaUmbral.M_FlechaUmbral")))
 		{
 			LuzUmbral=UMaterialInstanceDynamic::Create(Brillo,this);
@@ -3179,7 +3199,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	if(HumoRestante>0.f)
 	{
 		HumoRestante=0.f;
-		C->GetMesh()->SetVisibility(true);
+		MostrarVelo(false);
 	}
 	bArcher=Nuevo;
 	if(Progresion) Progresion->EtiquetaPersonaje=Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
@@ -3206,10 +3226,44 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	return true;
 }
 
+void UKitFilo::MostrarVelo(bool Activo)
+{
+	auto* C=Personaje();
+	if(!C || !C->GetMesh()) return;
+	auto* M=C->GetMesh();
+	if(FrascoHumo) FrascoHumo->SetVisibility(false);
+	if(!Activo)
+	{
+		GestoHumo.Reset();
+		M->EmptyOverrideMaterials();
+		M->SetVisibility(true);
+		return;
+	}
+	if(!C->IsLocallyControlled() || !VeloHumo)
+	{
+		M->SetVisibility(false);
+		return;
+	}
+	for(int32 I=0;I<M->GetNumMaterials();++I) M->SetMaterial(I,VeloHumo);
+	if(auto* Anim=M->GetAnimInstance(); Anim && LanzamientoHumo)
+		GestoHumo=Anim->PlaySlotAnimationAsDynamicMontage(LanzamientoHumo,TEXT("DefaultSlot"),.045f,.11f,1.f);
+}
+
 void UKitFilo::ColocarArco()
 {
 	auto* C=Personaje();
-	if(!bArcher || EnHumo() || !C || ArmasArcher.Num()!=5) return;
+	if(!bArcher || !C || ArmasArcher.Num()!=5) return;
+	if(EnHumo())
+	{
+		if(FrascoHumo)
+		{
+			auto* Anim=C->GetMesh()->GetAnimInstance();
+			const bool Lanzando=Anim && GestoHumo.IsValid() && Anim->Montage_IsPlaying(GestoHumo.Get());
+			const float T=Lanzando ? Anim->Montage_GetPosition(GestoHumo.Get()) : 0.f;
+			FrascoHumo->SetVisibility(T>.045f && T<.45f);
+		}
+		return;
+	}
 	const auto R=C->GetActorRotation();
 	auto* M=C->GetMesh();
 	const FVector Mano=M->GetSocketLocation(TEXT("middle_01_l"));

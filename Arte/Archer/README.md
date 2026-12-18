@@ -32,3 +32,7 @@ blender -b Arte/Archer/Archer.blend --python-exit-code 1 -P Arte/Archer/validar.
 ```
 
 La validación prueba los mapas empaquetados, la suma de pesos, el ciclo de la capa y la rotación del arco con la mano. No guarda la pose de prueba.
+
+## M2 · Bomba de humo
+
+El gesto y el material de sigilo tienen [fuente y pruebas propias](../Humo/LEEME.md). El arco y la daga se ocultan durante el sigilo. No sobrescribir los recursos de Humo al regenerar Eclipse. Tras cualquier cambio del rig, verificar el anclaje de ik_hand_gun.

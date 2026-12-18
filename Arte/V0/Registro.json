@@ -1,0 +1,1474 @@
+{
+ "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple": [
+  "SkeletalMesh",
+  {
+   "/Game/Characters/Mannequins/Materials/Manny/MI_Manny_01_New": [
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_BN",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_D",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Shared/T_UE_Logo_M"
+   ],
+   "/Game/Characters/Mannequins/Materials/Manny/MI_Manny_02_New": [
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_BN",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_D",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_02_BN",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_02_D",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_02_MRA",
+    "/Game/Characters/Mannequins/Textures/Shared/T_UE_Logo_M"
+   ]
+  }
+ ],
+ "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple": [
+  "SkeletalMesh",
+  {
+   "/Game/Characters/Mannequins/Materials/Quinn/MI_Quinn_01": [
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_BN",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_D",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_D",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_N",
+    "/Game/Characters/Mannequins/Textures/Shared/T_UE_Logo_M"
+   ],
+   "/Game/Characters/Mannequins/Materials/Quinn/MI_Quinn_02": [
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_BN",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_D",
+    "/Game/Characters/Mannequins/Textures/Manny/T_Manny_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_D",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_MRA",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_01_N",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_02_D",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_02_MRA",
+    "/Game/Characters/Mannequins/Textures/Quinn/T_Quinn_02_N",
+    "/Game/Characters/Mannequins/Textures/Shared/T_UE_Logo_M"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Acople": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Anclaje": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9ArmaduraD": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Aurea": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Bahia": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Caja": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Carga": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Carretilla": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Carril": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Cielo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Colmillo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Copiloto": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Costilla": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Deriva": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Diana": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Esclusa": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Expositor": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Femur": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Firmamento": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Horizonte": []
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Garra": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9HojaAcceso": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Letrero": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Mamparo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Marco": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9MarcoAcceso": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Octava": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Plancha": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Puerto": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Quitina": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Remolque": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Reserva": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9RuedaCarga": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9SiroArco": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9SiroDaga": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9SiroFlecha": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9SiroFundidor": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9SiroPolilla": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Sonda": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Stock": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Techo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Testa": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Timon": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Turbina": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9UmbralArco": [
+  "StaticMesh",
+  {
+   "/Engine/EngineMaterials/WorldGridMaterial": [],
+   "/Game/Personajes/Eclipse/M_Eclipse": [
+    "/Game/Personajes/Eclipse/T_Eclipse_Color",
+    "/Game/Personajes/Eclipse/T_Eclipse_Luz",
+    "/Game/Personajes/Eclipse/T_Eclipse_Normal",
+    "/Game/Personajes/Eclipse/T_Eclipse_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9UmbralDaga": [
+  "StaticMesh",
+  {
+   "/Game/Personajes/Siro/M_Umbral": [
+    "/Game/Personajes/Siro/T_Umbral_Color",
+    "/Game/Personajes/Siro/T_Umbral_Luz",
+    "/Game/Personajes/Siro/T_Umbral_Normal",
+    "/Game/Personajes/Siro/T_Umbral_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9UmbralFlecha": [
+  "StaticMesh",
+  {
+   "/Game/Personajes/Siro/M_Umbral": [
+    "/Game/Personajes/Siro/T_Umbral_Color",
+    "/Game/Personajes/Siro/T_Umbral_Luz",
+    "/Game/Personajes/Siro/T_Umbral_Normal",
+    "/Game/Personajes/Siro/T_Umbral_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9UmbralHilo": [
+  "StaticMesh",
+  {
+   "/Game/Personajes/Siro/M_Umbral": [
+    "/Game/Personajes/Siro/T_Umbral_Color",
+    "/Game/Personajes/Siro/T_Umbral_Luz",
+    "/Game/Personajes/Siro/T_Umbral_Normal",
+    "/Game/Personajes/Siro/T_Umbral_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/Forja/SM_D_F9Viaducto": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/Forja/M_Forja": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Abrigo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Arcon": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Artesonado": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Botica": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Caparazon": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Carga": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Celosia": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Cristal": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Cuaderna": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Cuerno": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Dique": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Farol": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Hongo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Huevo": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Jardin": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Mascara": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Mostrador": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Parquet": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Portico": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Proyector": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Puerta": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Santuario": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Sol": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Tablon": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Tatami": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Terminal": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Tocado": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/Distrito/SM_D_Vitrina": [
+  "StaticMesh",
+  {
+   "/Game/Distrito/M_Distrito": [
+    "/Game/Distrito/T_Distrito_Color",
+    "/Game/Distrito/T_Distrito_Luz",
+    "/Game/Distrito/T_Distrito_Normal",
+    "/Game/Distrito/T_Distrito_ORM"
+   ]
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/Door/Meshes/SM_Door": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/M_FlatCol": []
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/Door/Meshes/SM_DoorFrame_Corner": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_DefaultColorway": []
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/Door/Meshes/SM_DoorFrame_Edge": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_DefaultColorway": []
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/JumpPad/Assets/Meshes/SM_CircularBand": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Interactable/JumpPad/Assets/Materials/M_SimpleGlow": []
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/JumpPad/Assets/Meshes/SM_CircularGlow": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Interactable/JumpPad/Assets/Materials/M_GradientGlow": []
+  }
+ ],
+ "/Game/LevelPrototyping/Interactable/Target/Assets/SM_TargetBaseMesh": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_DefaultColorway": []
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_ChamferCube": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_DefaultColorway": []
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_Cube": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray": [
+    "/Game/LevelPrototyping/Textures/T_GridChecker_A"
+   ]
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_Cylinder": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray": [
+    "/Game/LevelPrototyping/Textures/T_GridChecker_A"
+   ]
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_Plane": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_DefaultColorway": []
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_QuarterCylinder": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray": [
+    "/Game/LevelPrototyping/Textures/T_GridChecker_A"
+   ]
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_QuarterCylinderOuter": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray": [
+    "/Game/LevelPrototyping/Textures/T_GridChecker_A"
+   ]
+  }
+ ],
+ "/Game/LevelPrototyping/Meshes/SM_Ramp": [
+  "StaticMesh",
+  {
+   "/Game/LevelPrototyping/Materials/MI_PrototypeGrid_Gray": [
+    "/Game/LevelPrototyping/Textures/T_GridChecker_A"
+   ]
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Cerco": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoAmbar": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Cofre": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoVerde": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Metal": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Corona": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoMorado": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Lampara": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Esquirla": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoMorado": [],
+   "/Game/Nave/Materiales/MI_Nave_Lampara": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Llave": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoVerde": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Mina": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoAmbar": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Lampara": [],
+   "/Game/Nave/Materiales/MI_Nave_Metal": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Tapa": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoVerde": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Metal": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Trampa": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoAmbar": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Metal": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/Botin/SM_Bio_Yelmo": [
+  "StaticMesh",
+  {
+   "/Game/Nave/Materiales/MI_Nave_FrascoMorado": [],
+   "/Game/Nave/Materiales/MI_Nave_Grafito": [],
+   "/Game/Nave/Materiales/MI_Nave_Oro": []
+  }
+ ],
+ "/Game/Minas/SM_M_Agua": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Agua": [
+    "/Game/Minas/T_Agua"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Ala": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Brillo": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Gruta": [
+    "/Game/Minas/T_Esporas",
+    "/Game/Minas/T_Gruta"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Broca": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Pozo": [
+    "/Game/Minas/T_Faros",
+    "/Game/Minas/T_Pozo"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Cierre": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Colonia": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Colonia": [
+    "/Game/Minas/T_Colonia"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Corona": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Azurita": []
+  }
+ ],
+ "/Game/Minas/SM_M_Cueva": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Explanada": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Explanada": [
+    "/Game/Minas/T_Explanada"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Fauces": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Gruta": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Gruta": [
+    "/Game/Minas/T_Esporas",
+    "/Game/Minas/T_Gruta"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Huso": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Industria": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Lanzadera": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Colonia": [
+    "/Game/Minas/T_Colonia"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Losa": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_LuzGruta": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_LuzGruta": [
+    "/Game/Minas/T_LuzGruta"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Matriarca": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Murcielago": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Pata": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Pozo": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Pozo": [
+    "/Game/Minas/T_Faros",
+    "/Game/Minas/T_Pozo"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Prisma": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Pozo": [
+    "/Game/Minas/T_Faros",
+    "/Game/Minas/T_Pozo"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Rayos": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Rayos": [
+    "/Game/Minas/T_Rayos"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Seda": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Sima": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Tren": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Colonia": [
+    "/Game/Minas/T_Colonia"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_UltimaOrden": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Vapor": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Vapor": [
+    "/Game/Minas/T_Vapor"
+   ]
+  }
+ ],
+ "/Game/Minas/SM_M_Viuda": [
+  "StaticMesh",
+  {
+   "/Game/Minas/M_Minas": [
+    "/Game/Minas/T_Minas_Color",
+    "/Game/Minas/T_Minas_Luz",
+    "/Game/Minas/T_Minas_Normal",
+    "/Game/Minas/T_Minas_ORM"
+   ]
+  }
+ ],
+ "/Game/Nave/Mallas/SM_CuboBiselado": [
+  "StaticMesh",
+  {
+   "/Engine/EngineMaterials/WorldGridMaterial": []
+  }
+ ],
+ "/Game/Personajes/Eclipse/SKM_Eclipse": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Eclipse/M_Eclipse": [
+    "/Game/Personajes/Eclipse/T_Eclipse_Color",
+    "/Game/Personajes/Eclipse/T_Eclipse_Luz",
+    "/Game/Personajes/Eclipse/T_Eclipse_Normal",
+    "/Game/Personajes/Eclipse/T_Eclipse_ORM"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Efectos/SM_Anillo": [
+  "StaticMesh",
+  {
+   "/Engine/EngineMaterials/WorldGridMaterial": []
+  }
+ ],
+ "/Game/Personajes/Filo/Efectos/SM_Espadita": [
+  "StaticMesh",
+  {
+   "/Engine/EngineMaterials/WorldGridMaterial": []
+  }
+ ],
+ "/Game/Personajes/Filo/Efectos/SM_Tajo": [
+  "StaticMesh",
+  {
+   "/Engine/EngineMaterials/WorldGridMaterial": []
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Arma_Katana": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/M_Filo": [
+    "/Game/Personajes/Filo/T_Filo_AO",
+    "/Game/Personajes/Filo/T_Filo_Color",
+    "/Game/Personajes/Filo/T_Filo_Emisivo",
+    "/Game/Personajes/Filo/T_Filo_Metalico",
+    "/Game/Personajes/Filo/T_Filo_Normal",
+    "/Game/Personajes/Filo/T_Filo_Rugosidad"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Arma_Nodachi": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/M_Filo": [
+    "/Game/Personajes/Filo/T_Filo_AO",
+    "/Game/Personajes/Filo/T_Filo_Color",
+    "/Game/Personajes/Filo/T_Filo_Emisivo",
+    "/Game/Personajes/Filo/T_Filo_Metalico",
+    "/Game/Personajes/Filo/T_Filo_Normal",
+    "/Game/Personajes/Filo/T_Filo_Rugosidad"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Equipo_Casco": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/M_Filo": [
+    "/Game/Personajes/Filo/T_Filo_AO",
+    "/Game/Personajes/Filo/T_Filo_Color",
+    "/Game/Personajes/Filo/T_Filo_Emisivo",
+    "/Game/Personajes/Filo/T_Filo_Metalico",
+    "/Game/Personajes/Filo/T_Filo_Normal",
+    "/Game/Personajes/Filo/T_Filo_Rugosidad"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Equipo_Grebas": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/M_Filo": [
+    "/Game/Personajes/Filo/T_Filo_AO",
+    "/Game/Personajes/Filo/T_Filo_Color",
+    "/Game/Personajes/Filo/T_Filo_Emisivo",
+    "/Game/Personajes/Filo/T_Filo_Metalico",
+    "/Game/Personajes/Filo/T_Filo_Normal",
+    "/Game/Personajes/Filo/T_Filo_Rugosidad"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/Ronin/M_Ronin": [
+    "/Game/Personajes/Filo/Ronin/T_Ronin_Color",
+    "/Game/Personajes/Filo/Ronin/T_Ronin_Normal",
+    "/Game/Personajes/Filo/Ronin/T_Ronin_ORM"
+   ]
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Veta_Aguijon": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/Equipo/M_Veta_Jade": []
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Veta_Coraza": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/Equipo/M_Veta_Cobre": [],
+   "/Game/Personajes/Filo/Equipo/M_Veta_Jade": [],
+   "/Game/Personajes/Filo/Equipo/M_Veta_Laca": []
+  }
+ ],
+ "/Game/Personajes/Filo/Equipo/SKM_Veta_Sode": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/Equipo/M_Veta_Cobre": [],
+   "/Game/Personajes/Filo/Equipo/M_Veta_Jade": [],
+   "/Game/Personajes/Filo/Equipo/M_Veta_Laca": []
+  }
+ ],
+ "/Game/Personajes/Filo/SKM_Filo": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Filo/M_Filo": [
+    "/Game/Personajes/Filo/T_Filo_AO",
+    "/Game/Personajes/Filo/T_Filo_Color",
+    "/Game/Personajes/Filo/T_Filo_Emisivo",
+    "/Game/Personajes/Filo/T_Filo_Metalico",
+    "/Game/Personajes/Filo/T_Filo_Normal",
+    "/Game/Personajes/Filo/T_Filo_Rugosidad"
+   ]
+  }
+ ],
+ "/Game/Personajes/Isamu/SK_Isamu": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Isamu/M_Isamu": [
+    "/Game/Personajes/Isamu/T_Isamu_Color",
+    "/Game/Personajes/Isamu/T_Isamu_ORM"
+   ]
+  }
+ ],
+ "/Game/Personajes/Siro/SKM_Siro": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Siro/M_Archer": [
+    "/Game/Distrito/Forja/T_Forja_Color",
+    "/Game/Distrito/Forja/T_Forja_Luz",
+    "/Game/Distrito/Forja/T_Forja_Normal",
+    "/Game/Distrito/Forja/T_Forja_ORM"
+   ]
+  }
+ ],
+ "/Game/Personajes/Siro/SKM_Umbral": [
+  "SkeletalMesh",
+  {
+   "/Game/Personajes/Siro/M_Umbral": [
+    "/Game/Personajes/Siro/T_Umbral_Color",
+    "/Game/Personajes/Siro/T_Umbral_Luz",
+    "/Game/Personajes/Siro/T_Umbral_Normal",
+    "/Game/Personajes/Siro/T_Umbral_ORM"
+   ]
+  }
+ ]
+}

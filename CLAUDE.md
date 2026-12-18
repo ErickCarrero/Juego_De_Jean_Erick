@@ -183,3 +183,7 @@ El reloj de dificultad solo avanza en la expedición a Veta-9. La sala de entren
 ## Bioprospectores · 17 de diciembre de 2026
 
 Consultar [el estado de integración](Docs/Bioprospectores.md) y [las pruebas](Source/JeanErick/Sistema/LEEME.md). Archer mantiene la carga hasta soltar. En la mina hay captura, recursos vendibles y cuota por ciclo. Los modelos activos de Siro son anteriores al paquete Veta34. Mantener el aspecto de Filo.
+
+## Revisión visual del 18 de diciembre de 2026
+
+Consultar [la guía V0](Arte/Guia-arte.md) y [las pruebas](Arte/V0/LEEME.md) antes de sustituir componentes. Revisar las rutas activas de Forja y Minas y conservar las colisiones ocultas. La fase V1 requiere una instrucción posterior. Archer emplea [Bomba de humo](Arte/Humo/LEEME.md) en M2, con lanzamiento en Blender y silueta local tramada. No reutilizar la parada anterior. Para captura y tiempos usar corridas independientes. FotosViaje se guarda en Saved/FotosViaje.

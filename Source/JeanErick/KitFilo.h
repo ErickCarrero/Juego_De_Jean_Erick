@@ -262,6 +262,14 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmasArcher;
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> AnimTensar;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> LanzamientoHumo;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> VeloHumo;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> FrascoHumo;
+	TWeakObjectPtr<UAnimMontage> GestoHumo;
+	void MostrarVelo(bool Activo);
 	TWeakObjectPtr<UAnimMontage> PoseTiro;
 	FDelegateHandle EnlaceArco;
 	void ColocarArco();
