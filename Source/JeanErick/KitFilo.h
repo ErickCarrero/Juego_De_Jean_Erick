@@ -536,6 +536,7 @@ private:
 	int32 AvisosTela = 0;
 	int32 GolpeCombo = 0;
 	float CdPaso = 0.f;
+	float PreparacionHumo = 0.f;
 	float HumoRestante = 0.f;
 	float CdHumo = 0.f;
 	float RecargaHumo() const { return FMath::Max(2.f,Enfriamiento(8.f)); }

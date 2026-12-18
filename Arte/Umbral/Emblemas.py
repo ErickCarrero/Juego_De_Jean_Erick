@@ -1,66 +1,114 @@
-# Rasterizador de sprites del HUD, coordenadas de diseño de 100 puntos
-from PIL import Image,ImageDraw
-from math import sin,cos,pi
+"""Blender -b -P Emblemas.py -- carpeta_nueva"""
+import bpy as b,sys,math as m
 from pathlib import Path
-import random
-folder=Path(__file__).parent
-for i,name in enumerate('Corte Ruptura Guardia Rodar Paso Corona Picada Arco Daga'.split()):
- r=random.Random(i)
- a,b,c=['#15708b #51ffef #e0ffff','#ac321f #ff982e #fff9c2','#244ea1 #47baff #e9ffff','#19538a #86eaff #f5fdff','#482093 #bd70ff #fff6ff','#971547 #ff5061 #fff1bb','#18629c #3ae6ff #efffff','#007676 #3effeb #f8ffbf','#a61f26 #ff7833 #ffffc4'][i].split()
- if i in (0,1):continue
- a,b,c=('#331463','#c276ff','#f6eaff') if i%2 else ('#482188','#758dff','#edeaff')
- k='#0a081c'
- im=Image.new('RGB',(400,400),k);d=ImageDraw.Draw(im)
- def p(col,*xy):d.polygon([int(v*4) for v in xy],fill=col)
- def o(col,x,y,t):d.ellipse(((x-t)*4,(y-t)*4,(x+t)*4,(y+t)*4),fill=col)
- def l(col,w,*xy):d.line([int(v*4) for v in xy],fill=col,width=int(w*4),joint='curve')
- p(a,0,12,97,0,100,57,5,100,0,96)
- for j in range(16):
-  x=r.randint(-55,120);y=r.randint(-10,110);p(k,x,y,x+58,y-33,x+8,y)
- for j in range(19):o(b,r.randint(3,97),r.randint(3,97),r.uniform(.48,1.65))
- def flare(x,y,t):
-  p(c,x-t,y,x-2,y-2,x,y-t*1.3,x+2,y-2,x+t,y,x+2,y+2,x,y+t*1.3,x-2,y+2)
- def blade(x,y,t,h):
-  def sh(color,*vs):
-   out=[]
-   for u,v in zip(vs[::2],vs[1::2]):out.extend([x+h*(u*cos(t)-v*sin(t)),y+h*(v*cos(t)+u*sin(t))])
-   p(color,*out)
-  sh(k,-22,-5,-4,-5,-4,-16,4,-16,5,-9,49,-9,68,0,49,9,5,9,4,16,-4,16,-4,5,-22,5)
-  sh(b,-20,-2,0,-2,0,2,-20,2);sh(b,2,-6,49,-6,63,0,46,6,2,6);sh(c,2,-6,49,-6,63,0,2,0);sh(c,-2,-13,3,-11,3,11,-2,13)
+dest=Path(sys.argv[-1])
+dest.mkdir(exist_ok=True,parents=True)
+assert not (dest/'Emblemas.blend').exists(), 'Usa otra carpeta para conservar ediciones'
+b.ops.wm.read_factory_settings(use_empty=True)
+s=b.context.scene
+s.render.engine='CYCLES'
+s.cycles.samples=5
+s.cycles.use_denoising=False
+s.render.resolution_x=s.render.resolution_y=256
+s.render.resolution_percentage=100
+s.render.film_transparent=True
+s.view_settings.view_transform='Standard'
+b.ops.object.camera_add(location=(0,0,300))
+cam=s.camera=b.context.object
+cam.data.type='ORTHO'
+cam.data.ortho_scale=100
+dark,plum,v,pink,ice,w,gold,blue='100c25 331858 9451fa ff70db b0edff fff7ff ffd180 539bfe'.split()
+def paint(c):
+ if c in b.data.materials:return b.data.materials[c]
+ mat=b.data.materials.new(c)
+ mat.use_nodes=True
+ n=mat.node_tree.nodes.new('ShaderNodeEmission')
+ mat.diffuse_color=n.inputs[0].default_value=[(x/255)**2.2 for x in bytes.fromhex(c)]+[1]
+ mat.node_tree.links.new(n.outputs[0],mat.node_tree.nodes['Material Output'].inputs[0])
+ return mat
+def poly(c,*pts):
+ global z
+ z+=.25
+ me=b.data.meshes.new(c)
+ me.from_pydata([(dx+x,y,z) for x,y in pts],[],[list(range(len(pts)))])
+ ob=b.data.objects.new(c,me)
+ group.objects.link(ob)
+ me.materials.append(paint(c))
+ ob.modifiers.new('Relieve','SOLIDIFY').thickness=.07
+def disk(c,x,y,r):
+ poly(c,*[(x+r*m.cos(i*m.pi/24),y+r*m.sin(i*m.pi/24)) for i in range(48)])
+def arc(c,x,y,r,start,end,t):
+ def pt(i,d):a=m.radians(start+(end-start)*i/44);return x+d*m.cos(a),y+d*m.sin(a)
+ poly(c,*[pt(i,r) for i in range(45)],*[pt(i,r-t*(1-i/45)) for i in reversed(range(45))])
+def spark(c,x,y,r):
+ poly(c,(x-r,y),(x-2,y+2),(x,y+r*1.4),(x+2,y+2),(x+r,y),(x+2,y-2),(x,y-r*1.4),(x-2,y-2))
+def weapon(x,y,angle,size,accent,arrow=False):
+ a=m.radians(angle)
+ def p(c,*pts):
+  poly(c,*[(x+size*(i*m.cos(a)-j*m.sin(a)),y+size*(j*m.cos(a)+i*m.sin(a))) for i,j in pts])
+ if arrow:
+  p(dark,(-51,0),(-43,13),(-25,5),(13,5),(6,19),(53,0),(6,-19),(13,-5),(-25,-5),(-43,-13))
+  p(accent,(-50,0),(-41,10),(-25,3),(19,3),(12,14),(49,0),(12,-14),(19,-3),(-25,-3),(-41,-10))
+  p(w,(-44,0),(-30,3),(19,3),(12,14),(49,0))
+ else:
+  p(dark,(-47,6),(-24,6),(-30,21),(-14,13),(-11,9),(17,12),(52,0),(14,-12),(-11,-9),(-14,-13),(-30,-21),(-24,-6),(-47,-6))
+  p(ice,(-44,4),(-18,4),(-18,-4),(-44,-4))
+  p(accent,(-16,6),(18,9),(48,0),(12,-9),(-16,-6))
+  p(w,(-16,6),(18,9),(48,0),(-16,0))
+  p(gold,(-26,16),(-15,10),(-15,-10),(-26,-16),(-21,0))
+  p(plum,(-19,5),(-14,0),(-19,-5),(-24,0))
+names='Arco Daga Guardia Rodar Paso Corona Picada'.split()
+for i,name in enumerate(names):
+ dx=i*120
+ z=0
+ group=b.data.collections.new(name)
+ s.collection.children.link(group)
+ poly(dark,(-50,-50),(50,-50),(50,50),(-50,50))
+ disk(plum,0,0,47)
+ for j in (-35,-26,16,34):
+  poly('522788',(-50,j-13),(50,j+10),(50,j+15))
+ arc(v,0,0,46,120,345,2)
  if i==0:
-  for j in [0,15,30]:
-   p(b,4,78+j,29,32+j,93,4+j,49,37+j,35,55+j);p(c,4,78+j,29,32+j,93,4+j,35,39+j)
-  flare(73,42,11)
- if i in [1,8]:
-  if i==8:blade(67,74,-2.36,1)
-  else:p(b,8,88,7,44,28,67,54,41,44,74,85,68,43,88,55,99)
-  blade(26,73,-.78,1.28 if i==1 else 1.04);flare(28,73,14)
- if i==2:
-  p(k,10,21,50,5,90,21,83,66,50,97,17,66);p(b,16,25,50,11,84,25,78,62,50,89,22,62)
-  p(a,23,30,50,17,77,30,71,59,50,80,29,59);p(c,50,13,51,85,27,60,20,28);flare(63,38,16)
- if i in [3,4]:
-  if i==3:
-   for j in range(3):d.arc((32+18*j,32+18*j,368-18*j,368-18*j),-110+j*90,130+j*90,fill=b,width=12)
-  else:
-   for j in [20,38,56]:p(b,0,j+27,61,j-3,53,j+7)
-  o(k,66,29,13);o(c,66,29,9)
-  l(k,13,28,52,44,33,63,43,74,57,91,40);l(b,7,28,52,44,33,63,43,74,57,91,40)
-  l(c,9,13,84,37,66,58,45);l(b,8,43,60,62,68,47,88);p(c,31,67,47,39,65,37,54,58)
- if i==5:
-  o(k,50,50,30);o(b,50,50,23);o(k,50,50,19)
-  for j in range(6):
-   t=j*pi/3;blade(50+30*cos(t),50+30*sin(t),t+1.16,.51)
-  flare(50,50,15)
- if i==6:
-  blade(50,23,pi/2,.98);p(b,1,58,37,76,62,76,99,54,80,79,96,92,9,92,20,80);flare(50,79,16)
- if i==7:
-  l(c,2,10,19,21,79,80,89);l(k,13,7,16,37,13,66,34,87,63,83,93);l(b,7,7,16,37,13,66,34,87,63,83,93);l(c,4,13,87,84,16)
-  p(c,60,20,93,7,80,40,78,22);p(b,8,91,10,74,33,61,26,84);flare(65,35,10)
- if i==4:
-  for j in range(3):l(c,2,12,40+8*j,35,29+8*j)
- if i==5:
-  p(k,0,58,100,35,100,100,0,100)
-  for j in range(3):blade(22+27*j,49-10*j,1.8,.68)
- if i==6:
-  for j in [-1,1]:blade(50+j*10,26,pi/2-j*.58,.88)
- im.resize((128,128),Image.Resampling.LANCZOS).save(folder/('T_Hab_U_'+name+'.png'))
+  poly(ice,(-43,23),(-32,-34),(24,-43),(-36,-38))
+  arc(pink,-18,-18,48,-31,121,10)
+  arc(w,-18,-18,48,121,-31,6)
+  weapon(0,0,45,1.19,pink,True)
+ elif i==1:
+  arc(pink,6,3,41,174,359,14)
+  arc(w,6,3,41,206,360,4)
+  weapon(0,3,38,1.13,v)
+  spark(ice,-28,25,9)
+ elif i==2:
+  for x,y,r in [(28,19,15),(14,30,12),(5,16,10),(20,9,11)]:
+   disk(w,x,y,r);disk(ice,x+1,y-4,r*.81)
+  disk(w,-8,-11,30);disk(v,-8,-11,26);disk(dark,-4,-15,22)
+  poly(gold,(-7,15),(4,25),(13,14),(2,5))
+  spark(pink,-9,-11,13)
+ elif i==3:
+  arc(blue,0,0,44,-90,203,15)
+  arc(ice,0,0,44,91,325,8)
+  disk(w,15,12,9)
+  poly(w,(-31,3),(-11,21),(3,15),(11,-3),(-6,-13),(9,-20),(32,-8),(14,-29),(-14,-24),(-23,-11),(-6,1),(-10,10))
+  poly(ice,(-43,-10),(-18,7),(-13,5))
+ elif i==4:
+  for j in (-1,1):weapon(2,24*j,24*j,.79,pink)
+  weapon(3,0,0,.92,v)
+ elif i==5:
+  for j in (-1,1):weapon(29*j,6,-103,.74,pink)
+  weapon(0,0,-103,1,gold)
+  spark(pink,21,-30,8)
+ elif i==6:
+  for j in range(9):
+   a=j*.698
+   poly(gold,(13,-21),(22,-17),(max(-45,min(46,20+38*m.cos(a))),max(-46,-20+38*m.sin(a))))
+  disk(pink,21,-20,15)
+  spark(w,21,-20,15)
+  weapon(-7,8,-45,1.04,blue,True)
+ cam.location.x=dx
+ cam.keyframe_insert(data_path='location',frame=i+1)
+ s.frame_set(i+1)
+ s.render.filepath=str(dest/('T_Hab_U_'+name+'.png'))
+ b.ops.render.render(write_still=True)
+s.frame_end=7
+s.frame_set(1)
+b.ops.wm.save_as_mainfile(filepath=str(dest/'Emblemas.blend'),compress=True)

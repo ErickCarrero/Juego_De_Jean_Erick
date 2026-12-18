@@ -26,7 +26,7 @@ for f in range(39):
   pt=PB['middle_01_r'].head.copy()+Vector((0,-3,0));release=pt.copy()
  else:
   t=min(1,(f-15)/12)
-  pt=release.lerp(Vector((-5,-38,4)),t)+Vector((0,0,4.905*4*t*(1-t)))
+  pt=release.lerp(Vector((-4,-9,4)),t)+Vector((0,0,4.905*4*t*(1-t)))
  prop.matrix=Matrix.Translation(pt)@Matrix.Rotation(.12*f+.22*max(0,f-15),4,'X')
  prop.keyframe_insert('location',frame=f);prop.keyframe_insert('rotation_quaternion',frame=f)
 exec(rig[rig.index('for nombre, (ini, fin, loop) in ANIMS.items():'):])

@@ -832,14 +832,14 @@ void UInterfazJE::PrepararPrueba()
 			Foto(TEXT("A16_prepara"));
 		});
 		En(17.72f,[Foto](){Foto(TEXT("NubePlena"));});
-		En(17.48f,[Foto](){Foto(TEXT("A17_nube"));});
-		En(17.16f,[Foto,VerHumo](){VerHumo(true); Foto(TEXT("A14_humo"));});
+		En(17.48f,[Foto,VerHumo](){VerHumo(true); Foto(TEXT("A17_nube"));});
+		En(17.16f,[Foto,VerHumo](){VerHumo(false); Foto(TEXT("A14_humo"));});
 		En(18.72f,[VerHumo](){VerHumo(true);});
-		En(18.92f,[VerHumo](){VerHumo(false);});
+		En(18.92f,[VerHumo](){VerHumo(true);});
 		En(19.f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
 		En(19.14f,[Entrada](){Entrada(EKeys::RightMouseButton,false);});
-		En(19.22f,[VerHumo,Foto](){VerHumo(false); Foto(TEXT("A15_visible"));});
-		En(19.5f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
+		En(19.45f,[VerHumo,Foto](){VerHumo(false); Foto(TEXT("A15_visible"));});
+		En(19.9f,[this](){UE_LOG(LogTemp,Display,TEXT("PRUEBA_ARCHER_FIN"));PedirSalir();});
 		return;
 	}
 

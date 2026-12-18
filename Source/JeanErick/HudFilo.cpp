@@ -283,25 +283,7 @@ namespace
 			Caja(Capa + 1, FVector2f(2.f, 2.f), T - FVector2f(4.f, 4.f), EstiloUI::Redondo(), Activa.Get(false) ? FLinearColor(0.52f,0.16f,0.028f) : EstiloUI::Oscuro);
 
 			const int32 J=Fuente.IsValid() && Fuente->EsArcher() ? 1 : 0;
-			if(J && Icono==EIconoHabilidadFilo::Guardia)
-			{
-				// Bomba con mecha y penacho de humo.
-				const FLinearColor Violeta(.44f,.14f,1.f), Blanco(.92f,.82f,1.f), Fondo(.065f,.018f,.16f);
-				auto Mancha=[&](float X,float Y,float W,float H,FLinearColor Color)
-				{
-					Caja(Capa+2,FVector2f(X*T.X,Y*T.Y),FVector2f(W*T.X,H*T.Y),EstiloUI::Redondo(),Color);
-				};
-				Mancha(.07f,.07f,.86f,.86f,Fondo);
-				Mancha(.18f,.43f,.49f,.45f,Violeta);
-				Mancha(.24f,.49f,.36f,.33f,Fondo);
-				Mancha(.28f,.52f,.16f,.09f,Blanco);
-				Mancha(.39f,.35f,.21f,.11f,Blanco);
-				Mancha(.5f,.26f,.08f,.14f,Violeta);
-				Mancha(.54f,.19f,.21f,.12f,Blanco);
-				Mancha(.66f,.12f,.18f,.16f,Blanco);
-				Mancha(.76f,.21f,.13f,.12f,Violeta);
-			}
-			else Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[J],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
+			Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[J],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
 			if(J && Icono==EIconoHabilidadFilo::Guardia && Fuente->EnHumo())
 				Caja(Capa+6,FVector2f(3,T.Y-8),FVector2f((T.X-6)*Fuente->FraccionHumo(),5),EstiloUI::Blanco(),EstiloUI::Cian);
 			if(J && Icono==EIconoHabilidadFilo::Combo && Fuente->TensionArco()>0)

@@ -549,6 +549,38 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			if(!EstaMuerto()) AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation()-FVector(0,0,52),.62f,.36f,5);
 		}
 	}
+	// El frasco toca el suelo en el fotograma 27. Primero la nube, después el velo.
+	if(PreparacionHumo>0.f)
+	{
+		const float Antes=PreparacionHumo;
+		PreparacionHumo=FMath::Max(0.f,Antes-DeltaTime);
+		if(EstaMuerto() || !bArcher)
+		{
+			PreparacionHumo=0.f;
+			GestoHumo.Reset();
+			if(FrascoHumo) FrascoHumo->SetVisibility(false);
+		}
+		else if(Antes>.06f && PreparacionHumo<=.06f)
+		{
+			if(FrascoHumo) FrascoHumo->SetVisibility(false);
+			const FVector Punto=C->GetActorLocation()+C->GetActorForwardVector()*9.-FVector(0,0,C->GetSimpleCollisionHalfHeight()-4.);
+			AudioJE::Mundo(C,TEXT("Eclipse_Cortina"),Punto,.88f);
+			Orla(Punto,FVector::UpVector,184,.23f);
+			for(int32 J=0;J<6;++J)
+			{
+				const FVector L=FVector(64,0,17).RotateAngleAxis(60*J,FVector::UpVector);
+				AEfectoNiebla::Crear(GetWorld(),Punto+L,1.42f,.97f,4,true);
+			}
+			AEfectoNiebla::Crear(GetWorld(),Punto,1.88f,1.3f,15,true);
+			AEfectoNiebla::Crear(GetWorld(),Punto+FVector(0,0,66),1.55f,.91f,9,true);
+			PreparacionHumo=.06f;
+		}
+		else if(PreparacionHumo<=0.f)
+		{
+			HumoRestante=2.f;
+			MostrarVelo(true);
+		}
+	}
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
@@ -704,28 +736,14 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			!bEsqAhora && !Paso && !Lluvia && !Aereo && !(Combate && Combate->Ocupado());
 		if(LanzarHumo)
 		{
-			HumoRestante=2.f;
+			PreparacionHumo=.51f;
 			CdHumo=RecargaHumo();
-			MostrarVelo(true);
+			if(auto* Anim=C->GetMesh()->GetAnimInstance(); Anim && LanzamientoHumo)
+				GestoHumo=Anim->PlaySlotAnimationAsDynamicMontage(LanzamientoHumo,TEXT("DefaultSlot"),.045f,.11f,1.f);
 			for(auto Arma:ArmasArcher) if(Arma) Arma->SetVisibility(false);
 			if(ResplandorArco) ResplandorArco->SetVisibility(false);
 			const FVector Base=C->GetActorLocation()-FVector(0,0,74);
-			Ocupado=.46f;
-			// El sigilo comienza al pulsar. Sólo la nube espera el contacto del frasco.
-			Despues(.44f,[this]()
-			{
-				if(!EnHumo() || !Personaje()) return;
-				const FVector Punto=Personaje()->GetActorLocation()+Personaje()->GetActorForwardVector()*38.-FVector(0,0,80);
-				AudioJE::Mundo(Personaje(),TEXT("Eclipse_Cortina"),Punto,.88f);
-				Orla(Punto,FVector::UpVector,184,.23f);
-				for(int32 J=0;J<6;++J)
-				{
-					const FVector L=FVector(64,0,17).RotateAngleAxis(60*J,FVector::UpVector);
-					AEfectoNiebla::Crear(GetWorld(),Punto+L,1.42f,.97f,4,true);
-				}
-				AEfectoNiebla::Crear(GetWorld(),Punto,1.88f,1.3f,15,true);
-				AEfectoNiebla::Crear(GetWorld(),Punto+FVector(0,0,66),1.55f,.91f,9,true);
-			});
+			Ocupado=.51f;
 			AudioJE::Mundo(C,TEXT("Eclipse_Frasco"),Base,.65f);
 		}
 		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),LanzarHumo || bEsqAhora || Paso || Lluvia || Aereo);
@@ -3266,8 +3284,9 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 		EnlaceArco=C->GetMesh()->RegisterOnBoneTransformsFinalizedDelegate(
 			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this,&UKitFilo::ColocarArco));
 	}
-	if(HumoRestante>0.f)
+	if(HumoRestante>0.f || PreparacionHumo>0.f)
 	{
+		PreparacionHumo=0.f;
 		HumoRestante=0.f;
 		MostrarVelo(false);
 	}
@@ -3316,8 +3335,6 @@ void UKitFilo::MostrarVelo(bool Activo)
 		return;
 	}
 	for(int32 I=0;I<M->GetNumMaterials();++I) M->SetMaterial(I,VeloHumo);
-	if(auto* Anim=M->GetAnimInstance(); Anim && LanzamientoHumo)
-		GestoHumo=Anim->PlaySlotAnimationAsDynamicMontage(LanzamientoHumo,TEXT("DefaultSlot"),.045f,.11f,1.f);
 }
 
 // Ondas de Blender. No participan en colisión ni en las búsquedas de blancos.
@@ -3443,14 +3460,14 @@ void UKitFilo::ColocarArco()
 {
 	auto* C=Personaje();
 	if(!bArcher || !C || ArmasArcher.Num()!=5) return;
-	if(EnHumo())
+	if(EnHumo() || PreparacionHumo>0.f)
 	{
 		if(FrascoHumo)
 		{
 			auto* Anim=C->GetMesh()->GetAnimInstance();
 			const bool Lanzando=Anim && GestoHumo.IsValid() && Anim->Montage_IsPlaying(GestoHumo.Get());
 			const float T=Lanzando ? Anim->Montage_GetPosition(GestoHumo.Get()) : 0.f;
-			FrascoHumo->SetVisibility(T>.045f && T<.45f);
+			FrascoHumo->SetVisibility(PreparacionHumo>.06f && T>.045f && T<.45f);
 		}
 		return;
 	}
