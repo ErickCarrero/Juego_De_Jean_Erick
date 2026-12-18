@@ -1,4 +1,6 @@
 #include "SangreJE.h"
+#include "Distrito.h"
+#include "MonstruoPrueba.h"
 #include "GameFramework/Pawn.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -61,11 +63,15 @@ ASangreJE* ASangreJE::Crear(const AActor* Herido, const FVector& Donde, const FV
 	}
 	GSalpicaduras.Add(S);
 	S->Dueno = Herido;
-	S->Malla->SetStaticMesh(Esfera);
+	const bool Fauna=Herido && Herido->IsA<AMonstruoPrueba>();
+	UStaticMesh* Particula=Fauna?Distrito::Fauna<UStaticMesh>(Herido->IsA<APolillaVeta>() ? TEXT("SM_Polvo") :
+		Herido->IsA<AFundidorVeta>() ? TEXT("SM_Chispas") : TEXT("SM_Savia")):nullptr;
+	S->Malla->SetStaticMesh(Particula?Particula:Esfera);
+
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Material, S);
 	M->SetVectorParameterValue(TEXT("Color"), Color);
 	M->SetScalarParameterValue(TEXT("Roughness"), 0.4f);
-	S->Malla->SetMaterial(0, M);
+	S->Malla->SetMaterial(0, Particula?Particula->GetMaterial(0):M);
 	S->Manchas->SetStaticMesh(Disco);
 	// Las manchas van mates: planas y brillantes reflejarian la luz del techo y se verian blancas.
 	UMaterialInstanceDynamic* Mate = UMaterialInstanceDynamic::Create(Material, S);
@@ -141,7 +147,7 @@ void ASangreJE::Tick(float DeltaSeconds)
 				G.Giro = G.Vel.ToOrientationQuat();
 				// Estirada en la direccion en que vuela.
 				const float Encoge = G.VidaAire < 1.f ? 1.f - Edad / G.VidaAire : 1.f;
-				Escala = FVector(1.f + G.Vel.Size() / 315.f, 1.f, 1.f) * (G.Radio * Encoge / 50.f);
+				Escala = FVector(1.f + G.Vel.Size() / 315.f, 1.f, 1.f) * (G.Radio * Encoge / (Malla->GetStaticMesh()->GetBounds().SphereRadius < 20.f ? 5.f : 50.f));
 				bQueda = true;
 			}
 		}

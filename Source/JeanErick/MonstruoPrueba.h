@@ -59,6 +59,13 @@ protected:
 	TObjectPtr<UStaticMeshComponent> ProyectilVeta;
 
 private:
+	void VestirFauna();
+	void MostrarFauna(float Tamano);
+	UPROPERTY(Transient)
+	TObjectPtr<class USkeletalMeshComponent> PielFauna;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UAnimSequence>> ClipsFauna;
+	int32 PoseFauna=INDEX_NONE;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Patas;
 	FVector PosAnterior=FVector::ZeroVector;

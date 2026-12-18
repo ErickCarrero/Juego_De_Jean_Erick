@@ -7,6 +7,10 @@
 // Agrupa por malla durante el montaje. Los soportes físicos permanecen en los actores originales.
 namespace Distrito
 {
+template<class T> inline T* Fauna(const FString& Nombre)
+{
+	return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Fauna/%s.%s"),*Nombre,*Nombre));
+}
 inline UStaticMesh* Buscar(const TCHAR* Nombre)
 {
 	const FString Ruta=FString::Printf(TEXT("/Game/Distrito/%sSM_D_%s.SM_D_%s"),FCString::Strncmp(Nombre,TEXT("F9"),2)==0 ? TEXT("Forja/") : TEXT(""),Nombre,Nombre);

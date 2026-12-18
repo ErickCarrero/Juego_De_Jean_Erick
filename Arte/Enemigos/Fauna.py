@@ -21,6 +21,22 @@ for i,h in enumerate(palette):
  maps['ORM'][l,d,2]=[.5,.7,.64,0,.2,.1,.21,.1,0,.24,.04,.14,.24,.36,.32,.18][i]
  maps['Luz'][l,d,:3]=col*(.95 if i in (7,10,11,12) else .42*vein[:,:,None] if i in (5,13) else 0.)
  if i>=8:maps['Normal'][l,d]=maps['Normal'][l.start-1024:l.stop-1024,d]
+# Pigmentación orgánica. Las celdas 3 y 9 corresponden a membrana y piel.
+for idx in (3,9,4,14,8):
+ l=slice(idx//4*n,idx//4*n+n);d=slice(idx%4*n,idx%4*n+n)
+ cells=noise(27,21)+.26*g+.42*warp
+ furrow=np.exp(-9*abs(cells))
+ ridges=np.sin(76*y+warp*3+f+g*.2)
+ specks=np.clip((noise(67,70)+.22*g-1.1)*2,0,1)
+ height=.16*f+.048*z+.17*rock-.46*furrow+.2*ridges
+ base=np.array({3:[.83,.17,.044],9:[.37,.205,.236],4:[.26,.27,.34],14:[.16,.13,.23],8:[.81,.66,.44]}[idx])
+ tone=1+.26*f+.12*warp+.09*g-.39*furrow-.42*specks+.1*ridges
+ maps['Color'][l,d,:3]=np.clip(tone[:,:,None]*base,0,1)
+ maps['ORM'][l,d,:3]=np.stack([np.ones_like(f),np.clip(.38+.093*f+.09*furrow,.21,.65),np.zeros_like(f)],2)
+ gy,gx=np.gradient(height)
+ norm=np.stack([-gx,-gy,np.ones_like(gx)],2)
+ maps['Normal'][l,d,:3]=norm/np.linalg.norm(norm,axis=2,keepdims=True)*.5+.5
+ if idx==3:maps['Luz'][l,d,:3]=np.clip((.43+.42*f-.41*furrow)[:,:,None]*np.array([.85,.093,.007]),0,1)
 exec(src[src.index("mat=b.data.materials.new('M_Muestrario')"):src.index('def shade')].replace('T_V0_', 'T_Fauna_').replace('M_Muestrario','M_Fauna').replace('1.6','2.8'))
 verts=[];faces=[];uv=[];group=[];smooth=[];creatures=[]
 def ring(path,rr,k,N=10,flat=1,axis=None,soft=True,tw=0):
@@ -98,55 +114,80 @@ for side in (-1,1):
  ring([(side*29,-47,69),(side*41,-65,65),(side*43,-89,61),(side*31,-105,72),(side*16,-105,93)],[11,12,9,6,.22],8,12)
  for j in range(4):spike((side*(4+7*j),-80+j,64),(side*(5+6*j),-86+j,74+j),3,8)
 finish('Acechador',-282)
-# Máquina de crisol, fuelle y conductos de escoria
+# Fundidor: branquias térmicas, mandíbula bífida y caparazón de muda.
 bone='Caldera'
-oval((0,5,61),(44,43,48),2,24,18)
-for side in (-1,1):
- for j in (-1,1):
+def tendon(path,r,c,N=8,flat=1,axis=None):
+ # Catmull-Rom, radios continuos
+ P=[V((*a,h)) for a,h in zip(path,r)]
+ q=[P[0]]+P+[P[-1]];samples=[]
+ for j in range(len(P)-1):
+  a,b0,c0,d=q[j:j+4]
+  for t in [0,.5]:
+   samples.append(.5*(2*b0+(-a+c0)*t+(2*a-5*b0+4*c0-d)*t*t+(-a+3*b0-3*c0+d)*t**3))
+ samples.append(P[-1])
+ ring([p.xyz for p in samples],[max(.15,p.w) for p in samples],c,N,flat,axis)
+def shell(A,B,C,r,c,axis=(1,0,0),flat=.4,N=9):
+ a,b0,d=map(V,(A,B,C))
+ tendon([a,a.lerp(b0,.62),b0,b0.lerp(d,.58),d],[.3*r,r,.92*r,.55*r,.28],c,N,flat,axis)
+# Cuerpo continuo, centro de gravedad desplazado hacia el pecho
+tendon([(0,-40,53),(0,-27,61),(0,-1,67),(1,21,72),(2,42,70),(0,57,60),(0,63,53)],[8,30,42,43,34,17,2],9,20,.9,(1,0,0))
+for side in [-1,1]:
+ for j in [-1,1]:
   bone='Piston%d_%d'%(side,j)
-  a=(side*30,j*20,54);k=(side*53,j*34,36);p=(side*60,j*42,9)
-  pipe(a,k,13,0,14);pipe(k,p,9,2,12)
-  for v in [.23,.49,.75]:pipe(V(k).lerp(V(p),v),V(k).lerp(V(p),v+.12),10,1)
-  oval(p,(16,17,8.9),6,14,7)
-  pipe((p[0],p[1],9),(p[0],p[1],15),14,0,12)
+  front=j<0
+  def point(x,y,z):return (side*x,j*y,z)
+  a=point(25,16,64);k=point(60 if front else 52,24,69 if front else 61)
+  h=point(64 if front else 57,43,34)
+  foot=point(53 if front else 46,53,9)
+  tendon([a,point(43,19,70),k,h,foot,point(abs(foot[0])-6,60,6)],[12,18,14,10,8,2],9,8,.85)
+  shell(point(25,13,75),point(48,21,87 if front else 79),point(75,24,63),18 if front else 15,4,(0,1,0),.56)
+  shell(point(49,25,73),point(68,35,54),point(57,55,12),13,14,(0,1,0),.76)
+  tendon([point(61,29,68),point(71,38,55),point(68,47,36),point(57,54,14)],[2,3,1.6,.2],8,5)
+  for g0 in range(3):
+   u=41-7*g0;v=abs(foot[0])
+   shell(point(v+7,37+g0*5,u+9),point(v+12-g0*3,44+g0*4,u),point(v+13-g0*3,54+g0*4,u-13),8-g0,4,(1,0,0),.61,7)
+  for i in [-1,1]:
+   x=abs(foot[0])+i*5
+   tendon([foot,point(x,55,10),point(x+i*2,63,5),point(x-4+i*3,69,1)],[4,5,3.6,.22],8,6)
+  tendon([point(36,30,68),point(50,35,65),point(57,44,37)],[1.2,2,.18],3,5)
  bone='Caldera'
- p=(side*41,9,55)
- ring([(p[0],9,z) for z in [34,38,43,82,85,89]],[12,16,17,17,16,12],0,16)
- for z in (41,75,81):pipe((side*41,9,z),(side*41,9,z+3),18,1)
- ring([(side*x,y,z) for x,y,z in [(41,9,88),(45,8,105),(44,-9,112),(34,-25,101),(32,-32,80)]],[5,5,6,5,5],6,12)
- for i in range(3):
-  spike((side*(13+10*i),18,88),(side*(18+14*i),36,128-i*9),10-i,5,6)
- pipe((side*22,17,88),(side*23,17,119),11,2,14)
- pipe((side*23,17,113),(side*23,17,119),12.8,1,16)
- pipe((side*23,17,119),(side*23,17,120),8.4,6,16)
-bone='Fuelle'
-for y,r,c in [(-7,39,1),(-14,38,6),(-21,37,0),(-29,34,2),(-36,32,1),(-42,27,6),(-47,24,11)]:
- pipe((0,y,58),(0,y-7,58),r,c,32)
-for j in range(12):
- a=tau*j/12;x=cos(a)*28;z=58+sin(a)*28
- pipe((x,-44,z),(x,-47,z),2.4,2,6)
-for i in range(-2,3):
- h=math.sqrt(23**2-(i*8)**2)
- pipe((i*8,-55,58-h),(i*8,-55,58+h),2.7,6,8)
-bone='Visor'
-oval((0,-17,97),(30,21,16),0,18,10)
-oval((0,-35,97),(23,8,9),6,20,10)
-oval((0,-42,98),(16,2.4,3.4),11,16,7)
-for i in range(-2,3):
- spike((i*7,3,102),(i*11,8,134-abs(i)*6),6.5,5)
-for side in (-1,1):
  for j in range(4):
-  y=-18+j*10
-  pipe((side*37,y,55),(side*51,y,66),4.7,1,10)
-  pipe((side*51,y,66),(side*53,y,68),3.5,6,8)
-bone='Caldera'
-for j,c in enumerate([0,2,1,6]):
- pipe((0,31+j*6,60),(0,37+j*6,60),32-j*4,c,24)
-for j in range(-2,3):
- z=60+6*j;w=math.sqrt(17**2-36*j*j)
- pipe((-w,56,z),(w,56,z),1.8,1,8)
+  y=16+j*9
+  shell((side*6,y,98-j*4),(side*25,y+9,96-j*7),(side*(42-j*4),y+21,70-j*7),13,4,(0,1,0),.64)
+ # Costillas superpuestas con hendiduras para las branquias
+ for j in range(5):
+  y=-22+j*15;z=90+13*sin(j*.8)-j*1.3
+  w=43-1.3*(j-2)**2
+  shell((side*3,y-7,z-5),(side*26,y,z-1),(side*(w+3),y+15,49+j),14-j*.6,4 if j%2 else 14,(0,1,0),.51)
+  tendon([(side*9,y-11,z-2),(side*28,y-10,z),(side*w,y-3,76),(side*(w+2),y+9,59)],[.7,1.6,1.25,.12],0,5)
+  tendon([(side*15,y-9,z-6),(side*33,y-9,z-9),(side*(w-1),y-7,72)],[.3,2,.3],11,5)
+ for j in range(3):
+  y=3+14*j
+  shell((side*7,y,82),(side*(12+j),y+7,105-j*3),(side*(17+6*j),y+28,124+side*6-j*6),8,5,(1,0,0),.73,7)
+# Bolsa gular luminosa, pliegues y costillas curvas en lugar de una rejilla
+bone='Fuelle'
+tendon([(0,-24,79),(0,-34,66),(0,-38,50),(0,-34,34),(0,-27,25)],[11,24,26,18,3],3,16,.82,(1,0,0))
+for side in [-1,1]:
+ for j in range(4):
+  z=66-j*9;w=23-abs(j-1)*2
+  tendon([(side*w,-33,z+7),(side*(w-5),-49,z+3),(side*10,-55,z-2),(side*(1+j%2*3),-57+j,z-6)],[1,4,3,.16],11,7)
+  tendon([(side*(w+4),-29,z+9),(side*(w-2),-49,z+6),(side*11,-57,z),(side*4,-58+j,z-5)],[3,5,2.8,.2],9,7)
+ shell((side*27,-16,65),(side*28,-45,37),(side*5,-58,21),9,14,(0,0,1),.75)
+bone='Visor'
+tendon([(0,2,83),(0,-19,89),(0,-40,86),(0,-55,79),(0,-61,73)],[22,31,28,17,2],6,13,.59,(1,0,0))
 for side in (-1,1):
- ring([(side*40,21,68),(side*37,36,77),(side*24,40,88),(side*19,32,102)],[3.1,3.8,3.3,3],1,10)
+ tendon([(side*5,-60,83),(side*16,-56,84),(side*25,-50,87),(side*30,-38,85)],[4,7,6,2],6,9)
+ tendon([(side*4,-63,86),(side*17,-58,90),(side*29,-49,91),(side*33,-30,85)],[.5,2,2.1,.2],4,7)
+ # Placas supraorbitales, ojos secundarios y mandíbulas queratinosas
+ shell((side*2,-58,83),(side*19,-32,102),(side*36,18,115),15,4,(1,0,0),.51)
+ shell((side*9,-56,78),(side*29,-37,89),(side*54,-8,99),9,14,(0,0,1),.62)
+ for j in range(3):
+  oval((side*(11+6*j),-60+j*3,82+j*2),(4.6-j*.95,3.9-j*.7,3.6-.75*j),11,7,5)
+ tendon([(side*19,-33,78),(side*31,-45,75),(side*32,-58,60),(side*24,-69,49),(side*12,-72,48)],[8,9,6,3,.16],8,10,.68)
+ tendon([(side*29,-24,75),(side*36,-38,68),(side*37,-51,58),(side*42,-55,42)],[4,4,2,.13],3,6)
+ for j in range(3):
+  tendon([(side*(11+j*6),-48+j*3,93),(side*(16+j*7),-32+j*4,104-j*2),(side*(23+j*6),-11+j*6,110-j*3)],[.2,1.5,.17],0,5)
+shell((0,-9,101),(0,-43,100),(0,-69,65),12,14,(1,0,0),.64,10)
 finish('Fundidor',-75)
 # Alas lanceoladas con nervaduras, péndulo y dos antenas plumosas
 bone='Torax'
@@ -282,6 +323,11 @@ cam.location=(0,-1100,300);aim(cam,(0,0,90))
 s.render.filepath='//Frente.png'
 b.ops.file.pack_all();b.ops.wm.save_as_mainfile(filepath=str(D/'Fauna.blend'),compress=True)
 render('Frente')
+for ob in [creatures[0],creatures[2],filo]:ob.hide_render=True
+cam.location=(430,-690,201);aim(cam,(-75,0,63));cam.data.ortho_scale=228;s.render.resolution_x=1200;s.render.resolution_y=920
+render('Fundidor')
+for ob in [creatures[0],creatures[2],filo]:ob.hide_render=False
+cam.location=(0,-1100,300);aim(cam,(0,0,90));cam.data.ortho_scale=826;s.render.resolution_x=2210;s.render.resolution_y=810
 s.render.image_settings.color_mode='BW';render('Valores');s.render.image_settings.color_mode='RGBA'
 for name,angle in [('Perfil',-pi/2),('Espalda',pi)]:
  for ob in rigs+[arm]:ob.rotation_euler.z=angle

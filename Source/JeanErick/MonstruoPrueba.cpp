@@ -4,6 +4,9 @@
 #include "AudioJE.h"
 #include "KitFilo.h"
 #include "Distrito.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
@@ -46,9 +49,65 @@ AMonstruoPrueba::AMonstruoPrueba()
 	}
 }
 
+void AMonstruoPrueba::VestirFauna()
+{
+	const FString Tipo=EsVoladorVeta()?TEXT("Polilla"):UsaProyectilVeta()?TEXT("Fundidor"):TEXT("Acechador");
+	auto* Modelo=Distrito::Fauna<USkeletalMesh>(TEXT("SKM_")+Tipo);
+	if(!Modelo) return;
+	for(const TCHAR* Nombre : {TEXT("Reposo"),TEXT("Marcha"),TEXT("Carga"),TEXT("Ataque"),TEXT("Golpe"),TEXT("Aturdido"),TEXT("Muerte")})
+	{
+		auto* Clip=Distrito::Fauna<UAnimSequence>(TEXT("AN_")+Tipo+TEXT("_")+Nombre);
+		if(!Clip) return;
+		ClipsFauna.Add(Clip);
+	}
+	PielFauna=NewObject<USkeletalMeshComponent>(this);
+	PielFauna->SetupAttachment(Raiz);
+	PielFauna->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PielFauna->SetGenerateOverlapEvents(false);
+	PielFauna->SetCanEverAffectNavigation(false);
+	PielFauna->SetSkeletalMeshAsset(Modelo);
+	PielFauna->SetRelativeRotation(FRotator(0,-90,0));
+	PielFauna->RegisterComponent();
+	// Conservar los anclajes del equipo de élite y las trayectorias originales.
+	for(auto* C : {Cuerpo.Get(),Cabeza.Get(),CuernoIzq.Get(),CuernoDer.Get(),OjoIzq.Get(),OjoDer.Get()})
+		C->SetVisibility(false);
+	for(auto& C:Patas) C->SetVisibility(false);
+	if(UsaProyectilVeta())
+	{
+		if(auto* M=Distrito::Fauna<UStaticMesh>(EsVoladorVeta()?TEXT("SM_Aguja"):TEXT("SM_Escoria")))
+		{
+			OjoIzq->SetStaticMesh(M);
+			OjoIzq->SetMaterial(0,M->GetMaterial(0));
+		}
+	}
+	if(auto* M=Distrito::Fauna<UStaticMesh>(TEXT("SM_Aturdimiento")))
+		for(auto& E:Estrellas){E->SetStaticMesh(M);E->SetMaterial(0,M->GetMaterial(0));}
+}
+
+void AMonstruoPrueba::MostrarFauna(float Tamano)
+{
+	if(!PielFauna) return;
+	using E=EEstadoEnemigoJE;
+	const int32 I=!EstaVivo()?6:EstaAturdido()?5:Estado==E::Telegrafiando?2:
+		(Estado==E::Atacando || Estado==E::Recuperando)?3:
+		(Estado==E::Stagger || FuerzaGolpeado()>.14f)?4:Estado==E::Persiguiendo?1:0;
+	if(I!=PoseFauna)
+	{
+		PoseFauna=I;
+		PielFauna->PlayAnimation(ClipsFauna[I],I==0 || I==1 || I==5);
+		PielFauna->SetPlayRate(I==2 ? 0.f:1.f);
+	}
+	if(I==2) PielFauna->SetPosition(ClipsFauna[I]->GetPlayLength()*ProgresoTelegrafo(),false);
+	const bool Aire=EsVoladorVeta();
+	const float Escala=Aire?.73f:UsaProyectilVeta()?.89f:1.f;
+	PielFauna->SetRelativeScale3D(FVector(Escala*Tamano));
+	PielFauna->SetRelativeLocation(Aire?Cuerpo->GetRelativeLocation()-FVector(0,0,74*Tamano):DesplazamientoGolpe());
+}
+
 void AMonstruoPrueba::BeginPlay()
 {
 	Super::BeginPlay();
+	if(UsaProyectilVeta()) VestirFauna();
 	if(UsaProyectilVeta())
 	{
 		auto* Modelo=Distrito::Buscar(EsVoladorVeta() ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"));
@@ -57,7 +116,7 @@ void AMonstruoPrueba::BeginPlay()
 		OjoIzq->SetVisibility(false); OjoDer->SetVisibility(false);
 		ProyectilVeta=OjoIzq;
 		ProyectilVeta->SetAbsolute(true,true,true);
-		ProyectilVeta->SetWorldScale3D(FVector(.29));
+		ProyectilVeta->SetWorldScale3D(FVector(PielFauna?1.1:.29));
 		ActualizarCuerpo(0);
 		return;
 	}
@@ -111,6 +170,7 @@ void AMonstruoPrueba::BeginPlay()
 	}
 	PosAnterior=GetActorLocation();
 	bQuitina=true;
+	VestirFauna();
 	ActualizarCuerpo(0.f);
 }
 
@@ -296,6 +356,8 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		Cuerpo->SetRelativeScale3D(FVector(Tamano,Tamano,Tamano*(1+.1f*T-.11f*Reaccion)));
 		Cuerpo->SetRelativeLocationAndRotation(Sacudida+FVector(-T*8-Recoil*17,0,Z-Hundido-(Aire?14:7)*Reaccion),
 			Actitud+LadeoGolpe());
+		MostrarFauna(Tamano);
+		MostrarAturdimiento(134.f);
 		if(!ProyectilVeta) return;
 		if(VidaProyectil>0)
 		{
@@ -313,6 +375,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		ProyectilVeta->SetVisibility(VidaProyectil>0);
 		return;
 	}
+	MostrarFauna(Tamano);
 	// Pose continua en el mismo reloj que resuelve el impacto.
 	const float T = ProgresoTelegrafo();
 	const float Carga = FMath::SmoothStep(0.f,.82f,T);
@@ -400,7 +463,7 @@ void AMonstruoPrueba::MostrarAturdimiento(float Altura)
 		const float A=Tiempo*5.f+I*2.0944f;
 		E->SetRelativeLocationAndRotation(FVector(42*FMath::Cos(A),42*FMath::Sin(A),Altura+6*FMath::Sin(2*A)),
 			FRotator(0,FMath::RadiansToDegrees(A),22));
-		E->SetRelativeScale3D(FVector(.055,.16,.06));
+		E->SetRelativeScale3D(PielFauna?FVector(.53):FVector(.055,.16,.06));
 	}
 }
 
@@ -446,7 +509,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
 	const float Rapidez=EsVoladorVeta() ? 940.f : 730.f;
 	VelVeta=(BlancoVeta-Boca).GetSafeNormal()*Rapidez;
-	ProyectilVeta->SetWorldScale3D(FVector(.29));
+	ProyectilVeta->SetWorldScale3D(FVector(PielFauna?1.1:.29));
 	VidaProyectil=A.AlcanceGolpe/Rapidez;
 	EmitirVoz(A.SonidoProyectil,.4f);
 	ProyectilVeta->SetWorldLocation(Boca);
