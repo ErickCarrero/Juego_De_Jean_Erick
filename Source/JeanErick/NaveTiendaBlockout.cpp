@@ -1855,6 +1855,11 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		ResumenCiclo=Planeta->Pacifico()?TEXT("Modo pacífico activado"):TEXT("Modo pacífico desactivado");
 		HastaResumen=World->GetTimeSeconds()+3;
 	}
+	if(Planeta.IsValid() && !Planeta->AvisoArsenal.IsEmpty())
+	{
+		ResumenCiclo=MoveTemp(Planeta->AvisoArsenal);
+		HastaResumen=World->GetTimeSeconds()+5;
+	}
 	const bool T=PC->IsInputKeyDown(EKeys::T);
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
 	if(Libre && !Carro && !Cargada.IsValid() && Planeta.IsValid() && Base.IsValid())
@@ -3373,7 +3378,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Toma(73,{6300,-1360,-14900},0,-9,TEXT("Veneno"));
 			Toma(76,{9540,0,-14900},0,0,TEXT("Reina"));
 			Despues(79.f,[this](){FotoViaje(TEXT("ReinaCerca"));});
-			// Ver el visor y las articulaciones sin que Filo tape el centro.
+			// Ver los ojos y las articulaciones sin que Filo tape el centro.
 			Despues(79.1f,[PCV](){PCV->SetControlRotation(FRotator(-22,24,0));});
 			Despues(79.9f,[this](){FotoViaje(TEXT("NahraPerfil"));});
 			Despues(80.f,Ver);
@@ -3383,6 +3388,18 @@ void ANaveTiendaBlockout::BeginPlay()
 					if(It->Tipo()!=ETipoEnemigoJE::Jefe) continue;
 					FInfoDanoJE Golpe;
 					Golpe.Origen=P->GetActorLocation();
+					auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
+					if(E && FParse::Param(FCommandLine::Get(),TEXT("SegundaNahra")))
+					{
+						E->ObtenerVeta(UComponenteEquipoJE::Colmillo);
+						Golpe.Causante=P;
+						Golpe.Cantidad=10.f;
+						const float A=It->RecibirDanoJE(Golpe);
+						It->RecibirDanoJE(Golpe);
+						const float B=It->RecibirDanoJE(Golpe);
+						UE_LOG(LogTemp,Display,TEXT("ARSENAL_VENENO primero=%.1f tercero=%.1f"),A,B);
+						Golpe.Causante=nullptr;
+					}
 					Golpe.Cantidad=It->VidaMaxima()*.6f;
 					It->RecibirDanoJE(Golpe);
 					UE_LOG(LogTemp,Display,TEXT("SIMA herida %.1f"),It->VidaActual());

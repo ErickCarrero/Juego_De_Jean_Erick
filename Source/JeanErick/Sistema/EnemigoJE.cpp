@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "EquipoJE.h"
 #include "CarretillaJE.h"
 #include "PlanetaMinas.h"
 #include "AudioJE.h"
@@ -891,7 +892,20 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	{
 		return 0.f;
 	}
-	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
+	float Extra=0;
+	if(auto* E=Info.Causante ? Info.Causante->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+		E && E->Lleva(UComponenteEquipoJE::Colmillo))
+	{
+		if(Tiempo>FinColmillo) CargasColmillo=0;
+		FinColmillo=Tiempo+4.f;
+		if(++CargasColmillo>=3)
+		{
+			Extra=36.f;
+			CargasColmillo=0;
+			ASangreJE::Crear(this,GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.5f),FVector::UpVector,1.f,FLinearColor(.35f,1.f,.025f));
+		}
+	}
+	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad+Extra, DatosEnUso->Defensa);
 	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
 		Mina->Carretilla->Interrumpir(this);
 	UltimoImpacto=FMath::Min(Vida,Hecho);
@@ -1018,6 +1032,8 @@ void AEnemigoJE::Morir()
 	ActualizarBarra();
 	QuitarBarraJefe();
 	EmitirVoz(DatosEnUso->SonidoMorir);
+	CargasColmillo=0;
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Tipo()!=ETipoEnemigoJE::Normal) Mina->PremioJefe(this);
 	AlMorir();
 }
 

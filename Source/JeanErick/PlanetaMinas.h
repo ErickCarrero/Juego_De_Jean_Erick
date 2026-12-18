@@ -49,6 +49,8 @@ public:
 	int32 NumeroLlaves(int32 Grado) const { return Grado>=0 && Grado<3 ? Llaves[Grado] : 0; }
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
+	void PremioJefe(const AActor* Enemigo);
+	FString AvisoArsenal;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	FRotator GiroLlegada() const;
 	/** Donde se presiona E para subir a la nave. */
