@@ -58,18 +58,57 @@ bool ACarretillaJE::EnRampa() const
 bool ACarretillaJE::Situar(APawn* P,float Dt)
 {
 	const FVector Antes=GetActorLocation();
-	const FRotator Giro(0,P->GetActorRotation().Yaw,0);
-	const FVector Centro=P->GetActorLocation()+Giro.Vector()*140;
+	FRotator Giro(0,P->GetActorRotation().Yaw,0);
+	FVector Centro=P->GetActorLocation()+Giro.Vector()*140;
+	if(bGuiado)
+	{
+		const auto* Mina=Cast<APlanetaMinas>(GetOwner());
+		const FVector Pie=P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+		FVector Objetivo;
+		if(Mina && Mina->SeguirVia(Pie,GetActorForwardVector(),140,Objetivo) && FVector::Dist2D(Pie,Objetivo)>110)
+		{
+			Giro=(Objetivo-Pie).GetSafeNormal2D().Rotation();
+			// Conservar el ángulo que el jugador eligió respecto al manillar.
+			if(auto* PC=P->GetController(); PC && Dt>0.f)
+			{
+				auto Vista=PC->GetControlRotation();
+				Vista.Yaw+=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,Giro.Yaw);
+				PC->SetControlRotation(Vista);
+			}
+			P->SetActorRotation(Giro);
+			Centro=FVector(Objetivo.X,Objetivo.Y,Objetivo.Z+92);
+		}
+		else
+		{
+			UE_LOG(LogTemp,Verbose,TEXT("VAGON_SIN_GUIA pie=%s"),*Pie.ToString());
+			bGuiado=false;
+		}
+	}
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(RutaCarretilla),false,this);
 	Q.AddIgnoredActor(P);
-	FHitResult Suelo;
-	if(!GetWorld()->LineTraceSingleByChannel(Suelo,Centro+FVector(0,0,25),Centro-FVector(0,0,195),ECC_Visibility,Q)
-		|| Suelo.ImpactNormal.Z<.68 || FMath::Abs(Suelo.ImpactPoint.Z-P->GetActorLocation().Z+P->GetSimpleCollisionHalfHeight())>58) return false;
-	const FVector Destino=Suelo.ImpactPoint+FVector(0,0,43);
+	FVector Destino;
+	if(bGuiado)
+	{
+		// En un cambio de pendiente, el eje precede al jugador hasta 1,4 m.
+		// Seguir la cota de la vía también sobre una junta del suelo.
+		Destino=Centro-FVector(0,0,38);
+	}
+	else
+	{
+		FHitResult Suelo;
+		if(!GetWorld()->LineTraceSingleByChannel(Suelo,Centro+FVector(0,0,25),Centro-FVector(0,0,195),ECC_Visibility,Q)
+			|| Suelo.ImpactNormal.Z<.68 || FMath::Abs(Suelo.ImpactPoint.Z-P->GetActorLocation().Z+P->GetSimpleCollisionHalfHeight())>58) return false;
+		Destino=Suelo.ImpactPoint+FVector(0,0,43);
+	}
 	if(Dt>0 && FVector::Dist(Antes,Destino)>115) return false;
-	// Comprobar también el volumen al girar para no atravesar columnas ni paredes.
-	if(GetWorld()->SweepTestByChannel(Antes+FVector(0,0,13),Destino+FVector(0,0,13),
-		Giro.Quaternion(),ECC_Visibility,FCollisionShape::MakeBox(FVector(74,57,25)),Q)) return false;
+	// Mantener el barrido del bastidor frente a los obstáculos laterales.
+	FHitResult Bloqueo;
+	if(GetWorld()->SweepSingleByChannel(Bloqueo,Antes+FVector(0,0,13),Destino+FVector(0,0,13),
+		Giro.Quaternion(),ECC_Visibility,FCollisionShape::MakeBox(FVector(74,57,25)),Q))
+	{
+		UE_LOG(LogTemp,Verbose,TEXT("VAGON_BLOQUEO %s %s"),*GetNameSafe(Bloqueo.GetComponent()),*Bloqueo.ImpactNormal.ToString());
+		return false;
+	}
 	SetActorLocationAndRotation(Destino,Giro);
 	GiroRuedas=FMath::Fmod(GiroRuedas-FMath::RadiansToDegrees(((Destino-Antes)|Giro.Vector())/21.),360.);
 	for(auto R : Ruedas) if(R.IsValid()) R->SetRelativeRotation(FRotator(GiroRuedas,0,0));
@@ -88,15 +127,46 @@ bool ACarretillaJE::Agarrar(APawn* P)
 	if(auto* PC=C->GetController()) PC->SetControlRotation(FRotator(PC->GetControlRotation().Pitch,Giro.Yaw,0));
 	C->GetCharacterMovement()->StopMovementImmediately();
 	Conductor=P;
+	const auto* Mina=Cast<APlanetaMinas>(GetOwner());
+	FVector Guia;
+	const FVector Pie=P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+	bGuiado=Mina && Mina->SeguirVia(Pie,Giro.Vector(),140,Guia) && FVector::Dist2D(Guia,GetActorLocation())<52;
+	K->VagonGuiado=this;
 	K->bEmpujaCarga=true;
 	AudioJE::Local(P,TEXT("Objetos_Tomar"));
+	return true;
+}
+
+bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
+{
+	if(!bGuiado || P!=Conductor.Get()) return false;
+	if(FMath::Abs(Lateral)>.5f){ bGuiado=false;return false; }
+	if(FMath::IsNearlyZero(Avance)) return true;
+	auto* Mina=Cast<APlanetaMinas>(GetOwner());
+	const FVector Pie=P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+	FVector Punto,Frente;
+	if(!Mina || !Mina->SeguirVia(Pie,GetActorForwardVector(),Avance>0?55:-55,Punto)) return false;
+	if(Avance>0)
+	{
+		// Anticipar el tope o una tolva estacionada antes del barrido físico.
+		if(Mina->SeguirVia(Pie,GetActorForwardVector(),185,Frente) && FVector::Dist2D(Frente,Pie)<166)
+			return true;
+		FCollisionQueryParams Filtro(SCENE_QUERY_STAT(FrenoVagon),false,this);
+		Filtro.AddIgnoredActor(P);
+		const FVector Origen=GetActorLocation()+FVector(0,0,23);
+		if(GetWorld()->SweepTestByChannel(Origen,Origen+GetActorForwardVector()*48,
+			GetActorQuat(),ECC_Visibility,FCollisionShape::MakeBox(FVector(75,57,18)),Filtro))
+			return true;
+	}
+	if(FVector::Dist2D(Punto,Pie)>4) P->AddMovementInput((Punto-Pie).GetSafeNormal2D(),FMath::Abs(Avance));
 	return true;
 }
 
 void ACarretillaJE::Soltar()
 {
 	if(Conductor.IsValid())
-		if(auto* K=Conductor->FindComponentByClass<UKitFilo>()) K->bEmpujaCarga=false;
+		if(auto* K=Conductor->FindComponentByClass<UKitFilo>()){ K->bEmpujaCarga=false; K->VagonGuiado.Reset(); }
+	bGuiado=false;
 	Conductor.Reset();
 }
 

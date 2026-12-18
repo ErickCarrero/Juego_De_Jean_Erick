@@ -1738,6 +1738,8 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	auto* Carro=Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
 	if(!Carro || !Base.IsValid()) return false;
 	Carro->Actualizar(Peon,Dt);
+	if(!Tomar && !Cargada.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas &&
+		Planeta->UsarPalanca(Peon,Usar,AyudaCarretilla)) return true;
 	if(!Carro->Empujando() && !Carro->Cerca(Peon)) return false;
 	auto* K=Peon->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto()) { Carro->Soltar(); return false; }
@@ -1771,7 +1773,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(Carro->Empujando())
 	{
-		AyudaCarretilla=TEXT("[T] Soltar para combatir o recoger");
+		AyudaCarretilla=Carro->SobreVia() ? TEXT("[W/S] Avanzar / retroceder   ·   [A/D] Salir de vía   ·   [T] Soltar") : TEXT("[T] Soltar para combatir o recoger");
 		return true;
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
@@ -3384,6 +3386,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		#include "PruebaAgujas.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaTren")))
 		{
 			Planeta->FijarPacifico(true);

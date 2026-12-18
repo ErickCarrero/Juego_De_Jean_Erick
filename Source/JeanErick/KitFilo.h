@@ -185,6 +185,7 @@ public:
 	UComponenteProgresionJE* DatosProgresion() const { return Progresion; }
 	UComponenteCombateJE* DatosCombate() const { return Combate; }
 	bool bEmpujaCarga=false;
+	TWeakObjectPtr<class ACarretillaJE> VagonGuiado;
 	void TomarCarga(class AMuestraVendible* Objeto);
 	int32 ManosOcupadas() const;
 	float AlturaRecogida() const;

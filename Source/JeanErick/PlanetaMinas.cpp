@@ -239,6 +239,7 @@ bool APlanetaMinas::UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<A
 
 void APlanetaMinas::PrepararExpedicion()
 {
+	for(int I=0;I<Agujas.Num();++I) SeleccionarVia(I,I==0);
 	const FVector Aparcamiento=PosicionRampa()+GetActorRotation().RotateVector(FVector(245,205,0));
 	if(!Carretilla.IsValid())
 	{
@@ -416,6 +417,7 @@ void APlanetaMinas::PonerMallas3D()
 	}
 	if (bPozo)
 	{
+		MontarAgujas();
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
 		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
 		const FVector D = DesfaseGruta();
@@ -1038,6 +1040,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	AnimarPalancas(DeltaSeconds);
 
 	// Luces de emergencia: giran como balizas (latido) y a veces se cortan.
 	for (int32 i = 0; i < LucesEmergencia.Num(); ++i)
@@ -1480,6 +1483,7 @@ void APlanetaMinas::DistribuirBotin()
 			const float S=Lugar.Y>Centro.Y ? 1.f:-1.f;
 			FVector Pos;
 			if(!Piso(Lugar,Pos) || !Separado(Pos)) continue;
+			if(Rieles.ContainsByPredicate([&](const FTramoVia& T){return FVector::DistSquared(Pos,FMath::ClosestPointOnSegment(Pos,T.A,T.B))<155*155;})) continue;
 			if(Intento<190 && (Anteriores.ContainsByPredicate([&](FVector A){return FVector::Dist2D(A,Pos)<700;}) ||
 				Cofres.ContainsByPredicate([&](const FCofreVeta& C){return FVector::Dist2D(C.Pos,Pos)<1450;}))) continue;
 			if(!Acceso(Centro,Pos)) continue;
@@ -1504,6 +1508,7 @@ void APlanetaMinas::DistribuirBotin()
 		FVector P;
 		if(!Piso(Local,P) || !Separado(P)) return false;
 		// El vagón no puede esquivar una mina dentro del portón de cuarentena.
+		if(Rieles.ContainsByPredicate([&](const FTramoVia& T){return FVector::DistSquared(P,FMath::ClosestPointOnSegment(P,T.A,T.B))<200*200;})) return false;
 		if(P.Z>-150 && P.X>1400 && P.X<3100 && FMath::Abs(P.Y)<340) return false;
 		for(int J=0;J<8;++J)
 		{

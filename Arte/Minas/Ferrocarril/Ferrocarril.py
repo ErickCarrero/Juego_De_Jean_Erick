@@ -28,71 +28,15 @@ def beam(a,b,w,h,c):
  d=b-a
  with con(T((a+b)/2,deg(math.atan2(d.y,d.x)),deg(math.atan2(d.z,math.hypot(d.x,d.y))))):
   box((0,0,0),(d.length+1,w,h),c)
-def road(path,span=140):
- # Unir los dos perfiles en las curvas usando la bisectriz de cada junta.
- p=list(map(V,path))
- left=[]
- for i in range(len(p)):
-  d=p[min(i+1,len(p)-1)]-p[max(0,i-1)]
-  left.append(V((-d.y,d.x,0)).normalized()*span*.5)
- for i,(a,b) in enumerate(zip(p,p[1:])):
-  d=b-a
-  for side in (-1,1):
-   u=a+left[i]*side;v=b+left[i+1]*side
-   for z,w,h,c in [(5,13,6,4),(10,8,5,5)]:
-    up=V((0,0,z))
-    beam(u+up,v+up,w,h,c)
-  count=max(1,round(d.length/96))
-  for j in range(count):
-   pos=a+d*((j+.5)/count)
-   with con(T(pos,deg(math.atan2(d.y,d.x)),deg(math.atan2(d.z,math.hypot(d.x,d.y))))):
-    box((0,0,2),(23,span+51,6),6 if j%5 else 0)
-    for s in (-1,1): box((0,s*span*.5,5),(17,28,5),5)
 def polar(i,r,z):
  a=i*pi/12
  return V((8450-r*cos(a),-r*sin(a),z))
 def gal(k,x,y,h):
  a=k*pi/12+.035
  return polar(k+.035*12/pi,5270+x,h-300*(k-1))+V((-sin(a)*y,cos(a)*y,0))
-# Eje libre de la rotura de cuarentena. Las dos ruedas cruzan a Y=±70.
-road([(-160+1980*t,568.406*(1-t*t*(3-2*t)),3) for t in (i/13 for i in range(14))]+[(4050,0,3)])
-# Apartadero de expediciones junto a la rampa.
-road([(-4400,205,-2),(-3950,205,-2),(-3650,263,-2),(-3460,390,-2),(-3080,787,-2),(-2820,933,-2),(-2530,976,-2),(-2100,989,-2)],114)
-# Línea muerta de carga sobre la sima, con un desvío hacia la bajada.
-road([(4050,0,3),(10800,0,3)])
-road([(3000,0,3),(3410,33,4),(3770,-394,4),(4000,-845,2),(4100,-1170,1)])
-for i in range(12):
- z=-300*max(0,i-1)
- road([polar(i,4500,z),polar(i+.30,4500,z),polar(i+1,4500,z-300*(0<i<11))])
-road([(12950,0,-2997),(14670,0,-2997)])
-road([(12950,-1140,-2998),(12950,-650,-2996),(13130,-260,-2996),(13600,0,-2996)])
-road([(13370,0,-2995),(13630,242,-2997),(13880,366,-2997),(14440,366,-2997)])
-for k in (5,8,10):
- road([gal(k,-780,0,3),gal(k,-180,0,3),gal(k,300,158,3),gal(k,1100,158,3)])
-for level in range(3):
- p=lambda i:polar(i,4580-110*level,-3980-level*1880+300*sin(i*pi/4+level))
- for i in range(24):
-  if i not in (3,4,16) or level==1:road([p(i),p(i+1)],108)
-for z in (1740,3620):
- road([polar(i,4860,z) for i in range(3,20)],108)
-def bajo(i,n):
- return -3980-n*1880+150*(sin(i*pi/4+n)+sin((i+1)*pi/4+n))
-for line in [[(3.15,-600,4230),(7.5,1740,4800),(3.5,3620,4800)],[(7.15,-1800,4230),(2.5,bajo(2,0),4500),(7.5,bajo(7,1),4400),(2.5,bajo(2,2),4300)]]:
- for idx,(u,z,rad) in enumerate(line):
-  road([polar(u,2550,z),polar(u,rad,z)],108)
-  if idx:
-   t,h,_=line[idx-1]
-   radius=2760 if idx==2 else 3390
-   m=math.asin(231/radius)*12/pi*(1 if u>t else -1)
-   road([polar(t+m+(u-t-2*m)*j/20,radius,h+(z-h)*j/20) for j in range(21)],108)
-# Empalme con el corte de Boca.py en X=-8530, interpolado en el tercer tramo de Colonia.
-def inicio(i):
- t=i/29
- return V((-9360+400*i,650+1700*(1-t*t*(3-2*t))+280*sin(2*pi*t),3))
-corte=inicio(2).lerp(inicio(3),30/400)
-road([corte,inicio(1),inicio(0),(-12350,2350,3)])
-save('Carriles',False)
+exec((Path(__file__).parent/'Red.py').read_text(encoding='utf-8-sig'))
 # Galería de entrada siguiendo el eje curvo de Colonia.track.
+random.seed(7301)
 def track(x):
  if x<-8950:return 2350
  t=(x+9360)/11600
@@ -240,11 +184,11 @@ sc.display.shading.color_type='TEXTURE'
 sc.display.shading.show_cavity=True
 nt.nodes.active=next(n for n in nt.nodes if n.type=='TEX_IMAGE')
 sc.render.resolution_x=860;sc.render.resolution_y=490
-for ob in sc.objects:
- if ob.type=='MESH':ob.hide_render=ob.name=='SM_M_VagonExpedicion'
-for name,eye,look in [('Vagon',(-220,-200,156),(0,0,58)),('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-7990,-2130,224),(-9940,-2350,240))]:
+
+for name,eye,look in [('Aguja',(2350,-370,450),(3350,90,0)),('Vagon',(-220,-200,156),(0,0,58)),('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-7990,-2130,224),(-9940,-2350,240))]:
  for ob in sc.objects:
   if ob.type=='MESH':ob.hide_render=(ob.name=='SM_M_VagonExpedicion')!=(name=='Vagon')
+  if ob.name.startswith("SM_M_Aguja") and ob.name.endswith('0'):ob.hide_render=True
  cam.location=eye
  cam.rotation_euler=(V(look)-V(eye)).to_track_quat('-Z','Y').to_euler()
  sc.render.filepath=str(D/(name+'.png'))

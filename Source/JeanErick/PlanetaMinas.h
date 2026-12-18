@@ -37,6 +37,8 @@ public:
 	void PrepararExpedicion();
 	void FijarPacifico(bool Si);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
+	bool UsarPalanca(APawn* P,bool Usar,FString& Ayuda);
+	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto) const;
 	bool UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<class AMuestraVendible>& Mano);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
 	bool Pacifico() const { return bPacifico; }
@@ -73,6 +75,19 @@ public:
 	FString NombreVista(int32 i) const;
 
 private:
+	struct FTramoVia { FVector A,B; int32 Id,Modo; };
+	struct FAgujaVia
+	{
+		FVector Pos;
+		TWeakObjectPtr<UStaticMeshComponent> Ruta[2],Brazo;
+		bool Alterna=false;
+		float Angulo=0;
+	};
+	TArray<FTramoVia> Rieles;
+	TArray<FAgujaVia> Agujas;
+	void MontarAgujas();
+	void SeleccionarVia(int I,bool Alterna);
+	void AnimarPalancas(float Dt);
 	struct FLote
 	{
 		UInstancedStaticMeshComponent* M = nullptr;

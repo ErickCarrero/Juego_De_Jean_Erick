@@ -18,6 +18,8 @@ public:
 	void Aparcar(FVector Lugar, FRotator Giro);
 	void Soltar();
 	bool Agarrar(APawn* P);
+	bool Guiar(APawn* P,float Lateral,float Avance);
+	bool SobreVia() const { return bGuiado; }
 	void Actualizar(APawn* P,float Dt);
 	bool Cerca(const APawn* P) const;
 	bool EnRampa() const;
@@ -39,5 +41,6 @@ private:
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Ruedas;
 	FVector Huida=FVector::ZeroVector;
 	float GiroRuedas=0, Intento=0, TiempoHuida=0, Descanso=0;
+	bool bGuiado=false;
 	bool Situar(APawn* P,float Dt);
 };

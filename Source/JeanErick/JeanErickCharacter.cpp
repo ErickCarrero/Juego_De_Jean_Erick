@@ -3,6 +3,7 @@
 
 #include "JeanErickCharacter.h"
 #include "KitFilo.h"
+#include "CarretillaJE.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -97,6 +98,8 @@ void AJeanErickCharacter::DoMove(float Right, float Forward)
 {
 	if (GetController() != nullptr)
 	{
+		if(auto* K=FindComponentByClass<UKitFilo>(); K && K->VagonGuiado.IsValid() &&
+			K->VagonGuiado->Guiar(this,Right,Forward)) return;
 		// find out which way is forward
 		const FRotator Rotation = GetController()->GetControlRotation();
 		const FRotator YawRotation(0, Rotation.Yaw, 0);

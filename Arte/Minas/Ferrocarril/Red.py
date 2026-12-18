@@ -1,0 +1,160 @@
+"""Vía en centímetros: el mismo eje alimenta la malla y el guiado del vagón."""
+from mathutils.bvhtree import BVHTree
+with bpy.data.libraries.load(str(base/'Minas.blend')) as (src0,out):
+ out.objects=['SM_M_'+k for k in ('Pozo','Explanada','Cueva','Gruta','Colonia')]
+pisos=[]
+for o in out.objects:
+ m=o.data
+ delta=V((12500,0,-3000)) if o.name in ('SM_M_Cueva','SM_M_Gruta') else V((0,0,0))
+ pisos.append(BVHTree.FromPolygons([v.co+delta for v in m.vertices],[list(f.vertices) for f in m.polygons]))
+def apoyo(p):
+ # Buscar sólo el nivel de la vía. Ignorar el techo y los objetos elevados.
+ x,y,z=p
+ h=z
+ for tree in pisos:
+  pt,n,_,_=tree.ray_cast(V((x,-y,z+30)),V((0,0,-1)),60)
+  if pt and abs(n.z)>.69:h=max(h,pt.z)
+ return h
+def bez(a,b,c,d,n=10):
+ return [V(a)*(1-t)**3+V(b)*3*t*(1-t)**2+V(c)*3*t*t*(1-t)+V(d)*t**3 for t in (i/n for i in range(n+1))]
+red=[];agujas=[]
+def rama(p,idx=-1,modo=0,span=140):
+ p=list(map(V,p))
+ red.append((idx,modo,p,span))
+def cambio(palanca,recto,curvo):
+ i=len(agujas)
+ assert (V(recto[0])-V(curvo[0])).length<.1
+ agujas.append(V(palanca))
+ rama(recto,i,0);rama(curvo,i,1)
+# La unión a la colonia abre hacia el túnel o hacia la rampa.
+rama([(-4400,205,0),(-3950,205,0),(-3500,215,0),(-2600,242,0),(-1300,262,0),(-160,262,0)])
+cambio((-205,422,0),bez((630,410,1),(240,479,1),(180,568,3),(-160,568.406,3)),
+ bez((630,410,1),(305,467,1),(170,262,0),(-160,262,0)))
+rama(bez((630,410,1),(1090,329,1),(1250,0,1),(1830,0,1))+[(2890,0,1)])
+cambio((2860,184,0),[(2890,0,1),(3910,0,1)],bez((2890,0,1),(3460,0,1),(3938,-360,1),(4025,-824,1)))
+rama([(3910,0,1),(10800,0,1)])
+# Mesetas de las galerías y desvíos con tangente de entrada compartida.
+p=[V((4025,-824,1))]
+for i in range(1,12):
+ z=-300*max(0,i-1)
+ a=polar(i,4500,z);b=polar(i+.30,4500,z)
+ if i in (5,8,10):
+  p.append(a);rama(p)
+  u=(b-a).normalized()
+  destino=gal(i,-340,48,0)
+  cambio(a+u*56+(polar(i,4300,z)-a),[a,b],bez(a,a+u*183,gal(i,-565,0,0),destino))
+  rama([destino,gal(i,0,116,0),gal(i,300,158,0),gal(i,1100,158,0)])
+  p=[b]
+ else:p.extend([a,b])
+p.extend(bez(p[-1],(12950,-330,-3000),(13090,0,-3000),(13300,0,-3000))[1:])
+rama(p)
+cambio((13295,-186,-3000),[(13300,0,-3000),(13895,0,-3000)],bez((13300,0,-3000),(13585,0,-3000),(13590,366,-3000),(13895,366,-3000)))
+rama([(13895,0,-3000),(14670,0,-3000)])
+rama([(13895,366,-3000),(14440,366,-3000)])
+for level in range(3):
+ def punto(i):return polar(i,4580-110*level,-3980-level*1880+300*sin(i*pi/4+level))
+ for rng in ([range(25)] if level==1 else [range(5,17),range(17,28)]):
+  rama([punto(i) for i in rng],span=108)
+for z in (1740,3620):rama([polar(i,4860,z) for i in range(3,20)],span=108)
+def bajo(i,n):
+ return -3980-n*1880+150*(sin(i*pi/4+n)+sin((i+1)*pi/4+n))
+for line in [[(3.15,-600,4490),(7.5,1740,4820),(3.5,3620,4820)],[(7.15,-1800,4490),(2.5,bajo(2,0),4540),(7.5,bajo(7,1),4430),(2.5,bajo(2,2),4320)]]:
+ for idx,(u,z,rad) in enumerate(line):
+  rama([polar(u,2550,z),polar(u,rad,z)],span=108)
+  if idx:
+   t,h,_=line[idx-1]
+   radius=2760 if idx==2 else 3390
+   m=math.asin(231/radius)*12/pi*(1 if u>t else -1)
+   rama([polar(t+m+(u-t-2*m)*j/20,radius,h+(z-h)*j/20) for j in range(21)],span=108)
+def inicio(i):
+ t=i/29
+ return V((-9360+400*i,650+1700*(1-t*t*(3-2*t))+280*sin(2*pi*t),3))
+corte=inicio(2).lerp(inicio(3),30/400)
+rama([corte,inicio(1),inicio(0),(-12350,2350,3)])
+# Durante el trazado se comparten las secciones de ambos lados del empalme.
+direcciones={}
+def clave(v):return tuple(round(x,1) for x in v)
+for _,_,p,_ in red:
+ for i in (0,-1):
+  d=p[1]-p[0] if i==0 else p[-1]-p[-2]
+  d.z=0;d.normalize()
+  lista=direcciones.setdefault(clave(p[i]),[])
+  if lista and d.dot(lista[0])<0:d=-d
+  lista.append(d)
+def via(p,span,riel=True,baseVia=True):
+ path=[]
+ for a,b in zip(p,p[1:]):
+  n=max(1,round((b-a).length/92))
+  path.extend(a.lerp(b,j/n) for j in range(n))
+ path.append(p[-1])
+ secciones=[]
+ for i,a in enumerate(path):
+  lados=direcciones.get(clave(a))
+  if lados:d=sum(lados,V((0,0,0))).normalized()
+  else:
+   d=(a-path[i-1]).normalized()+(path[i+1]-a).normalized()
+   d.z=0;d.normalize()
+  l=V((-d.y,d.x,0))
+  par=[]
+  for s in (-1,1):
+   pt=a+l*s*span*.5
+   # La rampa tiene distinta cota en cada carril. Muestrear sus dos bordes.
+   if -4400<=a.x<1400 and a.y<400 and a.z<2:pt.z-=13
+   pt.z=max(apoyo(pt+l*k) for k in (-7,0,7))+2
+   par.append(pt)
+  secciones.append((par,l,d))
+ # Levantar ambos extremos si el cambio de rasante cae entre dos traviesas.
+ for (a,_,_),(b,_,_) in zip(secciones,secciones[1:]):
+  for u,v in zip(a,b):
+   margen=0
+   for j in range(1,10):
+    q=u.lerp(v,j/10)
+    margen=max(margen,apoyo(q)-q.z)
+   if margen>0:u.z+=margen;v.z+=margen
+ prev=None
+ for i,(par,l,d) in enumerate(secciones):
+  a=path[i]
+  if prev:
+   for u,v in zip(prev,par) if riel else []:
+    for j in range(1,10):
+     puntoVia=u.lerp(v,j/10)
+     assert apoyo(puntoVia+V((0,0,9)))<=puntoVia.z+11,('Carril bajo el suelo',puntoVia)
+    for z,w,h,c in [(4,13,6,4),(9,8,5,5)]:
+     up=V((0,0,z))
+     beam(u+up,v+up,w,h,c)
+   mid=(prev[0]+prev[1]+par[0]+par[1])*.25
+   if baseVia and (a-path[i-1]).length>38:
+    beam((prev[0]+par[0])*.5-l*24,(prev[1]+par[1])*.5+l*24,22,7,6)
+    for s in ((-1,1) if i%3==0 else ()):
+     with con(T((prev[s==1]+par[s==1])*.5+V((0,0,4)),deg(math.atan2(d.y,d.x)))):
+      box((0,0,0),(18,27,5),5)
+  prev=par
+for idx,modo,p,span in red:
+ via(p,span,idx<0,True)
+save('Carriles',False)
+for idx,modo,p,span in red:
+ if idx>=0:
+  via(p,span,True,False)
+  save('Aguja%d%d'%(idx,modo),False)
+# Bancada, perno, brazo con empuñadura y dos testigos de dirección.
+box((0,0,6),(64,54,12),5)
+box((0,0,29),(41,37,38),8)
+box((0,0,47),(51,48,9),4)
+for s in (-1,1):
+ box((0,s*20,56),(23,8,22),5)
+ for x in (-23,23):disc((x,s*16,12),4,5,4,8)
+ box((s*18,0,32),(8,39,6),9)
+rod((0,-28,58),(0,28,58),8,4,12)
+save('BancaVia',False)
+rod((0,0,0),(0,0,72),4,5,12)
+rod((0,0,44),(0,0,65),6,14,12)
+rod((0,-24,72),(0,24,72),8,3,12)
+for s in (-1,1):rod((0,s*20,72),(0,s*25,72),9,4,10)
+save('MandoVia',False)
+def cpp(v):return 'FVector('+','.join('%.3f'%x for x in v)+')'
+txt=['// Generado en Blender por Red.py. Coordenadas locales en cm.']
+for p in agujas:txt.append('Palancas.Add('+cpp(p)+');')
+for i,m,p,_ in red+ [(-1,0,[corte]+[inicio(i) for i in range(3,24)],140)]:
+ txt.append('Linea(%d,%d,{%s});'%(i,m,','.join(map(cpp,p))))
+(D/'RedVeta.inl').write_text('\n'.join(txt)+'\n',encoding='utf8')
+print('RED_OK',len(agujas),len(red))

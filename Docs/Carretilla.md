@@ -2,6 +2,8 @@
 
 El vagón azul aparece sobre el apartadero de la rampa en cada expedición. Sustituye a la carretilla y se puede empujar fuera de los rieles por el suelo transitable. Tiene espacio para seis muestras. La tecla T está reservada para agarrar o soltar el manillar.
 
+El vagón se guía al tomarlo alineado sobre la vía. W avanza y S retrocede. A o D devuelve el manejo libre. E acciona la palanca cercana si la aguja está libre. Ver [guía del ferrocarril](../Arte/Minas/Ferrocarril/LEEME.md).
+
 ## Prueba local
 
 1. En la tienda, intenta atravesar ambos mostradores, los expositores, las cajas y el tablón. Cierra y abre la tienda. Las hojas metálicas deben cerrar el paso y deslizarse con la colisión.
