@@ -13,10 +13,13 @@ if not exist "%UE59%\Engine\Binaries\Win64\UnrealEditor.exe" (
   pause
   exit /b 1
 )
-if not exist "Binaries\Win64\UnrealEditor-JeanErick.dll" (
-  echo Compila JeanErickEditor Win64 Development antes de iniciar.
+echo Verificando JeanErickEditor en Unreal 5.9...
+call "%UE59%\Engine\Build\BatchFiles\Build.bat" JeanErickEditor Win64 Development "-Project=%CD%\JeanErick.uproject" -WaitMutex -NoHotReloadFromIDE
+if errorlevel 1 (
+  echo No se pudo compilar. Cierra el juego y el editor y revisa el registro anterior.
   pause
   exit /b 1
 )
-node "Tools\Enlace\Anfitrion.mjs"
+cd /d "%~dp0"
+node "Tools\RedVeta.mjs"
 if errorlevel 1 pause

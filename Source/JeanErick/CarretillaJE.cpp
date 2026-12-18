@@ -234,17 +234,17 @@ FVector ACarretillaJE::Asiento(const FVector& Centro,const FRotator& Giro) const
 	return Centro+Giro.RotateVector(FVector(68,0,85));
 }
 
-bool ACarretillaJE::Montar(ACharacter* C)
+bool ACarretillaJE::Montar(ACharacter* C,bool Replica)
 {
-	if(!C || Pasajero.IsValid() || C==Conductor.Get() || !Cerca(C)) return false;
+	if(!C || Pasajero.IsValid() || C==Conductor.Get() || (!Replica && !Cerca(C))) return false;
 	auto* K=C->FindComponentByClass<UKitFilo>();
 	auto* Mov=C->GetCharacterMovement();
 	auto* Anim=C->GetMesh()->GetAnimInstance();
-	if(!K || K->bPasajero || !K->PuedeEmpujar() || K->ManosOcupadas() || !Mov->IsMovingOnGround() || !Anim) return false;
+	if(!K || K->bPasajero || !Anim || (!Replica && (!K->PuedeEmpujar() || K->ManosOcupadas() || !Mov->IsMovingOnGround()))) return false;
 	const FVector Pos=Asiento(GetActorLocation(),GetActorRotation());
 	FCollisionQueryParams Q(NAME_None,false,this);
 	Q.AddIgnoredActor(C);
-	if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Pos,FQuat::Identity,ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(-2),Q)) return false;
+	if(!Replica && GetWorld()->SweepTestByChannel(C->GetActorLocation(),Pos,FQuat::Identity,ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(-2),Q)) return false;
 	auto* Sec=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Gesto_Pasajero.Gesto_Pasajero"));
 	if(!Sec) return false;
 	auto* Gesto=Anim->PlaySlotAnimationAsDynamicMontage(Sec,TEXT("DefaultSlot"),.22f,.16f,1.f,9999);

@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "Net/UnrealNetwork.h"
 #include "PlanetaMinas.h"
 #include "MuestraVendible.h"
 #include "AudioJE.h"
@@ -104,6 +105,11 @@ void AMonstruoPrueba::MostrarFauna(float Tamano)
 	PielFauna->SetRelativeLocation(Aire?Cuerpo->GetRelativeLocation()-FVector(0,0,74*Tamano):DesplazamientoGolpe());
 }
 
+void AMonstruoPrueba::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMonstruoPrueba,RangoVeta);
+}
 void AMonstruoPrueba::BeginPlay()
 {
 	Super::BeginPlay();

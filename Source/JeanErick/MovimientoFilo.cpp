@@ -397,6 +397,8 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 
 	// El tope de velocidad no salta: al entrar en sprint sube de a poco (el cuerpo se inclina y la zancada se
 	// alarga con la velocidad real) y al soltar vuelve al trote y CharacterMovement absorbe el frenado. Lo demas (caminar, guardia) es directo.
+	if(C->HasAuthority() && !C->IsLocallyControlled() && KitCarga && C->GetNetMode()==NM_ListenServer)
+		bSprint=bLibre && KitCarga->SprintRed() && FactorVelocidad>.5f;
 	const float VelObj = (bSprint ? VelSprint : (bCaminar ? VelCaminar : VelTrote)) * FactorVelocidad;
 	if (VelMaxActual < 0.f || (!bSprint && !bTecla && VelMaxActual > VelObj))
 	{

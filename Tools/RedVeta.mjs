@@ -1,0 +1,55 @@
+import {networkInterfaces} from 'node:os';
+import {isIPv4} from 'node:net';
+import {randomBytes} from 'node:crypto';
+import {existsSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline/promises';
+import {resolve,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const project=resolve(fileURLToPath(new URL('..',import.meta.url)),'JeanErick.uproject');
+const ue=process.env.UE59 || join(process.env.USERPROFILE,'Epic Games','UE_5.9');
+const exe=join(ue,'Engine','Binaries','Win64','UnrealEditor.exe');
+const map='/Game/ThirdPerson/Lvl_ThirdPerson?listen?game=/Script/JeanErick.PartidaVeta';
+const priv=ip=>{
+ if(!isIPv4(ip))return false;
+ const [a,b]=ip.split('.').map(Number);
+ return a===10 || a===127 || (a===172 && b>=16 && b<32) || (a===192 && b===168) || (a===100 && b>=64 && b<128);
+};
+function cliente(s){
+ const [ip,key,...rest]=s.trim().split('/');
+ if(!priv(ip)||rest.length||!/^[a-f0-9]{24}$/.test(key||''))throw Error('Invitación inválida. Copia la dirección y el código completos.');
+ return ip+':7777?Clave='+key;
+}
+async function main(){
+ if(process.argv.includes('--comprobar')){
+  for(const ip of ['10.1.1.8','127.0.0.1','192.168.1.77','100.112.14.29','172.20.0.2'])cliente(ip+'/0123456789abcdef01234567');
+  for(const s of ['foo','1.1.1.1/0123456789abcdef01234567','127.0.0.1/?listen','192.168.0.3/abcd']){
+   let ok=false;try{cliente(s)}catch{ok=true}if(!ok)throw Error(s)
+  }
+  console.log('RED_LANZADOR_OK');return;
+ }
+ if(!existsSync(exe))throw Error('Define UE59 con la carpeta UE_5.9.');
+ const io=createInterface({input:process.stdin,output:process.stdout});
+ const args=[];
+ try{
+  console.log('BIOPROSPECTORES  /  VETA-9     Patrulla cooperativa para dos\n1  Alojar como Filo\n2  Entrar como Archer');
+  const modo=(await io.question('Elige 1 o 2 > ')).trim();
+  if(modo==='1'){
+   const redes=Object.entries(networkInterfaces()).flatMap(([nombre,ips])=>ips.filter(x=>!x.internal&&priv(x.address)).map(x=>({nombre,ip:x.address})));
+   if(!redes.length)throw Error('Conecta una red privada o una VPN entre los dos equipos.');
+   redes.forEach((r,i)=>console.log((i+1)+'  '+r.nombre+'  '+r.ip));
+   const r=redes[Number(await io.question('Red compartida con Fred (número) > '))-1];
+   if(!r)throw Error('Elige una red de la lista.');
+   const key=randomBytes(12).toString('hex');
+   args.push(map,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
+   console.log('\nInvitación privada de esta partida (envíala cuando veas la mina)\n\n'+r.ip+'/'+key+'\n');
+  }else if(modo==='2'){
+   args.push(cliente(await io.question('Pega la invitación del anfitrión > ')));
+  }else throw Error('Opción inválida.');
+ }finally{io.close()}
+ const run=spawn(exe,[project,...args,'-game','-RedVeta','-SinMenu','-dx11','-windowed','-ResX=1600','-ResY=900','-NoSplash'],{stdio:'ignore'});
+ run.on('error',e=>{console.error(e.message);process.exitCode=1});
+ run.on('exit',code=>{process.exitCode=code||0});
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1});

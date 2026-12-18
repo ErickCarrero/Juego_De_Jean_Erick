@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "Net/UnrealNetwork.h"
 #include "EquipoJE.h"
 #include "CarretillaJE.h"
 #include "PlanetaMinas.h"
@@ -111,8 +112,23 @@ ETipoEnemigoJE AEnemigoJE::Tipo() const
 	return DatosEnUso ? DatosEnUso->Tipo : ETipoEnemigoJE::Normal;
 }
 
+void AEnemigoJE::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AEnemigoJE,Estado);
+	DOREPLIFETIME(AEnemigoJE,Vida);
+	DOREPLIFETIME(AEnemigoJE,NivelVeta);
+	DOREPLIFETIME(AEnemigoJE,Reloj);
+}
 void AEnemigoJE::BeginPlay()
 {
+	if(GetNetMode()==NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		SetReplicates(true);
+		SetReplicateMovement(true);
+		SetNetUpdateFrequency(24);
+		bAlwaysRelevant=true;
+	}
 	Super::BeginPlay();
 	DatosEnUso = Datos;
 	if (!DatosEnUso)
@@ -138,12 +154,15 @@ void AEnemigoJE::BeginPlay()
 		CapsulaCuerpo->SetRelativeLocation(FVector(0.f, 0.f, Alto * 0.5f));
 	}
 
-	PegarAlSuelo();
-	if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
+	if(HasAuthority())
+	{
+		PegarAlSuelo();
+		if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
+	}
 	Casa = GetActorLocation();
 	bFaunaLocal = Cast<APlanetaMinas>(GetOwner()) && Tipo()!=ETipoEnemigoJE::MiniJefe;
 	DestinoRonda = ControlAvance = Casa;
-	Vida = DatosEnUso->VidaMax;
+	if(HasAuthority()) Vida = DatosEnUso->VidaMax;
 	AguanteActual = DatosEnUso->Aguante;
 	ListoEn.Init(0.f, DatosEnUso->Ataques.Num());
 	Reloj = FMath::FRandRange(0.f, 1.f);
@@ -424,6 +443,12 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		return;
 	}
 	Tiempo += DeltaSeconds;
+	if(!HasAuthority())
+	{
+		ActualizarCuerpo(DeltaSeconds);
+		ActualizarBarra();
+		return;
+	}
 	Reloj -= DeltaSeconds;
 	Golpeado = FMath::Max(0.f, Golpeado - DeltaSeconds);
 	SinDano += DeltaSeconds;
@@ -888,6 +913,7 @@ FRotator AEnemigoJE::LadeoGolpe() const
 
 float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 {
+	if(!HasAuthority()) return 0.f;
 	if (!EstaVivo() || !DatosEnUso || Info.Cantidad <= 0.f)
 	{
 		return 0.f;
@@ -899,6 +925,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	HoraImpacto=GetWorld()->GetTimeSeconds();
 	CriticoReciente=Info.bCritico;
 	Vida = FMath::Max(0.f, Vida-Hecho);
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedQA"))) UE_LOG(LogTemp,Display,TEXT("IMPACTO_RED %s vida=%.1f"),*GetName(),Vida);
 	SinDano = 0.f;
 	FVector Dir = GetActorLocation() - Info.Origen;
 	Dir.Z = 0.f;

@@ -1,4 +1,6 @@
 #include "HudFilo.h"
+#include "RedVeta.h"
+#include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/LocalPlayer.h"
 #include "PlanetaMinas.h"
@@ -1089,7 +1091,9 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 							.Text_Lambda([Partida]()
 							{
 								const UComponentePartidaJE* P = Partida();
-								const int32 S = P ? FMath::FloorToInt(P->Tiempo()) : 0;
+								int32 S = P ? FMath::FloorToInt(P->Tiempo()) : 0;
+								if(P && P->GetWorld()->GetNetMode()==NM_Client)
+									for(TActorIterator<AExploradorVeta> It(P->GetWorld());It;++It) if(!It->Arquero) S=int32(It->RelojEquipo);
 								return FText::FromString(FString::Printf(TEXT("%02d:%02d"), S / 60, S % 60));
 							})
 						]
@@ -1099,7 +1103,9 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.f)
 						[
-							Dato(TEXT("ENEMIGOS NV"), [Partida]() { const UComponentePartidaJE* P = Partida(); return FString::FromInt(P ? P->NivelEnemigos() : 1); }, EstiloUI::Rojo)
+							Dato(TEXT("ENEMIGOS NV"), [Partida]() { const UComponentePartidaJE* P = Partida(); if(P && P->GetWorld()->GetNetMode()==NM_Client)
+								for(TActorIterator<AExploradorVeta> It(P->GetWorld());It;++It) if(!It->Arquero) return FString::FromInt(It->NivelEquipo);
+							return FString::FromInt(P ? P->NivelEnemigos() : 1); }, EstiloUI::Rojo)
 						]
 						+ SHorizontalBox::Slot().AutoWidth()
 						[
@@ -1142,6 +1148,21 @@ void SHudFilo::RefrescarObjetivos()
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
 			if (!bContrato && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
 		}
+	}
+	if(Kit.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		int32 Total=0;
+		Cuenta=TEXT("Esperando al compañero");
+		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
+		{
+			Total+=It->Bajas;
+			if(It->Cuerpo && It->Cuerpo!=Kit->GetOwner())
+				Cuenta=FString::Printf(TEXT("%s  ·  %.0f PV  ·  %.0f m"),It->Arquero?TEXT("ARCHER"):TEXT("FILO"),It->Salud,
+					FVector::Dist(It->Cuerpo->GetActorLocation(),Kit->GetOwner()->GetActorLocation())*.01);
+		}
+		bContrato=false;
+		Guia.Reset();
+		ObjetivoVeta=FString::Printf(TEXT("Patrulla  ·  %d %s en equipo"),Total,Total==1?TEXT("baja"):TEXT("bajas"));
 	}
 	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
 	if (bContrato)

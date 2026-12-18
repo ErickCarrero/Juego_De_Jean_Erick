@@ -445,7 +445,7 @@ void UKitFilo::BeginPlay()
 	bool Preferencia=false;
 	if(!Isamu && !FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaCombate"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirArcher(true);
-	CrearHud();
+	if(Personaje() && Personaje()->IsLocallyControlled()) CrearHud();
 
 	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,
 	// salta, esquiva y ataca solo, anota en el log el estado de la animacion y cuanto patinan los pies, y cierra.
@@ -694,16 +694,16 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		AccionGuardada = EAccionGuardadaFilo::Nada;
 	}
 	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
-	const bool bIzqAhora = UMovimientoFilo::Pulsada(C, IALigero) || bPruebaLigero;
-	const bool bDerAhora = bLibre && !Manos && UMovimientoFilo::Pulsada(C, IAGuardia);
-	const bool bQAhora = UMovimientoFilo::Pulsada(C, IAPaso);
-	const bool bRAhora = UMovimientoFilo::Pulsada(C, IACirculo);
-	const bool bFAhora = UMovimientoFilo::Pulsada(C, IAFuerte) || bPruebaMantenerF;
+	const bool bIzqAhora = (UMovimientoFilo::Pulsada(C, IALigero) || (EntradaRed & 1)) || bPruebaLigero;
+	const bool bDerAhora = bLibre && !Manos && (UMovimientoFilo::Pulsada(C, IAGuardia) || (EntradaRed & 2));
+	const bool bQAhora = (UMovimientoFilo::Pulsada(C, IAPaso) || (EntradaRed & 8));
+	const bool bRAhora = (UMovimientoFilo::Pulsada(C, IACirculo) || (EntradaRed & 16));
+	const bool bFAhora = (UMovimientoFilo::Pulsada(C, IAFuerte) || (EntradaRed & 4)) || bPruebaMantenerF;
 	if (!PruebaMover.IsNearlyZero())
 	{
 		C->AddMovementInput(PruebaMover);
 	}
-	const bool bEsqAhora = UMovimientoFilo::Pulsada(C, IAEsquivar);
+	const bool bEsqAhora = (UMovimientoFilo::Pulsada(C, IAEsquivar) || (EntradaRed & 32));
 
 	if(!Saetas.IsEmpty()) VolarSaetas(DeltaTime);
 	if(bArcher)
@@ -3322,7 +3322,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	ApagarAura();
 	FinCenit=0; CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
 	if(Nuevo) ColocarArco();
-	if(C && C->GetController()==GetWorld()->GetFirstPlayerController() && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
+	if(GetNetMode()==NM_Standalone && C && C->GetController()==GetWorld()->GetFirstPlayerController() && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
 	{
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Nuevo,GGameUserSettingsIni);
 		GConfig->Flush(false,GGameUserSettingsIni);

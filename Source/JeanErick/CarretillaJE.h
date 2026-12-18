@@ -17,7 +17,7 @@ public:
 	virtual void BeginPlay() override;
 	void Aparcar(FVector Lugar, FRotator Giro);
 	void Soltar();
-	bool Montar(ACharacter* C);
+	bool Montar(ACharacter* C,bool Replica=false);
 	bool TocarBocina(APawn* P);
 	bool LibreParaViajar() const { return !Pasajero.IsValid(); }
 	bool Bajar(bool Forzar=false);

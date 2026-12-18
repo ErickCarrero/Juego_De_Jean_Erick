@@ -2851,6 +2851,15 @@ void ANaveTiendaBlockout::RepartirMuestras()
 void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		SetActorTickEnabled(false);
+		const FVector LugarRed=GetActorTransform().TransformPosition(FVector(-6000.f,-(Ancho+30000.f),4000.f));
+		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
+		if(Planeta.IsValid()) Planeta->MostrarNave(true);
+		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d"),Planeta.IsValid(),int(GetNetMode()));
+		return;
+	}
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
 	auto Pintura = [this](UInstancedStaticMeshComponent* M, FLinearColor Color)
 	{

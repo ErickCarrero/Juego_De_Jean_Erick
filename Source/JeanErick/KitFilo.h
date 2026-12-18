@@ -184,6 +184,7 @@ public:
 	UComponenteEquipoJE* DatosEquipo() const { return Equipo; }
 	UComponenteProgresionJE* DatosProgresion() const { return Progresion; }
 	UComponenteCombateJE* DatosCombate() const { return Combate; }
+	bool SprintRed() const { return (EntradaRed&64)!=0; }
 	bool bEmpujaCarga=false;
 	bool bPasajero=false, bPuedeMontar=false, bEnlaceWeb=false;
 	TWeakObjectPtr<class ACarretillaJE> VagonGuiado;
@@ -331,6 +332,8 @@ private:
 	/** La prueba -PruebaInterfaz pone enfriamientos, dano y muerte para las capturas. */
 	friend class UInterfazJE;
 	friend class ANaveTiendaBlockout;
+	friend class AExploradorVeta;
+	uint8 EntradaRed=0;
 	TWeakObjectPtr<class ULocalPlayer> JugadorHud;
 	static constexpr float DuracionMuerte = 2.8f;
 	FString TextoMuerte;

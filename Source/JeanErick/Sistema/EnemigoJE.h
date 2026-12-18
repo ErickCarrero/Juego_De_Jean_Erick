@@ -358,9 +358,10 @@ protected:
 	/** Cuerpo fisico: bloquea al jugador (no a la camara) y lo toca la katana. Se apaga al morir. */
 	UPROPERTY(VisibleAnywhere, Category = "Enemigo")
 	TObjectPtr<class UCapsuleComponent> CapsulaCuerpo;
-	EEstadoEnemigoJE Estado = EEstadoEnemigoJE::Quieto;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+	UPROPERTY(Replicated) EEstadoEnemigoJE Estado = EEstadoEnemigoJE::Quieto;
 	float Tiempo = 0.f;
-	float Reloj = 0.f;
+	UPROPERTY(Replicated) float Reloj = 0.f;
 	/** Segundos que le quedan de "recien golpeado" (para la reaccion del cuerpo). */
 	float Golpeado = 0.f;
 	float GolpeadoTotal = 0.15f;
@@ -408,8 +409,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
-	int32 NivelVeta=1;
-	float Vida = 300.f;
+	UPROPERTY(Replicated) int32 NivelVeta=1;
+	UPROPERTY(Replicated) float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;
 	int32 Elegido = INDEX_NONE;

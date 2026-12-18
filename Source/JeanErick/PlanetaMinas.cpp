@@ -198,6 +198,19 @@ void APlanetaMinas::BeginPlay()
 	MostrarNave(false);
 
 	PrepararExpedicion();
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		SetNetAddressable();
+		TInlineComponentArray<UPrimitiveComponent*> Piezas(this);
+		for(auto* Pieza:Piezas) if(Pieza->IsCollisionEnabled()) Pieza->SetNetAddressable();
+		if(Carretilla.IsValid()) Carretilla->SetNetAddressable();
+		if(NaveAterrizada.IsValid())
+		{
+			NaveAterrizada->SetNetAddressable();
+			TInlineComponentArray<UPrimitiveComponent*> Rampa(NaveAterrizada.Get());
+			for(auto* Pieza:Rampa) if(Pieza->IsCollisionEnabled()) Pieza->SetNetAddressable();
+		}
+	}
 }
 
 bool APlanetaMinas::UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<AMuestraVendible>& Mano)
@@ -248,6 +261,7 @@ void APlanetaMinas::PrepararExpedicion()
 		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Carretilla=GetWorld()->SpawnActor<ACarretillaJE>(Aparcamiento,GiroLlegada(),Datos);
 	}
+	if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	// La física del escenario importado se registra al terminar BeginPlay.
 	if(bPozo && !EncuentrosListos && Tiempo==0.f)
 	{
@@ -1079,6 +1093,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 	{
 		LucesBio[i]->SetIntensity((bPozo ? 13.f : 50.f) * PotenciaLuz * (0.88f + 0.12f * FMath::Sin(Tiempo * 1.4f + i)));
 	}
+	if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	MoverElevador(DeltaSeconds);
 	ActualizarSondeo(DeltaSeconds);
 	ActualizarPlataformas(DeltaSeconds);
@@ -1088,7 +1103,7 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 void APlanetaMinas::ActualizarPlataformas(float Dt)
 {
 	TArray<FVector,TInlineAllocator<2>> Pisadas;
-	for(int32 J=0; J<UGameplayStatics::GetNumLocalPlayerControllers(this); ++J)
+	for(int32 J=0; J<UGameplayStatics::GetNumPlayerControllers(this); ++J)
 	{
 	APawn* Jugador = UGameplayStatics::GetPlayerPawn(this,J);
 	if(!Jugador) continue;
@@ -1792,7 +1807,7 @@ void APlanetaMinas::ReiniciarEncuentros()
 		AnclasFauna.Add(P+(P.X>=XGruta ? DesfaseGruta():FVector::ZeroVector));
 	if(bPozo)
 	{
-		DistribuirBotin();
+		if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) DistribuirBotin();
 		for(int32 N=0;N<12;++N) AnclasFauna.Add(DescansoVeta(N));
 		for(int32 I : {5,8,10}) AnclasFauna.Add(EnGaleria(I,3640,0,550));
 		AnclasFauna.Add(FVector(13800,0,-3000));
@@ -1905,6 +1920,8 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(bDormida && PulsoArena.Mat)
 		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
 	if(!bPacifico && Pie.Z>CotaPaso) Reforzar(Dt,P,Pie);
+	// Patrulla de red sin minas invisibles ni recompensas de una partida individual.
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
 		C.DesdeApertura+=Dt;
@@ -1948,7 +1965,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		if(T.Reloj<0) continue;
 		TArray<APawn*,TInlineAllocator<2>> Alcanzados;
 		bool Activada=false;
-		for(int32 J=0; J<UGameplayStatics::GetNumLocalPlayerControllers(this); ++J)
+		for(int32 J=0; J<UGameplayStatics::GetNumPlayerControllers(this); ++J)
 		{
 			APawn* Candidato=UGameplayStatics::GetPlayerPawn(this,J);
 			auto* Equipo=Candidato ? Candidato->FindComponentByClass<UKitFilo>() : nullptr;
