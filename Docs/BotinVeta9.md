@@ -9,7 +9,33 @@ Recoge con E y suelta con G usando las teclas predeterminadas. Las jaulas, la ch
 | Ligera | Corte básico y esquiva | Daga terrestre y esquiva |
 | Pesada | Esquiva | Esquiva |
 
-Los objetos de equipo ya no se filtran por personaje. Las bonificaciones y las ranuras se comparten. Archer conserva el arco y la daga como armas visibles. Siguen vigentes los límites de copias, requisitos de sinergia e incompatibilidades entre objetos.
+Los objetos de equipo ya no se filtran por personaje. Las bonificaciones y las ranuras se comparten. Archer conserva el arco y la daga y lleva la espada seleccionada al cinto. Siguen vigentes los límites de copias, requisitos de sinergia e incompatibilidades entre objetos.
+
+## Arsenal persistente
+
+En pausa, abre Arsenal con el ratón o cambia de pestaña con Q/E o LB/RB. Selecciona una fila y confirma con clic, Enter o A. Una segunda confirmación retira la pieza. Las seis ranuras son arma, cabeza, pecho, hombros, manos y pies. La fila indica el origen, la rareza y los efectos. Las reliquias temporales siguen en Ítems.
+
+La primera pieza de una ranura libre se equipa automáticamente si el atuendo está activo. Una pieza que compite con otra equipada se guarda sin sustituirla. Las opciones de la nave permiten alternar la armadura elegida y recorrer las armas obtenidas. La colección y la selección se comparten entre Filo y Archer en el perfil local. La clave SeleccionV2 de JeanErick.Arsenal guarda un bit por pieza. Los índices 0 a 4 se conservan al migrar desde Coleccion, Espada y Vestir.
+
+| Pieza | Rareza | Procedencia |
+| --- | --- | --- |
+| Grebas de prospector | Común | Cofre común |
+| Hombreras de basalto | Poco común | Cofre común |
+| Nodachi de escoria | Rara | Cofre raro |
+| Coraza de quitina | Rara | Cofre raro |
+| Guantes de fundición | Épica | Cofre épico |
+| Yelmo del Centinela | Legendaria | Centinela |
+| Aguijón de Iria | Legendaria | Iria |
+| Colmillo de Nahra | Biológica | Primera victoria sobre Nahra |
+| Manto de la Matriarca | Biológica | Segunda victoria sobre Nahra |
+
+Los jefes entregan la pieza automáticamente al morir. Si ya tienes todos sus trofeos recibes una llave épica adicional. El Colmillo aporta 36 de daño adicional antes de defensa cada tres impactos contra el mismo enemigo, con hasta cuatro segundos entre impactos. El Manto reduce un 60 % el daño de las dosis de veneno. El botín de equipo queda registrado al obtenerlo y es independiente de la mercancía vendible.
+
+Para reconstruir las piezas nuevas ejecuta Blender con Arte/Filo/Arsenal.py y después Tools/ImportarEquipoFilo.py como comando Python de Unreal con -ArsenalVeta -AllowCommandletRendering. Usa perfiles temporales separados para estas pruebas.
+
+- -game -PruebaInterfaz -PruebaArsenal -UserDir=<ruta absoluta a QAArsenal01> genera la colección de prueba y captura ambos personajes y el menú. Repite el arranque para comprobar ARSENAL_QA inicio con colección 511 y selección 357.
+- -game -SinMenu -ValidarVeta -PruebaSima -UserDir=<perfil temporal> comprueba el Colmillo. Añade -SegundaNahra para simular que el personaje ya lo posee, comprobar el tercer golpe y obtener el Manto.
+- -game -SinMenu -ValidarVeta -PruebaBotin -UserDir=<perfil temporal> comprueba también las entregas de Centinela e Iria en ARSENAL_JEFE.
 
 ## Llaves
 

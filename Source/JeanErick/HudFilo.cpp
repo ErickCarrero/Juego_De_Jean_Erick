@@ -340,7 +340,7 @@ namespace
 		case ERarezaJE::Rara:       return TEXT("Rara");
 		case ERarezaJE::Epica:      return TEXT("Épica");
 		case ERarezaJE::Legendaria: return TEXT("Legendaria");
-		default:                    return TEXT("Única");
+		default:                    return TEXT("Biológica");
 		}
 	}
 

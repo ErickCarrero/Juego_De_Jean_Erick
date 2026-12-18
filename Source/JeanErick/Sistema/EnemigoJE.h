@@ -304,6 +304,8 @@ public:
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
 	float UltimoImpacto = 0.f;
+	int32 CargasColmillo=0;
+	float FinColmillo=0;
 	double HoraImpacto = -100.;
 	bool CriticoReciente = false;
 	float AlturaIndicador() const { return DatosEnUso ? DatosEnUso->AlturaBarra : 180.f; }

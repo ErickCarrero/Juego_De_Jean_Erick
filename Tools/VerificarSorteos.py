@@ -13,7 +13,7 @@ def comprobar(ruta):
         punto = re.search(r"VETA_SORTEO id=(\d+) grado=(\d+) pos=(X=.+)", linea)
         if punto:
             pieza, grado, pos = punto.groups()
-            if pieza in lote or grado != "01012"[int(pieza)]:
+            if pieza in lote or grado != dict(zip("01235", "01012")).get(pieza):
                 raise ValueError(f"{ruta}: pieza repetida o grado incorrecto. {linea}")
             lote[pieza] = pos.strip()
         total = re.search(r"BOTIN_VETA cofres=(\d+) trampas=(\d+)", linea)
@@ -25,7 +25,7 @@ def comprobar(ruta):
     if len(mapas) != 2 or not mapas[0].isdisjoint(mapas[1]):
         raise ValueError(f"{ruta}: faltan dos viajes independientes o se repitió una posición")
     for patron in (r"VETA_QA cofre=(\d+) .*acceso=1 libre=1 abierto=1", r"LLAVE_QA id=(\d+) rechazo=1 consumo=1"):
-        if sorted(re.findall(patron, texto)) != list("01234"):
+        if sorted(re.findall(patron, texto)) != list("01235"):
             raise ValueError(f"{ruta}: falló el acceso o el uso de llaves. Revisa {patron}")
     if not re.search(r"VETA_QA trampa aviso=1 .*consumida=1", texto):
         raise ValueError(f"{ruta}: falta aviso o la mina no se consumió")
