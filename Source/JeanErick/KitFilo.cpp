@@ -2975,7 +2975,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	ACharacter* C=Personaje();
 	if (bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || (Combate && Combate->Ocupado())) return false;
 	if (Nuevo==bArcher) return true;
-	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Siro/SKM_Umbral.SKM_Umbral") :
+	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_Eclipse.SKM_Eclipse") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
 	if (!Modelo) return false;
 	if (Nuevo && ArmasArcher.IsEmpty())

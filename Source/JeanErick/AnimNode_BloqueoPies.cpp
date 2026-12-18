@@ -81,7 +81,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			if(A>1 && B>1)
 			{
 				const FVector Destino=Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
-					Manos==1 ? FVector(34,32,96+Ajuste) : FVector(Signo*24,28,103);
+					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*24,28,103);
 				const FVector Objetivo=Destino-Origen;
 				const FVector Dir=Objetivo.GetSafeNormal();
 				const FVector Polo=FVector::VectorPlaneProject(FVector(Signo*.65,-1,-.5),Dir).GetSafeNormal();
@@ -97,7 +97,15 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 				C.SetLocation(Origen+Q1.RotateVector(U));
 				C.SetRotation(Q2*C.GetRotation());
 				M.SetLocation(C.GetLocation()+Q2.RotateVector(V));
-				M.SetRotation(FQuat::Slerp(M.GetRotation(),C.GetRotation()*Huesos.GetRefPoseTransform(I).GetRotation(),PesoMano));
+				if(Manos && (bIzquierda || Manos==2))
+				{
+					// Apoyar el cristal por debajo o abrazar los laterales de la jaula.
+					const FVector Dedos=Output.Pose.GetComponentSpaceTransform(Punta.GetCompactPoseIndex(Huesos)).GetLocation()
+						-Output.Pose.GetComponentSpaceTransform(I).GetLocation();
+					const FVector Apoyo=Manos==1 ? FVector(-.44,1,.16) : FVector(-Signo*.24,1,.03);
+					if(!Dedos.IsNearlyZero()) M.SetRotation(Girar(Dedos,Apoyo)*M.GetRotation());
+				}
+				else M.SetRotation(FQuat::Slerp(M.GetRotation(),C.GetRotation()*Huesos.GetRefPoseTransform(I).GetRotation(),PesoMano));
 				OutBoneTransforms.Emplace(IH,S);
 				OutBoneTransforms.Emplace(IC,C);
 				OutBoneTransforms.Emplace(I,M);
