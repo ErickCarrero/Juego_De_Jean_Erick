@@ -1012,11 +1012,17 @@ namespace ConstructorFilo
 		Unir(Salida(Apoyo),Pin(Listo,TEXT("BasePose")));
 		Unir(Salida(Usar(CacheAlerta,100,-1040)),Pin(Listo,TEXT("BlendPoses_0")));
 		Unir(Variable(AG,TEXT("PesoEnArmas"),120,-930),Pin(Listo,TEXT("BlendWeights_0")));
-		auto* Guardar = Capa(AG,TEXT("spine_01"),0.f,true,840,-770);
-		Unir(Salida(Listo),Pin(Guardar,TEXT("BasePose")));
+		auto* Carrera = Capa(AG,TEXT("spine_01"),0.f,true,840,-770);
+		auto* Ciclo = Secuencia(AG,AnimFilo(TEXT("Filo_CarreraKatana")),true,440,-1500,1.f,GrupoPasos);
+		Ciclo->Node.SetGroupRole(EAnimGroupRole::AlwaysFollower);
+		Unir(Salida(Listo),Pin(Carrera,TEXT("BasePose")));
+		Unir(Salida(Ciclo),Pin(Carrera,TEXT("BlendPoses_0")));
+		Unir(Variable(AG,TEXT("CarreraKatana"),540,-1300),Pin(Carrera,TEXT("BlendWeights_0")));
+		auto* Guardar = Capa(AG,TEXT("spine_01"),0.f,true,1190,-770);
+		Unir(Salida(Carrera),Pin(Guardar,TEXT("BasePose")));
 		Unir(Salida(Secuencia(AG,AnimFilo(TEXT("Filo_Vaina")),true,450,-1160)),Pin(Guardar,TEXT("BlendPoses_0")));
 		Unir(Variable(AG,TEXT("PesoVaina"),470,-935),Pin(Guardar,TEXT("BlendWeights_0")));
-		GuardaLoco->NodePosX=1200;
+		GuardaLoco->NodePosX=1540;
 		GuardaLoco->NodePosY=-770;
 		Unir(Salida(Guardar),Pin(GuardaLoco,TEXT("Pose")));
 
