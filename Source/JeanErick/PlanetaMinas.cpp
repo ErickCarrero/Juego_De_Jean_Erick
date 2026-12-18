@@ -419,7 +419,7 @@ void APlanetaMinas::PonerMallas3D()
 		for (UPointLightComponent* Bio : LucesBio) Bio->AddLocalOffset(DesfaseGruta());
 		// Luz fría de la grieta y rebotes locales sobre hueso, agua y basalto.
 		const FVector D = DesfaseGruta();
-		for(const FVector& Centro : {FVector(-8250,2460,350),FVector(-7050,2400,350),FVector(5360,0,350),FVector(6770,0,350)})
+		for(const FVector& Centro : {FVector(-11600,2350,370),FVector(-10200,2350,370),FVector(-9160,2350,372),FVector(5360,0,350),FVector(6770,0,350)})
 			Luz(Centro,FLinearColor(1,.63f,.33f),22,1030);
 		Luz(D + FVector(7370,1150,2490), FLinearColor(.36f,.67f,1.f), 82, 5350, true);
 		Luz(D + FVector(5650,-610,460), FLinearColor(1.f,.78f,.59f), 9, 1480, true);
@@ -1088,7 +1088,7 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	const FVector Local = Jugador ? GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()) : FVector(1e9f);
 	// Una caída al vacío devuelve al extremo más cercano de la ruta.
 	auto* Kit=Jugador ? Jugador->FindComponentByClass<UKitFilo>() : nullptr;
-	if (bPozo && Local.X > -11000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
+	if (bPozo && Local.X > -13000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
 		((Local.Z < LimiteCaidaPozo && (Local.Z > -12000 || Local.Z < -15600)) || (CoronaVeta && Jugador->GetMovementBaseObject()==CoronaVeta.Get())) && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
 	{
 		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);

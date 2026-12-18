@@ -231,6 +231,11 @@ def save(name, colision=True):
     o = bpy.data.objects.new(name, m); sc.collection.objects.link(o)
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.01); bpy.ops.object.mode_set(mode='OBJECT')
+    if name == 'SM_M_Colonia':
+        portal = {}
+        exec((D/'Boca.py').read_text(encoding='utf-8-sig'),portal)
+        portal['perforar'](o)
+        m = o.data
     m.calc_loop_triangles()
     bb = [o.matrix_world @ V(c) for c in o.bound_box]
     lo = [min(v[i] for v in bb) for i in range(3)]; hi = [max(v[i] for v in bb) for i in range(3)]

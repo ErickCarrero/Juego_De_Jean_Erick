@@ -1,6 +1,6 @@
 # Veta-9 · Ferrocarril
 
-La entrada está detrás de la lanzadera, sobre la vía de la colonia. La línea central termina en un tope pasado el eje del pozo. Los ramales siguen el descenso, las galerías 5, 8 y 10, los anillos superiores e inferiores, las rampas y el acceso a la gruta. Se mantienen los huecos de salto.
+La boca está excavada en la montaña con Boca.py. El empalme con la vía de la colonia comienza en X=-8530 cm. Para recorrer el pasillo de ida y vuelta, ejecutar -SinMenu -ValidarVeta -RecorridoVeta -SoloTunel y comprobar PASEO_TUNEL_OK sin ATASCO. La línea central termina en un tope pasado el eje del pozo. Los ramales siguen el descenso, las galerías 5, 8 y 10, los anillos superiores e inferiores, las rampas y el acceso a la gruta. Se mantienen los huecos de salto.
 
 ![Túnel desde la colonia](EntradaJuego.png)
 ![Paso por el pozo](CruceJuego.png)

@@ -6,7 +6,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 		struct FPaseo
 		{
 			double Inicio=FPlatformTime::Seconds(),Ultimo=0;
-			bool Orilla=FParse::Param(FCommandLine::Get(),TEXT("SoloOrilla"));
+			bool Tunel=FParse::Param(FCommandLine::Get(),TEXT("SoloTunel"));
+			bool Orilla=Tunel || FParse::Param(FCommandLine::Get(),TEXT("SoloOrilla"));
 			bool Anillos=FParse::Param(FCommandLine::Get(),TEXT("CompletarAnillos"));
 			bool Salas=FParse::Param(FCommandLine::Get(),TEXT("SoloSalas"));
 			int32 Zona=-1,Indice=0,Foto=-1;
@@ -75,6 +76,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 				}
 				if(Z==14) Ruta={{12950,0,-3000},{14500,0,-3000},{15600,0,-3300},{17100,0,-3700},{18500,0,-3700},{20500,0,-3700},{22300,0,-3700}};
 				if(Z==15) Ruta={{17000,-380,-3700},{18600,-680,-3700},{20600,-460,-3700},{22200,-320,-3700},{22600,470,-3700},{20900,630,-3700},{18800,650,-3700},{17000,450,-3700}};
+				if(R->Tunel) Ruta={{-7960,2140,0},{-9230,2140,0},{-10400,2140,0},{-12050,2140,0}};
 				for(int I=Ruta.Num()-2;I>=0;--I) Ruta.Add(FVector(Ruta[I]));
 				Saltar(Ruta[0]);
 				return;
@@ -88,6 +90,12 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			const FVector Delta=Ruta[R->Indice]-L;
 			if(Delta.Size2D()<65 && FMath::Abs(Delta.Z+95)<170)
 			{
+				if(R->Tunel && R->Indice==Ruta.Num()-1)
+				{
+					UE_LOG(LogTemp,Display,TEXT("PASEO_TUNEL_OK segundos=%.2f"),T);
+					GEngine->Exec(GetWorld(),TEXT("quit"));
+					return;
+				}
 				if(R->Indice==Ruta.Num()-1) UE_LOG(LogTemp,Display,TEXT("REGRESO_QA zona=%d"),Z);
 				R->Indice=(R->Indice+1)%Ruta.Num();
 				R->Ultimo=T;
@@ -97,6 +105,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			if(T-R->Ultimo>1.6 || Delta.Size2D()>4100 || FMath::Abs(Delta.Z)>1050)
 			{
 				UE_LOG(LogTemp,Display,TEXT("ATASCO t=%.1f zona=%d punto=%d local=%s destino=%s"),T,Z,R->Indice,*L.ToString(),*Ruta[R->Indice].ToString());
+				if(R->Tunel){ GEngine->Exec(GetWorld(),TEXT("quit")); return; }
 				Saltar(Ruta[R->Indice]);
 				R->Indice=(R->Indice+1)%Ruta.Num();
 				return;

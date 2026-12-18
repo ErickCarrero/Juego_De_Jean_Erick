@@ -3392,11 +3392,13 @@ void ANaveTiendaBlockout::BeginPlay()
 				Despues(T+.85f,[this,Nombre](){FotoViaje(Nombre);});
 			};
 			Vista(.5f,FVector(-5830,2130,8),166,TEXT("Tunel"));
-			Vista(2.f,FVector(-6860,2260,5),162,TEXT("Interior"));
-			Vista(3.5f,FVector(4700,-153,5),7,TEXT("Viaducto"));
-			Vista(5.f,FVector(8350,-140,4),9,TEXT("Centro"));
-			Vista(6.5f,FVector(4050,-410,4),-68,TEXT("Bajada"));
-			float Momento=8.f;
+			Vista(2.f,FVector(-8000,2190,5),173,TEXT("Boca"));
+			Vista(3.5f,FVector(-9790,2150,5),173,TEXT("Interior"));
+			Vista(5.f,FVector(-11800,2140,5),4,TEXT("Salida"));
+			Vista(6.5f,FVector(4700,-153,5),7,TEXT("Viaducto"));
+			Vista(8.f,FVector(8350,-140,4),9,TEXT("Centro"));
+			Vista(9.5f,FVector(4050,-410,4),-68,TEXT("Bajada"));
+			float Momento=11.f;
 			for(FVector Pos : {FVector(5300,-167,2),FVector(-6230,2156,3),FVector(7110,-5850,-1200),FVector(14100,199,-3000)})
 			{
 			Despues(Momento,[Ir,Pos](){Ir(Pos,90);});
@@ -3412,7 +3414,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 			Momento+=.85f;
 			}
-			Despues(11.65f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			Despues(14.65f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
 		#include "RecorridoVeta.inl"

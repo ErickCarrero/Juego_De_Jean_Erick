@@ -71,9 +71,8 @@ void UMovimientoFilo::BeginPlay()
 		for (int32 I=0; I<Mapa->GetMappings().Num(); ++I)
 		{
 			FKey TeclaBase=Mapa->GetMappings()[I].Key;
-			if(TeclaBase==EKeys::LeftShift) TeclaBase=EKeys::LeftControl;
-			else if(TeclaBase==EKeys::LeftControl) TeclaBase=EKeys::Q;
-			else if(TeclaBase==EKeys::Q) TeclaBase=EKeys::LeftShift;
+			if(TeclaBase==EKeys::LeftControl) TeclaBase=EKeys::Q;
+			else if(TeclaBase==EKeys::Q) TeclaBase=EKeys::C;
 			Originales.Add(TeclaBase); FuenteFila.Add(0); IndiceFila.Add(I);
 			Mapeo(I)->Key=TeclaBase;
 		}
@@ -94,13 +93,35 @@ void UMovimientoFilo::BeginPlay()
 	for (int32 I=0; I<Originales.Num(); ++I)
 	{
 		FString Valor;
-		if (!Originales[I].IsAnalog() && GConfig->GetString(SeccionTeclas(), *ClaveIni(I), Valor, GGameUserSettingsIni))
+		if(Originales[I].IsAnalog()) continue;
+		if(!GConfig->GetString(SeccionTeclas(), *ClaveIni(I), Valor, GGameUserSettingsIni))
+		{
+			// Antes se guardaban por tecla de fábrica. Mantener las personalizaciones.
+			const FKey Anterior=Originales[I]==EKeys::C ? EKeys::LeftShift :
+				Originales[I]==EKeys::LeftShift ? EKeys::LeftControl : FKey();
+			if(!Anterior.IsValid() || FuenteFila[I]!=0 ||
+				!GConfig->GetString(SeccionTeclas(),*Anterior.ToString(),Valor,GGameUserSettingsIni)) continue;
+			if(Valor==Anterior.ToString()) continue;
+		}
 		{
 			const FKey K{FName(*Valor)};
 			if (K.IsValid() && !K.IsAnalog() && K.IsGamepadKey()==Originales[I].IsGamepadKey()) Mapeo(I)->Key=K;
 		}
 	}
 
+	// Si C ya pertenecía a una acción personalizada, buscar una tecla libre para el nuevo predeterminado.
+	for(FKey Nueva : {EKeys::C,EKeys::LeftShift})
+	{
+		const int32 I=Originales.IndexOfByKey(Nueva);
+		if(I==INDEX_NONE || Tecla(I)!=Nueva) continue;
+		TSet<FKey> Usadas;
+		for(int32 J=0;J<Originales.Num();++J) if(J!=I) Usadas.Add(Tecla(J));
+		if(Usadas.Contains(Nueva))
+		{
+			for(FKey Alternativa : {EKeys::LeftControl,EKeys::LeftShift,EKeys::C})
+				if(!Usadas.Contains(Alternativa)) { Mapeo(I)->Key=Alternativa; break; }
+		}
+	}
 	if (ACharacter* C = Cast<ACharacter>(GetOwner()))
 	{
 		UCharacterMovementComponent* Mov = C->GetCharacterMovement();
@@ -143,6 +164,8 @@ FEnhancedActionKeyMapping* UMovimientoFilo::Mapeo(int32 I) const
 FString UMovimientoFilo::ClaveIni(int32 I) const
 {
 	// Las de IMC_Filo conservan el nombre de antes, asi no se pierde lo que ya estaba guardado.
+	if(FuenteFila[I]==0 && Originales[I]==EKeys::LeftShift) return TEXT("Sprint");
+	if(FuenteFila[I]==0 && Originales[I]==EKeys::C) return TEXT("PasoFantasma");
 	return FuenteFila[I]==0 ? Originales[I].ToString() : TEXT("Base_") + Originales[I].ToString();
 }
 

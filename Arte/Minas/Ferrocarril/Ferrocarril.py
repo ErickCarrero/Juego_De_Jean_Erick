@@ -82,9 +82,16 @@ for line in [[(3.15,-600,4230),(7.5,1740,4800),(3.5,3620,4800)],[(7.15,-1800,423
    radius=2760 if idx==2 else 3390
    m=math.asin(231/radius)*12/pi*(1 if u>t else -1)
    road([polar(t+m+(u-t-2*m)*j/20,radius,h+(z-h)*j/20) for j in range(21)],108)
+# Empalme con el corte de Boca.py en X=-8530, interpolado en el tercer tramo de Colonia.
+def inicio(i):
+ t=i/29
+ return V((-9360+400*i,650+1700*(1-t*t*(3-2*t))+280*sin(2*pi*t),3))
+corte=inicio(2).lerp(inicio(3),30/400)
+road([corte,inicio(1),inicio(0),(-12350,2350,3)])
 save('Carriles',False)
 # Galería de entrada siguiendo el eje curvo de Colonia.track.
 def track(x):
+ if x<-8950:return 2350
  t=(x+9360)/11600
  return 650+1700*(1-t*t*(3-2*t))+280*sin(2*pi*t)
 def arch(x,r):
@@ -114,14 +121,34 @@ def tunnel(x0,x1,center=False):
   for i in range(12):
    if center and (i<3 or i>8):continue
    face([aa[i],aa[i+1],b[i+1],b[i]],0 if i%3 else 5)
-   face([aa[i],b[i],b[i+1],aa[i+1]],0 if i%3 else 5)
+   if center:face([aa[i],b[i],b[i+1],aa[i+1]],0 if i%3 else 5)
   for i in (1,4,8,11):rod(a[i],arch(xn,r)[i],10,7 if i==1 else 5)
-  if not center:
-   for sign in (-1,1):
-    for k in range(3):roca((x+120,y+sign*(r+240),135+k*205),211,1 if k!=1 else 0,1.15,8,5)
-   roca((x+130,y,838),390,1,.44,9,5)
  track=old
-tunnel(-8950,-6680)
+# El revestimiento entra en la montaña y apoya sobre un piso continuo.
+tunnel(-12480,-8970)
+box((-11025,2350,-55),(2890,940,110),0)
+box((-12455,2350,336),(56,933,805),0)
+for s in (-1,1):
+ box((-10720,2350+s*437,131),(3490,34,368),0)
+ box((-8960,2350+s*465,165),(120,128,360),4)
+ box((-8890,2350+s*465,120),(21,136,109),9)
+ box((-8890,2350+s*465,275),(24,38,117),14)
+ box((-12240,2350+s*86,61),(53,46,122),5)
+ beam((-12240,2350+s*86,106),(-12390,2350+s*86,8),29,30,4)
+box((-12209,2350,109),(38,314,48),9)
+for y in range(2020,2700,110):box((-12412,y,291),(26,37,603),5)
+for z in (130,370,522):box((-12385,2350,z),(31,795,32),4)
+for y in (2180,2520):box((-12360,y,380),(22,63,18),15)
+# Dovelas de acero empotradas en el borde irregular del corte.
+for j in range(12):
+ rings=[]
+ for x in (-9400,-8940):
+  a=arch(x,430);b=arch(x,545)
+  rings.append([a[j],b[j],b[j+1],a[j+1]])
+ loft(rings,4 if j%2 else 5)
+for x in (-10200,-11600):
+ box((x,2350,601),(86,238,33),5)
+ box((x,2350,577),(66,201,18),14)
 # Viaducto de celosía, vía central y paso de servicio.
 box((7730,0,-38),(6260,630,76),0)
 for s in (-1,1):
@@ -173,7 +200,7 @@ def wagon(p,yaw,mode):
     for i in range(13):
      with con(T((random.uniform(-75,75),random.uniform(-39,39),166),random.randint(0,360),random.randint(-33,33))):
       lathe((0,0,0),[(13,0),(16,46),(1,random.randint(57,102))],11 if i%4 else 10,5,.17)
-for x,mode in [(-8520,'roca'),(-8170,'vacio'),(-7110,'mena'),(-6230,'uso'),(-5160,'roca'),(-4840,'mena')]:
+for x,mode in [(-11920,'roca'),(-11570,'vacio'),(-10450,'mena'),(-6230,'uso'),(-5160,'roca'),(-4840,'mena')]:
  wagon((x,track(x),2),deg(math.atan((track(x+10)-track(x-10))/20)),mode)
 for x,mode in [(5300,'uso'),(7650,'vacio'),(9960,'mena'),(10310,'roca')]:
  wagon((x,0,3),0,mode)
@@ -191,7 +218,7 @@ sc.display.shading.color_type='TEXTURE'
 sc.display.shading.show_cavity=True
 nt.nodes.active=next(n for n in nt.nodes if n.type=='TEX_IMAGE')
 sc.render.resolution_x=860;sc.render.resolution_y=490
-for name,eye,look in [('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-6130,-2050,226),(-7450,-2450,185))]:
+for name,eye,look in [('Puente',(4390,140,182),(6620,0,105)),('Tunel',(-7990,-2130,224),(-9940,-2350,240))]:
  cam.location=eye
  cam.rotation_euler=(V(look)-V(eye)).to_track_quat('-Z','Y').to_euler()
  sc.render.filepath=str(D/(name+'.png'))

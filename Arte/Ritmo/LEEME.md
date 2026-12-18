@@ -45,6 +45,6 @@ En el aire, F dispara Cénit a los 0,30 s. Daño base máximo de 125, radio de 3
 
 ![Codo anterior y actual en Blender. Mira, Repliegue y Cénit en Unreal](Muestras/ArcherMira.png)
 
-Ritmo.py gira el brazo derecho sobre la línea entre el hombro y la muñeca y compensa la rotación de la mano en Tensar, Soltar y Cénit. En el cuadro 40 el codo queda a 142 cm y la muñeca a 151 cm. [Comparación de la última corrección desde el juego](Muestras/AntesDespuesCodo.png). La mira dorada señala adquisición de blanco, sin garantizar impacto. Las marcas de Shift y R muestran el destino al activar la habilidad. El círculo de Cénit indica el tiempo restante.
+Ritmo.py gira el brazo derecho sobre la línea entre el hombro y la muñeca y compensa la rotación de la mano en Tensar, Soltar y Cénit. En el cuadro 40 el codo queda a 142 cm y la muñeca a 151 cm. [Comparación de la última corrección desde el juego](Muestras/AntesDespuesCodo.png). La mira dorada señala adquisición de blanco, sin garantizar impacto. Las marcas de C y R muestran el destino al activar la habilidad. El círculo de Cénit indica el tiempo restante.
 
 Con -PruebaInterfaz -PruebaArcher se disparan doce flechas verticales en el dojo. Comparar PRUEBA_CLAVADAS con los impactos en suelo de poder 0, descontando los que intercepten enemigos. Sólo se conservan las diez últimas flechas normales de suelo, sin colisión.

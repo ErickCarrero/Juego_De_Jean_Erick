@@ -976,7 +976,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		];
 	};
 	Ficha(false,TEXT("Filo"),TEXT("01    RONIN    /    CUERPO A CUERPO"),TEXT("Encadena cortes de katana y carga un golpe fuerte con F."));
-	Ficha(true,TEXT("Archer"),TEXT("02    UMBRAL    /    DISTANCIA"),TEXT("Clic · Flecha   F · Daga   M2 · Humo   Shift · Repliegue   R · Cielo roto"));
+	Ficha(true,TEXT("Archer"),TEXT("02    UMBRAL    /    DISTANCIA"),TEXT("Clic · Flecha   F · Daga   M2 · Humo   C · Repliegue   R · Cielo roto"));
 	Lista->AddSlot().AutoHeight()[EstiloUI::Texto(AvisoPersonaje,14,EstiloUI::Ambar)];
 	if(bPrincipal) Lista->AddSlot().AutoHeight().HAlign(HAlign_Left)[Boton(TEXT("Jugar"),[this](){if(Interfaz.IsValid()) Interfaz->PedirJugar();})];
 	return CrearPanel(TEXT("Personajes"),830.f,Lista);
