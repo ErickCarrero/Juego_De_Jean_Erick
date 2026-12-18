@@ -6,6 +6,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "AtributosJE.h"
+#include "EstadisticasJE.h"
 #include "ComponenteProgresionJE.h"
 #include "DatosJE.h"
 #include "EnhancedInputSubsystems.h"
@@ -650,7 +651,14 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
-	Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("Pausa · Estadísticas"), 12, EstiloUI::Suave, false) ];
+	if (Kit)
+	{
+		Derecha->AddSlot().AutoHeight().Padding(FMargin(0.f,14.f,0.f,5.f))[ Titulo(TEXT("ESTADÍSTICAS")) ];
+		EstadisticasJE::Enumerar(*Kit,[&](const TCHAR* Nombre, int32, int32 Delta, const FString& TotalTexto)
+		{
+			Fila(Nombre,TotalTexto,Delta>0 ? EstiloUI::Cian : Delta<0 ? EstiloUI::Rojo : EstiloUI::Claro);
+		});
+	}
 
 	TSharedRef<SVerticalBox> Izquierda = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 12.f))

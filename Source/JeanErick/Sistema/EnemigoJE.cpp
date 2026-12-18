@@ -803,7 +803,12 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 		}
 	}
 	MostrarAviso(true);
-	EmitirVoz(A.SonidoAviso,.94f);
+	if (Tipo() == ETipoEnemigoJE::Normal)
+		EmitirVoz(A.SonidoAviso,.94f);
+	else
+		AudioJE::Local(this, A.bEsquirla ? TEXT("Nido_Cristal_Aviso") :
+			A.Forma == EFormaAtaqueEnemigoJE::Embestida ? TEXT("Nido_Carga_Aviso") :
+			bArea ? TEXT("Nido_Pulso_Aviso") : TEXT("Nido_Garra_Aviso"), .82f);
 	AlEmpezarAtaque(A);
 }
 
@@ -1084,6 +1089,7 @@ void AEnemigoJE::RevisarFase()
 		TextoFaseRestante = TextoFase.IsEmpty() ? 0.f : 3.f;
 		++FaseJefe;
 		AlCambiarFase(FaseJefe);
+		AudioJE::Local(this,TEXT("Nido_Fase"),.88f);
 	}
 }
 

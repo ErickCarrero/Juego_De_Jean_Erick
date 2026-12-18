@@ -1579,7 +1579,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		if(T.Reloj==0)
 		{
 			if(!AlNivel || D>106) continue;
-			AudioJE::Mundo(this,TEXT("Fundidor_Aviso"),Centro,.86f);
+			AudioJE::Mundo(this,TEXT("Mina_Aviso"),Centro,.86f);
 		}
 		T.Reloj+=Dt;
 		const bool Dentro=AlNivel && D<=182;
@@ -1598,8 +1598,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			FCollisionQueryParams Q(NAME_None,false,P);
 			if(Dentro && !GetWorld()->LineTraceTestByChannel(Centro,P->GetActorLocation(),ECC_Visibility,Q))
 				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
-			AudioJE::Mundo(this,TEXT("Fundidor_Morir"),Centro,1.f);
-			AudioJE::Mundo(this,TEXT("Fundidor_Ataque"),Centro,.8f);
+			AudioJE::Mundo(this,TEXT("Mina_Estallido"),Centro,1.f);
 			for(int I=0;I<6;++I)
 				AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,60*I,I%2?66:8),I%2?125:182,FLinearColor(3,.52f,.044f),.32f,I%2!=0,8);
 			AEfectoNiebla::Crear(GetWorld(),Centro,1.6f,.85f,18);

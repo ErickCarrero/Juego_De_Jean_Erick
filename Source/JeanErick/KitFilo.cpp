@@ -257,7 +257,7 @@ void UKitFilo::BeginPlay()
 	Super::BeginPlay();
 	GKits.Add(this);
 	Vida = VidaMax;
-	// Atributos de GAS: los valores de siempre de Filo (vida 100, recupera 8 por segundo) quedan como base y
+	// Atributos de GAS: los valores de siempre de Filo (vida 100, sin regeneración pasiva) quedan como base y
 	// las reliquias, cartas y pasivas suman encima.
 	Progresion = UComponenteProgresionJE::Asegurar(GetOwner());
 	if (Progresion)
@@ -265,7 +265,7 @@ void UKitFilo::BeginPlay()
 		Progresion->EtiquetaPersonaje = EtiquetasJE::Personaje_Filo;
 		Progresion->FijarBase(UAtributosJE::GetVidaMaxAttribute(), VidaMax);
 		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), VidaMax);
-		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 8.f);
+		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 0.f);
 	}
 	// Partida: los objetos ganados suman a los atributos; al morir se pierden y Filo vuelve a su base.
 	Partida = UComponentePartidaJE::Asegurar(GetOwner());
@@ -521,9 +521,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		Partida->AvanzarExpedicion(DeltaTime);
 	if (!EstaMuerto() && SinDano > 4.f)
 	{
-		// Se recupera si no le pegan.
-		const float Regen = Progresion ? Progresion->Valor(UAtributosJE::GetRegeneracionAttribute()) : 8.f;
-		if (VidaActual() < VidaMaxima())
+		// Solo las bonificaciones de recuperación curan tras cuatro segundos sin daño.
+		const float Regen = Progresion ? Progresion->Valor(UAtributosJE::GetRegeneracionAttribute()) : 0.f;
+		if (Regen > 0.f && VidaActual() < VidaMaxima())
 		{
 			FijarVida(FMath::Min(VidaMaxima(), VidaActual() + Regen * DeltaTime));
 		}
@@ -1393,7 +1393,7 @@ void UKitFilo::LlenarKatana(UDatosArmaJE* Arma)
 
 	Arma->Nombre = FText::FromString(TEXT("Katana de Filo"));
 	Arma->Descripcion = FText::FromString(TEXT("Hoja rapida: combo de tres cortes, corte fuerte cargable, corte en retirada y picada desde el aire."));
-	Arma->DanoBase = 20.f;
+	Arma->DanoBase = CorteBase;
 	Arma->VelocidadAtaque = 1.f;
 	Arma->Alcance = 240.f;
 	Arma->VentanaCombo = 0.9f;
@@ -3377,7 +3377,7 @@ void UKitFilo::DispararArcher()
 	const FVector Pos=C->GetMesh()->GetSocketLocation(TEXT("middle_01_l"));
 	const FVector Meta=MiraUmbral(6200);
 	AudioJE::Local(C,TEXT("Archer_Soltar"),.65f);
-	CrearSaeta(Pos,Meta,32+58*CargaArco,2450+1050*CargaArco,6200,0,false);
+	CrearSaeta(Pos,Meta,FlechaBase+58*CargaArco,2450+1050*CargaArco,6200,0,false);
 	AEfectoTajo::Crear(GetWorld(),Pos,(Meta-Pos).Rotation(),48.f,FLinearColor(.42f,.07f,2.f),.17f,true,4.f);
 	Ocupado=.28f;
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher")))

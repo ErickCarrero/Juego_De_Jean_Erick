@@ -7,6 +7,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1] / 'Arte' / 'Sonidos'
 FS = 32000
 EVENTOS = {
+    'Mina': 'Aviso Estallido',
+    'Nido': 'Fase Carga_Aviso Cristal_Aviso Pulso_Aviso Garra_Aviso',
     'Filo': 'Salida Destello Llegada AbrirCorte Barrido Cierre Picada Ligero Pesado Acero Martillo',
     'Archer': 'Tensar Lista Soltar Vuelo Carne Coraza Piedra Daga Repliegue Cielo Abanico Espejo Parry',
     'Jugador': 'Esquiva Herida Pulso Morir Revivir Saltar Caer Nivel',
@@ -52,7 +54,38 @@ def sintetizar(grupo, evento, toma):
         for r in (1,1.47,2.79,4.12):
             capa(inicio,.43/r**.55,hz*r,hz*r*.984,nivel/r)
 
-    if grupo=='Pies':
+    if grupo=='Mina':
+        if evento=='Aviso':
+            for i,s in enumerate((0,.21,.39,.55,.68)):
+                capa(s,.084,860+i*140,1040+i*140,.58)
+                capa(s,.045,1710+i*280,1950+i*280,.16)
+        else:
+            golpe(86,1.6)
+            capa(0,1.25,119,27,1.1,.42)
+            capa(.01,.82,1600,110,.84,1)
+            for s in sorted(rng.uniform(.08,.58,8)):
+                capa(s,.16,rng.uniform(860,2400),280,.23,.4)
+    elif grupo=='Nido':
+        if evento=='Fase':
+            golpe(76)
+            for r in (1,1.49,2.04):
+                capa(0,1.26,92*r,262*r,.46,.13,.14,5)
+                capa(.38,1.05,260*r,69*r,.32,.19,.07,4)
+        elif evento=='Carga_Aviso':
+            for r in (1,2,3.04):
+                capa(0,.5,75*r,328*r,.48,.12,.05)
+        elif evento=='Cristal_Aviso':
+            for i,r in enumerate((1,1.19,1.5)):
+                metal(820*r,i*.082,.82)
+        elif evento=='Pulso_Aviso':
+            for s in (0,.21):
+                golpe(116,1,s)
+                capa(s,.29,390,113,.44,.16)
+        else:
+            for s in (0,.13):
+                capa(s,.23,1580,256,.7,.46)
+                metal(580,s,.45)
+    elif grupo=='Pies':
         peso = 0 if evento.startswith('Andar') else 1 if evento.startswith('Correr') else 2
         base = [126,102,76][peso]
         golpe(base)
@@ -171,7 +204,10 @@ def sintetizar(grupo, evento, toma):
 
 if __name__=='__main__':
     niveles = []
+    import sys
     for grupo,eventos in EVENTOS.items():
+        if '--nido' in sys.argv and grupo not in ('Nido','Mina'):
+            continue
         carpeta = ROOT/grupo
         carpeta.mkdir(exist_ok=True,parents=True)
         for nombre in eventos.split():

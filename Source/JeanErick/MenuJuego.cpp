@@ -17,6 +17,7 @@
 #include "PartidaJE.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
+#include "EstadisticasJE.h"
 #include "MovimientoFilo.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -831,31 +832,11 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);
 	if (Prog)
 	{
-		auto Stat = [&](const TCHAR* Nombre, const FGameplayAttribute& A, bool bPorciento, const TCHAR* Unidad = TEXT(""))
+		EstadisticasJE::Enumerar(*Kit,[&](const TCHAR* Nombre, int32 Base, int32 Delta, const FString& Total)
 		{
-			const float B = Prog->Base(A);
-			const float V = Prog->Valor(A);
-			const float D = V - B;
-			auto Txt = [bPorciento, Unidad](float X, bool bSigno)
-			{
-				const int32 N = FMath::RoundToInt(bPorciento ? X * 100.f : X);
-				const FString Num = bSigno ? FString::Printf(TEXT("%+d"), N) : FString::FromInt(N);
-				return Num + (bPorciento ? TEXT("%") : TEXT("")) + Unidad;
-			};
-			const bool bCambia = FMath::Abs(D) >= (bPorciento ? 0.005f : 0.5f);
-			Fila(Nombre, Txt(B, false), bCambia ? Txt(D, true) : FString(TEXT("—")), Txt(V, false),
-				!bCambia ? EstiloUI::Suave : (D > 0.f ? EstiloUI::Cian : EstiloUI::Rojo), false);
-		};
-		Stat(TEXT("Vida máxima"), UAtributosJE::GetVidaMaxAttribute(), false);
-		Stat(TEXT("Recuperación"), UAtributosJE::GetRegeneracionAttribute(), false, TEXT(" /s"));
-		Stat(TEXT("Defensa"), UAtributosJE::GetDefensaAttribute(), false);
-		Stat(TEXT("Daño"), UAtributosJE::GetMultDanoAttribute(), true);
-		Stat(TEXT("Prob. de crítico"), UAtributosJE::GetProbCriticoAttribute(), true);
-		Stat(TEXT("Daño crítico"), UAtributosJE::GetMultCriticoAttribute(), true);
-		Stat(TEXT("Velocidad de ataque"), UAtributosJE::GetVelocidadAtaqueAttribute(), true);
-		Stat(TEXT("Velocidad"), UAtributosJE::GetVelocidadMovAttribute(), true);
-		Stat(TEXT("Salto"), UAtributosJE::GetMultSaltoAttribute(), true);
-		Stat(TEXT("Menos enfriamiento"), UAtributosJE::GetReduccionEnfriamientoAttribute(), true);
+			Fila(Nombre,FString::FromInt(Base),Delta ? FString::Printf(TEXT("%+d"),Delta) : FString(TEXT("—")),
+				Total,Delta>0 ? EstiloUI::Cian : Delta<0 ? EstiloUI::Rojo : EstiloUI::Suave,false);
+		});
 	}
 	else
 	{

@@ -1,4 +1,5 @@
 #include "DanoJE.h"
+#include "KitFilo.h"
 #include "AtributosJE.h"
 #include "ComponenteProgresionJE.h"
 #include "EtiquetasJE.h"
@@ -13,6 +14,11 @@ FInfoDanoJE ULibreriaCombateJE::CalcularDano(AActor* Atacante, float DanoBase, F
 	Info.Tipo = Tipo;
 	Info.Origen = Origen;
 	Info.Cantidad = DanoBase;
+	// Una sola vez para katana, habilidades y contraataques, antes de equipo y críticos.
+	if (const auto* Kit = Atacante ? Atacante->FindComponentByClass<UKitFilo>() : nullptr; Kit && !Kit->EsArcher())
+	{
+		Info.Cantidad *= UKitFilo::PotenciaFilo;
+	}
 	if (const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Atacante))
 	{
 		if (ASC->GetSet<UAtributosJE>())

@@ -181,7 +181,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	const bool Reina=RangoVeta==ETipoEnemigoJE::Jefe;
 	Dd->Tipo=RangoVeta;
 	Dd->Nombre=FText::FromString(Reina ? TEXT("Iria · Matriarca de la veta") : TEXT("Centinela del taladro"));
-	Dd->VidaMax=Reina ? 1850 : 930;
+	Dd->VidaMax=Reina ? 3200 : 1450;
 	Dd->ResistenciaAturdir=Reina ? .65f : .38f;
 	Dd->Aguante=Reina ? 380 : 240;
 	Dd->RadioDeteccion=Reina ? 1670 : 1490;

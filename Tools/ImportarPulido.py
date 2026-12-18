@@ -17,7 +17,8 @@ for canal in ('Musica','Efectos','Interfaz','Ambiente'):
     clases[canal] = clase
 
 tareas = []
-for grupo in ('Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos'):
+import os
+for grupo in (('Mina','Nido') if os.getenv('JE_SOLO_NIDO') else ('Mina','Nido','Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos')):
     for wav in sorted((directorio/grupo).glob(grupo+'_*.wav')):
         tarea = ue.AssetImportTask()
         tarea.filename = str(wav)

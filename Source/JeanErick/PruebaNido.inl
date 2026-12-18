@@ -1,5 +1,32 @@
 // Solo para partidas con perfil de prueba. Las entradas pasan por el controlador de Unreal.
 #if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaBalance")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && !DirectorioVeta.IsEmpty())
+	{
+		Despues(1.f,[this](){
+			APawn* P=GetWorld()->GetFirstPlayerController()->GetPawn();
+			auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
+			if (!K || !K->DatosProgresion()) return;
+			for (bool Arquero : {false,true,false})
+			{
+				K->ElegirArcher(Arquero);
+				auto D=ULibreriaCombateJE::CalcularDano(P,20.f,FGameplayTag(),P->GetActorLocation());
+				UE_LOG(LogTemp,Display,TEXT("BALANCE archer=%d golpe=%.1f"),K->EsArcher(),D.Cantidad);
+			}
+			K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),60.f);
+		});
+		Despues(7.f,[this](){
+			auto* K=GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>();
+			if(!K || !K->DatosPartida()) return;
+			UE_LOG(LogTemp,Display,TEXT("BALANCE sin=%.1f"),K->VidaActual());
+			K->DatosPartida()->Ganar(ULibreriaPartidaJE::Buscar(TEXT("Veta_Micelio")));
+		});
+		Despues(10.f,[this](){
+			auto* K=GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>();
+			UE_LOG(LogTemp,Display,TEXT("BALANCE con=%.1f"),K ? K->VidaActual() : -1.f);
+			GEngine->Exec(GetWorld(),TEXT("quit"));
+		});
+	}
+
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaNido")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
 		&& !DirectorioVeta.IsEmpty() && Planeta.IsValid() && Base.IsValid())
 	{

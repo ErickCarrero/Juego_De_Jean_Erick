@@ -203,6 +203,10 @@ public:
 	bool HayAviso() const { return AvisoRestante > 0.f; }
 	// Estados que el HUD muestra como efectos activos.
 	bool ElegirArcher(bool Nuevo);
+	static constexpr float PotenciaFilo = 2.8f;
+	static constexpr float CorteBase = 20.f;
+	static constexpr float FlechaBase = 32.f;
+	float AtaquePrimario() const { return bArcher ? FlechaBase : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
 	uint32 GolpesRecibidos = 0;
 	float TensionArco() const { return CargaArco; }
