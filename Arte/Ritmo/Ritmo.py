@@ -71,18 +71,19 @@ def detalle(nombre,f,d,p):
     return p
 ARCHER="""
 baseArco=dict(pieL=(-.12,.255,0,-18),pieR=(.13,-.26,0,41),cadera=(0,0,-.075))
-tensa=dict(baseArco,agarre=.14,mano=(.046,.109,1.54),manoL=(-.205,.773,1.54),giro=-31,torso=-32,cabeza=60,hoja=(0,1,0),filo=(0,0,1),codo=(.55,-.42,.64),inclina=2,ladea=-2,cabeza_alza=1)
-alza=dict(tensa,agarre=.64,mano=(.12,.265,1.91),manoL=(-.17,.48,1.87),giro=-22,torso=-16,cabeza=35,codo=(.58,-.12,.24),cadera=(.02,-.04,-.045))
+# La mano derecha acompaña la cuerda desde el pecho hasta la mejilla.
+tensa=dict(baseArco,agarre=.14,mano=(.092,.052,1.512),manoL=(-.205,.773,1.52),giro=-31,torso=-32,cabeza=60,hoja=(-.34,1,0),filo=(0,0,1),codo=(.89,-.42,.35),inclina=2,ladea=-2,cabeza_alza=1)
+prepara=dict(tensa,agarre=.22,mano=(.015,.405,1.345),manoL=(-.183,.543,1.34),giro=-22,torso=-16,cabeza=35,codo=(.46,-.18,.04),cadera=(.02,-.04,-.08))
 animacion('Siro_Tensar',0,[
- (0,LISTO),(3,dict(alza,agarre=.06,mano=(.53,.12,1.275),manoL=(-.43,.27,1.28),pieR=(.09,-.135,.057,25),cadera=(0,-.02,-.108))),
- (7,alza),(9,dict(alza,agarre=.4,mano=(.105,.35,1.815),manoL=(-.22,.615,1.83),torso=-24,cabeza=45)),
- (13,dict(tensa,mano=(.119,.19,1.59),manoL=(-.21,.74,1.61),torso=-34,cabeza=63)),
+ (0,LISTO),(3,dict(prepara,mano=(.145,.307,1.12),manoL=(-.26,.381,1.13),pieR=(.09,-.135,.045,25),cadera=(0,-.02,-.095))),
+ (6,prepara),(9,dict(prepara,mano=(.015,.345,1.465),manoL=(-.192,.66,1.46),torso=-24,cabeza=45,codo=(.63,-.29,.21))),
+ (13,dict(tensa,mano=(.078,.158,1.50),manoL=(-.209,.74,1.502),torso=-29,cabeza=56)),
  (18,tensa),(20,tensa),(55,tensa)])
 animacion('Siro_Soltar',100,[
- (0,tensa),(1,dict(tensa,mano=(.135,-.06,1.55),torso=-35)),
- (2,dict(tensa,mano=(.154,-.247,1.565),manoL=(-.211,.774,1.56),torso=-37,cabeza=64)),
- (4,dict(tensa,mano=(.195,-.29,1.50),manoL=(-.219,.746,1.515),torso=-35)),
- (6,dict(tensa,mano=(.39,-.17,1.32),manoL=(-.22,.57,1.31),torso=-26,cabeza=51)),
+ (0,tensa),(1,dict(tensa,mano=(.117,.005,1.508),torso=-33)),
+ (2,dict(tensa,mano=(.14,-.032,1.506),manoL=(-.211,.774,1.533),torso=-35,cabeza=63)),
+ (4,dict(tensa,mano=(.166,-.051,1.49),manoL=(-.219,.746,1.495),torso=-35)),
+ (6,dict(tensa,mano=(.26,.015,1.38),manoL=(-.22,.57,1.31),torso=-26,cabeza=51)),
  (8,dict(LISTO,agarre=0,mano=(.35,.13,1.12),manoL=(-.33,.27,1.04),cadera=(0,0,-.07)))])
 animacion('Siro_Daga',200,[
  (0,LISTO),
@@ -94,6 +95,26 @@ animacion('Siro_Daga',200,[
  (12,dict(mano=(-.46,.29,.79),hoja=(-.8,-.47,-.38),torso=28,giro=19,manoL=(-.47,-.21,1.10),inclina=23,ladea=9)),
  (15,dict(mano=(-.065,.46,.89),torso=7,giro=5,cadera=(0,.056,-.14),inclina=14,pieR=(.076,.18,.078,12),manoL=(-.43,.036,1.02))),
  (19,LISTO)])
+# Salto asimétrico. Suelta al cuadro 18 (0,30 s).
+vuelo=dict(tensa,pieL=(-.14,.28,.31,-12,-24),pieR=(.095,-.24,.12,24,-40),inclina=9,ladea=-8,cadera=(0,0,-.09))
+animacion('Siro_Cenit',300,[
+ (0,LISTO),(3,dict(prepara,mano=(.12,.36,1.38),manoL=(-.29,.49,1.51),pieL=(-.1,.19,.24,-15,-18),pieR=(.08,-.2,.09,20,-35))),
+ (6,dict(vuelo,mano=(.096,.19,1.52),manoL=(-.23,.69,1.46))),
+ (8,dict(vuelo,manoL=(-.225,.762,1.40))),(9,dict(vuelo,manoL=(-.225,.762,1.40))),
+ (11,dict(vuelo,mano=(.17,-.055,1.46),manoL=(-.22,.77,1.47),torso=-38,inclina=3)),
+ (14,dict(vuelo,mano=(.34,.02,1.26),manoL=(-.29,.58,1.27),torso=-22,pieL=(-.12,.18,.15,-10,-10))),
+ (18,LISTO)])
+animacion('Siro_Repliegue',350,[
+ (0,LISTO),(3,dict(mano=(.06,.38,1.27),manoL=(-.23,.46,1.21),giro=-19,torso=-17,inclina=18,cadera=(0,0,-.16))),
+ (6,dict(mano=(.57,.42,1.51),manoL=(-.55,.44,1.35),giro=11,torso=12,inclina=-6,cadera=(0,-.04,-.08),pieL=(-.13,.22,.21,-18),pieR=(.12,-.16,.07,24))),
+ (9,dict(mano=(.78,-.01,1.32),manoL=(-.69,.22,1.11),torso=19,inclina=6,pieR=(.11,-.21,.16,19))),
+ (14,LISTO)])
+animacion('Siro_Cielo',400,[
+ (0,LISTO),(4,dict(mano=(.27,.27,1.06),manoL=(-.32,.32,1.02),cadera=(0,0,-.18),inclina=16,giro=-18,torso=-21)),
+ (9,dict(mano=(.34,.18,1.98),manoL=(-.55,.12,1.16),inclina=-8,giro=9,torso=12,cabeza_alza=15,cadera=(0,0,-.035))),
+ (11,dict(mano=(.21,.46,1.86),torso=19,cabeza_alza=8)),
+ (14,dict(mano=(.08,.7,1.24),manoL=(-.53,-.14,1.03),cadera=(0,.03,-.125),inclina=19,torso=25,cabeza=-23)),
+ (19,dict(mano=(.29,.42,.98),torso=6,inclina=10)),(23,LISTO)])
 """
 if grupo in ('Filo','Archer','Gestos','Humo'):
     filo=grupo=='Filo'
@@ -111,6 +132,64 @@ if grupo in ('Filo','Archer','Gestos','Humo'):
         txt=cambiar(txt,'(19,dict(cabeza=43))','(19,dict(cabeza=43,mano=(.51,.2,1.44),giro=6))')
         txt=cambiar(txt,'duda=dict(mano=', 'duda=dict(LISTO,mano=')
     if grupo=='Archer':
+        # Ajustar la dirección de flexión en cada muestra exportada sin mover la muñeca.
+        exportar='for nombre, (ini, fin, loop) in ANIMS.items():'
+        ajuste="""
+ik=iks['mano_r']
+inicial=ik.pole_angle
+def situar(n):return A.matrix_world @ PB[n].head
+def orientar(f,peso):
+    scn.frame_set(f)
+    h=situar('hand_r')
+    eje=(situar('middle_01_l')-situar('middle_01_r')).normalized()
+    ideal=h-eje*27+Vector((0,0,.5))
+    # La guía acompaña la subida antes de que la cuerda entre en tensión.
+    guia=Vector((-30,0,h.z-6))
+    meta=guia.lerp(ideal,peso)
+    def evaluar(a):
+        ik.pole_angle=a
+        bpy.context.view_layer.update()
+        return (situar('lowerarm_r')-meta).length_squared,ik.pole_angle
+    mejor=min(evaluar(math.radians(k)) for k in range(-180,181,15))[1]
+    mejor=min(evaluar(mejor+math.radians(k)) for k in range(-14,15,2))[1]
+    ik.pole_angle=mejor
+    ik.keyframe_insert('pole_angle',frame=f)
+for f in (0,216,400):
+    ik.pole_angle=inicial
+    ik.keyframe_insert('pole_angle',frame=f)
+for f in range(1,37):
+    orientar(f,min(1,max(0,(f-10)/16)))
+for f in (110,200):
+    scn.frame_set(36)
+    ik.keyframe_insert('pole_angle',frame=f)
+for f in range(201,213):
+    orientar(f,min(1,(215-f)/6))
+for f in (600,636,700):
+    ik.pole_angle=inicial
+    ik.keyframe_insert("pole_angle",frame=f)
+for f in range(604,629):
+    orientar(f,min(1,(f-604)/9,(629-f)/6))
+# Hornear el brazo en FK. Conservar los controles IK silenciados para futuras ediciones.
+cadena=[PB[n] for n in ('upperarm_r','lowerarm_r','hand_r')]
+poses={}
+for nombre,(ini,fin,_) in ANIMS.items():
+    filas=[]
+    for f in range(ini,fin+1):
+        scn.frame_set(f)
+        filas.append([A.convert_space(pose_bone=b,matrix=b.matrix.copy(),from_space='POSE',to_space='LOCAL').to_quaternion() for b in cadena])
+    if nombre!='Siro_Daga':
+        # Filtro simétrico sin retrasar la suelta. Respetar los dos extremos de cada clip.
+        for paso in range(5 if nombre=='Siro_Cenit' else 3):
+            filas=[filas[0]]+[[q.slerp(filas[j-1][i].slerp(filas[j+1][i],.5),.5) for i,q in enumerate(filas[j])] for j in range(1,len(filas)-1)]+[filas[-1]]
+    poses[ini]=filas
+ik.mute=True
+for ini,filas in poses.items():
+    for j,fila in enumerate(filas):
+        for b,q in zip(cadena,fila):
+            b.rotation_mode='QUATERNION'
+            b.rotation_quaternion=q
+            b.keyframe_insert("rotation_quaternion",frame=ini+j)
+"""
         # Orientar la palma por sus ejes anatómicos en lugar de arrastrar la pose de reposo.
         clave='    poner_matriz(E_ManoL, Tv @ mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))'
         txt=cambiar(txt,clave,'''    if p.get("agarre",0):
@@ -119,7 +198,7 @@ if grupo in ('Filo','Archer','Gestos','Humo'):
         destino=marco(D(-.086,1,p["agarre"]),D(0,0,1)) @ marco(eje,dedos).transposed()
         rl=destino
 '''+clave)
-        txt=txt[:txt.index('if "--gestos" in argv:')]+ARCHER+'\n'+txt[txt.index('for nombre, (ini, fin, loop) in ANIMS.items():'):]
+        txt=txt[:txt.index('if "--gestos" in argv:')]+ARCHER+'\n'+ajuste+txt[txt.index('for nombre, (ini, fin, loop) in ANIMS.items():'):]
     txt=cambiar(txt,'    previo = dict(REPOSO)\n    fin = inicio','    inicio*=2\n    previo = dict(REPOSO)\n    fin = inicio')
     txt=cambiar(txt,'        aplicar(previo, inicio + frame)\n        fin = inicio + frame','        aplicar(detalle(nombre,frame,claves[-1][0],previo), inicio + 2*frame)\n        fin = inicio + 2*frame')
     txt=txt.replace('scn.render.fps = 30','scn.render.fps = 60')

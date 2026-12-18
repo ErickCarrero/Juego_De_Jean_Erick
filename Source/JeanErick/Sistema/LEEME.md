@@ -162,9 +162,9 @@ El orden de actualización previo a la física es KitFilo → ComponenteCombateJ
 
 | Prueba manual | Resultado esperado |
 | --- | --- |
-| Correr con Shift en diagonal, cambiar a la dirección opuesta y soltar | El sprint entra hasta 67° y se mantiene hasta 77°. No oscila en el límite. El cuerpo cambia de zancada y frena sin girar en círculo. |
+| Activar el sprint con Ctrl en diagonal, cambiar a la dirección opuesta y soltar | El sprint entra hasta 67° y se mantiene hasta 77°. No oscila en el límite. El cuerpo cambia de zancada y frena sin girar en círculo. |
 | Arrancar con A o D, caminar por una rampa y aterrizar en carrera | Los pies transfieren el apoyo, la pelvis absorbe el aterrizaje y la cámara recupera su altura. Revisar las dos direcciones desde el frente y de lado. |
-| Pulsar Ctrl justo antes de aterrizar y soltar la dirección | La esquiva conserva la dirección original durante un máximo de 180 ms. Al vencer, la acción se descarta. |
+| Pulsar Q justo antes de aterrizar y soltar la dirección | La esquiva conserva la dirección original durante un máximo de 180 ms. Al vencer, la acción se descarta. |
 | Recibir un impacto durante los primeros 130 ms de la esquiva | Aparece «Esquiva perfecta». Se descuentan hasta 150 ms de recarga una vez, sin acortar la animación comprometida. |
 | Mantener clic derecho y desplazarse | La guardia permite caminar al 29 % del trote. El arco dorado indica el tiempo que queda para una defensa perfecta. |
 | Mantener F, soltar y cambiar de dirección al confirmar contacto | El arco se llena, cambia a dorado y la mira confirma el contacto. Al terminar la pausa no vuelve el impulso en la dirección abandonada. |

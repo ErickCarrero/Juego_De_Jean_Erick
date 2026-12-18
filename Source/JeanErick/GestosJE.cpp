@@ -101,7 +101,7 @@ void UKitFilo::ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponi
 	const bool Libre=Disponible && !ControlBloqueado() && !UInterfazJE::HayMenu(this) && !EstaMuerto();
 	const bool Accion=PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton)
 		|| PC->IsInputKeyDown(EKeys::F) || PC->IsInputKeyDown(EKeys::Q) || PC->IsInputKeyDown(EKeys::R)
-		|| PC->IsInputKeyDown(EKeys::LeftControl) || Tensando || bGuardia || (Combate && Combate->Ocupado());
+		|| PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::LeftShift) || Tensando || bGuardia || (Combate && Combate->Ocupado());
 	const bool Herido=GolpesRecibidos!=UltimosGolpesSocial;
 	UltimosGolpesSocial=GolpesRecibidos;
 	const bool Quieto=Libre && !Accion && !Herido && !ManosOcupadas() && Ocupado<=0 &&

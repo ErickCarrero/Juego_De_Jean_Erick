@@ -32,4 +32,11 @@ Usar -game -dx11 -UseFixedTimeStep -FPS=60 y perfiles -UserDir separados. Para A
 
 El estudio por intervalos incluyó [poses de ataque](https://www.youtube.com/watch?v=Kq2L951viB4&t=352s) y [curvas y contacto de pies](https://www.youtube.com/watch?v=JQT9sT1YuAI&t=1809s).
 
-[Comparar Archer en el dojo](Muestras/Comparar.html) · Abre el HTML local con las imágenes en la misma carpeta. La comparación del arco usa 3ca360d como referencia y la daga conserva la de 1e25cb9. En la [preparación](Muestras/Alza.png) Archer eleva el arco y luego ancla la mano derecha junto al rostro. La orientación de la muñeca izquierda se calcula en Blender a partir del índice, el meñique y la palma. Unreal coloca la empuñadura entre el pulgar y el dedo medio. Se mantienen las duraciones de carga y suelta.
+[Comparar Archer en el dojo](Muestras/Comparar.html) · Abre el HTML local con las imágenes en la misma carpeta. La comparación del arco usa 6a5c6d0 como referencia y la daga conserva la de 1e25cb9. En la [preparación](Muestras/Alza.png) Archer lleva la cuerda desde el pecho y ancla la mano derecha junto al rostro. La orientación de la muñeca izquierda se calcula en Blender a partir del índice, el meñique y la palma. Unreal coloca la empuñadura entre el pulgar y el dedo medio. Se mantienen las duraciones de carga y suelta.
+## Archer en combate
+
+[Preparación anterior](Muestras/AlzaAntes.png) · [Carga aérea](Muestras/CenitCarga.png) · [Explosión](Muestras/CenitImpacto.png) · [Repliegue](Muestras/Repliegue.png) · [Cielo roto](Muestras/Cielo.png) · [Humo](Muestras/Humo.png)
+
+Generar Archer y Humo por separado con Ritmo.py en un destino nuevo. El brazo derecho de Archer queda horneado en FK. Para volver a editar la cadena IK, reactivar su restricción y regenerar desde las poses del script en otra carpeta. ImportarRitmo.py con -KitArcher actualiza los seis clips de esta revisión y conserva la daga. Comprobar RITMO_IMPORT_OK 6.
+
+En el aire, F dispara Cénit a los 0,30 s. Daño base máximo de 125, radio de 320 cm y atenuación lineal hasta el 35 %. Revisar los registros CENIT impacto y PRUEBA_FRASCO con -PruebaInterfaz -PruebaArcher. Ejecutar -PruebaInterfaz -PruebaTeclas y repetir con -Segunda en el mismo perfil aislado para verificar que persiste la reasignación.

@@ -70,7 +70,12 @@ void UMovimientoFilo::BeginPlay()
 		Mapa = DuplicateObject<UInputMappingContext>(Plantilla, this);
 		for (int32 I=0; I<Mapa->GetMappings().Num(); ++I)
 		{
-			Originales.Add(Mapa->GetMappings()[I].Key); FuenteFila.Add(0); IndiceFila.Add(I);
+			FKey TeclaBase=Mapa->GetMappings()[I].Key;
+			if(TeclaBase==EKeys::LeftShift) TeclaBase=EKeys::LeftControl;
+			else if(TeclaBase==EKeys::LeftControl) TeclaBase=EKeys::Q;
+			else if(TeclaBase==EKeys::Q) TeclaBase=EKeys::LeftShift;
+			Originales.Add(TeclaBase); FuenteFila.Add(0); IndiceFila.Add(I);
+			Mapeo(I)->Key=TeclaBase;
 		}
 	}
 	else UE_LOG(LogTemp,Error,TEXT("No se encontró /Game/Input/Filo/IMC_Filo"));
@@ -334,13 +339,14 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 
 	const bool bLibre = !Empujando && !(Bloqueado && Bloqueado());
-	// Sprint mientras se mantiene Shift.
+	// Alternar al pulsar. Detenerse o atacar cancela la carrera.
 	const bool bTecla = bLibre && Pulsada(C, AccionSprint);
 	if (!bTecla)
 	{
 		bSprintCortado = false;
 	}
-	bSprintPedido = bTecla && !bSprintCortado;
+	if (!bLibre || bSprintCortado) bSprintPedido=false;
+	else if(bTecla && !bSprintTecla) bSprintPedido=!bSprintPedido;
 	bSprintTecla = bTecla;
 	bCaminar = Empujando || (bLibre && Pulsada(C, AccionCaminar)) || bPruebaCaminar;
 	if (bPruebaSprint)

@@ -249,6 +249,7 @@ private:
 		float Dano=0,Vida=0,Espera=0;
 		bool bSono=false;
 		bool Hoja=false;
+		bool Explosiva=false;
 	};
 	TArray<FSaeta> Saetas;
 	UPROPERTY(Transient)
@@ -267,6 +268,16 @@ private:
 	TObjectPtr<UAnimSequence> AnimSoltarArco;
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> AnimDaga;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimCenit;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimCielo;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> AnimRepliegue;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LuzCenit;
+	float FinCenit=0.f;
+	void EstallarCenit(const FVector& Punto,AEnemigoJE* Directo,float Dano);
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> LanzamientoHumo;
 	UPROPERTY(Transient)

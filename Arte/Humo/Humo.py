@@ -10,11 +10,13 @@ sys.argv=['blender','--',str(arte/'Filo/SKM_Filo.fbx'),str(out)]
 rig=(arte/'Siro/Tensar.py').read_text(encoding='utf-8-sig')
 exec(rig.split('if "--gestos" in argv:')[0])
 scn.render.fps=60
-animacion('AN_Humo',0,[(0,LISTO),(5,dict(mano=(.32,.08,1.19),torso=-11,cabeza=8)),
- (10,dict(mano=(.36,.16,1.5),torso=-17,ladea=-6,inclina=-5)),
- (14,dict(mano=(.25,.5,1.28),torso=7,inclina=8)),
- (19,dict(mano=(.13,.51,.91),torso=18,inclina=16,ladea=6)),
- (27,dict(mano=(.24,.33,.88),torso=8,inclina=8)),(38,LISTO)])
+animacion('AN_Humo',0,[(0,LISTO),
+ (5,dict(mano=(.23,.105,1.04),manoL=(-.38,.27,1.19),cadera=(.025,0,-.09),torso=-14,cabeza=8)),
+ (10,dict(mano=(.43,.02,1.46),manoL=(-.19,.46,1.32),torso=-22,giro=-12,ladea=-7,inclina=-4)),
+ (13,dict(mano=(.37,.39,1.42),torso=-5,giro=2,inclina=6)),
+ (15,dict(mano=(.19,.6,1.13),manoL=(-.47,.08,1.14),torso=15,giro=9,inclina=17)),
+ (20,dict(mano=(.08,.51,.79),manoL=(-.51,-.12,1.22),cadera=(0,.03,-.2),torso=24,inclina=24,ladea=9)),
+ (27,dict(mano=(.24,.33,.91),manoL=(-.4,.14,1.08),torso=8,inclina=10,cadera=(0,0,-.12))),(38,LISTO)])
 assert 'ik_hand_gun' in PB
 prop=PB['ik_hand_gun']
 for f in range(39):

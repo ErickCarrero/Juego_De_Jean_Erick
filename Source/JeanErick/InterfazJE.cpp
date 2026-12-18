@@ -535,15 +535,15 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(1.4f,[Foto](){Foto(TEXT("teclas"));});
 		En(1.7f,[this](){PedirJugar();});
-		En(2.f,[Entrada,Segunda](){Entrada(EKeys::W,true); Entrada(Segunda ? EKeys::J : EKeys::LeftShift,true);});
+		En(2.f,[Entrada,Segunda](){Entrada(EKeys::W,true); Entrada(Segunda ? EKeys::J : EKeys::LeftControl,true);});
 		En(2.7f,[Mov,Informe,Entrada,Segunda](){
 			*Informe+=FString::Printf(TEXT("sprintReal=%d "),Mov() && Mov()->EnSprint());
-			Entrada(Segunda ? EKeys::J : EKeys::LeftShift,false); Entrada(EKeys::W,false);
+			Entrada(Segunda ? EKeys::J : EKeys::LeftControl,false); Entrada(EKeys::W,false);
 		});
-		En(3.f,[Entrada](){Entrada(EKeys::Q,true);});
+		En(3.f,[Entrada](){Entrada(EKeys::LeftShift,true);});
 		En(3.15f,[Entrada,Informe,Kit](){
 			*Informe+=FString::Printf(TEXT("pasoReal=%d "),Kit() && Kit()->CdPaso>0);
-			Entrada(EKeys::Q,false);
+			Entrada(EKeys::LeftShift,false);
 		});
 		En(3.5f,[Mov,Informe,Segunda](){
 			if(auto* M=Mov())
@@ -746,8 +746,8 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(8.21f,[Entrada](){Entrada(EKeys::F,true);});
 		En(8.55f,[Entrada](){Entrada(EKeys::F,false);});
-		En(8.78f,[Entrada](){Entrada(EKeys::Q,true);});
-		En(8.9f,[Entrada](){Entrada(EKeys::Q,false);});
+		En(8.78f,[Entrada](){Entrada(EKeys::LeftShift,true);});
+		En(8.9f,[Entrada](){Entrada(EKeys::LeftShift,false);});
 		En(5.1f,Medir); En(6.6f,Medir); En(8.5f,Medir);
 		En(5.67f,[Foto](){Foto(TEXT("A04_arco"));});
 		En(7.1f,[Foto](){Foto(TEXT("A05_veta"));});
@@ -792,6 +792,10 @@ void UInterfazJE::PrepararPrueba()
 		En(15.4f,[Kit](){if(Kit()) Kit()->Personaje()->LaunchCharacter(FVector(0,0,510),false,true);});
 		En(15.6f,[Entrada](){Entrada(EKeys::F,true);});
 		En(15.71f,[Entrada](){Entrada(EKeys::F,false);});
+		En(15.84f,[Foto](){Foto(TEXT("CenitCarga"));});
+		En(15.97f,[Foto](){Foto(TEXT("CenitImpacto"));});
+		En(8.96f,[Foto](){Foto(TEXT("Repliegue"));});
+		En(6.78f,[Foto](){Foto(TEXT("Invocacion"));});
 		En(16.8f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
 		auto VerHumo=[Kit](bool Activo)
 		{

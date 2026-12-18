@@ -34,7 +34,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 ## Estado de la copia de Jean
 
 - Abre JeanErick.uproject en la raíz de la copia de OneDrive/Documents/GitHub/Juego_De_Jean_Erick. Para las pruebas locales utiliza DirectX 11. Evita trabajar en la copia antigua del Escritorio.
-- Personajes permite seleccionar a Filo o Archer (Umbral) desde el menú o la pausa. Ambos usan KitFilo. Archer usa arco, daga, Repliegue, Cielo roto, abanico aéreo y parada con réplica. Arte/Umbral y Arte/Siro contienen el modelo, las armas y la animación. El contenido importado vive en Content/Personajes/Siro y Content/Distrito/Forja.
+- Personajes permite seleccionar a Filo o Archer (Umbral) desde el menú o la pausa. Ambos usan KitFilo. Archer usa arco, daga, Repliegue, Cielo roto, Cénit (F en el aire) y bomba de humo (clic derecho). Shift activa la movilidad, Q esquiva y R activa la especial. Las animaciones editables están en Arte/Ritmo. Arte/Umbral y Arte/Siro contienen el modelo, las armas y la animación. El contenido importado vive en Content/Personajes/Siro y Content/Distrito/Forja.
 - ViajeNave y PlanetaMinas conectan la nave con Veta-9. MonstruoPrueba incluye Acechador, Fundidor y Polilla. NaveTiendaBlockout y Forja.h construyen la tienda y su entorno. Conserva Arte/Forja, incluidos sus scripts y archivos editables.
 - La selección se guarda en GameUserSettings.ini. La captura, cuota, catálogo definitivo y multijugador siguen pendientes. El estado de los comandos en el código tiene prioridad sobre las notas antiguas.
 
@@ -63,7 +63,7 @@ Source/JeanErick/              Módulo del juego (archivos sueltos, sin Public/P
   TerminalNave.*               Terminal en Slate: pestañas RUMBO / MEJORAS / CONSOLA.
   ClienteNave.*, MuestraVendible.*   Clientes NPC y objetos vendibles (prueba).
   KitFilo.*                    Personaje Filo: habilidades, HUD y las pruebas automáticas.
-  MovimientoFilo.*             Movimiento estilo RoR2 (mira hacia la cámara, sprint con Shift/L3).
+  MovimientoFilo.*             Movimiento estilo RoR2 (mira hacia la cámara, sprint con Ctrl/L3).
   FiloAnimInstance.*, AnimNode_BloqueoPies.*   Animación de Filo y bloqueo de pies.
   MonstruoPrueba.*             Monstruo de PRUEBA (hijo de AEnemigoJE).
   SalaEntrenamiento.*          Sala de entrenamiento.
