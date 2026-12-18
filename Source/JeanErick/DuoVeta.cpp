@@ -17,6 +17,10 @@
 
 void ANaveTiendaBlockout::CerrarDuo()
 {
+	CerrarEnlace();
+	IntentoWeb=false;
+	MascaraWeb=0;
+	RecibidoWeb=0;
 	if(!bDuoLocal) return;
 	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Invitado.IsValid() && Planeta->Carretilla->Lleva(Invitado->GetPawn()))
 		Planeta->Carretilla->Bajar(true);
@@ -57,7 +61,8 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 	else { EcoArmado=EcoHecho=false; EcoTiempo=0; }
 #if !UE_BUILD_SHIPPING
 	static const bool QA=FParse::Param(FCommandLine::Get(),TEXT("DuoQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
-	if(QA && TurnoDuo==0 && GetWorld()->GetTimeSeconds()>1)
+	const bool WebQA=FParse::Param(FCommandLine::Get(),TEXT("EnlaceQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if((QA || WebQA) && TurnoDuo==0 && GetWorld()->GetTimeSeconds()>1)
 	{
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
@@ -69,6 +74,7 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 		TurnoDuo=1;
 	}
 #endif
+	if(bDuoLocal && Invitado.IsValid()) EntradaWeb(Invitado.Get());
 	const bool Disponible=Base->MundoActual()==ANaveBase::MundoMinas && !Viajando();
 	if(auto* V=Planeta->Carretilla.Get())
 	{

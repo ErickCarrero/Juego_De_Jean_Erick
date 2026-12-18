@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es" data-modo="visita">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bioprospectores · Dúo</title>
+<style>
+*{box-sizing:border-box}body{background:#081321;color:#e0edf3;margin:0;font:16px/1.5 system-ui}main{max-width:1060px;margin:auto;padding:3vw}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #364352;padding-bottom:15px;flex-wrap:wrap;gap:10px}
+b,summary{color:#fecc80}small{letter-spacing:2px;color:#65e5d2}h1{font-size:clamp(26px,4vw,45px);margin:18px 0 4px}
+section{border-left:3px solid #fdb95f;background:#122438;padding:16px 22px;margin:16px 0}p{margin:8px 0 14px}
+textarea,input{background:#061221;border:1px solid #46637c;display:block;color:white;width:100%;padding:10px;border-radius:5px;margin:8px 0}
+button{border:0;background:#68e8d3;color:#081321;border-radius:5px;padding:11px 16px;font-weight:bold;cursor:pointer;margin:5px 6px 5px 0}
+button:disabled{opacity:.45;cursor:default}.stop{background:#fbb276}video{width:100%;background:#02060a;max-height:85vh}output{color:#8ef9d4}
+[data-modo=visita] .host,[data-modo=anfitrion] .guest,[hidden]{display:none!important}details{margin:16px 0}label{font-size:14px}
+</style>
+<main>
+<header><small>BIOPROSPECTORES　 /　 VETA-9</small><output id="status">Sin conexión</output><button class="stop" id="stop">Desconectar</button></header>
+<div id="setup">
+<h1 class="host">Alojar una expedición</h1><h1 class="guest">Unirse como jugador 2</h1>
+<p class="host">Entra en la mina y pulsa <b>F8</b>. Cuando veas las dos cámaras, elige solo la ventana de JeanErick. No minimices el juego. El invitado verá ambas vistas.</p>
+<p class="guest">Pide la invitación al anfitrión por un canal privado. Verás las dos cámaras y controlarás al personaje de abajo. Usa Chrome, Brave o Edge en PC.</p>
+<details><summary>Conexión directa o servidor TURN opcional</summary>
+<p>Por defecto se consulta el servidor STUN de Google para intentar una conexión entre equipos. Las invitaciones contienen datos de red. Compártelas solo con tu compañero. Para redes restrictivas podéis introducir vuestro propio TURN antes de conectar.</p>
+<label>URL TURN<input id="turn" placeholder="turns:servidor:5349"></label>
+<label>Usuario<input id="user" autocomplete="off"></label><label>Clave temporal<input id="pw" type="password" autocomplete="off"></label>
+</details>
+<section>
+<div class="host"><b>01　/　Transmitir el juego</b><p>Solo se solicitará vídeo de una ventana. Para hablar, usad vuestra llamada habitual.</p><button id="share">Elegir ventana y crear invitación</button></div>
+<div class="guest"><b>01　/　Invitación del anfitrión</b><textarea id="invite" placeholder="Pega aquí el código de invitación"></textarea><button id="accept">Crear respuesta</button></div>
+</section>
+<section id="codes" hidden><b>02　/　Envía este código al otro jugador</b>
+<textarea readonly id="code"></textarea><button id="copy">Copiar código</button><button id="save">Guardar .txt</button><p>Si el mensaje es demasiado largo, envía el archivo y pega su contenido en la otra PC.</p>
+<div class="host"><p>Recibe la respuesta del invitado y pégala aquí.</p><textarea id="answer" placeholder="Código de respuesta"></textarea><button id="connect">Conectar a la partida</button></div>
+<p class="guest">Deja la página abierta mientras el anfitrión pega tu respuesta.</p></section>
+</div>
+<div id="play" hidden>
+<h1 class="host">Invitado conectado</h1><p class="host">Vuelve a JeanErick y mantén esta pestaña abierta. F8 retira al invitado de la mina. Desconecta aquí para terminar la transmisión.</p>
+<div class="guest"><video autoplay muted playsinline id="video"></video>
+<button id="lock">Activar ratón y teclado</button><button id="full">Pantalla completa</button>
+<p><b>Esc</b> libera el ratón. WASD mueve, espacio salta, Mayús corre. Clic izquierdo y derecho, F, Q, C y R activan las habilidades. Z sube o baja del vagón y H toca la bocina. Se usan las asignaciones predeterminadas del juego.</p></div>
+</div>
+<p id="error" role="alert"></p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), host=document.documentElement.dataset.modo==='anfitrion';
+const statusText=s=>$('status').textContent=s;
+let pc,dc,stream,timer,deadline,mask=0,x=0,y=0,active=false,closed=false;
+function stop(reason){
+ if(closed)return;closed=true;clearInterval(timer);clearTimeout(deadline);
+ if(host && pc) forward(new ArrayBuffer(6));
+ if(document.pointerLockElement) document.exitPointerLock();
+ stream?.getTracks().forEach(t=>t.stop()); dc?.close();pc?.close();
+ $('play').hidden=true;$('setup').hidden=true;
+ statusText('Desconectado');$('error').textContent=reason+' Recarga la página para empezar de nuevo.';
+}
+$('stop').onclick=()=>stop('Sesión terminada.');
+function action(id,fn){$(id).onclick=async()=>{ $(id).disabled=true;try{await fn()}catch(e){stop(e.message)} }}
+async function pack(desc){
+ const bytes=new Uint8Array(await new Response(new Blob([JSON.stringify(desc)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+ return 'V9-'+btoa(String.fromCharCode(...bytes));
+}
+async function unpack(text,type){
+ const s=text.replace(/\s/g,'');
+ if(!s.startsWith('V9-')||s.length>32000)throw Error('Código incorrecto.');
+ const data=Uint8Array.from(atob(s.slice(3)),c=>c.charCodeAt(0));
+ const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+ let n=0,chunks=[];
+ while(true){const r=await reader.read();if(r.done)break;n+=r.value.length;if(n>64000)throw Error('Código demasiado largo.');chunks.push(r.value)}
+ const obj=JSON.parse(await new Blob(chunks).text());
+ if(obj.type!==type||typeof obj.sdp!=='string')throw Error('Código del otro paso.');
+ return {type,sdp:obj.sdp};
+}
+async function local(desc){
+ statusText('Preparando código…');
+ await pc.setLocalDescription(desc);
+ if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+ const end=setTimeout(resolve,7500);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(end);resolve()}}});
+ if(closed)return;
+ $('code').value=await pack(pc.localDescription);$('codes').hidden=false;statusText('Esperando al compañero');
+}
+function create(){
+ const iceServers=[{urls:'stun:stun.l.google.com:19302'}];
+ const url=$('turn').value.trim();
+ if(url){if(!/^turns?:/i.test(url))throw Error('URL TURN inválida.');iceServers.push({urls:url,username:$('user').value,credential:$('pw').value})}
+ pc=new RTCPeerConnection({iceServers});
+ pc.onconnectionstatechange=()=>{
+ if(pc.connectionState==='failed')stop('No se pudo establecer la conexión directa. Prueba una red privada compartida o un TURN.');
+ if(pc.connectionState==='disconnected'){statusText('Reconectando…');reset()}
+ if(pc.connectionState==='connected')statusText('Conectado');
+ };
+ pc.ontrack=e=>{if(!host)$('video').srcObject=new MediaStream([e.track])};
+}
+let busy=false,pending=null;
+async function forward(data){
+ if(!(data instanceof ArrayBuffer)||data.byteLength!==6)return;
+ if(busy){
+   if(pending){
+     const d=new DataView(data),p=new DataView(pending);
+     for(const i of [2,4])d.setInt16(i,Math.max(-1000,Math.min(1000,d.getInt16(i,true)+p.getInt16(i,true))),true);
+   }
+   pending=data;return;
+ }busy=true;
+ try{const r=await fetch(location.pathname,{method:'POST',headers:{'X-Duo':'2'},body:data});if(!r.ok)throw Error()}
+ catch{stop('No se encuentra el puente local.')}
+ finally{busy=false;if(pending&&!closed){const next=pending;pending=null;forward(next)}}
+}
+function setupChannel(channel){
+ if(dc||channel.label!=='duo'){channel.close();return}
+ dc=channel;dc.binaryType='arraybuffer';
+ dc.onclose=()=>stop('El compañero salió.');
+ dc.onopen=()=>{clearTimeout(deadline);$('setup').hidden=true;$('play').hidden=false;statusText('Conectado');if(!host)timer=setInterval(send,32)};
+ if(host)dc.onmessage=e=>{if(!closed)forward(e.data)};
+}
+action('share',async()=>{
+ stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window',frameRate:{ideal:45,max:60}},audio:false,monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude'});
+ const track=stream.getVideoTracks()[0];
+ if(track.getSettings().displaySurface!=='window')throw Error('Selecciona la ventana del juego, no el escritorio ni una pestaña.');
+ track.onended=()=>stop('Fin del vídeo.');
+ create();pc.addTransceiver(track,{direction:'sendonly',streams:[stream]});setupChannel(pc.createDataChannel('duo',{ordered:true,maxRetransmits:0}));
+ await local(await pc.createOffer());
+});
+action('accept',async()=>{
+ create();pc.ondatachannel=e=>setupChannel(e.channel);
+ await pc.setRemoteDescription(await unpack($('invite').value,'offer'));await local(await pc.createAnswer());
+});
+action('connect',async()=>{
+ await pc.setRemoteDescription(await unpack($('answer').value,'answer'));statusText('Conectando…');
+ deadline=setTimeout(()=>stop('No hubo respuesta. Revisa la red o configura TURN.'),35000);
+});
+$('copy').onclick=async()=>{ $('code').select();try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copiado'}catch{$('copy').textContent='Pulsa Ctrl+C'} };
+$('full').onclick=()=>$('video').requestFullscreen();
+$('lock').onclick=$('video').onclick=()=>$('video').requestPointerLock();
+$('save').onclick=()=>{
+ const a=document.createElement('a');a.download=host?'Invitacion-Veta9.txt':'Respuesta-Veta9.txt';
+ a.href=URL.createObjectURL(new Blob([$('code').value],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+const keys=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','Mouse0','Mouse2','KeyF','KeyQ','KeyC','KeyR','KeyZ','KeyH'];
+function send(){
+ if(host||dc?.readyState!=='open'||dc.bufferedAmount>2048)return;
+ const b=new DataView(new ArrayBuffer(6));b.setUint16(0,mask,true);b.setInt16(2,Math.max(-600,Math.min(600,x)),true);b.setInt16(4,Math.max(-490,Math.min(490,y)),true);
+ dc.send(b.buffer);x=y=0;
+}
+function reset(){mask=x=y=0;send()}
+document.onpointerlockchange=()=>{active=document.pointerLockElement===$('video');reset();statusText(active?'Jugando · Esc para salir':'Controles en pausa')};
+window.onblur=()=>{active=false;reset();if(document.pointerLockElement)document.exitPointerLock()};
+document.oncontextmenu=e=>{if(active)e.preventDefault()};
+document.onmousemove=e=>{if(active){x+=e.movementX;y+=e.movementY}};
+function input(e,down){
+ if(!active||host||e.repeat)return;
+ const i=keys.indexOf(e.code||'Mouse'+e.button);if(i<0)return;
+ e.preventDefault();if(down)mask|=1<<i;else mask&=~(1<<i);send();
+}
+document.onkeydown=document.onmousedown=e=>input(e,true);
+document.onkeyup=document.onmouseup=e=>input(e,false);
+</script></html>

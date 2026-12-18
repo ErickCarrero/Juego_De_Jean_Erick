@@ -845,9 +845,9 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 					const double Metros=FVector::Dist(Kit->GetOwner()->GetActorLocation(),K->GetOwner()->GetActorLocation())*.01;
 					const TCHAR* Info=K->EsArcher()?TEXT("ARCHER"):TEXT("FILO");
 					if(Kit->bPuedeMontar && !Kit->bPasajero)
-						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     Cruceta arriba · Sentarse"),Info,K->VidaActual()));
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s · Sentarse"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("Z"):TEXT("Cruceta arriba")));
 					if(Kit->bPasajero && ControlDelKit(Kit.Get())!=Kit->GetWorld()->GetFirstPlayerController())
-						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     Cruceta arriba · Bajar   |   Derecha · Bocina"),Info,K->VidaActual()));
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("Z · Bajar   |   H · Bocina"):TEXT("Cruceta arriba · Bajar   |   Derecha · Bocina")));
 					return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV   ·   %.0f m"),Info,K->VidaActual(),Metros));
 				})
 			]
@@ -1549,7 +1549,8 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 		{
 			TArray<FString> Partes;
 			const auto* Titular=ControlDelKit(Kit.Get());
-			TeclasDeAccionJE(Titular, Habilidades[i].Accion, Titular && Titular!=Titular->GetWorld()->GetFirstPlayerController()).ParseIntoArray(Partes, TEXT(" / "));
+			const bool bWeb=Kit.IsValid() && Kit->bEnlaceWeb;
+			TeclasDeAccionJE(Titular, Habilidades[i].Accion, Titular && Titular!=Titular->GetWorld()->GetFirstPlayerController() && !bWeb).ParseIntoArray(Partes, TEXT(" / "));
 			Teclas[i] = Habilidades[i].Prefijo + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
 		}
 	}

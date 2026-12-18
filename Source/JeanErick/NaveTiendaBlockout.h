@@ -352,6 +352,17 @@ protected:
 private:
 	void ActualizarDuo(float Dt,APlayerController* PC,APawn* P);
 	void CerrarDuo();
+	void EntradaWeb(APlayerController* Segundo);
+	void CerrarEnlace();
+	class FSocket* CanalWeb=nullptr;
+	bool IntentoWeb=false;
+	uint8 ClaveWeb[32]={};
+	uint16 MascaraWeb=0, TeclasPreviasWeb=0;
+	double RecibidoWeb=0;
+#if !UE_BUILD_SHIPPING
+	double InicioWebQA=0, FotoWebQA=0;
+	int32 NumeroWebQA=0;
+#endif
 	TWeakObjectPtr<APlayerController> Invitado;
 	bool bDuoLocal=false, bMandoOriginal=false;
 	int32 IndiceTinta=INDEX_NONE;
