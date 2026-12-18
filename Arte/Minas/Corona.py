@@ -25,6 +25,15 @@ def face(pts,k,light=1):
         q=max(0,min(1,(r-2100)/3400))
         wall=max(0,min(1,(r-3720)/1610))
         radius=min(r,3690+max(0,r-3690)*.065)+max(0,r-5400)*1.82
+        # Las rampas ocupan los sectores 2.5 a 7.5 del pozo. Reservar también
+        # sus descansos y fundir los extremos con el resto de la geoda.
+        sector=math.atan2(-y,-x)*12/math.pi
+        paso=max(0,min(1,(4.6-abs(sector-5))/1.5))
+        paso=paso*paso*(3-2*paso)
+        # Mantener la cresta dentro del carril interior (2760 - 230 cm).
+        # El faldón se vuelve a ensanchar por debajo del último descenso.
+        interior=min(r,2020+max(0,r-2020)*.075)+max(0,r-5400)*2.5
+        radius+=paso*(interior-radius)
         scale=radius/max(.001,r)
         verts.append((25+x*scale,855-y*scale,p.z-820*q*q-4360*wall))
         factor=light*(.57 if j<2 and len(pts)==4 else 1)
