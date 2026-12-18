@@ -25,6 +25,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "KitFilo.h"
+#include "Sistema/EquipoJE.h"
 #include "MenuJuego.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -620,6 +621,49 @@ void UInterfazJE::PrepararPrueba()
 			UE_LOG(LogTemp,Display,TEXT("PULIDO_R agrupa=%d cd=%.2f"),K->Saetas.Num(),K->CdCirculo);
 		});
 		En(Inicio+54,[this](){UE_LOG(LogTemp,Display,TEXT("PULIDO_FIN"));PedirSalir();});
+		return;
+	}
+	if(HayParametro(TEXT("PruebaArsenal")))
+	{
+		auto Estado=[Kit](const TCHAR* Paso){
+			auto* E=Kit()?Kit()->DatosEquipo():nullptr;
+			if(!E) return;
+			int32 Visibles=0;
+			for(int32 I=0;I<E->TotalVeta;++I) Visibles+=int(E->VisibleVeta(I));
+			UE_LOG(LogTemp,Display,TEXT("ARSENAL_QA %s coleccion=%d seleccion=%d visibles=%d piezas=%s"),Paso,E->ColeccionVeta,E->SeleccionVeta,Visibles,*E->Resumen());
+		};
+		En(.8f,[Estado](){Estado(TEXT("inicio"));});
+		En(1.f,[Kit,Estado](){
+			if(!Kit() || !Kit()->DatosEquipo()) return;
+			auto* E=Kit()->DatosEquipo();
+			Kit()->ElegirArcher(false);
+			for(int32 I=0;I<E->TotalVeta;++I)
+			{
+				E->ObtenerVeta(I);
+				if(!E->Lleva(I)) E->AlternarPieza(I);
+				UE_LOG(LogTemp,Display,TEXT("ARSENAL_PIEZA id=%d visible=%d duplicada=%d"),I,int(E->VisibleVeta(I)),int(E->ObtenerVeta(I)));
+			}
+			Estado(TEXT("completo"));
+		});
+		En(1.25f,[this](){PedirJugar();});
+		En(1.7f,[Kit](){
+			if(!Kit()) return;
+			auto* C=Kit()->Personaje();
+			auto* Cam=C->GetWorld()->SpawnActor<ACameraActor>();
+			Cam->SetActorLocationAndRotation(C->GetActorLocation()+C->GetActorRotation().RotateVector(FVector(229,110,30)),FRotator(-6,C->GetActorRotation().Yaw+206,0));
+			CastChecked<APlayerController>(C->GetController())->SetViewTarget(Cam);
+		});
+		En(2.35f,[Foto](){Foto(TEXT("ArsenalFilo"));});
+		En(2.6f,[Kit,Estado](){if(Kit()) Kit()->ElegirArcher(true); Estado(TEXT("archer"));});
+		En(3.25f,[Foto](){Foto(TEXT("ArsenalArcher"));});
+		En(3.5f,[this](){AbrirMenu(false);});
+		En(3.7f,[Ver](){Ver(EPantallaMenu::Arsenal);});
+		En(4.f,[Foto](){Foto(TEXT("Arsenal"));});
+		En(4.25f,[Tecla](){Tecla(EKeys::Enter);});
+		En(4.48f,[Estado](){Estado(TEXT("cambio"));});
+		En(4.6f,[Tecla](){Tecla(EKeys::Enter);});
+		En(4.9f,[Estado](){Estado(TEXT("retirada"));});
+		En(5.3f,[this](){PedirSalir();});
 		return;
 	}
 	if(HayParametro(TEXT("PruebaArcher")))

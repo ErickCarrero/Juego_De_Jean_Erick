@@ -2396,8 +2396,8 @@ float UKitFilo::ProgresoFoco() const
 
 void UKitFilo::RecibirVeneno(float Dano)
 {
-	if(Equipo && Equipo->UsaPieza(6)) Dano*=.5f; else if(Equipo && Equipo->UsaPieza(3)) Dano*=.75f;
 	// Una dosis no causa retroceso ni abre otra ventana de parry.
+	if(Equipo && Equipo->Lleva(UComponenteEquipoJE::CorazaNahra)) Dano*=.4f;
 	if(EnGracia() || Invulnerable>0 || TiempoCirculo>0 || Dano<=0) return;
 	const float Defensa=Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	FijarVida(VidaActual()-UAtributosJE::ReducirPorDefensa(Dano,Defensa));

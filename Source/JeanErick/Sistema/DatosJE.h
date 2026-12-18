@@ -35,8 +35,7 @@ enum class ERarezaJE : uint8
 	Epica,
 	Legendaria,
 	/** Objetos de jefe o especiales: no salen al azar. */
-	Unica,
-	Biologica UMETA(DisplayName="Biológica")
+	Unica
 };
 
 UENUM(BlueprintType)

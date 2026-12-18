@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "EquipoJE.h"
 #include "CarretillaJE.h"
 #include "PlanetaMinas.h"
 #include "AudioJE.h"
@@ -1018,6 +1019,7 @@ void AEnemigoJE::Morir()
 	ActualizarBarra();
 	QuitarBarraJefe();
 	EmitirVoz(DatosEnUso->SonidoMorir);
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Tipo()!=ETipoEnemigoJE::Normal) Mina->PremioJefe(this);
 	AlMorir();
 }
 

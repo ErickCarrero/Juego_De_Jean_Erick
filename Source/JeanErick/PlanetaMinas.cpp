@@ -1300,6 +1300,30 @@ bool APlanetaMinas::PerfilLlaves() const
 	return !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !Cmd.Contains(TEXT("-Validar"));
 }
 
+void APlanetaMinas::PremioJefe(const AActor* Enemigo)
+{
+	if(!Enemigo) return;
+	if(Matriarca.Get()==Enemigo) return; // Botín físico en AlMorir.
+	int32 Id=Guardianes[0].Get()==Enemigo ? 6 : Guardianes[1].Get()==Enemigo ? 4 : -1;
+	if(Id<0) return;
+	APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
+	auto* E=P ? P->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+	if(!E) return;
+	const bool Nuevo=E->ObtenerVeta(Id);
+	if(Nuevo)
+	{
+		AvisoArsenal=FString(TEXT("Botín exclusivo · "))+E->PiezaVeta(Id)->Nombre.ToString()
+			+(E->Lleva(Id) ? TEXT("\nEquipado · Pausa / Arsenal") : TEXT("\nGuardado · Pausa / Arsenal"));
+	}
+	else
+	{
+		++Llaves[2];
+		GuardarLlaves();
+		AvisoArsenal=TEXT("Trofeo repetido · +1 llave épica");
+	}
+	UE_LOG(LogTemp,Display,TEXT("ARSENAL_JEFE id=%d nuevo=%d visible=%d"),Id,int(Nuevo),int(E->VisibleVeta(Id)));
+}
+
 void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 {
 	// Dos tiradas independientes. Capturar o retirar fauna al reiniciar no pasa por AlMorir.
@@ -1385,10 +1409,10 @@ void APlanetaMinas::DistribuirBotin()
 	};
 	struct FZonaBotin {float Min,Max,Z;};
 	const FZonaBotin Zonas[]={{-2630,500,0},{850,3350,0},{13090,14550,-3000},{17250,20250,-3700},{21250,22450,-3700}};
-	const int32 Grados[]={0,1,0,1,2};
+	const int32 Grados[]={0,1,0,1,INDEX_NONE,2};
 	// Sortear los premios por separado del terreno. Se permite repetir una sala
 	// grande, pero no la misma zona de apertura del viaje anterior.
-	int32 Premios[]={0,1,2,3,4};
+	int32 Premios[]={0,1,2,3,5};
 	for(int32 I=4;I>0;--I) Swap(Premios[I],Premios[Azar.RandRange(0,I)]);
 	const int32 Descansos=Azar.RandRange(1,2);
 	for(int32 I=0;I<5;++I)
@@ -1950,7 +1974,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			if(!Usar || C.DesdeApertura<.48f) return true;
 			C.Recogido=true;
 			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
-			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
+			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(Equipo->Lleva(C.Id) ? TEXT("Equipado · ") : TEXT("Arsenal · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
 			else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
 			if(C.Reliquia.IsValid() && K->DatosPartida() && K->DatosPartida()->Ganar(C.Reliquia.Get()))
 				Premio+=FString(TEXT("\n+ "))+C.Reliquia->Nombre.ToString();
@@ -2074,6 +2098,12 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		ActualizarPlataformas(.01f);
 		ActualizarPlataformas(.01f);
 		UE_LOG(LogTemp,Display,TEXT("VACIO_QA perdidos=%.2f esperado=%.2f"),Salud-K->VidaActual(),K->VidaMaxima()*.25f);
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBotin")) && bDormida)
+	{
+		P->SetActorLocation(GetActorTransform().TransformPosition(ArenaIria+FVector(0,0,105)));
+		const bool Activa=ActivarArena(P,true);
+		UE_LOG(LogTemp,Display,TEXT("ARSENAL_ARENA activa=%d"),int(Activa));
 	}
 	int32 BajasQA=0;
 	for(auto M : Monstruos)

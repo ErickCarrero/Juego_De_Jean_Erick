@@ -72,6 +72,17 @@ public:
 	/** Si el cuerpo y el arma estan separados (si no, el arma no se puede cambiar de aspecto). */
 	void VestirArcher(bool Activo);
 	static UDatosEquipoJE* PiezaVeta(int32 Id);
+	static constexpr int32 TotalVeta=10;
+	static constexpr int32 Corazon=9;
+	static constexpr int32 Colmillo=7;
+	static constexpr int32 CorazaNahra=8;
+	static const TCHAR* FuenteVeta(int32 Id);
+	bool Posee(int32 Id) const { return Id>=0 && Id<TotalVeta && (ColeccionVeta & (1<<Id)); }
+	bool Lleva(int32 Id) const;
+	bool AlternarPieza(int32 Id);
+	bool VisibleVeta(int32 Id) const;
+	void LeerVeta();
+	int32 SeleccionVeta=0;
 	bool ObtenerVeta(int32 Id);
 	void RestaurarVeta();
 	FString AlternarEspada(bool Cambiar);
@@ -80,7 +91,6 @@ public:
 	int32 ColeccionVeta=0;
 	int32 EspadaVeta=-1;
 	void GuardarVeta() const;
-	bool UsaPieza(int32 Id) const;
 	void ImpactoVeta(AActor* Blanco);
 	int32 DosisActivas() const;
 	float RecargaCamada() const;

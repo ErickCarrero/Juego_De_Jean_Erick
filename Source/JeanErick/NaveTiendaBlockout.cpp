@@ -1857,6 +1857,11 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		ResumenCiclo=Planeta->Pacifico()?TEXT("Modo pacífico activado"):TEXT("Modo pacífico desactivado");
 		HastaResumen=World->GetTimeSeconds()+3;
 	}
+	if(Planeta.IsValid() && !Planeta->AvisoArsenal.IsEmpty())
+	{
+		ResumenCiclo=MoveTemp(Planeta->AvisoArsenal);
+		HastaResumen=World->GetTimeSeconds()+5;
+	}
 	const bool T=PC->IsInputKeyDown(EKeys::T);
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
@@ -3410,7 +3415,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Toma(73,{6300,-1360,-14900},0,-9,TEXT("Veneno"));
 			Toma(76,{9540,0,-14900},0,0,TEXT("Reina"));
 			Despues(79.f,[this](){FotoViaje(TEXT("ReinaCerca"));});
-			// Ver el visor y las articulaciones sin que Filo tape el centro.
+			// Ver los ojos y las articulaciones sin que Filo tape el centro.
 			Despues(79.1f,[PCV](){PCV->SetControlRotation(FRotator(-22,24,0));});
 			Despues(79.9f,[this](){FotoViaje(TEXT("NahraPerfil"));});
 			Despues(80.f,Ver);
@@ -3420,6 +3425,18 @@ void ANaveTiendaBlockout::BeginPlay()
 					if(It->Tipo()!=ETipoEnemigoJE::Jefe) continue;
 					FInfoDanoJE Golpe;
 					Golpe.Origen=P->GetActorLocation();
+					auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
+					if(E && FParse::Param(FCommandLine::Get(),TEXT("SegundaNahra")))
+					{
+						E->ObtenerVeta(UComponenteEquipoJE::Colmillo);
+						Golpe.Causante=P;
+						Golpe.Cantidad=10.f;
+						const float A=It->RecibirDanoJE(Golpe);
+						It->RecibirDanoJE(Golpe);
+						const float B=It->RecibirDanoJE(Golpe);
+						UE_LOG(LogTemp,Display,TEXT("ARSENAL_VENENO primero=%.1f tercero=%.1f"),A,B);
+						Golpe.Causante=nullptr;
+					}
 					Golpe.Cantidad=It->VidaMaxima()*.6f;
 					It->RecibirDanoJE(Golpe);
 					UE_LOG(LogTemp,Display,TEXT("SIMA herida %.1f"),It->VidaActual());
@@ -3680,7 +3697,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(1.f,[TeclaBotin](){TeclaBotin(EKeys::Y,false);});
 			Despues(1.3f,[this,Tomar,Antes](){
 				const auto* E=UGameplayStatics::GetPlayerPawn(this,0)->FindComponentByClass<UComponenteEquipoJE>();
-				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_Y ok=%d"),E && E->UsaPieza(5) && !Cargada.IsValid() && Creditos==Antes);
+				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_Y ok=%d"),E && E->Lleva(7) && !Cargada.IsValid() && Creditos==Antes);
 				Tomar();
 			});
 			Despues(1.8f,[TeclaBotin](){TeclaBotin(EKeys::Y,true);});
@@ -3723,13 +3740,13 @@ void ANaveTiendaBlockout::BeginPlay()
 			auto* Retirada=Base->SacarUltima();
 			if(!F || Retirada!=Pieza){UE_LOG(LogTemp,Error,TEXT("NAHRA casillero"));return;}
 			Pieza->Recoger(P,false);Cargada=Pieza;
-			const bool Conserva=ConservarNahra(P) && !Cargada.IsValid() && Creditos==Inicial && E->UsaPieza(F->Id);
+			const bool Conserva=ConservarNahra(P) && !Cargada.IsValid() && Creditos==Inicial && E->Lleva(F->Id);
 			const bool Repetida=!E->ObtenerVeta(F->Id);
 			Material->Recoger(P,false);Cargada=Material;
 			Vender(P);
 			const bool Venta=Creditos==Inicial+Valor && GanadoEnVentas==Ventas+Valor && !Cargada.IsValid();
-			for(int Id:{5,6,7}) E->ObtenerVeta(Id);
-			bool Equipado=E->UsaPieza(5) && E->UsaPieza(6) && E->UsaPieza(7);
+			for(int Id:{7,8,9}) E->ObtenerVeta(Id);
+			bool Equipado=E->Lleva(7) && E->Lleva(8) && E->Lleva(9);
 			const bool Bien=Carga && Conserva && Venta && Repetida && Equipado;
 			UE_LOG(LogTemp,Display,TEXT("NAHRA_INVENTARIO ok=%d carga=%d conserva=%d venta=%d duplicado=%d equipo=%d"),Bien,Carga,Conserva,Venta,Repetida,Equipado);
 			auto* Enemigo=GetWorld()->SpawnActor<AMonstruoPrueba>(Sitio,FRotator::ZeroRotator);

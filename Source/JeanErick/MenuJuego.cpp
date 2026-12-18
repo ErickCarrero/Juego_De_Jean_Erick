@@ -1,4 +1,5 @@
 #include "MenuJuego.h"
+#include "Sistema/EquipoJE.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
@@ -161,7 +162,7 @@ namespace
 	};
 	const FPestanaPausa PestanasPausa[] = {
 		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Personajes, TEXT("PERSONAJES") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
-		{ EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
+		{ EPantallaMenu::Arsenal, TEXT("ARSENAL") }, { EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
 
 	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
 	float Pasar(float V, int32 D, float Paso, float Min, float Max)
@@ -228,18 +229,19 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
 	case EPantallaMenu::Controles: Contenido = CrearControles(); break;
+	case EPantallaMenu::Arsenal: Contenido = CrearArsenal(); break;
 	case EPantallaMenu::Objetos:   Contenido = CrearObjetos(); break;
 	case EPantallaMenu::Estadisticas: Contenido = CrearEstadisticas(); break;
 	case EPantallaMenu::ConfirmarReinicio:
-		Contenido = CrearConfirmar(TEXT("¿Reiniciar?"), TEXT("Empiezas de cero: se pierden los objetos, los créditos y las mejoras."), TEXT("Sí, reiniciar"),
+		Contenido = CrearConfirmar(TEXT("¿Reiniciar?"), TEXT("Se reinicia la partida. Las piezas del arsenal se conservan."), TEXT("Sí, reiniciar"),
 			[I]() { if (I.IsValid()) { I->PedirReiniciar(); } });
 		break;
 	case EPantallaMenu::ConfirmarMenu:
-		Contenido = CrearConfirmar(TEXT("¿Volver al menú principal?"), TEXT("El juego todavía no guarda: se pierden los objetos, los créditos y las mejoras."),
+		Contenido = CrearConfirmar(TEXT("¿Volver al menú principal?"), TEXT("Se abandona la expedición actual. El arsenal se conserva."),
 			TEXT("Sí, ir al menú"), [I]() { if (I.IsValid()) { I->PedirMenuPrincipal(); } });
 		break;
 	case EPantallaMenu::ConfirmarSalir:
-		Contenido = CrearConfirmar(TEXT("¿Salir del juego?"), TEXT("El juego todavía no guarda: se pierde lo que llevas."), TEXT("Sí, salir"),
+		Contenido = CrearConfirmar(TEXT("¿Salir del juego?"), TEXT("El arsenal se conserva. Se perderá el progreso de la expedición actual."), TEXT("Sí, salir"),
 			[I]() { if (I.IsValid()) { I->PedirSalir(); } });
 		break;
 	}
@@ -311,7 +313,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPestanas()
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(P.Nombre))
-				.Font(EstiloUI::Letra(20))
+				.Font(EstiloUI::Letra(17))
 				.ColorAndOpacity_Lambda([BW, bActual]()
 				{
 					const TSharedPtr<SButton> Este = BW.Pin();
@@ -796,6 +798,61 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 	return CrearPanel(TEXT("CONTROLES"), 990.f, SNew(SBox).MaxDesiredHeight(560.f)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[Lista]]);
 }
 
+TSharedRef<SWidget> SMenuJuego::CrearArsenal()
+{
+	auto* K=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
+	TWeakObjectPtr<UComponenteEquipoJE> E=K ? K->DatosEquipo() : nullptr;
+	if(!E.IsValid()) return CrearPanel(TEXT("ARSENAL"),880,EstiloUI::Texto(TEXT("Personaje no disponible"),16,EstiloUI::Claro));
+	static const TCHAR* Partes[]={TEXT("Arma"),TEXT("Cabeza"),TEXT("Pecho"),TEXT("Hombros"),TEXT("Manos"),TEXT("Pies"),TEXT("Artefacto")};
+	static const TCHAR* Grados[]={TEXT("Común"),TEXT("Poco común"),TEXT("Rara"),TEXT("Épica"),TEXT("Legendaria"),TEXT("Biológica")};
+	auto Lista=SNew(SVerticalBox);
+	int32 Total=0;
+	for(int32 Id : {1,4,7,6,3,8,2,5,0,9})
+	{
+		auto* P=E->PiezaVeta(Id);
+		const bool Tiene=E->Posee(Id);
+		Total+=int(Tiene);
+		const FLinearColor Tinta=UDatosObjetoJE::ColorDeRareza(P->Rareza);
+		auto B=SNew(SButton).ButtonStyle(&EstiloLimpio)
+			.OnClicked_Lambda([E,Id,I=Interfaz]()
+			{
+				if(E.IsValid() && E->AlternarPieza(Id) && I.IsValid()) I->Sonar(TEXT("Confirmar"));
+				return FReply::Handled();
+			});
+		if(Tiene && !Primero.IsValid()) Primero=B;
+		TWeakPtr<SButton> W=B;
+		B->SetOnHovered(FSimpleDelegate::CreateLambda([W](){
+			if(auto F=W.Pin()) FSlateApplication::Get().SetKeyboardFocus(F,EFocusCause::Mouse);
+		}));
+		B->SetContent(SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).Padding(FMargin(10,4))
+			.BorderBackgroundColor_Lambda([W](){
+				auto F=W.Pin();
+				return F && F->HasKeyboardFocus() ? FLinearColor(.055f,.18f,.24f) : FLinearColor(.013f,.035f,.065f);
+			})
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(4)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(Tinta)]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(12,0).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(84)[EstiloUI::Texto(Partes[int(P->Ranura)],13,EstiloUI::Suave)]]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(261)[SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(P->Nombre.ToString(),14,Tiene ? EstiloUI::Claro : EstiloUI::Suave)]
+					+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(Grados[int(P->Rareza)],11,Tinta)]]]
+				+ SHorizontalBox::Slot().FillWidth(1)[SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(P->Descripcion.ToString(),13,EstiloUI::Claro,false)]
+					+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(E->FuenteVeta(Id),11,EstiloUI::Suave,false)]]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(EstiloUI::Letra(13))
+					.ColorAndOpacity_Lambda([E,Id,Tiene](){return FSlateColor(!Tiene ? EstiloUI::Suave : E.IsValid() && E->Lleva(Id) ? EstiloUI::Cian : EstiloUI::Ambar);})
+					.Text_Lambda([E,Id,Tiene](){return FText::FromString(!Tiene ? TEXT("Sin obtener") : E.IsValid() && E->Lleva(Id) ? TEXT("En uso  ·  Quitar") : TEXT("Equipar"));})]
+			]);
+		Lista->AddSlot().AutoHeight().Padding(0,1)[B];
+	}
+	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
+	return CrearPanel(FString(),1120,SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,9)[SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("ARSENAL   %d / %d"),Total,E->TotalVeta),19,EstiloUI::Ambar)]
+			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[EstiloUI::Texto(Ayuda,13,EstiloUI::Cian,false)]]
+		+ SVerticalBox::Slot().AutoHeight()[Lista]);
+}
+
 TSharedRef<SWidget> SMenuJuego::CrearObjetos()
 {
 	TSharedRef<SPanelObjetosJE> Panel = SNew(SPanelObjetosJE, Interfaz.IsValid() ? Interfaz->Kit() : nullptr).Interactivo(true);
@@ -846,7 +903,7 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	}
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 16.f, 0.f, 0.f))
 	[
-		EstiloUI::Texto(TEXT("Ítems y equipo suman a lo propio del personaje y se pierden al empezar otra partida."), 13, EstiloUI::Suave, false)
+		EstiloUI::Texto(TEXT("Las reliquias duran una partida. El equipo del arsenal se conserva entre expediciones."), 13, EstiloUI::Suave, false)
 	];
 	return CrearPanel(TEXT("ESTADÍSTICAS"), 900.f, Lista);
 }

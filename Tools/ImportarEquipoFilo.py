@@ -14,6 +14,10 @@ MALLAS = ["SKM_Filo_Cuerpo", "SKM_Arma_Katana", "SKM_Arma_Nodachi", "SKM_Equipo_
 veta=unreal.SystemLibrary.get_command_line().find("-EquipoVeta")>=0
 if veta:
     MALLAS=["SKM_Veta_Sode","SKM_Veta_Coraza","SKM_Veta_Aguijon"]
+arsenal="-ArsenalVeta" in unreal.SystemLibrary.get_command_line()
+if arsenal:
+    veta=True
+    MALLAS=["SKM_Veta_"+p for p in ("Guantes","Centinela","Nahra","Colmillo","Grebas")]
 
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX False")
 herramientas = unreal.AssetToolsHelpers.get_asset_tools()
@@ -51,6 +55,13 @@ if veta:
     paleta = [crear_material("Laca",(.19,.012,.025),.41,.39,.13),
               crear_material("Cobre",(.88,.39,.065),.71,.32,.26),
               crear_material("Jade",(.018,.65,.65),.52,.3,1.25)]
+
+if arsenal:
+    quitina=crear_material("Quitina",(.075,.019,.04),.09,.53,0)
+    veneno=crear_material("Veneno",(.32,.72,.035),.16,.27,.95)
+    hierro=crear_material("Hierro",(.095,.132,.19),.66,.36,0)
+    tintes={"Grebas":[hierro,paleta[1],paleta[0]],"Guantes":[hierro,paleta[1],paleta[2]],"Centinela":[hierro,paleta[1],paleta[0]],
+            "Nahra":[quitina,paleta[1],veneno],"Colmillo":[veneno]}
 
 def opciones():
     o = unreal.FbxImportUI()
@@ -95,6 +106,7 @@ for nombre in MALLAS:
                                             for r in malla.get_editor_property("materials")])
     if veta:
         colores=paleta if nombre!="SKM_Veta_Aguijon" else [paleta[2]]
+        if arsenal:colores=tintes[nombre.removeprefix("SKM_Veta_")]
         slots=malla.get_editor_property("materials")
         unreal.log(f"VETA_SLOTS {nombre} {len(slots)}")
         malla.set_editor_property("materials",[unreal.SkeletalMaterial(material_interface=colores[i%len(colores)],material_slot_name=r.get_editor_property("material_slot_name")) for i,r in enumerate(slots)])

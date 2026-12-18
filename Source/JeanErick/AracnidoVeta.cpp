@@ -29,7 +29,7 @@ void AAracnidoVeta::AlMorir()
 		}
 		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(Punto+FVector(0,0,48),FRotator::ZeroRotator,Params))
 		{
-			M->Configurar(P.Nombre,P.Precio,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,P.Tamano,P.Id==9);
+			M->Configurar(P.Nombre,P.Precio,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,P.Tamano,P.Id==11);
 			Planeta->RecursosVeta.Add(M);
 			UE_LOG(LogTemp,Display,TEXT("NAHRA_BOTIN id=%d valor=%d"),P.Id,P.Precio);
 		}

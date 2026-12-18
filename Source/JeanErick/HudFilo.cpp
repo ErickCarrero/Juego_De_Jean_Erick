@@ -340,8 +340,7 @@ namespace
 		case ERarezaJE::Rara:       return TEXT("Rara");
 		case ERarezaJE::Epica:      return TEXT("Épica");
 		case ERarezaJE::Legendaria: return TEXT("Legendaria");
-		case ERarezaJE::Biologica: return TEXT("Biológica");
-		default:                    return TEXT("Única");
+		default:                    return TEXT("Biológica");
 		}
 	}
 
@@ -1160,8 +1159,8 @@ void SHudFilo::RefrescarEfectos()
 		{
 			const float Segundos=E->RecargaCamada();
 			const int Dosis=E->DosisActivas();
-			if(Segundos>0) Lista.Add({TEXT("Camada"),FString::Printf(TEXT("%.1fs"),Segundos),EstiloUI::Ambar,false,E->PiezaVeta(7)});
-			if(Dosis>0) Lista.Add({TEXT("Dosis"),FString::Printf(TEXT("×%d"),Dosis),EstiloUI::Cian,false,E->PiezaVeta(5)});
+			if(Segundos>0) Lista.Add({TEXT("Camada"),FString::Printf(TEXT("%.1fs"),Segundos),EstiloUI::Ambar,false,E->PiezaVeta(9)});
+			if(Dosis>0) Lista.Add({TEXT("Dosis"),FString::Printf(TEXT("×%d"),Dosis),EstiloUI::Cian,false,E->PiezaVeta(7)});
 		}
 		// Estados del momento.
 		if (Kit->EnGuardia()) { Lista.Add({ TEXT("GUAR"), TEXT("Guardia"), EstiloUI::Cian, false }); }

@@ -9,7 +9,34 @@ Recoge con E y suelta con G usando las teclas predeterminadas. Las jaulas, la ch
 | Ligera | Corte básico y esquiva | Daga terrestre y esquiva |
 | Pesada | Esquiva | Esquiva |
 
-Los objetos de equipo ya no se filtran por personaje. Las bonificaciones y las ranuras se comparten. Archer conserva el arco y la daga como armas visibles. Siguen vigentes los límites de copias, requisitos de sinergia e incompatibilidades entre objetos.
+Los objetos de equipo ya no se filtran por personaje. Las bonificaciones y las ranuras se comparten. Archer conserva el arco y la daga y lleva la espada seleccionada al cinto. Siguen vigentes los límites de copias, requisitos de sinergia e incompatibilidades entre objetos.
+
+## Arsenal persistente
+
+En pausa, abre Arsenal con el ratón o cambia de pestaña con Q/E o LB/RB. Selecciona una fila y confirma con clic, Enter o A. Una segunda confirmación retira la pieza. Las siete ranuras son arma, cabeza, pecho, hombros, manos, pies y artefacto. La fila indica el origen, la rareza y los efectos. Las reliquias temporales siguen en Ítems.
+
+La primera pieza de una ranura libre se equipa automáticamente si el atuendo está activo. Una pieza que compite con otra equipada se guarda sin sustituirla. Las opciones de la nave permiten alternar la armadura elegida y recorrer las armas obtenidas. La colección y la selección se comparten entre Filo y Archer en el perfil local. La clave SeleccionV2 de JeanErick.Arsenal guarda un bit por pieza. Los índices 0 a 4 se conservan al migrar desde Coleccion, Espada y Vestir.
+
+| Pieza | Rareza | Procedencia |
+| --- | --- | --- |
+| Grebas de prospector | Común | Cofre común |
+| Hombreras de basalto | Poco común | Cofre común |
+| Nodachi de escoria | Rara | Cofre raro |
+| Coraza de quitina | Rara | Cofre raro |
+| Guantes de fundición | Épica | Cofre épico |
+| Yelmo del Centinela | Legendaria | Centinela |
+| Aguijón de Iria | Legendaria | Iria |
+| Colmillo de Nahra | Biológica | Extracción de Nahra |
+| Coraza de la Matriarca | Biológica | Extracción de Nahra |
+| Corazón de la Sima | Biológica | Extracción de Nahra |
+
+Centinela e Iria entregan automáticamente sus piezas o una llave épica si ya las tienes. Nahra deja una pieza y una muestra físicas. Al volver al mostrador, E vende y Y desbloquea el equipo. Los duplicados se pueden vender. Consulta [precios, efectos y pruebas](../Arte/BotinNahra/LEEME.md).
+
+Para reconstruir las piezas nuevas ejecuta Blender con Arte/Filo/Arsenal.py y después Tools/ImportarEquipoFilo.py como comando Python de Unreal con -ArsenalVeta -AllowCommandletRendering. Usa perfiles temporales separados para estas pruebas.
+
+- -game -PruebaInterfaz -PruebaArsenal -UserDir=<ruta absoluta a QAArsenal01> genera la colección de prueba y captura ambos personajes y el menú. Repite el arranque para comprobar ARSENAL_QA inicio con colección 1023 y selección 869.
+- -game -SinMenu -ValidarVeta -PruebaSima -UserDir=<perfil temporal> comprueba la derrota de Nahra y las dos líneas NAHRA_BOTIN. Para verificar las dosis usa -SinMenu -PruebaBotinNahra.
+- -game -SinMenu -ValidarVeta -PruebaBotin -UserDir=<perfil temporal> comprueba también las entregas de Centinela e Iria en ARSENAL_JEFE.
 
 ## Llaves
 
