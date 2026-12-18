@@ -89,3 +89,67 @@ for x,y,z in [(-4300,-920,0),(-2700,1250,0),(16820,990,-3700),(21380,-892,-3700)
             rod((x+142*s,a,h),(x+152*s,a,h),28,5,10)
     tambor(x-326,y,z+81,81,120)
 random.setstate(estado)
+# Último turno. Trajes de presión de tres dedos y cresta bifurcada.
+def oval(p,r,c):
+    x,y,z=p
+    a,b,h=r
+    loft([[(x+a*cos(t)*cos(j*pi/6),y+b*cos(t)*sin(j*pi/6),z+h*sin(t)) for j in range(12)]
+          for t in [-1.53,-.93,-.42,.1,.65,1.17,1.53]],c)
+
+def turno(x,y,z,ang,caido,tono):
+    with con(T((x,y,z),ang)):
+        # Banco de rescate con dos cartuchos de oxígeno.
+        if not caido:
+            box((-38,0,46),(35,103,92),5)
+            for h in (8,79):box((-38,0,h),(39,109,9),4)
+            for a in (-31,31):
+                rod((-38,a,93),(-38,a,117),15,3,10)
+                rod((-38,a,116),(-38,a,126),7,2,8)
+        with con(T((0,0,23 if caido else 17),0,88 if caido else 11)):
+            oval((0,0,8),(15,22,15),2)
+            oval((0,0,36),(17,26,28),tono)
+            for h in (20,26,32):oval((2,0,h),(17,24,4),5)
+            oval((1,0,49),(18,29,9),tono)
+            box((18,0,45),(5,19,13),2)
+            for i in (-5,0,5):box((21,i,45),(2,2,7),8)
+            rod((0,0,53),(4,0,67),12,2)
+            with con(T((5,0,74),-19,-32,24)):
+                oval((0,0,0),(17,19,22),14)
+                for s in [-1,1]:
+                    oval((12,s*9,2),(6,7,9),2)
+                    rod((0,s*12,11),(-14,s*21,26),5,13)
+                    rod((-14,s*21,26),(-26,s*22,30),2,14)
+                    rod((12,s*7,-6),(18,s*3,-16),3,13)
+                oval((15,0,-10),(6,8,5),5)
+            for s in (-1,1):
+                elbow=(6,s*(51 if caido else 35),23)
+                hand=(4 if caido else 32,s*(74 if caido else 36),12 if caido else -6)
+                oval((0,s*27,46),(14,12,13),tono)
+                rod((0,s*27,43),elbow,9,2)
+                oval(elbow,(9,10,10),5)
+                rod(elbow,hand,8,tono)
+                oval(hand,(7,7,7),2)
+                for j in [-1,0,1]:
+                    rod(hand,V(hand)+V((j*6,s*13,-4) if caido else (12,j*5,-2)),2,14,6)
+        for s in [-1,1]:
+            knee=(47,s*21,16 if caido or s==1 else 38)
+            foot=(91 if caido or s==1 else 76,s*(35 if s==1 else 16),10)
+            rod((0,s*13,21),knee,12,2)
+            oval(knee,(13,12,13),tono)
+            rod(knee,foot,10,5)
+            oval(foot,(15,12,10),2)
+            rod(foot,V(foot)+V((7,s*4,16)),9,2)
+        # Casco desprendido, pico partido y testigos de sondeo
+        oval((51,66,17),(20,21,18),tono)
+        oval((61,69,16),(13,20,13),2)
+        box((54,66,35),(14,17,6),5)
+        box((61,66,36),(3,11,4),11)
+        rod((-22,-69,5),(42,-97,5),4,6)
+        rod((34,-116,6),(50,-78,6),6,5)
+        for i in range(3):
+            rod((118,10+i*10,5),(149+i*6,10+i*10,5),4,13,7)
+for u in [(-3370,795,0,-67,False,3),(-1980,-778,0,15,True,7),
+          (-680,860,0,-80,True,12),(17850,-811,-3700,68,False,7),
+          (19220,794,-3700,158,True,3),(21670,-616,-3700,35,False,12),
+          (21950,564,-3700,54,True,7)]:
+    turno(*u)

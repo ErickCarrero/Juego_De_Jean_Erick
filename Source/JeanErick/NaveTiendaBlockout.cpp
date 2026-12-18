@@ -252,7 +252,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelGanancia->SetWorldSize(34.f);
 	CartelGanancia->SetTextRenderColor(FColor(255, 215, 90));
 	CartelGanancia->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	CartelGanancia->SetHiddenInGame(false);
+	CartelGanancia->SetHiddenInGame(true);
 	CartelGanancia->SetVisibility(false);
 
 	// Etiqueta de producto y precio sobre cada exhibidor.
@@ -278,6 +278,7 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 		Etiqueta->SetWorldSize(18.f);
 		Etiqueta->SetTextRenderColor(bPanelesBodega ? FColor::White : FColor(200, 200, 200));
 		Etiqueta->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Etiqueta->SetHiddenInGame(true);
 		EtiquetasJaulas.Add(Etiqueta);
 	}
 
@@ -3331,12 +3332,18 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIris")) && !DirectorioVeta.IsEmpty())
+		{
+			Despues(1.f,[this,P](){Planeta->ValidarIrisQA(P);});
+			Despues(2.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && !DirectorioVeta.IsEmpty())
 		{
 			Despues(.4f,[Ir](){Ir(FVector(-4020,335,0),33);});
 			Despues(1.4f,[this](){FotoViaje(TEXT("Malacate"));});
-			Despues(1.6f,[Ir](){Ir(FVector(-2600,-635,0),-72);});
-			Despues(2.55f,[this](){FotoViaje(TEXT("Derrumbe"));});
+			Despues(1.6f,[Ir](){Ir(FVector(-3290,512,0),107);});
+			Despues(2.55f,[this](){FotoViaje(TEXT("Turno"));});
 			Despues(2.8f,[this,Ir](){
 				float S;
 				const FVector Pos=Planeta->PuntoBotinQA(false,&S);
@@ -3360,7 +3367,24 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(9.f,[Ir,Caminar](){Ir(FVector(-4020,0,0),0); Caminar(true);});
 			Despues(10.5f,[Ir](){Ir(FVector(8450,-4500,-1500),0);});
 			Despues(11.6f,[Ir](){Ir(FVector(18200,0,-3700),0);});
+			Despues(12.f,[this,Ir,Caminar](){
+				Caminar(false);
+				Ir(Planeta->ArenaQA()+FVector(-112,-99,0),22);
+			});
+			Despues(12.75f,[this](){FotoViaje(TEXT("Iris"));});
 			Despues(12.9f,[this,Caminar,P,Ir](){
+				auto Contar=[this](){
+					int N=0;
+					for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+						if(It->GetOwner()==Planeta.Get() && It->Tipo()==ETipoEnemigoJE::Jefe) ++N;
+					return N;
+				};
+				FString A,B;
+				int32 Saldo=0;
+				const int Antes=Contar();
+				Planeta->UsarCofre(P,true,A,B,Saldo);
+				Planeta->UsarCofre(P,true,A,B,Saldo);
+				UE_LOG(LogTemp,Display,TEXT("IRIS_QA antes=%d doble=%d"),Antes,Contar());
 				Caminar(false);
 				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
 				{

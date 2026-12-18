@@ -425,26 +425,42 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		// El piso modular también puede ser WorldDynamic. Visibility incluye obstáculos y omite las cápsulas de enemigos.
 		const float R=CapsulaCuerpo->GetScaledCapsuleRadius();
 		const float Mitad=CapsulaCuerpo->GetScaledCapsuleHalfHeight();
-		const FCollisionShape Volumen=bFaunaLocal ? FCollisionShape::MakeCapsule(R,FMath::Max(R,Mitad-6.f)) : FCollisionShape::MakeSphere(R);
-		const FVector Eje(0,0,bFaunaLocal ? (EsVoladorVeta() ? Mitad : Mitad+6.f) : R+12);
+		const bool EnMina=bFaunaLocal || Cast<APlanetaMinas>(GetOwner());
+		const FCollisionShape Volumen=EnMina ? FCollisionShape::MakeCapsule(R,FMath::Max(R,Mitad-6.f)) : FCollisionShape::MakeSphere(R);
+		const FVector Eje(0,0,EnMina ? (EsVoladorVeta() ? Mitad : Mitad+6.f) : R+12);
 		FVector P=GetActorLocation(), Restante=Delta;
 		for (int32 I=0;I<2;++I)
 		{
 			FHitResult Hit;
 			if (!GetWorld()->SweepSingleByChannel(Hit,P+Eje,P+Eje+Restante,FQuat::Identity,ECC_Visibility,Volumen,Q))
 			{ P+=Restante; break; }
-			if (Hit.bStartPenetrating) { P+=Hit.Normal*(Hit.PenetrationDepth+.5f); continue; }
+			if (Hit.bStartPenetrating)
+			{
+				// Una corrección profunda podría sacar al enemigo al otro lado de una chapa.
+				if(EnMina && Hit.PenetrationDepth>4.f) return;
+				P+=Hit.Normal*(Hit.PenetrationDepth+.5f);
+				continue;
+			}
 			P+=Restante*Hit.Time+Hit.Normal*.5f;
 			Restante=FVector::VectorPlaneProject(Restante*(1-Hit.Time),Hit.Normal);
 			Restante.Z=0;
 		}
-		if(EsVoladorVeta()) { SetActorLocation(P); return; }
+		auto Aplicar=[&](){
+			if(EnMina)
+			{
+				// Verificar también la componente vertical tras ajustar al suelo.
+				if(GetWorld()->OverlapBlockingTestByChannel(P+Eje,FQuat::Identity,ECC_Visibility,Volumen,Q)) return;
+				if(GetWorld()->SweepTestByChannel(GetActorLocation()+Eje,P+Eje,FQuat::Identity,ECC_Visibility,Volumen,Q)) return;
+			}
+			SetActorLocation(P);
+		};
+		if(EsVoladorVeta()) { Aplicar(); return; }
 		FHitResult Piso;
 		if (GetWorld()->LineTraceSingleByChannel(Piso,P+FVector(0,0,bFaunaLocal ? 26 : 40),P-FVector(0,0,bFaunaLocal ? 35 : 85),ECC_Visibility,Q)
 			&& Piso.ImpactNormal.Z>.7f)
 		{
 			P.Z=Piso.ImpactPoint.Z;
-			SetActorLocation(P);
+			Aplicar();
 		}
 	};
 

@@ -19,7 +19,6 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
-class UTextRenderComponent;
 
 UCLASS()
 class JEANERICK_API APlanetaMinas : public AActor
@@ -36,6 +35,8 @@ public:
 	TWeakObjectPtr<class ACarretillaJE> Carretilla;
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
+	void ValidarIrisQA(APawn* P);
+	FVector ArenaQA() const { return ArenaIria; }
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina() const;
 	void PruebaExpedicion(APawn* P);
@@ -77,7 +78,6 @@ private:
 	void ArmarGruta();
 	void ArmarLuces();
 	UPointLightComponent* Luz(const FVector& Donde, const FLinearColor& Color, float Candelas, float Radio, bool bSombra = false);
-	UTextRenderComponent* Cartel(const FVector& Donde, float Giro, const FString& Texto, float Tam, const FColor& Color);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> Raiz;
@@ -94,8 +94,12 @@ private:
 	TArray<TObjectPtr<UPointLightComponent>> LucesFalla;
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> LucesBio;
-	UPROPERTY()
-	TArray<TObjectPtr<UTextRenderComponent>> Carteles;
+	TArray<FVector> SectoresQA;
+	FVector ArenaIria = FVector::ZeroVector;
+	bool bDormida = false;
+	FLote PisoArena, BronceArena, PulsoArena;
+	void MontarArena();
+	bool ActivarArena(APawn* P,bool Usar);
 
 	// Mallas hechas en Blender (Arte/Minas). Si existen, reemplazan las figuras simples.
 	UPROPERTY()
@@ -132,7 +136,6 @@ private:
 		TWeakObjectPtr<class USkeletalMeshComponent> Premio;
 		TWeakObjectPtr<class UDatosObjetoJE> Reliquia;
 		TWeakObjectPtr<UStaticMeshComponent> Tapa;
-		TWeakObjectPtr<UTextRenderComponent> Rotulo;
 	};
 	struct FTrampaVeta
 	{
@@ -145,7 +148,6 @@ private:
 		FVector Pos;
 		int32 Grado=0;
 		TWeakObjectPtr<UStaticMeshComponent> Modelo;
-		TWeakObjectPtr<UTextRenderComponent> Texto;
 	};
 	TArray<FLlaveVeta> Sueltas;
 	int32 Llaves[3]={};

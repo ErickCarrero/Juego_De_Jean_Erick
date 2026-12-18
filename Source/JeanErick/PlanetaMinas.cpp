@@ -17,7 +17,6 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -159,23 +158,6 @@ UPointLightComponent* APlanetaMinas::Luz(const FVector& Donde, const FLinearColo
 	L->SetCastShadows(bSombra);
 	L->RegisterComponent();
 	return L;
-}
-
-UTextRenderComponent* APlanetaMinas::Cartel(const FVector& Donde, float Giro, const FString& Texto, float Tam, const FColor& Color)
-{
-	UTextRenderComponent* T = NewObject<UTextRenderComponent>(this);
-	T->SetupAttachment(Raiz);
-	T->SetRelativeLocation(Donde);
-	T->SetRelativeRotation(FRotator(0.f, Giro, 0.f));
-	T->SetHorizontalAlignment(EHTA_Center);
-	T->SetVerticalAlignment(EVRTA_TextCenter);
-	T->SetWorldSize(Tam);
-	T->SetTextRenderColor(Color);
-	T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	T->SetText(FText::FromString(Texto));
-	T->RegisterComponent();
-	Carteles.Add(T);
-	return T;
 }
 
 void APlanetaMinas::BeginPlay()
@@ -384,15 +366,13 @@ void APlanetaMinas::PonerMallas3D()
 			Luz(EnGaleria(I,625,0,396),Tono,20,910);
 			Luz(EnGaleria(I,2120,0,1020),FLinearColor(.44f,.74f,1),125,2130);
 			Luz(EnGaleria(I,3580,0,1070),Tono,66,1490);
-			Cartel(EnGaleria(I,-80,0,520),15*I+2.f,I==5 ? TEXT("BOMBAS") : I==8 ? TEXT("MINERAL") : TEXT("TURBINAS"),40,FColor::White);
 		}
 		for(int I : {3,7})
 		{
 			const bool Sube=I==3;
 			const int H=-300*(I-1);
 			Luz(EnPozo(I+.15,3600,H+260),Sube ? FLinearColor(1,.54f,.16f) : FLinearColor(.08f,.97f,1),23,1150);
-			Cartel(EnPozo(I+.15,3370,H+245),15*I+182.25f,Sube ? TEXT("PUENTES  +2") : TEXT("GALERIAS  -3"),37,
-				Sube ? FColor(255,192,87) : FColor(86,255,238));
+
 		}
 		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),445,10500,true);
 		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),415,8000);
@@ -584,7 +564,6 @@ void APlanetaMinas::ArmarPlataforma()
 		CajaMinas(Torre.M, Cabeza, FVector(120.f, 60.f, 50.f), (Plataforma - B).Rotation() + FRotator(-25.f, 0.f, 0.f));
 		CajaMinas(Foco.M, Cabeza + (Plataforma - B).GetSafeNormal() * 32.f, FVector(10.f, 50.f, 36.f), (Plataforma - B).Rotation() + FRotator(-25.f, 0.f, 0.f));
 	}
-	if (!bMallas3D) Cartel(Plataforma + FVector(-1450.f, 0.f, 260.f), 0.f, TEXT("PLATAFORMA 1"), 70.f, FColor(255, 160, 60));
 }
 
 void APlanetaMinas::ArmarColonia()
@@ -632,7 +611,6 @@ void APlanetaMinas::ArmarColonia()
 		Broca.M->AddInstance(FTransform(FRotator(0.f, 0.f, 90.f), B + FVector(0.f, -960.f, 380.f), FVector(2.6f, 2.6f, 4.2f)));
 		// Cartel de peligro.
 		CajaMinas(Maquina.M, B + FVector(0.f, 330.f, 360.f), FVector(300.f, 6.f, 110.f));
-		if (!bMallas3D) Cartel(B + FVector(0.f, 336.f, 365.f), 90.f, TEXT("EXCAVADORA 7"), 34.f, FColor(20, 15, 10));
 	}
 
 	// ---------- Rieles y vagonetas ----------
@@ -714,7 +692,6 @@ void APlanetaMinas::ArmarColonia()
 		CajaMinas(Acero.M, T.TransformPosition(FVector(0.f, 0.f, -150.f)), FVector(290.f, 290.f, 14.f), G);
 		// Cable cortado colgando.
 		Trazo(Acero.M, B + FVector(0.f, 0.f, ZTecho - 20.f), B + FVector(30.f, 10.f, 700.f), 6.f, 6.f);
-		if (!bMallas3D) Cartel(B + FVector(-230.f, 0.f, 420.f), 180.f, TEXT("ASCENSOR 3\nFUERA DE SERVICIO"), 40.f, FColor(255, 90, 50));
 	}
 
 	// ---------- Andamio con pasarela (se sube por una rampa) ----------
@@ -778,7 +755,6 @@ void APlanetaMinas::ArmarColonia()
 		// Bandera de la expedicion.
 		CajaMinas(Acero.M, C + FVector(-120.f, 200.f, 200.f), FVector(8.f, 8.f, 400.f));
 		CajaMinas(Lona.M, C + FVector(-60.f, 200.f, 350.f), FVector(110.f, 4.f, 80.f), FRotator(0.f, 0.f, 4.f));
-		if (!bMallas3D) Cartel(C + FVector(0.f, -230.f, 230.f), -90.f, TEXT("EXPEDICION HALCON - DIA 12\nEl ascensor cayo. Algo brilla alla abajo.\nNo vayan solos."), 24.f, FColor(255, 230, 190));
 	}
 
 	// ---------- Lamparas de emergencia (cajas rojas en las paredes) ----------
@@ -792,9 +768,6 @@ void APlanetaMinas::ArmarColonia()
 		LucesEmergencia.Add(Luz(bMallas3D ? FVector(X, S * 1870.f, 1240.f) : P - FVector(0.f, S * 80.f, 0.f), FLinearColor(1.f, .08f, .03f), 30.f, 1600.f));
 	}
 
-	// Carteles grandes.
-	if (!bMallas3D) Cartel(FVector(XBajada - 200.f, 0.f, 1500.f), 180.f, TEXT("VETA-9  COLONIA MINERA"), 120.f, FColor(255, 170, 70));
-	if (!bMallas3D) Cartel(FVector(XBajada + 100.f, -YArriba + 80.f, 500.f), 90.f, TEXT("PELIGRO: DERRUMBES\nNIVEL INFERIOR CERRADO"), 40.f, FColor(255, 70, 40));
 	(void)Azar;
 }
 
@@ -914,7 +887,6 @@ void APlanetaMinas::ArmarGruta()
 		Cristales(R + FVector(100.f, -300.f, 520.f), 300.f, true);
 		Cristales(R + FVector(150.f, 350.f, 520.f), 260.f, false);
 		LucesBio.Add(Luz(R + FVector(4100,0,800), Cian, 45.f, 1400.f));
-		if (!bPozo) Cartel(R + DesfaseGruta() + FVector(-420.f, 0.f, 620.f), 180.f, TEXT("VETA PROFUNDA"), 50.f, FColor(120, 255, 230));
 
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito"));
 		const FVector Pasos[] = { FVector(6150.f, -50.f, ZGruta + 170.f), FVector(6400.f, 200.f, ZGruta + 300.f), FVector(6620.f, -60.f, ZGruta + 430.f) };
@@ -1245,10 +1217,6 @@ const TCHAR* GradoVeta(int32 R)
 {
 	return R==2 ? TEXT("Épica") : R==1 ? TEXT("Rara") : TEXT("Común");
 }
-FColor TonoVeta(int32 R)
-{
-	return R==2 ? FColor(224,139,255) : R==1 ? FColor(255,190,72) : FColor(94,246,163);
-}
 UStaticMeshComponent* PiezaBotin(APlanetaMinas* Mina, const TCHAR* Id, FVector Local, int32 Grado)
 {
 	auto* Parte=NewObject<UStaticMeshComponent>(Mina);
@@ -1275,7 +1243,6 @@ void APlanetaMinas::PerderLlaves()
 	for(auto& L:Sueltas)
 	{
 		if(L.Modelo.IsValid()) L.Modelo->DestroyComponent();
-		if(L.Texto.IsValid()){Carteles.Remove(L.Texto.Get()); L.Texto->DestroyComponent();}
 	}
 	Sueltas.Reset();
 }
@@ -1310,7 +1277,6 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 	L.Pos=GetActorTransform().InverseTransformPosition(Lugar)+FVector(0,0,76);
 	L.Grado=Grado;
 	L.Modelo=PiezaBotin(this,TEXT("Llave"),L.Pos,Grado);
-	L.Texto=Cartel(L.Pos+FVector(0,0,47),0,*FString::Printf(TEXT("Llave %s"),GradoVeta(Grado)),14,TonoVeta(Grado));
 }
 
 void APlanetaMinas::DistribuirBotin()
@@ -1323,7 +1289,6 @@ void APlanetaMinas::DistribuirBotin()
 		if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
 		if(C.Tapa.IsValid()) C.Tapa->DestroyComponent();
-		if(C.Rotulo.IsValid()){ Carteles.Remove(C.Rotulo.Get()); C.Rotulo->DestroyComponent(); }
 		if(C.Tope.IsValid()) C.Tope->DestroyComponent();
 	}
 	for(auto& T:Trampas)
@@ -1334,7 +1299,6 @@ void APlanetaMinas::DistribuirBotin()
 	for(auto& L:Sueltas)
 	{
 		if(L.Modelo.IsValid()) L.Modelo->DestroyComponent();
-		if(L.Texto.IsValid()){ Carteles.Remove(L.Texto.Get()); L.Texto->DestroyComponent(); }
 	}
 	Cofres.Reset(); Trampas.Reset(); Sueltas.Reset();
 	const FTransform Mundo=GetActorTransform();
@@ -1420,7 +1384,6 @@ void APlanetaMinas::DistribuirBotin()
 			UE_LOG(LogTemp,Display,TEXT("VETA_SORTEO id=%d grado=%d pos=%s"),C.Id,C.Grado,*Pos.ToString());
 			C.Caja=PiezaBotin(this,TEXT("Cofre"),Pos,C.Grado);
 			C.Tapa=PiezaBotin(this,TEXT("Tapa"),Pos+FVector(0,0,61),C.Grado);
-			C.Rotulo=Cartel(Pos+FVector(0,0,133),-90*S,*FString::Printf(TEXT("Llave %s"),GradoVeta(C.Grado)),16,TonoVeta(C.Grado));
 			auto* Caja=NewObject<UBoxComponent>(this);
 			Caja->SetupAttachment(Raiz);
 			Caja->SetRelativeLocation(Pos+FVector(0,0,44));
@@ -1485,7 +1448,9 @@ void APlanetaMinas::ConstruirEncuentros()
 	auto* Acero=Lote(TEXT("Refugio"),Cubo,FLinearColor(.065f,.12f,.17f),0,.54f,.56f,true).M;
 	auto* Laton=Lote(TEXT("Herrajes"),Cubo,FLinearColor(.89f,.32f,.055f),.12f,.56f,.4f,false).M;
 	auto* Faro=Lote(TEXT("Guias"),Cubo,FLinearColor(.025f,.88f,.76f),2,0,.38f,false).M;
-	auto* Aros=Lote(TEXT("Peligro"),Cubo,FLinearColor(1,.14f,.01f),1.6f,0,.48f,false).M;
+	PisoArena=Lote(TEXT("Iris"),Cubo,FLinearColor(.038f,.065f,.11f),0,.78f,.39f,false);
+	BronceArena=Lote(TEXT("Anclas"),Cubo,FLinearColor(.68f,.29f,.08f),0,.71f,.38f,false);
+	PulsoArena=Lote(TEXT("Resonancia"),Cubo,FLinearColor(.05f,1,.88f),3,0,.34f,false);
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)
@@ -1494,14 +1459,6 @@ void APlanetaMinas::ConstruirEncuentros()
 			Llaves[I]=FMath::Clamp(Llaves[I],0,9999);
 		}
 	const FVector D=DesfaseGruta();
-	for(float S : {-1.f,1.f})
-	{
-		const FVector J=D+FVector(8530,685*S,-700);
-		CajaMinas(Acero,J+FVector(0,0,201),FVector(70,755,528));
-		CajaMinas(Laton,J+FVector(0,-370*S,222),FVector(99,51,485));
-		CajaMinas(Aros,J+FVector(-54,-370*S,225),FVector(10,17,342));
-	}
-	CajaMinas(Acero,D+FVector(8530,0,-234),FVector(88,2100,116));
 	// Refuerzos de la cámara final y una línea de luz hacia la salida.
 	for(float S : {-1.f,1.f})
 	{
@@ -1514,7 +1471,6 @@ void APlanetaMinas::ConstruirEncuentros()
 		}
 		Luz(D+FVector(9540,S*617,-270),S<0 ? FLinearColor(.68f,.085f,.49f) : FLinearColor(.12f,.65f,.81f),57,1070);
 	}
-	Cartel(D+FVector(8475,0,-233),180,TEXT("SECTOR DE EXTRACCIÓN"),52,FColor(255,145,65));
 
 }
 
@@ -1552,10 +1508,12 @@ bool APlanetaMinas::CrearFauna(FVector Centro,int32 Nivel,bool Refuerzo)
 	{
 		FVector Pos=Centro+FVector(AzarFauna.FRandRange(-285.f,285.f),AzarFauna.FRandRange(-295.f,295.f),0);
 		if(Refuerzo && (Pos.X<-3350 || Pos.X>22600)) continue;
-		if(!LugarFauna(Pos,56)) continue;
+		if((bDormida && FVector::Dist(Pos,ArenaIria)<550) || !LugarFauna(Pos,56)) continue;
 		const int32 ClaseId=AzarFauna.RandRange(0,2);
 		UClass* Clase=ClaseId==0 ? AMonstruoPrueba::StaticClass() : ClaseId==1 ? AFundidorVeta::StaticClass() : APolillaVeta::StaticClass();
 		const FVector W=GetActorTransform().TransformPosition(Pos+FVector(0,0,40));
+		if(ClaseId==2 && GetWorld()->SweepTestByChannel(W+FVector(0,0,10),W+FVector(0,0,155),
+			FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(38,46))) continue;
 		FActorSpawnParameters Datos;
 		Datos.Owner=this;
 		Datos.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1567,6 +1525,118 @@ bool APlanetaMinas::CrearFauna(FVector Centro,int32 Nivel,bool Refuerzo)
 		return true;
 	}
 	return false;
+}
+
+// Iris de un antiguo perforador. El piso real sigue proporcionando el apoyo.
+void APlanetaMinas::MontarArena()
+{
+	for(auto* L : {PisoArena.M,BronceArena.M,PulsoArena.M}) L->ClearInstances();
+	if(PulsoArena.Mat) PulsoArena.Mat->SetVectorParameterValue(TEXT("EmissiveColor"),FLinearColor(.04f,.92f,1));
+	for(int I=0;I<32;++I)
+	{
+		const FRotator R(0,I*11.25,0);
+		// Ajustar cada sector a la roca sin crear escalones físicos.
+		auto Apoyo=[&](double D){
+			FHitResult Hit;
+			const FVector W=GetActorTransform().TransformPosition(ArenaIria+R.Vector()*D);
+			if(GetWorld()->LineTraceSingleByChannel(Hit,W+FVector(0,0,70),W-FVector(0,0,70),ECC_Visibility)
+				&& Hit.ImpactNormal.Z>.75f) return Hit.ImpactPoint.Z-W.Z;
+			return 0.;
+		};
+		const double Interior=Apoyo(76),Exterior=Apoyo(259);
+		auto Placa=[&](UInstancedStaticMeshComponent* M,double Radio,double H,FVector Tam){
+			double Z=Radio<120 ? Interior : Exterior;
+			FRotator Giro=R;
+			if(Radio==164)
+			{
+				Z=FMath::Lerp(Interior,Exterior,88./183.);
+				Giro.Pitch=FMath::RadiansToDegrees(FMath::Atan2(Exterior-Interior,183.));
+			}
+			CajaMinas(M,ArenaIria+R.Vector()*Radio+FVector(0,0,Z+H),Tam,Giro);
+		};
+		Placa(PisoArena.M,259,-6,FVector(54,49,22));
+		Placa(BronceArena.M,282,6,FVector(7,51,3));
+		Placa(PulsoArena.M,244,6,FVector(5,40,3));
+		Placa(PisoArena.M,76,-4,FVector(68,15,21));
+		Placa(PulsoArena.M,94,8,FVector(6,16,3));
+		if(I%4==0)
+		{
+			Placa(BronceArena.M,164,2,FVector(129,12,5));
+			Placa(PisoArena.M,262,10,FVector(70,29,14));
+			Placa(PulsoArena.M,262,18,FVector(38,7,3));
+			Placa(BronceArena.M,52,9,FVector(52,13,7));
+		}
+	}
+	for(int I=0;I<8;++I)
+	{
+		const FRotator R(0,I*45,0);
+		CajaMinas(PisoArena.M,ArenaIria+R.Vector()*24+FVector(0,0,14),FVector(23,20,40),R);
+		CajaMinas(BronceArena.M,ArenaIria+R.Vector()*28+FVector(0,0,37),FVector(12,22,7),R);
+	}
+	CajaMinas(PulsoArena.M,ArenaIria+FVector(0,0,71),FVector(37,37,37),FRotator(35.264,0,45));
+	for(int I=0;I<3;++I)
+	{
+		const FRotator R(0,120*I,0);
+		const FVector D=R.Vector();
+		Trazo(BronceArena.M,ArenaIria+D*25+FVector(0,0,35),ArenaIria+D*43+FVector(0,0,78),9,9);
+		Trazo(PulsoArena.M,ArenaIria+D*43+FVector(0,0,78),ArenaIria+D*37+FVector(0,0,94),5,5);
+	}
+}
+
+bool APlanetaMinas::ActivarArena(APawn* P,bool Usar)
+{
+	if(!bDormida) return false;
+	const FVector Centro=GetActorTransform().TransformPosition(ArenaIria+FVector(0,0,62));
+	FCollisionQueryParams Q(NAME_None,false,P);
+	if(FVector::Dist(P->GetActorLocation(),Centro)>182 ||
+		GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),Centro,ECC_Visibility,Q)) return false;
+	if(!Usar) return true;
+	// Elegir un borde libre al otro lado del núcleo, nunca detrás de una pared.
+	const double Yaw=(ArenaIria-GetActorTransform().InverseTransformPosition(P->GetActorLocation())).Rotation().Yaw;
+	for(int I=0;I<32;++I)
+	{
+		FVector Pie=ArenaIria+FRotator(0,Yaw+I*137.5,0).Vector()*(I<16?435:310);
+		if(!LugarFauna(Pie,112)) continue;
+		const FVector W=GetActorTransform().TransformPosition(Pie+FVector(0,0,30));
+		if(GetWorld()->LineTraceTestByChannel(Centro,W+FVector(0,0,80),ECC_Visibility,Q)) continue;
+		const FTransform T(FRotator(0,(Centro-W).Rotation().Yaw,0),W,FVector(1.85));
+		auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if(!M) return false;
+		bDormida=false;
+		Guardianes[1]=M;
+		M->RangoVeta=ETipoEnemigoJE::Jefe;
+		M->FinishSpawning(T);
+		M->EscalarNivel(FMath::Max(1,NivelActual));
+		Monstruos.Add(M);
+		if(PulsoArena.Mat)
+		{
+			PulsoArena.Mat->SetVectorParameterValue(TEXT("EmissiveColor"),FLinearColor(1,.045f,.008f));
+			PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),2);
+		}
+		AudioJE::Mundo(this,TEXT("Mina_Estallido"),Centro,.56f);
+		return true;
+	}
+	return false;
+}
+
+void APlanetaMinas::ValidarIrisQA(APawn* P)
+{
+	for(const auto& Sitio:SectoresQA)
+	{
+		ArenaIria=Sitio;
+		MontarArena();
+		bDormida=true;
+		P->TeleportTo(GetActorTransform().TransformPosition(Sitio+FVector(0,0,105)),FRotator::ZeroRotator);
+		const bool Primero=ActivarArena(P,true);
+		const bool Segundo=ActivarArena(P,true);
+		UE_LOG(LogTemp,Display,TEXT("SECTOR_QA %s primero=%d duplicado=%d"),*Sitio.ToString(),Primero,Segundo);
+		if(auto* M=Guardianes[1].Get())
+		{
+			Monstruos.Remove(M);
+			M->Destroy();
+			Guardianes[1].Reset();
+		}
+	}
 }
 
 void APlanetaMinas::ReiniciarEncuentros()
@@ -1592,21 +1662,31 @@ void APlanetaMinas::ReiniciarEncuentros()
 			{
 				FVector Candidato=Sitio+FVector((J%5-2)*150,(J/5-2)*195,0);
 				if(!LugarFauna(Candidato,105)) continue;
+				bool Libre=true;
+				for(int K=0;K<8 && Libre;++K)
+				{
+					FVector Borde=Candidato+FRotator(0,45*K,0).Vector()*264;
+					Libre=LugarFauna(Borde,35);
+				}
+				if(!Libre) continue;
 				Opciones.Add(Candidato);
 				break;
 			}
 		}
 		const FVector Elegido=Opciones.IsEmpty()?Sitios[4]:Opciones[AzarFauna.RandRange(0,Opciones.Num()-1)];
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIris"))) SectoresQA=Opciones;
 		UE_LOG(LogTemp,Display,TEXT("IRIA_VETA opciones=%d lugar=%s"),Opciones.Num(),*Elegido.ToString());
-		for(int I=0;I<2;++I)
+		ArenaIria=Elegido;
+		bDormida=true;
+		Guardianes[1].Reset();
+		Derrotado[0]=Derrotado[1]=false;
+		MontarArena();
+		const FTransform T(GetActorRotation()+FRotator(0,180,0),GetActorTransform().TransformPosition(FVector(3790,-245,48)),FVector(1.45));
+		auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Guardianes[0]=M;
+		if(M)
 		{
-			Derrotado[I]=false;
-			const FVector P=I ? Elegido+FVector(0,0,40) : FVector(3790,-245,48);
-			const FTransform T(GetActorRotation()+FRotator(0,180,0),GetActorTransform().TransformPosition(P),FVector(I ? 1.85 : 1.45));
-			auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),T,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-			Guardianes[I]=M;
-			if(!M) continue;
-			M->RangoVeta=I ? ETipoEnemigoJE::Jefe : ETipoEnemigoJE::MiniJefe;
+			M->RangoVeta=ETipoEnemigoJE::MiniJefe;
 			M->FinishSpawning(T);
 			Monstruos.Add(M);
 		}
@@ -1614,7 +1694,7 @@ void APlanetaMinas::ReiniciarEncuentros()
 	for(int32 I=AnclasFauna.Num()-1;I>0;--I) AnclasFauna.Swap(I,AzarFauna.RandRange(0,I));
 	for(const auto& Ancla:AnclasFauna)
 	{
-		if(Monstruos.Num()>=21) break;
+		if(Monstruos.Num()>=20) break;
 		CrearFauna(Ancla,1,false);
 	}
 	ProximaOla=19.f;
@@ -1677,6 +1757,8 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight()));
 	AvisoTrampa=false;
 	if(auto* Kit=P->FindComponentByClass<UKitFilo>();Kit && Kit->EstaMuerto()) return;
+	if(bDormida && PulsoArena.Mat)
+		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
 	Reforzar(Dt,P,Pie);
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
@@ -1692,15 +1774,12 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			const FVector Origen=M->GetSkeletalMeshAsset()->GetBounds().Origin;
 			M->SetRelativeLocationAndRotation(Centro-R.RotateVector(Origen*M->GetRelativeScale3D()),R);
 		}
-		C.Rotulo->SetRelativeLocation(Centro+FVector(0,0,85));
-		C.Rotulo->SetWorldRotation((P->GetActorLocation()-GetActorTransform().TransformPosition(Centro)).GetSafeNormal2D().Rotation());
 	}
 	for(int32 I=Sueltas.Num()-1;I>=0;--I)
 	{
 		auto& L=Sueltas[I];
 		const FVector W=GetActorTransform().TransformPosition(L.Pos);
 		L.Modelo->SetRelativeLocationAndRotation(L.Pos+FVector(0,0,6*FMath::Sin(Tiempo*3)),FRotator(0,Tiempo*85,0));
-		L.Texto->SetWorldRotation((P->GetActorLocation()-W).GetSafeNormal2D().Rotation());
 		if(FVector::DistSquared(P->GetActorLocation(),W)>FMath::Square(164.)) continue;
 		// La muestra física de la misma baja suele quedar justo debajo de la llave.
 		// Comprobar la geometría del mundo sin tratar el botín como una pared.
@@ -1712,12 +1791,10 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		GuardarLlaves();
 		AudioJE::Mundo(this,TEXT("Objetos_Llave"),W);
 		L.Modelo->DestroyComponent();
-		Carteles.Remove(L.Texto.Get());
-		L.Texto->DestroyComponent();
 		Sueltas.RemoveAtSwap(I);
 	}
 	for(int I=0;I<2;++I)
-		if(!Derrotado[I] && (!Guardianes[I].IsValid() || !Guardianes[I]->EstaVivo()))
+		if((I==0 || !bDormida) && !Derrotado[I] && (!Guardianes[I].IsValid() || !Guardianes[I]->EstaVivo()))
 		{
 			Derrotado[I]=true;
 		}
@@ -1795,6 +1872,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 	auto* Equipo=P->FindComponentByClass<UComponenteEquipoJE>();
 	auto* K=P->FindComponentByClass<UKitFilo>();
 	if(!Equipo || !K || K->EstaMuerto()) return false;
+	if(ActivarArena(P,Usar)) return true;
 	for(auto& C : Cofres)
 	{
 		const FVector Pos=GetActorTransform().TransformPosition(C.Pos);
@@ -1809,7 +1887,6 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			if(!Usar || C.DesdeApertura<.48f) return true;
 			C.Recogido=true;
 			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
-			C.Rotulo->SetText(FText::GetEmpty());
 			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(TEXT("Obtenido · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
 			else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
 			if(C.Reliquia.IsValid() && K->DatosPartida() && K->DatosPartida()->Ganar(C.Reliquia.Get()))
@@ -1826,8 +1903,6 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,56*S,105),FRotator(0,0,84*S));
 		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),Pos);
 		if(auto* Partida=K->DatosPartida()) C.Reliquia=Partida->ElegirAlAzar();
-		C.Rotulo->SetText(E->Nombre);
-		C.Rotulo->SetWorldSize(11.f);
 		if(auto* Modelo=E->Malla.LoadSynchronous())
 		{
 			auto* M=NewObject<USkeletalMeshComponent>(this);

@@ -623,6 +623,7 @@ void ANaveBase::Armar()
 	Carteles[2]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 	Carteles[3]->SetRelativeLocation(FVector(PosArmas.X, BA - 100.f, 310.f));
 	Carteles[3]->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	Carteles[4]->SetHiddenInGame(true);
 	Carteles[4]->SetRelativeLocation(PosHolo + FVector(0.f, 0.f, 270.f));
 	CartelCasillero->SetRelativeLocation(PosCasillero + FVector(0,110,282));
 	CartelCasillero->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
