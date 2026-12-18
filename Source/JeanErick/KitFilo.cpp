@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "Engine/LocalPlayer.h"
 #include "GameFramework/RootMotionSource.h"
 #include "Curves/CurveFloat.h"
 #include "MuestraVendible.h"
@@ -477,7 +478,8 @@ void UKitFilo::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	GKits.Remove(this);
 	if (Hud.IsValid() && GEngine && GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+		if(JugadorHud.IsValid()) GEngine->GameViewport->RemoveViewportWidgetForPlayer(JugadorHud.Get(),Hud.ToSharedRef());
+		else GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
 	}
 	Hud.Reset();
 	Super::EndPlay(EndPlayReason);
@@ -496,7 +498,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	Reloj += DeltaTime;
 	MoverManto(DeltaTime);
 	if(Orlas.Num()) AnimarOrlas(DeltaTime);
-	if(C->IsLocallyControlled() && Zona && Reloj>=ProximoAmbiente && !EstaMuerto())
+	if(C->GetController()==GetWorld()->GetFirstPlayerController() && Zona && Reloj>=ProximoAmbiente && !EstaMuerto())
 	{
 		const bool Mina=Zona()==EZona::Veta;
 		const bool Gruta=Mina && C->GetActorLocation().Z<2200;
@@ -3213,7 +3215,10 @@ void UKitFilo::CrearHud()
 	{
 		return Yo.IsValid() && !UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 	}));
-	GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 5);
+	auto* PC=Personaje() ? Cast<APlayerController>(Personaje()->GetController()) : nullptr;
+	JugadorHud=PC ? PC->GetLocalPlayer() : nullptr;
+	if(JugadorHud.IsValid()) GEngine->GameViewport->AddViewportWidgetForPlayer(JugadorHud.Get(),Hud.ToSharedRef(),5);
+	else GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 5);
 }
 
 bool UKitFilo::PuedeEmpujar() const
@@ -3314,7 +3319,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	ApagarAura();
 	FinCenit=0; CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
 	if(Nuevo) ColocarArco();
-	if(!FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
+	if(C && C->GetController()==GetWorld()->GetFirstPlayerController() && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba")))
 	{
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Nuevo,GGameUserSettingsIni);
 		GConfig->Flush(false,GGameUserSettingsIni);
@@ -3602,11 +3607,12 @@ bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Llu
 	if(!bArcher || !PC || PC->GetViewTarget()!=C || EstaMuerto() || ManosOcupadas()>0) return false;
 	int32 X,Y;
 	PC->GetViewportSize(X,Y);
+	if(auto* LP=PC->GetLocalPlayer()){ X=FMath::RoundToInt(X*LP->Size.X); Y=FMath::RoundToInt(Y*LP->Size.Y); }
 	if(X<=0 || Y<=0) return false;
 	auto Proyectar=[&](FVector P,FVector2D& Salida)
 	{
 		FVector2D Pixel;
-		if(PC->ProjectWorldLocationToScreen(P,Pixel) && Pixel.X>0 && Pixel.Y>0 && Pixel.X<X && Pixel.Y<Y)
+		if(PC->ProjectWorldLocationToScreen(P,Pixel,true) && Pixel.X>0 && Pixel.Y>0 && Pixel.X<X && Pixel.Y<Y)
 			Salida=FVector2D(Pixel.X/X,Pixel.Y/Y);
 	};
 	bool Adquirido=false;

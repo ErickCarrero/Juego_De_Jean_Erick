@@ -1,4 +1,6 @@
 #include "HudFilo.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/LocalPlayer.h"
 #include "PlanetaMinas.h"
 #include "InterfazJE.h"
 #include "Sistema/EnemigoJE.h"
@@ -138,10 +140,12 @@ namespace
 			int32 Capa,const FWidgetStyle&,bool) const override
 		{
 			auto* W=Fuente.IsValid() ? Fuente->GetWorld() : nullptr;
-			auto* PC=W ? W->GetFirstPlayerController() : nullptr;
+			auto* Peon=W ? Cast<APawn>(Fuente->GetOwner()) : nullptr;
+			auto* PC=Peon ? Cast<APlayerController>(Peon->GetController()) : nullptr;
 			if(!PC || !PC->GetPawn()) return Capa;
 			int32 X=0,Y=0;
 			PC->GetViewportSize(X,Y);
+			if(auto* LP=PC->GetLocalPlayer()){ X=FMath::RoundToInt(X*LP->Size.X); Y=FMath::RoundToInt(Y*LP->Size.Y); }
 			if(X<=0 || Y<=0) return Capa;
 			const FVector2f Tam(G.GetLocalSize());
 			const double Ahora=W->GetTimeSeconds();
@@ -152,10 +156,10 @@ namespace
 					FVector::DistSquared(It->GetActorLocation(),PC->GetPawn()->GetActorLocation())>FMath::Square(6200.)) continue;
 				FVector2D Pixel;
 				const FVector Base=It->GetActorLocation();
-				if(!PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()*.5),Pixel)) continue;
+				if(!PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()*.5),Pixel,true)) continue;
 				const FVector2f Centro(Pixel.X*Tam.X/X,Pixel.Y*Tam.Y/Y);
 				if(Desde>2.5f && (Centro-Tam*.5f).Size()>58) continue;
-				if(!PC->LineOfSightTo(*It) || !PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel)) continue;
+				if(!PC->LineOfSightTo(*It) || !PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel,true)) continue;
 				const FVector2f P(Pixel.X*Tam.X/X-43,Pixel.Y*Tam.Y/Y-10);
 				if(It->EstaVivo())
 				{
@@ -809,6 +813,14 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 	}
 	Teclas.SetNum(Habilidades.Num());
 	Destellos.Init(0.f, Habilidades.Num());
+	auto Pareja = [this]() -> UKitFilo*
+	{
+		if(!Kit.IsValid()) return nullptr;
+		auto* W=Kit->GetWorld();
+		if(!W || UGameplayStatics::GetNumLocalPlayerControllers(W)!=2) return nullptr;
+		auto* Otro=UGameplayStatics::GetPlayerPawn(W,ControlDelKit(Kit.Get())==W->GetFirstPlayerController()?1:0);
+		return Otro ? Otro->FindComponentByClass<UKitFilo>() : nullptr;
+	};
 	auto SiJugando = [this]() { return Jugando() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; };
 	auto SinPanel = [this]() { return Jugando() && !bPanelAbierto ? EVisibility::HitTestInvisible : EVisibility::Collapsed; };
 
@@ -817,6 +829,24 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		SNew(SOverlay)
 
 		+ SOverlay::Slot()[ CrearBordes() ]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(36,0,0,25))
+		[
+			SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro).Padding(12,6)
+			.Visibility_Lambda([Pareja,SinPanel](){ return Pareja() ? SinPanel() : EVisibility::Collapsed; })
+			[
+				SNew(STextBlock).Font(EstiloUI::Letra(14))
+				.ColorAndOpacity_Lambda([Pareja]()->FSlateColor{
+					auto* K=Pareja();
+					return K && K->VidaActual()<=K->VidaMaxima()*.3f ? EstiloUI::Rojo : EstiloUI::Cian;
+				})
+				.Text_Lambda([this,Pareja](){
+					auto* K=Pareja();
+					if(!K || !Kit.IsValid()) return FText::GetEmpty();
+					const double Metros=FVector::Dist(Kit->GetOwner()->GetActorLocation(),K->GetOwner()->GetActorLocation())*.01;
+					return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV   ·   %.0f m"),K->EsArcher()?TEXT("ARCHER"):TEXT("FILO"),K->VidaActual(),Metros));
+				})
+			]
+		]
 		+ SOverlay::Slot()[ SNew(SIndicadoresVeta).Fuente(Kit).Visibility_Lambda(SinPanel) ]
 
 		// Vida arriba a la izquierda; nivel y llavero por rareza.
@@ -1015,7 +1045,13 @@ TSharedRef<SWidget> SHudFilo::CrearNivel()
 
 TSharedRef<SWidget> SHudFilo::CrearShift()
 {
-	auto Partida = [this]() { return Kit.IsValid() ? Kit->DatosPartida() : nullptr; };
+	auto Personal = [this]() { return Kit.IsValid() ? Kit->DatosPartida() : nullptr; };
+	auto Partida = [this,Personal]() {
+		if(Kit.IsValid() && UGameplayStatics::GetNumLocalPlayerControllers(Kit.Get())==2)
+			if(auto* P=UGameplayStatics::GetPlayerPawn(Kit.Get(),0))
+				if(auto* K=P->FindComponentByClass<UKitFilo>()) return K->DatosPartida();
+		return Personal();
+	};
 	auto Dato = [](const FString& Nombre, TFunction<FString()> Valor, const FLinearColor& Color)
 	{
 		return SNew(SHorizontalBox)
@@ -1062,7 +1098,7 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 						]
 						+ SHorizontalBox::Slot().AutoWidth()
 						[
-							Dato(TEXT("BAJAS"), [Partida]() { const UComponentePartidaJE* P = Partida(); return FString::FromInt(P ? P->Bajas() : 0); }, EstiloUI::Claro)
+							Dato(TEXT("BAJAS"), [Personal]() { const UComponentePartidaJE* P = Personal(); return FString::FromInt(P ? P->Bajas() : 0); }, EstiloUI::Claro)
 						]
 					]
 				]
@@ -1507,7 +1543,8 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 		for (int32 i = 0; i < Habilidades.Num(); ++i)
 		{
 			TArray<FString> Partes;
-			TeclasDeAccionJE(ControlDelKit(Kit.Get()), Habilidades[i].Accion, false).ParseIntoArray(Partes, TEXT(" / "));
+			const auto* Titular=ControlDelKit(Kit.Get());
+			TeclasDeAccionJE(Titular, Habilidades[i].Accion, Titular && Titular!=Titular->GetWorld()->GetFirstPlayerController()).ParseIntoArray(Partes, TEXT(" / "));
 			Teclas[i] = Habilidades[i].Prefijo + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
 		}
 	}
