@@ -32,4 +32,4 @@ Usar -game -dx11 -UseFixedTimeStep -FPS=60 y perfiles -UserDir separados. Para A
 
 El estudio por intervalos incluyó [poses de ataque](https://www.youtube.com/watch?v=Kq2L951viB4&t=352s) y [curvas y contacto de pies](https://www.youtube.com/watch?v=JQT9sT1YuAI&t=1809s).
 
-[Comparar Archer en el dojo](Muestras/Comparar.html) · Abre el HTML local con las imágenes en la misma carpeta. La referencia anterior corresponde a 1e25cb9. La revisión cambia la apertura de piernas, el brazo de contrapeso, la orientación de la daga según la muñeca y el retorno visual del arco después del disparo.
+[Comparar Archer en el dojo](Muestras/Comparar.html) · Abre el HTML local con las imágenes en la misma carpeta. La comparación del arco usa 3ca360d como referencia y la daga conserva la de 1e25cb9. En la [preparación](Muestras/Alza.png) Archer eleva el arco y luego ancla la mano derecha junto al rostro. La orientación de la muñeca izquierda se calcula en Blender a partir del índice, el meñique y la palma. Unreal coloca la empuñadura entre el pulgar y el dedo medio. Se mantienen las duraciones de carga y suelta.

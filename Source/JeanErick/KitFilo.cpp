@@ -3269,7 +3269,8 @@ void UKitFilo::ColocarArco()
 	}
 	const auto R=C->GetActorRotation();
 	auto* M=C->GetMesh();
-	const FVector Mano=M->GetSocketLocation(TEXT("middle_01_l"));
+	// Centro de la empuñadura entre el pulgar y el dedo medio.
+	const FVector Mano=FMath::Lerp(M->GetSocketLocation(TEXT("middle_01_l")),M->GetSocketLocation(TEXT("thumb_03_l")),.49);
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
@@ -3289,11 +3290,11 @@ void UKitFilo::ColocarArco()
 	const FQuat Reposo=FRotationMatrix::MakeFromZX(EjeReposo,Tangente).ToQuat();
 	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
 	const double Retorno=(!Tensando && !GuardarArco) ? FMath::SmoothStep(0.,.19,double(FinSueltaVisual-Reloj)) : 0.;
-	const FVector EjeTiro=FMath::Lerp(Direccion,R.Vector(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
-	const FQuat Tiro=FRotationMatrix::MakeFromXZ(EjeTiro,Arriba+Izquierda*(.55+.23*Retorno)).ToQuat();
+	const FVector EjeTiro=FMath::Lerp(Direccion,(R.Vector()+Izquierda*.35).GetSafeNormal(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
+	const FQuat Tiro=FRotationMatrix::MakeFromXZ(EjeTiro,Arriba+Izquierda*(.045+.09*Retorno)).ToQuat();
 	// No tensar la cuerda a través del pecho mientras se levantan los brazos.
 	const double Apertura=FVector::DotProduct(Mano-Pecho,R.Vector());
-	const double Tension=Tensando && !GuardarArco ? FMath::SmoothStep(24.,49.,Apertura) : 0.;
+	const double Tension=Tensando && !GuardarArco ? FMath::SmoothStep(24.,47.,Apertura) : 0.;
 	const FQuat EnMano=FQuat::Slerp(Reposo,Tiro,FMath::Max(Tension,Retorno));
 	const FVector Cadera=M->GetSocketLocation(TEXT("pelvis"));
 	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
@@ -3302,7 +3303,7 @@ void UKitFilo::ColocarArco()
 	const FVector Espalda=Pecho+Atras*49.+Espina*2.;
 	const FVector EjeGuardado=(Espina+Izquierda*1.32-Atras*.37).GetSafeNormal();
 	const FRotator Giro=GuardarArco ? FRotationMatrix::MakeFromZX(EjeGuardado,Izquierda).Rotator() : EnMano.Rotator();
-	const FVector Centro=GuardarArco ? Espalda : Mano+Radial*(2.5*(1.-Tension));
+	const FVector Centro=GuardarArco ? Espalda : Mano;
 	Poner(0,Centro,Giro,true);
 	Poner(1,Daga ? Der : M->GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0)),
 		Daga ? M->GetSocketQuaternion(TEXT("hand_r")).RotateVector(FVector(-104.1,-2.4,14.2)).Rotation()
@@ -3315,14 +3316,18 @@ void UKitFilo::ColocarArco()
 		ArmasArcher[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
 	}
 	// La flecha local mide 70 cm desde el culatín hasta el origen.
-	Poner(2,Nudo+Direccion*70.,Direccion.Rotation(),Tension>.65);
+	const FVector EjeFlecha=(Centro-Nudo).GetSafeNormal(UE_SMALL_NUMBER,Direccion);
+	const double Largo=FMath::Max(76.,FVector::Distance(Centro,Nudo)+21.);
+	ArmasArcher[2]->SetWorldScale3D(FVector(Largo/70.,1.+CargaArco*.6,1.+CargaArco*.6));
+	Poner(2,Nudo+EjeFlecha*Largo,EjeFlecha.Rotation(),Tension>.65);
 	if(ResplandorArco)
 	{
-		ResplandorArco->SetVisibility(Tensando);
-		if(Tensando)
+		const float Flash=GuardarArco || Tensando ? 0.f : FMath::SmoothStep(.14f,.245f,float(FinSueltaVisual-Reloj));
+		ResplandorArco->SetVisibility(Tensando || Flash>0.f);
+		if(Tensando || Flash>0.f)
 		{
 			ResplandorArco->SetWorldLocation((Mano+Der)*.5+FVector(0,0,14));
-			ResplandorArco->SetIntensity(95+375*CargaArco);
+			ResplandorArco->SetIntensity(85+625*FMath::Square(CargaArco)+1750*Flash);
 		}
 	}
 }
@@ -3638,5 +3643,5 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 			if(auto* Montaje=Anim->GetCurrentActiveMontage();Montaje && Montaje==PoseTiro.Get() && Anim->Montage_GetPosition(Montaje)>.65f) { Anim->Montage_SetPosition(Montaje,.65f); Anim->Montage_Pause(Montaje); }
 	}
 	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>())
-		Brazo->SocketOffset.Y=FMath::FInterpTo(float(Brazo->SocketOffset.Y),Tensando ? -94.f : -43.f,Dt,12.f);
+		Brazo->SocketOffset.Y=FMath::FInterpTo(float(Brazo->SocketOffset.Y),(Tensando || Reloj<FinSueltaVisual) ? -112.f : -43.f,Dt,12.f);
 }

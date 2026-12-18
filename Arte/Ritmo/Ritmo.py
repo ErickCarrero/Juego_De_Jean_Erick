@@ -70,20 +70,20 @@ def detalle(nombre,f,d,p):
         if n=='Saludo':mover('manoL',0,.03*sin(5*a)*q,.045*cos(5*a)*q)
     return p
 ARCHER="""
-baseArco=dict(pieL=(-.125,.18,0,-24),pieR=(.145,-.20,0,42),cadera=(-.055,.01,-.127))
-tensa=dict(baseArco,mano=(.090,.105,1.48),manoL=(-.125,.685,1.43),giro=-29,torso=-34,cabeza=58,hoja=(0,1,0),filo=(0,0,1),codo=(.49,-.41,1.76),inclina=9,ladea=-10,cabeza_alza=4)
-presenta=dict(tensa,mano=(.18,.42,1.41),manoL=(-.27,.5,1.52),giro=-19,torso=-21,cabeza=35,inclina=14)
+baseArco=dict(pieL=(-.12,.255,0,-18),pieR=(.13,-.26,0,41),cadera=(0,0,-.075))
+tensa=dict(baseArco,agarre=.14,mano=(.046,.109,1.54),manoL=(-.205,.773,1.54),giro=-31,torso=-32,cabeza=60,hoja=(0,1,0),filo=(0,0,1),codo=(.55,-.42,.64),inclina=2,ladea=-2,cabeza_alza=1)
+alza=dict(tensa,agarre=.64,mano=(.12,.265,1.91),manoL=(-.17,.48,1.87),giro=-22,torso=-16,cabeza=35,codo=(.58,-.12,.24),cadera=(.02,-.04,-.045))
 animacion('Siro_Tensar',0,[
- (0,LISTO),(3,dict(presenta,mano=(.31,.26,1.20),manoL=(-.38,.25,1.28),pieR=(.08,-.09,.085,23),cadera=(.035,-.025,-.155))),
- (6,presenta),(10,dict(tensa,mano=(.16,.30,1.53),manoL=(-.135,.64,1.50),torso=-29)),
- (15,dict(tensa,mano=(.09,.077,1.485),inclina=7)),(19,tensa),(55,tensa)])
+ (0,LISTO),(3,dict(alza,agarre=.06,mano=(.53,.12,1.275),manoL=(-.43,.27,1.28),pieR=(.09,-.135,.057,25),cadera=(0,-.02,-.108))),
+ (7,alza),(9,dict(alza,agarre=.4,mano=(.105,.35,1.815),manoL=(-.22,.615,1.83),torso=-24,cabeza=45)),
+ (13,dict(tensa,mano=(.119,.19,1.59),manoL=(-.21,.74,1.61),torso=-34,cabeza=63)),
+ (18,tensa),(20,tensa),(55,tensa)])
 animacion('Siro_Soltar',100,[
- (0,tensa),(1,dict(tensa,mano=(.175,-.065,1.525),torso=-41)),
- (2,dict(tensa,mano=(.33,-.19,1.525),manoL=(-.19,.67,1.52),codo=(.58,-.47,1.52),torso=-44,inclina=1,ladea=-15)),
- (4,dict(tensa,mano=(.48,-.16,1.45),manoL=(-.24,.63,1.46),torso=-35,inclina=3,ladea=-9)),
- (6,dict(presenta,mano=(.5,.005,1.23),manoL=(-.31,.48,1.25),cadera=(0,.025,-.107))),
- (8,dict(LISTO,mano=(.35,.13,1.12),manoL=(-.33,.27,1.04),cadera=(0,0,-.07)))])
-# Corte oblicuo corto. El brazo libre contrapesa la hoja y la pierna derecha absorbe el peso.
+ (0,tensa),(1,dict(tensa,mano=(.135,-.06,1.55),torso=-35)),
+ (2,dict(tensa,mano=(.154,-.247,1.565),manoL=(-.211,.774,1.56),torso=-37,cabeza=64)),
+ (4,dict(tensa,mano=(.195,-.29,1.50),manoL=(-.219,.746,1.515),torso=-35)),
+ (6,dict(tensa,mano=(.39,-.17,1.32),manoL=(-.22,.57,1.31),torso=-26,cabeza=51)),
+ (8,dict(LISTO,agarre=0,mano=(.35,.13,1.12),manoL=(-.33,.27,1.04),cadera=(0,0,-.07)))])
 animacion('Siro_Daga',200,[
  (0,LISTO),
  (2,dict(giro=-17,torso=-29,mano=(.49,.01,1.30),hoja=(.72,.14,.65),cadera=(.06,-.035,-.15),manoL=(-.26,.39,1.12),pieL=(-.13,-.13,0,-27),pieR=(.065,.052,.036,15))),
@@ -111,6 +111,14 @@ if grupo in ('Filo','Archer','Gestos','Humo'):
         txt=cambiar(txt,'(19,dict(cabeza=43))','(19,dict(cabeza=43,mano=(.51,.2,1.44),giro=6))')
         txt=cambiar(txt,'duda=dict(mano=', 'duda=dict(LISTO,mano=')
     if grupo=='Archer':
+        # Orientar la palma por sus ejes anatómicos en lugar de arrastrar la pose de reposo.
+        clave='    poner_matriz(E_ManoL, Tv @ mat_hueso_en("hand_l", rl, g(W(*p["manoL"]))))'
+        txt=cambiar(txt,clave,'''    if p.get("agarre",0):
+        eje=rest("middle_01_l").translation-rest("hand_l").translation
+        dedos=rest("index_01_l").translation-rest("pinky_01_l").translation
+        destino=marco(D(-.086,1,p["agarre"]),D(0,0,1)) @ marco(eje,dedos).transposed()
+        rl=destino
+'''+clave)
         txt=txt[:txt.index('if "--gestos" in argv:')]+ARCHER+'\n'+txt[txt.index('for nombre, (ini, fin, loop) in ANIMS.items():'):]
     txt=cambiar(txt,'    previo = dict(REPOSO)\n    fin = inicio','    inicio*=2\n    previo = dict(REPOSO)\n    fin = inicio')
     txt=cambiar(txt,'        aplicar(previo, inicio + frame)\n        fin = inicio + frame','        aplicar(detalle(nombre,frame,claves[-1][0],previo), inicio + 2*frame)\n        fin = inicio + 2*frame')
