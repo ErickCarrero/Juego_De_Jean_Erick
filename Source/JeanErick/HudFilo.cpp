@@ -1259,6 +1259,8 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 					// Los enfriamientos muy cortos (esquivar) no muestran numero: solo la sombra.
 					const FHabilidadHudFilo& H = Habilidades[i];
 					if (H.bSinManos) return FText::FromString(TEXT("×"));
+					if (H.bActiva && H.Icono==EIconoHabilidadFilo::Picada && H.Restante>0.f)
+						return FText::FromString(FString::Printf(TEXT("%.1f"),H.Restante));
 					if (H.Restante <= 0.f || H.Espera <= 2.f)
 					{
 						return FText::GetEmpty();
@@ -1483,7 +1485,7 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 		{
 			TArray<FString> Partes;
 			TeclasDeAccionJE(ControlDelKit(Kit.Get()), Habilidades[i].Accion, false).ParseIntoArray(Partes, TEXT(" / "));
-			Teclas[i] = (Habilidades[i].Prefijo ? FString(Habilidades[i].Prefijo) : FString()) + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
+			Teclas[i] = Habilidades[i].Prefijo + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
 		}
 	}
 

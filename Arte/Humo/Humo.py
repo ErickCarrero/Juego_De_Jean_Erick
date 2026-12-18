@@ -11,12 +11,13 @@ rig=(arte/'Siro/Tensar.py').read_text(encoding='utf-8-sig')
 exec(rig.split('if "--gestos" in argv:')[0])
 scn.render.fps=60
 animacion('AN_Humo',0,[(0,LISTO),
- (5,dict(mano=(.23,.105,1.04),manoL=(-.38,.27,1.19),cadera=(.025,0,-.09),torso=-14,cabeza=8)),
- (10,dict(mano=(.43,.02,1.46),manoL=(-.19,.46,1.32),torso=-22,giro=-12,ladea=-7,inclina=-4)),
- (13,dict(mano=(.37,.39,1.42),torso=-5,giro=2,inclina=6)),
- (15,dict(mano=(.19,.6,1.13),manoL=(-.47,.08,1.14),torso=15,giro=9,inclina=17)),
- (20,dict(mano=(.08,.51,.79),manoL=(-.51,-.12,1.22),cadera=(0,.03,-.2),torso=24,inclina=24,ladea=9)),
- (27,dict(mano=(.24,.33,.91),manoL=(-.4,.14,1.08),torso=8,inclina=10,cadera=(0,0,-.12))),(38,LISTO)])
+ (4,dict(mano=(.06,.265,1.18),manoL=(-.05,.287,1.23),cadera=(.02,0,-.1),torso=-12,cabeza=9,inclina=9)),
+ (8,dict(mano=(.24,.23,1.60),manoL=(-.13,.38,1.38),torso=-25,giro=-13,ladea=-11,inclina=-6,pieR=(.13,-.08,.04,32))),
+ (11,dict(mano=(.32,.30,1.66),manoL=(-.09,.39,1.42),torso=-17,ladea=-7,inclina=2)),
+ (15,dict(mano=(.11,.55,.98),manoL=(-.35,.22,1.46),torso=18,giro=14,inclina=25,cadera=(0,.05,-.22),pieL=(-.09,.16,0,-19))),
+ (19,dict(mano=(-.09,.43,.52),manoL=(-.48,.05,1.34),cadera=(0,.04,-.34),torso=29,inclina=32,ladea=15)),
+ (25,dict(mano=(.06,.38,.66),manoL=(-.16,.31,1.26),torso=13,inclina=23,ladea=7,cadera=(0,0,-.31))),
+ (32,dict(mano=(.36,.18,.92),manoL=(-.38,.19,1.12),torso=-9,inclina=13,cadera=(0,0,-.16))),(38,LISTO)])
 assert 'ik_hand_gun' in PB
 prop=PB['ik_hand_gun']
 for f in range(39):
@@ -25,7 +26,7 @@ for f in range(39):
   pt=PB['middle_01_r'].head.copy()+Vector((0,-3,0));release=pt.copy()
  else:
   t=min(1,(f-15)/12)
-  pt=release.lerp(Vector((-12,-72,5)),t)+Vector((0,0,4.905*4*t*(1-t)))
+  pt=release.lerp(Vector((-5,-38,4)),t)+Vector((0,0,4.905*4*t*(1-t)))
  prop.matrix=Matrix.Translation(pt)@Matrix.Rotation(.12*f+.22*max(0,f-15),4,'X')
  prop.keyframe_insert('location',frame=f);prop.keyframe_insert('rotation_quaternion',frame=f)
 exec(rig[rig.index('for nombre, (ini, fin, loop) in ANIMS.items():'):])

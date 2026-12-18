@@ -77,7 +77,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Tam = 1 es una nube del tamano de una persona. */
-	static AEfectoNiebla* Crear(UWorld* World, const FVector& Donde, float Tam = 1.f, float Vida = 0.9f, int32 NumBolas = 10);
+	static AEfectoNiebla* Crear(UWorld* World, const FVector& Donde, float Tam = 1.f, float Vida = 0.9f, int32 NumBolas = 10, bool Eclipse=false);
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Bolas;
@@ -125,7 +125,7 @@ struct FHabilidadHudFilo
 	bool bActiva = false;
 	bool bSinManos = false;
 	/** Antes de la tecla en el HUD (la picada es la F en el aire: "Aire F"). */
-	const TCHAR* Prefijo = nullptr;
+	FString Prefijo;
 };
 
 UCLASS(ClassGroup = (JeanErick), meta = (BlueprintSpawnableComponent))
@@ -277,6 +277,29 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> LuzCenit;
 	float FinCenit=0.f;
+	bool SoltarCenit=false;
+	TWeakObjectPtr<UAnimMontage> GestoCenit;
+	void TerminarCenit(bool Disparar);
+	void MoverManto(float Dt);
+	float VueloManto=0, VelManto=0, SesgoManto=0, TelaLista=0;
+	int32 PulsoCenit=0;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> MallaOrla;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> Aguja;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> FlechaNormal;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Aletas;
+	struct FOrla
+	{
+		TWeakObjectPtr<UStaticMeshComponent> M;
+		float Tiempo=0,Duracion=0,Radio=0,Giro=0;
+		bool Recoger=false;
+	};
+	TArray<FOrla> Orlas;
+	void Orla(FVector P, FVector Normal,float Radio,float Duracion,bool Recoger=false,float Giro=1.f);
+	void AnimarOrlas(float Dt);
 	void EstallarCenit(const FVector& Punto,AEnemigoJE* Directo,float Dano);
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> LanzamientoHumo;

@@ -328,7 +328,7 @@ void UComponenteEquipoJE::VestirArcher(bool Activo)
 void UComponenteEquipoJE::ActualizarArmaBase()
 {
 	if(auto* ArmaExtra=Mallas.Find(ERanuraEquipoJE::Arma); ArmaExtra && *ArmaExtra)
-		(*ArmaExtra)->SetVisibility(true);
+		(*ArmaExtra)->SetVisibility(!bArcoVisible);
 	if (ArmaBase)
 	{
 		ArmaBase->SetVisibility(!bArcoVisible && !Puesto.Contains(ERanuraEquipoJE::Arma));

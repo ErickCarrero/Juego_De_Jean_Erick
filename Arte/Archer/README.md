@@ -5,7 +5,7 @@ Abre Archer.blend con Blender 5.3.1 y Git LFS instalado para descargar el archiv
 
 [Frente](Frente.png) · [Perfil](Perfil.png) · [Espalda](Espalda.png) · [Rostro](Rostro.png)
 
-La escena reutiliza los 106 huesos de Filo. Incluye las máscaras de superficie y dos mapas normales de detalle de 4096 × 4096. Los materiales se calculan en Blender. En juego, el cuerpo y el arco usan cuatro atlas de 2048 px con el material M_Eclipse. La cuerda, la flecha y la daga siguen bajo control de KitFilo. La capa se deforma con el esqueleto. La brisa del estudio queda en Blender.
+La escena reutiliza los 106 huesos de Filo. Incluye las máscaras de superficie y dos mapas normales de detalle de 4096 × 4096. Los materiales se calculan en Blender. En juego, el cuerpo y el arco usan cuatro atlas de 2048 px con el material M_Eclipse. La cuerda, la flecha y la daga siguen bajo control de KitFilo. El juego carga [Eclipse con capa dinámica](Tormenta/README.md), que combina el esqueleto y cuatro claves de forma. La brisa del estudio se conserva en el modelo original.
 
 ## Integración en Unreal
 

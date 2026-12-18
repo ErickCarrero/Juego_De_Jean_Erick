@@ -791,6 +791,24 @@ void UInterfazJE::PrepararPrueba()
 		En(14.92f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
 		En(15.4f,[Kit](){if(Kit()) Kit()->Personaje()->LaunchCharacter(FVector(0,0,510),false,true);});
 		En(15.6f,[Entrada](){Entrada(EKeys::F,true);});
+		if(HayParametro(TEXT("PruebaSuspension")))
+		{
+			auto Inicio=MakeShared<FVector>(FVector::ZeroVector);
+			En(15.64f,[Kit,Inicio](){if(auto* K=Kit()){K->Invulnerable=7;*Inicio=K->Personaje()->GetActorLocation();}});
+			En(16.3f,[Foto](){Foto(TEXT("CenitAire"));});
+			En(18.f,[Entrada](){Entrada(EKeys::W,true);});
+			En(19.5f,[Entrada](){Entrada(EKeys::W,false);});
+			En(20.52f,[Kit,Inicio,Foto](){
+				if(auto* K=Kit())
+				{
+					UE_LOG(LogTemp,Display,TEXT("SUSPENSION activa=%d deriva=%.3f capa=%.2f"),int(K->FinCenit>0),FVector::Dist(*Inicio,K->Personaje()->GetActorLocation()),K->Personaje()->GetMesh()->GetMorphTarget(TEXT("Vuelo")));
+					Foto(TEXT("CenitLimite"));
+				}
+			});
+			En(20.84f,[Entrada](){Entrada(EKeys::F,false);});
+			En(21.6f,[this,Kit](){if(auto* K=Kit()) UE_LOG(LogTemp,Display,TEXT("SUSPENSION fin=%d"),int(K->FinCenit==0)); PedirSalir();});
+			return;
+		}
 		En(15.71f,[Entrada](){Entrada(EKeys::F,false);});
 		En(15.84f,[Foto](){Foto(TEXT("CenitCarga"));});
 		En(15.97f,[Foto](){Foto(TEXT("CenitImpacto"));});
@@ -813,6 +831,7 @@ void UInterfazJE::PrepararPrueba()
 			UE_LOG(LogTemp,Display,TEXT("PRUEBA_FRASCO mano=%d"),int(Ok));
 			Foto(TEXT("A16_prepara"));
 		});
+		En(17.72f,[Foto](){Foto(TEXT("NubePlena"));});
 		En(17.48f,[Foto](){Foto(TEXT("A17_nube"));});
 		En(17.16f,[Foto,VerHumo](){VerHumo(true); Foto(TEXT("A14_humo"));});
 		En(18.72f,[VerHumo](){VerHumo(true);});
