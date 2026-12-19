@@ -3567,7 +3567,7 @@ void UKitFilo::ColocarArco()
 	const FVector EjeTiro=FMath::Lerp(Direccion,(R.Vector()+Izquierda*.35).GetSafeNormal(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
 	const FQuat Tiro=FRotationMatrix::MakeFromXZ(EjeTiro,Arriba+Izquierda*(.045+.09*Retorno)).ToQuat();
 	// No tensar la cuerda a través del pecho mientras se levantan los brazos.
-	const double Apertura=FVector::DotProduct(Mano-Pecho,R.Vector());
+	const double Apertura=FVector::Distance(Mano,Pecho);
 	const bool Cenit=FinCenit>0;
 	const bool Apuntando=Tensando || Cenit;
 	const double Tension=Apuntando && !GuardarArco ? FMath::SmoothStep(24.,47.,Apertura) : 0.;
@@ -3642,6 +3642,13 @@ bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Llu
 	if(Adquirido) Proyectar(Meta,Blanco);
 	Lluvia=bMarcaLluvia;
 	if(Reloj<FinIndicador) Proyectar(DestinoEspecial,Especial);
+	return true;
+}
+
+bool UKitFilo::BlancoVisual(FVector& Punto) const
+{
+	if(!bArcher || (!Tensando && FinCenit<=0) || !Personaje() || !Personaje()->GetController()) return false;
+	Punto=MiraUmbral(FinCenit>0 ? 5200 : 6200);
 	return true;
 }
 
@@ -4026,7 +4033,20 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 		DuracionArco=FMath::Min(.72f,DuracionArco+Dt);
 		CargaArco=FMath::Min(1.f,DuracionArco/.72f);
 		if(auto* Anim=C->GetMesh()->GetAnimInstance())
-			if(auto* Montaje=Anim->GetCurrentActiveMontage();Montaje && Montaje==PoseTiro.Get() && Anim->Montage_GetPosition(Montaje)>.65f) { Anim->Montage_SetPosition(Montaje,.65f); Anim->Montage_Pause(Montaje); }
+		{
+			// Tras la reaccion a un golpe, recuperar la pose si se sigue tensando.
+			// Una pose pausada sigue activa. Nunca interrumpir otro gesto.
+			if(!Anim->IsAnyMontagePlaying() && (!PoseTiro.IsValid() || !Anim->Montage_IsActive(PoseTiro.Get())))
+			{
+				PoseTiro=Anim->PlaySlotAnimationAsDynamicMontage(AnimTensar,TEXT("DefaultSlot"),.1f,.12f,1.f);
+				if(PoseTiro.IsValid()) Anim->Montage_SetPosition(PoseTiro.Get(),FMath::Min(.65f,DuracionArco));
+			}
+			if(auto* Montaje=PoseTiro.Get();Montaje && Anim->Montage_GetPosition(Montaje)>.65f)
+			{
+				Anim->Montage_SetPosition(Montaje,.65f);
+				Anim->Montage_Pause(Montaje);
+			}
+		}
 	}
 	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>())
 		Brazo->SocketOffset.Y=FMath::FInterpTo(float(Brazo->SocketOffset.Y),(Tensando || FinCenit>0 || Reloj<FinSueltaVisual) ? -112.f : -43.f,Dt,12.f);

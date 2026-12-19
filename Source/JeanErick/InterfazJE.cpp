@@ -717,6 +717,34 @@ void UInterfazJE::PrepararPrueba()
 			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
 				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
 		};
+		if(HayParametro(TEXT("PruebaPunteria")))
+		{
+			En(5.25f,[Kit,Entrada](){
+				if(Kit()) Kit()->Invulnerable=5.f;
+				Entrada(EKeys::LeftMouseButton,true);
+			});
+			for(int Pitch : {-32,0,28})
+			{
+				const float T=Pitch<0 ? 6.1f : Pitch==0 ? 7.1f : 8.1f;
+				En(T,[Kit,Pitch](){
+					if(!Kit()) return;
+					auto* PC=Kit()->Personaje()->GetController();
+					PC->SetControlRotation(FRotator(Pitch,PC->GetControlRotation().Yaw,0));
+				});
+				En(T+.75f,[Foto,Kit,Pitch](){
+					FVector Meta;
+					if(!Kit() || !Kit()->BlancoVisual(Meta)) return;
+					auto* M=Kit()->Personaje()->GetMesh();
+					const FVector A=FMath::Lerp(M->GetSocketLocation(TEXT("middle_01_l")),M->GetSocketLocation(TEXT("thumb_03_l")),.49);
+					const FVector D=(A-M->GetSocketLocation(TEXT("middle_01_r"))).GetSafeNormal();
+					UE_LOG(LogTemp,Display,TEXT("PUNTERIA %d real=%.2f meta=%.2f error=%.2f"),Pitch,D.Rotation().Pitch,(Meta-A).Rotation().Pitch,FMath::RadiansToDegrees(FMath::Acos(D.Dot((Meta-A).GetSafeNormal()))));
+					Foto(*FString::Printf(TEXT("Mira%d"),Pitch));
+				});
+			}
+			En(9.f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
+			En(9.8f,[this](){PedirSalir();});
+			return;
+		}
 		if(HayParametro(TEXT("CodoPuerto")))
 		{
 			En(3.21f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});

@@ -13,6 +13,7 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && !Kit->EsArcher();
+	bApunta=Kit && !Manos && !bCarga && Kit->BlancoVisual(Blanco);
 }
 
 void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -25,6 +26,10 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 
 void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
+	Torso.BoneName=TEXT("spine_02");
+	Pulgar.BoneName=TEXT("thumb_03_l");
+	Ancla.BoneName=TEXT("middle_01_r");
+	for(auto* H : { &Torso, &Pulgar, &Ancla }) H->Initialize(RequiredBones);
 	Codo.BoneName = TEXT("lowerarm_l");
 	Mano.BoneName = TEXT("hand_l");
 	Nudillo.BoneName = TEXT("middle_01_l");
@@ -180,6 +185,52 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 	AlinearMano(Codo,Mano,Dedo,true);
 	if (CarreraLibre > .001f || PesoCarga>.001f)
 		AlinearMano(CodoDer,ManoDer,DedoDer,false);
+	// El arco nace de los dedos. Girar toda la cadena mantiene el anclaje
+	// de la cuerda aun cuando la camara esta desplazada sobre el hombro.
+	if(!bFilo && (bApunta || !GiroArco.IsIdentity()) && Torso.IsValidToEvaluate(Huesos)
+		&& Nudillo.IsValidToEvaluate(Huesos) && Pulgar.IsValidToEvaluate(Huesos) && Ancla.IsValidToEvaluate(Huesos))
+	{
+		const auto I=Torso.GetCompactPoseIndex(Huesos);
+		FTransform Tronco=Output.Pose.GetComponentSpaceTransform(I);
+		const FVector Base=Tronco.GetLocation();
+		FQuat ObjetivoArco=FQuat::Identity;
+		if(bApunta)
+		{
+			auto Punto=[&](const FBoneReference& H,const FBoneReference& ManoRef)
+			{
+				const auto IM=ManoRef.GetCompactPoseIndex(Huesos);
+				FVector P=Output.Pose.GetComponentSpaceTransform(H.GetCompactPoseIndex(Huesos)).GetLocation();
+				for(const auto& B : OutBoneTransforms)
+					if(B.BoneIndex==IM)
+						return B.Transform.TransformPosition(Output.Pose.GetComponentSpaceTransform(IM).InverseTransformPosition(P));
+				return P;
+			};
+			const FVector Agarre=FMath::Lerp(Punto(Nudillo,Mano),Punto(Pulgar,Mano),.49);
+			const FVector Nudo=Punto(Ancla,ManoDer);
+			const FVector Eje=Agarre-Nudo;
+			const FVector Meta=Componente.InverseTransformPosition(Blanco)-Base;
+			// Resolver el paralaje de la mano al rotar alrededor de la columna.
+			const FVector D=Eje.GetSafeNormal();
+			const FVector Lateral=FVector::VectorPlaneProject(Nudo-Base,D);
+			const FVector Fuente=Lateral+D*FMath::Sqrt(FMath::Max(1.,Meta.SizeSquared()-Lateral.SizeSquared()));
+			if(Eje.Size()>32 && Meta.Size()>35)
+			{
+				ObjetivoArco=FQuat::FindBetweenVectors(Fuente,Meta);
+				ObjetivoArco.EnforceShortestArcWith(FQuat::Identity);
+				const double Peso=FMath::SmoothStep(32.,59.,Eje.Size())*FMath::SmoothStep(.35,.8,D.Y);
+				ObjetivoArco=FQuat::Slerp(FQuat::Identity,ObjetivoArco,Peso*FMath::Min(1.,1.30/FMath::Max(.001,ObjetivoArco.GetAngle())));
+			}
+		}
+		GiroArco=FQuat::Slerp(GiroArco,ObjetivoArco,1.-FMath::Exp(-(bApunta?32.:16.)*Dt)).GetNormalized();
+		for(auto& B : OutBoneTransforms)
+		{
+			B.Transform.SetLocation(Base+GiroArco.RotateVector(B.Transform.GetLocation()-Base));
+			B.Transform.SetRotation(GiroArco*B.Transform.GetRotation());
+		}
+		Tronco.SetRotation(GiroArco*Tronco.GetRotation());
+		OutBoneTransforms.Emplace(I,Tronco);
+	}
+	else GiroArco=FQuat::Identity;
 	const FBoneReference* Refs[2][3] = { { &PieIzq, &BolaIzq, &ObjetivoIzq }, { &PieDer, &BolaDer, &ObjetivoDer } };
 
 	for (int32 i = 0; i < 2; ++i)

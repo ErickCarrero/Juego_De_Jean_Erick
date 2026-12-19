@@ -212,6 +212,7 @@ public:
 	bool EnHumo() const { return bArcher && HumoRestante>0.f && !EstaMuerto(); }
 	float FraccionHumo() const { return HumoRestante/2.f; }
 	uint32 GolpesRecibidos = 0;
+	bool BlancoVisual(FVector& Punto) const;
 	float TensionArco() const { return CargaArco; }
 	float TiempoCenit() const { return FMath::Max(0.f,FinCenit-Reloj); }
 	bool IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia) const;

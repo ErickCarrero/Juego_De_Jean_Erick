@@ -79,6 +79,10 @@ private:
 	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
 	FBoneReference Hombro, HombroDer;
 	bool bFilo = false;
+	FBoneReference Torso, Pulgar, Ancla;
+	FVector Blanco = FVector::ZeroVector;
+	FQuat GiroArco = FQuat::Identity;
+	bool bApunta = false;
 	bool bCarga=false;
 	int32 Manos=0;
 	float Ajuste=0;
