@@ -292,7 +292,7 @@ def aplicar(p, frame):
     rl = (Matrix.Rotation(math.radians(giro + p["torso"] * 0.6), 3, "Z")
           @ Matrix.Rotation(math.radians(p["giroL"][0]), 3, "X") @ Matrix.Rotation(math.radians(p["giroL"][1]), 3, "Y"))
     for lado, s in (("r", 1), ("l", -1)):
-        cr, cf, cu = p["codo"]
+        cr, cf, cu = p.get("codoL",p["codo"]) if lado=="l" else p["codo"]
         e = polos[lado][0]
         e.location = (rest("lowerarm_" + lado).translation + W(cr * s, cf, cu)) - rest("pelvis").translation
         e.keyframe_insert("location", frame=frame)
@@ -420,7 +420,10 @@ def cortes_con_paso(claves, numero):
         yield f,p
 
 def animacion(nombre, inicio, claves, loop=False):
-    if COMBATE and nombre not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_EnArmas','Filo_Vaina'):
+    if "carrera_katana" in argv:
+        if nombre!="Filo_CarreraKatana":
+            return
+    elif COMBATE and nombre not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_EnArmas','Filo_Vaina'):
         return
     if nombre in ('Filo_Corte1','Filo_Corte2','Filo_Corte3'):
         claves=list(cortes_con_paso(claves,int(nombre[-1])))
