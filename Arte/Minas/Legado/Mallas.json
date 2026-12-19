@@ -1,0 +1,66 @@
+{
+  "SM_M_V9Torre": {
+    "tris": 80598,
+    "tag": "Torre"
+  },
+  "SM_M_V9Cubierta": {
+    "tris": 3182,
+    "tag": "Cubierta"
+  },
+  "SM_M_V9Estria": {
+    "tris": 140882,
+    "tag": "Estria"
+  },
+  "SM_M_V9Distrito": {
+    "tris": 102880,
+    "tag": "Distrito"
+  },
+  "SM_M_V9Cantera": {
+    "tris": 119011,
+    "tag": "Cantera"
+  },
+  "SM_M_V9Patio": {
+    "tris": 1452,
+    "tag": "Patio"
+  },
+  "SM_M_V9Maquina": {
+    "tris": 62404,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Sur": {
+    "tris": 55694,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Retorno": {
+    "tris": 15000,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Casetas": {
+    "tris": 49900,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Norte": {
+    "tris": 49186,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Bomba": {
+    "tris": 12156,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Fondo": {
+    "tris": 32286,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Reserva": {
+    "tris": 2310,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Ventilacion": {
+    "tris": 5374,
+    "tag": "Maquina"
+  },
+  "SM_M_V9Motor": {
+    "tris": 42216,
+    "tag": "Maquina"
+  }
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690">
+<rect width="1200" height="690" fill="#0b1926"/><defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M0 30V0H30" fill="none" stroke="#183243"/></pattern>
+<g id="fan" stroke="#122533"><circle r="91" fill="#945240"/><circle r="80" fill="#ce9053"/><circle r="72" fill="#132a35"/>
+<path id="blade" fill="#859da0" d="M0 -8Q-42 -21 -32 -54L-4 -66Q-17 -37 9 -11Z"/>
+<use href="#blade" transform="rotate(60)"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(180)"/><use href="#blade" transform="rotate(240)"/><use href="#blade" transform="rotate(300)"/><circle r="19" fill="#ebaf60"/></g></defs>
+<rect width="1200" height="690" fill="url(#g)"/>
+<g font-family="Segoe UI, sans-serif" fill="#e4edeb"><text x="40" y="54" font-size="30" font-weight="bold">VETA–9    /    LEGADO INDUSTRIAL</text><text x="1160" y="52" text-anchor="end" font-size="17" fill="#77dccd">ESTUDIO DE MASAS    ·    CORTE  01</text>
+<path d="M38 370L47 205L85 140L180 129L231 200L283 168L310 260L364 243L410 367" fill="#884d44"/>
+<path d="M40 242L108 153L176 147L146 171L57 262ZM42 285L109 216L228 202L122 231L50 306ZM281 184L311 278L276 257Z" fill="#ea9d66"/>
+<path d="M45 370H363L388 347H495L557 376H614L730 414H792L994 496H1146" fill="none" stroke="#dac39a" stroke-width="10"/>
+<path d="M374 341V212H573V352H533V273L506 248H433L412 273V341Z" fill="#294555" stroke="#ffac62" stroke-width="6"/>
+<use href="#fan" transform="translate(470 176) scale(.62)"/>
+<path d="M687 124L802 148L838 234L808 273L862 376L773 317L735 367L690 239L642 226Z M996 127L1150 104V446L1080 364L1038 382L942 270Z" fill="#23465c"/>
+<path d="M688 192L777 198L838 234L747 217ZM995 354L1059 331L1125 335L1040 345ZM960 260L1060 229L1125 240L984 266Z" fill="#517080"/>
+<use href="#fan" transform="translate(770 248) scale(.81)"/>
+<path d="M601 160Q703 284 938 152M607 160Q794 378 972 150M790 352Q888 441 1074 294" fill="none" stroke="#bf8965" stroke-width="5"/>
+<path d="M910 413L873 337L910 362L926 305L952 340L935 419Z" fill="#7d68ce"/><path d="M910 413L926 305L952 340Z" fill="#ccb2ff"/>
+<g fill="#ffb862" font-size="18" font-weight="bold"><text x="43" y="427">01   CANTERA</text><text x="342" y="427">02   ACCESO</text><text x="635" y="482">03   EXTRACCIÓN</text><text x="904" y="548">04   GALERÍAS</text></g><g font-size="16"><text x="43" y="453">Arenisca, polvo de arrastre</text><text x="342" y="453">Pórtico, conductos, luz ámbar</text><text x="635" y="508">Basalto, ventilación, cables</text><text x="904" y="574">Acero, cuarzo y frío</text></g>
+<path d="M40 604H1160" stroke="#517080"/><text x="40" y="648" font-size="17">Mantener libre el descenso de la nave, el ancho de vía y los huecos de los tres ramales.</text>
+</g></svg>

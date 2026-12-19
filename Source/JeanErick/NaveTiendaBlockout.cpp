@@ -3485,6 +3485,37 @@ void ANaveTiendaBlockout::BeginPlay()
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("FotosLegado")))
+		{
+			Planeta->FijarPacifico(true);
+			int32 N=0;
+			auto Vista=[&](double X,double Y,double Z,float Yaw,float Pitch){
+				const float T=5.65f+1.65f*N;
+				Despues(T,[Ir,PCV,X,Y,Z,Yaw,Pitch](){
+					Ir(FVector(X,Y,Z),Yaw);
+					PCV->SetControlRotation(FRotator(Pitch,Yaw,0));
+				});
+				if(!FParse::Param(FCommandLine::Get(),TEXT("MedirLegado")))
+					Despues(T+1.32f,[this,N](){FotoViaje(FString::Printf(TEXT("Legado%d"),N));});
+				++N;
+			};
+			Vista(-4390,120,12,0,4);
+			Vista(-3190,660,4,61,8);
+			Vista(-1630,-440,8,0,15);
+			Vista(760,170,9,0,17);
+			Vista(2750,0,5,0,-6);
+			Vista(4260,-240,8,-12,-17);
+			Vista(5020,-2985,-377,-20,5);
+			Vista(10600,2260,1745,192,-17);
+			Vista(10600,1010,3624,-108,-17);
+			Vista(7330,-4370,-1200,-103,3);
+			Vista(6870,-6240,-1191,-103,-7);
+			Vista(12830,0,-2992,180,-4);
+			Vista(12830,0,-2992,0,0);
+			Vista(18340,-570,-2960,5,4);
+			Despues(5.8f+1.65f*N,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("FotosEstratos")))
 		{
 			Planeta->FijarPacifico(true);
@@ -5355,6 +5386,7 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 	}
 	Despues(T0 + 12.4f, [this, PCW]()
 	{
+		if(FParse::Param(FCommandLine::Get(),TEXT("ViajePacifico"))) Planeta->FijarPacifico(true);
 		FotoViaje(TEXT("07_jugador_en_veta9"));
 		Planeta->ComprobarPozo();
 		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE llegada mundo=%d jugador=%s rampa=%s"), Base->MundoActual(),

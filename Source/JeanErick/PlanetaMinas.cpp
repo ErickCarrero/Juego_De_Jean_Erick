@@ -450,6 +450,61 @@ void APlanetaMinas::PonerMallas3D()
 		C->RegisterComponent();
 		Piezas3D.Add(C);
 	}
+	// Los tres originales conservan exactamente su colisión y los impactos de proyectil.
+	// Si falta una pieza del lote se dibuja todo el escenario anterior.
+	struct FRevestimiento { const TCHAR* Modelo; };
+	const FRevestimiento Revestimientos[] = {
+		{TEXT("Distrito")}, {TEXT("Cantera")},
+		{TEXT("Patio")}, {TEXT("Torre")},
+		{TEXT("Estria")}, {TEXT("Cubierta")}, {TEXT("Maquina")},
+		{TEXT("Sur")}, {TEXT("Norte")}, {TEXT("Retorno")}, {TEXT("Casetas")},
+		{TEXT("Bomba")}, {TEXT("Fondo")}, {TEXT("Motor")}, {TEXT("Reserva")}, {TEXT("Ventilacion")}
+	};
+	TArray<UStaticMesh*> Legado;
+	if(bPozo && !FParse::Param(FCommandLine::Get(),TEXT("VetaOriginal")))
+	{
+		for(const auto& R : Revestimientos)
+		{
+			auto* Modelo=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Legado/SM_M_V9%s.SM_M_V9%s"),R.Modelo,R.Modelo));
+			if(!Modelo)
+			{
+				UE_LOG(LogTemp,Warning,TEXT("VETA9 falta revestimiento %s, se conserva el original"),R.Modelo);
+				Legado.Reset();
+				break;
+			}
+			Legado.Add(Modelo);
+		}
+	}
+	if(!Legado.IsEmpty())
+	{
+		for(UStaticMeshComponent* C : Piezas3D)
+		{
+			if(!C || !C->GetStaticMesh()) continue;
+			const FName Nombre=C->GetStaticMesh()->GetFName();
+			if(Nombre==TEXT("SM_M_Colonia") || Nombre==TEXT("SM_M_Explanada") || Nombre==TEXT("SM_M_Pozo"))
+			{
+				C->SetVisibility(false);
+				C->SetHiddenInGame(true);
+				C->SetCastShadow(false);
+			}
+		}
+		for(int32 I=0;I<Legado.Num();++I)
+		{
+			auto* C=NewObject<UStaticMeshComponent>(this,*FString::Printf(TEXT("Legado%s"),Revestimientos[I].Modelo));
+			C->SetupAttachment(Raiz);
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(Legado[I]);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetGenerateOverlapEvents(false);
+			C->SetCanEverAffectNavigation(false);
+			// Las abrazaderas y el cableado del pozo quedan dentro de las sombras de la estructura.
+			const FName Sector(Revestimientos[I].Modelo);
+			C->SetCastShadow(Sector!=TEXT("Norte") && Sector!=TEXT("Sur") && Sector!=TEXT("Fondo"));
+			C->RegisterComponent();
+			Piezas3D.Add(C);
+		}
+		UE_LOG(LogTemp,Display,TEXT("VETA9 LEGADO piezas=%d"),Legado.Num());
+	}
 	if (bPozo)
 	{
 		MontarAgujas();

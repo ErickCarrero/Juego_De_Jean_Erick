@@ -43,3 +43,7 @@ Comparar 12_veta9_gruta con 12b_veta9_corriente, tomada un segundo después con 
 ## La Sima
 
 [Galerías y arena de Nahra](Estratos/LEEME.md) · [Proyectores y acecho](Guardia/LEEME.md)
+
+## [Legado industrial](Legado/LEEME.md)
+
+Revestimiento de la colonia, la entrada, las cubiertas, la estación de bombeo y el pozo. Regenerar después de modificar las mallas base de Minas. Consultar [antes y después](Legado/Comparar.html).
