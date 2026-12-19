@@ -93,11 +93,10 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 			{
 				APawn* Otro=Invitado->GetPawn();
 				if(auto* Kit=Otro->FindComponentByClass<UKitFilo>())
-					Kit->bPuedeMontar=V->LibreParaViajar() && V->Cerca(Otro) && !Kit->ManosOcupadas();
+					Kit->bPuedeMontar=V->LibreParaViajar() && V->Encima(Otro) && !Kit->ManosOcupadas();
 				if(Invitado->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)) V->TocarBocina(Otro);
 			}
 			if(PC->WasInputKeyJustPressed(EKeys::H)) V->TocarBocina(P);
-			Sentar(PC,EKeys::Z);
 			Sentar(Invitado.Get(),EKeys::Gamepad_DPad_Up);
 		}
 	}

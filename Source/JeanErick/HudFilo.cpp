@@ -847,9 +847,9 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 					const double Metros=FVector::Dist(Kit->GetOwner()->GetActorLocation(),K->GetOwner()->GetActorLocation())*.01;
 					const TCHAR* Info=K->EsArcher()?TEXT("ARCHER"):TEXT("FILO");
 					if(Kit->bPuedeMontar && !Kit->bPasajero)
-						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s · Sentarse"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("Z"):TEXT("Cruceta arriba")));
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s · Sentarse"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("E"):TEXT("Cruceta arriba")));
 					if(Kit->bPasajero && ControlDelKit(Kit.Get())!=Kit->GetWorld()->GetFirstPlayerController())
-						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("Z · Bajar   |   H · Bocina"):TEXT("Cruceta arriba · Bajar   |   Derecha · Bocina")));
+						return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV     |     %s"),Info,K->VidaActual(),Kit->bEnlaceWeb?TEXT("E · Bajar   |   H · Bocina"):TEXT("Cruceta arriba · Bajar   |   Derecha · Bocina")));
 					return FText::FromString(FString::Printf(TEXT("%s   ·   %.0f PV   ·   %.0f m"),Info,K->VidaActual(),Metros));
 				})
 			]
@@ -1176,7 +1176,7 @@ void SHudFilo::RefrescarObjetivos()
 			Cuenta+=FString::Printf(TEXT("\nTus créditos %d  ·  Aportaste %d"),Saldo,Aportado);
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"),Pagado,Equipo->MetaCuota),Cumplida});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?FString::Printf(TEXT("Autoguardado · Equipo %d"),Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
-			if(Yo->EnMostrador && Venta>0) Lista.Add({FString::Printf(TEXT("[Y] Vender tu carga · %d cr"),Venta),false});
+			if(Yo->EnMostrador && Venta>0) Lista.Add({FString::Printf(TEXT("[E] Vender tu carga · %d cr"),Venta),false});
 			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)

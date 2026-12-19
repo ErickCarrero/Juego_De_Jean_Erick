@@ -1,3 +1,39 @@
+if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMango")) && Planeta->Carretilla.IsValid())
+{
+	Planeta->FijarPacifico(true);
+	auto* V=Planeta->Carretilla.Get();
+	auto Tecla=[this,PCV](float T,FKey K,float Duracion=.08f){
+		for(bool Abajo:{true,false}) Despues(T+(Abajo?0.f:Duracion),[PCV,K,Abajo](){
+			PCV->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
+				Abajo?IE_Pressed:IE_Released,Abajo?1.f:0.f,false,FPlatformTime::Cycles64()));
+		});
+	};
+	auto Comprobar=[this,V,P](float T,const TCHAR* Id){
+		Despues(T,[V,P,Id](){
+			UE_LOG(LogTemp,Display,TEXT("MANGO_QA %s encima=%d asiento=%d empuja=%d guia=%d velocidad=%.1f"),Id,
+				int(V->Encima(P)),int(V->Lleva(P)),int(V->Empujando()),int(V->SobreVia()),P->GetVelocity().Size2D());
+		});
+	};
+	Despues(.4f,[Ir](){Ir(FVector(-4205,1737,123),-19);});
+	Comprobar(.95f,TEXT("Sobre"));
+	Tecla(1.f,EKeys::E);
+	Comprobar(1.4f,TEXT("Sentado"));
+	Tecla(1.9f,EKeys::E);
+	Comprobar(2.25f,TEXT("Bajo"));
+	Despues(2.6f,[Ir](){Ir(FVector(-4337,1783,0),-19.44f);});
+	Tecla(3.2f,EKeys::E);
+	Tecla(3.6f,EKeys::W,2.f);
+	Tecla(4.f,EKeys::A,.7f);
+	Comprobar(5.f,TEXT("Rail"));
+	Tecla(6.1f,EKeys::D,.12f);
+	Comprobar(6.45f,TEXT("Toque"));
+	Tecla(6.8f,EKeys::D,1.45f);
+	Comprobar(8.f,TEXT("Libre"));
+	Tecla(8.65f,EKeys::E);
+	Comprobar(9.f,TEXT("Soltar"));
+	Despues(9.3f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	return;
+}
 if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRamales")) && Planeta->Carretilla.IsValid())
 {
 	Planeta->FijarPacifico(true);
@@ -83,16 +119,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAgujas")) && Planeta->Carretill
 	Despues(.4f,[Preparar](){Preparar(FVector(2620,0,0));});
 	Despues(1.f,[V,P](){V->Agarrar(P);});
 	Despues(1.4f,[Estado](){Estado(TEXT("Puente"));});
-	Marcha(1.6f,355,1);
+	Marcha(1.6f,120,1);
 	Despues(7.62f,[Estado](){Estado(TEXT("Recta"));});
-	Marcha(7.8f,367,-1);
+	Marcha(7.8f,125,-1);
 	Despues(13.96f,[Estado](){Estado(TEXT("Regreso"));});
 	Despues(14.15f,Cambiar);
 	Despues(14.6f,[Estado](){Estado(TEXT("Desvio"));});
-	Marcha(14.8f,545,1);
+	Marcha(14.8f,182,1);
 	Despues(18.f,[Estado](){Estado(TEXT("Curva"));});
 	Despues(24.f,[Estado](){Estado(TEXT("BajadaVia"));});
-	Marcha(24.2f,540,-1);
+	Marcha(24.2f,182,-1);
 	Despues(33.4f,[Estado](){Estado(TEXT("Volver"));});
 	Despues(34.f,[this,Ir,V](){
 		V->Aparcar(Planeta->Apartadero(),Planeta->GiroLlegada()+FRotator(0,-19.44,0));
@@ -112,7 +148,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAgujas")) && Planeta->Carretill
 	{
 		// La vía continúa al socavón. Soltar S en el apartadero de descarga.
 		for(int J=0;J<7600;++J) Despues(171.4f+J/60.f,[this,V,P](){
-			if(FVector::Dist2D(V->GetActorLocation(),Planeta->Apartadero())>65) V->Guiar(P,0,-1);
+			if(FVector::Dist2D(V->GetActorLocation(),Planeta->Apartadero())>106) V->Guiar(P,0,-1);
 		});
 		for(int J=1;J<=12;++J) Despues(171.4f+10.f*J,[Estado,J](){Estado(*FString::Printf(TEXT("Subida%d"),J));});
 		Despues(298.5f,[this,V,Estado](){
@@ -144,12 +180,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAgujas")) && Planeta->Carretill
 	Despues(201.6f,[P,V](){
 		V->Agarrar(P);
 		V->Guiar(P,1,0);
+		UE_LOG(LogTemp,Display,TEXT("VIA_TOQUE protegido=%d"),int(V->SobreVia()));
+	});
+	for(int I=1;I<=34;++I) Despues(201.6f+I/60.f,[P,V](){V->Guiar(P,1,0);});
+	Despues(202.2f,[V](){
 		UE_LOG(LogTemp,Display,TEXT("VIA_LIBRE libre=%d"),int(!V->SobreVia() && V->Empujando()));
 	});
-	Despues(202.35f,[P,V](){
+	Despues(202.93f,[P,V](){
 		V->Guiar(P,0,1);
 		UE_LOG(LogTemp,Display,TEXT("VIA_LIBRE reenganche=%d"),int(V->SobreVia() && V->Empujando()));
 	});
-	Despues(203.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	Despues(203.3f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	return;
 }

@@ -111,12 +111,6 @@ for s in (-1,1):
  box((7730,s*310,-353),(6250,34,36),5)
 box((10815,0,58),(50,608,117),9)
 tunnel(4830,7340,True)
-# Dos pequeños viaductos sobre la discontinuidad del sector 16.
-for a,b in puentes:
- beam(a-V((0,0,19)),b-V((0,0,19)),211,38,5)
- for lado in (-1,1):
-  d=V((-(b-a).y,(b-a).x,0)).normalized()*lado*91
-  beam(a+d-V((0,0,35)),b+d-V((0,0,35)),21,68,4)
 save('Socavon')
 # Tolva móvil en centímetros. Se reutilizan los ejes y ruedas animados de Forja.
 box((0,0,39),(146,101,11),5)

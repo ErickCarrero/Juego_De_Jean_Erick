@@ -421,9 +421,8 @@ private:
 	FString ResumenCiclo;
 	double HastaResumen = 0;
 	bool bGAnterior = false;
-	bool bTAnterior = false;
 	TWeakObjectPtr<UStaticMeshComponent> HojasAcceso[2];
-	bool ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,float Dt);
+	bool ManejarCarretilla(APawn* Peon,bool Usar,float Dt);
 	FString AyudaCarretilla;
 	double ConfirmarAbandonoHasta=-1;
 	bool bPidioUsar = false;

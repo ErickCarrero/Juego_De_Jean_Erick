@@ -59,6 +59,20 @@ bool ACarretillaJE::Cerca(const APawn* P) const
 	return !GetWorld()->LineTraceTestByChannel(P->GetActorLocation(),GetActorLocation(),ECC_Visibility,Q);
 }
 
+bool ACarretillaJE::Encima(const APawn* P) const
+{
+	if(!P) return false;
+	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+	return FMath::Abs(Pie.X)<81 && FMath::Abs(Pie.Y)<62 && Pie.Z>=30 && Pie.Z<60;
+}
+
+bool ACarretillaJE::EnMango(const APawn* P) const
+{
+	if(!P || Encima(P) || !Cerca(P)) return false;
+	const FVector D=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+	return D.X < -88 && FMath::Abs(D.Y)<82;
+}
+
 bool ACarretillaJE::EnRampa() const
 {
 	const auto* Mina=Cast<APlanetaMinas>(GetOwner());
@@ -153,7 +167,7 @@ bool ACarretillaJE::Agarrar(APawn* P)
 {
 	auto* C=Cast<ACharacter>(P);
 	auto* K=C ? C->FindComponentByClass<UKitFilo>() : nullptr;
-	if(!K || !K->PuedeEmpujar() || !Cerca(P) || !C->GetCharacterMovement()->IsMovingOnGround()) return false;
+	if(!K || !K->PuedeEmpujar() || !EnMango(P) || !C->GetCharacterMovement()->IsMovingOnGround()) return false;
 	const FRotator Giro(0,(GetActorLocation()-C->GetActorLocation()).Rotation().Yaw,0);
 	const auto Antes=C->GetActorRotation();
 	C->SetActorRotation(Giro);
@@ -173,14 +187,15 @@ bool ACarretillaJE::Agarrar(APawn* P)
 
 FString ACarretillaJE::AyudaMarcha() const
 {
-	if(!bGuiado) return TEXT("Libre   ·   Alinea el vagón con la vía para volver   ·   [T] Soltar");
-	if(Freno>0) return TEXT("Paso cerrado   ·   [S] Retroceder   ·   [A/D] Salir de vía");
-	if(Freno<0) return TEXT("Fin de vía   ·   [W] Avanzar   ·   [T] Soltar");
-	return TEXT("[W/S] Avanzar / retroceder   ·   [A/D] Salir de vía   ·   [T] Soltar");
+	if(!bGuiado) return TEXT("Libre   ·   Alinea el vagón con la vía para volver   ·   [E] Soltar");
+	if(Freno>0) return TEXT("Paso cerrado   ·   [S] Retroceder   ·   [E] Soltar");
+	if(Freno<0) return TEXT("Fin de vía   ·   [W] Avanzar   ·   [E] Soltar");
+	return TEXT("[W/S] Avanzar / retroceder   ·   Mantén A/D sin W/S para salir   ·   [E] Soltar");
 }
 
 bool ACarretillaJE::Frenar(int32 Sentido)
 {
+	if(auto* C=Cast<ACharacter>(Conductor.Get())) C->GetCharacterMovement()->StopMovementImmediately();
 	if(Freno!=Sentido) AudioJE::Mundo(this,TEXT("Via_Freno"),GetActorLocation(),.44f);
 	Freno=Sentido;
 	return true;
@@ -189,13 +204,22 @@ bool ACarretillaJE::Frenar(int32 Sentido)
 bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 {
 	if(P!=Conductor.Get()) return false;
-	if(FMath::Abs(Lateral)>.5f)
+	const double Ahora=GetWorld()->GetTimeSeconds();
+	if(FMath::Abs(Lateral)>.65f && FMath::Abs(Avance)<.15f)
 	{
+		if(!bGuiado) return false;
+		const int32 Lado=Lateral>0?1:-1;
+		if(LadoSalida!=Lado || Ahora-UltimoLateral>.12) InicioSalida=Ahora;
+		UltimoLateral=Ahora;
+		LadoSalida=Lado;
+		if(Ahora-InicioSalida<.5) return true;
 		bGuiado=false;
-		LibreHasta=GetWorld()->GetTimeSeconds()+.65f;
-		Freno=0;
+		LibreHasta=Ahora+.65;
+		Freno=LadoSalida=0;
 		return false;
 	}
+	LadoSalida=0;
+	if(!bGuiado && FMath::Abs(Lateral)>.5f) return false;
 	if(FMath::IsNearlyZero(Avance)) return bGuiado;
 	auto* Mina=Cast<APlanetaMinas>(GetOwner());
 	const FVector Pie=P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight());
@@ -245,7 +269,7 @@ FVector ACarretillaJE::Asiento(const FVector& Centro,const FRotator& Giro) const
 
 bool ACarretillaJE::Montar(ACharacter* C,bool Replica)
 {
-	if(!C || Pasajero.IsValid() || C==Conductor.Get() || (!Replica && !Cerca(C))) return false;
+	if(!C || Pasajero.IsValid() || C==Conductor.Get() || (!Replica && !Encima(C))) return false;
 	auto* K=C->FindComponentByClass<UKitFilo>();
 	auto* Mov=C->GetCharacterMovement();
 	auto* Anim=C->GetMesh()->GetAnimInstance();
@@ -323,7 +347,7 @@ void ACarretillaJE::Soltar()
 	if(Conductor.IsValid())
 		if(auto* K=Conductor->FindComponentByClass<UKitFilo>()){ K->bEmpujaCarga=false; K->VagonGuiado.Reset(); }
 	bGuiado=false;
-	Freno=0; Rodado=0; LibreHasta=0;
+	Freno=LadoSalida=0; Rodado=0; LibreHasta=0;
 	Conductor.Reset();
 }
 

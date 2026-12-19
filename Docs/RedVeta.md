@@ -14,16 +14,16 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca Filo en la mina.
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
 4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. En el HUD se ve la vida y distancia del compañero.
-5. Los dos usan sus controles normales de movimiento y combate. Filo usa **T** cerca del vagón y **W/S** para empujar. Archer se acerca al costado y pulsa **Z** para sentarse o bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
+5. Los dos usan sus controles normales de movimiento y combate. Filo usa **E** en el mango y **W/S** para empujar. Salta encima y pulsa **E** para sentarte. Pulsa **E** otra vez para bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
 6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
-7. Pulsa **E** cerca de una muestra del terreno para recogerla, **G** para soltarla y **T** junto al vagón para guardarla. Con las manos libres, **G** retira la última muestra. La capacidad es de seis. Suelta el manillar antes de manipular la carga.
-8. Cerca del pie de la rampa pulsa **X** para poner a salvo lo que llevas en la mano. Si el vagón está junto a ti en la zona de la rampa, también se descarga. Ambos ven en el HUD el número de muestras extraídas y su valor estimado. Son totales de la patrulla actual. La extracción conserva la mercancía hasta que su dueño decida venderla.
+7. Pulsa **E** cerca de una muestra del terreno para recogerla, **E** junto al vagón para guardarla y **E** en terreno libre para soltarla. Con las manos libres, **E** al costado retira la última muestra fuera del apartadero. G se conserva como atajo. La capacidad es de seis. Suelta el manillar antes de manipular la carga.
+8. Cerca del pie de la rampa pulsa **E** para poner a salvo lo que llevas en la mano. Si el vagón está junto a ti en la zona de la rampa, también se descarga. Ambos ven en el HUD el número de muestras extraídas y su valor estimado. Son totales de la patrulla actual. La extracción conserva la mercancía hasta que su dueño decida venderla.
 9. Para subir juntos, entren en el centro de la plataforma antes de pulsar **E**. Cualquiera puede llamar al ascensor desde el desembarco si está en el otro piso. En operaciones, **E** en la consola inicia un único ciclo del taladro de 60 segundos.
 10. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
 
 ## Ida y vuelta a Puerto Madera
 
-1. Asegura la mercancía con **X** al pie de la rampa. Suelta el manillar o baja del vagón. Con las manos libres pulsa **E** en la rampa para subir. El compañero puede seguir explorando mientras esperas.
+1. Asegura la mercancía con **E** al pie de la rampa. Suelta el manillar o baja del vagón. Con las manos libres pulsa **E** en la rampa para subir. El compañero puede seguir explorando mientras esperas.
 2. Cuando todos los jugadores conectados estén a bordo, cualquiera puede pulsar **E** junto al holograma central para viajar. El trayecto dura tres segundos. La escotilla permanece bloqueada durante el viaje.
 3. Usa **E** en la escotilla para entrar en la tienda. Busca el mostrador **VENTAS**. Cada jugador vende únicamente su parte de la bodega.
 4. Vuelve a la nave por la puerta **A LA NAVE** con **E**. Reúnete con el compañero y activa el holograma con **E**. Al terminar el viaje, **E** en la escotilla devuelve a cada uno a la rampa de Veta-9. La visita al puerto no genera otra mina.
@@ -32,7 +32,7 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 
 Cada puesto de la patrulla empieza con 0 cr. La cuota inicial del equipo es de 300 cr por defecto, configurable con `je.CuotaInicial`. La bodega cuenta para ambos. El dinero de una venta se acredita únicamente al dueño de la mercancía.
 
-- En el mostrador VENTAS de Puerto Madera, **Y** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
+- En el mostrador VENTAS de Puerto Madera, **E** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
 - En el mostrador de ventas o junto a la rampa, **U** aporta hasta 10 cr, **I** hasta 50 cr y **O** intenta cubrir lo que falta. El servidor limita cada aporte al saldo del jugador y al importe pendiente. No hay aportes automáticos ni devoluciones.
 - El HUD indica tus créditos, tu aporte acumulado y el total de la cuota. Cumplirla marca el objetivo y cierra los aportes. La patrulla puede seguir explorando.
 - Las cuentas pertenecen a las plazas de Filo y Archer. Todo invitado que entre ocupa la plaza de Archer y puede gastar su saldo en la cuota. Usa una ranura distinta para otro compañero o elige **0** para una partida temporal. La campaña individual permanece separada.

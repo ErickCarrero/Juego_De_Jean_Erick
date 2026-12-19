@@ -1709,23 +1709,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	PisoArena=Lote(TEXT("Iris"),Cubo,FLinearColor(.038f,.065f,.11f),0,.78f,.39f,false);
 	BronceArena=Lote(TEXT("Anclas"),Cubo,FLinearColor(.68f,.29f,.08f),0,.71f,.38f,false);
 	PulsoArena=Lote(TEXT("Resonancia"),Cubo,FLinearColor(.05f,1,.88f),3,0,.34f,false);
-	// Anillo inferior, vano 16 de Pozo.py. Enlazar los bordes de las dos
-	// plataformas a sus cotas reales sin cubrir los saltos de entrada y salida.
-	{
-		auto Borde=[](double I,double Tangente)
-		{
-			const double A=I*UE_DOUBLE_PI/24;
-			return EnPozo(I,4360,-7740+300*FMath::Sin(3*A+2))+FVector(FMath::Sin(A),-FMath::Cos(A),0)*Tangente;
-		};
-		const FVector A=Borde(16.25,162), B=Borde(16.75,-162);
-		const FRotator Giro=(B-A).Rotation();
-		const FVector N=Giro.RotateVector(FVector::UpVector), L=Giro.RotateVector(FVector::RightVector);
-		const FVector Centro=(A+B)*.5+N*5;
-		auto Piso=Lote(TEXT("PasarelaServicio"),Cubo,FLinearColor(.23f,.33f,.42f),0,.53f,.5f,true);
-		auto Guias=Lote(TEXT("BordesServicio"),Cubo,FLinearColor(1,.47f,.052f),.7f,.3f,.44f,false);
-		CajaMinas(Piso.M,Centro-N*14,FVector((B-A).Size()+6,332,28),Giro);
-		for(int Signo:{-1,1}) CajaMinas(Guias.M,Centro+L*(Signo*152)+N*2,FVector((B-A).Size(),15,3),Giro);
-	}
+	// La pasarela del sector 16 forma parte del viaducto continuo de SM_M_Pozo.
 	MontarAscensor();
 	MontarSondeo();
 	MontarSima();

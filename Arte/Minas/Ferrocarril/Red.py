@@ -59,7 +59,6 @@ rama([(13895,366,-3000),(14440,366,-3000)])
 # en su meseta y formar la curva en la propia unión de las dos losas.
 def bajo(i,n):
  return -3980-n*1880+150*(sin(i*pi/4+n)+sin((i+1)*pi/4+n))
-puentes=[]
 for line in [[(3.15,-600,4100),(7.5,1740,4860),(3.5,3620,4860)],[(7.15,-1800,4100),(2.5,bajo(2,0),4580),(7.5,bajo(7,1),4470),(2.5,bajo(2,2),4360)]]:
  for idx,(u,z,rad) in enumerate(line):
   entrada=polar(u,rad,z)
@@ -84,7 +83,6 @@ for line in [[(3.15,-600,4100),(7.5,1740,4860),(3.5,3620,4860)],[(7.15,-1800,410
    else:
     rama([der,b])
     rama([izq]+[punto(j) for j in range(k,-20,-1)])
-    puentes.append((punto(16),punto(17)))
   # Dos curvas enfrentadas sobre cada descanso. La aguja permite
   # quedarse en el anillo o continuar por la rampa siguiente.
   if idx==0:

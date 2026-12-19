@@ -36,7 +36,7 @@ button:disabled{opacity:.45;cursor:default}.stop{background:#fbb276}video{width:
 <h1 class="host">Invitado conectado</h1><p class="host">Vuelve a JeanErick y mantén esta pestaña abierta. F8 retira al invitado de la mina. Desconecta aquí para terminar la transmisión.</p>
 <div class="guest"><video autoplay muted playsinline id="video"></video>
 <button id="lock">Activar ratón y teclado</button><button id="full">Pantalla completa</button>
-<p><b>Esc</b> libera el ratón. WASD mueve, espacio salta, Mayús corre. Clic izquierdo y derecho, F, Q, C y R activan las habilidades. Z sube o baja del vagón y H toca la bocina. Se usan las asignaciones predeterminadas del juego.</p></div>
+<p><b>Esc</b> libera el ratón. WASD mueve, espacio salta, Mayús corre. Clic izquierdo y derecho, F, Q, C y R activan las habilidades. E permite sentarse encima del vagón o bajar y H toca la bocina. Se usan las asignaciones predeterminadas del juego.</p></div>
 </div>
 <p id="error" role="alert"></p>
 </main>
@@ -134,7 +134,7 @@ $('save').onclick=()=>{
  const a=document.createElement('a');a.download=host?'Invitacion-Veta9.txt':'Respuesta-Veta9.txt';
  a.href=URL.createObjectURL(new Blob([$('code').value],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-const keys=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','Mouse0','Mouse2','KeyF','KeyQ','KeyC','KeyR','KeyZ','KeyH'];
+const keys=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','Mouse0','Mouse2','KeyF','KeyQ','KeyC','KeyR','KeyE','KeyH'];
 function send(){
  if(host||dc?.readyState!=='open'||dc.bufferedAmount>2048)return;
  const b=new DataView(new ArrayBuffer(6));b.setUint16(0,mask,true);b.setInt16(2,Math.max(-600,Math.min(600,x)),true);b.setInt16(4,Math.max(-490,Math.min(490,y)),true);

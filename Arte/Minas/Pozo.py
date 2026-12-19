@@ -192,7 +192,11 @@ for turn in range(3):
         a=i*pi/12
         z=-3980-turn*1880
         def step(angle): return z+300*sin(angle*3+turn)
-        if i in (3,4,16) and turn!=1:
+        # Sector 16: un solo tablero inclinado siguiendo los raíles de extremo a extremo.
+        if i==16 and turn!=1:
+            deck(a,a+pi/12,step(a),step(a+pi/12),4580-110*turn,412,False)
+            continue
+        if i in (3,4) and turn!=1:
             # Dos plataformas de mantenimiento por vano. Saltos cortos en ambos sentidos.
             for fraccion in (.25,.75):
                 ang=a+fraccion*pi/12

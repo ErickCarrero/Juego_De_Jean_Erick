@@ -1,6 +1,7 @@
 #include "MovimientoFilo.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "CarretillaJE.h"
 
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -219,7 +220,7 @@ FString UMovimientoFilo::Reasignar(int32 I,FKey Nueva,int32* Intercambiada)
 	if (!Mapeo(I) || Originales[I].IsAnalog() || !Nueva.IsValid() || Nueva.IsAnalog() || Nueva.IsGamepadKey()!=Originales[I].IsGamepadKey())
 		return TEXT("Elige un botón del dispositivo indicado.");
 	// Estas las lee el juego directo (usar, soltar, objetos, pausa): no se pueden ocupar.
-	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::T,EKeys::P,EKeys::Escape,EKeys::Tab,
+	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::P,EKeys::Escape,EKeys::Tab,
 		EKeys::Gamepad_Special_Left,EKeys::Gamepad_Special_Right};
 	if (Reservadas.Contains(Nueva)) return TEXT("Esa tecla la usa el juego (E, G, P, Esc o Tab). Elige otra.");
 	const FKey Anterior=Tecla(I);
@@ -428,14 +429,15 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 			MultSalto = ASC->GetNumericAttribute(UAtributosJE::GetMultSaltoAttribute());
 		}
 	}
-	Mov->MaxWalkSpeed = Empujando ? FMath::Min(210.f,VelMaxActual*MultVel) : VelMaxActual * MultVel;
+	const bool EnVia=Empujando && KitCarga->VagonGuiado.IsValid() && KitCarga->VagonGuiado->SobreVia();
+	Mov->MaxWalkSpeed = Empujando ? FMath::Min(210.f,VelMaxActual*MultVel)*(EnVia?3.f:1.f) : VelMaxActual * MultVel;
 	Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
 	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);
 	const float Oposicion = -FVector::DotProduct(Acc.GetSafeNormal2D(),Mov->Velocity.GetSafeNormal2D());
 	const float Pivote = Mov->IsMovingOnGround() && !C->IsPlayingRootMotion()
 		? FMath::SmoothStep(.12f,.92f,Oposicion)*FMath::SmoothStep(65.f,320.f,Rapidez) : 0.f;
-	Mov->GroundFriction = 7.2f + Pivote * 4.f;
+	Mov->GroundFriction = EnVia ? 34.f : 7.2f + Pivote * 4.f;
 	Mov->MaxAcceleration = Aceleracion * (Mov->IsMovingOnGround() ? FMath::Lerp(1.2f,1.f,Apoyo) + .72f*Pivote : 1.f);
 
 	// Al soltar desde mas rapido que el trote, frena mas fuerte: para en la misma distancia que la animacion.

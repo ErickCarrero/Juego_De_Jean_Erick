@@ -12,9 +12,9 @@ En una partida local, conecta un mando y aterriza en Veta-9. Cierra los menús y
 
 ## Pasajero del vagón
 
-Acércate por el costado con las manos vacías. El anfitrión puede sentarse y bajarse con Z, y tocar la bocina con H. El acompañante usa la cruceta arriba para subir o bajar y derecha para la bocina. La pausa mínima entre toques es de 1,8 segundos.
+Salta encima del vagón con las manos vacías. El anfitrión puede sentarse y bajarse con E, y tocar la bocina con H. El acompañante usa la cruceta arriba para subir o bajar y derecha para la bocina. La pausa mínima entre toques es de 1,8 segundos.
 
-Solo hay un asiento, en el borde delantero del vagón de expedición. En dúo, el anfitrión empuja con T y el acompañante viaja. Si el anfitrión se sienta, el carro queda estacionado. El asiento no quita capacidad de carga. Mientras viajas puedes mirar alrededor pero no atacar. Un golpe que causa daño te tira del vagón. Si se oye el freno al intentar bajar, avanzad hasta que haya suelo libre.
+Solo hay un asiento, en el borde delantero del vagón de expedición. En dúo, el anfitrión empuja con E junto al mango y el acompañante viaja. Si el anfitrión se sienta, el carro queda estacionado. El asiento no quita capacidad de carga. Mientras viajas puedes mirar alrededor pero no atacar. Un golpe que causa daño te tira del vagón. Si se oye el freno al intentar bajar, avanzad hasta que haya suelo libre.
 
 La animación editable está en `Arte/Siro/Pasajero.blend`. Para regenerarla, ejecuta Blender con `-b -P Arte/Siro/Tensar.py -- Arte/Filo/SKM_Filo.fbx carpeta_nueva --pasajero` y revisa el resultado antes de sustituir los archivos. En Unreal usa el importador de gestos con `-SoloPasajero`.
 

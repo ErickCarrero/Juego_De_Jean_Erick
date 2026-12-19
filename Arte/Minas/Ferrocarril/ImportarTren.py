@@ -1,6 +1,6 @@
 import unreal as u
 from pathlib import Path
-import json
+import json, os
 folder=Path(__file__).resolve().parent
 target='/Game/Minas'
 lib=u.EditorAssetLibrary
@@ -26,6 +26,7 @@ base=json.loads((folder.parent/'Mallas.json').read_text())
 catalogo.update({k:base[k] for k in ('SM_M_Pozo','SM_M_Colonia')})
 catalogo['SM_M_Corona']={'colision':True}
 for name,d in catalogo.items():
+ if os.getenv("VETA_VIADUCTO")=="1" and name not in ("SM_M_Pozo","SM_M_Carriles","SM_M_Socavon"):continue
  if name in ('SM_M_MandoVia','SM_M_BancaVia','SM_M_VagonExpedicion'):continue
  op=u.FbxImportUI()
  for k,v in dict(import_mesh=True,import_as_skeletal=False,mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH,import_materials=False,import_textures=False,import_animations=False).items():op.set_editor_property(k,v)

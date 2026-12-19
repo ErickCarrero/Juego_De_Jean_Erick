@@ -9,7 +9,7 @@ Las cuatro tolvas azules con banda turquesa almacenan una muestra cada una. Usar
 
 ## Cambios de vía
 
-Con el vagón alineado, T toma o suelta el manillar. W y S siguen el trazado sin depender de la orientación de la cámara. A o D permite salir al suelo libre. Para volver a encarrilar, alinear el vagón sobre un tramo recto y avanzar sin pulsar A ni D. Tras soltar la dirección lateral hay 0,65 s de margen para maniobrar. Los pares de reflectores turquesa señalan el trazado activo en cada desvío.
+Con el vagón alineado, E toma o suelta el manillar por detrás. Encima del vagón, E permite sentarse o bajar. W y S siguen el trazado sin depender de la orientación de la cámara. La velocidad máxima en vía es el triple de la de suelo libre. Suelta W y S y mantén A o D medio segundo para salir. Para volver a encarrilar, alinear el vagón sobre un tramo recto y avanzar sin pulsar A ni D. Tras soltar la dirección lateral hay 0,65 s de margen para maniobrar. Los pares de reflectores turquesa señalan el trazado activo en cada desvío.
 
 Acercarse a la palanca con las manos vacías o empujando el vagón. E selecciona la otra ruta. Si el vagón ocupa la aguja, retroceder hasta despejarla. El vagón se recoge en la vía del cabrestante. En ese apartadero también se puede descargar. Al cruzar el portón, pasar de puente a descenso para bajar al pozo. En las galerías 5, 8 y 10 se puede seguir bajando o desviarse a la galería. La última palanca alterna entre la gruta y el depósito. Las tolvas fijas siguen siendo topes de carga. Desde las mesetas 3 y 7 se accede a las rampas superiores y profundas. Las agujas de las rampas alternan entre el siguiente piso y el anillo local. En el anillo se elige el sentido.
 

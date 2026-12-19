@@ -28,6 +28,8 @@ public:
 	FString AyudaMarcha() const;
 	void Actualizar(APawn* P,float Dt);
 	bool Cerca(const APawn* P) const;
+	bool Encima(const APawn* P) const;
+	bool EnMango(const APawn* P) const;
 	bool EnRampa() const;
 	bool Empujando() const { return Conductor.IsValid(); }
 	bool Guardar(AMuestraVendible* M);
@@ -51,7 +53,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> PlataformaMovil;
 	bool bGuiado=false;
-	int32 Freno=0;
+	int32 Freno=0, LadoSalida=0;
+	double InicioSalida=0., UltimoLateral=-1.;
 	float OtraBocina=0;
 	float Rodado=0.f,LibreHasta=0.f;
 	TWeakObjectPtr<ACharacter> Pasajero;

@@ -8,7 +8,7 @@ El anfitrión simula la expedición en Unreal. El navegador transmite únicament
 2. Aterriza en Veta-9, cierra los menús y pulsa **F8** en terreno libre. Confirma que el juego se divide. En el panel local pulsa **Elegir ventana** y selecciona exclusivamente JeanErick. No minimices esa ventana. Si el navegador predeterminado no funciona, abre la URL local de la consola en Chrome.
 3. Fred descarga **Tools/Enlace/Invitado.html** y lo abre localmente en Chrome, Edge o Brave. La vista de código de GitHub no ejecuta la página.
 4. El anfitrión envía su código por privado. Fred lo pega y pulsa **Crear respuesta**, devuelve el segundo código y mantiene la página abierta. Para códigos largos existe **Guardar .txt**. El anfitrión pega la respuesta, pulsa **Conectar** y vuelve al juego.
-5. Fred pulsa sobre el vídeo para capturar el ratón. WASD, espacio, Mayús, clic izquierdo y derecho, F, Q, C y R usan los controles del juego. Z sube o baja del vagón, H toca la bocina. Esc libera el ratón. El anfitrión maneja el vagón y las interacciones de misión.
+5. Fred pulsa sobre el vídeo para capturar el ratón. WASD, espacio, Mayús, clic izquierdo y derecho, F, Q, C y R usan los controles del juego. E permite sentarse encima del vagón o bajar, H toca la bocina. Esc libera el ratón. El anfitrión maneja el vagón y las interacciones de misión.
 6. **Desconectar** detiene la transmisión. F8 solo retira al personaje. Cierra la sesión de vídeo antes de cambiar de actividad. Para reconectar, recargad las dos páginas y cread códigos nuevos.
 
 ## Conexión y límites

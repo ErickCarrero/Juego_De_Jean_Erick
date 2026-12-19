@@ -1732,23 +1732,33 @@ bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio
 	return true;
 }
 
-bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,float Dt)
+bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 {
 	AyudaCarretilla.Reset();
 	auto* Carro=Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
 	if(!Carro || !Base.IsValid()) return false;
 	Carro->Actualizar(Peon,Dt);
-	if(Carro->Lleva(Peon)){ AyudaCarretilla=TEXT("[Z] Bajar del vagón    ·    [H] Bocina"); return true; }
-	if(!Tomar && !Cargada.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas &&
+	if(Carro->Lleva(Peon))
+	{
+		AyudaCarretilla=TEXT("[E] Bajar del vagón    ·    [H] Bocina");
+		if(Usar) Carro->Bajar();
+		return true;
+	}
+	if(!Cargada.IsValid() && !Carro->Empujando() && Carro->Encima(Peon))
+	{
+		AyudaCarretilla=Carro->LibreParaViajar()?TEXT("[E] Sentarse"):TEXT("Asiento ocupado");
+		if(Usar) Carro->Montar(Cast<ACharacter>(Peon));
+		return true;
+	}
+	if(!Cargada.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas &&
 		Planeta->UsarPalanca(Peon,Usar,AyudaCarretilla)) return true;
 	if(!Carro->Empujando() && !Carro->Cerca(Peon)) return false;
 	auto* K=Peon->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto()) { Carro->Soltar(); return false; }
-	if(Tomar)
+	if(!Carro->Empujando() && !Cargada.IsValid() && Carro->EnMango(Peon))
 	{
-		if(Carro->Empujando()) Carro->Soltar();
-		else if(!Cargada.IsValid() && !Carro->Agarrar(Peon))
-			MostrarAviso(TEXT("Acércate al manillar con espacio libre"),Peon->GetActorLocation(),FColor::Orange);
+		AyudaCarretilla=TEXT("[E] Agarrar el mango");
+		if(Usar && !Carro->Agarrar(Peon)) MostrarAviso(TEXT("Deja espacio junto al mango"),Peon->GetActorLocation(),FColor::Orange);
 		return true;
 	}
 	if(Cargada.IsValid())
@@ -1763,7 +1773,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	}
 	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !CercaDe(Peon,Planeta->PosicionRampa(),260.f)))
 	{
-		AyudaCarretilla=TEXT("[E] Descargar en la nave    ·    [T] Agarrar / soltar");
+		AyudaCarretilla=TEXT("[E] Descargar en la nave");
 		if(Usar)
 		{
 			const int32 N=Carro->Descargar(Base.Get());
@@ -1775,19 +1785,20 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,bool Tomar,flo
 	if(Carro->Empujando())
 	{
 		AyudaCarretilla=Carro->AyudaMarcha();
+		if(Usar) Carro->Soltar();
 		if(bDuoLocal && Invitado.IsValid() && Invitado->GetPawn() && !Carro->Lleva(Invitado->GetPawn()) &&
 			FVector::DistSquared(Carro->GetActorLocation(),Invitado->GetPawn()->GetActorLocation())<FMath::Square(165.) &&
 			FVector::DotProduct(Invitado->GetPawn()->GetActorLocation()-Carro->GetActorLocation(),Carro->GetActorForwardVector())>0)
-			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [T] Soltar");
+			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [E] Soltar");
 		return true;
 	}
 	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
 	{
-		AyudaCarretilla=TEXT("[T] Agarrar   ·   [Z] Sentarse   ·   [E] Subir a la nave");
+		AyudaCarretilla=TEXT("[E] Subir a la nave");
 		return false;
 	}
 	if(MuestraMasCercana(Peon)) return false;
-	AyudaCarretilla=Carro->Cantidad() ? TEXT("[T] Agarrar    ·    [E] Retirar muestra") : TEXT("[T] Agarrar vagón    ·    [Z] Sentarse");
+	AyudaCarretilla=Carro->Cantidad() ? TEXT("[E] Retirar muestra") : TEXT("Sube al vagón para sentarte · Ve al mango para empujar");
 	if(Usar && Carro->Cantidad())
 	{
 		Cargada=Carro->Sacar();
@@ -1870,8 +1881,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		ResumenCiclo=MoveTemp(Planeta->AvisoArsenal);
 		HastaResumen=World->GetTimeSeconds()+5;
 	}
-	const bool T=PC->IsInputKeyDown(EKeys::T);
-	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,Libre && T && !bTAnterior,DeltaSeconds);
+	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
@@ -1923,7 +1933,6 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	bTAnterior=T;
 	const bool Captura = ActualizarCaptura(Jugador, !Carro && Libre && bEAbajo, !Carro && Libre && bUsar, DeltaSeconds);
 	if (bUsar && Libre && !Captura && !Carro)
 	{
@@ -2128,6 +2137,9 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 			Cargada = Muestra;
 		}
 	}
+	else if(Cargada->Soltar(Jugador->GetActorLocation()+Jugador->GetActorForwardVector()*90.f+FVector(0,0,20)))
+		Cargada.Reset();
+	else MostrarAviso(TEXT("Necesitas más espacio"),Jugador->GetActorLocation(),FColor::Orange);
 }
 
 bool ANaveTiendaBlockout::EsDelContrato(const AMuestraVendible* Muestra) const
@@ -2717,7 +2729,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = FString::Printf(TEXT("%s · %d cr · %s · [G] Soltar"), *Cargada->Nombre, Cargada->Valor, Cargada->Pesada() ? TEXT("Dos manos") : TEXT("Una mano"));
+				Texto = FString::Printf(TEXT("%s · %d cr · %s · [E] Interactuar · [G] Soltar"), *Cargada->Nombre, Cargada->Valor, Cargada->Pesada() ? TEXT("Dos manos") : TEXT("Una mano"));
 				Donde = Jugador->GetActorLocation() + FVector(0.f, 0.f, 130.f);
 				Color = FColor(220, 220, 220);
 			}
@@ -3720,7 +3732,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				M->Configurar(I%2 ? TEXT("Cristal raro"):TEXT("Hongo brillante"),55,nullptr,nullptr,FVector(.33));
 				M->Recoger(P);
 				Cargada=M;
-				ManejarCarretilla(P,true,false,0);
+				ManejarCarretilla(P,true,0);
 			}
 		});
 		Despues(3.6f,[this,Carro,P](){
