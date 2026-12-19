@@ -39,3 +39,7 @@ Para exportar e importar solo la gruta y su conexión con la cueva, ejecutar `$e
 Con `-FotosViaje`, revisar la entrada en 12_veta9_gruta y el fondo en 13_veta9_repisa. Buscar `GRUTA ruta muestras=741 fallos=0` en el registro. La prueba comprueba el suelo del corredor central. Probar a mano la subida por las plataformas inestables y la vuelta al pozo.
 
 Comparar 12_veta9_gruta con 12b_veta9_corriente, tomada un segundo después con la misma cámara. En Unreal, M_Agua combina dos muestras de T_Agua con velocidades distintas. La coordenada U crece aguas arriba y la distancia entre coordenadas determina la velocidad aparente en cada tramo. Mantener la textura en modo de repetición en ambos ejes. La vista de Blender muestra la textura estática.
+
+## La Sima
+
+[Galerías y arena de Nahra](Estratos/LEEME.md) · [Proyectores y acecho](Guardia/LEEME.md)

@@ -32,8 +32,14 @@ void APlanetaMinas::MontarSima()
 	Luz(FVector(2030,-420,364),FLinearColor(1,.14f,.045f),31,910);
 	Luz(FVector(7710,-1400,3875),FLinearColor(1,.5f,.26f),33,720);
 	Luz(FVector(9120,-1340,3950),FLinearColor(.42f,.63f,1),36,790);
-	Colocar(TEXT("Sima"),BocaSima,true);
-	Colocar(TEXT("Seda"),BocaSima,false);
+	// La navegación y los barridos de combate conservan el volumen original.
+	auto* Volumen=Colocar(TEXT("Sima"),BocaSima,true);
+	Volumen->SetVisibility(false);
+	Volumen->SetHiddenInGame(true);
+	Volumen->SetCastShadow(false);
+	for(const TCHAR* Nombre : {TEXT("E9Risco"),TEXT("E9Piso"),TEXT("E9Colonia")})
+		Colocar(Nombre,BocaSima,false);
+	Colocar(TEXT("E9Hilo"),BocaSima,false)->SetCastShadow(false);
 	// Dos puestos abandonados. Cada cono sigue el eje de la lente de Blender.
 	auto Guardia=[&](FVector Pie,float Yaw)
 	{
@@ -62,16 +68,22 @@ void APlanetaMinas::MontarSima()
 		for(int I=0;I<5;++I)
 		{
 			const FVector Sitio=BocaSima+FVector(265+1980*I,S*1325,456);
-			const auto Color=S==1?FLinearColor(.24f,.82f,.91f):FLinearColor(.77f,.28f,1);
-			Luz(Sitio,Color,110,1830);
+			const auto Color=S==1?FLinearColor(.19f,.78f,.86f):FLinearColor(.55f,.31f,.93f);
+			Luz(Sitio,Color,I%2 ? 69 : 102,1640);
 		}
 	}
 	for(double X:{-615.,9200.}) Luz(BocaSima+FVector(X,0,290),FLinearColor(.05f,.94f,.82f),62,1380);
-	Luz(BocaSima+FVector(7140,0,771),FLinearColor(1,.32f,.17f),225,2940);
+	Luz(BocaSima+FVector(7140,0,771),FLinearColor(1,.32f,.17f),183,2630);
+	Luz(BocaSima+FVector(8640,0,680),FLinearColor(.35f,.22f,1),175,1870);
+	for(int S : {-1,1})
+	{
+		Luz(BocaSima+FVector(693,365*S,238),FLinearColor(.48f,.18f,.98f),28,741);
+		Luz(BocaSima+FVector(5170,748*S,238),FLinearColor(.09f,.93f,.76f),39,888);
+	}
 	// Grupos de crías inofensivas y murciélagos sin colisión.
 	for(int I=0;I<8;++I)
 	{
-		auto* Madre=Colocar(TEXT("Huso"),BocaSima,false);
+		auto* Madre=Colocar(TEXT("Huso"),BocaSima+FVector(410+670*I,I%2?1340:-1340,2),false);
 		Madre->SetRelativeScale3D(FVector(.34));
 		Cria.Add(Madre);
 		for(int J=0;J<8;++J)
@@ -81,7 +93,7 @@ void APlanetaMinas::MontarSima()
 			Pata->SetRelativeLocation(FVector(18-11*(J%4),J<4?13:-13,27));
 			Pata->SetRelativeRotation(FRotator(0,(J<4?1:-1)*(39+(J%4)*34),0));
 		}
-		auto* Mur=Colocar(TEXT("Murcielago"),BocaSima,false);
+		auto* Mur=Colocar(TEXT("Murcielago"),BocaSima+FVector(340+836*I,I%2?1260:-1260,620),false);
 		Mur->SetRelativeScale3D(FVector(1.55));
 		ColoniaAerea.Add(Mur);
 		for(int S:{-1,1})
@@ -163,6 +175,20 @@ void APlanetaMinas::ActualizarSima(APawn* P,FVector Local)
 	const bool Dentro=Local.Z<CotaPaso && FMath::Abs(Local.Y)<3000 && Local.X>1800 && Local.X<14300;
 	auto* K=P->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta) return;
+	// La fauna decorativa se mueve en cada cliente. No depende del combate
+	// ni de que el servidor haya terminado la perforación.
+	if(Dentro && P->IsLocallyControlled())
+	{
+		for(int I=0;I<Cria.Num();++I)
+		{
+			const double F=Tiempo*1.42+I*4.241;
+			const FVector N=I<4?FVector(587,(I%2?1:-1)*(292+93*I),0):FVector(1640+(I-4)*890,I%2?1320:-1320,0);
+			Cria[I]->SetRelativeLocationAndRotation(BocaSima+N+FVector(155*cos(F),93*sin(F),1.8+.95*sin(13*F)),FVector(-155*sin(F),93*cos(F),0).Rotation());
+			const double B=Tiempo*1.34+I*2.126;
+			ColoniaAerea[I]->SetRelativeLocationAndRotation(BocaSima+FVector((I<4?134:7150)+965*cos(B),1180*sin(B),529+132*sin(B*3.2)),FVector(-sin(B),cos(B),0).Rotation());
+			for(int J=0;J<2;++J) AlasSima[2*I+J]->SetRelativeRotation(FRotator(0,0,(J?1:-1)*51*sin(Tiempo*17+I)));
+		}
+	}
 	if(GetNetMode()==NM_Client) return;
 	if(!Dentro && T>=1.4 && Local.Z < -3450 && Local.Z > -8900 && FVector::Dist2D(Local,FVector(8450,0,0))<3740)
 	{
@@ -177,15 +203,6 @@ void APlanetaMinas::ActualizarSima(APawn* P,FVector Local)
 	}
 	if(!Dentro || T<1.4) return;
 	PoblarSima();
-	for(int I=0;I<Cria.Num();++I)
-	{
-		const double F=Tiempo*1.42+I*4.241;
-		const FVector N=I<4?FVector(587,(I%2?1:-1)*(292+93*I),0):FVector(1640+(I-4)*890,I%2?1320:-1320,0);
-		Cria[I]->SetRelativeLocationAndRotation(BocaSima+N+FVector(155*cos(F),93*sin(F),1.8+.95*sin(13*F)),FVector(-155*sin(F),93*cos(F),0).Rotation());
-		const double B=Tiempo*1.34+I*2.126;
-		ColoniaAerea[I]->SetRelativeLocationAndRotation(BocaSima+FVector((I<4?134:7150)+965*cos(B),1180*sin(B),529+132*sin(B*3.2)),FVector(-sin(B),cos(B),0).Rotation());
-		for(int J=0;J<2;++J) AlasSima[2*I+J]->SetRelativeRotation(FRotator(0,0,(J?1:-1)*51*sin(Tiempo*17+I)));
-	}
 }
 
 bool APlanetaMinas::SalidaSima(APawn* P,bool Usar,FString& Ayuda)

@@ -1,0 +1,18 @@
+{
+  "SM_M_E9Risco": {
+    "tris": 56054,
+    "tag": "Risco"
+  },
+  "SM_M_E9Piso": {
+    "tris": 29440,
+    "tag": "Piso"
+  },
+  "SM_M_E9Colonia": {
+    "tris": 81280,
+    "tag": "Colonia"
+  },
+  "SM_M_E9Hilo": {
+    "tris": 5200,
+    "tag": "Hilo"
+  }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veta-9 · La Sima</title>
+<style>
+*{box-sizing:border-box}body{background:#09131b;color:#ecede9;font:16px system-ui;margin:4vh auto;padding:0 4vw;max-width:1440px}
+header,footer,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,footer{justify-content:space-between}h1{font-size:clamp(26px,4vw,60px);font-weight:600;margin:12px 0 20px;letter-spacing:-.04em}
+small{color:#84ded1;font-weight:bold;letter-spacing:.16em}button{cursor:pointer;border:1px solid #335765;border-radius:4px;padding:8px 12px;color:#d1dee4;background:#10232e;font:inherit}
+button[aria-pressed=true]{color:#071721;background:#84ded1}
+figure{margin:20px 0 8px;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px}
+img{width:100%;position:absolute;inset:0}#old{clip-path:inset(0 50% 0 0)}
+#split{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#ffc06c}
+input{width:100%;accent-color:#ffc06c;cursor:ew-resize}footer,p{color:#a3bbca}label{color:#ffc06c}
+</style>
+<small>BIOPROSPECTORES　 /　 VETA-9</small>
+<header><h1>La Sima</h1><span>Ocho vistas desde el juego</span></header>
+<nav aria-label="Elegir vista"></nav>
+<figure><img id="now" alt="Galería renovada"><img id="old" alt="Galería anterior"><div id="split"></div></figure>
+<input id="bar" type="range" min="0" max="100" value="50" aria-label="Porcentaje de la vista anterior">
+<footer><span>Antes</span><label for="bar">Arrastra para comparar</label><span>Después</span></footer>
+<p>La cámara permanece en la misma posición. Las criaturas pequeñas y las animaciones pueden cambiar entre tomas.</p>
+<script>
+const el=id=>document.getElementById(id), nav=document.querySelector('nav');
+['Descenso','Foco','Galería este','Galería oeste','Umbral','Arena','Regreso','Bóveda'].forEach((name,i)=>{
+const b=document.createElement('button');b.textContent=name;nav.appendChild(b);
+b.onclick=()=>{for(const a of nav.children)a.setAttribute('aria-pressed',a===b);
+el('old').src='Antes/'+i+'.png';el('now').src='Despues/'+i+'.png'}});
+nav.children[2].click();
+el('bar').oninput=e=>{el('old').style.clipPath='inset(0 '+(100-e.target.value)+'% 0 0)';el('split').style.left=e.target.value+'%'};
+</script></html>

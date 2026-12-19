@@ -3485,6 +3485,30 @@ void ANaveTiendaBlockout::BeginPlay()
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("FotosEstratos")))
+		{
+			Planeta->FijarPacifico(true);
+			int32 N=0;
+			auto VistaSima=[&](double X,double Y,float Yaw,float Pitch){
+				const float T=5.65f+2.f*N;
+				Despues(T,[Ir,PCV,X,Y,Yaw,Pitch](){
+					Ir(FVector(3600+X,Y,-14900),Yaw);
+					PCV->SetControlRotation(FRotator(Pitch,Yaw,0));
+				});
+				Despues(T+1.55f,[this,N](){FotoViaje(FString::Printf(TEXT("Estrato%d"),N));});
+				++N;
+			};
+			VistaSima(0,0,0,-8);
+			VistaSima(620,690,19,-13);
+			VistaSima(1670,1370,0,-6);
+			VistaSima(3430,-1400,23,-13);
+			VistaSima(4800,1360,-18,4);
+			VistaSima(5960,0,0,-6);
+			VistaSima(7850,0,180,6);
+			VistaSima(2170,-1380,180,-10);
+			Despues(22.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
 		{
 			const bool Corre=FParse::Param(FCommandLine::Get(),TEXT("SprintGuardia"));
