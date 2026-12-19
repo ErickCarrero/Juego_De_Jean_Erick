@@ -62,7 +62,8 @@ bool ACarretillaJE::Cerca(const APawn* P) const
 bool ACarretillaJE::EnRampa() const
 {
 	const auto* Mina=Cast<APlanetaMinas>(GetOwner());
-	return Mina && FVector::Dist(GetActorLocation(),Mina->PosicionRampa())<470;
+	return Mina && (FVector::Dist(GetActorLocation(),Mina->PosicionRampa())<470 ||
+		FVector::Dist(GetActorLocation(),Mina->Apartadero())<300);
 }
 
 bool ACarretillaJE::Situar(APawn* P,float Dt)
@@ -91,7 +92,7 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 			// Orientar la tolva, las ruedas y su contenido según el desnivel entre ejes.
 			FVector Trasero,Delantero;
 			if(Mina->SeguirVia(Pie,Giro.Vector(),90,Trasero) && Mina->SeguirVia(Pie,Giro.Vector(),190,Delantero))
-				Pendiente=FMath::Clamp(float((Delantero-Trasero).Rotation().Pitch),-32.f,32.f);
+				Pendiente=FMath::Clamp(float((Delantero-Trasero).Rotation().Pitch),-44.f,44.f);
 		}
 		else
 		{
@@ -120,7 +121,7 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 	// Mantener el barrido del bastidor frente a los obstáculos laterales.
 	FHitResult Bloqueo;
 	if(GetWorld()->SweepSingleByChannel(Bloqueo,Antes+FVector(0,0,13),Destino+FVector(0,0,13),
-		Giro.Quaternion(),ECC_Visibility,FCollisionShape::MakeBox(FVector(74,57,25)),Q))
+		FRotator(Pendiente,Giro.Yaw,0).Quaternion(),ECC_Visibility,FCollisionShape::MakeBox(FVector(74,57,25)),Q))
 	{
 		UE_LOG(LogTemp,Verbose,TEXT("VAGON_BLOQUEO %s %s"),*GetNameSafe(Bloqueo.GetComponent()),*Bloqueo.ImpactNormal.ToString());
 		return false;
@@ -217,9 +218,17 @@ bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 		Filtro.AddIgnoredActor(P);
 		if(Pasajero.IsValid()) Filtro.AddIgnoredActor(Pasajero.Get());
 		const FVector Origen=GetActorLocation()+FVector(0,0,23);
-		if(GetWorld()->SweepTestByChannel(Origen,Origen+GetActorForwardVector()*48,
-			GetActorQuat(),ECC_Visibility,FCollisionShape::MakeBox(FVector(75,57,18)),Filtro))
+		// Proyectar el barrido en la pendiente, también al entrar desde una meseta.
+		FVector Morro;
+		if(!Mina->SeguirVia(Pie,GetActorForwardVector(),263,Morro)) return Frenar(1);
+		const FRotator Orientacion=(Morro-GetActorLocation()+FVector(0,0,54)).Rotation();
+		FHitResult Impacto;
+		if(GetWorld()->SweepSingleByChannel(Impacto,Origen,Origen+Orientacion.Vector()*48,
+			Orientacion.Quaternion(),ECC_Visibility,FCollisionShape::MakeBox(FVector(75,57,18)),Filtro))
+		{
+			if(!Freno) UE_LOG(LogTemp,Verbose,TEXT("VAGON_FRENO %s %s"),*GetNameSafe(Impacto.GetComponent()),*Impacto.ImpactNormal.ToString());
 			return Frenar(1);
+		}
 	}
 	if(FVector::Dist2D(Punto,Pie)<=4) return Frenar(Avance>0?1:-1);
 	Freno=0;

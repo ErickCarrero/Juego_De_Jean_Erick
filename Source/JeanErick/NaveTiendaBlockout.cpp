@@ -3434,7 +3434,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Vista(8.f,FVector(8350,-140,4),9,TEXT("Centro"));
 			Vista(9.5f,FVector(4050,-410,4),-68,TEXT("Bajada"));
 			float Momento=11.f;
-			for(FVector Pos : {FVector(5300,-167,2),FVector(-6230,2156,3),FVector(7110,-5850,-1200),FVector(14100,199,-3000)})
+			for(FVector Pos : {FVector(5300,10,2),FVector(-6230,2386,3),FVector(7110,-5850,-1200),FVector(14100,409,-3000)})
 			{
 			Despues(Momento,[Ir,Pos](){Ir(Pos,90);});
 			Despues(Momento+.48f,[this,P](){
@@ -3449,7 +3449,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 			Momento+=.85f;
 			}
-			Vista(14.65f,FVector(-4480,52,6),12,TEXT("Apartadero"));
+			Vista(14.65f,FVector(-4450,1660,6),-13,TEXT("Apartadero"));
 			Vista(16.f,FVector(1380,0,4),0,TEXT("Porton"));
 			if(auto* V=Planeta->Carretilla.Get())
 			{

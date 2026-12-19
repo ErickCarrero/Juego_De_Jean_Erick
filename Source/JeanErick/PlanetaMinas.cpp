@@ -220,7 +220,7 @@ void APlanetaMinas::BeginPlay()
 bool APlanetaMinas::UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<AMuestraVendible>& Mano)
 {
 	if(!P || !bPozo || DepositosVeta.Num()!=4) return false;
-	const FVector Centros[]={FVector(-6230,2323,145),FVector(5300,0,145),EnGaleria(5,730,-158,145),FVector(14100,366,-2855)};
+	const FVector Centros[]={FVector(-6230,2558,145),FVector(5300,183,145),EnGaleria(5,730,172,145),FVector(14100,581,-2855)};
 	for(int I=0;I<4;++I)
 	{
 		const FVector Lugar=GetActorTransform().TransformPosition(Centros[I]);
@@ -256,8 +256,8 @@ bool APlanetaMinas::UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<A
 
 void APlanetaMinas::PrepararExpedicion()
 {
-	for(int I=0;I<Agujas.Num();++I) SeleccionarVia(I,I==0);
-	const FVector Aparcamiento=PosicionRampa()+GetActorRotation().RotateVector(FVector(245,205,0));
+	for(int I=0;I<Agujas.Num();++I) SeleccionarVia(I,false);
+	const FVector Aparcamiento=bPozo?Apartadero():PosicionRampa();
 	if(!Carretilla.IsValid())
 	{
 		FActorSpawnParameters Datos;
@@ -291,7 +291,7 @@ void APlanetaMinas::PrepararExpedicion()
 	Matriarca.Reset();
 	if(Carretilla.IsValid())
 	{
-		Carretilla->Aparcar(Aparcamiento,GiroLlegada());
+		Carretilla->Aparcar(Aparcamiento,GiroLlegada()+FRotator(0,bPozo?-19.44:0,0));
 		// Solo se conserva lo que se descargó en el casillero de la nave.
 		while(Carretilla->Cantidad()>0)
 			if(auto* CargaAnterior=Carretilla->Sacar()) CargaAnterior->Destroy();
@@ -329,7 +329,7 @@ void APlanetaMinas::PrepararExpedicion()
 	}
 	#if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
-		Recurso(FVector(-4150,0,80),TEXT("Cristal raro"),70,false);
+		Recurso(FVector(-4130,1570,80),TEXT("Cristal raro"),70,false);
 #endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,360,80),TEXT("Huevo de bicho"),95,true);
@@ -1679,22 +1679,10 @@ void APlanetaMinas::DistribuirBotin()
 void APlanetaMinas::SincronizarMaquinas(FIntVector D)
 {
 	if(!PisoElevador || !BrocaMovil) return;
-	const bool Sube=D.X>0;
-	if(D.X!=0 && (EnMarcha || D.Y<8000 || FMath::Abs(AlturaElevador-(Sube?AlturaControl:0.))>1))
+	const int32 Desde=D.X/5, Hasta=D.X%5;
+	if(D.X>0 && D.X<25 && Desde!=Hasta && (PisoOrigen!=Desde || PisoDestino!=Hasta || EnMarcha || D.Y<8000))
 	{
-		if(!EnMarcha || Subiendo!=Sube)
-		{
-			EnMarcha=true;
-			Subiendo=Sube;
-			CerrarMuelle(0,true);
-			CerrarMuelle(1,true);
-			for(auto* R:{Reja,RejaSur})
-			{
-				R->SetVisibility(true);
-				R->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-			}
-			AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PisoElevador->GetComponentLocation(),.55f);
-		}
+		if(!EnMarcha || PisoOrigen!=Desde || PisoDestino!=Hasta) IniciarViaje(Desde,Hasta);
 		AvanceElevador=double(D.Y)/8000.;
 		MoverElevador(0);
 	}

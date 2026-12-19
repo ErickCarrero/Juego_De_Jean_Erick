@@ -157,7 +157,7 @@ def deck(a,b,z1,z2,r,width,detail):
             beam(pt(t,-w,1),pt(t,w,1),12,4,2)
     beam(pt(0,-w,-90),pt(0,1840,-90),57,58,4)
     beam(pt(0,-w,-102),pt(0,1830,-771),45,46,2)
-    if not detail and round(a*12/pi) in ((3,7,16) if z1>0 else (2,7)): return
+    if not detail and round(a*12/pi) in ((3,7,16) if z1>0 else (2,7,21)): return
     if not detail:
         for t in (0,.33,.66):
             beam(pt(t,-w,0),pt(t,-w,90),14,14,4)

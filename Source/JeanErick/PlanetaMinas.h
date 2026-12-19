@@ -38,6 +38,9 @@ public:
 	void FijarPacifico(bool Si);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarPalanca(APawn* P,bool Usar,FString& Ayuda);
+	FVector Apartadero() const { return GetActorTransform().TransformPosition(FVector(-4205,1736.71,3)); }
+	uint32 EstadoVias() const;
+	void RecibirVias(uint32 Estado);
 	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto) const;
 	bool UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<class AMuestraVendible>& Mano);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
@@ -215,9 +218,11 @@ private:
 	TObjectPtr<UStaticMeshComponent> PisoElevador;
 	// Lotes mantiene vivos los componentes de la cabina y los dos accesos.
 	UInstancedStaticMeshComponent *Baranda=nullptr, *Piloto=nullptr, *GuiaMovil=nullptr, *Reja=nullptr, *RejaSur=nullptr;
-	UInstancedStaticMeshComponent* Portones[2]={};
+	UInstancedStaticMeshComponent* Portones[5]={};
 	double AlturaElevador=0.,AvanceElevador=0.;
-	bool EnMarcha=false,Subiendo=false;
+	bool EnMarcha=false;
+	int32 PisoOrigen=0,PisoDestino=0;
+	void IniciarViaje(int32 Origen,int32 Destino);
 	bool bPacifico=false;
 	bool EncuentrosListos=false;
 	TArray<FCofreVeta> Cofres;

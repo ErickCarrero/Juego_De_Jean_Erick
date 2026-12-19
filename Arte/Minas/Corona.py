@@ -34,6 +34,9 @@ def face(pts,k,light=1):
         # El faldón se vuelve a ensanchar por debajo del último descenso.
         interior=min(r,2020+max(0,r-2020)*.075)+max(0,r-5400)*2.5
         radius+=paso*(interior-radius)
+        # Liberar el hueco vertical de la cabina y los tres andenes.
+        hueco=max(0,min(1,(1.85-abs(sector+2.6))/.85))
+        radius+=(min(radius,2180+max(0,r-2180)*.042)-radius)*hueco*hueco*(3-2*hueco)
         scale=radius/max(.001,r)
         verts.append((25+x*scale,855-y*scale,p.z-820*q*q-4360*wall))
         factor=light*(.57 if j<2 and len(pts)==4 else 1)

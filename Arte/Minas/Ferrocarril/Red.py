@@ -12,7 +12,7 @@ def apoyo(p):
  x,y,z=p
  h=z
  for tree in pisos:
-  pt,n,_,_=tree.ray_cast(V((x,-y,z+30)),V((0,0,-1)),60)
+  pt,n,_,_=tree.ray_cast(V((x,-y,z+58)),V((0,0,-1)),116)
   if pt and abs(n.z)>.69:h=max(h,pt.z)
  return h
 def bez(a,b,c,d,n=10):
@@ -26,10 +26,8 @@ def cambio(palanca,recto,curvo):
  assert (V(recto[0])-V(curvo[0])).length<.1
  agujas.append(V(palanca))
  rama(recto,i,0);rama(curvo,i,1)
-# La unión a la colonia abre hacia el túnel o hacia la rampa.
-rama([(-4400,205,0),(-3950,205,0),(-3500,215,0),(-2600,242,0),(-1300,262,0),(-160,262,0)])
-cambio((-205,422,0),bez((630,410,1),(240,479,1),(180,568,3),(-160,568.406,3)),
- bez((630,410,1),(305,467,1),(170,262,0),(-160,262,0)))
+# Un solo acceso por la vía original de Colonia.
+rama(bez((-160,568.406,3),(180,568,3),(240,479,1),(630,410,1)))
 rama(bez((630,410,1),(1090,329,1),(1250,0,1),(1830,0,1))+[(2890,0,1)])
 cambio((2860,184,0),[(2890,0,1),(3910,0,1)],bez((2890,0,1),(3460,0,1),(3938,-360,1),(4025,-824,1)))
 rama([(3910,0,1),(10800,0,1)])
@@ -38,7 +36,13 @@ p=[V((4025,-824,1))]
 for i in range(1,12):
  z=-300*max(0,i-1)
  a=polar(i,4500,z);b=polar(i+.30,4500,z)
- if i in (5,8,10):
+ if i in (3,7):
+  p.append(a);rama(p)
+  u=(b-a).normalized()
+  # Abertura en la baranda interior. Curva tangente al eje del puente.
+  cambio(polar(i,4710,z),[a,b],bez(a,a+u*182,polar(i+.15,4360,z),polar(i+.15,4100,z)))
+  p=[b]
+ elif i in (5,8,10):
   p.append(a);rama(p)
   u=(b-a).normalized()
   destino=gal(i,-340,48,0)
@@ -51,21 +55,68 @@ rama(p)
 cambio((13295,-186,-3000),[(13300,0,-3000),(13895,0,-3000)],bez((13300,0,-3000),(13585,0,-3000),(13590,366,-3000),(13895,366,-3000)))
 rama([(13895,0,-3000),(14670,0,-3000)])
 rama([(13895,366,-3000),(14440,366,-3000)])
-for level in range(3):
- def punto(i):return polar(i,4580-110*level,-3980-level*1880+300*sin(i*pi/4+level))
- for rng in ([range(25)] if level==1 else [range(5,17),range(17,28)]):
-  rama([punto(i) for i in rng],span=108)
-for z in (1740,3620):rama([polar(i,4860,z) for i in range(3,20)],span=108)
+# Las pasarelas son cuerdas, no circunferencias. Partir cada anillo
+# en su meseta y formar la curva en la propia unión de las dos losas.
 def bajo(i,n):
  return -3980-n*1880+150*(sin(i*pi/4+n)+sin((i+1)*pi/4+n))
-for line in [[(3.15,-600,4490),(7.5,1740,4820),(3.5,3620,4820)],[(7.15,-1800,4490),(2.5,bajo(2,0),4540),(7.5,bajo(7,1),4430),(2.5,bajo(2,2),4320)]]:
+puentes=[]
+for line in [[(3.15,-600,4100),(7.5,1740,4860),(3.5,3620,4860)],[(7.15,-1800,4100),(2.5,bajo(2,0),4580),(7.5,bajo(7,1),4470),(2.5,bajo(2,2),4360)]]:
  for idx,(u,z,rad) in enumerate(line):
-  rama([polar(u,2550,z),polar(u,rad,z)],span=108)
+  entrada=polar(u,rad,z)
+  if idx:
+   nivel=idx-1
+   def punto(i):
+    return polar(i,rad,z if z>0 else -3980-nivel*1880+300*sin(i*pi/4+nivel))
+   k=int(u)
+   a,b=punto(k),punto(k+1)
+   centro=a.lerp(b,.5)
+   entrada=polar(u,rad*cos(pi/24)-305,z)
+   # Entrando desde el radio se elige el sentido de la vuelta.
+   izq,der=centro.lerp(a,.53),centro.lerp(b,.53)
+   cambio(entrada+polar(u+.21,rad-330,z)-polar(u,rad-330,z),
+    bez(entrada,entrada.lerp(centro,.58),centro.lerp(izq,.42),izq),
+    bez(entrada,entrada.lerp(centro,.58),centro.lerp(der,.42),der))
+   if z>0:
+    rama([izq]+[punto(j) for j in range(k,2,-1)])
+    rama([der]+[punto(j) for j in range(k+1,20)])
+   elif nivel==1:
+    rama([der]+[punto(j) for j in range(k+1,k+25)]+[izq])
+   else:
+    rama([der,b])
+    rama([izq]+[punto(j) for j in range(k,-20,-1)])
+    puentes.append((punto(16),punto(17)))
+  # Dos curvas enfrentadas sobre cada descanso. La aguja permite
+  # quedarse en el anillo o continuar por la rampa siguiente.
+  if idx==0:
+   rama([entrada,polar(u,3690,z)])
   if idx:
    t,h,_=line[idx-1]
    radius=2760 if idx==2 else 3390
    m=math.asin(231/radius)*12/pi*(1 if u>t else -1)
-   rama([polar(t+m+(u-t-2*m)*j/20,radius,h+(z-h)*j/20) for j in range(21)],span=108)
+   tramo=[polar(t+m+(u-t-2*m)*j/20,radius,h+(z-h)*j/20) for j in range(21)]
+   def codo(i,altura,fin,r):
+    c=polar(i,radius,altura)
+    origen=polar(i,r,altura)
+    return bez(origen,origen.lerp(c,.6),c.lerp(fin,.45),fin)
+   rama(tramo)
+   if idx==1:rama(codo(t,h,tramo[0],3690))
+   elif idx==2:
+    rama(codo(t,h,tramo[0],3060))
+   else:
+    cambio(polar(t+.22,3140,h),[polar(t,3060,h),polar(t,3690,h)],codo(t,h,tramo[0],3060))
+   if idx==len(line)-1:
+    rama(codo(u,z,tramo[-1],radius+300))
+    rama([polar(u,radius+300,z),entrada])
+   elif idx==1:
+    curva=codo(u,z,tramo[-1],3060)[::-1]
+    # Mando en el borde de llegada, antes de entrar en la aguja.
+    mando=tramo[-1].lerp(tramo[-2],.65)
+    mando+=(mando-V((8450,0,mando.z))).normalized()*148
+    cambio(mando,codo(u,z,tramo[-1],3690)[::-1],curva)
+    rama([polar(u,3690,z),entrada])
+   else:
+    rama(codo(u,z,tramo[-1],3060))
+    rama([polar(u,3690,z),entrada])
 def inicio(i):
  t=i/29
  return V((-9360+400*i,650+1700*(1-t*t*(3-2*t))+280*sin(2*pi*t),3))
@@ -84,7 +135,7 @@ for _,_,p,_ in red:
 def via(p,span,riel=True,baseVia=True):
  path=[]
  for a,b in zip(p,p[1:]):
-  n=max(1,round((b-a).length/92))
+  n=max(1,round((b-a).length/70))
   path.extend(a.lerp(b,j/n) for j in range(n))
  path.append(p[-1])
  secciones=[]
@@ -99,8 +150,7 @@ def via(p,span,riel=True,baseVia=True):
   for s in (-1,1):
    pt=a+l*s*span*.5
    # La rampa tiene distinta cota en cada carril. Muestrear sus dos bordes.
-   if -4400<=a.x<1400 and a.y<400 and a.z<2:pt.z-=13
-   pt.z=max(apoyo(pt+l*k) for k in (-7,0,7))+2
+   pt.z=max(apoyo(pt+l*k) for k in (-7,0,7))+5
    par.append(pt)
   secciones.append((par,l,d))
  # Levantar ambos extremos si el cambio de rasante cae entre dos traviesas.

@@ -111,6 +111,12 @@ for s in (-1,1):
  box((7730,s*310,-353),(6250,34,36),5)
 box((10815,0,58),(50,608,117),9)
 tunnel(4830,7340,True)
+# Dos pequeños viaductos sobre la discontinuidad del sector 16.
+for a,b in puentes:
+ beam(a-V((0,0,19)),b-V((0,0,19)),211,38,5)
+ for lado in (-1,1):
+  d=V((-(b-a).y,(b-a).x,0)).normalized()*lado*91
+  beam(a+d-V((0,0,35)),b+d-V((0,0,35)),21,68,4)
 save('Socavon')
 # Tolva móvil en centímetros. Se reutilizan los ejes y ruedas animados de Forja.
 box((0,0,39),(146,101,11),5)
@@ -167,12 +173,12 @@ def wagon(p,yaw,mode):
      with con(T((random.uniform(-75,75),random.uniform(-39,39),166),random.randint(0,360),random.randint(-33,33))):
       lathe((0,0,0),[(13,0),(16,46),(1,random.randint(57,102))],11 if i%4 else 10,5,.17)
 for x,mode in [(-11920,'roca'),(-11570,'vacio'),(-10450,'mena'),(-6230,'uso'),(-5160,'roca'),(-4840,'mena')]:
- wagon((x,track(x),2),deg(math.atan((track(x+10)-track(x-10))/20)),mode)
+ wagon((x,track(x)+(342 if x<-8950 else 235),2),deg(math.atan((track(x+10)-track(x-10))/20)),mode)
 for x,mode in [(5300,'uso'),(7650,'vacio'),(9960,'mena'),(10310,'roca')]:
- wagon((x,0,3),0,mode)
+ wagon((x,183,3),0,mode)
 for k,mode in [(5,'uso'),(8,'mena'),(10,'roca')]:
- wagon(gal(k,730,158,3),k*15+182,mode)
-wagon((14100,366,-2997),0,'uso')
+ wagon(gal(k,730,-172,3),k*15+182,mode)
+wagon((14100,581,-2997),0,'uso')
 save('Tolvas')
 (D/'Mallas.json').write_text(json.dumps(assets,indent=2))
 bpy.ops.object.camera_add(location=(-6280,-track(-6680)+135,200))

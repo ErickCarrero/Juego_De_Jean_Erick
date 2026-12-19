@@ -2,7 +2,7 @@
 namespace
 {
 	const FVector Muelle(6150,1850,0);
-	constexpr double AlturaControl=3620.;
+	constexpr double CotasIzado[]={0.,3620.,-4236.066,-6087.605,-7729.884};
 }
 
 void APlanetaMinas::MontarAscensor()
@@ -62,13 +62,17 @@ void APlanetaMinas::MontarAscensor()
 	CajaMinas(GuiaMovil,FVector(201,0,58),FVector(55,95,116));
 	CajaMinas(Piloto,FVector(171,0,85),FVector(9,58,32));
 	CajaMinas(Baranda,FVector(201,0,58),FVector(52,92,115));
-	for(int I=0;I<2;++I)
+	// Selector inferior a la derecha de la consola.
+	CajaMinas(GuiaMovil,FVector(201,155,58),FVector(55,88,116));
+	CajaMinas(Piloto,FVector(171,155,81),FVector(9,48,26));
+	for(int I=0;I<5;++I)
 	{
-		auto* G=Lote(I?TEXT("PortonSuperior"):TEXT("PortonInferior"),Cubo,FLinearColor(.92f,.29f,.03f),.1f,.5f,.4f,true).M;
+		auto* G=Lote(*FString::Printf(TEXT("PortonIzado%d"),I),Cubo,FLinearColor(.92f,.29f,.03f),.1f,.5f,.4f,true).M;
 		Portones[I]=G;
-		const FVector Lugar=I?FVector(6150,1525,3620):FVector(5825,1850,0);
-		for(int H:{50,105}) CajaMinas(G,Lugar+FVector(0,0,H),I?FVector(420,11,16):FVector(11,420,16));
-		CerrarMuelle(I,I==1);
+		const FVector Lugar=I==1?FVector(6150,1525,3620):FVector(5825,1850,CotasIzado[I]);
+		for(int H:{50,105}) CajaMinas(G,Lugar+FVector(0,0,H),I==1?FVector(420,11,16):FVector(11,420,16));
+		CerrarMuelle(I,I!=0);
+		if(I>=2) Luz(FVector(5650,1810,CotasIzado[I]+260),FLinearColor(.23f,.73f,1.f),45,680);
 	}
 }
 
@@ -84,40 +88,61 @@ bool APlanetaMinas::UsarElevador(APawn* P,bool Usar,FString& Ayuda)
 	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
 	const FVector D=Pie-Muelle;
 	const bool Dentro=FMath::Abs(D.X)<221 && FMath::Abs(D.Y)<221 && FMath::Abs(D.Z-AlturaElevador)<26;
-	const bool Abajo=FVector::Dist(Pie,FVector(5720,2010,0))<215;
-	const bool Arriba=FVector::Dist(Pie,FVector(6315,1410,3620))<215;
-	if(!Dentro && !((Abajo && AlturaElevador>1) || (Arriba && AlturaElevador<1))) return false;
-	Ayuda=!Dentro?TEXT("[E] Llamar ascensor"):AlturaElevador<1?TEXT("[E] Subir a operaciones"):TEXT("[E] Bajar a la mina");
-	if(Usar)
+	int32 Destino=INDEX_NONE;
+	if(Dentro)
 	{
-		EnMarcha=true;
-		CerrarMuelle(0,true);
-		CerrarMuelle(1,true);
-		Subiendo=AlturaElevador<1;
-		AvanceElevador=0;
-		RejaSur->SetVisibility(true);
-		RejaSur->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		Reja->SetVisibility(true);
-		Reja->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PisoElevador->GetComponentLocation(),.55f);
+		// En el centro se conserva el viaje original. El panel lateral baja.
+		const bool Baja=D.Y>90 || PisoDestino==1;
+		if(Baja) Destino=PisoDestino==1?0:PisoDestino==0?2:FMath::Min(PisoDestino+1,4);
+		else Destino=PisoDestino==0?1:PisoDestino==2?0:PisoDestino-1;
+		if(Destino==PisoDestino) Destino=3;
+		static const TCHAR* Nombres[]={TEXT("Entrada"),TEXT("Operaciones"),TEXT("Galería I"),TEXT("Galería II"),TEXT("Galería III")};
+		Ayuda=FString::Printf(TEXT("[E] %s · %s"),CotasIzado[Destino]>AlturaElevador?TEXT("Subir"):TEXT("Bajar"),Nombres[Destino]);
+		if(PisoDestino!=1 && PisoDestino!=4) Ayuda+=D.Y>90?TEXT(" · Centro para subir"):TEXT(" · Panel lateral para bajar");
 	}
+	else
+	{
+		for(int I=0;I<5;++I)
+		{
+			const FVector Boton=I==1?FVector(6315,1410,3620):FVector(I==0?5720:5670,2010,CotasIzado[I]);
+			if(I!=PisoDestino && FVector::Dist(Pie,Boton)<215) Destino=I;
+		}
+		if(Destino==INDEX_NONE) return false;
+		Ayuda=TEXT("[E] Llamar ascensor");
+	}
+	if(Usar && HasAuthority()) IniciarViaje(PisoDestino,Destino);
 	return true;
+}
+
+void APlanetaMinas::IniciarViaje(int32 Origen,int32 Destino)
+{
+	PisoOrigen=Origen;
+	PisoDestino=Destino;
+	EnMarcha=true;
+	AvanceElevador=0;
+	for(int I=0;I<5;++I) CerrarMuelle(I,true);
+	for(auto* R:{Reja,RejaSur})
+	{
+		R->SetVisibility(true);
+		R->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+	AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PisoElevador->GetComponentLocation(),.55f);
 }
 
 void APlanetaMinas::MoverElevador(float Dt)
 {
 	if(!EnMarcha) return;
-	AvanceElevador=FMath::Min(1.,AvanceElevador+Dt/8.);
+	AvanceElevador=FMath::Min(1.,AvanceElevador+Dt/FMath::Max(4.,FMath::Abs(CotasIzado[PisoDestino]-CotasIzado[PisoOrigen])/452.5));
 	const double T=FMath::SmoothStep(0.,1.,AvanceElevador);
-	AlturaElevador=AlturaControl*(Subiendo?T:1.-T);
+	AlturaElevador=FMath::Lerp(CotasIzado[PisoOrigen],CotasIzado[PisoDestino],T);
 	const FVector Centro=Muelle+FVector(0,0,AlturaElevador);
 	PisoElevador->SetRelativeLocation(Centro-FVector(0,0,28));
 	for(auto* L : {Baranda,GuiaMovil,Piloto,Reja,RejaSur}) L->SetRelativeLocation(Centro);
 	if(AvanceElevador>=1)
 	{
 		EnMarcha=false;
-		CerrarMuelle(Subiendo?1:0,false);
-		auto* Salida=Subiendo?RejaSur:Reja;
+		CerrarMuelle(PisoDestino,false);
+		auto* Salida=PisoDestino==1?RejaSur:Reja;
 		Salida->SetVisibility(false);
 		Salida->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PisoElevador->GetComponentLocation(),.38f);

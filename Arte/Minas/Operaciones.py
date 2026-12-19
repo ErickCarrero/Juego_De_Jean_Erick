@@ -61,6 +61,41 @@ for x,y,z in [(5720,2010,0),(6315,1410,3620)]:
     box((x,y,z+56),(48,52,112),3)
     box((x,y,z+118),(63,66,32),2)
     box((x,y,z+138),(49,52,9),10)
+# Los tres andenes del sector 21 comparten el vano oeste de la cabina.
+for dx in (-334,334):
+    for dy in (-334,334):
+        x,y=6150+dx,1850+dy
+        box((x,y,-4350),(53,53,7260),4)
+        rod((6150+dx*.87,1850+dy*.87,-7990),(6150+dx*.87,1850+dy*.87,-710),6,2)
+        for z in range(-7880,-720,375):
+            box((x,y,z),(75,77,42),3)
+            box((x,y,z+28),(58,63,11),8)
+    for z in range(-7945,-550,435):
+        beam((6150+dx,2184,z),(6150-dx,2184,z+435),35,35,4)
+        if dx>0:beam((6484,1516,z),(6484,2184,z+435),35,35,4)
+for n in range(3):
+    z=-3980-1880*n+150*(sin(21*pi/4+n)+sin(22*pi/4+n))
+    x,y,_=polar(21.5*pi/12,(4580-110*n)*cos(pi/24)-197,z)
+    box((5635,1850,z-40),(430,414,80),5)
+    for s in (-1,1):
+        for h in (55,106):box((5635,1850+s*195,z+h),(418,12,13),7)
+        box((5770,1850+s*195,z+52),(16,16,109),3)
+    # Adaptador trapezoidal desde el andén al borde de la galería.
+    a=V((x,y,z)); b=V((5420,1850,z))
+    v=V((.60876,.79335,0))*177
+    w=V((0,195,0))
+    loft([[p+V((0,0,d)) for p in (a-v,b-w,b+w,a+v)] for d in (-66,0)],5)
+    for s in (-1,1):
+        for h in (2,54,108):
+            d=V((0,0,h))
+            beam(a+s*v+d,b+s*w+d,15,12,7)
+        for t in (0,.5,1):
+            p=(a+s*v).lerp(b+s*w,t)
+            box(p+V((0,0,54)),(14,14,110),3)
+            box(p+V((0,0,115)),(18,18,18),10)
+    box((5670,2010,z+56),(48,52,112),3)
+    box((5670,2010,z+118),(63,66,32),2)
+    disc((5670,2010,z+138),23,10,10,16)
 # Cabina panorámica. Borde inferior a 24 cm del suelo.
 with con(T((8330,-1250,3620))):
     box((0,0,-53),(2640,1680,106),5)

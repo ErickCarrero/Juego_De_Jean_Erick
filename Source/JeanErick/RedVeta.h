@@ -78,6 +78,7 @@ public:
 	float Hasta=0,ProximaBusqueda=0;
 	bool PruebaSubio=false, PruebaBajo=false;
 	UPROPERTY(Replicated) int32 Bajas=0;
+	UPROPERTY(Replicated) uint32 ViasActivas=0;
 	UPROPERTY(Replicated) FVector_NetQuantize10 CarroPos;
 	UPROPERTY(Replicated) float CarroYaw=0;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);

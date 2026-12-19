@@ -335,7 +335,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(Accion==Mecanismo)
 	{
 		FString A;
-		if(!Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
+		if(!Mina->UsarPalanca(Cuerpo,true,A) && !Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
 	}
 	else if(Accion==Tomar && !M && IsValid(Objetivo) && Objetivo->Cerca(Cuerpo))
 	{
@@ -350,7 +350,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 		for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
 			if(Ultima && It->Pieza.Get()==Ultima){ V->Sacar(); Ultima->Recoger(Cuerpo); EnMano=*It; break; }
 	}
-	else if(Accion==Extraer && FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390)
+	else if(Accion==Extraer && (FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390 || (V && V->EnRampa() && V->Cerca(Cuerpo))))
 	{
 		for(TActorIterator<AExploradorVeta> Equipo(GetWorld());Equipo;++Equipo) if(!Equipo->Arquero)
 		{
@@ -426,14 +426,14 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(!Lleva) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
 		if(It->Cerca(Cuerpo) && (!Mejor || It->Pieza->GetDistanceTo(Cuerpo)<Mejor->Pieza->GetDistanceTo(Cuerpo))) Mejor=*It;
 	FString Texto;
-	const bool Maquina=Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
+	const bool Maquina=Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
 	if(!Maquina && !Cercano.IsValid())
 	{
 		if(Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
 		else if(Rampa && !Lleva) Texto=TEXT("[E] Subir a la nave");
 		if(Carro && (Lleva || EnCarro>0)) Texto+=Lleva?TEXT(" [T] Cargar"):TEXT(" [G] Retirar");
 		if(Lleva) Texto+=TEXT(" [G] Soltar");
-		if(Rampa && (Lleva || (Carro && EnCarro>0 && V->EnRampa()))) Texto+=TEXT(" [X] Extraer");
+		if((Rampa && Lleva) || (Carro && EnCarro>0 && V->EnRampa())) Texto+=TEXT(" [X] Extraer");
 	}
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
 	if(PC->WasInputKeyJustPressed(EKeys::E))
@@ -519,6 +519,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,UbicacionFilo);
 	DOREPLIFETIME(AExploradorVeta,RelojEquipo);
 	DOREPLIFETIME(AExploradorVeta,NivelEquipo);
+	DOREPLIFETIME(AExploradorVeta,ViasActivas);
 	DOREPLIFETIME(AExploradorVeta,CarroPos);
 	DOREPLIFETIME(AExploradorVeta,CarroYaw);
 }
@@ -714,8 +715,10 @@ void AExploradorVeta::Tick(float Dt)
 			const FVector L=ZonaRed?Puerto->Base->PuntoLlegada()+FVector(0,-80,0):T.TransformPosition(FVector(-4345,Arquero?5:205,104));
 			Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
 #if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+				Cuerpo->TeleportTo(T.TransformPosition(Arquero?FVector(-4255,1595,104):FVector(-4337,1783,104)),FRotator(0,-19.44,0));
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
-				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4240,60,104)),FRotator::ZeroRotator);
+				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4255,1595,104)),FRotator::ZeroRotator);
 #endif
 			PC->ClientSetRotation(FRotator(-12,0,0));
 			Cuerpo->bAlwaysRelevant=true;
@@ -749,7 +752,7 @@ void AExploradorVeta::Tick(float Dt)
 	if(HasAuthority())
 	{
 		EnCarro=V?V->Cantidad():0;
-		if(!Arquero) Maquinas=FIntVector(Mina->EnMarcha || Mina->AvanceElevador>0 ? (Mina->Subiendo?1:-1):0,FMath::RoundToInt(Mina->AvanceElevador*8000.),FMath::RoundToInt(Mina->SegundosSondeo*1000.f));
+		if(!Arquero) Maquinas=FIntVector(Mina->PisoOrigen*5+Mina->PisoDestino,FMath::RoundToInt(Mina->AvanceElevador*8000.),FMath::RoundToInt(Mina->SegundosSondeo*1000.f));
 	}
 	else if(!Arquero && Maquinas!=Visto)
 	{
@@ -869,6 +872,7 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			V->Actualizar(Cuerpo,Dt);
 			Conduce=V->Empujando();
+			ViasActivas=Mina->EstadoVias();
 			CarroPos=V->GetActorLocation();
 			CarroYaw=V->GetActorRotation().Yaw;
 		}
@@ -969,6 +973,7 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			Anterior=Acciones;
 		}
+		if(!Arquero) Mina->RecibirVias(ViasActivas);
 		if(!Arquero && V && !CarroPos.IsNearlyZero()) V->SetActorLocationAndRotation(CarroPos,FRotator(0,CarroYaw,0));
 		if(Arquero && V && Montado!=K->bPasajero)
 		{

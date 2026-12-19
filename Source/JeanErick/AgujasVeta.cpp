@@ -36,7 +36,7 @@ void APlanetaMinas::MontarAgujas()
 		A.Brazo=Pieza(TEXT("MandoVia"),A.Pos+FVector(0,0,58));
 		for(int M=0;M<2;++M)
 			A.Ruta[M]=Pieza(FString::Printf(TEXT("Aguja%d%d"),I,M),FVector::ZeroVector);
-		SeleccionarVia(I,I==0);
+		SeleccionarVia(I,false);
 	}
 }
 
@@ -61,9 +61,23 @@ void APlanetaMinas::AnimarPalancas(float Dt)
 
 bool APlanetaMinas::UsarPalanca(APawn* P,bool Usar,FString& Ayuda)
 {
-	static const TCHAR* Destinos[][2]={{TEXT("Túnel"),TEXT("Nave")},{TEXT("Puente"),TEXT("Descenso")},
-		{TEXT("Descenso"),TEXT("Galería 5")},{TEXT("Descenso"),TEXT("Galería 8")},
-		{TEXT("Descenso"),TEXT("Galería 10")},{TEXT("Gruta"),TEXT("Depósito")}};
+	static const TCHAR* Destinos[][2]={
+		{TEXT("Puente"),TEXT("Descenso")},
+		{TEXT("Descenso"),TEXT("Altos")},
+		{TEXT("Descenso"),TEXT("Galería 5")},
+		{TEXT("Descenso"),TEXT("Profundidades")},
+		{TEXT("Descenso"),TEXT("Galería 8")},
+		{TEXT("Descenso"),TEXT("Galería 10")},
+		{TEXT("Gruta"),TEXT("Depósito")},
+		{TEXT("Izquierda"),TEXT("Derecha")},
+		{TEXT("Anillo"),TEXT("Ascenso")},
+		{TEXT("Izquierda"),TEXT("Derecha")},
+		{TEXT("Izquierda"),TEXT("Derecha")},
+		{TEXT("Anillo"),TEXT("Descenso")},
+		{TEXT("Izquierda"),TEXT("Derecha")},
+		{TEXT("Izquierda"),TEXT("Derecha")},
+		{TEXT("Anillo"),TEXT("Descenso")}};
+	if(Agujas.Num()!=UE_ARRAY_COUNT(Destinos)) return false;
 	const FVector L=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 	for(int I=0;I<Agujas.Num();++I)
 	{
@@ -137,4 +151,18 @@ bool APlanetaMinas::SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Pu
 	}
 	Punto=M.TransformPosition(Q);
 	return true;
+}
+
+uint32 APlanetaMinas::EstadoVias() const
+{
+	uint32 Estado=0;
+	for(int I=0;I<Agujas.Num() && I<32;++I)
+		if(Agujas[I].Alterna) Estado|=1u<<I;
+	return Estado;
+}
+
+void APlanetaMinas::RecibirVias(uint32 Estado)
+{
+	for(int I=0;I<Agujas.Num() && I<32;++I)
+		if(Agujas[I].Alterna!=bool(Estado & (1u<<I))) SeleccionarVia(I,!Agujas[I].Alterna);
 }
