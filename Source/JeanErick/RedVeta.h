@@ -91,6 +91,24 @@ private:
 	UPROPERTY(Replicated) FIntPoint PorVender=FIntPoint::ZeroValue;
 	FIntPoint Existencias=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) int32 MetaCuota=300;
+	TWeakObjectPtr<class ANaveTiendaBlockout> Puerto;
+	UPROPERTY(Replicated) uint8 ZonaRed=0; // 0 mina, 1 nave, 2 puerto
+	UPROPERTY(Replicated) bool EnPuerto=false;
+	UPROPERTY(Replicated) int32 SegundosViaje=0;
+	float Llegada=0;
+	float ProximaPuerta=0;
+	bool EnMostrador=false;
+	bool TodosDentro() const;
+	bool EnCaja() const;
+	AExploradorVeta* Capitan() const;
+	void Ruta(float Hora);
+	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);
+	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe);
+#if !UE_BUILD_SHIPPING
+	void ProbarRuta(float Hora);
+	int32 Etapa=0;
+	float Siguiente=0;
+#endif
 	bool EnRampa=false;
 	UPROPERTY(Replicated) int32 Ranura=0;
 	UPROPERTY(Replicated) int32 EstadoArchivo=0;

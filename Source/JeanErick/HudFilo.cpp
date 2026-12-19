@@ -1176,9 +1176,11 @@ void SHudFilo::RefrescarObjetivos()
 			Cuenta+=FString::Printf(TEXT("\nTus créditos %d  ·  Aportaste %d"),Saldo,Aportado);
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"),Pagado,Equipo->MetaCuota),Cumplida});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?FString::Printf(TEXT("Autoguardado · Equipo %d"),Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
-			if(Yo->EnRampa && Venta>0) Lista.Add({FString::Printf(TEXT("[Y] Vender tu carga · %d cr"),Venta),false});
-			if(Yo->EnRampa && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
+			if(Yo->EnMostrador && Venta>0) Lista.Add({FString::Printf(TEXT("[Y] Vender tu carga · %d cr"),Venta),false});
+			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
 		}
+		if(Yo && Yo->ZonaRed==1 && Equipo)
+			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Veta-9")):FString(TEXT("Destino · Puerto Madera")),false});
 		if(Guia.IsEmpty()) Guia=FString::Printf(TEXT("Bajas en equipo · %d"),Total);
 		ObjetivoVeta=FString::Printf(TEXT("Vagón %d/6 · Bodega %d · %d cr"),Vagon,Stock,Precio);
 	}

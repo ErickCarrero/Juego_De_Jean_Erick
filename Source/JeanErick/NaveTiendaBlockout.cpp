@@ -2851,14 +2851,14 @@ void ANaveTiendaBlockout::RepartirMuestras()
 void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	const bool PatrullaRed=FParse::Param(FCommandLine::Get(),TEXT("RedVeta"));
+	if(PatrullaRed)
 	{
 		SetActorTickEnabled(false);
 		const FVector LugarRed=GetActorTransform().TransformPosition(FVector(-6000.f,-(Ancho+30000.f),4000.f));
 		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
 		if(Planeta.IsValid()) Planeta->MostrarNave(true);
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d"),Planeta.IsValid(),int(GetNetMode()));
-		return;
 	}
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
 	auto Pintura = [this](UInstancedStaticMeshComponent* M, FLinearColor Color)
@@ -3272,8 +3272,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	// La mercancía de demostración solo existe en sesiones sin guardado.
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaMuestras")) || FParse::Param(FCommandLine::Get(),TEXT("FotosDistrito")))
 		RepartirMuestras();
-	CrearContratos();
-	CrearHud();
+	if(!PatrullaRed){CrearContratos();CrearHud();}
 	CrearEmpleado();
 
 	// La nave del jugador es un lugar aparte: se crea lejos de la tienda y se llega por la puerta del fondo.
@@ -3285,6 +3284,20 @@ void ANaveTiendaBlockout::BeginPlay()
 		Base = GetWorld()->SpawnActor<ANaveBase>(ANaveBase::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
 
+	if(PatrullaRed)
+	{
+		if(Decor.IsValidIndex(DCriatura)) Decor[DCriatura]->SetVisibility(false);
+		ColocarPuertaTienda();
+		PintarCartelTienda();
+		for(AActor* ZonaRed : {static_cast<AActor*>(this),static_cast<AActor*>(Base.Get())})
+		{
+			if(!ZonaRed) continue;
+			ZonaRed->SetNetAddressable();
+			TInlineComponentArray<UPrimitiveComponent*> Partes(ZonaRed);
+			for(auto* Parte:Partes) if(Parte->IsCollisionEnabled()) Parte->SetNetAddressable();
+		}
+		return;
+	}
 	// Personaje Filo: el kit va en el jugador. Afuera de la entrada hay una zona de prueba con monstruos.
 	if (APawn* Jugador = UGameplayStatics::GetPlayerPawn(this, 0))
 	{

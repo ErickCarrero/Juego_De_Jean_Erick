@@ -350,6 +350,7 @@ protected:
 	TObjectPtr<UMaterialInterface> MaterialBase;
 
 private:
+	friend class AExploradorVeta;
 	void ActualizarDuo(float Dt,APlayerController* PC,APawn* P);
 	void CerrarDuo();
 	void EntradaWeb(APlayerController* Segundo);

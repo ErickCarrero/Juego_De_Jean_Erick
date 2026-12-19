@@ -1,4 +1,6 @@
 #include "RedVeta.h"
+#include "NaveTiendaBlockout.h"
+#include "NaveBase.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Crc.h"
@@ -189,6 +191,98 @@ void AExploradorVeta::GuardarCuentas()
 	UE_LOG(LogTemp,Display,TEXT("CUENTAS_GUARDADAS ranura=%d rev=%d"),Ranura,Revision);
 }
 
+AExploradorVeta* AExploradorVeta::Capitan() const
+{
+	if(!Arquero) return const_cast<AExploradorVeta*>(this);
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero) return *It;
+	return nullptr;
+}
+bool AExploradorVeta::TodosDentro() const
+{
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+		if(!IsValid(It->Cuerpo) || It->ZonaRed!=1 || It->Salud<=0) return false;
+	return true;
+}
+bool AExploradorVeta::EnCaja() const
+{
+	return ZonaRed==2 && Puerto.IsValid() && IsValid(Cuerpo) &&
+		FVector::Dist(Cuerpo->GetActorLocation(),Puerto->PosicionVentas())<330;
+}
+void AExploradorVeta::ConfirmarVenta_Implementation(int32 Importe)
+{
+	if(Cuerpo) AudioJE::Local(Cuerpo,TEXT("Mercado_Venta"));
+	Aviso=FString::Printf(TEXT("Venta · +%d cr"),Importe);
+	Hasta=GetWorld()->GetTimeSeconds()+2.4f;
+}
+void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
+{
+	auto* Jefe=Capitan();
+	auto* Base=Puerto.IsValid()?Puerto->Base.Get():nullptr;
+	if(!Jefe || !Base || !Mina.IsValid() || !IsValid(Cuerpo) || Desde!=ZonaRed || Jefe->SegundosViaje) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	const float Ahora=GetWorld()->GetTimeSeconds();
+	if(!K || K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas() || Ahora<ProximaPuerta) return;
+	const FVector P=Cuerpo->GetActorLocation();
+	if(Consola)
+	{
+		if(Desde!=1 || FVector::Dist(P,Base->PosicionConsolaCentral())>300 || !TodosDentro() || Ahora<Jefe->Llegada+.8f) return;
+		Jefe->Llegada=Ahora+3;
+		Jefe->SegundosViaje=3;
+		Jefe->ForceNetUpdate();
+		return;
+	}
+	FVector Destino;
+	FRotator Giro;
+	uint8 Nueva=1;
+	if(Desde==1)
+	{
+		if(FVector::Dist(P,Base->PosicionEscotilla())>315) return;
+		Nueva=Jefe->EnPuerto?2:0;
+		Destino=Nueva==2?Puerto->PosicionPuertaNave()+Puerto->GetActorRotation().RotateVector(FVector(-365,215,105)):
+			Mina->PosicionRampa()+FVector(155,-125,115);
+		Giro=Nueva==2?FRotator(-6,Puerto->GetActorRotation().Yaw+154,0):Mina->GiroLlegada();
+	}
+	else
+	{
+		if(Desde==0 && (Jefe->EnPuerto || FVector::Dist(P,Mina->PosicionRampa())>=390)) return;
+		if(Desde==2 && (!Jefe->EnPuerto || FVector::Dist(P,Puerto->PosicionPuertaNave())>=345)) return;
+		Destino=Base->PuntoLlegada();
+		Giro=Base->GiroLlegada();
+	}
+	const FVector Lado=FRotator(0,Giro.Yaw,0).RotateVector(FVector(0,Arquero?-80:80,0));
+	if(!Cuerpo->TeleportTo(Destino+Lado,FRotator(0,Giro.Yaw,0)) && !Cuerpo->TeleportTo(Destino,FRotator(0,Giro.Yaw,0))) return;
+	Cuerpo->GetCharacterMovement()->StopMovementImmediately();
+	if(auto* PC=Cast<APlayerController>(GetOwner())) PC->ClientSetRotation(Giro);
+	ZonaRed=Nueva;
+	ProximaPuerta=Ahora+.65f;
+	ForceNetUpdate();
+	UE_LOG(LogTemp,Display,TEXT("PUERTO_PASO archer=%d desde=%d zona=%d"),Arquero,Desde,Nueva);
+}
+void AExploradorVeta::Ruta(float Hora)
+{
+	if(!Puerto.IsValid()) for(TActorIterator<ANaveTiendaBlockout> It(GetWorld());It;++It)
+		if(It->Base.IsValid()){Puerto=*It;break;}
+	if(Arquero || !Puerto.IsValid() || !Puerto->Base.IsValid()) return;
+	if(HasAuthority() && SegundosViaje)
+	{
+		SegundosViaje=FMath::Max(0,FMath::CeilToInt(Llegada-Hora));
+		if(!SegundosViaje)
+		{
+			EnPuerto=!EnPuerto;
+			ForceNetUpdate();
+			UE_LOG(LogTemp,Display,TEXT("PUERTO_ATRAQUE puerto=%d"),EnPuerto);
+		}
+	}
+	auto* Base=Puerto->Base.Get();
+	const int32 Mundo=EnPuerto?ANaveBase::MundoPuerto:ANaveBase::MundoMinas;
+	if(Base->MundoActual()!=Mundo)
+	{
+		Base->FijarMundoActual(Mundo);
+		Base->FijarRumbo(EnPuerto?ANaveBase::MundoMinas:ANaveBase::MundoPuerto);
+		AudioJE::Mundo(Base,TEXT("Cabina_Instalar"),Base->PosicionConsolaCentral());
+	}
+}
+
 void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 {
 	using namespace Patrulla;
@@ -201,6 +295,7 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 	{
 		if(Precio<=0 || Unidades<=0) return;
 		Saldo+=Precio;
+		ConfirmarVenta(Precio);
 		Equipo.Bodega-=Unidades;
 		Equipo.ValorBodega-=Precio;
 		Unidades=Precio=0;
@@ -231,11 +326,12 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
 	if(Accion>=Vender)
 	{
-		if(FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390) return;
+		if(!EnCaja() && (Accion==Vender || ZonaRed!=0 || FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390)) return;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 			if(!It->Arquero){Liquidar(**It,Accion);break;}
 		return;
 	}
+	if(ZonaRed!=0) return;
 	if(Accion==Mecanismo)
 	{
 		FString A;
@@ -281,19 +377,50 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC)
 {
 	using namespace Patrulla;
-	EnRampa=false;
+	EnRampa=EnMostrador=false;
 	if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	const bool Carro=V && V->Cerca(Cuerpo);
 	const bool Lleva=K->ManosOcupadas()>0;
 	const bool Rampa=FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390;
 	EnRampa=Rampa;
-	if(Rampa)
+	if(Rampa || EnCaja())
 	{
-		if(PC->WasInputKeyJustPressed(EKeys::Y)){Operar(Vender,nullptr);return;}
 		if(PC->WasInputKeyJustPressed(EKeys::U)){Operar(Diez,nullptr);return;}
 		if(PC->WasInputKeyJustPressed(EKeys::I)){Operar(Cincuenta,nullptr);return;}
 		if(PC->WasInputKeyJustPressed(EKeys::O)){Operar(Completar,nullptr);return;}
+	}
+	EnMostrador=EnCaja();
+	if(EnMostrador && PC->WasInputKeyJustPressed(EKeys::Y)){Operar(Vender,nullptr);return;}
+	if(ZonaRed!=0)
+	{
+		auto* Jefe=Capitan();
+		if(!Jefe || !Puerto.IsValid() || !Puerto->Base.IsValid()) return;
+		auto* Base=Puerto->Base.Get();
+		const FVector Lugar=Cuerpo->GetActorLocation();
+		const bool Usar=PC->WasInputKeyJustPressed(EKeys::E);
+		if(ZonaRed==1)
+		{
+			if(Jefe->SegundosViaje) Ayuda=FString::Printf(TEXT("En tránsito · %d s"),Jefe->SegundosViaje);
+			else if(FVector::Dist(Lugar,Base->PosicionConsolaCentral())<=300)
+			{
+				Ayuda=!TodosDentro()?TEXT("Esperando al compañero a bordo"):Jefe->EnPuerto?TEXT("[E] Viajar a Veta-9"):TEXT("[E] Viajar a Puerto Madera");
+				if(Usar) Cruzar(1,true);
+			}
+			else if(FVector::Dist(Lugar,Base->PosicionEscotilla())<=315)
+			{
+				Ayuda=Jefe->EnPuerto?TEXT("[E] Entrar en la tienda"):TEXT("[E] Salir a la mina");
+				if(Usar) Cruzar(1,false);
+			}
+			else Ayuda=Jefe->EnPuerto?TEXT("Puerto Madera · ve a la escotilla"):TEXT("Veta-9 · usa la consola central");
+		}
+		else if(FVector::Dist(Lugar,Puerto->PosicionPuertaNave())<345)
+		{
+			Ayuda=TEXT("[E] Volver a la nave");
+			if(Usar) Cruzar(2,false);
+		}
+		else if(Hora>=Hasta) Ayuda=EnMostrador?TEXT("Mostrador de ventas"):TEXT("Lleva tu carga al mostrador VENTAS");
+		return;
 	}
 	ACargaPatrulla* Mejor=nullptr;
 	if(!Lleva) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
@@ -303,6 +430,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(!Maquina && !Cercano.IsValid())
 	{
 		if(Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
+		else if(Rampa && !Lleva) Texto=TEXT("[E] Subir a la nave");
 		if(Carro && (Lleva || EnCarro>0)) Texto+=Lleva?TEXT(" [T] Cargar"):TEXT(" [G] Retirar");
 		if(Lleva) Texto+=TEXT(" [G] Soltar");
 		if(Rampa && (Lleva || (Carro && EnCarro>0 && V->EnRampa()))) Texto+=TEXT(" [X] Extraer");
@@ -313,6 +441,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		if(Maquina) Operar(Mecanismo,nullptr);
 		else if(Cercano.IsValid()) Abrir(Cercano.Get());
 		else if(Mejor) Operar(Tomar,Mejor);
+		else if(Rampa && !Lleva) Cruzar(0,false);
 	}
 	else if(PC->WasInputKeyJustPressed(EKeys::G)) Operar(Lleva?Dejar:Retirar,nullptr);
 	else if(PC->WasInputKeyJustPressed(EKeys::X)) Operar(Extraer,nullptr);
@@ -370,6 +499,9 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
+	DOREPLIFETIME(AExploradorVeta,ZonaRed);
+	DOREPLIFETIME(AExploradorVeta,EnPuerto);
+	DOREPLIFETIME(AExploradorVeta,SegundosViaje);
 	DOREPLIFETIME(AExploradorVeta,Ranura);
 	DOREPLIFETIME(AExploradorVeta,EstadoArchivo);
 	DOREPLIFETIME(AExploradorVeta,Creditos);
@@ -496,6 +628,67 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 #endif
 }
 
+#if !UE_BUILD_SHIPPING
+void AExploradorVeta::ProbarRuta(float Hora)
+{
+	using namespace Patrulla;
+	auto* J=Capitan();
+	if(!J || !Puerto.IsValid() || !Puerto->Base.IsValid() || Hora<Siguiente) return;
+	auto* Base=Puerto->Base.Get();
+	if(!Arquero && !PasoQA)
+	{
+		Creditos.X=260;
+		if(Ranura && !Revision){Existencias.X=Bodega=1;PorVender.X=ValorBodega=35;}
+		PasoQA=1;
+	}
+	if(!Etapa && J->PorVender.Y!=70) return;
+	auto Situar=[&](FVector Pos,float Yaw)
+	{
+		if(Arquero) return;
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+		{
+			const FVector Lugar=Pos+FVector(0,It->Arquero?-85:85,104);
+			It->Cuerpo->TeleportTo(Lugar,FRotator(0,Yaw,0));
+			if(auto* PC=Cast<APlayerController>(It->GetOwner())) PC->ClientSetRotation(FRotator(-10,Yaw,0));
+		}
+	};
+	float EsperaQA=.85f;
+	switch(Etapa)
+	{
+	case 0: if(Arquero) Operar(Vender,nullptr); else Cruzar(0,false); break;
+	case 1:
+		if(!Arquero)
+		{
+			Cuerpo->TeleportTo(Base->PosicionConsolaCentral()+FVector(-210,85,100),FRotator::ZeroRotator);
+			Cruzar(1,true);
+			UE_LOG(LogTemp,Display,TEXT("PUERTO_ESPERA bloqueo=%d"),!SegundosViaje && !TodosDentro());
+		}
+		break;
+	case 2: if(Arquero) Cruzar(0,false);break;
+	case 3: if(!Arquero) Cruzar(1,true); EsperaQA=3.6f;break;
+	case 4: Situar(Base->PosicionEscotilla()+FVector(175,0,0),180);break;
+	case 5: Cruzar(1,false);break;
+	case 6: Situar(Puerto->PosicionVentas()-Puerto->GetActorForwardVector()*208,0);break;
+	case 7: if(Arquero) Operar(Vender,nullptr);break;
+	case 8: if(Arquero) Operar(Vender,nullptr);break;
+	case 9: if(Arquero) Operar(Cincuenta,nullptr);break;
+	case 10: if(Arquero) Operar(Diez,nullptr);break;
+	case 11: if(!Arquero) Operar(Completar,nullptr);break;
+	case 12: FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventas.png"),true,false); EsperaQA=1.6f;break;
+	case 13: Situar(Puerto->PosicionPuertaNave()+FVector(-212,85,0),0);break;
+	case 14: Cruzar(2,false);break;
+	case 15: Situar(Base->PosicionConsolaCentral()+FVector(-210,0,0),0);break;
+	case 16: if(Arquero) Cruzar(1,true); EsperaQA=3.6f;break;
+	case 17: Situar(Base->PosicionEscotilla()+FVector(175,0,0),180);break;
+	case 18: Cruzar(1,false);break;
+	default: return;
+	}
+	UE_LOG(LogTemp,Display,TEXT("PUERTO_QA fase=%d zona=%d puerto=%d caja=%d pos=%s"),Etapa,ZonaRed,J->EnPuerto,EnCaja(),*Cuerpo->GetActorLocation().ToString());
+	++Etapa;
+	Siguiente=Hora+EsperaQA;
+}
+#endif
+
 void AExploradorVeta::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -507,6 +700,7 @@ void AExploradorVeta::Tick(float Dt)
 	auto* PC=Cast<APlayerController>(GetOwner());
 	if(HasAuthority() && !Cuerpo && PC) Cuerpo=PC->GetCharacter();
 	if(!IsValid(Cuerpo) || (PC && PC->GetPawn()!=Cuerpo)) return;
+	Ruta(GetWorld()->GetTimeSeconds());
 	const bool Local=Cuerpo->IsLocallyControlled();
 	if(!HasAuthority() && Arquero && !Local) return;
 	const auto T=Mina->GetActorTransform();
@@ -515,7 +709,9 @@ void AExploradorVeta::Tick(float Dt)
 	{
 		if(HasAuthority())
 		{
-			const FVector L=T.TransformPosition(FVector(-4345,Arquero?5:205,104));
+			const auto* Jefe=Capitan();
+			if(Arquero && Jefe && (Jefe->EnPuerto || Jefe->SegundosViaje) && Puerto.IsValid() && Puerto->Base.IsValid()) ZonaRed=1;
+			const FVector L=ZonaRed?Puerto->Base->PuntoLlegada()+FVector(0,-80,0):T.TransformPosition(FVector(-4345,Arquero?5:205,104));
 			Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
 #if !UE_BUILD_SHIPPING
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -528,8 +724,16 @@ void AExploradorVeta::Tick(float Dt)
 		if(!K)
 		{
 			K=NewObject<UKitFilo>(Cuerpo,TEXT("KitFilo"));
-			K->Zona=[](){return UKitFilo::EZona::Veta;};
-			K->PuntoReaparicion=[T,J2=Arquero](UKitFilo::EZona){
+			K->Zona=[Yo=TWeakObjectPtr<AExploradorVeta>(this)](){
+				if(Yo.IsValid() && Yo->ZonaRed) return Yo->ZonaRed==1?UKitFilo::EZona::Nave:UKitFilo::EZona::Tienda;
+				return UKitFilo::EZona::Veta;
+			};
+			K->PuntoReaparicion=[T,J2=Arquero,Yo=TWeakObjectPtr<AExploradorVeta>(this)](UKitFilo::EZona){
+				if(Yo.IsValid() && Yo->ZonaRed && Yo->Puerto.IsValid() && Yo->Puerto->Base.IsValid())
+				{
+					Yo->ZonaRed=1;
+					return FTransform(Yo->Puerto->Base->GiroLlegada(),Yo->Puerto->Base->PuntoLlegada()+FVector(0,J2?-80:80,0));
+				}
 				return FTransform(FRotator::ZeroRotator,T.TransformPosition(FVector(-4345,J2?5:205,104)));
 			};
 			K->RegisterComponent();
@@ -567,19 +771,7 @@ void AExploradorVeta::Tick(float Dt)
 		using namespace Patrulla;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero)
 		{
-			if(!Arquero && !PasoQA)
-			{
-				// Saldo de pruebas para comprobar el último aporte con sobrante.
-				Creditos.X=260;
-				if(Ranura && !Revision){Existencias.X=Bodega=1;PorVender.X=ValorBodega=35;}
-				PasoQA=1;
-			}
-			if(Arquero && PasoQA==5 && Hora>6 && It->PorVender.Y==70){Operar(Vender,nullptr);PasoQA++;}
-			else if(Arquero && PasoQA==6 && Hora>6.5f){Operar(Vender,nullptr);PasoQA++;}
-			else if(Arquero && PasoQA==7 && Hora>7){Operar(Cincuenta,nullptr);PasoQA++;}
-			else if(Arquero && PasoQA==8 && Hora>7.5f){Operar(Diez,nullptr);PasoQA++;}
-			else if(!Arquero && PasoQA==1 && Aportes.Y==60){Operar(Completar,nullptr);PasoQA++;}
-			else if(Arquero && PasoQA==9 && Hora>8.5f){Operar(Completar,nullptr);PasoQA++;}
+			ProbarRuta(Hora);
 			if(int(Hora)!=int(Hora-Dt))
 				UE_LOG(LogTemp,Display,TEXT("CUOTA_QA saldos=%d,%d aportes=%d,%d bodega=%d valor=%d"),It->Creditos.X,It->Creditos.Y,It->Aportes.X,It->Aportes.Y,It->Bodega,It->ValorBodega);
 			if(Arquero && int(Hora)==10 && int(Hora-Dt)==9) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Cuota.png"),true,false);
@@ -712,8 +904,8 @@ void AExploradorVeta::Tick(float Dt)
 				}
 			}
 			if(!Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
-			if(!Arquero && Hora>(EconomiaQA?35:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(Arquero && Hora>(EconomiaQA?13:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!Arquero && Hora>(EconomiaQA?65:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif
 		Espera-=Dt;

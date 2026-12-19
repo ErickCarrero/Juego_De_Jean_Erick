@@ -1,6 +1,6 @@
 # Patrulla de Veta-9 · cooperativo nativo experimental
 
-Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también simula la partida y acepta un invitado. Los jugadores entran directamente en la colonia, sin abrir la tienda ni compartir pantalla. La prueba está centrada en explorar y combatir en pareja.
+Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también simula la partida y acepta un invitado. Los jugadores empiezan en la colonia y pueden viajar juntos a Puerto Madera para vender la carga y volver a la misma mina.
 
 ## Antes de entrar
 
@@ -21,12 +21,19 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 9. Para subir juntos, entren en el centro de la plataforma antes de pulsar **E**. Cualquiera puede llamar al ascensor desde el desembarco si está en el otro piso. En operaciones, **E** en la consola inicia un único ciclo del taladro de 60 segundos.
 10. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
 
+## Ida y vuelta a Puerto Madera
+
+1. Asegura la mercancía con **X** al pie de la rampa. Suelta el manillar o baja del vagón. Con las manos libres pulsa **E** en la rampa para subir. El compañero puede seguir explorando mientras esperas.
+2. Cuando todos los jugadores conectados estén a bordo, cualquiera puede pulsar **E** junto al holograma central para viajar. El trayecto dura tres segundos. La escotilla permanece bloqueada durante el viaje.
+3. Usa **E** en la escotilla para entrar en la tienda. Busca el mostrador **VENTAS**. Cada jugador vende únicamente su parte de la bodega.
+4. Vuelve a la nave por la puerta **A LA NAVE** con **E**. Reúnete con el compañero y activa el holograma con **E**. Al terminar el viaje, **E** en la escotilla devuelve a cada uno a la rampa de Veta-9. La visita al puerto no genera otra mina.
+
 ## Créditos individuales y cuota común
 
 Cada puesto de la patrulla empieza con 0 cr. La cuota inicial del equipo es de 300 cr por defecto, configurable con `je.CuotaInicial`. La bodega cuenta para ambos. El dinero de una venta se acredita únicamente al dueño de la mercancía.
 
-- En la rampa, **Y** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
-- Junto a la rampa, **U** aporta hasta 10 cr, **I** hasta 50 cr y **O** intenta cubrir lo que falta. El servidor limita cada aporte al saldo del jugador y al importe pendiente. No hay aportes automáticos ni devoluciones.
+- En el mostrador VENTAS de Puerto Madera, **Y** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
+- En el mostrador de ventas o junto a la rampa, **U** aporta hasta 10 cr, **I** hasta 50 cr y **O** intenta cubrir lo que falta. El servidor limita cada aporte al saldo del jugador y al importe pendiente. No hay aportes automáticos ni devoluciones.
 - El HUD indica tus créditos, tu aporte acumulado y el total de la cuota. Cumplirla marca el objetivo y cierra los aportes. La patrulla puede seguir explorando.
 - Las cuentas pertenecen a las plazas de Filo y Archer. Todo invitado que entre ocupa la plaza de Archer y puede gastar su saldo en la cuota. Usa una ranura distinta para otro compañero o elige **0** para una partida temporal. La campaña individual permanece separada.
 
@@ -40,7 +47,7 @@ En la PC anfitriona, cada equipo alterna dos archivos en `Saved/Patrullas`. Para
 
 El servidor controla enemigos, impactos, vida y reaparición. La partida usa replicación de movimiento y llamadas remotas para las acciones de Archer. La representación de algunos efectos y animaciones del compañero aún es parcial. Los contadores individuales de progresión son provisionales.
 
-El recorrido completo de campaña, contratos, tienda, inventario permanente compartido, trampas y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+El recorrido completo de campaña, contratos, clientes y vitrinas de la tienda, mejoras de la nave, inventario permanente compartido, trampas y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
 
 ## Prueba local automatizada
 
@@ -48,7 +55,7 @@ Usar dos procesos de desarrollo con los argumentos normales de patrulla, servido
 
 Buscar en ambos registros `CARGA_QA` con la plataforma a 3620 y después a 0, las dos posiciones en la Sima, `SIMARED aranas=7 matriarcas=1` y dos muestras al morir la jefa. El anfitrión debe registrar una única línea `PATRULLA_BODEGA unidades=1 valor=70`. Los totales de bodega se leen del actor de Filo en las dos instancias.
 
-Para probar persistencia, usa perfiles de prueba nuevos, añade `-Pacifico -GuardarQA -RedEconomiaQA` a la prueba de carga y `-RanuraVeta=3` solo en el servidor. Cierra los dos procesos y repite con los mismos directorios, sustituyendo `-RedCargaQA -RedEconomiaQA` por `-ReanudarQA`. Comprueba `REANUDAR_QA` en ambos registros. Estas pruebas escriben en `CuentasQA`, separado del guardado normal.
+Para probar persistencia, usa perfiles de prueba nuevos, añade `-Pacifico -GuardarQA -RedEconomiaQA` a la prueba de carga y `-RanuraVeta=3` solo en el servidor. La prueba de economía ahora comprueba que el anfitrión no pueda despegar solo y que el invitado no cobre en la mina. Ambos pasan por la escotilla, venden en el mostrador, pagan la cuota y regresan. Para acortar la prueba se colocan automáticamente junto a los puntos de interacción. Revisa las líneas `PUERTO_PASO`, los dos eventos `PUERTO_ATRAQUE` y la captura `Ventas.png`. Cierra los dos procesos y repite con los mismos directorios, sustituyendo `-RedCargaQA -RedEconomiaQA` por `-ReanudarQA`. Comprueba `REANUDAR_QA` en ambos registros. Estas pruebas escriben en `CuentasQA`, separado del guardado normal.
 
 ## Referencia técnica
 
