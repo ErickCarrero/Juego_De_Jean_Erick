@@ -1,0 +1,38 @@
+{
+  "SM_M_NCLaja": {
+    "tris": 3080,
+    "tag": "Laja"
+  },
+  "SM_M_NCRisco": {
+    "tris": 62718,
+    "tag": "Risco"
+  },
+  "SM_M_NCNido": {
+    "tris": 830,
+    "tag": "Nido"
+  },
+  "SM_M_NCSombreros": {
+    "tris": 48786,
+    "tag": "Fosil"
+  },
+  "SM_M_NCLeviatan": {
+    "tris": 24500,
+    "tag": "Marfil"
+  },
+  "SM_M_NCOrquideas": {
+    "tris": 6432,
+    "tag": "Fosil"
+  },
+  "SM_M_NCCostillas": {
+    "tris": 21960,
+    "tag": "Fosil"
+  },
+  "SM_M_NCGeoda": {
+    "tris": 21308,
+    "tag": "Fosil"
+  },
+  "SM_M_NCVelo": {
+    "tris": 648,
+    "tag": "Velo"
+  }
+}

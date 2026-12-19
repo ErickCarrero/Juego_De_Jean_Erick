@@ -47,3 +47,7 @@ Comparar 12_veta9_gruta con 12b_veta9_corriente, tomada un segundo después con 
 ## [Legado industrial](Legado/LEEME.md)
 
 Revestimiento de la colonia, la entrada, las cubiertas, la estación de bombeo y el pozo. Regenerar después de modificar las mallas base de Minas. Consultar [antes y después](Legado/Comparar.html).
+
+## [Nácar · Gruta del leviatán](Nacar/LEEME.md)
+
+La base de Minas conserva las colisiones. Nácar viste el cauce, los fósiles, los hongos y las geodas de la gruta. Para regenerar, leer primero el orden de exportación de los LOD de Blender. [Abrir las diez comparaciones](Nacar/Comparar.html).

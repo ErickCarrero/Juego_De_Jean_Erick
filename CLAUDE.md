@@ -191,3 +191,7 @@ Consultar [la guía V0](Arte/Guia-arte.md) y [las pruebas](Arte/V0/LEEME.md) ant
 ## Veta-9 · Colonia y pozo
 
 La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de Blender. La colisión permanece en las originales de Minas. Para comparar desde el jugador, usar `-ValidarVeta -FotosLegado` con un directorio de pruebas y añadir `-VetaOriginal` para ver la base.
+
+## Veta-9 · Gruta del leviatán
+
+[Nácar](Arte/Minas/Nacar/LEEME.md) monta nueve piezas de Blender sobre la colisión original de la gruta y conserva el agua y el recorrido. Comparación desde el jugador con `-ValidarVeta -FotosNacar`, añadiendo `-GrutaOriginal` para ver solo el cambio de la gruta. La importación de los LOD necesita `-ExecutePythonScript` con renderizado. Ejecutar `Inspeccion.py` tras regenerar para comparar el suelo visible con el de colisión en las tres franjas del cauce.

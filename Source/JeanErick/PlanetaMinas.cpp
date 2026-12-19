@@ -505,6 +505,58 @@ void APlanetaMinas::PonerMallas3D()
 		}
 		UE_LOG(LogTemp,Display,TEXT("VETA9 LEGADO piezas=%d"),Legado.Num());
 	}
+	// Nácar comparte el origen de la gruta y nunca interviene en las consultas físicas.
+	// La cueva original conserva la superficie transitable, los proyectiles y el agua.
+	if(bPozo && !FParse::Param(FCommandLine::Get(),TEXT("VetaOriginal")) && !FParse::Param(FCommandLine::Get(),TEXT("GrutaOriginal")))
+	{
+		const TCHAR* Nombres[]={TEXT("Laja"),TEXT("Risco"),TEXT("Sombreros"),TEXT("Leviatan"),TEXT("Costillas"),TEXT("Orquideas"),TEXT("Nido"),TEXT("Geoda"),TEXT("Velo")};
+		TArray<UStaticMesh*> Nacar;
+		for(const TCHAR* Nombre : Nombres)
+		{
+			auto* Modelo=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Nacar/SM_M_NC%s.SM_M_NC%s"),Nombre,Nombre));
+			if(!Modelo)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("VETA9 falta NC%s, se conserva la gruta original"),Nombre);
+				break;
+			}
+			Nacar.Add(Modelo);
+		}
+		if(Nacar.Num()==UE_ARRAY_COUNT(Nombres))
+		{
+			for(UStaticMeshComponent* C : Piezas3D)
+			{
+				if(C && C->GetStaticMesh() && C->GetStaticMesh()->GetFName()==TEXT("SM_M_Gruta"))
+				{
+					C->SetVisibility(false);
+					C->SetHiddenInGame(true);
+					C->SetCastShadow(false);
+					break;
+				}
+			}
+			for(int32 I=0;I<Nacar.Num();++I)
+			{
+				auto* C=NewObject<UStaticMeshComponent>(this,*FString::Printf(TEXT("Nacar%s"),Nombres[I]));
+				C->SetupAttachment(Raiz);
+				C->SetMobility(EComponentMobility::Movable);
+				C->SetStaticMesh(Nacar[I]);
+				C->SetRelativeLocation(DesfaseGruta());
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				C->SetGenerateOverlapEvents(false);
+				C->SetCanEverAffectNavigation(false);
+				const FName Sector(Nombres[I]);
+				C->SetCastShadow(Sector!=TEXT("Orquideas") && Sector!=TEXT("Velo"));
+				C->RegisterComponent();
+				Piezas3D.Add(C);
+			}
+			// Rebotes sin sombra. Mantener la salida, el cráneo y el salto legibles desde las dos orillas.
+			const FVector BaseGruta=DesfaseGruta()+FVector(0,0,ZGruta);
+			Luz(BaseGruta+FVector(8580,1130,1180), FLinearColor(1.f,.74f,.56f), 51, 1640);
+			Luz(BaseGruta+FVector(10350,-638,704), FLinearColor(.61f,.26f,1.f), 18, 1210);
+			Luz(BaseGruta+FVector(6090,1120,503), FLinearColor(.15f,.88f,.92f), 18, 1130);
+			Luz(BaseGruta+FVector(4510,-440,580), FLinearColor(.25f,.73f,1.f), 24, 1240);
+			UE_LOG(LogTemp,Display,TEXT("VETA9 NACAR piezas=%d"),Nacar.Num());
+		}
+	}
 	if (bPozo)
 	{
 		MontarAgujas();

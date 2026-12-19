@@ -3485,6 +3485,44 @@ void ANaveTiendaBlockout::BeginPlay()
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("FotosNacar")))
+		{
+			Planeta->FijarPacifico(true);
+			if(FParse::Param(FCommandLine::Get(),TEXT("NacarArcher")))
+			{
+				Despues(1.f,[this](){
+					auto* Jugador=UGameplayStatics::GetPlayerPawn(this,0);
+					auto* Kit=Jugador?Jugador->FindComponentByClass<UKitFilo>():nullptr;
+					if(!Kit || !Kit->ElegirArcher(true))
+					{
+						UE_LOG(LogTemp,Error,TEXT("NACAR no se pudo seleccionar Archer"));
+					}
+				});
+			}
+			int32 N=0;
+			auto Vista=[&](double X,double Y,double Z,float Yaw,float Pitch){
+				const float T=5.65f+1.65f*N;
+				Despues(T,[Ir,PCV,X,Y,Z,Yaw,Pitch](){
+					Ir(FVector(X,Y,Z),Yaw);
+					PCV->SetControlRotation(FRotator(Pitch,Yaw,0));
+				});
+				if(!FParse::Param(FCommandLine::Get(),TEXT("MedirNacar")))
+					Despues(T+1.32f,[this,N](){FotoViaje(FString::Printf(TEXT("Nacar%d"),N));});
+				++N;
+			};
+			Vista(17150,-430,-3700,7,7);
+			Vista(17870,-170,-3700,25,10);
+			Vista(18830,55,-3680,30,4);
+			Vista(19910,-340,-3650,30,7);
+			Vista(20710,0,-3670,53,11);
+			Vista(21930,-285,-3670,4,3);
+			Vista(22250,300,-3690,187,12);
+			Vista(19990,-320,-3640,-135,17);
+			Vista(17340,410,-3690,58,8);
+			Vista(21200,360,-3670,114,11);
+			Despues(5.8f+1.65f*N,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("FotosLegado")))
 		{
 			Planeta->FijarPacifico(true);
