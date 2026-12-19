@@ -11,7 +11,7 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 ## Entrar
 
 1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar.
-2. El anfitrión pulsa **1**, selecciona el número del adaptador de red y espera a que aparezca Filo en la mina.
+2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca Filo en la mina.
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
 4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. En el HUD se ve la vida y distancia del compañero.
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **T** cerca del vagón y **W/S** para empujar. Archer se acerca al costado y pulsa **Z** para sentarse o bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
@@ -28,7 +28,13 @@ Cada puesto de la patrulla empieza con 0 cr. La cuota inicial del equipo es de 3
 - En la rampa, **Y** vende todas tus muestras extraídas. Si una muestra se extrae a mano, pertenece a quien la lleva. En el vagón cuenta quién la guardó por última vez, aunque el compañero descargue el vagón.
 - Junto a la rampa, **U** aporta hasta 10 cr, **I** hasta 50 cr y **O** intenta cubrir lo que falta. El servidor limita cada aporte al saldo del jugador y al importe pendiente. No hay aportes automáticos ni devoluciones.
 - El HUD indica tus créditos, tu aporte acumulado y el total de la cuota. Cumplirla marca el objetivo y cierra los aportes. La patrulla puede seguir explorando.
-- Las cuentas pertenecen a las plazas de Filo y Archer durante esa sesión. Si se reconecta el invitado, recupera la cuenta de Archer. Cerrar la partida del anfitrión borra las cuentas, la bodega y la cuota de patrulla. Nada de esto altera la campaña individual.
+- Las cuentas pertenecen a las plazas de Filo y Archer. Todo invitado que entre ocupa la plaza de Archer y puede gastar su saldo en la cuota. Usa una ranura distinta para otro compañero o elige **0** para una partida temporal. La campaña individual permanece separada.
+
+## Guardado de patrulla
+
+El anfitrión elige **1**, **2** o **3**. Para reanudar, la misma PC debe alojar otra vez con la misma ranura y compartir la nueva invitación. Cada extracción, venta y aporte guarda el saldo y el aporte por plaza, la meta de cuota y la cantidad y valor de las muestras ya extraídas por cada uno. La cuota cumplida permanece cumplida. La mina se genera de nuevo y se reinician los enemigos, las llaves, las reliquias y las muestras en mano o en el vagón.
+
+En la PC anfitriona, cada equipo alterna dos archivos en `Saved/Patrullas`. Para respaldar el progreso, copia ambos archivos del equipo con el juego cerrado. Si la última copia no se puede leer, se intenta recuperar la anterior. Si ninguna copia existente sirve, el HUD avisa y la patrulla sigue sin sobrescribir esos archivos. El invitado no guarda una segunda copia.
 
 ## Alcance
 
@@ -41,6 +47,8 @@ El recorrido completo de campaña, contratos, tienda, inventario permanente comp
 Usar dos procesos de desarrollo con los argumentos normales de patrulla, servidor limitado a loopback y directorios de prueba separados. En ambos procesos añadir `-RedQA -RedCargaQA -UserDir=<carpeta_de_prueba>`. No usar un perfil habitual. La prueba carga un cristal de 70 cr, lo retira y lo vuelve a cargar. Comprueba la bodega, lleva a los dos personajes a la plataforma, hace que Archer accione el ascensor y el taladro y que Filo ponga en marcha el descenso. Una vez roto el mineral, coloca a los personajes dentro del pozo. Un golpe de prueba contra Nahra verifica la aparición del botín. Los traslados entre puntos de prueba son automáticos y no verifican la ruta a pie.
 
 Buscar en ambos registros `CARGA_QA` con la plataforma a 3620 y después a 0, las dos posiciones en la Sima, `SIMARED aranas=7 matriarcas=1` y dos muestras al morir la jefa. El anfitrión debe registrar una única línea `PATRULLA_BODEGA unidades=1 valor=70`. Los totales de bodega se leen del actor de Filo en las dos instancias.
+
+Para probar persistencia, usa perfiles de prueba nuevos, añade `-Pacifico -GuardarQA -RedEconomiaQA` a la prueba de carga y `-RanuraVeta=3` solo en el servidor. Cierra los dos procesos y repite con los mismos directorios, sustituyendo `-RedCargaQA -RedEconomiaQA` por `-ReanudarQA`. Comprueba `REANUDAR_QA` en ambos registros. Estas pruebas escriben en `CuentasQA`, separado del guardado normal.
 
 ## Referencia técnica
 

@@ -21,12 +21,19 @@ function cliente(s){
  if(!priv(ip)||rest.length||!/^[a-f0-9]{24}$/.test(key||''))throw Error('Invitación inválida. Copia la dirección y el código completos.');
  return ip+':7777?Clave='+key;
 }
+function ranura(valor){
+ const id=valor.trim()||'1';
+ if(!/^[0-3]$/.test(id))throw Error('Usa 1, 2, 3 o 0 para jugar sin guardar.');
+ return '-RanuraVeta='+id;
+}
 async function main(){
  if(process.argv.includes('--comprobar')){
   for(const ip of ['10.1.1.8','127.0.0.1','192.168.1.77','100.112.14.29','172.20.0.2'])cliente(ip+'/0123456789abcdef01234567');
   for(const s of ['foo','1.1.1.1/0123456789abcdef01234567','127.0.0.1/?listen','192.168.0.3/abcd']){
    let ok=false;try{cliente(s)}catch{ok=true}if(!ok)throw Error(s)
   }
+  if(ranura('')!=='-RanuraVeta=1'||ranura('0')!=='-RanuraVeta=0')throw Error('ranura');
+  for(const v of ['4','../1','1 -RedQA']){let ok=false;try{ranura(v)}catch{ok=true}if(!ok)throw Error(v)}
   console.log('RED_LANZADOR_OK');return;
  }
  if(!existsSync(exe))throw Error('Define UE59 con la carpeta UE_5.9.');
@@ -41,8 +48,10 @@ async function main(){
    redes.forEach((r,i)=>console.log((i+1)+'  '+r.nombre+'  '+r.ip));
    const r=redes[Number(await io.question('Red compartida con Fred (número) > '))-1];
    if(!r)throw Error('Elige una red de la lista.');
+   console.log('Cada equipo conserva las cuentas de Filo y Archer en esta PC. Usa otra ranura si cambias de compañero.');
+   args.push(ranura(await io.question('Equipo 1, 2 o 3 (Enter = 1) · 0 sin guardar > ')));
    const key=randomBytes(12).toString('hex');
-   args.push(map,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
+   args.unshift(map,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
    console.log('\nInvitación privada de esta partida (envíala cuando veas la mina)\n\n'+r.ip+'/'+key+'\n');
   }else if(modo==='2'){
    args.push(cliente(await io.question('Pega la invitación del anfitrión > ')));

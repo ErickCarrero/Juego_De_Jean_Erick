@@ -1,4 +1,7 @@
 #include "RedVeta.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Crc.h"
 #include "MuestraVendible.h"
 #include "AracnidoVeta.h"
 #include "Components/StaticMeshComponent.h"
@@ -102,6 +105,90 @@ namespace Patrulla
 {
 	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, Vender, Diez, Cincuenta, Completar };
 }
+// Dos generaciones independientes. Solo se sustituye la más antigua.
+namespace
+{
+	struct FCuentasVeta
+	{
+		int32 Revision=0,Meta=0;
+		FIntPoint Saldo,Aporte,Precio,Unidades;
+		FString Texto() const
+		{
+			return FString::Printf(TEXT("VETA1 %d %d %d %d %d %d %d %d %d %d"),Revision,Meta,Saldo.X,Saldo.Y,
+				Aporte.X,Aporte.Y,Precio.X,Precio.Y,Unidades.X,Unidades.Y);
+		}
+		bool Leer(const FString& Ruta)
+		{
+			FString Datos;
+			if(IFileManager::Get().FileSize(*Ruta)>256 || !FFileHelper::LoadFileToString(Datos,*Ruta)) return false;
+			TArray<FString> Valores;
+			if(Datos.ParseIntoArrayWS(Valores)!=12) return false;
+			int32* Campos[]={&Revision,&Meta,&Saldo.X,&Saldo.Y,&Aporte.X,&Aporte.Y,&Precio.X,&Precio.Y,&Unidades.X,&Unidades.Y};
+			for(int32 I=0;I<10;++I)
+			{
+				if(!LexTryParseString(*Campos[I],*Valores[I+1]) || *Campos[I]<0 || *Campos[I]>500000000) return false;
+			}
+			return Revision>0 && Meta>0 && Meta<=1000000 && Aporte.X+Aporte.Y<=Meta &&
+				(Unidades.X==0)==(Precio.X==0) && (Unidades.Y==0)==(Precio.Y==0) && Datos==Serializar();
+		}
+		FString Serializar() const
+		{
+			const FString Base=Texto();
+			return Base+FString::Printf(TEXT(" %08X"),FCrc::StrCrc32(*Base));
+		}
+	};
+}
+void AExploradorVeta::AbrirCuentas()
+{
+	int32 Slot=0;
+	if(!HasAuthority() || Arquero || !FParse::Value(FCommandLine::Get(),TEXT("RanuraVeta="),Slot) || Slot<1 || Slot>3) return;
+	const bool QA=FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+	if(QA && (!FParse::Param(FCommandLine::Get(),TEXT("GuardarQA")) || !FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))) return;
+	Ranura=Slot;
+	BaseArchivo=FPaths::ProjectSavedDir() / (QA?TEXT("CuentasQA"):TEXT("Patrullas")) / FString::Printf(TEXT("Equipo%d"),Slot);
+	int32 Danados=0;
+	for(int32 I=0;I<2;++I)
+	{
+		const FString Ruta=BaseArchivo+FString::Printf(TEXT(".%d.sav"),I);
+		if(!IFileManager::Get().FileExists(*Ruta)) continue;
+		FCuentasVeta C;
+		if(!C.Leer(Ruta) || C.Revision%2!=I){++Danados;continue;}
+		if(C.Revision<=Revision) continue;
+		Revision=C.Revision;
+		MetaCuota=C.Meta;
+		Creditos=C.Saldo;
+		Aportes=C.Aporte;
+		PorVender=C.Precio;
+		Existencias=C.Unidades;
+		Bodega=Existencias.X+Existencias.Y;
+		ValorBodega=PorVender.X+PorVender.Y;
+	}
+	if(Danados)
+	{
+		EstadoArchivo=Revision?1:2;
+		if(!Revision) BaseArchivo.Reset(); // Preservar ambos archivos para recuperación manual.
+	}
+	UE_LOG(LogTemp,Display,TEXT("CUENTAS_CARGA ranura=%d rev=%d estado=%d"),Ranura,Revision,EstadoArchivo);
+}
+void AExploradorVeta::GuardarCuentas()
+{
+	if(BaseArchivo.IsEmpty() || !HasAuthority() || Arquero) return;
+	const FCuentasVeta C{Revision+1,MetaCuota,Creditos,Aportes,PorVender,Existencias};
+	const FString Ruta=BaseArchivo+FString::Printf(TEXT(".%d.sav"),C.Revision%2);
+	FCuentasVeta Verificar;
+	if(!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Ruta),true) ||
+		!FFileHelper::SaveStringToFile(C.Serializar(),*Ruta,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+		!Verificar.Leer(Ruta) || Verificar.Texto()!=C.Texto())
+	{
+		EstadoArchivo=2;
+		UE_LOG(LogTemp,Warning,TEXT("CUENTAS_ERROR ranura=%d"),Ranura);
+		return;
+	}
+	EstadoArchivo=0;
+	Revision=C.Revision;
+	UE_LOG(LogTemp,Display,TEXT("CUENTAS_GUARDADAS ranura=%d rev=%d"),Ranura,Revision);
+}
+
 void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 {
 	using namespace Patrulla;
@@ -127,6 +214,7 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 		Saldo-=Pago;
 		Aporte+=Pago;
 	}
+	Equipo.GuardarCuentas();
 	Equipo.ForceNetUpdate();
 	UE_LOG(LogTemp,Display,TEXT("ECONOMIA_RED archer=%d saldo=%d aporte=%d cuota=%d/%d"),Arquero,Saldo,Aporte,Equipo.Aportes.X+Equipo.Aportes.Y,Equipo.MetaCuota);
 }
@@ -170,6 +258,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	{
 		for(TActorIterator<AExploradorVeta> Equipo(GetWorld());Equipo;++Equipo) if(!Equipo->Arquero)
 		{
+			const int32 Antes=Equipo->Bodega;
 			auto Asegurar=[&](AMuestraVendible* Objeto)
 			{
 				if(!IsValid(Objeto)) return;
@@ -182,6 +271,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 			};
 			if(M){ Asegurar(M); EnMano.Reset(); }
 			if(V && V->EnRampa() && V->Cerca(Cuerpo)) while(V->Cantidad()) Asegurar(V->Sacar());
+			if(Equipo->Bodega!=Antes) Equipo->GuardarCuentas();
 			Equipo->ForceNetUpdate();
 			UE_LOG(LogTemp,Display,TEXT("PATRULLA_BODEGA unidades=%d valor=%d"),Equipo->Bodega,Equipo->ValorBodega);
 			break;
@@ -257,6 +347,7 @@ void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 	E->Arquero=!NewPlayer->IsLocalController();
 	if(auto* Meta=IConsoleManager::Get().FindConsoleVariable(TEXT("je.CuotaInicial")))
 		E->MetaCuota=FMath::Clamp(Meta->GetInt(),1,1000000);
+	E->AbrirCuentas();
 	UE_LOG(LogTemp,Display,TEXT("RED_VETA entrada=%d remoto=%d"),GetNumPlayers(),E->Arquero);
 }
 void APartidaVeta::Logout(AController* Exiting)
@@ -279,6 +370,8 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
+	DOREPLIFETIME(AExploradorVeta,Ranura);
+	DOREPLIFETIME(AExploradorVeta,EstadoArchivo);
 	DOREPLIFETIME(AExploradorVeta,Creditos);
 	DOREPLIFETIME(AExploradorVeta,Aportes);
 	DOREPLIFETIME(AExploradorVeta,PorVender);
@@ -464,6 +557,11 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
+	if(Local && FParse::Param(FCommandLine::Get(),TEXT("ReanudarQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
+	{
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero)
+			UE_LOG(LogTemp,Display,TEXT("REANUDAR_QA saldos=%d,%d aportes=%d,%d bodega=%d valor=%d estado=%d"),It->Creditos.X,It->Creditos.Y,It->Aportes.X,It->Aportes.Y,It->Bodega,It->ValorBodega,It->EstadoArchivo);
+	}
 	if(EconomiaQA && Local)
 	{
 		using namespace Patrulla;
@@ -473,6 +571,7 @@ void AExploradorVeta::Tick(float Dt)
 			{
 				// Saldo de pruebas para comprobar el último aporte con sobrante.
 				Creditos.X=260;
+				if(Ranura && !Revision){Existencias.X=Bodega=1;PorVender.X=ValorBodega=35;}
 				PasoQA=1;
 			}
 			if(Arquero && PasoQA==5 && Hora>6 && It->PorVender.Y==70){Operar(Vender,nullptr);PasoQA++;}

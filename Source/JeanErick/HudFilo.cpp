@@ -1166,6 +1166,8 @@ void SHudFilo::RefrescarObjetivos()
 		bContrato=false;
 		if(Equipo && Yo)
 		{
+			if(Equipo->EstadoArchivo==2) Lista.Add({TEXT("Error al guardar · progreso en memoria"),false});
+			else if(Equipo->EstadoArchivo==1) Lista.Add({TEXT("Copia anterior recuperada"),false});
 			const int32 Saldo=Yo->Arquero?Equipo->Creditos.Y:Equipo->Creditos.X;
 			const int32 Venta=Yo->Arquero?Equipo->PorVender.Y:Equipo->PorVender.X;
 			const int32 Aportado=Yo->Arquero?Equipo->Aportes.Y:Equipo->Aportes.X;
@@ -1173,6 +1175,7 @@ void SHudFilo::RefrescarObjetivos()
 			const bool Cumplida=Pagado>=Equipo->MetaCuota;
 			Cuenta+=FString::Printf(TEXT("\nTus créditos %d  ·  Aportaste %d"),Saldo,Aportado);
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"),Pagado,Equipo->MetaCuota),Cumplida});
+			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?FString::Printf(TEXT("Autoguardado · Equipo %d"),Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
 			if(Yo->EnRampa && Venta>0) Lista.Add({FString::Printf(TEXT("[Y] Vender tu carga · %d cr"),Venta),false});
 			if(Yo->EnRampa && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
 		}

@@ -92,6 +92,12 @@ private:
 	FIntPoint Existencias=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) int32 MetaCuota=300;
 	bool EnRampa=false;
+	UPROPERTY(Replicated) int32 Ranura=0;
+	UPROPERTY(Replicated) int32 EstadoArchivo=0;
+	FString BaseArchivo;
+	int32 Revision=0;
+	void AbrirCuentas();
+	void GuardarCuentas();
 	void Liquidar(AExploradorVeta& Equipo,uint8 Accion);
 	TWeakObjectPtr<class APlanetaMinas> Mina;
 	UPROPERTY(Replicated) int32 Bodega=0;
