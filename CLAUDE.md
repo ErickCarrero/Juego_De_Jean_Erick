@@ -207,3 +207,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Nave · Alisio
 
 [Alisio](Arte/Alisio/LEEME.md) cubre el exterior, el salto y la dársena de Veta-9. Conserva los pivotes y las colisiones originales. Revisa `-FotosViaje -ViajePacifico` y añade `-FotosAlisio` para el recorrido corto. Usa `-AlisioOriginal` de referencia y `-AlisioArcher` para el segundo personaje. Comprueba `ALISIO_IMPORT_OK`, ocho LOD y los registros con `Arte/Alisio/Pruebas.py`. En la prueba de carga y economía cooperativa, verificar tanto la salida como el regreso de los dos jugadores.
+
+## Veta-9 · Remache
+
+[Remache](Arte/Minas/Remache/LEEME.md) contiene el carro de expedición y las tolvas en Blender. Revisa `-ValidarVeta -FotosRemache` con un perfil de prueba, `-RemacheArcher` para Archer y `-RemacheOriginal` para comparar. Los cuatro depósitos siguen en las posiciones de Ferrocarril. Verifica `Posiciones.py --verificar` y las pruebas de tren, manillar, carga y regreso antes de reimportar los paquetes propios de Remache.

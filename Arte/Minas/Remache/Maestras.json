@@ -1,0 +1,46 @@
+{
+  "SM_D_RMRuedaI": {
+    "tris": 748,
+    "tag": "Patina"
+  },
+  "SM_D_RMRuedaD": {
+    "tris": 748,
+    "tag": "Patina"
+  },
+  "SM_D_RMCarro": {
+    "tris": 9636,
+    "tag": "Patina"
+  },
+  "SM_D_RMTren": {
+    "tris": 3464,
+    "tag": "Patina"
+  },
+  "SM_D_RMDeposito": {
+    "tris": 4296,
+    "tag": "Patina"
+  },
+  "SM_D_RMTolva": {
+    "tris": 2856,
+    "tag": "Patina"
+  },
+  "SM_D_RMVolquete": {
+    "tris": 2856,
+    "tag": "Patina"
+  },
+  "SM_D_RMCierre": {
+    "tris": 264,
+    "tag": "Patina"
+  },
+  "SM_D_RMPiedra": {
+    "tris": 975,
+    "tag": "Patina"
+  },
+  "SM_D_RMVeta": {
+    "tris": 1515,
+    "tag": "Patina"
+  },
+  "SM_D_RMCuna": {
+    "tris": 7172,
+    "tag": "Patina"
+  }
+}

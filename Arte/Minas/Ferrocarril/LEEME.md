@@ -46,3 +46,7 @@ Ferrocarril.py ejecuta Frentes.py después de Tolvas. Los cuatro extremos superi
 Genera en una carpeta nueva para conservar ediciones manuales del .blend. Para reimportar solo SM_M_Frentes, define VETA_FRENTES=1 en el proceso que ejecuta ImportarTren.py. Comprueba el paso con RutaTren.py y ComprobarAgujas.py. En el juego, -SinMenu -ValidarVeta -FotosFrentes guarda Frente0 a Frente7 en Saved/FotosViaje. Prueba los ramales con -PruebaRamales y la vuelta con -PruebaAgujas -RegresoVagon en ejecuciones separadas.
 
 [Grúa](GruaJuego.png) · [Descarga](DescargaJuego.png)
+
+## Veta-9 · Remache
+
+[Remache](../Remache/LEEME.md) aporta las nuevas piezas visuales del vagón, las catorce tolvas y los cuatro carros de la colonia. El trazado, los pivotes y las colisiones siguen definidos en los archivos originales.

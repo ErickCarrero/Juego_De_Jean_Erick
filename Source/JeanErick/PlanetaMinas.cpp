@@ -460,6 +460,31 @@ void APlanetaMinas::PonerMallas3D()
 		C->RegisterComponent();
 		Piezas3D.Add(C);
 	}
+	// La tolva original conserva las trazas y el bloqueo. Todas las nuevas piezas son visuales.
+	Distrito::FKit Remache(this);
+	if(bPozo && !FParse::Param(FCommandLine::Get(),TEXT("RemacheOriginal")) &&
+		Remache.Preparar({TEXT("RMTren"),TEXT("RMDeposito"),TEXT("RMTolva"),TEXT("RMVolquete"),
+			TEXT("RMPiedra"),TEXT("RMVeta"),TEXT("RMCierre"),TEXT("RMCuna")}))
+	{
+		for(UStaticMeshComponent* C:Piezas3D)
+		{
+			if(!C || !C->GetStaticMesh() || C->GetStaticMesh()->GetFName()!=TEXT("SM_M_Tolvas")) continue;
+			C->SetVisibility(false);
+			C->SetHiddenInGame(true);
+			C->SetCastShadow(false);
+		}
+		auto TolvaRemache=[&Remache](FVector Pos,float Yaw,const TCHAR* CargaVisual)
+		{
+			Remache.Poner(TEXT("RMTren"),Pos,Yaw);
+			const TCHAR* CajaVisual=!CargaVisual?TEXT("RMDeposito"):
+				(FCString::Strcmp(CargaVisual,TEXT("RMVeta"))==0?TEXT("RMVolquete"):TEXT("RMTolva"));
+			Remache.Poner(CajaVisual,Pos,Yaw);
+			if(CargaVisual) Remache.Poner(CargaVisual,Pos,Yaw);
+		};
+		#include "PosicionesRemache.inl"
+		Remache.Montar();
+		UE_LOG(LogTemp,Display,TEXT("REMACHE_FIJOS lotes=%d"),Remache.Grupos.Num());
+	}
 	// Los tres originales conservan exactamente su colisión y los impactos de proyectil.
 	// Si falta una pieza del lote se dibuja todo el escenario anterior.
 	struct FRevestimiento { const TCHAR* Modelo; };

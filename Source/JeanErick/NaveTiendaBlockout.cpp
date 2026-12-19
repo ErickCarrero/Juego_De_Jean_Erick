@@ -3431,6 +3431,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+		#include "PruebaRemache.inl"
 		#include "PruebaAgujas.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaTren")))
 		{

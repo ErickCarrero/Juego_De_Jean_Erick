@@ -90,3 +90,9 @@ La cubierta clara separa los abrigos oscuros del suelo. El cobre se reserva para
 [Comparar el viaje y el embarque](Alisio/Comparar.html) · [Modelos y pruebas](Alisio/LEEME.md)
 
 El exterior prolonga el grafito, marfil y cobre de Brújula. Los marcos oscuros separan el cristal de la carcasa y las bandas naranjas marcan las piezas móviles. Dejar visible el eje de acceso a la rampa entre los dos propulsores. La luz cian dibuja los apoyos al aterrizar. La pista conserva la corona exterior y el hollín se concentra debajo de las cuatro salidas de empuje.
+
+## Veta-9 · Remache
+
+[Comparativa de la vagoneta y los depósitos](Minas/Remache/Comparar.html) · [Plano y pruebas](Minas/Remache/LEEME.md)
+
+El esmalte azul y las flechas cian identifican los almacenes operativos. La chapa oxidada señala los volquetes de ambientación. La vagoneta de expedición se reconoce por su manillar, el asiento de cuero y la bocina de latón. Mantener las ruedas alineadas con la vía de 140 cm sin mover los pivotes del juego.

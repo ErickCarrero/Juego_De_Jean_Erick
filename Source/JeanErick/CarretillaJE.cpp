@@ -32,12 +32,26 @@ ACarretillaJE::ACarretillaJE()
 void ACarretillaJE::BeginPlay()
 {
 	Super::BeginPlay();
-	Chasis=Forja::Movil(this,TEXT("F9Carretilla"),FVector(0,0,-42));
-	if(Chasis.IsValid())
+	// Las ruedas giran sobre los pivotes originales. La banda se desplaza 13 cm en la malla
+	// para apoyar sobre los rieles de 140 cm de ancho sin cambiar la física del carro.
+	Distrito::FKit Remache(this);
+	const bool Nuevo=!FParse::Param(FCommandLine::Get(),TEXT("RemacheOriginal")) &&
+		Remache.Preparar({TEXT("RMCarro"),TEXT("RMRuedaI"),TEXT("RMRuedaD")});
+	Chasis=Forja::Movil(this,Nuevo?TEXT("RMCarro"):TEXT("F9Carretilla"),FVector(0,0,-42));
+	if(Chasis.IsValid() && !Nuevo)
 		if(auto* Tolva=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_VagonExpedicion.SM_M_VagonExpedicion")))
 			Chasis->SetStaticMesh(Tolva);
 	for(int X : {-50,50}) for(int Y : {-57,57})
-		Ruedas.Add(Forja::Movil(this,TEXT("F9RuedaCarga"),FVector(X,Y,-21)));
+	{
+		const TCHAR* Rueda=Y<0?TEXT("RMRuedaI"):TEXT("RMRuedaD");
+		Ruedas.Add(Forja::Movil(this,Nuevo?Rueda:TEXT("F9RuedaCarga"),FVector(X,Y,-21)));
+	}
+	if(Nuevo && Chasis.IsValid())
+	{
+		Chasis->SetCastShadow(true);
+		for(auto R:Ruedas) if(R.IsValid()) R->SetCastShadow(true);
+		UE_LOG(LogTemp,Display,TEXT("REMACHE_MOVIL ruedas=%d"),Ruedas.Num());
+	}
 	if(Chasis.IsValid()) Chasis->AttachToComponent(PlataformaMovil,FAttachmentTransformRules::KeepRelativeTransform);
 	for(auto R:Ruedas) if(R.IsValid()) R->AttachToComponent(PlataformaMovil,FAttachmentTransformRules::KeepRelativeTransform);
 }

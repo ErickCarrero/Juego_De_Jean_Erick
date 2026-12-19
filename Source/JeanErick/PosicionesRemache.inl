@@ -1,0 +1,19 @@
+// Generado con Arte/Minas/Remache/Posiciones.py a partir de los ejes originales.
+TolvaRemache(FVector(-11920.00,2692.00,2),0.0000f,TEXT("RMPiedra"));
+TolvaRemache(FVector(-11570.00,2692.00,2),0.0000f,TEXT("RMCierre"));
+TolvaRemache(FVector(-10450.00,2692.00,2),0.0000f,TEXT("RMVeta"));
+TolvaRemache(FVector(-6230.00,2558.31,2),-10.8734f,nullptr);
+TolvaRemache(FVector(-5160.00,2291.21,2),-16.7666f,TEXT("RMPiedra"));
+TolvaRemache(FVector(-4840.00,2190.76,2),-18.0440f,TEXT("RMVeta"));
+TolvaRemache(FVector(5300.00,183.00,3),0.0000f,nullptr);
+TolvaRemache(FVector(7650.00,183.00,3),0.0000f,TEXT("RMCierre"));
+TolvaRemache(FVector(9960.00,183.00,3),0.0000f,TEXT("RMVeta"));
+TolvaRemache(FVector(10310.00,183.00,3),0.0000f,TEXT("RMPiedra"));
+TolvaRemache(FVector(7268.44,-5885.02,-1197),257.0000f,nullptr);
+TolvaRemache(FVector(11775.85,-4996.83,-2097),302.0000f,TEXT("RMVeta"));
+TolvaRemache(FVector(13828.68,-2664.46,-2697),332.0000f,TEXT("RMPiedra"));
+TolvaRemache(FVector(14100.00,581.00,-2997),0.0000f,nullptr);
+Remache.Poner(TEXT("RMCuna"),FVector(-4200,2580,-14),-20.f);
+Remache.Poner(TEXT("RMCuna"),FVector(-3050,2270,-14),-20.f);
+Remache.Poner(TEXT("RMCuna"),FVector(-2410,2040,-14),-20.f);
+Remache.Poner(TEXT("RMCuna"),FVector(-800,1200,-14),-20.f);
