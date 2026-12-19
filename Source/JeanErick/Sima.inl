@@ -34,6 +34,29 @@ void APlanetaMinas::MontarSima()
 	Luz(FVector(9120,-1340,3950),FLinearColor(.42f,.63f,1),36,790);
 	Colocar(TEXT("Sima"),BocaSima,true);
 	Colocar(TEXT("Seda"),BocaSima,false);
+	// Dos puestos abandonados. Cada cono sigue el eje de la lente de Blender.
+	auto Guardia=[&](FVector Pie,float Yaw)
+	{
+		const FVector Base=BocaSima+Pie;
+		const FRotator Giro(0,Yaw,0);
+		auto* Tripode=Colocar(TEXT("Guardia"),Base,false);
+		Tripode->SetRelativeRotation(Giro);
+		auto* Haz=NewObject<USpotLightComponent>(this);
+		Haz->SetupAttachment(Raiz);
+		Haz->SetRelativeLocationAndRotation(Base+Giro.RotateVector(FVector(30,0,114)),FRotator(-12,Yaw,0));
+		Haz->SetMobility(EComponentMobility::Movable);
+		Haz->SetLightColor(FLinearColor(1.f,.43f,.135f));
+		Haz->SetIntensityUnits(ELightUnits::Candelas);
+		Haz->SetIntensity(580.f);
+		Haz->SetAttenuationRadius(1330);
+		Haz->SetInnerConeAngle(16);
+		Haz->SetOuterConeAngle(38);
+		Haz->SetCastShadows(true);
+		Haz->RegisterComponent();
+		Luz(Base+Giro.RotateVector(FVector(49,0,106)),FLinearColor(1,.41f,.13f),5,278);
+	};
+	Guardia(FVector(880,1010,1),-145);
+	Guardia(FVector(3750,-1020,1),-146);
 	for(int S:{-1,1})
 	{
 		for(int I=0;I<5;++I)

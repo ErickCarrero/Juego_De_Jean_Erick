@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="956" viewBox="0 0 1440 956">
+<rect width="1440" height="956" fill="#101e2a"/>
+<defs><pattern id="g" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#315062" stroke-width="1"/></pattern></defs>
+<g font-family="Segoe UI, sans-serif" fill="#dfeced">
+<text x="66" y="65" font-size="32" font-weight="bold">VETA–9    /    LA ÚLTIMA GUARDIA</text>
+<text x="66" y="98" font-size="17" fill="#7ccecc">01    PLANTA DE LA SIMA     ·     1 CUADRO = 5 M     ·     ORIGEN LOCAL EN LA CAÍDA     ·     +Y HACIA ABAJO</text>
+<g transform="translate(220 370)">
+<rect x="-123" y="-224" width="1117" height="448" fill="url(#g)" stroke="#7192a2" stroke-width="2"/>
+<path d="M141 -69H499V69H141Z" fill="#31495a" stroke="#829dab"/>
+<text x="230" y="6" font-size="16">MACIZO CENTRAL</text>
+<path d="M0 0 Q58 -143 160 -143H475 Q578 -143 618 0 M0 0 Q58 143 160 143H475 Q578 143 618 0H766" fill="none" stroke="#6fdfd3" stroke-width="4" stroke-dasharray="12 8"/>
+<circle r="14" fill="#a8fff0"/><text x="-92" y="-27" font-size="16">CAÍDA</text>
+<circle cx="766" r="135" fill="#65334a" fill-opacity=".4" stroke="#fe8b89"/><text x="725" y="7" font-size="20">NAHRA</text>
+<circle cx="195" cy="-136" r="9" fill="#c0a7ff"/><text x="172" y="-168" font-size="14">Huso</text><circle cx="335" cy="-127" r="9" fill="#c0a7ff"/><text x="312" y="-159" font-size="14">Viuda</text><circle cx="449" cy="-141" r="9" fill="#c0a7ff"/><text x="426" y="-173" font-size="14">Huso</text><circle cx="195" cy="136" r="9" fill="#c0a7ff"/><text x="172" y="168" font-size="14">Huso</text><circle cx="335" cy="127" r="9" fill="#c0a7ff"/><text x="312" y="159" font-size="14">Viuda</text><circle cx="449" cy="141" r="9" fill="#c0a7ff"/><text x="426" y="173" font-size="14">Huso</text>
+<g fill="#ffb253"><path d="M88 101L198 116L135 183Z M375 -102L255 -110L307 -180Z" opacity=".29"/>
+<circle cx="88" cy="101" r="8"/><circle cx="375" cy="-102" r="8"/>
+<text x="54" y="96">A</text><text x="386" y="-94">B</text></g></g>
+<text x="77" y="635" font-size="16" fill="#ffbd68">A   LUZ DE ENTRADA   (880, 1010) cm                B   RELEVO   (3750, −1020) cm             ·   Corredores libres por el centro</text>
+<path d="M70 666H1370" stroke="#476674"/>
+<g transform="translate(203 714)" stroke="#ffbd68" fill="none" stroke-width="3"><circle r="31"/><circle r="26"/><path d="M-27 0H27M0 -26V26M-14 -23V23M14 -23V23M-38 0V40H38V0M0 40V67L-55 170H-35L0 79L35 170H55L0 67V170"/><path stroke="#7192a2" d="M-81 -31V170M-89 -31H-73M-89 170H-73"/></g>
+<text x="71" y="801" font-size="16">145</text>
+<text x="307" y="718" font-size="21" fill="#ffbd68">02    PROYECTOR DE RESCATE</text>
+<text x="307" y="756" font-size="17"><tspan x="307">Altura 145 cm · lente Ø 38 cm</tspan><tspan x="307" dy="30">Trípode abierto · cable flojo · casco caído</tspan><tspan x="307" dy="30">Luz de trabajo ámbar sobre piedra fría</tspan><tspan x="307" dy="30">Pivote al suelo · eje óptico +X</tspan></text>
+<text x="843" y="718" font-size="21" fill="#80d8d2">03    ENCUENTRO</text>
+<text x="843" y="756" font-size="17"><tspan x="843">Carrera cercana   →   investigar el último ruido</tspan><tspan x="843" dy="30">Contacto visual   →   acechar   →   atacar</tspan><tspan x="843" dy="30">Sin contacto   →   buscar   →   regresar</tspan><tspan x="843" dy="30">El humo corta la pista. Nahra conserva su arena.</tspan></text>
+</g></svg>

@@ -314,6 +314,7 @@ public:
 	ETipoEnemigoJE Tipo() const;
 
 protected:
+	virtual bool AcechaEnSima() const { return false; }
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
 	APawn* PresaVeta() const { return Objetivo.Get(); }
@@ -380,6 +381,8 @@ private:
 	bool bFaunaLocal = false;
 	bool bZonaActiva = false;
 	float HastaRastro = -1.f;
+	float ProximaEscucha=0.f, FinAcecho=0.f;
+	void InvestigarCarrera();
 	float SiguienteRonda = 0.f;
 	float RevisarAvance = 0.f;
 	FVector UltimaVista = FVector::ZeroVector;

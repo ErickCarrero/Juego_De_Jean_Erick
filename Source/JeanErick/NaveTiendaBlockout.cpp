@@ -37,6 +37,7 @@
 #include "SalaEntrenamiento.h"
 #include "PlanetaMinas.h"
 #include "AracnidoVeta.h"
+#include "MovimientoFilo.h"
 #include "ViajeNave.h"
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
@@ -3483,6 +3484,35 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
+		{
+			const bool Corre=FParse::Param(FCommandLine::Get(),TEXT("SprintGuardia"));
+			Despues(.5f,[Ir](){Ir(FVector(4220,690,-14900),19);});
+			Despues(1.5f,[this](){FotoViaje(TEXT("EntradaGuardia"));});
+			Despues(2.f,[Ir](){Ir(FVector(7030,-1400,-14900),23);});
+			Despues(3.f,[this](){FotoViaje(TEXT("SalidaGuardia"));});
+			Despues(3.2f,[Ir](){Ir(FVector(3620,1390,-14900),0);});
+			Despues(4.f,[this](){
+				const FTransform Sitio(FRotator(0,180,0),Planeta->GetActorTransform().TransformPosition(FVector(5540,1390,-14868)));
+				auto* A=GetWorld()->SpawnActorDeferred<AAracnidoVeta>(AAracnidoVeta::StaticClass(),Sitio,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if(A) A->FinishSpawning(Sitio);
+			});
+			Despues(4.15f,[P,Corre](){
+				if(auto* M=P->FindComponentByClass<UMovimientoFilo>()) M->bPruebaSprint=Corre;
+			});
+			for(int I=0;I<32;++I) Despues(4.16f+I/60.f,[P](){P->AddMovementInput(FVector::ForwardVector,1);});
+			Despues(4.72f,[P](){
+				if(auto* M=P->FindComponentByClass<UMovimientoFilo>()) M->bPruebaSprint=false;
+			});
+			Despues(5.55f,[this,P,Corre](){
+				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
+					UE_LOG(LogTemp,Display,TEXT("GUARDIA carrera=%d ve=%d distancia=%.0f"),Corre,It->ApuntaA(P),It->GetDistanceTo(P));
+			});
+			Despues(6.6f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+#endif
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))
 		{
 			Despues(.5f,[this,Ir,P](){Planeta->FijarPacifico(true);Ir(FVector(8330,-1550,3620),-90);});

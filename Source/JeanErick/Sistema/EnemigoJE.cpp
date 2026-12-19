@@ -1,4 +1,7 @@
 #include "EnemigoJE.h"
+#include "MovimientoFilo.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "EquipoJE.h"
 #include "CarretillaJE.h"
@@ -378,6 +381,38 @@ bool AEnemigoJE::DentroDelTerritorio(const APawn* P) const
 	return FVector::DistSquared2D(P->GetActorLocation(),Casa) <= FMath::Square(Radio);
 }
 
+// Solo el servidor toma una muestra del ruido. Ninguna referencia al corredor
+// queda como objetivo hasta que la comprobacion visual habitual lo encuentre.
+void AEnemigoJE::InvestigarCarrera()
+{
+	if(Tiempo<ProximaEscucha || Tiempo<HastaRastro || Golpeado>0) return;
+	ProximaEscucha=Tiempo+.35f;
+	double Mejor=FMath::Square(1910.);
+	APawn* Fuente=nullptr;
+	for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
+	{
+		ACharacter* P=It->Get() ? Cast<ACharacter>(It->Get()->GetPawn()) : nullptr;
+		if(!P || !P->GetCharacterMovement()->IsMovingOnGround() || !DentroDelTerritorio(P)) continue;
+		const FVector D=P->GetActorLocation()-GetActorLocation();
+		if(FMath::Abs(D.Z)>230 || D.SizeSquared2D()>=Mejor || P->GetVelocity().SizeSquared2D()<FMath::Square(360.)) continue;
+		const auto* K=P->FindComponentByClass<UKitFilo>();
+		const auto* M=P->FindComponentByClass<UMovimientoFilo>();
+		if(!K || K->EstaMuerto() || K->EnHumo() || K->EnGracia() || !M || !M->EnSprint()) continue;
+		Mejor=D.SizeSquared2D();
+		Fuente=P;
+	}
+	if(!Fuente) return;
+	UltimaVista=Fuente->GetActorLocation();
+	HastaRastro=Tiempo+2.35f;
+	ProximaEscucha=Tiempo+4.4f;
+	ControlAvance=GetActorLocation();
+	RevisarAvance=Tiempo+.7f;
+	DestinoRonda=Casa;
+	SiguienteRonda=HastaRastro+1;
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
+		UE_LOG(LogTemp,Display,TEXT("SIMA ruido %.0f"),FMath::Sqrt(Mejor));
+}
+
 void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 {
 	const FVector Aqui = GetActorLocation();
@@ -531,13 +566,25 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if(Kit && Kit->EnHumo())
 		{
 			Objetivo.Reset();
+			if(AcechaEnSima()) { HastaRastro=-1.f; FinAcecho=0.f; }
 			ProximaPercepcion=Tiempo;
 		}
 	}
 	// Separar percepción y locomoción. Escalonar las consultas de los grupos.
 	if (Tiempo >= ProximaPercepcion && (Estado == EEstadoEnemigoJE::Quieto || Estado == EEstadoEnemigoJE::Persiguiendo))
 	{
+		const bool NuevoContacto=!Objetivo.IsValid() && Tiempo>=HastaRastro;
 		Objetivo = BuscarObjetivo();
+		if(bFaunaLocal && AcechaEnSima())
+		{
+			if(!Objetivo.IsValid()) InvestigarCarrera();
+			else if(NuevoContacto && Estado==EEstadoEnemigoJE::Quieto)
+			{
+				FinAcecho=Tiempo+1.35f;
+				if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
+					UE_LOG(LogTemp,Display,TEXT("SIMA acecho %s"),*GetName());
+			}
+		}
 		if (bFaunaLocal)
 		{
 			if (Objetivo.IsValid())
@@ -649,7 +696,9 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			if (bFaunaLocal && !Rumbo.IsNearlyZero() && FVector::DotProduct(Directo,Rumbo)<.99)
 				SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),DeltaSeconds,16.f));
 			const float Aproximacion = FMath::Lerp(.45f,1.f,FMath::SmoothStep(0.f,125.f,Dist-Deseada));
-			Desplazar(Rumbo * FMath::Min(Vel * Aproximacion * DeltaSeconds, Dist - Deseada));
+			// El primer acercamiento es lento si la presa sigue lejos.
+			const float Cautela=Tiempo<FinAcecho ? FMath::SmoothStep(330.f,715.f,Dist)*FMath::SmoothStep(0.f,.48f,FinAcecho-Tiempo) : 0.f;
+			Desplazar(Rumbo * FMath::Min(Vel * (1.f-.66f*Cautela) * Aproximacion * DeltaSeconds, Dist - Deseada));
 		}
 		if (Reloj <= 0.f && Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f)
 		{

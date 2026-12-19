@@ -12,6 +12,7 @@ public:
 	ECasta Casta=ECasta::Huso;
 	UPROPERTY(Replicated) uint8 VarianteRed=0;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+	virtual bool AcechaEnSima() const override { return Casta!=ECasta::Matriarca; }
 	virtual void AlMorir() override;
 	virtual void BeginPlay() override;
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const override;

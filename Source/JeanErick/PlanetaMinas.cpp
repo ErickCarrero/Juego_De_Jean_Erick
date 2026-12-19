@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Components/AudioComponent.h"
