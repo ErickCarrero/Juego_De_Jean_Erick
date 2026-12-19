@@ -82,7 +82,9 @@ private:
 	TWeakObjectPtr<UKitFilo> KitActual;
 	void ActualizarMusica(float Dt);
 	TWeakObjectPtr<class UAudioComponent> MusicaActiva;
-	FName Tema;
+	FName Tema, Entorno;
+	TWeakObjectPtr<class UAudioComponent> AireActivo;
+	double FinFrase=0, ProximaFrase=0;
 	float EsperaMusica=0, ColaCombate=0;
 	TSharedPtr<SMenuJuego> Menu;
 	TSharedPtr<SWidget> MenuEnPantalla;

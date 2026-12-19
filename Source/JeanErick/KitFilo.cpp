@@ -499,15 +499,6 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	Reloj += DeltaTime;
 	MoverManto(DeltaTime);
 	if(Orlas.Num()) AnimarOrlas(DeltaTime);
-	if(C->GetController()==GetWorld()->GetFirstPlayerController() && Zona && Reloj>=ProximoAmbiente && !EstaMuerto())
-	{
-		const bool Mina=Zona()==EZona::Veta;
-		const bool Gruta=Mina && C->GetActorLocation().Z<2200;
-		const float Angulo=FMath::FRandRange(-PI,PI);
-		const FVector Origen=C->GetActorLocation()+FVector(FMath::Cos(Angulo)*460,FMath::Sin(Angulo)*460,126);
-		if(Gruta && !UInterfazJE::HayMenu(this)) AudioJE::Mundo(this,TEXT("Fondo_Gruta"),Origen,.32f);
-		ProximoAmbiente=Reloj+FMath::FRandRange(Mina?3.f:6.f,Mina?7.f:12.f);
-	}
 	if (auto Paso=ImpulsoLibre.Pin())
 	{
 		// La caída y las rampas cambian Z. El límite de velocidad de la fuente

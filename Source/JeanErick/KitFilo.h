@@ -242,7 +242,6 @@ private:
 	bool BAnterior=false;
 	uint32 UltimosGolpesSocial=0;
 	TWeakObjectPtr<class UAudioComponent> CuerdaArco;
-	float ProximoAmbiente=2.f;
 	bool bArcher=false, Tensando=false;
 	float CargaArco=0, HastaDaga=0, DuracionArco=0;
 	float FinSueltaVisual=-1.f;

@@ -230,20 +230,26 @@ void UInterfazJE::ActualizarMusica(float Dt)
 	auto* P=Cast<APawn>(K->GetOwner());
 	if(!P) return;
 	FName Nuevo(TEXT("Tienda"));
+	FName Fondo=NAME_None;
 	if(Menu.IsValid()) Nuevo=TEXT("Menu");
 	else if(K->EstaMuerto()) Nuevo=TEXT("Derrota");
 	else
 	{
 		using EZona=UKitFilo::EZona;
 		const auto Lugar=K->Zona ? K->Zona() : EZona::Tienda;
-		if(Lugar==EZona::Nave) Nuevo=TEXT("Nave");
+		Fondo=TEXT("Tienda");
+		if(Lugar==EZona::Nave) Nuevo=Fondo=TEXT("Nave");
 		if(Lugar==EZona::Veta)
 		{
-			Nuevo=TEXT("Mina");
+			Nuevo=Fondo=TEXT("Mina");
 			for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
 			{
 				const FVector Local=It->GetActorTransform().InverseTransformPosition(P->GetActorLocation());
-				if(Local.X>3600+It->DesfaseGruta().X && Local.Z<-300) Nuevo=TEXT("Gruta");
+				// Medir desde la colonia. Margen para no cambiar de mezcla al cruzar el umbral.
+				if(Local.X>3600+It->DesfaseGruta().X && Local.Z<-300)
+					Nuevo=Fondo=TEXT("Gruta");
+				else if(Local.X>(Entorno==TEXT("Pozo") ? 3500 : 3850))
+					Fondo=TEXT("Pozo");
 			}
 		}
 		if(Lugar==EZona::Sala || Lugar==EZona::Veta)
@@ -255,20 +261,59 @@ void UInterfazJE::ActualizarMusica(float Dt)
 		}
 		else ColaCombate=0;
 		for(TActorIterator<AViajeNave> It(GetWorld());It;++It)
-			if(It->EnCurso()) Nuevo=TEXT("Viaje");
+			if(It->EnCurso()) { Nuevo=TEXT("Viaje"); Fondo=NAME_None; }
 	}
-	if(Tema==Nuevo) return;
-	Tema=Nuevo;
+	// Una cama estereo por oyente, independiente del tema y del combate.
+	if(Entorno!=Fondo)
+	{
+		if(AireActivo.IsValid()) AireActivo->FadeOut(2.f,0.f);
+		AireActivo.Reset();
+		Entorno=Fondo;
+		if(!Fondo.IsNone())
+		{
+			const FString Id=TEXT("AMB_")+Fondo.ToString();
+			const FString Archivo=TEXT("/Game/Audio/Entornos/")+Id+TEXT(".")+Id;
+			if(auto* W=LoadObject<USoundWave>(nullptr,*Archivo))
+			{
+				AireActivo=UGameplayStatics::CreateSound2D(this,W);
+				if(AireActivo.IsValid())
+				{
+					AireActivo->bIsUISound=false;
+					AireActivo->FadeIn(2.8f,Fondo==TEXT("Nave")?.075f:.115f,FMath::FRandRange(0.f,W->Duration*.8f));
+					UE_LOG(LogTemp,Display,TEXT("ENTORNO_JE %s"),*Id);
+				}
+			}
+		}
+	}
+	const double Ahora=GetWorld()->GetRealTimeSeconds();
+	const bool Calma=Nuevo==TEXT("Tienda") || Nuevo==TEXT("Mina") || Nuevo==TEXT("Gruta") || Nuevo==TEXT("Nave") || Nuevo==TEXT("Menu");
+	if(Tema!=Nuevo)
+	{
+		if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(1.2f,0.f);
+		MusicaActiva.Reset();
+		Tema=Nuevo;
+		FinFrase=0;
+		ProximaFrase=Ahora+(Calma && Nuevo!=TEXT("Menu") ? 9. : 0.);
+	}
+	if(FinFrase>0 && Ahora>=FinFrase)
+	{
+		if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(2.5f,0.f);
+		MusicaActiva.Reset();
+		FinFrase=0;
+		ProximaFrase=Ahora+FMath::FRandRange(54.f,96.f);
+	}
+	if(Ahora<ProximaFrase || MusicaActiva.IsValid()) return;
+	ProximaFrase=Ahora+10.;
 	const FString Nombre=TEXT("MUS_")+Tema.ToString();
 	const FString Ruta=TEXT("/Game/Audio/Musica/")+Nombre+TEXT(".")+Nombre;
 	auto* Onda=LoadObject<USoundWave>(nullptr,*Ruta);
 	if(!Onda) return;
-	if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(1.2f,0.f);
 	MusicaActiva=UGameplayStatics::CreateSound2D(this,Onda);
 	if(MusicaActiva.IsValid())
 	{
 		MusicaActiva->bIsUISound=true;
-		MusicaActiva->FadeIn(1.25f,.36f);
+		MusicaActiva->FadeIn(Calma ? 3.f : 1.25f,Calma ? .065f : .26f);
+		if(Calma) FinFrase=Ahora+FMath::Max(3.f,Onda->Duration-2.6f);
 		UE_LOG(LogTemp,Display,TEXT("MUSICA_VETA %s"),*Nombre);
 	}
 }
