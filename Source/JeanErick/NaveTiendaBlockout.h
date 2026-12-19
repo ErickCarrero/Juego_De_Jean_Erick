@@ -562,6 +562,7 @@ private:
 	// ---------- Viaje entre mundos (Veta-9, el planeta de las minas) ----------
 	TWeakObjectPtr<class APlanetaMinas> Planeta;
 	TWeakObjectPtr<class AViajeNave> Viaje;
+	bool bSinContornoSalto=false;
 	bool Viajando() const;
 	/** La nave despega hacia el mundo i (debe tener lugar para bajar). Devuelve el mensaje para la terminal. */
 	bool Despegar(int32 Destino, FString& Msg);

@@ -1,4 +1,9 @@
 #include "ViajeNave.h"
+#include "Components/StaticMeshComponent.h"
+#include "EfectosFab.h"
+#include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Distrito.h"
 #include "AudioJE.h"
 
@@ -38,10 +43,9 @@ namespace
 	constexpr float TFinCasa = 6.6f;
 	constexpr float AltoBajada = 4800.f;
 
-	// Escena del salto: caja negra con estrellas.
-	constexpr float CajaX = 13000.f;
-	constexpr float CajaYZ = 7500.f;
-	constexpr int32 NumEstelas = 170;
+	// Fondo oscuro del salto.
+	constexpr float CajaX = 16200.f;
+	constexpr float CajaYZ = 13700.f;
 
 	float Suave(float A)
 	{
@@ -49,7 +53,7 @@ namespace
 		return A * A * (3.f - 2.f * A);
 	}
 
-	UInstancedStaticMeshComponent* Lote(AActor* Dueno, const TCHAR* Nombre, const FLinearColor& Color, float Brillo)
+	UInstancedStaticMeshComponent* FondoSalto(AActor* Dueno, const TCHAR* Nombre)
 	{
 		UInstancedStaticMeshComponent* L = NewObject<UInstancedStaticMeshComponent>(Dueno, Nombre);
 		L->SetMobility(EComponentMobility::Movable);
@@ -57,18 +61,8 @@ namespace
 		L->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 		L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		L->SetCastShadow(false);
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Grafito.MI_Nave_Grafito")))
-		{
-			L->SetMaterial(0, Base);
-			if (UMaterialInstanceDynamic* Mid = L->CreateDynamicMaterialInstance(0))
-			{
-				Mid->SetVectorParameterValue(TEXT("Color"), Color);
-				Mid->SetScalarParameterValue(TEXT("Metallic"), 0.f);
-				Mid->SetScalarParameterValue(TEXT("Roughness"), 1.f);
-				Mid->SetVectorParameterValue(TEXT("EmissiveColor"), Color);
-				Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), Brillo);
-			}
-		}
+		if(auto* Cielo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/M_CieloSalto.M_CieloSalto")))
+			L->SetMaterial(0,Cielo);
 		L->RegisterComponent();
 		return L;
 	}
@@ -87,6 +81,33 @@ void AViajeNave::BeginPlay()
 {
 	Super::BeginPlay();
 	ArmarSalto();
+	EscalaTunel=FMath::Max(1.f,EfectosFab::Numero(TEXT("SaltoEscala"),13.f));
+	OrigenTunel=EfectosFab::Numero(TEXT("SaltoX"),1000.f);
+	if (UNiagaraSystem* N = EfectosFab::Sistema(TEXT("Salto")))
+	{
+		Tunel = UNiagaraFunctionLibrary::SpawnSystemAttached(N, GetRootComponent(), NAME_None,
+			FVector(OrigenTunel,0,100), FRotator(EfectosFab::Numero(TEXT("SaltoPitch"),90.f),0,0),
+			FVector(EscalaTunel), EAttachLocation::KeepRelativeOffset,false,ENCPoolMethod::None,false,false);
+	}
+	// Frentes de energia del tunel. La nave los atraviesa en ambos viajes.
+	auto* Plano=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+	auto* Onda=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/M_OndaSalto.M_OndaSalto"));
+	if(Plano && Onda)
+	{
+		for(int32 i=0;i<5;++i)
+		{
+			auto* C=NewObject<UStaticMeshComponent>(this);
+			C->SetStaticMesh(Plano);
+			C->SetMaterial(0,Onda);
+			C->SetCastShadow(false);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetupAttachment(GetRootComponent());
+			C->SetVisibility(false);
+			C->RegisterComponent();
+			C->CreateDynamicMaterialInstance(0);
+			Ondas.Add(C);
+		}
+	}
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Camara = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), GetActorTransform(), P);
@@ -99,9 +120,8 @@ void AViajeNave::BeginPlay()
 
 void AViajeNave::ArmarSalto()
 {
-	FRandomStream Azar(77);
 	// Paredes negras (cada cara es una losa: se ve desde adentro).
-	Caja = Lote(this, TEXT("CajaSalto"), FLinearColor(.002f, .002f, .004f), 0.f);
+	Caja = FondoSalto(this,TEXT("CajaSalto"));
 	Caja->SetCastShadow(true);
 	const float G = 200.f;
 	auto Losa = [this](const FVector& C, const FVector& Tam) { Caja->AddInstance(FTransform(FRotator::ZeroRotator, C, Tam / 100.f)); };
@@ -112,38 +132,11 @@ void AViajeNave::ArmarSalto()
 	Losa(FVector(CajaX, 0.f, 0.f), FVector(G, CajaYZ * 2.f, CajaYZ * 2.f));
 	Losa(FVector(-CajaX, 0.f, 0.f), FVector(G, CajaYZ * 2.f, CajaYZ * 2.f));
 
-	// Estrellas fijas en las paredes.
-	UInstancedStaticMeshComponent* Estrellas = Lote(this, TEXT("Estrellas"), FLinearColor(.8f, .9f, 1.f), 30.f);
-	for (int32 i = 0; i < 700; ++i)
-	{
-		FVector P(Azar.FRandRange(-CajaX, CajaX), Azar.FRandRange(-CajaYZ, CajaYZ), Azar.FRandRange(-CajaYZ, CajaYZ));
-		switch (Azar.RandRange(0, 4))
-		{
-		case 0: P.Z = CajaYZ - G; break;
-		case 1: P.Z = -CajaYZ + G; break;
-		case 2: P.Y = CajaYZ - G; break;
-		case 3: P.Y = -CajaYZ + G; break;
-		default: P.X = CajaX - G; break;
-		}
-		const float TamE = Azar.FRandRange(6.f, 22.f);
-		Estrellas->AddInstance(FTransform(FRotator::ZeroRotator, P, FVector(TamE) / 100.f));
-	}
-
-	// Estelas del salto.
-	Estelas = Lote(this, TEXT("Estelas"), FLinearColor(.5f, .9f, 1.f), 25.f);
-	for (int32 i = 0; i < NumEstelas; ++i)
-	{
-		const float A = Azar.FRandRange(0.f, 2.f * PI);
-		const float R = Azar.FRandRange(1600.f, 5500.f);
-		PosEstelas.Add(FVector(Azar.FRandRange(-CajaX + 500.f, CajaX - 500.f), R * FMath::Cos(A), R * FMath::Sin(A)));
-		LargoEstelas.Add(Azar.FRandRange(0.6f, 1.4f));
-		Estelas->AddInstance(FTransform(FRotator::ZeroRotator, PosEstelas.Last(), FVector(1.f, .1f, .1f)));
-	}
 
 	// La esfera y las estelas se quedan dentro del recinto opaco del salto.
 	Distrito::FKit Salto(this);
-	if (!FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
-		Salto.Preparar({TEXT("ALCielo"),TEXT("ALTraza")}))
+	if (!Tunel && !FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
+		Salto.Preparar({TEXT("ALCielo")}))
 	{
 		auto* Boveda=NewObject<UStaticMeshComponent>(this,TEXT("AlisioBoveda"));
 		Boveda->SetupAttachment(GetRootComponent());
@@ -154,11 +147,7 @@ void AViajeNave::ArmarSalto()
 		Boveda->SetCanEverAffectNavigation(false);
 		Boveda->SetCastShadow(false);
 		Boveda->RegisterComponent();
-		Estrellas->SetVisibility(false);
-		UStaticMesh* Traza=Salto.Modelos.FindChecked(TEXT("ALTraza"));
-		Estelas->SetStaticMesh(Traza);
-		Estelas->SetMaterial(0,Traza->GetMaterial(0));
-		UE_LOG(LogTemp,Display,TEXT("ALISIO_SALTO estelas=%d"),Estelas->GetInstanceCount());
+		UE_LOG(LogTemp,Display,TEXT("ALISIO_SALTO cielo de reserva"));
 	}
 
 	// La nave del salto.
@@ -244,6 +233,8 @@ void AViajeNave::Tick(float DeltaSeconds)
 	APlayerController* PC = Jugador.Get();
 	if (!PC)
 	{
+		for(UStaticMeshComponent* O:Ondas) O->SetVisibility(false);
+		if (Tunel) Tunel->DeactivateImmediate();
 		bEnCurso = false;
 		return;
 	}
@@ -269,6 +260,12 @@ void AViajeNave::Tick(float DeltaSeconds)
 	{
 		if (Fase < 2)
 		{
+			if (Tunel)
+			{
+				Tunel->SetRelativeScale3D(FVector(EscalaTunel));
+				Tunel->SetCustomTimeDilation(1.f);
+				Tunel->Activate(true);
+			}
 			Fase = 2;
 			if (Datos.PlanetaOrigen.IsValid())
 			{
@@ -278,34 +275,52 @@ void AViajeNave::Tick(float DeltaSeconds)
 			Fundido(1.f, 0.f, 0.5f, FLinearColor::Black);
 		}
 		const float A = (T - TSalto) / (TLlegada - TSalto);
-		const float Vel = FMath::Lerp(3000.f, 60000.f, A * A);
-		TArray<FTransform> Nuevas;
-		Nuevas.Reserve(PosEstelas.Num());
-		for (int32 i = 0; i < PosEstelas.Num(); ++i)
+		// Posicion analitica para que el avance y el encuadre no dependan de los FPS.
+		const float Impulso=Suave((A-.15f)/.6f);
+		const float Salida=Suave((A-.72f)/.24f);
+		const float Trayecto=3200.f*A+6800.f*A*A*A+1800.f*Salida;
+		const float X=Trayecto-4300.f;
+		const float Curva=FMath::Sin(2.f*PI*A);
+		const float Deriva=-210.f*Curva*(1.f-A);
+		const float Altura=130.f*FMath::Sin(PI*A);
+		const FTransform Marco=GetActorTransform();
+		const FVector Centro=Marco.TransformPosition(FVector(X,Deriva,100.f+Altura));
+		if(NaveSalto)
 		{
-			FVector& P = PosEstelas[i];
-			P.X -= Vel * DeltaSeconds * LargoEstelas[i];
-			if (P.X < -CajaX + 400.f)
-			{
-				P.X += 2.f * CajaX - 800.f;
-			}
-			const float Largo = (150.f + Vel * 0.09f) * LargoEstelas[i];
-			Nuevas.Emplace(FRotator::ZeroRotator, P, FVector(Largo / 100.f, .09f, .09f));
+			const FRotator Rumbo(3.4f*FMath::Cos(PI*A),-4.f*FMath::Cos(2.f*PI*A)*(1.f-A),-10.f*Curva*(1.f-A));
+			const FQuat Actitud=Marco.GetRotation()*Rumbo.Quaternion();
+			NaveSalto->SetActorLocationAndRotation(Centro-Actitud.RotateVector(FVector(0,0,500)),Actitud);
+			NaveSalto->FijarEmpuje(.32f+.68f*Suave((A-.04f)/.55f));
 		}
-		Estelas->BatchUpdateInstancesTransforms(0, Nuevas, false, true, true);
-		// La camara gira de un costado hacia atras; todo vibra mas con la velocidad.
-		const float Angulo = FMath::DegreesToRadians(FMath::Lerp(130.f, 205.f, Suave(A)));
-		const float Dist = FMath::Lerp(3600.f, 3000.f, A);
-		const FVector Centro = NaveSalto ? NaveSalto->GetActorLocation() + FVector(0.f, 0.f, 500.f) : GetActorLocation();
-		const FVector Temblor = FVector(0.f, FMath::Sin(T * 47.f), FMath::Sin(T * 53.f)) * (4.f + 30.f * A * A);
-		const FVector Ojo = Centro + FVector(Dist * FMath::Cos(Angulo), Dist * FMath::Sin(Angulo), 700.f) + Temblor;
-		Camara->SetActorLocationAndRotation(Ojo, (Centro - Ojo).Rotation());
+		const float Cierre=Suave((A-.58f)/.32f);
+		for(int32 i=0;i<Ondas.Num();++i)
+		{
+			auto* O=Ondas[i].Get();
+			const float F=FMath::Frac((i+.45f)/Ondas.Num()+Trayecto/11800.f+.48f*A*A);
+			const float D=7200.f-10600.f*F;
+			const float Radio=2480.f-850.f*Impulso-680.f*Cierre+240.f*(1.f-F);
+			O->SetRelativeLocationAndRotation(FVector(X+D,0,100),FRotator(90.f,0,67.f*i+T*9.f));
+			O->SetRelativeScale3D(FVector(Radio/38.f,Radio/38.f,1));
+			O->SetVisibility(true);
+			if(auto* Mat=Cast<UMaterialInstanceDynamic>(O->GetMaterial(0)))
+				Mat->SetScalarParameterValue(TEXT("Fuerza"),(.42f+.59f*Impulso)*Suave(F/.18f)*Suave((1.f-F)/.23f)*(1.f-Salida));
+		}
+		if (Tunel)
+		{
+			// El eje local Z apunta a la proa. Comprimir solo el radio del tunel.
+			const float Radio=EscalaTunel*(1.f-.38f*A*A-.44f*Cierre);
+			Tunel->SetRelativeScale3D(FVector(Radio,Radio,EscalaTunel*(1.f+.32f*A)));
+			Tunel->SetRelativeLocation(FVector(OrigenTunel+X-2600.f*A*A,0,100));
+			Tunel->SetCustomTimeDilation(1.f+1.1f*A*A+.55f*Cierre);
+		}
+		// Seguimiento lateral, retraso de camara al encender motores y salida hacia el punto de fuga.
+		const float Angulo=FMath::DegreesToRadians(FMath::Lerp(121.f,181.f,Suave(A/.72f)));
+		const float Dist=3750.f-570.f*Suave(A/.33f)+270.f*Impulso+2300.f*Salida;
+		const FVector Ojo=Marco.TransformPosition(FVector(X+Dist*FMath::Cos(Angulo),Dist*FMath::Sin(Angulo)+Deriva*.54f,850.f-380.f*Impulso+Altura*.6f));
+		const FVector Mira=Centro+Marco.TransformVectorNoScale(FVector(380.f*(1.f-Impulso),-Deriva*.25f,65.f+70.f*Impulso));
+		Camara->SetActorLocationAndRotation(Ojo,(Mira-Ojo).Rotation());
 		if(T-DeltaSeconds<TSalto) AudioJE::Mundo(this,TEXT("Cabina_Viaje"),Ojo+(Centro-Ojo).GetSafeNormal()*350);
-		Camara->GetCameraComponent()->SetFieldOfView(FMath::Lerp(70.f, 95.f, A * A));
-		if (NaveSalto)
-		{
-			NaveSalto->SetActorRotation(GetActorRotation() + FRotator(FMath::Sin(T * 1.3f) * 2.f, 0.f, FMath::Sin(T * 0.9f) * 6.f));
-		}
+		Camara->GetCameraComponent()->SetFieldOfView(68.f+14.f*Impulso+13.f*Salida);
 		if (Fase == 2 && T >= TBlanco)
 		{
 			Fase = 3;
@@ -316,6 +331,8 @@ void AViajeNave::Tick(float DeltaSeconds)
 
 	// ---------- Llegada ----------
 	Camara->GetCameraComponent()->SetFieldOfView(75.f);
+	if(Fase<4) for(UStaticMeshComponent* O:Ondas) O->SetVisibility(false);
+	if (Tunel && Tunel->IsActive()) Tunel->DeactivateImmediate();
 	if (!Planeta)
 	{
 		if (Fase < 4)
@@ -402,6 +419,8 @@ void AViajeNave::Tick(float DeltaSeconds)
 void AViajeNave::Terminar()
 {
 	bEnCurso = false;
+	for(UStaticMeshComponent* O:Ondas) O->SetVisibility(false);
+	if (Tunel) Tunel->DeactivateImmediate();
 	Fase = -1;
 	if (APlayerController* PC = Jugador.Get())
 	{

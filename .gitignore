@@ -37,3 +37,10 @@ desktop.ini
 
 # Copias de respaldo de Blender
 *.blend1
+
+# Paquetes locales de Fab (ver Docs/Fab.md)
+/Content/Basic_VFX/
+/Content/FreeNiagaraPack/
+/Content/NiagaraExamples/
+/Content/SwordTrailVFX/
+/Content/Vefects/

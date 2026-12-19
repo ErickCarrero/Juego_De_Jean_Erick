@@ -806,6 +806,8 @@ void UInterfazJE::PrepararPrueba()
 		}
 		En(4.67f,[Entrada](){Entrada(EKeys::LeftMouseButton,true);});
 		En(4.95f,[Foto](){Foto(TEXT("A13_perfil"));});
+		En(5.2f,[Foto](){Foto(TEXT("FocoParcial"));});
+		En(5.52f,[Foto](){Foto(TEXT("FocoListo"));});
 
 		En(5.82f,[Entrada](){Entrada(EKeys::LeftMouseButton,false);});
 		En(5.89f,[Foto](){Foto(TEXT("A11_flecha"));});

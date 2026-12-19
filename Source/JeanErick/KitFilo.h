@@ -92,17 +92,6 @@ public:
 	float Edad = 0.f;
 };
 
-/** Orbita de una espadita de la burbuja del Circulo de filos. */
-struct FOrbitaFilo
-{
-	float Radio = 0.f;
-	float Alto = 0.f;
-	float Vel = 0.f;
-	float Fase = 0.f;
-	float Inclina = 0.f;
-	float GiroInclina = 0.f;
-};
-
 /** Algo que el kit hace unos instantes despues. */
 struct FPendienteFilo
 {
@@ -261,6 +250,10 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> LuzUmbral;
 	UPROPERTY(Transient)
 	TObjectPtr<class UPointLightComponent> ResplandorArco;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> FocoUmbral;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MatFoco;
 	void CrearSaeta(FVector Desde,FVector Hasta,float Fuerza,float Rapidez,float Alcance,float Retardo,bool Hoja);
 	void VolarSaetas(float Dt);
 	FVector MiraUmbral(float Alcance,bool* Adquirido=nullptr) const;
@@ -402,8 +395,7 @@ private:
 	TObjectPtr<UAnimMontage> MontajeCombo;
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> MontajeCargado;
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Anillo;
+	float RumboCortes = 0.f;
 
 	// Animaciones de katana (Arte/Filo/anim.py).
 	UPROPERTY()
@@ -420,20 +412,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> AnimGuardia;
 
-	// Burbuja de filos del Circulo: espaditas que vuelan alrededor dentro del circulo, y un aro de luz en el piso.
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Espaditas;
-	UPROPERTY()
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> MatEspaditas;
+	TArray<TObjectPtr<class UNiagaraComponent>> EstelasCirculo;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> AroPiso;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> MatAro;
-	TArray<FOrbitaFilo> Orbitas;
 	FVector CentroCirculo = FVector::ZeroVector;
 	float TiempoBurbuja = 0.f;   // desde que empezo el circulo
-	float FinBurbuja = 0.f;      // cuenta regresiva del final (las espaditas salen volando y se apagan)
-	float TicTajos = 0.f;
+	float FinBurbuja = 0.f;
 
 	TArray<FPendienteFilo> Pendientes;
 

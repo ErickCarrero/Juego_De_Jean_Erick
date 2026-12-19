@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "EfectosFab.h"
 #include "Distrito.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -213,6 +214,32 @@ void APlanetaMinas::BeginPlay()
 	MostrarNave(false);
 
 	PrepararExpedicion();
+	EfectosFab::Ambientar(this, false);
+	// Rachas rasantes confinadas a la explanada exterior de la nave.
+	IntensidadArena=FMath::Clamp(EfectosFab::Numero(TEXT("ArenaIntensidad"),.38f),0.f,.75f);
+	if (IntensidadArena>0.f && GetNetMode()!=NM_DedicatedServer)
+	{
+		auto* Plano=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+		auto* Arena=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Minas/M_ArenaRasante.M_ArenaRasante"));
+		if (Plano && Arena)
+		{
+			for(int32 i=0;i<14;++i)
+			{
+				auto* C=NewObject<UStaticMeshComponent>(this);
+				C->SetStaticMesh(Plano);
+				C->SetMaterial(0,Arena);
+				C->SetMobility(EComponentMobility::Movable);
+				C->SetCastShadow(false);
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				C->SetupAttachment(GetRootComponent());
+				C->SetRelativeRotation(FRotator(0,76.f, i%2 ? 62.f : 29.f));
+				C->SetRelativeScale3D(FVector(11.f+(i%4)*2.7f,1.65f+.55f*(i%3),1.f));
+				C->RegisterComponent();
+				C->CreateDynamicMaterialInstance(0);
+				RachasArena.Add(C);
+			}
+		}
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 	{
 		SetNetAddressable();
@@ -1267,6 +1294,18 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	for(int32 i=0;i<RachasArena.Num();++i)
+	{
+		auto* C=RachasArena[i].Get();
+		const float F=FMath::Frac(Tiempo*(.098f+.008f*(i%4))+.618034f*i);
+		const float V=FMath::Sin(PI*F);
+		const float X=-4870.f+236.f*i+600.f*(F-.5f);
+		const float Y=5400.f*(F-.5f);
+		const float Z=36.f+13.f*FMath::Sin(.85f*Tiempo+i*4.f);
+		C->SetRelativeLocation(FVector(X,Y,Z));
+		if(auto* M=Cast<UMaterialInstanceDynamic>(C->GetMaterial(0)))
+			M->SetScalarParameterValue(TEXT("Fuerza"),IntensidadArena*V*V*(.8f+.2f*FMath::Cos(Tiempo*1.35f+i)));
+	}
 	AnimarPalancas(DeltaSeconds);
 
 	// Luces de emergencia: giran como balizas (latido) y a veces se cortan.

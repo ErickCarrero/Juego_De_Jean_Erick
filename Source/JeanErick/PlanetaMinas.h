@@ -200,6 +200,8 @@ private:
 	UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Sensor;
 	UPROPERTY() TObjectPtr<class UPostProcessComponent> AmbienteVeta;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PolvoVeta;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> RachasArena;
+	float IntensidadArena=0.f;
 	UPROPERTY() TObjectPtr<class UAudioComponent> ZumbidoTaladro;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrocaMovil;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> CoronaVeta;

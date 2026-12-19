@@ -48,12 +48,15 @@ public:
 
 	void Iniciar(APlayerController* PC, const FDatosViajeNave& Datos);
 	bool EnCurso() const { return bEnCurso; }
+	bool EnTunel() const { return bEnCurso && (Fase==2 || Fase==3); }
 	/** Segundos desde que empezo el viaje (para las capturas). */
 	float TiempoViaje() const { return T; }
 	/** Duracion total segun el destino. */
 	float Duracion() const;
 
 private:
+	UPROPERTY()
+	TObjectPtr<class UNiagaraComponent> Tunel;
 	void ArmarSalto();
 	void Fundido(float Desde, float Hasta, float Segundos, const FLinearColor& Color);
 	void Terminar();
@@ -63,13 +66,13 @@ private:
 	TObjectPtr<ACameraActor> Camara;
 	UPROPERTY()
 	TObjectPtr<ANaveExterior> NaveSalto;
+	float EscalaTunel=13.f;
+	float OrigenTunel=1000.f;
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> Estelas;
+	TArray<TObjectPtr<UStaticMeshComponent>> Ondas;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Caja;
 
-	TArray<FVector> PosEstelas;
-	TArray<float> LargoEstelas;
 	TWeakObjectPtr<APlayerController> Jugador;
 	FDatosViajeNave Datos;
 	bool bEnCurso = false;

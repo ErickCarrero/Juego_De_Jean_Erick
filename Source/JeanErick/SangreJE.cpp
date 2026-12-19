@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "InterfazJE.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "EfectosFab.h"
 
 namespace
 {
@@ -40,6 +41,11 @@ ASangreJE::ASangreJE()
 
 ASangreJE* ASangreJE::Crear(const AActor* Herido, const FVector& Donde, const FVector& Dir, float Fuerza, const FLinearColor& Color)
 {
+	if (EfectosFab::Sistema(TEXT("Sangre")))
+	{
+		EfectosFab::Sangre(Herido, Donde, Dir, Fuerza, Color);
+		return nullptr;
+	}
 	UWorld* World = Herido ? Herido->GetWorld() : nullptr;
 	UStaticMesh* Esfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UStaticMesh* Disco = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));

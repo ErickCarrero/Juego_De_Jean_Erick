@@ -1,4 +1,4 @@
-#include "ComponenteCombateJE.h"
+﻿#include "ComponenteCombateJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
 #include "EnemigoJE.h"
@@ -23,6 +23,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "EfectosFab.h"
 
 UComponenteCombateJE::UComponenteCombateJE()
 {

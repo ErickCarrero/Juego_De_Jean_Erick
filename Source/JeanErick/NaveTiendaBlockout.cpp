@@ -1811,6 +1811,15 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// El contorno de la cabina delineaba cada particula del salto, incluso en el fundido.
+	const bool EnTunel=Viaje.IsValid() && Viaje->EnTunel();
+	if (Postproceso && EnTunel!=bSinContornoSalto)
+	{
+		bSinContornoSalto=EnTunel;
+		for (auto& B : Postproceso->Settings.WeightedBlendables.Array)
+			if (B.Object && B.Object->GetName()==TEXT("MI_Nave_Contorno"))
+				B.Weight=EnTunel ? 0.f : 1.f;
+	}
 	if(PlanetaF9.IsValid()) Forja::Horizonte(this,PlanetaF9.Get(),false);
 	if(TransporteF9.IsValid()) Forja::Trafico(TransporteF9.Get(),SondaF9.Get(),GetWorld()->GetTimeSeconds(),false);
 
@@ -5516,6 +5525,7 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 	const float T0 = 1.6f;
 	const TPair<float, const TCHAR*> Tomas[] = {
 		{ 0.9f, TEXT("01_despegue_interior") }, { 3.0f, TEXT("02_salto") }, { 5.0f, TEXT("03_salto_rapido") },
+		{ 4.1f, TEXT("02b_aceleracion") }, { 5.40f, TEXT("03b_envoltura") }, { 5.65f, TEXT("03c_destello") },
 		{ 6.8f, TEXT("04_llegada_pozo") }, { 8.6f, TEXT("05_bajando") }, { 10.5f, TEXT("06_rampa") } };
 	for (const auto& Toma : Tomas)
 	{

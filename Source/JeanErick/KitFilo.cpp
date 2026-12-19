@@ -1,4 +1,7 @@
 #include "KitFilo.h"
+#include "EfectosFab.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "CarretillaJE.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/RootMotionSource.h"
@@ -69,13 +72,9 @@ namespace
 	const FLinearColor ColorTajo(0.035f, 0.94f, 0.72f);
 	const FLinearColor ColorTajoClaro(0.67f, 1.0f, 0.9f);
 	const FLinearColor ColorDorado(1.0f, 0.48f, 0.105f);
-	const FLinearColor ColorEspadita(0.75f, 0.85f, 1.0f);
 
 	const TCHAR* RutaTajo = TEXT("/Game/Personajes/Filo/Efectos/SM_Tajo.SM_Tajo");
 	const TCHAR* RutaMatTajo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Tajo.M_Filo_Tajo");
-	const TCHAR* RutaEspadita = TEXT("/Game/Personajes/Filo/Efectos/SM_Espadita.SM_Espadita");
-	const TCHAR* RutaAnillo = TEXT("/Game/Personajes/Filo/Efectos/SM_Anillo.SM_Anillo");
-	const TCHAR* RutaMatBrillo = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Brillo.M_Filo_Brillo");
 	const TCHAR* RutaMatNiebla = TEXT("/Game/Personajes/Filo/Efectos/M_Filo_Niebla.M_Filo_Niebla");
 
 	float SalidaSuave(float T)
@@ -373,74 +372,25 @@ void UKitFilo::BeginPlay()
 			TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana"));
 		if (FParse::Param(FCommandLine::Get(),TEXT("Isamu"))) PrepararIsamu(C);
 
-		// Anillo del Circulo de filos.
-		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		UMaterialInterface* Luz = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_LuzNave.MI_Nave_LuzNave"));
-		for (int32 i = 0; i < 28; ++i)
+		// Solo una referencia tenue de alcance a ras del suelo.
+		auto CrearVelo = [C](const TCHAR* Forma, const TCHAR* Ruta) -> UStaticMeshComponent*
 		{
-			UStaticMeshComponent* A = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("AnilloFilo%d"), i));
-			A->SetStaticMesh(Cubo);
-			A->SetMaterial(0, Luz);
-			A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			A->SetCastShadow(false);
-			A->SetUsingAbsoluteLocation(true);
-			A->SetUsingAbsoluteRotation(true);
-			A->SetUsingAbsoluteScale(true);
-			A->SetupAttachment(C->GetRootComponent());
-			A->SetVisibility(false);
-			A->RegisterComponent();
-			Anillo.Add(A);
-		}
-
-		// Burbuja de filos: espaditas de luz que orbitan dentro del circulo, en orbitas inclinadas.
-		UStaticMesh* MallaEspadita = LoadObject<UStaticMesh>(nullptr, RutaEspadita);
-		UMaterialInterface* Brillo = LoadObject<UMaterialInterface>(nullptr, RutaMatBrillo);
-		if (MallaEspadita && Brillo)
-		{
-			for (int32 i = 0; i < 22; ++i)
-			{
-				UStaticMeshComponent* E = NewObject<UStaticMeshComponent>(C, *FString::Printf(TEXT("EspaditaFilo%d"), i));
-				E->SetStaticMesh(MallaEspadita);
-				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Brillo, E);
-				M->SetVectorParameterValue(TEXT("Color"), i % 4 == 0 ? ColorTajo : ColorEspadita);
-				E->SetMaterial(0, M);
-				E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				E->SetCastShadow(false);
-				E->SetUsingAbsoluteLocation(true);
-				E->SetUsingAbsoluteRotation(true);
-				E->SetUsingAbsoluteScale(true);
-				E->SetupAttachment(C->GetRootComponent());
-				E->SetVisibility(false);
-				E->RegisterComponent();
-				Espaditas.Add(E);
-				MatEspaditas.Add(M);
-				FOrbitaFilo O;
-				O.Radio = FMath::FRandRange(0.4f, 0.85f);
-				O.Alto = FMath::FRandRange(50.f, 300.f);
-				O.Vel = FMath::FRandRange(2.2f, 3.6f) * (i % 2 == 0 ? 1.f : -1.f);
-				O.Fase = FMath::FRandRange(0.f, 2.f * PI);
-				O.Inclina = FMath::FRandRange(-30.f, 30.f);
-				O.GiroInclina = FMath::FRandRange(0.f, 360.f);
-				Orbitas.Add(O);
-			}
-		}
-		UStaticMesh* MallaAnillo = LoadObject<UStaticMesh>(nullptr, RutaAnillo);
-		if (MallaAnillo && Brillo)
-		{
-			AroPiso = NewObject<UStaticMeshComponent>(C, TEXT("AroPisoFilo"));
-			AroPiso->SetStaticMesh(MallaAnillo);
-			MatAro = UMaterialInstanceDynamic::Create(Brillo, AroPiso);
-			MatAro->SetVectorParameterValue(TEXT("Color"), ColorTajo);
-			AroPiso->SetMaterial(0, MatAro);
-			AroPiso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			AroPiso->SetCastShadow(false);
-			AroPiso->SetUsingAbsoluteLocation(true);
-			AroPiso->SetUsingAbsoluteRotation(true);
-			AroPiso->SetUsingAbsoluteScale(true);
-			AroPiso->SetupAttachment(C->GetRootComponent());
-			AroPiso->SetVisibility(false);
-			AroPiso->RegisterComponent();
-		}
+			UStaticMesh* Malla = LoadObject<UStaticMesh>(nullptr,Forma);
+			UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr,Ruta);
+			if (!Malla || !M) return nullptr;
+			auto* V = NewObject<UStaticMeshComponent>(C);
+			V->SetStaticMesh(Malla);
+			V->SetMaterial(0,M);
+			V->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			V->SetCastShadow(false);
+			V->SetAbsolute(true,true,true);
+			V->SetupAttachment(C->GetRootComponent());
+			V->SetVisibility(false);
+			V->RegisterComponent();
+			return V;
+		};
+		AroPiso=CrearVelo(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Personajes/Filo/Efectos/M_VientoFilo.M_VientoFilo"));
+		if (AroPiso) MatAro=AroPiso->CreateDynamicMaterialInstance(0);
 	}
 	bool Preferencia=false;
 	if(!Isamu && !FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaCombate"))
@@ -675,6 +625,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			for(auto* M:Partes) M->SetOwnerNoSee(Ocultar);
 		}
 		for(auto Arma:ArmasArcher) if(Arma && Arma->bOwnerNoSee!=Ocultar) Arma->SetOwnerNoSee(Ocultar);
+		if(FocoUmbral) FocoUmbral->SetOwnerNoSee(Ocultar);
 	}
 	const int32 Manos=ManosOcupadas();
 	ActualizarGestos(C,PC,!bEmpujaCarga && !bPasajero);
@@ -737,6 +688,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 				GestoHumo=Anim->PlaySlotAnimationAsDynamicMontage(LanzamientoHumo,TEXT("DefaultSlot"),.045f,.11f,1.f);
 			for(auto Arma:ArmasArcher) if(Arma) Arma->SetVisibility(false);
 			if(ResplandorArco) ResplandorArco->SetVisibility(false);
+			if(FocoUmbral) FocoUmbral->SetVisibility(false);
 			const FVector Base=C->GetActorLocation()-FVector(0,0,74);
 			Ocupado=.51f;
 			AudioJE::Mundo(C,TEXT("Eclipse_Frasco"),Base,.65f);
@@ -1766,6 +1718,8 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 			if(Info.bCritico) K->Mensaje(TEXT("CRÍTICO"),ColorDorado,.5f);
 			return;
 		}
+		if (!EfectosFab::Sistema(TEXT("Impacto")))
+		{
 		AEfectoTajo::Crear(K->GetWorld(), Sobre, FRotator(0.f, Eje+90.f, 44.f),
 			bFuerte ? 100.f : 70.f, ColorTajoClaro, 0.16f, false, 5.f);
 		if (bFuerte)
@@ -1781,6 +1735,7 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 			const FVector D = FRotator(A, K->GetOwner()->GetActorRotation().Yaw + 90.f, 0.f).Vector();
 			AEfectoTajo::Crear(K->GetWorld(), Sobre + D * (bFuerte ? 42.f : 26.f), D.Rotation(),
 				bFuerte ? 35.f : 21.f, bFuerte ? ColorDorado : ColorTajo, 0.12f + Rayo * 0.018f, Rayo%2 != 0, 3.f);
+		}
 		}
 		if (Info.bCritico)
 		{
@@ -1847,6 +1802,7 @@ void UKitFilo::Combo()
 
 void UKitFilo::TajoDelCombo(int32 Paso)
 {
+	if (!bArcher && EfectosFab::Sistema(TEXT("Estela"))) return;
 	ACharacter* C = Personaje();
 	if (!C)
 	{
@@ -2227,10 +2183,23 @@ FVector UKitFilo::PuntoDeGuardia() const
 
 void UKitFilo::MostrarBurbuja(bool bVisible)
 {
-	for (UStaticMeshComponent* E : Espaditas)
+	if (bVisible && EstelasCirculo.IsEmpty())
 	{
-		E->SetVisibility(bVisible);
+		if (UNiagaraSystem* Sistema = EfectosFab::Sistema(TEXT("Circulo")))
+		{
+			for (int32 i=0; i<2; ++i)
+			{
+				UNiagaraComponent* E = NewObject<UNiagaraComponent>(GetOwner());
+				E->SetAutoActivate(false);
+				E->SetAsset(Sistema);
+				E->SetAbsolute(true,true,true);
+				E->RegisterComponent();
+				EstelasCirculo.Add(E);
+			}
+		}
 	}
+	if (!bVisible)
+		for (UNiagaraComponent* E : EstelasCirculo) E->DeactivateImmediate();
 	if (AroPiso)
 	{
 		AroPiso->SetVisibility(bVisible);
@@ -2259,28 +2228,19 @@ void UKitFilo::EmpezarCirculo()
 	TicCirculo = 0.f;
 	TiempoBurbuja = 0.f;
 	FinBurbuja = 0.f;
-	TicTajos = 0.f;
 	bGuardia = false;
 	C->GetCharacterMovement()->StopMovementImmediately();
 	C->GetCharacterMovement()->DisableMovement();
-	// Pose de carga (espada en vertical frente a la cara), respirando mientras dura el circulo.
-	if (!TocarAnim(AnimCirculoCarga, 1.f, 0.15f, 0.1f, 1000))
-	{
-		TocarSeccion(MontajeCargado, TEXT("Charge"), 1.f);
-		if (UAnimInstance* Anim = C->GetMesh() ? C->GetMesh()->GetAnimInstance() : nullptr)
-		{
-			Anim->Montage_SetNextSection(TEXT("Charge"), TEXT("Charge"), MontajeCargado); // se queda en la pose
-		}
-	}
+		RumboCortes = FMath::DegreesToRadians(C->GetActorRotation().Yaw);
 	CentroCirculo = C->GetActorLocation() - FVector(0.f, 0.f, C->GetDefaultHalfHeight() - 3.f);
-	for (int32 i = 0; i < Anillo.Num(); ++i)
-	{
-		Anillo[i]->SetVisibility(true);
-		Anillo[i]->SetWorldLocation(CentroCirculo);
-	}
 	MostrarBurbuja(true);
 	ActualizarBurbuja(0.f);
-	AEfectoNiebla::Crear(GetWorld(), CentroCirculo + FVector(0.f, 0.f, 30.f), 1.4f, 0.8f, 12);
+	if (FParse::Param(FCommandLine::Get(), TEXT("FotosFab")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("FAB_R estelas=%d"), EstelasCirculo.Num());
+		for(int32 j=0;j<35;++j)
+			Despues(.045f+.10f*j,[this,j](){ Foto(FString::Printf(TEXT("R_Filo_%02d"),j)); });
+	}
 	Mensaje(TEXT("Circulo de filos"), FLinearColor(1.f, 0.55f, 0.45f), 1.f);
 }
 
@@ -2302,32 +2262,50 @@ void UKitFilo::ActualizarBurbuja(float Dt)
 	}
 	const float Crece = SalidaSuave(TiempoBurbuja / 0.3f);
 	const float Luz = Crece * (1.f - Fuera);
-	for (int32 i = 0; i < Espaditas.Num(); ++i)
+	// Dos pulsos de daño por gesto. Los clips visuales no modifican la lógica de impacto.
+	constexpr float Periodo=.5f;
+	const int32 Corte=FMath::FloorToInt(TiempoBurbuja/Periodo);
+	const bool Nuevo=Dt==0.f || Corte!=FMath::FloorToInt((TiempoBurbuja-Dt)/Periodo);
+	const float Fase=FMath::Frac(TiempoBurbuja/Periodo);
+	if (!bTerminando && Nuevo && TiempoCirculo>.12f && !AnimCortes.IsEmpty())
 	{
-		const FOrbitaFilo& O = Orbitas[i];
-		const float A = O.Fase + TiempoBurbuja * O.Vel;
-		const float R = RadioCirculo * O.Radio * (0.35f + 0.65f * Crece) * (1.f + 0.6f * Fuera);
-		// Punto en un circulo inclinado (asi forman una burbuja, no un anillo plano).
-		const FQuat Inclinacion = FQuat(FVector::UpVector, FMath::DegreesToRadians(O.GiroInclina)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(O.Inclina));
-		const FVector Local(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
-		const FVector Tangente = Inclinacion.RotateVector(FVector(-FMath::Sin(A), FMath::Cos(A), 0.f) * FMath::Sign(O.Vel));
-		const FVector P = CentroCirculo + FVector(0.f, 0.f, O.Alto) + Inclinacion.RotateVector(Local);
-		Espaditas[i]->SetWorldLocation(P);
-		// Vuelan de punta, girando sobre su hoja.
-		const FRotator Giro = FRotationMatrix::MakeFromXZ(Tangente, FVector::UpVector).Rotator() + FRotator(0.f, 0.f, TiempoBurbuja * 400.f + i * 37.f);
-		Espaditas[i]->SetWorldRotation(Giro);
-		Espaditas[i]->SetWorldScale3D(FVector(1.6f * FMath::Max(0.05f, Crece)));
-		MatEspaditas[i]->SetScalarParameterValue(TEXT("Fuerza"), 3.f * Luz);
+		UAnimSequence* Clip=AnimCortes[Corte%AnimCortes.Num()];
+		if(Clip) TocarAnim(Clip,Clip->GetPlayLength()/(Periodo+.06f),.072f,.11f);
+		else TocarAnim(AnimCirculoCarga,1.f,.08f,.1f);
+	}
+	if(EstelasCirculo.Num()==2)
+	{
+		// Primera cinta en el filo real, con el mismo eje que la estela del combo.
+		UNiagaraComponent* Hoja=EstelasCirculo[0];
+		FVector Base,Punta;
+		if(Equipo && Equipo->LineaHoja(Base,Punta))
+		{
+			Hoja->SetWorldLocationAndRotation(FMath::Lerp(Base,Punta,.65),FRotationMatrix::MakeFromZ(Punta-Base).Rotator());
+			if((!bTerminando && Nuevo) || (bTerminando && Fuera*0.35f<=Dt+.0001f)) Hoja->Activate(true);
+		}
+		else if(Hoja->IsActive()) Hoja->DeactivateImmediate();
+
+		// La onda se abre a los lados y baja al pasar por detras del espadachin.
+		UNiagaraComponent* Onda=EstelasCirculo[1];
+		const float Avance=bTerminando ? Fuera : Fase;
+		const float A=RumboCortes+PI*.5f-2.f*PI*(Avance-.052f*FMath::Sin(2.f*PI*Avance));
+		const float Lado=FMath::Sin(A-RumboCortes);
+		const float Frente=FMath::Cos(A-RumboCortes);
+		const float Alcance=bTerminando ? FMath::Lerp(142.f,RadioCirculo*.89f,SalidaSuave(Fuera))
+			: 169.f+57.f*FMath::Sin(PI*Fase)+22.f*FMath::Sin(2*A+TiempoBurbuja);
+		const float Altura=79.f+39.f*Frente+Lado*(Corte%2 ? 41.f : -41.f)+Fuera*95.f;
+		const FVector Radial(FMath::Cos(A),FMath::Sin(A),0);
+		const FVector Direccion=Radial+FVector(0,0,.31f*Lado+.15f*Frente);
+		Onda->SetWorldLocationAndRotation(CentroCirculo+Radial*Alcance+FVector(0,0,Altura),FRotationMatrix::MakeFromZ(Direccion).Rotator());
+		const bool Pulso=FMath::FloorToInt(TiempoBurbuja*4.f)!=FMath::FloorToInt((TiempoBurbuja-Dt)*4.f);
+		if((!bTerminando && (Dt==0.f || Pulso)) || (bTerminando && Fuera*.35f<=Dt+.0001f)) Onda->Activate(true);
 	}
 	if (AroPiso)
 	{
 		AroPiso->SetWorldLocation(CentroCirculo + FVector(0.f, 0.f, 2.f));
-		AroPiso->SetWorldRotation(FRotator(0.f, TiempoBurbuja * 30.f, 0.f));
-		AroPiso->SetWorldScale3D(FVector(RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), RadioCirculo / 100.f * (0.6f + 0.4f * Crece) * (1.f + 0.15f * Fuera), 1.f));
-		if (MatAro)
-		{
-			MatAro->SetScalarParameterValue(TEXT("Fuerza"), (2.5f + 1.f * FMath::Sin(TiempoBurbuja * 9.f)) * Luz);
-		}
+		const float Diametro=2.24f*RadioCirculo/100.f*(.42f+.58f*Crece);
+		AroPiso->SetWorldScale3D(FVector(Diametro,Diametro,1.f));
+		if (MatAro) MatAro->SetScalarParameterValue(TEXT("Fuerza"),.19f*Luz);
 	}
 }
 
@@ -2335,33 +2313,9 @@ void UKitFilo::ActualizarCirculo(float Dt)
 {
 	TiempoCirculo -= Dt;
 	TicCirculo -= Dt;
-	TicTajos -= Dt;
 	const FVector Centro = CentroCirculo;
 
-	// El anillo gira despacio en el piso.
-	for (int32 i = 0; i < Anillo.Num(); ++i)
-	{
-		const float A = (i / float(Anillo.Num())) * 2.f * PI + Reloj * 0.8f;
-		const FVector P = Centro + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * RadioCirculo;
-		Anillo[i]->SetWorldLocation(P);
-		Anillo[i]->SetWorldRotation(FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f));
-		Anillo[i]->SetWorldScale3D(FVector(0.8f, 0.06f, 0.03f));
-	}
 	ActualizarBurbuja(Dt);
-
-	// Burbuja de tajos: medias lunas que aparecen por todo el aire dentro del circulo, sin parar.
-	while (TicTajos <= 0.f)
-	{
-		TicTajos += 0.04f;
-		FVector D = FMath::VRand();
-		D.Z = FMath::Abs(D.Z);
-		const float Dist = RadioCirculo * FMath::FRandRange(0.3f, 0.85f);
-		FVector P = Centro + D * Dist;
-		P.Z = Centro.Z + FMath::Clamp(P.Z - Centro.Z, 40.f, 330.f);
-		const bool bRojo = FMath::FRand() < 0.6f;
-		AEfectoTajo::Crear(GetWorld(), P, FRotator(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 180.f)),
-			FMath::FRandRange(60.f, 130.f), bRojo ? ColorTajo : ColorEspadita, FMath::FRandRange(0.18f, 0.28f), FMath::RandBool(), bRojo ? 6.f : 4.f);
-	}
 
 	// Cada 0.25 s, todo lo que este dentro recibe un tajo.
 	if (TicCirculo <= 0.f)
@@ -2392,40 +2346,18 @@ void UKitFilo::TerminarCirculo()
 	CdCirculo = Enfriamiento(EsperaCirculo);
 	AudioJE::Local(C,TEXT("Filo_Cierre"),.65f);
 	FinBurbuja = 0.35f;
-	for (UStaticMeshComponent* A : Anillo)
-	{
-		A->SetVisibility(false);
-	}
 	if (!C)
 	{
 		return;
 	}
 	C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	// Corte final de abajo hacia arriba (cuadros 3 a 10 de la animacion): una media luna grande al
-	// frente y un anillo de tajos que suben del piso por todo el circulo.
+	// Las estelas se expanden durante el remate.
 	const float Vel = 1.1f;
 	if (!TocarAnim(AnimCirculoFinal, Vel, 0.05f, 0.25f))
 	{
 		TocarSeccion(MontajeCargado, TEXT("Attack"), 1.2f);
 	}
 	const FVector Centro = C->GetActorLocation();
-	const float Yaw0 = C->GetActorRotation().Yaw;
-	Despues(4.f / 30.f / Vel, [this, Centro, Yaw0]()
-	{
-		const FVector Fwd = FRotator(0.f, Yaw0, 0.f).Vector();
-		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 10.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 250.f, ColorTajo, 0.32f, false, 9.f);
-		AEfectoTajo::Crear(GetWorld(), Centro + Fwd * 20.f + FVector(0.f, 0.f, 20.f), FRotator(0.f, Yaw0, -110.f), 215.f, ColorDorado, 0.28f, false, 6.f);
-		for (int32 i = 0; i < 10; ++i)
-		{
-			const float Yaw = Yaw0 + i * 36.f;
-			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
-			Despues(i * 0.015f, [this, Centro, Dir, Yaw, i]()
-			{
-				AEfectoTajo::Crear(GetWorld(), Centro + Dir * RadioCirculo * 0.55f - FVector(0.f, 0.f, 40.f), FRotator(0.f, Yaw, -90.f),
-					170.f, i % 2 == 0 ? ColorTajo : ColorDorado, 0.3f, false, 7.f);
-			});
-		}
-	});
 	// Golpe fuerte a todo lo que quedo adentro, justo cuando sube la espada.
 	Despues(7.f / 30.f / Vel, [this, Centro]()
 	{
@@ -2618,7 +2550,6 @@ void UKitFilo::Morir()
 	AccionGuardada = EAccionGuardadaFilo::Nada;
 	if (!bPrueba) Pendientes.Reset();
 	MostrarBurbuja(false);
-	for (auto A : Anillo) if (A) A->SetVisibility(false);
 	VolarSaetas(0.f);
 	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
@@ -3300,6 +3231,19 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 			M->RegisterComponent();
 			ArmasArcher.Add(M);
 		}
+		auto* Disco=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+		auto* Energia=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Archer/Efectos/M_FocoUmbral.M_FocoUmbral"));
+		if(Disco && Energia)
+		{
+			FocoUmbral=NewObject<UStaticMeshComponent>(C);
+			FocoUmbral->SetStaticMesh(Disco);
+			FocoUmbral->SetMaterial(0,Energia);
+			FocoUmbral->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			FocoUmbral->SetCastShadow(false);
+			FocoUmbral->SetVisibility(false);
+			FocoUmbral->RegisterComponent();
+			MatFoco=FocoUmbral->CreateDynamicMaterialInstance(0);
+		}
 		// La mano aún lleva la pose anterior durante TG_PrePhysics.
 		EnlaceArco=C->GetMesh()->RegisterOnBoneTransformsFinalizedDelegate(
 			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this,&UKitFilo::ColocarArco));
@@ -3329,6 +3273,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	}
 	for(auto M : ArmasArcher) if(M) M->SetVisibility(false);
 	if(ResplandorArco) ResplandorArco->SetVisibility(false);
+	if(FocoUmbral) FocoUmbral->SetVisibility(false);
 	ApagarAura();
 	FinCenit=0; CargaArco=0; DuracionArco=0; AccionGuardada=EAccionGuardadaFilo::Nada;
 	if(Nuevo) ColocarArco();
@@ -3523,6 +3468,7 @@ void UKitFilo::ColocarArco()
 	if(!bArcher || !C || ArmasArcher.Num()!=5) return;
 	if(EnHumo() || PreparacionHumo>0.f)
 	{
+		if(FocoUmbral) FocoUmbral->SetVisibility(false);
 		if(FrascoHumo)
 		{
 			auto* Anim=C->GetMesh()->GetAnimInstance();
@@ -3599,6 +3545,23 @@ void UKitFilo::ColocarArco()
 	ArmasArcher[2]->SetWorldScale3D(Grande ? FVector(1.05) : FVector(Longitud/70.,Grosor,Grosor));
 	const FRotator Pose=Grande ? (FQuat(EjeFlecha,Reloj*3.f)*FRotationMatrix::MakeFromY(EjeFlecha).ToQuat()).Rotator() : EjeFlecha.Rotation();
 	Poner(2,Nudo+EjeFlecha*Longitud,Pose,Tension>.65);
+	// El foco se contrae sobre la flecha con la tension real. No invade el centro de la mira.
+	if(FocoUmbral && MatFoco)
+	{
+		const bool Mostrar=Apuntando && (Cenit || DuracionArco>.12f) && !GuardarArco && !EstaMuerto();
+		if(Mostrar && !FocoUmbral->IsVisible() && FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher")))
+			UE_LOG(LogTemp,Display,TEXT("FOCO_UMBRAL cenit=%d"),int(Cenit));
+		FocoUmbral->SetVisibility(Mostrar);
+		if(Mostrar)
+		{
+			const float Potencia=Cenit ? 2.f : CargaArco;
+			const float Tam=Cenit ? 1.7f : 1.25f;
+			const FVector EjeVista=C->GetBaseAimRotation().Vector();
+			FocoUmbral->SetWorldLocationAndRotation(Centro+EjeFlecha*(Cenit ? 32. : 10.),FRotationMatrix::MakeFromZ(EjeVista).Rotator());
+			FocoUmbral->SetWorldScale3D(FVector(Tam,Tam,1));
+			MatFoco->SetScalarParameterValue(TEXT("Fuerza"),Potencia);
+		}
+	}
 	if(ResplandorArco)
 	{
 		const float Flash=GuardarArco || Tensando ? 0.f : FMath::SmoothStep(.14f,.245f,float(FinSueltaVisual-Reloj));

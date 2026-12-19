@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "EfectosFab.h"
 #include "MovimientoFilo.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -993,6 +994,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	}
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
+	EfectosFab::Golpe(this, GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f) - DirGolpe * 45.f, (-DirGolpe).Rotation());
 	if (DatosEnUso->bSangra)
 	{
 		// A media altura y del lado del golpe; mas sangre cuanto mas pesa, y mucha en el golpe que mata.

@@ -1,4 +1,7 @@
 #include "NaveBase.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "NiagaraFunctionLibrary.h"
 #include "AudioJE.h"
 #include "Forja.h"
 #include "ArteOrbital.h"
@@ -18,6 +21,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Sound/SoundBase.h"
+#include "EfectosFab.h"
 
 namespace
 {
@@ -824,6 +828,17 @@ void ANaveBase::Instalar(FName Id, bool bAnimar)
 	if (bAnimar)
 	{
 		AudioJE::Mundo(this,TEXT("Cabina_Instalar"),PosicionModulo(i));
+		if (UNiagaraSystem* N = EfectosFab::Sistema(TEXT("EnergiaBahia")))
+		{
+			UNiagaraComponent* Pulso = UNiagaraFunctionLibrary::SpawnSystemAttached(N, Raiz, NAME_None,
+				LocalModulo(i) + FVector(0,0,38), FRotator::ZeroRotator, FVector(EfectosFab::Numero(TEXT("EnergiaBahiaEscala"),.24f)),
+				EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None, true, false);
+			if (Pulso)
+			{
+				FTimerHandle Apagado;
+				GetWorldTimerManager().SetTimer(Apagado,FTimerDelegate::CreateWeakLambda(Pulso,[Pulso](){ Pulso->DestroyComponent(); }),1.55f,false);
+			}
+		}
 	}
 	PintarModulo(i);
 }
@@ -1164,6 +1179,7 @@ void ANaveBase::BeginPlay()
 	Orbital::Tinte(Luz,FLinearColor(.025f,.72f,.56f),2.2f);
 	for(int32 I=0;I<Luces.Num();++I)
 		Luces[I]->SetLightColor(I%2 ? FLinearColor(.39f,.85f,1.f) : FLinearColor(1.f,.63f,.36f));
+	EfectosFab::Ambientar(this, true);
 	Orbital::FLote Guia(this,TEXT("LuzNave"),FLinearColor(.065f,.84f,.62f),1.55f);
 	Orbital::FLote Cobre(this,TEXT("Oro"),FLinearColor(.9f,.39f,.095f),.3f);
 	bool bCubiertaBrujula=false;
