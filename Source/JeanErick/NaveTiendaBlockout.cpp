@@ -4468,6 +4468,56 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 		UE_LOG(LogTemp, Warning, TEXT("FOTOS_NAVE: falta jugador o nave"));
 		return;
 	}
+#if !UE_BUILD_SHIPPING
+	// Prueba aislada con el peón y su propia cámara, antes de crear la cámara de producto.
+	if(FParse::Param(FCommandLine::Get(),TEXT("FotosBrujula")))
+	{
+		TWeakObjectPtr<APlayerController> Piloto(PC);
+		if(FParse::Param(FCommandLine::Get(),TEXT("BrujulaArcher")))
+		{
+			Despues(1.f,[Piloto](){
+				APawn* Peon=Piloto.IsValid()?Piloto->GetPawn():nullptr;
+				auto* Kit=Peon?Peon->FindComponentByClass<UKitFilo>():nullptr;
+				if(!Kit || !Kit->ElegirArcher(true))
+				{
+					UE_LOG(LogTemp,Error,TEXT("BRUJULA no se pudo seleccionar Archer"));
+				}
+			});
+		}
+		int32 N=0;
+		auto Vista=[&](double X,double Y,double Z,float Giro,float Angulo){
+			const float Hora=5.65f+1.65f*N;
+			Despues(Hora,[this,Piloto,X,Y,Z,Giro,Angulo,N](){
+				APawn* Peon=Piloto.IsValid()?Piloto->GetPawn():nullptr;
+				if(!Peon || !Base.IsValid()) return;
+				const FTransform Marco=Base->GetActorTransform();
+				const FRotator Rumbo=Marco.TransformRotation(FRotator(0,Giro,0).Quaternion()).Rotator();
+				const bool Acceso=Peon->TeleportTo(Marco.TransformPosition(FVector(X,Y,Z)),Rumbo);
+				Piloto->SetControlRotation(Rumbo+FRotator(Angulo,0,0));
+				UE_LOG(LogTemp,Display,TEXT("BRUJULA_QA vista=%d acceso=%d local=%s"),N,Acceso,*Marco.InverseTransformPosition(Peon->GetActorLocation()).ToString());
+			});
+			if(!FParse::Param(FCommandLine::Get(),TEXT("MedirBrujula")))
+				Despues(Hora+1.32f,[this,N](){FotoNave(FString::Printf(TEXT("Brujula%d"),N));});
+			++N;
+		};
+		Vista(-580,0,100,0,0);
+		Vista(-465,-40,100,61,0);
+		Vista(-553,123,100,83,-7);
+		Vista(-345,-82,100,-59,-4);
+		Vista(54,36,100,88,-3);
+		Vista(-524,1,100,157,1);
+		Vista(-430,-149,100,9,-2);
+		Vista(87,-185,100,0,7);
+		Vista(407,-62,180,-82,-4);
+		Vista(383,94,180,8,0);
+		Vista(489,225,180,-11,2);
+		Vista(610,-161,180,1,7);
+		Vista(397,-202,180,166,1);
+		Vista(-478,-157,100,22,27);
+		Despues(5.8f+1.65f*N,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+#endif
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Params);

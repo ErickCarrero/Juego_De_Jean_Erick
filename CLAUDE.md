@@ -199,3 +199,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Veta-9 · Centro de operaciones
 
 [Faro](Arte/Minas/Faro/LEEME.md) añade doce mallas de Blender al observatorio sobre el pozo y sus pasarelas. Usar `-ValidarVeta -FotosFaro` en pruebas, con `-FaroOriginal` para la base y `-FaroArcher` para Archer. Ejecutar también `-PruebaOperaciones` y `-PruebaSondeo` por separado. Se conserva el monitor dinámico central. Las gráficas auxiliares son parte del decorado.
+
+## Nave · Brújula
+
+[Brújula](Arte/Brujula/LEEME.md) reemplaza la decoración del interior con trece mallas de Blender. La pantalla de mejoras, el holograma y la carga siguen a cargo de NaveBase. Para comparar el recorrido del jugador usa `-FotosNave -FotosBrujula`, con `-BrujulaOriginal` para la base o `-BrujulaArcher` para Archer. Revisa también `-FotosNave`, `-FotosNave -FotosDistrito` y `-FotosNave -FotosDistrito -FotosCarga` por separado. Los tres materiales requieren soporte de mallas instanciadas. Al regenerar comprueba `BRUJULA_IMPORT_OK` y los once LOD de distancia.

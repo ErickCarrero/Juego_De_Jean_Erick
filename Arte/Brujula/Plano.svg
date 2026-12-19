@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 858">
+<defs>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#233748" stroke-width=".7"/></pattern>
+<g id="brazo">
+<path d="M58 168L84 151Q112 149 120 169L126 197L93 216L60 205Z" fill="#ddd9c5"/>
+<path d="M90 210L117 193L122 228L120 264L97 264L84 233Z" fill="#566882"/>
+<path d="M91 250Q125 235 128 253L122 315L96 310Z" fill="#c8d2cc"/>
+<path d="M96 270L126 265L124 282L98 286Z" fill="#db712f"/>
+<path d="M96 312L121 315L120 338L111 348L96 344L86 320Z" fill="#263443"/>
+</g>
+<g id="bota">
+<path d="M7 295L67 294L74 338L66 390L63 471L14 471L15 378L8 353Z" fill="#364450"/>
+<path d="M13 303L54 298L65 360L50 376L20 366Z M11 395L64 392L58 456L28 466Z" fill="#ddd9c5"/>
+<path d="M8 376L33 363L64 370L63 395L22 400Z" fill="#d97841"/>
+<path d="M17 459L62 455L78 481L69 496L13 493Z" fill="#405064"/>
+</g>
+<g id="compas" fill="none" stroke="#40dadc" stroke-width="3"><circle r="56"/><circle r="42" stroke-dasharray="6 8"/><path fill="#d48842" d="M0 -39L9 0L0 39L-9 0Z"/><path d="M-31 0H31"/><circle r="82" stroke="#a37452" stroke-dasharray="3 5"/></g>
+<g id="anillo"><rect x="-6" y="-146" width="12" height="292" fill="#9d866d"/><rect x="-16" y="-124" width="32" height="248" fill="#122331"/></g>
+</defs>
+<rect width="1360" height="858" fill="#101e2a"/><rect width="1360" height="858" fill="url(#grid)"/>
+<g font-family="Segoe UI, sans-serif" fill="#e5ddca">
+<text x="56" y="63" font-size="17" fill="#7be7de" letter-spacing="4">BIOPROSPECTORES　/　INTERIOR DE LA NAVE</text>
+<text x="53" y="112" font-size="39" font-weight="700">Brújula</text>
+<text x="241" y="108" font-size="21">Planta de servicio y estudio del traje de vacío</text>
+<g transform="translate(259 166)" stroke="#071622" stroke-width="5" stroke-linejoin="round">
+<ellipse cy="253" rx="171" ry="275" fill="none" stroke="#4d6775" stroke-width="2" stroke-dasharray="7 8"/>
+<use href="#bota"/><use href="#bota" transform="scale(-1 1)"/>
+<path d="M-65 146L-37 127H37L65 146L85 213L53 244L63 291L0 325L-63 291L-53 244L-85 213Z" fill="#40566c"/>
+<use href="#brazo"/><use href="#brazo" transform="scale(-1 1)"/>
+<path d="M-71 177L-44 139H44L71 177L50 215L0 234L-50 215Z" fill="#e1d8c0"/>
+<path d="M-60 181L-19 194L0 185L19 194L60 181L51 209L0 225L-51 209Z" fill="#894f2e"/>
+<circle cy="200" r="17" fill="#53f3ef"/>
+<path d="M-51 241H51M-50 253H50M-52 265H52" stroke="#162837" stroke-width="8"/>
+<rect x="-59" y="270" width="118" height="23" rx="7" fill="#ce8b4e"/>
+<rect x="-58" y="34" width="116" height="91" rx="39" fill="#d6d3c3"/>
+<path d="M-44 66Q0 41 44 66L43 94Q0 117 -43 94Z" fill="#121e33"/>
+<path d="M-38 73Q0 58 38 73" fill="none" stroke="#65e3ea"/>
+<path d="M-16 38V58H16V38" fill="#ed9948"/></g>
+<g font-size="18"><text x="84" y="718">200 cm · cerámica y traje flexible</text>
+<text x="84" y="743">Visor ahumado y collar de presión</text>
+<text x="523" y="172">De popa a proa · 18 × 9 m</text>
+<path d="M527 212H1173L1251 283V494L1173 565H527Z" fill="#0b1a25" stroke="#99afbd" stroke-width="4"/>
+<path d="M537 387H1240" stroke="#79e6e2" stroke-dasharray="14 10" opacity=".7"/>
+<g fill="#384e64" stroke="#a78759" stroke-width="2">
+<rect x="635" y="215" width="158" height="49" rx="10"/><rect x="929" y="330" width="84" height="116" rx="8"/>
+<rect x="1013" y="227" width="203" height="34" rx="8"/><rect x="1115" y="317" width="49" height="140" rx="12"/>
+<rect x="798" y="515" width="143" height="45" rx="5"/><circle cx="710" cy="512" r="42"/>
+<path d="M551 318H591V456H551Z"/>
+</g>
+<use href="#compas" transform="translate(827 389) scale(.85)"/><use href="#anillo" transform="translate(621 390)"/><use href="#anillo" transform="translate(978 390)"/>
+<g font-size="16" text-anchor="middle"><text x="713" y="246">6 casilleros</text><text x="1110" y="249">Bahía</text><text x="714" y="517">Traje</text><text x="871" y="544">Armas</text><text x="829" y="299">Holograma</text><text x="1081" y="489">Terminal</text><text x="671" y="332">Escotilla</text></g>
+<text x="526" y="625">Centro de navegación despejado · rampa a 80 cm · conservar cristal</text>
+<text x="526" y="657">Sustitución visual del maniquí y armas · sin alterar colisiones</text>
+<path d="M534 718H765L802 695H1049L1086 718H1254" fill="none" stroke="#c5d6dc" stroke-width="13"/>
+<path d="M805 722H1046" stroke="#4ccfc8" stroke-width="8"/>
+<text x="526" y="762">Perfil del mamparo y guía luminosa</text></g>
+<g stroke-width="14"><path d="M58 813H240" stroke="#566882"/><path d="M245 813H452" stroke="#ddd9c5"/><path d="M457 813H666" stroke="#dd763a"/><path d="M671 813H878" stroke="#354657"/><path d="M883 813H1092" stroke="#c59558"/><path d="M1097 813H1300" stroke="#5ef3ea"/></g>
+</g></svg>

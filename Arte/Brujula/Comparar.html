@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bioprospectores · Brújula</title>
+<style>
+*{box-sizing:border-box}body{background:#09131b;color:#ecede9;font:16px system-ui;margin:4vh auto;padding:0 4vw;max-width:1440px}
+header,footer,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,footer{justify-content:space-between}h1{font-size:clamp(26px,4vw,60px);font-weight:600;margin:12px 0 20px;letter-spacing:-.04em}
+small{color:#84ded1;font-weight:bold;letter-spacing:.16em}button{cursor:pointer;border:1px solid #335765;border-radius:4px;padding:8px 12px;color:#d1dee4;background:#10232e;font:inherit}
+button[aria-pressed=true]{color:#071721;background:#84ded1}
+figure{margin:20px 0 8px;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px}
+figure img{width:100%;position:absolute;inset:0}#old{clip-path:inset(0 50% 0 0)}
+#split{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#ffc06c}
+input{width:100%;accent-color:#ffc06c;cursor:ew-resize}footer,p{color:#a3bbca}label{color:#ffc06c}
+</style>
+<small>BIOPROSPECTORES　 /　 NAVE</small>
+<header><h1>Brújula</h1><div role="group" aria-label="Personaje"><button id="filo" aria-pressed="true">Filo</button> <button id="archer" aria-pressed="false">Archer</button></div></header>
+<nav aria-label="Elegir vista"></nav>
+<figure><img id="now" alt="Vista actual"><img id="old" alt="Vista anterior"><div id="split"></div></figure>
+<input id="bar" type="range" min="0" max="100" value="50" aria-label="Porcentaje de la vista anterior">
+<footer><span>Antes</span><label for="bar">Arrastra para comparar</label><span>Después</span></footer>
+<p>Misma posición del personaje y misma dirección de cámara en cada par. Las animaciones y el tráfico exterior pueden variar.</p>
+<details><summary>Ver los cinco renders de Blender</summary><div class="renders"><img src="Escafandra.png" alt="Traje de exposición"><img src="Casco.png" alt="Visor y escafandra"><img src="Armero.png" alt="Armas de exposición"><img src="Umbral.png" alt="Escotilla de presión"><img src="Interior.png" alt="Vista del conjunto nuevo sin casco original"></div></details>
+<style>summary{cursor:pointer;color:#84ded1} .renders{margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}.renders img{width:100%;border-radius:6px} button:focus-visible,input:focus-visible{outline:3px solid #ffbd71}</style>
+<script>
+const el=id=>document.getElementById(id), nav=document.querySelector('nav');
+let personaje='', indice=0;
+function vista(i){
+ indice=i;
+ el('old').src='Antes'+personaje+'/'+i+'.png';
+ el('now').src='Despues'+personaje+'/'+i+'.png';
+}
+for(const id of ['filo','archer']){
+ el(id).onclick=()=>{
+  personaje=id==='archer'?'Archer':'';
+  el('filo').setAttribute('aria-pressed',id==='filo');
+  el('archer').setAttribute('aria-pressed',id==='archer');
+  vista(indice);
+ };
+}
+['Llegada','Traje','Vitrina','Casilleros','Armas','Escotilla','Proyector','Rampa','Bahía','Terminal','Timón','Consola','Retorno','Techo'].forEach((name,i)=>{
+const b=document.createElement('button');b.textContent=name;nav.appendChild(b);
+b.onclick=()=>{for(const a of nav.children)a.setAttribute('aria-pressed',a===b);
+vista(i)}});
+nav.children[indice].click();
+document.addEventListener('keydown',e=>{
+ if(e.target===el('bar')||!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+ const a=Array.from(nav.children), i=a.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+ a[(a.length+i+(e.key==='ArrowLeft'?-1:1))%a.length].click()
+});
+el('bar').value='50';
+el('bar').oninput=e=>{el('old').style.clipPath='inset(0 '+(100-e.target.value)+'% 0 0)';el('split').style.left=e.target.value+'%'};
+</script></html>

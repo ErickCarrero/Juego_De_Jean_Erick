@@ -78,3 +78,9 @@ El contorno de la capucha, las hombreras y el carcaj se conservan. Los negros pi
 5. Probar M2 al correr y junto a una pared. Confirmar la lectura del frasco, la transparencia y la recuperación del material.
 
 [Pruebas y reproducción](V0/LEEME.md) · [Humo de Archer](Humo/LEEME.md)
+
+## Nave · Brújula
+
+[Ver el antes y después en tercera persona](Brujula/Comparar.html) · [Modelos y pruebas](Brujula/LEEME.md)
+
+La cubierta clara separa los abrigos oscuros del suelo. El cobre se reserva para el perímetro de la escotilla, los anclajes y los indicadores. El cian identifica la iluminación funcional. Los aros concéntricos reúnen la silueta del proyector, la vitrina de armadura y la puerta de popa. Los elementos de exposición son estáticos. Las pantallas principales y el cristal conservan su comportamiento en Unreal.

@@ -1,0 +1,54 @@
+{
+  "SM_D_BJTraje": {
+    "tris": 18776,
+    "tag": "Calafate"
+  },
+  "SM_D_BJVitrina": {
+    "tris": 6132,
+    "tag": "Calafate"
+  },
+  "SM_D_BJArmero": {
+    "tris": 8544,
+    "tag": "Calafate"
+  },
+  "SM_D_BJSenales": {
+    "tris": 88,
+    "tag": "Bitacora"
+  },
+  "SM_D_BJBodega": {
+    "tris": 4412,
+    "tag": "Calafate"
+  },
+  "SM_D_BJPopa": {
+    "tris": 11208,
+    "tag": "Calafate"
+  },
+  "SM_D_BJCostado": {
+    "tris": 22264,
+    "tag": "Calafate"
+  },
+  "SM_D_BJTecho": {
+    "tris": 7176,
+    "tag": "Calafate"
+  },
+  "SM_D_BJPlancha": {
+    "tris": 6,
+    "tag": "Ceramica"
+  },
+  "SM_D_BJCubierta": {
+    "tris": 4440,
+    "tag": "Calafate"
+  },
+  "SM_D_BJCompas": {
+    "tris": 15488,
+    "tag": "Calafate"
+  },
+  "SM_D_BJMando": {
+    "tris": 5756,
+    "tag": "Calafate"
+  },
+  "SM_D_BJProa": {
+    "tris": 3720,
+    "tag": "Calafate"
+  }
+}

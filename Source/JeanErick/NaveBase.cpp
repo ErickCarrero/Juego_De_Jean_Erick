@@ -1166,17 +1166,8 @@ void ANaveBase::BeginPlay()
 		Luces[I]->SetLightColor(I%2 ? FLinearColor(.39f,.85f,1.f) : FLinearColor(1.f,.63f,.36f));
 	Orbital::FLote Guia(this,TEXT("LuzNave"),FLinearColor(.065f,.84f,.62f),1.55f);
 	Orbital::FLote Cobre(this,TEXT("Oro"),FLinearColor(.9f,.39f,.095f),.3f);
-	Guia.Orbita(PosHolo+FVector(0,0,.62),155,155,3);
-	Cobre.Orbita(PosHolo+FVector(0,0,.72),164,164,2);
-	for(int32 I=0;I<48;++I)
-	{
-		const float A=I*PI/24;
-		Cobre.Pieza(PosHolo+FVector(184*FMath::Cos(A),184*FMath::Sin(A),.61),FVector(I%4?10:28,3,.4),FRotator(0,I*7.5f,0));
-	}
-	for(float Signo : {-1.f,1.f})
-		for(float X=-BL+140; X<BL-340; X+=110)
-			Guia.Pieza(FVector(X,Signo*240,.55),FVector(68,5,.48),FRotator(0,Signo*22,0));
-		Distrito::FKit Puente(this);
+	bool bCubiertaBrujula=false;
+	Distrito::FKit Puente(this);
 	if(Puente.Preparar({TEXT("F9Firmamento"),TEXT("F9Viaducto"),TEXT("F9Deriva"),TEXT("F9Aurea"),TEXT("F9Timon"),TEXT("F9Marco"),TEXT("F9Anclaje"),TEXT("Dique")}))
 	{
 		Consola->SetHiddenInGame(true);
@@ -1201,6 +1192,42 @@ void ANaveBase::BeginPlay()
 			}
 		}
 		Puente.Montar();
+		// Brújula sustituye la utilería del expositor sin mover el cristal, el suelo o los puntos de uso.
+		Distrito::FKit Brujula(this);
+		if(!FParse::Param(FCommandLine::Get(),TEXT("BrujulaOriginal")) &&
+			Brujula.Preparar({TEXT("BJTraje"),TEXT("BJVitrina"),TEXT("BJArmero"),TEXT("BJSenales"),
+				TEXT("BJBodega"),TEXT("BJPopa"),TEXT("BJCostado"),TEXT("BJTecho"),TEXT("BJPlancha"),
+				TEXT("BJCubierta"),TEXT("BJCompas"),TEXT("BJMando"),TEXT("BJProa")}))
+		{
+			for(const auto& PiezaVisual : Brujula.Modelos)
+				Brujula.Poner(*PiezaVisual.Key,FVector::ZeroVector);
+			Brujula.Montar();
+			bCubiertaBrujula=true;
+			Carteles[2]->SetRelativeLocation(PosArmadura+FVector(0,-59,322));
+			Armadura->SetHiddenInGame(true);
+			ArmaduraEsf->SetHiddenInGame(true);
+			Armadura->SetCastShadow(false);
+			ArmaduraEsf->SetCastShadow(false);
+			// Solo instancias sin colisión del maniquí, los soportes de muestra y la varilla del orbe.
+			for(auto* Decoracion : {Oro.Get(),Luz.Get(),LuzCil.Get()})
+			{
+				for(int32 I=Decoracion->GetInstanceCount()-1;I>=0;--I)
+				{
+					FTransform T;
+					if(!Decoracion->GetInstanceTransform(I,T)) continue;
+					const FVector P=T.GetLocation();
+					const bool bTraje=FBox::BuildAABB(PosArmadura+FVector(0,-10,137),FVector(27,14,71)).IsInside(P);
+					const bool bArmas=FBox::BuildAABB(PosArmas+FVector(0,-50,161),FVector(126,9,69)).IsInside(P);
+					if(bTraje || bArmas || P.Equals(PosHolo+FVector(0,0,131),.1))
+						Decoracion->RemoveInstance(I);
+				}
+			}
+			Forja::Luz(this,FVector(-616,33,253),FLinearColor(.93f,.79f,.62f),43,454);
+			Forja::Luz(this,FVector(-328,184,247),FLinearColor(.64f,.88f,1.f),21,298);
+			Forja::Luz(this,FVector(-348,-199,220),FLinearColor(.51f,.82f,1.f),19,285);
+			Forja::Luz(this,FVector(139,92,283),FLinearColor(.75f,.85f,1.f),36,432);
+			UE_LOG(LogTemp,Display,TEXT("BRUJULA_INSTALADA piezas=%d"),Brujula.Modelos.Num());
+		}
 		// Luz de lectura en los dos grupos de tres módulos.
 		for(int32 Inicio : {1,4})
 		{
@@ -1214,6 +1241,20 @@ void ANaveBase::BeginPlay()
 			Lectura->SetCastShadows(false);
 			Lectura->RegisterComponent();
 		}
+	}
+	// La plancha de Blender ya incluye las marcas y el anillo del proyector.
+	if(!bCubiertaBrujula)
+	{
+		Guia.Orbita(PosHolo+FVector(0,0,.62),155,155,3);
+		Cobre.Orbita(PosHolo+FVector(0,0,.72),164,164,2);
+		for(int32 I=0;I<48;++I)
+		{
+			const float A=I*PI/24;
+			Cobre.Pieza(PosHolo+FVector(184*FMath::Cos(A),184*FMath::Sin(A),.61),FVector(I%4?10:28,3,.4),FRotator(0,I*7.5f,0));
+		}
+		for(float Signo : {-1.f,1.f})
+			for(float X=-BL+140; X<BL-340; X+=110)
+				Guia.Pieza(FVector(X,Signo*240,.55),FVector(68,5,.48),FRotator(0,Signo*22,0));
 	}
 	Orbital::FLote Panel(this,TEXT("Metal"),FLinearColor(.105f,.202f,.29f),.26f);
 	Orbital::FLote Ambar(this,TEXT("Papel"),FLinearColor(1.f,.38f,.059f),2.4f);
@@ -1239,12 +1280,15 @@ void ANaveBase::BeginPlay()
 		Panel.Trazo(B+FVector(15,0,192),B+FVector(-40,0,96),15,11);
 		Cobre.Trazo(B+FVector(9,0,188),B+FVector(-44,0,96),8,3);
 		Panel.Pieza(B+FVector(-45,0,42),FVector(9,27,82));
-		for(int32 I=0;I<6;++I)
+		if(!bCubiertaBrujula)
 		{
-			const float X=XPuente+42+86*I;
-			Panel.Pieza(FVector(X,S*201,AltoPuente+.55),FVector(81,62,.65));
-			Cobre.Pieza(FVector(X,S*171,AltoPuente+1),FVector(81,3,.4));
-			for(int32 J=-1;J<=1;++J) Guia.Pieza(FVector(X+J*16,S*201,AltoPuente+1),FVector(5,34,.42),FRotator(0,S*30,0));
+			for(int32 I=0;I<6;++I)
+			{
+				const float X=XPuente+42+86*I;
+				Panel.Pieza(FVector(X,S*201,AltoPuente+.55),FVector(81,62,.65));
+				Cobre.Pieza(FVector(X,S*171,AltoPuente+1),FVector(81,3,.4));
+				for(int32 J=-1;J<=1;++J) Guia.Pieza(FVector(X+J*16,S*201,AltoPuente+1),FVector(5,34,.42),FRotator(0,S*30,0));
+			}
 		}
 		Panel.Pieza(PosConsola+FVector(-46,S*68,35),FVector(4,101,51));
 		for(int32 I=0;I<8;++I)
