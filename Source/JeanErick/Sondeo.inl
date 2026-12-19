@@ -46,7 +46,7 @@ void APlanetaMinas::MontarSondeo()
 		Prismas.Add(C);
 		FormaInicial.Add(C->GetRelativeTransform());
 	}
-	LuzCasco=Luz(Geoda,FLinearColor(.29f,.82f,.86f),0,880);
+	LuzCasco=Luz(Geoda,FLinearColor(.48f,.72f,1.f),0,352);
 	LuzGema=Luz(Geoda+FVector(0,-442,680),FLinearColor(.12f,1,.83f),125,2250);
 	Luz(Motor+FVector(124,-1160,-543),FLinearColor(.92f,.39f,.12f),180,2460);
 	Luz(BotonVeta+FVector(0,48,220),FLinearColor(.23f,.56f,.96f),17,850);
@@ -176,21 +176,35 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
 			if(APawn* Otro=It->IsValid()?It->Get()->GetPawn():nullptr; Otro && Otro!=P)
 				ActualizarSima(Otro,GetActorTransform().InverseTransformPosition(Otro->GetActorLocation()));
-	const float Interior=FMath::Abs(Local.Y)>10000 || Local.X>25600 ? 0.f : FMath::SmoothStep(1880.f,3640.f,float(Local.X));
-	const float Profundidad=Interior*(.26f+.74f*FMath::SmoothStep(400.f,3650.f,float(-Local.Z)));
-	// Mantener despejados el exterior y la cabina de control.
-	const float Polvo=.205f*Profundidad*(1-FMath::SmoothStep(320.f,2200.f,float(Local.Z)));
+	// Sin luz artificial en la colonia. Entradas graduadas en la esclusa y en
+	// el túnel del ferrocarril. Las rutas altas siguen dentro de la mina.
+	const float X=float(Local.X), Y=float(Local.Y), Z=float(Local.Z);
+	const float Mina=FMath::Abs(Y)>10000 || X>25600 ? 0.f : FMath::SmoothStep(1900.f,3450.f,X);
+	const float Tunel=FMath::Abs(Y-2350.f)<580.f && FMath::Abs(Z)<940.f && X>-12800.f
+		? FMath::SmoothStep(8900.f,9910.f,-X) : 0.f;
+	const float Interior=FMath::Max(Mina,Tunel);
+	const float Fondo=FMath::SmoothStep(250.f,3780.f,-Z);
+	// La consola del taladro y su pasillo conservan luz de trabajo. No aclarar
+	// el anillo superior entero al llegar a la altura de operaciones.
+	const float Sala=(1-FMath::SmoothStep(1280.f,1740.f,FMath::Abs(X-8330.f)))
+		*(1-FMath::SmoothStep(810.f,1260.f,FMath::Abs(Y+1250.f)))
+		*FMath::SmoothStep(3100.f,3600.f,Z);
+	const float Penumbra=Interior*(1-.72f*Sala);
+	const float Polvo=Penumbra*(.071f+.092f*Fondo);
 	if(PolvoVeta) PolvoVeta->SetScalarParameterValue(TEXT("Descenso"),Polvo);
-	LuzCasco->SetRelativeLocation(Local+FVector(0,0,100)+GetActorTransform().InverseTransformVectorNoScale(P->GetActorForwardVector())*130);
-	LuzCasco->SetIntensity(89*Profundidad);
+	// Sólo un reflejo tenue para separar la silueta. La luz de exploración
+	// corresponde al foco de casco que se compra en la nave.
+	const FVector Rebote=P->GetActorRotation().RotateVector(FVector(-94,-72,88));
+	LuzCasco->SetRelativeLocation(Local+GetActorTransform().InverseTransformVectorNoScale(Rebote));
+	LuzCasco->SetIntensity((17.f+7.f*Fondo)*Penumbra);
 	if(AmbienteVeta)
 	{
 		auto& S=AmbienteVeta->Settings;
-		AmbienteVeta->BlendWeight=FMath::SmoothStep(0.f,.145f,Polvo);
-		S.AutoExposureBias=.7f-Polvo*.65f;
-		S.SceneColorTint=FLinearColor(1-.31f*Polvo,1-.17f*Polvo,1-.06f*Polvo);
-		S.VignetteIntensity=.36f+.14f*Profundidad;
-		S.ColorSaturation=FVector4(1,1,1,1.1f-.36f*Profundidad);
+		AmbienteVeta->BlendWeight=Penumbra;
+		S.AutoExposureBias=-.48f-.48f*Fondo;
+		S.SceneColorTint=FLinearColor(.89f,.94f,1.f);
+		S.VignetteIntensity=.40f+.06f*Fondo;
+		S.ColorSaturation=FVector4(1,1,1,.94f-.10f*Fondo);
 	}
 	const bool Marcha=SegundosSondeo>=0 && SegundosSondeo<CicloVeta;
 	if(Marcha)

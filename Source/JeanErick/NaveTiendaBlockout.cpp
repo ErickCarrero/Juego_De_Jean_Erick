@@ -3452,6 +3452,32 @@ void ANaveTiendaBlockout::BeginPlay()
         {
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaLuzVeta")))
+		{
+			Planeta->FijarPacifico(true);
+			auto Vista=[this,Ir](float T,FVector Pie,float Yaw,FString Nombre){
+				Despues(T,[Ir,Pie,Yaw](){Ir(Pie,Yaw);});
+				Despues(T+1.5f,[this,Nombre](){FotoViaje(Nombre);});
+			};
+			Vista(.5f,{-3150,310,0},0,TEXT("Colonia"));
+			Vista(2.3f,{3380,0,0},0,TEXT("Umbral"));
+			Vista(4.1f,{10600,-2800,1740},90,TEXT("Puente"));
+			Vista(5.9f,{13800,0,-3000},0,TEXT("Riel"));
+			Vista(7.7f,{17750,0,-3700},0,TEXT("Gruta"));
+			Vista(9.5f,{5150,0,-14900},0,TEXT("Sima"));
+			Despues(11.2f,[this,P](){
+				const bool Ok=AplicarMejora(TEXT("linterna"),P);
+				UE_LOG(LogTemp,Display,TEXT("LUZ_VETA linterna=%d"),Ok);
+			});
+			Vista(11.4f,{5150,0,-14900},0,TEXT("SimaLuz"));
+			Vista(13.2f,{17750,0,-3700},0,TEXT("GrutaLuz"));
+			Vista(15.f,{13800,0,-3000},0,TEXT("RielLuz"));
+			Vista(16.8f,{10600,-2800,1740},90,TEXT("PuenteLuz"));
+			Despues(18.7f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+#endif
 		#include "PruebaRemache.inl"
 		#include "PruebaAgujas.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaTren")))
@@ -5246,11 +5272,13 @@ bool ANaveTiendaBlockout::AplicarMejora(const FString& Id, APawn* Quien)
 		Luz->SetupAttachment(Personaje->GetRootComponent());
 		Luz->SetRelativeLocation(FVector(40.f, 0.f, 60.f));
 		Luz->SetIntensityUnits(ELightUnits::Candelas);
-		Luz->SetIntensity(1500.f);
+		// El centro del haz alcanza el camino y el borde deja ver dónde pisar.
+		Luz->SetRelativeRotation(FRotator(-7.f,0.f,0.f));
+		Luz->SetIntensity(2550.f);
 		Luz->SetAttenuationRadius(3000.f);
-		Luz->SetOuterConeAngle(28.f);
-		Luz->SetInnerConeAngle(18.f);
-		Luz->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f));
+		Luz->SetOuterConeAngle(32.f);
+		Luz->SetInnerConeAngle(16.f);
+		Luz->SetLightColor(FLinearColor(1.f, 0.87f, 0.69f));
 		Luz->RegisterComponent();
 	}
 	return true;
