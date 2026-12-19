@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 879">
+<rect width="1320" height="879" fill="#0c1b2c"/><defs>
+<pattern id="rejilla" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#173042"/></pattern>
+<g id="banco"><path fill="#213b4c" stroke="#97adb3" stroke-width="4" d="M-168 0V-113L-144-145H144L168-113V0L134 48H-134Z"/>
+<path fill="#151e2e" stroke="#b87c55" stroke-width="4" d="M-152-132H152V-50H-152Z"/>
+<path fill="none" stroke="#81ebdf" stroke-width="3" d="M-92-84l33-8 24 9 23-41 31 63 20-40 81 21"/><circle r="26" cx="-120" cy="-96" fill="none" stroke="#82d4eb" stroke-width="5"/>
+<rect x="-133" y="-36" width="269" height="34" fill="#52646c" rx="6"/>
+<path stroke="#f5b653" stroke-width="8" stroke-dasharray="7 5" d="M-115-22H115"/>
+<g fill="#b75a33" stroke="#b8b8ac" stroke-width="6"><rect x="-120" y="0" width="73" height="110" rx="26"/><rect x="47" y="0" width="73" height="110" rx="26"/></g></g>
+</defs>
+<rect x="34" y="100" width="1252" height="709" fill="url(#rejilla)"/>
+<g font-family="Segoe UI, sans-serif" fill="#f6e4c4">
+<text x="55" y="54" font-size="28" font-weight="bold">VETA–9    /    FARO     •     Centro de operaciones</text>
+<text x="55" y="84" font-size="17" fill="#69dcd2">Puesto de sondeo a 36,20 m · Instrumentación submarina envejecida, marfil y cobre quemado</text>
+<text x="63" y="145" font-size="20">01    Consola norte</text>
+<path d="M154 485V273L252 175H626L724 273V485Z" fill="#17394b" stroke="#628798" stroke-width="8"/>
+<rect x="253" y="216" width="365" height="212" rx="15" stroke="#d7c7a9" stroke-width="12" fill="#101929"/>
+<path d="M256 424L370 313L421 407L482 271L563 412L616 365" fill="#367da0" stroke="#84ffff" stroke-width="3"/>
+<path d="M356 223H522L467 306H428Z" fill="#a45436" stroke="#ffb25e" stroke-width="5"/>
+<path d="M192 475V244" stroke="#0c1420" stroke-width="87"/><path d="M192 451V257" stroke="#85e2dd" stroke-width="55" stroke-dasharray="9 17"/><path d="M192 489V258" stroke="#8c7c5b" stroke-width="76" stroke-dasharray="12 36"/><path d="M680 475V244" stroke="#0c1420" stroke-width="87"/><path d="M680 451V257" stroke="#85e2dd" stroke-width="55" stroke-dasharray="9 17"/><path d="M680 489V258" stroke="#8c7c5b" stroke-width="76" stroke-dasharray="12 36"/>
+<path d="M345 499L325 450H539L521 499Z" fill="#b67a49"/><ellipse cx="434" cy="449" rx="44" ry="13" fill="#ff7253"/>
+<g transform="translate(575 401)"><path d="M-21 92V27H21V92" fill="#67798b"/><rect x="-41" y="-6" width="82" height="52" rx="25" fill="#121e27" stroke="#ebce9e" stroke-width="5"/><path d="M-51 5Q-41-63 35-28L52 3Z" fill="#efa952"/><path d="M-26 18H26" stroke="#59ede8" stroke-width="13" stroke-dasharray="11 9"/></g>
+<text x="238" y="536" font-size="15">Pantalla activa de 640 × 360 cm y pulsador libres</text>
+<text x="843" y="145" font-size="20">02    Planta de circulación</text>
+<rect x="820" y="199" width="405" height="260" fill="#142631" stroke="#6490a4" stroke-width="3"/>
+<path fill="#92523f" d="M933 211H1111V269H933Z M849 382H953V445H849Z M1093 382H1197V445H1093Z"/>
+<path fill="none" stroke="#78f4dd" stroke-width="23" opacity=".65" d="M781 329H1266 M1022 269V449"/>
+<path d="M821 459H1225" stroke="#b9f1ff" stroke-width="9"/>
+<text x="953" y="500">Cristal al pozo</text>
+<text x="67" y="578" font-size="20">03    Lectura de veta</text>
+<use href="#banco" transform="translate(389 691) scale(.94)"/>
+<use href="#banco" transform="translate(899 691) scale(.94)"/>
+<text x="612" y="686" fill="#a9eadd">Visión libre</text>
+<rect x="62" y="825" width="193" height="21" fill="#163244"/><rect x="262" y="825" width="193" height="21" fill="#718b91"/><rect x="462" y="825" width="193" height="21" fill="#d6cbb4"/><rect x="662" y="825" width="193" height="21" fill="#ae562e"/><rect x="862" y="825" width="193" height="21" fill="#ffa731"/><rect x="1062" y="825" width="193" height="21" fill="#56eadc"/>
+</g></svg>

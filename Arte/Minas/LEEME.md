@@ -51,3 +51,7 @@ Revestimiento de la colonia, la entrada, las cubiertas, la estación de bombeo y
 ## [Nácar · Gruta del leviatán](Nacar/LEEME.md)
 
 La base de Minas conserva las colisiones. Nácar viste el cauce, los fósiles, los hongos y las geodas de la gruta. Para regenerar, leer primero el orden de exportación de los LOD de Blender. [Abrir las diez comparaciones](Nacar/Comparar.html).
+
+## [Faro · Centro de operaciones](Faro/LEEME.md)
+
+Desde la llegada del ascensor hasta la consola de perforación. El kit de Blender se apoya en Legado y no altera el suelo ni el recorrido. [Comparar los dos personajes y el ciclo del taladro](Faro/Comparar.html).

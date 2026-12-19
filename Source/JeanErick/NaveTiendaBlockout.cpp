@@ -3485,6 +3485,46 @@ void ANaveTiendaBlockout::BeginPlay()
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("FotosFaro")))
+		{
+			Planeta->FijarPacifico(true);
+			if(FParse::Param(FCommandLine::Get(),TEXT("FaroArcher")))
+			{
+				Despues(1.f,[this](){
+					auto* Jugador=UGameplayStatics::GetPlayerPawn(this,0);
+					auto* Kit=Jugador?Jugador->FindComponentByClass<UKitFilo>():nullptr;
+					if(!Kit || !Kit->ElegirArcher(true))
+					{
+						UE_LOG(LogTemp,Error,TEXT("FARO no se pudo seleccionar Archer"));
+					}
+				});
+			}
+			int32 N=0;
+			auto Vista=[&](double X,double Y,double Z,float Yaw,float Pitch){
+				const float T=5.65f+1.65f*N;
+				Despues(T,[Ir,PCV,X,Y,Z,Yaw,Pitch](){
+					Ir(FVector(X,Y,Z),Yaw);
+					PCV->SetControlRotation(FRotator(Pitch,Yaw,0));
+				});
+				if(!FParse::Param(FCommandLine::Get(),TEXT("MedirFaro")))
+					Despues(T+1.32f,[this,N](){FotoViaje(FString::Printf(TEXT("Faro%d"),N));});
+				++N;
+			};
+			Vista(6150,1350,3620,-58,-1);
+			Vista(6430,-1250,3620,0,3);
+			Vista(7210,-1250,3620,0,0);
+			Vista(7500,-1230,3620,-39,3);
+			Vista(8330,-940,3620,-90,4);
+			Vista(8498,-1420,3620,-78,0);
+			Vista(7780,-1300,3620,105,-6);
+			Vista(9050,-1200,3620,71,-9);
+			Vista(8330,-617,3620,90,-37);
+			Vista(9400,-1250,3620,181,3);
+			Vista(9190,-1260,3620,-88,5);
+			Vista(10350,-1250,3620,176,3);
+			Despues(5.8f+1.65f*N,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("FotosNacar")))
 		{
 			Planeta->FijarPacifico(true);

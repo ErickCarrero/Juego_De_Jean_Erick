@@ -1,0 +1,50 @@
+{
+  "SM_M_FOPortico": {
+    "tris": 17844,
+    "tag": "Astillero"
+  },
+  "SM_M_FOSenales": {
+    "tris": 114,
+    "tag": "Lectura"
+  },
+  "SM_M_FORetorno": {
+    "tris": 17844,
+    "tag": "Astillero"
+  },
+  "SM_M_FOTecho": {
+    "tris": 9600,
+    "tag": "Astillero"
+  },
+  "SM_M_FOPiso": {
+    "tris": 5364,
+    "tag": "Astillero"
+  },
+  "SM_M_FOBaliza": {
+    "tris": 10164,
+    "tag": "Astillero"
+  },
+  "SM_M_FOPasarela": {
+    "tris": 16392,
+    "tag": "Astillero"
+  },
+  "SM_M_FOEco": {
+    "tris": 13304,
+    "tag": "Astillero"
+  },
+  "SM_M_FOSismica": {
+    "tris": 13304,
+    "tag": "Astillero"
+  },
+  "SM_M_FOBastidores": {
+    "tris": 8048,
+    "tag": "Astillero"
+  },
+  "SM_M_FOResonancia": {
+    "tris": 23568,
+    "tag": "Astillero"
+  },
+  "SM_M_FOVigia": {
+    "tris": 9532,
+    "tag": "Astillero"
+  }
+}

@@ -195,3 +195,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Veta-9 · Gruta del leviatán
 
 [Nácar](Arte/Minas/Nacar/LEEME.md) monta nueve piezas de Blender sobre la colisión original de la gruta y conserva el agua y el recorrido. Comparación desde el jugador con `-ValidarVeta -FotosNacar`, añadiendo `-GrutaOriginal` para ver solo el cambio de la gruta. La importación de los LOD necesita `-ExecutePythonScript` con renderizado. Ejecutar `Inspeccion.py` tras regenerar para comparar el suelo visible con el de colisión en las tres franjas del cauce.
+
+## Veta-9 · Centro de operaciones
+
+[Faro](Arte/Minas/Faro/LEEME.md) añade doce mallas de Blender al observatorio sobre el pozo y sus pasarelas. Usar `-ValidarVeta -FotosFaro` en pruebas, con `-FaroOriginal` para la base y `-FaroArcher` para Archer. Ejecutar también `-PruebaOperaciones` y `-PruebaSondeo` por separado. Se conserva el monitor dinámico central. Las gráficas auxiliares son parte del decorado.

@@ -505,6 +505,43 @@ void APlanetaMinas::PonerMallas3D()
 		}
 		UE_LOG(LogTemp,Display,TEXT("VETA9 LEGADO piezas=%d"),Legado.Num());
 	}
+	// Faro. El mobiliario comparte la base de Operaciones.py, sin modificar la colisión,
+	// la cámara de sondeo ni la animación de la consola.
+	if(!Legado.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("FaroOriginal")))
+	{
+		const TCHAR* Nombres[]={TEXT("Portico"),TEXT("Retorno"),TEXT("Techo"),TEXT("Baliza"),TEXT("Pasarela"),TEXT("Piso"),TEXT("Bastidores"),TEXT("Eco"),TEXT("Sismica"),TEXT("Resonancia"),TEXT("Vigia"),TEXT("Senales")};
+		TArray<UStaticMesh*> Faro;
+		for(const TCHAR* Nombre : Nombres)
+		{
+			auto* Modelo=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Faro/SM_M_FO%s.SM_M_FO%s"),Nombre,Nombre));
+			if(!Modelo)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("VETA9 falta FO%s, se conserva el observatorio original"),Nombre);
+				break;
+			}
+			Faro.Add(Modelo);
+		}
+		if(Faro.Num()==UE_ARRAY_COUNT(Nombres))
+		{
+			for(int32 I=0;I<Faro.Num();++I)
+			{
+				auto* C=NewObject<UStaticMeshComponent>(this,*FString::Printf(TEXT("Faro%s"),Nombres[I]));
+				C->SetupAttachment(Raiz);
+				C->SetMobility(EComponentMobility::Movable);
+				C->SetStaticMesh(Faro[I]);
+				C->SetRelativeLocation(FVector(8330,-1250,3620));
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				C->SetGenerateOverlapEvents(false);
+				C->SetCanEverAffectNavigation(false);
+				const FName Sector(Nombres[I]);
+				C->SetCastShadow(Sector!=TEXT("Senales") && Sector!=TEXT("Piso"));
+				C->RegisterComponent();
+				Piezas3D.Add(C);
+			}
+			UE_LOG(LogTemp,Display,TEXT("VETA9 FARO piezas=%d"),Faro.Num());
+		}
+	}
+
 	// Nácar comparte el origen de la gruta y nunca interviene en las consultas físicas.
 	// La cueva original conserva la superficie transitable, los proyectiles y el agua.
 	if(bPozo && !FParse::Param(FCommandLine::Get(),TEXT("VetaOriginal")) && !FParse::Param(FCommandLine::Get(),TEXT("GrutaOriginal")))
