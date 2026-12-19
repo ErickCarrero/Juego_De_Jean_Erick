@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1000" viewBox="0 0 1480 1000">
+<defs>
+<pattern id="p" patternUnits="userSpaceOnUse" width="35" height="35"><path d="M35 0H0V35" fill="none" stroke="#193d4d" stroke-width="1"/></pattern>
+<linearGradient id="metal" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#eee6ca"/><stop offset="1" stop-color="#849cad"/></linearGradient>
+<linearGradient id="flama"><stop stop-color="#6764ff" stop-opacity="0"/><stop offset=".78" stop-color="#39f6fc"/><stop offset="1" stop-color="#fff"/></linearGradient>
+<style>text{font-family:Segoe UI,sans-serif;fill:#d7e2dc;font-size:20px} .title{font-size:57px;font-weight:700;letter-spacing:5px}.small{font-size:16px;letter-spacing:2px;fill:#7fe2e0}path,rect,ellipse{stroke-linejoin:round} .metal{fill:url(#metal);stroke:#051821;stroke-width:4} .coal{fill:#173544;stroke:#051821;stroke-width:4}.c{fill:#dc732e;stroke:#061a26;stroke-width:3}.a{stroke:#67ebf9;fill:none;stroke-width:4} .line{stroke:#ffb362;stroke-width:1.5;fill:none}</style>
+<g id="motor"><path fill="url(#flama)" d="M-184 43L0 10V79Z"/><path class="coal" d="M0 10L112 0H238L278 18V72L238 89H107L0 78Z"/><rect class="metal" x="69" y="-8" width="140" height="106" rx="24"/><path class="c" d="M109 -8H153V98H109ZM230 0H252L273 13V74L252 89H230Z"/><path stroke="#102630" stroke-width="7" d="M12 14V76M30 8V82M50 5V85"/><path class="a" d="M9 20V72M40 35H68M236 23V69"/><rect class="coal" x="81" y="30" width="130" height="30" rx="12"/><path class="a" d="M106 45H194"/></g>
+</defs>
+<rect width="1480" height="1000" fill="#0a1e2b"/><rect width="1480" height="1000" fill="url(#p)"/>
+<text x="55" y="80" class="title">ALISIO</text><text x="360" y="77" class="small">BIOPROSPECTORES  /  LANZADERA DE CARGA    +    SALTO ORBITAL</text>
+<path class="line" d="M53 106H1420M53 560H1420"/>
+<text x="55" y="145" class="small">01    PERFIL   /   PANZA Z = 0 cm</text>
+<g transform="translate(311 304)">
+<path class="coal" d="M-12 28L50 -63L140 -92L630 -86Q748 -83 820 -8L918 44L895 112L61 114L-11 93Z"/>
+<path class="metal" d="M0 16L37 -61L150 -82H605L567 -15L295 12L233 55L-12 45Z"/>
+<path fill="#177696" stroke="#091827" stroke-width="8" d="M596 -16L625 -84L730 -53L858 24L744 42Z"/>
+<path class="a" d="M629 -48L720 -25L762 -2M562 43H689"/>
+<path class="metal" d="M572 19L730 32L884 6L926 32L914 68L640 95Z"/>
+<path class="c" d="M451 -82H514L473 53L391 52Z M753 32L813 19L778 79L716 87Z"/>
+<path class="coal" d="M60 -79L14 -142H142L343 -81ZM289 -84L368 -115H519L562 -80Z"/>
+<path class="a" d="M90 -128L210 -104M827 50L900 37"/>
+<path stroke="#74929c" stroke-width="16" fill="none" d="M-14 106L-209 176M114 84L162 168H89M696 77L655 168H745"/>
+<path stroke="#e99a52" stroke-width="5" d="M-29 104L-194 161"/>
+<use href="#motor" x="-31" y="-30"/>
+</g>
+<path class="line" d="M310 430V523M1232 413V523M310 510H1232M940 230L988 147H1149M236 433L208 386H79M702 218L766 151H855"/>
+<text x="777" y="537" text-anchor="middle">22,5 m de casco · 17,4 m entre góndolas</text><text x="984" y="142">Visor de proa envolvente</text><text x="55" y="367">Rampa de 5 m</text><text x="775" y="142">Carena</text>
+<text x="55" y="606" class="small">02    POPA   /   LECTURA DE ACCESO</text>
+<path class="coal" d="M184 734L304 659H548L664 734V817L549 884H298L184 817Z"/>
+<g fill="#101d2b" stroke="#dd732d" stroke-width="12"><circle cx="164" cy="775" r="68"/><circle cx="681" cy="775" r="68"/></g>
+<g stroke="#6bf3ed" fill="#0b263a" stroke-width="11"><circle cx="164" cy="775" r="39"/><circle cx="681" cy="775" r="39"/></g>
+<rect x="323" y="677" width="196" height="198" rx="36" class="metal"/><rect x="337" y="690" width="168" height="181" rx="29" class="coal"/>
+<circle cx="421" cy="784" r="53" class="c"/><circle cx="421" cy="784" r="39" class="coal"/><path class="a" d="M350 818V725H495V818M395 785H446M421 760V809"/>
+<path class="metal" d="M339 864H502L587 950H250Z"/><path class="a" d="M350 874L292 940M490 874L544 940"/>
+<text x="845" y="606" class="small">03    CLAVES DE SUPERFICIE</text>
+<g transform="translate(845 652)"><rect width="76" height="70" rx="10" fill="#224157"/><rect x="88" width="76" height="70" rx="10" fill="#dcd7c4"/><rect x="176" width="76" height="70" rx="10" fill="#ce5925"/><rect x="264" width="76" height="70" rx="10" fill="#cba360"/><rect x="352" width="76" height="70" rx="10" fill="#65efee"/>
+<text y="117">Esmalte marino, marfil y franjas de rescate.</text>
+<text y="155">La esclusa repite la brújula del interior.</text>
+<text y="193">La rampa gira en X −1050 y baja 170 cm.</text>
+<text y="231">Dos motores de crucero y cuatro de descenso.</text>
+<text y="269">Separar la bóveda lejana de las estelas móviles.</text></g></svg>

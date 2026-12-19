@@ -697,6 +697,16 @@ void AExploradorVeta::ProbarRuta(float Hora)
 			Cuerpo->TeleportTo(Base->PosicionConsolaCentral()+FVector(-210,85,100),FRotator::ZeroRotator);
 			Cruzar(1,true);
 			UE_LOG(LogTemp,Display,TEXT("PUERTO_ESPERA bloqueo=%d"),!SegundosViaje && !TodosDentro());
+			// La prueba de carga empieza junto al vagón. Acercar al invitado antes de probar la puerta.
+			if(HasAuthority() && Mina.IsValid())
+			{
+				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+				{
+					if(!It->Arquero || !It->Cuerpo) continue;
+					const bool InvitadoEnRampa=It->Cuerpo->TeleportTo(Mina->PosicionRampa()+FVector(155,-125,115),Mina->GiroLlegada());
+					UE_LOG(LogTemp,Display,TEXT("PUERTO_RAMPA_QA acceso=%d"),InvitadoEnRampa);
+				}
+			}
 		}
 		break;
 	case 2: if(Arquero) Cruzar(0,false);break;

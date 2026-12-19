@@ -84,3 +84,9 @@ El contorno de la capucha, las hombreras y el carcaj se conservan. Los negros pi
 [Ver el antes y después en tercera persona](Brujula/Comparar.html) · [Modelos y pruebas](Brujula/LEEME.md)
 
 La cubierta clara separa los abrigos oscuros del suelo. El cobre se reserva para el perímetro de la escotilla, los anclajes y los indicadores. El cian identifica la iluminación funcional. Los aros concéntricos reúnen la silueta del proyector, la vitrina de armadura y la puerta de popa. Los elementos de exposición son estáticos. Las pantallas principales y el cristal conservan su comportamiento en Unreal.
+
+## Nave · Alisio
+
+[Comparar el viaje y el embarque](Alisio/Comparar.html) · [Modelos y pruebas](Alisio/LEEME.md)
+
+El exterior prolonga el grafito, marfil y cobre de Brújula. Los marcos oscuros separan el cristal de la carcasa y las bandas naranjas marcan las piezas móviles. Dejar visible el eje de acceso a la rampa entre los dos propulsores. La luz cian dibuja los apoyos al aterrizar. La pista conserva la corona exterior y el hollín se concentra debajo de las cuatro salidas de empuje.

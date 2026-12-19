@@ -203,3 +203,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Nave · Brújula
 
 [Brújula](Arte/Brujula/LEEME.md) reemplaza la decoración del interior con trece mallas de Blender. La pantalla de mejoras, el holograma y la carga siguen a cargo de NaveBase. Para comparar el recorrido del jugador usa `-FotosNave -FotosBrujula`, con `-BrujulaOriginal` para la base o `-BrujulaArcher` para Archer. Revisa también `-FotosNave`, `-FotosNave -FotosDistrito` y `-FotosNave -FotosDistrito -FotosCarga` por separado. Los tres materiales requieren soporte de mallas instanciadas. Al regenerar comprueba `BRUJULA_IMPORT_OK` y los once LOD de distancia.
+
+## Nave · Alisio
+
+[Alisio](Arte/Alisio/LEEME.md) cubre el exterior, el salto y la dársena de Veta-9. Conserva los pivotes y las colisiones originales. Revisa `-FotosViaje -ViajePacifico` y añade `-FotosAlisio` para el recorrido corto. Usa `-AlisioOriginal` de referencia y `-AlisioArcher` para el segundo personaje. Comprueba `ALISIO_IMPORT_OK`, ocho LOD y los registros con `Arte/Alisio/Pruebas.py`. En la prueba de carga y economía cooperativa, verificar tanto la salida como el regreso de los dos jugadores.

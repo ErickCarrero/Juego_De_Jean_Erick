@@ -5472,6 +5472,9 @@ void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador,
 
 void ANaveTiendaBlockout::FotoViaje(const FString& Nombre)
 {
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("MedirAlisio")) && FParse::Param(FCommandLine::Get(),TEXT("FotosAlisio"))) return;
+#endif
 	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("FotosViaje") / (Nombre + TEXT(".png")), true, false);
 	UE_LOG(LogTemp, Display, TEXT("FOTO_VIAJE %s"), *Nombre);
 }
@@ -5520,6 +5523,67 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE llegada mundo=%d jugador=%s rampa=%s"), Base->MundoActual(),
 			PCW.IsValid() && PCW->GetPawn() ? *PCW->GetPawn()->GetActorLocation().ToString() : TEXT("-"), *Planeta->PosicionRampa().ToString());
 	});
+#if !UE_BUILD_SHIPPING
+	// Recorrido opcional tras la cinemática. Conserva la cámara del personaje hasta el embarque.
+	if(FParse::Param(FCommandLine::Get(),TEXT("FotosAlisio")))
+	{
+		if(FParse::Param(FCommandLine::Get(),TEXT("AlisioArcher")))
+		{
+			Despues(.65f,[PCW](){
+				APawn* J=PCW.IsValid()?PCW->GetPawn():nullptr;
+				auto* Kit=J?J->FindComponentByClass<UKitFilo>():nullptr;
+				if(!Kit || !Kit->ElegirArcher(true))
+				{
+					UE_LOG(LogTemp,Error,TEXT("ALISIO no se pudo seleccionar Archer"));
+				}
+			});
+		}
+		int32 Indice=0;
+		auto Ver=[&](double X,double Y,double Z,float Yaw,float Pitch)
+		{
+			const float Tiempo=T0+13.3f+1.45f*Indice;
+			Despues(Tiempo,[this,PCW,X,Y,Z,Yaw,Pitch,Indice](){
+				APawn* J=PCW.IsValid()?PCW->GetPawn():nullptr;
+				if(!J || !Planeta.IsValid()) return;
+				const auto Marco=Planeta->LugarNave();
+				const FRotator Giro=Marco.TransformRotation(FRotator(0,Yaw,0).Quaternion()).Rotator();
+				const bool Acceso=J->TeleportTo(Marco.TransformPosition(FVector(X,Y,Z)),Giro);
+				PCW->SetControlRotation(Giro+FRotator(Pitch,0,0));
+				UE_LOG(LogTemp,Display,TEXT("ALISIO_QA vista=%d acceso=%d local=%s"),Indice,Acceso,*Marco.InverseTransformPosition(J->GetActorLocation()).ToString());
+			});
+			Despues(Tiempo+1.17f,[this,Indice](){FotoViaje(FString::Printf(TEXT("Alisio%d"),Indice));});
+			++Indice;
+		};
+		Ver(-1860,0,114,0,12);
+		Ver(-1720,-420,112,25,9);
+		Ver(-1423,0,177,5,14);
+		Ver(-1240,716,125,-21,11);
+		Ver(-640,1190,110,-55,16);
+		Ver(340,1260,112,-88,8);
+		Ver(1360,763,110,-142,10);
+		Ver(1530,0,111,177,15);
+		Ver(780,-1047,111,123,8);
+		Ver(-160,-1610,111,88,9);
+		Ver(-1430,-1075,112,39,11);
+		Ver(-1990,270,110,-9,-1);
+		const float Fin=T0+13.3f+1.45f*Indice;
+		Despues(Fin,[this,PCW](){
+			if(!PCW.IsValid() || !PCW->GetPawn() || !Planeta.IsValid()) return;
+			PCW->GetPawn()->TeleportTo(Planeta->PosicionRampa()+FVector(0,0,100),Planeta->GiroLlegada());
+			Interactuar(PCW.Get(),PCW->GetPawn());
+		});
+		Despues(Fin+.8f,[this,PCW](){
+			APawn* J=PCW.IsValid()?PCW->GetPawn():nullptr;
+			if (!J || !Base.IsValid()) return;
+			const FVector Local=Base->GetActorTransform().InverseTransformPosition(J->GetActorLocation());
+			const bool Dentro=FMath::Abs(Local.X)<900 && FMath::Abs(Local.Y)<450 && Local.Z>0 && Local.Z<420;
+			UE_LOG(LogTemp,Display,TEXT("ALISIO_RETORNO dentro=%d local=%s"),Dentro,*Local.ToString());
+			FotoViaje(TEXT("AlisioEmbarque"));
+		});
+		Despues(Fin+1.1f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+#endif
 	float T = T0 + 13.2f;
 	for (int32 i = 0; i < APlanetaMinas::NumVistas; ++i)
 	{

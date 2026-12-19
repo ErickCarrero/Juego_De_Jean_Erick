@@ -1,4 +1,5 @@
 #include "ViajeNave.h"
+#include "Distrito.h"
 #include "AudioJE.h"
 
 #include "NaveExterior.h"
@@ -137,6 +138,27 @@ void AViajeNave::ArmarSalto()
 		PosEstelas.Add(FVector(Azar.FRandRange(-CajaX + 500.f, CajaX - 500.f), R * FMath::Cos(A), R * FMath::Sin(A)));
 		LargoEstelas.Add(Azar.FRandRange(0.6f, 1.4f));
 		Estelas->AddInstance(FTransform(FRotator::ZeroRotator, PosEstelas.Last(), FVector(1.f, .1f, .1f)));
+	}
+
+	// La esfera y las estelas se quedan dentro del recinto opaco del salto.
+	Distrito::FKit Salto(this);
+	if (!FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
+		Salto.Preparar({TEXT("ALCielo"),TEXT("ALTraza")}))
+	{
+		auto* Boveda=NewObject<UStaticMeshComponent>(this,TEXT("AlisioBoveda"));
+		Boveda->SetupAttachment(GetRootComponent());
+		Boveda->SetMobility(EComponentMobility::Movable);
+		Boveda->SetStaticMesh(Salto.Modelos.FindChecked(TEXT("ALCielo")));
+		Boveda->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Boveda->SetGenerateOverlapEvents(false);
+		Boveda->SetCanEverAffectNavigation(false);
+		Boveda->SetCastShadow(false);
+		Boveda->RegisterComponent();
+		Estrellas->SetVisibility(false);
+		UStaticMesh* Traza=Salto.Modelos.FindChecked(TEXT("ALTraza"));
+		Estelas->SetStaticMesh(Traza);
+		Estelas->SetMaterial(0,Traza->GetMaterial(0));
+		UE_LOG(LogTemp,Display,TEXT("ALISIO_SALTO estelas=%d"),Estelas->GetInstanceCount());
 	}
 
 	// La nave del salto.

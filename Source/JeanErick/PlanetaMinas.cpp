@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "Distrito.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -191,6 +192,15 @@ void APlanetaMinas::BeginPlay()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Params.Owner = this;
+	// El inserto pertenece a la pista, incluso mientras la lanzadera está en vuelo.
+	Distrito::FKit Atraque(this);
+	if (bMallas3D && !FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
+		Atraque.Preparar({TEXT("ALDarsena")}))
+	{
+		Atraque.Poner(TEXT("ALDarsena"),Plataforma,180.f);
+		Atraque.Montar();
+		UE_LOG(LogTemp,Display,TEXT("ALISIO_ATRAQUE"));
+	}
 	const FTransform T = LugarNave();
 	NaveAterrizada = GetWorld()->SpawnActor<ANaveExterior>(ANaveExterior::StaticClass(), T.GetLocation(), T.Rotator(), Params);
 	if (NaveAterrizada.IsValid())

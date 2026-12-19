@@ -1,0 +1,54 @@
+{
+  "SM_D_ALFuselaje": {
+    "tris": 13304,
+    "tag": "Carenado"
+  },
+  "SM_D_ALRadar": {
+    "tris": 3512,
+    "tag": "Carenado"
+  },
+  "SM_D_ALPuente": {
+    "tris": 11556,
+    "tag": "Carenado"
+  },
+  "SM_D_ALVisor": {
+    "tris": 2000,
+    "tag": "Visor"
+  },
+  "SM_D_ALPropulsores": {
+    "tris": 25336,
+    "tag": "Carenado"
+  },
+  "SM_D_ALVentral": {
+    "tris": 4320,
+    "tag": "Carenado"
+  },
+  "SM_D_ALApoyos": {
+    "tris": 5504,
+    "tag": "Carenado"
+  },
+  "SM_D_ALEsclusa": {
+    "tris": 12076,
+    "tag": "Carenado"
+  },
+  "SM_D_ALPortalon": {
+    "tris": 5676,
+    "tag": "Carenado"
+  },
+  "SM_D_ALCielo": {
+    "tris": 6720,
+    "tag": "Profundo"
+  },
+  "SM_D_ALJet": {
+    "tris": 2160,
+    "tag": "Plasma"
+  },
+  "SM_D_ALTraza": {
+    "tris": 48,
+    "tag": "Plasma"
+  },
+  "SM_D_ALDarsena": {
+    "tris": 96,
+    "tag": "Darsena"
+  }
+}

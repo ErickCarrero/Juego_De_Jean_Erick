@@ -1,4 +1,5 @@
 #include "NaveExterior.h"
+#include "Distrito.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -286,9 +287,42 @@ void ANaveExterior::Armar()
 	LuzRampa->SetAttenuationRadius(900.f);
 	LuzRampa->SetCastShadows(false);
 	LuzRampa->RegisterComponent();
-	// El casco de Blender comparte el origen de la panza. Se mantienen las
-	// colisiones de vuelo y los mecanismos que se animan por separado.
-	if (UStaticMesh* Modelo = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Lanzadera.SM_M_Lanzadera")))
+	// Los mecanismos mantienen su pivote original. Solo se sustituyen sus superficies visibles.
+	Distrito::FKit Alisio(this);
+	if (!FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
+		Alisio.Preparar({TEXT("ALFuselaje"),TEXT("ALRadar"),TEXT("ALPuente"),TEXT("ALVisor"),
+			TEXT("ALPropulsores"),TEXT("ALVentral"),TEXT("ALApoyos"),TEXT("ALEsclusa"),
+			TEXT("ALPortalon"),TEXT("ALJet")}))
+	{
+		for (UInstancedStaticMeshComponent* L : Lotes)
+		{
+			if (!L || L == Llamas) continue;
+			L->SetVisibility(false);
+			L->SetCastShadow(false);
+		}
+		for (const auto& Pieza : Alisio.Modelos)
+		{
+			if (Pieza.Key == TEXT("ALJet"))
+			{
+				Llamas->SetStaticMesh(Pieza.Value);
+				Llamas->SetMaterial(0,Pieza.Value->GetMaterial(0));
+				continue;
+			}
+			USceneComponent* Eje=Cuerpo.Get();
+			if (Pieza.Key == TEXT("ALPortalon")) Eje=Bisagra.Get();
+			if (Pieza.Key == TEXT("ALApoyos")) Eje=Patas.Get();
+			auto* Superficie=NewObject<UStaticMeshComponent>(this,FName(*Pieza.Key));
+			Superficie->SetMobility(EComponentMobility::Movable);
+			Superficie->SetupAttachment(Eje);
+			Superficie->SetStaticMesh(Pieza.Value);
+			Superficie->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Superficie->SetGenerateOverlapEvents(false);
+			Superficie->SetCanEverAffectNavigation(false);
+			Superficie->RegisterComponent();
+		}
+		UE_LOG(LogTemp,Display,TEXT("ALISIO_NAVE piezas=%d"),Alisio.Modelos.Num());
+	}
+	else if (UStaticMesh* Modelo = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Lanzadera.SM_M_Lanzadera")))
 	{
 		UStaticMeshComponent* Piel = NewObject<UStaticMeshComponent>(this, TEXT("LanzaderaExterior"));
 		Piel->SetupAttachment(Cuerpo);
