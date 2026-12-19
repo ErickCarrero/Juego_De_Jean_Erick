@@ -50,7 +50,18 @@ Cada baja de fauna en la mina hace dos sorteos si el primero da una llave. La ca
 
 La recogida es automática a 1,64 m con paso libre. Las llaves recogidas quedan en el perfil local y las abandonadas desaparecen en la siguiente expedición. Cada cofre consume una llave de su color. Las piezas repetidas valen 45 créditos. Los jefes siguen siendo objetivos de expedición. Su derrota ya no es un requisito de apertura.
 
-Cada expedición sortea las cinco piezas y su posición por separado. Se conservan dos cofres comunes, dos raros y uno épico. Se prueban uno o dos descansos de la curva y el resto se reparte entre salas que pueden quedar vacías o recibir varios cofres. Se evitan los puntos del viaje anterior salvo si se agotan los intentos preferentes. Se comprueban el suelo de las esquinas, la altura libre de la caja, la línea de interacción y el trayecto para una cápsula desde el camino. Si no hay una ubicación válida se omite ese cofre. Las minas comprueban ocho puntos de apoyo y evitan los cofres. Sal del círculo antes de 0,78 s. El retorno por caída descuenta un cuarto de la vida máxima, incluso si resulta letal.
+## Reparto de Veta-9
+
+| Patrulla | Cofres | Comunes, raros, épicos | Fauna inicial sin Centinela | Refuerzos por oleada | Arañas sin Nahra |
+| --- | ---: | --- | ---: | --- | ---: |
+| Una persona | 10 | 4, 4, 2 | 19 | 2 a 4 | 6 |
+| Dos personas | 15 | 6, 6, 3 | 29 | 3 a 6 | 9 |
+
+Los premios se barajan en lotes de cinco. El primer reparto busca un cofre en la colonia, otro en altura y otro en las vías inferiores. Los demás rotan entre el túnel, el pozo, las galerías, los dos niveles altos, operaciones, los tres anillos inferiores, la gruta, la repisa y la Sima. La Sima requiere completar la perforación. Cada propuesta comprueba suelo, esquinas, paso de la vagoneta, volumen de la caja, línea de interacción y acceso desde el camino. Solo se usan apoyos fijos. Si se agotan los sitios válidos, se registra el déficit.
+
+Una incorporación tardía completa el reparto sin regenerar lo abierto ni reponer las bajas. Reconectarse no añade otra ronda. Las oleadas se alternan entre los jugadores activos de la mina y se evita retirar enemigos cerca de un compañero. Los límites de refuerzos dependen del número de jugadores presentes. El Centinela se sortea una vez por expedición entre la colonia, el túnel, el pozo, las galerías, operaciones y la gruta. Iria mantiene su activación y Nahra su nido.
+
+Las minas comprueban ocho puntos de apoyo y evitan los cofres. Sal del círculo antes de 0,78 s. El retorno por caída descuenta un cuarto de la vida máxima, incluso si resulta letal.
 
 ## Arte y pruebas
 
@@ -69,7 +80,7 @@ Revisar manualmente el ajuste de las manos durante giros, la legibilidad de cada
 
 Debajo del nivel se ve el saldo de llaves comunes, raras y épicas. Arriba al centro se agrupan las reliquias y el equipo activo por objeto. Tab muestra los atributos. Encima de la barra de habilidades aparecen estados temporales, sinergias y, para objetos con activaciones, el tiempo de recarga restante. Las piezas que solo dan atributos no generan temporizadores.
 
-Para comprobar los repartos, ejecuta la prueba de Veta anterior varias veces guardando un log distinto por arranque. Ejecuta `python Tools/VerificarSorteos.py sorteo1.log sorteo2.log`. Cada arranque verifica el acceso y consumo de llaves del primer viaje y la distribución de ambos.
+Para comprobar los repartos, ejecuta la prueba de Veta anterior varias veces guardando un log distinto por arranque. Ejecuta `python Tools/VerificarSorteos.py sorteo1.log sorteo2.log`. Cada arranque verifica las diez aperturas del primer viaje, las cinco alturas con fauna y los dos sorteos de Centinela y botín. Añade `-PruebaReparto` con renderizado para ver los cofres alto y bajo en `VetaQA3` y `VetaQA4`. En red, `-RedQA -RedBotinQA` añade un cofre de prueba al total y simula la doble apertura.
 
 ## Encuentros del nido
 

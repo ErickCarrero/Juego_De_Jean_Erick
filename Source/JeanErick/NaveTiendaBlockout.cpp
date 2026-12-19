@@ -3846,9 +3846,15 @@ void ANaveTiendaBlockout::BeginPlay()
 		Despues(1.5f,[this](){FotoViaje(TEXT("VetaQA1"));});
 		Despues(1.7f,[this,Ir](){Ir(Planeta->PuntoBotinQA(true)-FVector(245,152,0),13);});
 		Despues(2.6f,[this](){FotoViaje(TEXT("VetaQA2"));});
-		Despues(2.8f,[Ir](){Ir(FVector(8450,-4500,-1500),0);});
+		auto VerCofre=[this,Ir](int32 I,FVector Normal){
+			if(!FParse::Param(FCommandLine::Get(),TEXT("PruebaReparto"))){ Ir(Normal,0);return; }
+			float Yaw=0;
+			const FVector Pie=Planeta->AcercarseQA(I,Yaw);
+			Ir(Pie,Yaw);
+		};
+		Despues(2.8f,[VerCofre](){VerCofre(1,FVector(8450,-4500,-1500));});
 		Despues(3.6f,[this](){FotoViaje(TEXT("VetaQA3"));});
-		Despues(3.8f,[Ir](){Ir(FVector(21350,0,-3700),0);});
+		Despues(3.8f,[VerCofre](){VerCofre(2,FVector(21350,0,-3700));});
 		Despues(4.7f,[this](){FotoViaje(TEXT("VetaQA4"));});
 		Despues(4.9f,[this,P,Ir](){Planeta->PruebaExpedicion(P); Ir(FVector(-3600,0,0),0);});
 		Despues(6.f,[this,P](){FotoViaje(TEXT("VetaQA5")); Planeta->PrepararExpedicion();

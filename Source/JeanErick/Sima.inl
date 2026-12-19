@@ -116,8 +116,7 @@ void APlanetaMinas::MontarSima()
 
 void APlanetaMinas::PoblarSima()
 {
-	if(bNidoPoblado || bPacifico) return;
-	bNidoPoblado=true;
+	if(bPacifico || JugadoresNido>=MaxJugadores) return;
 	using ECasta=AAracnidoVeta::ECasta;
 	auto Crear=[this](FVector Punto,ECasta Casta)
 	{
@@ -130,13 +129,34 @@ void APlanetaMinas::PoblarSima()
 		Aranas.Add(A);
 		if(Casta==ECasta::Matriarca) Matriarca=A;
 	};
-	for(int S:{-1,1})
+	if(!bNidoPoblado)
 	{
-		Crear(FVector(1950,S*1360,0),ECasta::Huso);
-		Crear(FVector(3350,S*1270,0),ECasta::Viuda);
-		Crear(FVector(4490,S*1410,0),ECasta::Huso);
+		bNidoPoblado=true;
+		for(int S:{-1,1})
+		{
+			Crear(FVector(1950,S*1360,0),ECasta::Huso);
+			Crear(FVector(3350,S*1270,0),ECasta::Viuda);
+			Crear(FVector(4490,S*1410,0),ECasta::Huso);
+		}
+		Crear(FVector(7660,0,0),ECasta::Matriarca);
+		JugadoresNido=1;
 	}
-	Crear(FVector(7660,0,0),ECasta::Matriarca);
+	// Por cada compañero, tres arañas adicionales en los laterales del nido.
+	while(JugadoresNido<MaxJugadores)
+	{
+		++JugadoresNido;
+		for(int32 I=0;I<3;++I)
+			for(int32 J=0;J<12;++J)
+			{
+				const double S=AzarFauna.RandRange(0,1)?1.:-1.;
+				FVector Pie=BocaSima+FVector(1480+1690*I+AzarFauna.FRandRange(0.f,710.f),S*AzarFauna.FRandRange(585.f,1030.f),0);
+				if(!LugarFauna(Pie,63)) continue;
+				const FVector W=GetActorTransform().TransformPosition(Pie);
+				if(Aranas.ContainsByPredicate([&](const auto& A){return A.IsValid() && FVector::Dist(A->GetActorLocation(),W)<390;})) continue;
+				Crear(Pie-BocaSima,I==1?ECasta::Viuda:ECasta::Huso);
+				break;
+			}
+	}
 	UE_LOG(LogTemp,Display,TEXT("SIMA poblacion=%d"),Aranas.Num());
 }
 

@@ -51,6 +51,7 @@ public:
 	FString ObjetivoMina() const;
 	void PruebaExpedicion(APawn* P);
 	void AbrirQA(APawn* P);
+	FVector AcercarseQA(int32 Indice,float& Yaw) const;
 	void PerderLlaves();
 	int32 NumeroLlaves(int32 Grado) const { return Grado>=0 && Grado<3 ? Llaves[Grado] : 0; }
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
@@ -150,7 +151,8 @@ private:
 	TArray<TWeakObjectPtr<AMonstruoPrueba>> Monstruos;
 	struct FCofreVeta
 	{
-		FVector Acceso;
+		FVector Acceso,Frente;
+		int32 Sector=0;
 		FVector Pos;
 		int32 Id;
 		int32 Grado=0;
@@ -183,6 +185,7 @@ private:
 	void MontarSondeo();
 	void MontarSima();
 	void PoblarSima();
+	int32 JugadoresNido=0;
 	void ActualizarSima(APawn* P,FVector Local);
 	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool bNidoPoblado=false;
@@ -237,7 +240,15 @@ private:
 	int32 NivelActual=0;
 	bool LugarFauna(FVector& Pie,float Radio) const;
 	bool CrearFauna(FVector Centro,int32 Nivel,bool Refuerzo);
-	void Reforzar(float Dt,APawn* P,FVector Pie);
+	void Reforzar(float Dt,APawn* P,FVector Pie,int32 Jugadores=1);
+	bool SoporteVeta(const FHitResult& H) const;
+	void CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores);
+	void CrearCentinela();
+	void PoblarFauna(int32 Cantidad);
+	void ActualizarPatrulla(float Dt);
+	FVector UltimoCentinela=FVector::ZeroVector;
+	int32 MaxJugadores=1;
+	int32 TurnoOla=0;
 	void ReiniciarEncuentros();
 	void ActualizarEncuentros(float Dt);
 	float Tiempo = 0.f;
