@@ -82,6 +82,19 @@ public:
 	UPROPERTY(Replicated) float CarroYaw=0;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
+
+	// ---- Nave compartida (-RedNave) ----
+	// El estado vive en el explorador de Filo: 0 en órbita, 1 posada en Veta-9.
+	// Regla: la nave solo despega si cada jugador vivo está dentro. Un jugador muerto no la bloquea.
+	static bool ModoNave();
+	bool EnNave() const;
+	UPROPERTY(ReplicatedUsing=CambioNave) uint8 Nave=0;
+	UPROPERTY(Replicated) bool bEnVuelo=false;
+	UFUNCTION() void CambioNave();
+	/** 0 despegar desde la consola, 1 bajar por la escotilla, 2 subir por la rampa de Veta-9. */
+	UFUNCTION(Server,Reliable) void Bordo(uint8 Accion);
+	/** Fase 0 empieza el vuelo (fundido a negro), 1 termina; Texto es el aviso para el HUD. */
+	UFUNCTION(Client,Reliable) void Cabeceo(uint8 Fase,const FString& Texto);
 private:
 	friend class SHudFilo;
 	friend class APartidaVeta;
@@ -94,6 +107,15 @@ private:
 	bool EnRampa=false;
 	void Liquidar(AExploradorVeta& Equipo,uint8 Accion);
 	TWeakObjectPtr<class APlanetaMinas> Mina;
+	TWeakObjectPtr<class ANaveBase> Base;
+	AExploradorVeta* EquipoNave() const;
+	FTransform PuestoNave() const;
+	void Cabina(float Hora,UKitFilo* K,APlayerController* PC);
+	void TerminarVuelo();
+	float FinVuelo=0;
+	int32 PasoNaveQA=0;
+	float InicioNaveQA=0;
+	void PruebaNave(float Hora);
 	UPROPERTY(Replicated) int32 Bodega=0;
 	UPROPERTY(Replicated) int32 ValorBodega=0;
 	UPROPERTY(Replicated) int32 EnCarro=0;

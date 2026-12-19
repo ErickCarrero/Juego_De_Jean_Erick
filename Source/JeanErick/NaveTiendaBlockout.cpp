@@ -2856,8 +2856,18 @@ void ANaveTiendaBlockout::BeginPlay()
 		SetActorTickEnabled(false);
 		const FVector LugarRed=GetActorTransform().TransformPosition(FVector(-6000.f,-(Ancho+30000.f),4000.f));
 		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
-		if(Planeta.IsValid()) Planeta->MostrarNave(true);
-		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d"),Planeta.IsValid(),int(GetNetMode()));
+		// Con -RedNave la patrulla empieza en órbita, dentro de la nave. Cada PC arma su copia de la nave
+		// en el mismo lugar; la posición de los jugadores y el estado del vuelo los decide el anfitrión.
+		const bool bNave=FParse::Param(FCommandLine::Get(),TEXT("RedNave"));
+		if(Planeta.IsValid()) Planeta->MostrarNave(!bNave);
+		if(bNave && !Base.IsValid())
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Donde = GetActorTransform().TransformPosition(FVector(Largo + 8000.f, 0.f, 4000.f));
+			Base = GetWorld()->SpawnActor<ANaveBase>(ANaveBase::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+		}
+		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d nave=%d"),Planeta.IsValid(),int(GetNetMode()),Base.IsValid());
 		return;
 	}
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.

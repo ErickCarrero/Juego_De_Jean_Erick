@@ -2,6 +2,7 @@
 setlocal
 cd /d "%~dp0"
 if not defined UE59 set "UE59=%USERPROFILE%\Epic Games\UE_5.9"
+if not exist "%UE59%\Engine\Binaries\Win64\UnrealEditor.exe" if exist "%ProgramFiles%\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" set "UE59=%ProgramFiles%\Epic Games\UE_5.9"
 where node >nul 2>&1
 if errorlevel 1 (
   echo Necesitas Node.js 22 o superior.

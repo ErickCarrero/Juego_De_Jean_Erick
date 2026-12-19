@@ -7,6 +7,8 @@
 #include "KitFilo.h"
 #include "Sistema/PartidaJE.h"
 #include "PlanetaMinas.h"
+#include "NaveBase.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CarretillaJE.h"
 #include "InterfazJE.h"
 #include "MovimientoFilo.h"
@@ -105,7 +107,7 @@ namespace Patrulla
 void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 {
 	using namespace Patrulla;
-	// El RPC pertenece al jugador que lo envía. El servidor elige la cuenta y el importe.
+	// El RPC pertenece al jugador que lo envÃ­a. El servidor elige la cuenta y el importe.
 	int32& Saldo=Arquero?Equipo.Creditos.Y:Equipo.Creditos.X;
 	int32& Aporte=Arquero?Equipo.Aportes.Y:Equipo.Aportes.X;
 	int32& Precio=Arquero?Equipo.PorVender.Y:Equipo.PorVender.X;
@@ -193,6 +195,9 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	using namespace Patrulla;
 	EnRampa=false;
 	if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || UInterfazJE::HayMenu(this)) return;
+	if(ModoNave() && EnNave()) return;
+	const AExploradorVeta* EquipoBordo=ModoNave()?EquipoNave():nullptr;
+	const bool Subir=EquipoBordo && EquipoBordo->Nave==1 && !EquipoBordo->bEnVuelo && FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<300;
 	auto* V=Mina->Carretilla.Get();
 	const bool Carro=V && V->Cerca(Cuerpo);
 	const bool Lleva=K->ManosOcupadas()>0;
@@ -216,6 +221,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		if(Carro && (Lleva || EnCarro>0)) Texto+=Lleva?TEXT(" [T] Cargar"):TEXT(" [G] Retirar");
 		if(Lleva) Texto+=TEXT(" [G] Soltar");
 		if(Rampa && (Lleva || (Carro && EnCarro>0 && V->EnRampa()))) Texto+=TEXT(" [X] Extraer");
+		if(Subir && !Mejor) Texto+=TEXT(" [E] Subir a la nave");
 	}
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
 	if(PC->WasInputKeyJustPressed(EKeys::E))
@@ -223,6 +229,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		if(Maquina) Operar(Mecanismo,nullptr);
 		else if(Cercano.IsValid()) Abrir(Cercano.Get());
 		else if(Mejor) Operar(Tomar,Mejor);
+		else if(Subir) Bordo(2);
 	}
 	else if(PC->WasInputKeyJustPressed(EKeys::G)) Operar(Lleva?Dejar:Retirar,nullptr);
 	else if(PC->WasInputKeyJustPressed(EKeys::X)) Operar(Extraer,nullptr);
@@ -296,6 +303,8 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,NivelEquipo);
 	DOREPLIFETIME(AExploradorVeta,CarroPos);
 	DOREPLIFETIME(AExploradorVeta,CarroYaw);
+	DOREPLIFETIME(AExploradorVeta,Nave);
+	DOREPLIFETIME(AExploradorVeta,bEnVuelo);
 }
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 {
@@ -382,8 +391,8 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 	if(Cercano.IsValid())
 	{
 		const int32 I=Cercano->Tipo%3;
-		const TCHAR* Grado=I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común");
-		Ayuda=FString(Claves[I]>0?TEXT("[E] Abrir · llave "):TEXT("Falta llave "))+Grado;
+		const TCHAR* Grado=I==2?TEXT("Ã©pica"):I==1?TEXT("rara"):TEXT("comÃºn");
+		Ayuda=FString(Claves[I]>0?TEXT("[E] Abrir Â· llave "):TEXT("Falta llave "))+Grado;
 	}
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -411,6 +420,11 @@ void AExploradorVeta::Tick(float Dt)
 		for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It){Mina=*It;break;}
 		if(!Mina.IsValid()) return;
 	}
+	if(ModoNave() && !Base.IsValid())
+	{
+		for(TActorIterator<ANaveBase> It(GetWorld());It;++It){Base=*It;break;}
+		if(!Base.IsValid()) return;
+	}
 	auto* PC=Cast<APlayerController>(GetOwner());
 	if(HasAuthority() && !Cuerpo && PC) Cuerpo=PC->GetCharacter();
 	if(!IsValid(Cuerpo) || (PC && PC->GetPawn()!=Cuerpo)) return;
@@ -423,12 +437,17 @@ void AExploradorVeta::Tick(float Dt)
 		if(HasAuthority())
 		{
 			const FVector L=T.TransformPosition(FVector(-4345,Arquero?5:205,104));
-			Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
+			if(ModoNave())
+			{
+				const FTransform N=PuestoNave();
+				Cuerpo->TeleportTo(N.GetLocation(),N.Rotator());
+			}
+			else Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
 #if !UE_BUILD_SHIPPING
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4240,60,104)),FRotator::ZeroRotator);
 #endif
-			PC->ClientSetRotation(FRotator(-12,0,0));
+			PC->ClientSetRotation(ModoNave()?FRotator(-12,Base->GiroLlegada().Yaw,0):FRotator(-12,0,0));
 			Cuerpo->bAlwaysRelevant=true;
 			Cuerpo->SetReplicateMovement(true);
 		}
@@ -436,7 +455,10 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			K=NewObject<UKitFilo>(Cuerpo,TEXT("KitFilo"));
 			K->Zona=[](){return UKitFilo::EZona::Veta;};
-			K->PuntoReaparicion=[T,J2=Arquero](UKitFilo::EZona){
+			K->PuntoReaparicion=[T,J2=Arquero,Yo=TWeakObjectPtr<AExploradorVeta>(this)](UKitFilo::EZona){
+				// Con la nave en Ã³rbita se reaparece a bordo.
+				const AExploradorVeta* E=Yo.IsValid()?Yo->EquipoNave():nullptr;
+				if(ModoNave() && E && E->Nave==0 && Yo->Base.IsValid()) return Yo->PuestoNave();
 				return FTransform(FRotator::ZeroRotator,T.TransformPosition(FVector(-4345,J2?5:205,104)));
 			};
 			K->RegisterComponent();
@@ -461,6 +483,14 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	const bool TeniaCarga=K->ManosOcupadas()!=0;
 	if(Local && PC) Interacciones(Hora,K,PC);
+	if(ModoNave())
+	{
+		if(Local && PC) Cabina(Hora,K,PC);
+		if(HasAuthority() && !Arquero && bEnVuelo && Hora>=FinVuelo) TerminarVuelo();
+#if !UE_BUILD_SHIPPING
+		PruebaNave(Hora);
+#endif
+	}
 #if !UE_BUILD_SHIPPING
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
@@ -471,7 +501,7 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			if(!Arquero && !PasoQA)
 			{
-				// Saldo de pruebas para comprobar el último aporte con sobrante.
+				// Saldo de pruebas para comprobar el Ãºltimo aporte con sobrante.
 				Creditos.X=260;
 				PasoQA=1;
 			}
@@ -654,8 +684,8 @@ void AExploradorVeta::Tick(float Dt)
 		if(!Arquero && !Local)
 		{
 			K->bEmpujaCarga=Conduce;
-			// Al entrar con una base móvil ya asignada, puede llegar primero el movimiento
-			// relativo al suelo. Corregir también si el proxy ya está cayendo.
+			// Al entrar con una base mÃ³vil ya asignada, puede llegar primero el movimiento
+			// relativo al suelo. Corregir tambiÃ©n si el proxy ya estÃ¡ cayendo.
 			const double Desfase=FVector::Dist(Cuerpo->GetActorLocation(),UbicacionFilo);
 			if(!UbicacionFilo.IsNearlyZero() && (Desfase>600 || (Desfase>25 && !Mina->EnMarcha && Cuerpo->GetVelocity().IsNearlyZero())))
 			{
@@ -696,3 +726,198 @@ void AExploradorVeta::Tick(float Dt)
 	}
 #endif
 }
+
+// =====================================================================
+// Nave compartida (-RedNave). PRUEBA: la patrulla empieza en Ã³rbita dentro de la nave.
+// La consola central despega, la escotilla baja a Veta-9 y la rampa de la mina sube a bordo.
+// Regla de Fred: no se despega si algÃºn jugador vivo no estÃ¡ dentro. Un jugador muerto no bloquea
+// y al llegar a la Ã³rbita vuelve a bordo con los demÃ¡s.
+// =====================================================================
+bool AExploradorVeta::ModoNave()
+{
+	return FParse::Param(FCommandLine::Get(),TEXT("RedNave"));
+}
+AExploradorVeta* AExploradorVeta::EquipoNave() const
+{
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero) return *It;
+	return nullptr;
+}
+bool AExploradorVeta::EnNave() const
+{
+	if(!Base.IsValid() || !IsValid(Cuerpo)) return false;
+	const FVector L=Base->GetActorTransform().InverseTransformPosition(Cuerpo->GetActorLocation());
+	return FMath::Abs(L.X)<ANaveBase::Largo*.5f+80 && FMath::Abs(L.Y)<ANaveBase::Ancho*.5f+80 && L.Z>-120 && L.Z<ANaveBase::Alto+200;
+}
+FTransform AExploradorVeta::PuestoNave() const
+{
+	if(!Base.IsValid()) return FTransform::Identity;
+	const FRotator Giro=Base->GiroLlegada();
+	const FVector Lado=FRotationMatrix(Giro).GetUnitAxis(EAxis::Y)*(Arquero?-90.f:90.f);
+	return FTransform(FRotator(0,Giro.Yaw,0),Base->PuntoLlegada()+Lado);
+}
+void AExploradorVeta::CambioNave()
+{
+	if(Mina.IsValid()) Mina->MostrarNave(Nave==1);
+	else for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It){It->MostrarNave(Nave==1);break;}
+}
+void AExploradorVeta::Cabeceo_Implementation(uint8 Fase,const FString& Texto)
+{
+	auto* PC=Cast<APlayerController>(GetOwner());
+	if(PC && PC->PlayerCameraManager)
+	{
+		if(Fase==0) PC->PlayerCameraManager->StartCameraFade(0.f,1.f,1.8f,FLinearColor::Black,false,true);
+		else if(Fase==1) PC->PlayerCameraManager->StartCameraFade(1.f,0.f,1.2f,FLinearColor::Black,false,false);
+	}
+	if(Fase==0 && Cuerpo) AudioJE::Local(Cuerpo,TEXT("Cabina_Despegue"));
+	if(Fase==1 && Cuerpo) AudioJE::Local(Cuerpo,TEXT("Cabina_Puerta"));
+	if(!Texto.IsEmpty())
+	{
+		Aviso=Texto;
+		Hasta=GetWorld()->GetTimeSeconds()+4;
+		Ayuda=Texto;
+	}
+}
+void AExploradorVeta::Cabina(float Hora,UKitFilo* K,APlayerController* PC)
+{
+	const AExploradorVeta* Equipo=EquipoNave();
+	if(!Equipo || !Base.IsValid() || !EnNave() || K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
+	const FVector P=Cuerpo->GetActorLocation();
+	FString Texto;
+	uint8 Accion=255;
+	if(Equipo->bEnVuelo) Texto=Equipo->Nave?TEXT("Despegando hacia la Ã³rbita..."):TEXT("Descendiendo a Veta-9...");
+	else if(FVector::Dist2D(P,Base->PosicionConsolaCentral())<260)
+	{
+		Texto=Equipo->Nave?TEXT("[E] Despegar a la Ã³rbita"):TEXT("[E] Despegar a Veta-9");
+		Accion=0;
+	}
+	else if(FVector::Dist2D(P,Base->PosicionEscotilla())<240)
+	{
+		if(Equipo->Nave){Texto=TEXT("[E] Bajar a Veta-9");Accion=1;}
+		else Texto=TEXT("Escotilla sellada: estamos en Ã³rbita");
+	}
+	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
+	if(Accion!=255 && PC->WasInputKeyJustPressed(EKeys::E)) Bordo(Accion);
+}
+void AExploradorVeta::Bordo_Implementation(uint8 Accion)
+{
+	AExploradorVeta* Equipo=EquipoNave();
+	if(!Equipo || !IsValid(Cuerpo) || !Mina.IsValid() || !Base.IsValid() || Equipo->bEnVuelo) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto() || K->bPasajero) return;
+	const FVector P=Cuerpo->GetActorLocation();
+	auto* PC=Cast<APlayerController>(GetOwner());
+	if(Accion==1)
+	{
+		if(Equipo->Nave!=1 || FVector::Dist2D(P,Base->PosicionEscotilla())>=300) return;
+		const FRotator Giro=Mina->GiroLlegada();
+		const FVector Lado=FRotationMatrix(Giro).GetUnitAxis(EAxis::Y)*(Arquero?-80.f:80.f);
+		Cuerpo->TeleportTo(Mina->PuntoLlegada()+Lado,FRotator(0,Giro.Yaw,0));
+		if(PC) PC->ClientSetRotation(FRotator(-8,Giro.Yaw,0));
+		Cabeceo(1,TEXT("Veta-9"));
+		UE_LOG(LogTemp,Display,TEXT("RED_NAVE bajar archer=%d"),Arquero);
+		return;
+	}
+	if(Accion==2)
+	{
+		if(Equipo->Nave!=1 || FVector::Dist(P,Mina->PosicionRampa())>=330) return;
+		const FTransform N=PuestoNave();
+		Cuerpo->TeleportTo(N.GetLocation(),N.Rotator());
+		if(PC) PC->ClientSetRotation(FRotator(-12,N.Rotator().Yaw,0));
+		Cabeceo(1,TEXT("A bordo"));
+		UE_LOG(LogTemp,Display,TEXT("RED_NAVE subir archer=%d"),Arquero);
+		return;
+	}
+	if(Accion!=0 || FVector::Dist2D(P,Base->PosicionConsolaCentral())>=320) return;
+	int32 Jugadores=0;
+	FString Falta;
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+	{
+		if(!IsValid(It->Cuerpo)) continue;
+		++Jugadores;
+		auto* Otro=It->Cuerpo->FindComponentByClass<UKitFilo>();
+		const bool Muerto=!Otro || Otro->EstaMuerto() || It->Salud<=0;
+		if(!Muerto && !It->EnNave()) Falta=It->Arquero?TEXT("Archer"):TEXT("Filo");
+	}
+	if(Jugadores<2 && !FParse::Param(FCommandLine::Get(),TEXT("RedNaveSolo")))
+	{
+		Cabeceo(2,TEXT("Despegue bloqueado: falta tu compaÃ±ero en la nave"));
+		UE_LOG(LogTemp,Display,TEXT("RED_NAVE bloqueado jugadores=%d"),Jugadores);
+		return;
+	}
+	if(!Falta.IsEmpty())
+	{
+		Cabeceo(2,FString::Printf(TEXT("Despegue bloqueado: %s no estÃ¡ en la nave"),*Falta));
+		UE_LOG(LogTemp,Display,TEXT("RED_NAVE bloqueado falta=%s"),*Falta);
+		return;
+	}
+	Equipo->bEnVuelo=true;
+	Equipo->FinVuelo=GetWorld()->GetTimeSeconds()+4.f;
+	Equipo->ForceNetUpdate();
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+		It->Cabeceo(0,Equipo->Nave?TEXT("Despegando hacia la Ã³rbita"):TEXT("Rumbo a Veta-9"));
+	UE_LOG(LogTemp,Display,TEXT("RED_NAVE despegue desde=%d archer=%d jugadores=%d"),Equipo->Nave,Arquero,Jugadores);
+}
+void AExploradorVeta::TerminarVuelo()
+{
+	bEnVuelo=false;
+	Nave=Nave?0:1;
+	CambioNave();
+	ForceNetUpdate();
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+	{
+		// Al subir a la Ã³rbita nadie se queda en el planeta: el que estaba muerto vuelve a bordo.
+		if(Nave==0 && IsValid(It->Cuerpo) && !It->EnNave())
+		{
+			const FTransform N=It->PuestoNave();
+			It->Cuerpo->TeleportTo(N.GetLocation(),N.Rotator(),false,true);
+		}
+		It->Cabeceo(1,Nave?TEXT("Aterrizaje en Veta-9 Â· baja por la escotilla"):TEXT("En Ã³rbita"));
+	}
+	UE_LOG(LogTemp,Display,TEXT("RED_NAVE llegada nave=%d"),Nave);
+}
+#if !UE_BUILD_SHIPPING
+// Prueba local de dos procesos: -RedVeta -RedNave -RedNaveQA -UserDir=<carpeta>.
+void AExploradorVeta::PruebaNave(float Hora)
+{
+	const FString Cmd=FCommandLine::Get();
+	// Sin -RedQA: esa bandera activa la rutina de combate de la patrulla y su propio cierre.
+	if(!FParse::Param(*Cmd,TEXT("RedNaveQA")) || !Cmd.Contains(TEXT("-UserDir="))) return;
+	const bool Local=Cuerpo && Cuerpo->IsLocallyControlled();
+	if(Local && Arquero && Hora>2.f && Hora<4.f && Cuerpo) Cuerpo->AddMovementInput(Cuerpo->GetActorForwardVector());
+	if(Local && int(Hora)!=int(Hora-GetWorld()->GetDeltaSeconds()))
+	{
+		const AExploradorVeta* E=EquipoNave();
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+			UE_LOG(LogTemp,Display,TEXT("RED_NAVE_QA t=%d visto_por=%d jugador=%d pos=%s a_bordo=%d nave=%d vuelo=%d"),int(Hora),Arquero,It->Arquero,
+				*It->Cuerpo->GetActorLocation().ToString(),It->EnNave(),E?E->Nave:-1,E?E->bEnVuelo:0);
+		if(Arquero && int(Hora)==6) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("NaveRed_Archer.png"),true,false);
+		if(Arquero && Hora>45) GEngine->Exec(GetWorld(),TEXT("quit"));
+	}
+	if(!HasAuthority() || Arquero || GetWorld()->GetNumPlayerControllers()<2) return;
+	if(!InicioNaveQA) InicioNaveQA=Hora;
+	const float t=Hora-InicioNaveQA;
+	AExploradorVeta* Archer=nullptr;
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Arquero) Archer=*It;
+	if(!Archer || !IsValid(Archer->Cuerpo) || !IsValid(Cuerpo)) return;
+	const FTransform Consola(FRotator::ZeroRotator,Base->PosicionConsolaCentral()+FVector(0,0,110));
+	auto Estado=[&](const TCHAR* Que){
+		UE_LOG(LogTemp,Display,TEXT("RED_NAVE_PASO %s nave=%d vuelo=%d filo_a_bordo=%d archer_a_bordo=%d"),Que,Nave,bEnVuelo,EnNave(),Archer->EnNave());
+	};
+	switch(PasoNaveQA)
+	{
+	case 0: if(t>7){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("NaveRed_Filo.png"),true,false); Estado(TEXT("inicio")); Archer->Cuerpo->TeleportTo(Mina->PuntoLlegada(),FRotator::ZeroRotator); ++PasoNaveQA; } break;
+	case 1: if(t>9){ Cuerpo->TeleportTo(Consola.GetLocation(),FRotator::ZeroRotator); ++PasoNaveQA; } break;
+	case 2: if(t>10){ Bordo(0); Estado(TEXT("archer_fuera_bloqueo")); ++PasoNaveQA; } break;
+	case 3: if(t>11){ const FTransform N=Archer->PuestoNave(); Archer->Cuerpo->TeleportTo(N.GetLocation(),N.Rotator()); ++PasoNaveQA; } break;
+	case 4: if(t>13){ Bordo(0); Estado(TEXT("los_dos_despegue")); ++PasoNaveQA; } break;
+	case 5: if(!bEnVuelo && Nave==1){ Estado(TEXT("aterrizaje")); Archer->Cuerpo->TeleportTo(Base->PosicionEscotilla()+FVector(0,0,110),FRotator::ZeroRotator); ++PasoNaveQA; } break;
+	case 6: if(t>21){ Archer->Bordo(1); ++PasoNaveQA; } break;
+	case 7: if(t>23){ Bordo(0); Estado(TEXT("archer_en_mina_bloqueo")); ++PasoNaveQA; } break;
+	case 8: if(t>24){ if(auto* K=Archer->Cuerpo->FindComponentByClass<UKitFilo>()){ K->FijarVida(0); K->Morir(); } ++PasoNaveQA; } break;
+	case 9: if(t>24.5f){ Bordo(0); Estado(TEXT("archer_muerto_despegue")); ++PasoNaveQA; } break;
+	case 10: if(!bEnVuelo && Nave==0){ Estado(TEXT("orbita")); InicioNaveQA=Hora-100; ++PasoNaveQA; } break;
+	case 11: if(t>106){ Estado(TEXT("fin")); UE_LOG(LogTemp,Display,TEXT("RED_NAVE_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); ++PasoNaveQA; } break;
+	default: break;
+	}
+}
+#endif

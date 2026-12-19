@@ -43,12 +43,12 @@ async function main(){
    if(!r)throw Error('Elige una red de la lista.');
    const key=randomBytes(12).toString('hex');
    args.push(map,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
-   console.log('\nInvitación privada de esta partida (envíala cuando veas la mina)\n\n'+r.ip+'/'+key+'\n');
+   console.log('\nInvitación privada de esta partida (envíala cuando veas la nave)\n\n'+r.ip+'/'+key+'\n');
   }else if(modo==='2'){
    args.push(cliente(await io.question('Pega la invitación del anfitrión > ')));
   }else throw Error('Opción inválida.');
  }finally{io.close()}
- const run=spawn(exe,[project,...args,'-game','-RedVeta','-SinMenu','-dx11','-windowed','-ResX=1600','-ResY=900','-NoSplash'],{stdio:'ignore'});
+ const run=spawn(exe,[project,...args,'-game','-RedVeta','-RedNave','-SinMenu','-dx11','-windowed','-ResX=1600','-ResY=900','-NoSplash'],{stdio:'ignore'});
  run.on('error',e=>{console.error(e.message);process.exitCode=1});
  run.on('exit',code=>{process.exitCode=code||0});
 }

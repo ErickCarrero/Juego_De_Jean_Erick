@@ -21,6 +21,16 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 9. Para subir juntos, entren en el centro de la plataforma antes de pulsar **E**. Cualquiera puede llamar al ascensor desde el desembarco si está en el otro piso. En operaciones, **E** en la consola inicia un único ciclo del taladro de 60 segundos.
 10. Salir como anfitrión termina la sesión. En caso de desconexión, cierra la ventana del invitado y vuelve a entrar con el mismo código si el anfitrión sigue en la partida.
 
+## Nave compartida (PRUEBA)
+
+JugarOnline.cmd añade `-RedNave`: los dos aparecen en órbita, dentro de la nave, y caminan juntos por ella. Sin esa bandera la patrulla empieza en la colonia como antes.
+
+- **E** en la consola central despega. En órbita el destino es Veta-9; posada en Veta-9, el destino es la órbita. El vuelo dura unos 4 s con fundido a negro.
+- **Regla:** la nave no despega si algún jugador vivo está fuera. Un jugador muerto no bloquea el despegue. Al llegar a la órbita, vuelve a bordo con el resto. Con un solo jugador conectado tampoco despega, salvo con `-RedNaveSolo`.
+- Con la nave en Veta-9, **E** en la escotilla baja a la mina y **E** junto a la rampa de la colonia sube a bordo. En órbita la escotilla está sellada y se reaparece dentro de la nave.
+- El anfitrión decide la posición de los jugadores y el estado del vuelo. Cada PC arma su propia copia de la nave en el mismo lugar. La tienda, la terminal y las mejoras no están activas en este modo.
+- Prueba local: dos procesos con `-RedVeta -RedNave -RedNaveQA -UserDir=<carpeta>` (sin `-RedQA`). El anfitrión debe registrar `RED_NAVE_PASO` con dos bloqueos (`archer_fuera_bloqueo`, `archer_en_mina_bloqueo`), dos despegues y `RED_NAVE_FIN`. Las fotos quedan en `Saved/NaveRed_*.png` de cada carpeta.
+
 ## Créditos individuales y cuota común
 
 Cada puesto de la patrulla empieza con 0 cr. La cuota inicial del equipo es de 300 cr por defecto, configurable con `je.CuotaInicial`. La bodega cuenta para ambos. El dinero de una venta se acredita únicamente al dueño de la mercancía.
