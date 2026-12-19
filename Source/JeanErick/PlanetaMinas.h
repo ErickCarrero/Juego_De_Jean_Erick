@@ -48,7 +48,9 @@ public:
 	void ValidarIrisQA(APawn* P);
 	FVector ArenaQA() const { return ArenaIria; }
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
-	FString ObjetivoMina() const;
+	FString ObjetivoMina(bool Resumen=false) const;
+    void MisionesVeta(TArray<TPair<FString,bool>>& Filas) const;
+    void RegistrarNahra(AActor* Jefa);
 	void PruebaExpedicion(APawn* P);
 	void AbrirQA(APawn* P);
 	FVector AcercarseQA(int32 Indice,float& Yaw) const;
@@ -189,6 +191,7 @@ private:
 	void ActualizarSima(APawn* P,FVector Local);
 	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool bNidoPoblado=false;
+    bool bNahraVencida=false;
 	TWeakObjectPtr<class AAracnidoVeta> Matriarca;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Garganta;
 	TArray<TWeakObjectPtr<class AAracnidoVeta>> Aranas;

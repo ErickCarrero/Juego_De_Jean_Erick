@@ -63,7 +63,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Contrato aceptado, para los objetivos del HUD: "Traer 3 x Babosa", entregadas y pedidas. false si no hay. */
-	FString ObjetivoExpedicion() const;
+	FString ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const;
 	FString EconomiaHud() const;
 	FString GuiaTablero() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;

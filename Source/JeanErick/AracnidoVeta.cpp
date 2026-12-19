@@ -11,6 +11,7 @@ void AAracnidoVeta::AlMorir()
 	Super::AlMorir();
 	auto* Planeta=Cast<APlanetaMinas>(GetOwner());
 	if(!HasAuthority() || !Planeta || Casta!=ECasta::Matriarca) return;
+	Planeta->RegistrarNahra(this);
 	FActorSpawnParameters Params;
 	Params.Owner=Planeta;
 	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

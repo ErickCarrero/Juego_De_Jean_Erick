@@ -2438,10 +2438,11 @@ FString ANaveTiendaBlockout::TextoContrato() const
 		ContratoActivo + 1, C.Cantidad, *C.Muestra, C.Entregadas, C.Cantidad, C.Bono);
 }
 
-FString ANaveTiendaBlockout::ObjetivoExpedicion() const
+FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const
 {
-	return Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas && Planeta.IsValid() ?
-		Planeta->ObjetivoMina() : FString();
+	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoMinas || !Planeta.IsValid()) return {};
+    Planeta->MisionesVeta(Filas);
+    return Planeta->ObjetivoMina(true);
 }
 
 FString ANaveTiendaBlockout::GuiaTablero() const

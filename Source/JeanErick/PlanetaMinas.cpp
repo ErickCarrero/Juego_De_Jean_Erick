@@ -327,6 +327,7 @@ void APlanetaMinas::PrepararExpedicion()
 	for(auto M:Aranas) if(M.IsValid()) M->Destroy();
 	Aranas.Reset();
 	bNidoPoblado=false;
+	bNahraVencida=false;
 	JugadoresNido=0;
 	Matriarca.Reset();
 	if(Carretilla.IsValid())
@@ -2378,7 +2379,27 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 	return false;
 }
 
-FString APlanetaMinas::ObjetivoMina() const
+void APlanetaMinas::RegistrarNahra(AActor* Jefa)
+{
+    if(Jefa && Matriarca.Get()==Jefa) bNahraVencida=true;
+}
+
+void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
+{
+    if(Cofres.IsEmpty()) return;
+    const int32 Meta=FMath::Min(3,Cofres.Num());
+    int32 N=0;
+    for(const auto& C:Cofres) if(C.Abierto) ++N;
+    if(!bPacifico)
+    {
+        Filas.Emplace(TEXT("Centinela del taladro"),Derrotado[0]);
+        Filas.Emplace(TEXT("Iria · Profundidades"),Derrotado[1]);
+    }
+    Filas.Emplace(FString::Printf(TEXT("Rescate de carga · Cofres %d/%d"),FMath::Min(N,Meta),Meta),N>=Meta);
+    if(!bPacifico) Filas.Emplace(TEXT("Caza en la Sima · Nahra"),bNahraVencida);
+}
+
+FString APlanetaMinas::ObjetivoMina(bool Resumen) const
 {
 	if(auto* P=UGameplayStatics::GetPlayerPawn(this,0))
 	{
@@ -2393,6 +2414,11 @@ FString APlanetaMinas::ObjetivoMina() const
 	}
 	if(Cofres.IsEmpty()) return {};
 	if(AvisoTrampa) return TEXT("¡Mina! Sal del círculo");
+    if(Resumen)
+    {
+        if(bPacifico) return TEXT("Pacífico · F6");
+        return Derrotado[0] && Derrotado[1] ? FString(TEXT("Último turno · Regresa a la nave")) : FString::Printf(TEXT("Último turno · Guardianes %d/2"),int32(Derrotado[0])+int32(Derrotado[1]));
+    }
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
 	if(bPacifico) return FString::Printf(TEXT("Cofres %d/%d · Pacífico (F6)"),N,Cofres.Num());
@@ -2434,8 +2460,15 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 {
 	auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
 	if(!E || !Cofres.Num()) return;
-	ComprobarPozo();
-	UE_LOG(LogTemp,Display,TEXT("VETA_QA entrada=%s enemigos=%d trampas=%d"),*E->Resumen(),Monstruos.Num(),Trampas.Num());
+    auto VerificarCarga=[this](bool Esperado){
+        TArray<TPair<FString,bool>> Filas;
+        MisionesVeta(Filas);
+        const auto* Fila=Filas.FindByPredicate([](const auto& F){return F.Key.StartsWith(TEXT("Rescate de carga"));});
+        UE_LOG(LogTemp,Display,TEXT("MISION_QA filas=%d carga=%d ok=%d"),Filas.Num(),Esperado,Fila && Fila->Value==Esperado);
+    };
+    VerificarCarga(false);
+    ComprobarPozo();
+    UE_LOG(LogTemp,Display,TEXT("VETA_QA entrada=%s enemigos=%d trampas=%d"),*E->Resumen(),Monstruos.Num(),Trampas.Num());
 	int32 Saldo=0;
 	for(int32 I=0;I<Trampas.Num();++I)
 		UE_LOG(LogTemp,Display,TEXT("VETA_PISO %d %s"),I,*Trampas[I].Pos.ToString());
@@ -2516,5 +2549,6 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 	E->AlternarArmadura(true);
 	UE_LOG(LogTemp,Display,TEXT("VETA_QA sin placas=%s"),*E->Resumen());
 	E->AlternarArmadura(true);
+	VerificarCarga(true);
 	UE_LOG(LogTemp,Display,TEXT("VETA_QA fin=%s cr=%d equipo=%s"),*ObjetivoMina(),Saldo,*E->Resumen());
 }

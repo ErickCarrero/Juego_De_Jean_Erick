@@ -1,4 +1,5 @@
 #include "TerminalNave.h"
+#include "NaveBase.h"
 
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
@@ -504,7 +505,11 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 					.Padding(0.f, 14.f, 0.f, 0.f)
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("Mundo de prueba: los planetas de verdad llegan con los dibujos.")))
+						.Text_Lambda([this]() {
+                            return FText::FromString(SelMundo == ANaveBase::MundoMinas ?
+                                TEXT("OPCIONALES   /   Se activan al viajar\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra.") :
+                                SelMundo == ANaveBase::MundoPuerto ? TEXT("Vende la carga y entrega tus contratos.") : TEXT("Destino de prueba"));
+                        })
 						.Font(Fuente(12))
 						.ColorAndOpacity(TextoSuave)
 						.AutoWrapText(true)

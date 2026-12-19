@@ -79,7 +79,23 @@ FString TeclasDeAccionJE(const APlayerController* PC, const UInputAction* Accion
 namespace
 {
 	/** Barra de vida: fondo, rastro de lo perdido, vida y marcas cada 25%. */
-	class SBarraVidaJE : public SLeafWidget
+	class SMarcaObjetivo : public SLeafWidget
+    {
+    public:
+        SLATE_BEGIN_ARGS(SMarcaObjetivo) {}
+        SLATE_END_ARGS()
+        void Construct(const FArguments&) {}
+        virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(15,15); }
+        virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,
+            int32 Capa,const FWidgetStyle&,bool) const override
+        {
+            TArray<FVector2f> Puntos={{1,7},{6,12},{14,2}};
+            FSlateDrawElement::MakeLines(E,Capa,G.ToPaintGeometry(),Puntos,ESlateDrawEffect::None,EstiloUI::Cian,true,2.5f);
+            return Capa;
+        }
+    };
+
+    class SBarraVidaJE : public SLeafWidget
 	{
 	public:
 		SLATE_BEGIN_ARGS(SBarraVidaJE) {}
@@ -1144,7 +1160,13 @@ void SHudFilo::RefrescarObjetivos()
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
 			Cuenta=It->EconomiaHud();
-			ObjetivoVeta=It->ObjetivoExpedicion();
+			TArray<TPair<FString,bool>> Misiones;
+            ObjetivoVeta=It->ObjetivoExpedicion(Misiones);
+            if(!Misiones.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+            {
+                for(const auto& M:Misiones) Lista.Add({M.Key,M.Value});
+
+            }
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
 			if (!bContrato && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
 		}
@@ -1184,7 +1206,7 @@ void SHudFilo::RefrescarObjetivos()
 		if(Guia.IsEmpty()) Guia=FString::Printf(TEXT("Bajas en equipo · %d"),Total);
 		ObjetivoVeta=FString::Printf(TEXT("Vagón %d/6 · Bodega %d · %d cr"),Vagon,Stock,Precio);
 	}
-	if(!ObjetivoVeta.IsEmpty()) Lista.Add({ObjetivoVeta,false});
+	if(!ObjetivoVeta.IsEmpty()) Cuenta+=TEXT("\n")+ObjetivoVeta;
 	if (bContrato)
 	{
 		Lista.Add({ FString::Printf(TEXT("%s  (%d/%d)"), *Texto, Hechas, Pedidas), Hechas >= Pedidas });
@@ -1194,7 +1216,12 @@ void SHudFilo::RefrescarObjetivos()
 		Lista.Add({ Guia, false });
 	}
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
-	if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) Lista.Add({ FString::Printf(TEXT("Llega al nivel %d"), (P ? P->Nivel() : 1) + 1), false });
+	if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && ObjetivoVeta.IsEmpty())
+        {
+            const int32 Nivel=P ? P->Nivel() : 1;
+            if(Nivel>1) Lista.Add({FString::Printf(TEXT("Nivel %d alcanzado"),Nivel),true});
+            Lista.Add({FString::Printf(TEXT("Llega al nivel %d"),Nivel+1),false});
+        }
 
 	FString Clave=Mapa+Cuenta;
 	for (const FObjetivo& O : Lista)
@@ -1216,14 +1243,14 @@ void SHudFilo::RefrescarObjetivos()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 9.f, 0.f))
 			[
-				// Casilla: vacia o llena.
+				O.bHecho ? StaticCastSharedRef<SWidget>(SNew(SMarcaObjetivo)) : StaticCastSharedRef<SWidget>(
 				SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Claro).Padding(1.5f)
 				[
 					SNew(SBox).WidthOverride(11.f).HeightOverride(11.f)
 					[
-						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(O.bHecho ? EstiloUI::Cian : EstiloUI::Oscuro)
+						SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(EstiloUI::Oscuro)
 					]
-				]
+				])
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
