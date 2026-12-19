@@ -51,6 +51,11 @@ public:
 	FString ObjetivoMina(bool Resumen=false) const;
     void MisionesVeta(TArray<TPair<FString,bool>>& Filas) const;
     void RegistrarNahra(AActor* Jefa);
+    void FijarHistoria(int32 Paso);
+    int32 PasoHistoria() const {return Historia;}
+    FString DiarioHistoria(bool Terminal) const;
+    bool UsarHistoria(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Saldo);
+    void ProbarHistoria(APawn* P);
 	void PruebaExpedicion(APawn* P);
 	void AbrirQA(APawn* P);
 	FVector AcercarseQA(int32 Indice,float& Yaw) const;
@@ -192,6 +197,9 @@ private:
 	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool bNidoPoblado=false;
     bool bNahraVencida=false;
+    int32 Historia=0;
+    void MontarHistoria();
+    TArray<UInstancedStaticMeshComponent*> BalizasHistoria;
 	TWeakObjectPtr<class AAracnidoVeta> Matriarca;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Garganta;
 	TArray<TWeakObjectPtr<class AAracnidoVeta>> Aranas;

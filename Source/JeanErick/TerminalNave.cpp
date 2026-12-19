@@ -507,7 +507,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 						SNew(STextBlock)
 						.Text_Lambda([this]() {
                             return FText::FromString(SelMundo == ANaveBase::MundoMinas ?
-                                TEXT("OPCIONALES   /   Se activan al viajar\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra.") :
+                                TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra.") :
                                 SelMundo == ANaveBase::MundoPuerto ? TEXT("Vende la carga y entrega tus contratos.") : TEXT("Destino de prueba"));
                         })
 						.Font(Fuente(12))

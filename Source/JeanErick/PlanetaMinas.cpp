@@ -1833,6 +1833,7 @@ void APlanetaMinas::DistribuirBotin()
 #include "Ascensor.inl"
 #include "Sondeo.inl"
 #include "Sima.inl"
+#include "HistoriaVeta.inl"
 #include "RepartoVeta.inl"
 void APlanetaMinas::SincronizarMaquinas(FIntVector D)
 {
@@ -1871,6 +1872,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	MontarAscensor();
 	MontarSondeo();
 	MontarSima();
+	MontarHistoria();
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)
@@ -2387,6 +2389,7 @@ void APlanetaMinas::RegistrarNahra(AActor* Jefa)
 void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
 {
     if(Cofres.IsEmpty()) return;
+    if(!BalizasHistoria.IsEmpty()) Filas.Emplace(DiarioHistoria(false),Historia==HistoriaVeta::Fin);
     const int32 Meta=FMath::Min(3,Cofres.Num());
     int32 N=0;
     for(const auto& C:Cofres) if(C.Abierto) ++N;

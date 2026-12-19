@@ -1624,6 +1624,7 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	UltimoInventario=InventarioSeguro();
 	GConfig->SetString(SeccionEconomia,TEXT("MercanciaV1"),*UltimoInventario,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
+    if(Planeta.IsValid()) GConfig->SetInt(SeccionEconomia,TEXT("HistoriaN9"),Planeta->PasoHistoria(),GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
@@ -1916,13 +1917,13 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	{
 		FString Premio;
 		if(Base->MundoActual()==ANaveBase::MundoMinas &&
-			(Planeta->UsarTaladro(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos)))
+			(Planeta->UsarHistoria(Jugador,bUsar,AyudaCarretilla,Premio,Creditos) || Planeta->UsarTaladro(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarCofre(Jugador,bUsar,AyudaCarretilla,Premio,Creditos)))
 		{
 			Carro=true;
 			if(!Premio.IsEmpty())
 			{
 				ResumenCiclo=Premio;
-				HastaResumen=World->GetTimeSeconds()+4;
+				HastaResumen=World->GetTimeSeconds()+(Premio.Contains(TEXT("\n"))?10:4);
 				GuardarEconomia();
 			}
 		}
@@ -3385,6 +3386,12 @@ void ANaveTiendaBlockout::BeginPlay()
 		const FVector Donde = GetActorTransform().TransformPosition(FVector(-6000.f, -(Ancho + 30000.f), 4000.f));
 		Planeta = GetWorld()->SpawnActor<APlanetaMinas>(APlanetaMinas::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
+    if(Planeta.IsValid() && bGuardarEconomia && GConfig)
+    {
+        int32 Paso=0;
+        GConfig->GetInt(SeccionEconomia,TEXT("HistoriaN9"),Paso,GGameUserSettingsIni);
+        Planeta->FijarHistoria(Paso);
+    }
 	if (!Viaje.IsValid())
 	{
 		FActorSpawnParameters Params;
@@ -3441,6 +3448,10 @@ void ANaveTiendaBlockout::BeginPlay()
 			P->TeleportTo(Planeta->GetActorTransform().TransformPosition(Local+FVector(0,0,106)),FRotator(0,Yaw,0));
 			PCV->SetControlRotation(FRotator(-13,Yaw,0));
 		};
+        if(FParse::Param(FCommandLine::Get(),TEXT("PruebaHistoria")))
+        {
+            Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
+        }
 		#include "PruebaRemache.inl"
 		#include "PruebaAgujas.inl"
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaTren")))
@@ -4757,6 +4768,8 @@ void ANaveTiendaBlockout::RefrescarMundos()
 		FTarjetaMundoNave M;
 		M.Nombre = Base->NombreMundo(i);
 		M.Descripcion = Base->DescripcionMundo(i);
+        if(i==ANaveBase::MundoMinas && Planeta.IsValid() && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+            M.Descripcion=Planeta->DiarioHistoria(true);
 		M.Tierra = Base->ColorTierra(i);
 		M.Mar = Base->ColorMar(i);
 		M.bAqui = i == Base->MundoActual();
