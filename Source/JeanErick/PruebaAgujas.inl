@@ -1,3 +1,25 @@
+if(FParse::Param(FCommandLine::Get(),TEXT("FotosFrentes")))
+{
+	Planeta->FijarPacifico(true);
+	int32 N=0;
+	for(int Nivel : {1740,3620,0,2}) for(int I : {3, Nivel>2 ? 19 : 5})
+	{
+		const bool Alto=Nivel>2;
+		const int Paso=(I==3)==Alto ? 1 : -1;
+		const int K=I+Paso;
+		const double A=K*UE_DOUBLE_PI/12;
+		const double R=Alto ? 4860 : 4580-110*Nivel;
+		const double Z=Alto ? Nivel : -3980-1880*Nivel+300*FMath::Sin(3*A+Nivel);
+		const FVector Pies(8450-R*FMath::Cos(A),-R*FMath::Sin(A),Z);
+		const float Yaw=I*15+Paso*(Alto?97.5f:119.f);
+		const float Inicio=.5f+N*1.8f;
+		Despues(Inicio,[Ir,Pies,Yaw](){Ir(Pies,Yaw);});
+		Despues(Inicio+1.3f,[this,N](){FotoViaje(FString::Printf(TEXT("Frente%d"),N));});
+		++N;
+	}
+	Despues(16.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	return;
+}
 if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMango")) && Planeta->Carretilla.IsValid())
 {
 	Planeta->FijarPacifico(true);

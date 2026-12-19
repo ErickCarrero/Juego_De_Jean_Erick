@@ -38,3 +38,11 @@ Red.py muestrea la superficie de Minas.blend en ambos rieles y genera RedVeta.in
 Revisar los renders antes de sustituir los FBX, el catálogo y el editable. Importar con UnrealEditor-Cmd.exe y el proyecto, usando -run=pythonscript -script=<ruta absoluta a ImportarTren.py> -nullrhi -unattended. Buscar MINAS_IMPORT_OK.
 
 Ejecutar el juego con -SinMenu -ValidarVeta -UserDir=<perfil de prueba> y por separado -PruebaTren y -ProbarGalerias. Revisar cuatro líneas VAGON guardar=1 retirar=1, las fotos y los contadores de fallos de pozo, galerías y gruta.
+
+## Frentes abandonados
+
+Ferrocarril.py ejecuta Frentes.py después de Tolvas. Los cuatro extremos superiores tienen topes, tolva de clasificación, perforadora, grúa y descarga abandonada. Los cuatro inferiores tienen puestos laterales para dejar libres los saltos. Las vagonetas de estos puestos son estáticas. El vagón de expedición mantiene su recorrido. SM_M_Frentes usa el atlas de Minas y suma 36 420 triángulos entre los ocho destinos.
+
+Genera en una carpeta nueva para conservar ediciones manuales del .blend. Para reimportar solo SM_M_Frentes, define VETA_FRENTES=1 en el proceso que ejecuta ImportarTren.py. Comprueba el paso con RutaTren.py y ComprobarAgujas.py. En el juego, -SinMenu -ValidarVeta -FotosFrentes guarda Frente0 a Frente7 en Saved/FotosViaje. Prueba los ramales con -PruebaRamales y la vuelta con -PruebaAgujas -RegresoVagon en ejecuciones separadas.
+
+[Grúa](GruaJuego.png) · [Descarga](DescargaJuego.png)

@@ -412,7 +412,7 @@ void APlanetaMinas::PonerMallas3D()
 	const FPieza Lista[] = { { TEXT("Colonia"), true, true }, { TEXT("Explanada"), true, true },
 		{ TEXT("Rayos"), false, false }, { TEXT("Cueva"), true, true }, { TEXT("Industria"), true, true },
 		{ TEXT("Gruta"), true, true }, { TEXT("Agua"), false, false }, { TEXT("LuzGruta"), false, false }, { TEXT("Brillo"), false, false },
-		{ TEXT("Pozo"), true, true }, { TEXT("Carriles"), false, false }, { TEXT("Socavon"), true, true }, { TEXT("Tolvas"), true, true }, { TEXT("Vapor"), false, false } };
+		{ TEXT("Pozo"), true, true }, { TEXT("Carriles"), false, false }, { TEXT("Socavon"), true, true }, { TEXT("Tolvas"), true, true }, { TEXT("Frentes"), true, true }, { TEXT("Vapor"), false, false } };
 	for (const FPieza& P : Lista)
 	{
 		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Minas/SM_M_%s.SM_M_%s"), P.Nombre, P.Nombre));
@@ -486,6 +486,17 @@ void APlanetaMinas::PonerMallas3D()
 			const int H=-300*(I-1);
 			Luz(EnPozo(I+.15,3600,H+260),Sube ? FLinearColor(1,.54f,.16f) : FLinearColor(.08f,.97f,1),23,1150);
 
+		}
+		// Luces de faena sobre los extremos de los anillos.
+		for(int Nivel : {1740,3620})
+		{
+			Luz(EnPozo(2.91,4890,Nivel+316),FLinearColor(1,.49f,.19f),64,1090);
+			Luz(EnPozo(19.11,4890,Nivel+347),FLinearColor(1,.59f,.31f),76,1120);
+		}
+		for(int N : {0,2}) for(int I : {3,5})
+		{
+			const double Z=-3980-1880*N+300*FMath::Sin(I*UE_DOUBLE_PI/8+N);
+			Luz(EnPozo(I,4690-110*N,Z+264),FLinearColor(.31f,.76f,1.f),42,885);
 		}
 		Luz(FVector(6400,-1200,3000),FLinearColor(.46f,.76f,1),212,9500,true);
 		Luz(FVector(8450,0,-5100),FLinearColor(.03f,.92f,.82f),143,7100);

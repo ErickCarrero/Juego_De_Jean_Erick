@@ -174,6 +174,7 @@ for k,mode in [(5,'uso'),(8,'mena'),(10,'roca')]:
  wagon(gal(k,730,-172,3),k*15+182,mode)
 wagon((14100,581,-2997),0,'uso')
 save('Tolvas')
+exec((Path(__file__).parent/'Frentes.py').read_text(encoding='utf8'))
 (D/'Mallas.json').write_text(json.dumps(assets,indent=2))
 bpy.ops.object.camera_add(location=(-6280,-track(-6680)+135,200))
 cam=sc.camera=bpy.context.object
