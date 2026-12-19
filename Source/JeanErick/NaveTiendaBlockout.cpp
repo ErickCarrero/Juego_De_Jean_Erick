@@ -4404,7 +4404,12 @@ void ANaveTiendaBlockout::BeginPlay()
 					Despues(.85f,[this,Grupo,Inicio,P,Antes,Patrullas,Vistos](){
 						int32 Buscan=0;
 						for(int32 I=0;I<3;++I)
-							if(!Grupo[I]->ApuntaA(P) && Grupo[I]->GetActorLocation().X>Antes[I].X+40.) ++Buscan;
+						{
+							const FVector DeltaRastro=Grupo[I]->GetActorLocation()-Antes[I];
+							const bool Busca=!Grupo[I]->ApuntaA(P) && DeltaRastro.X>40.;
+							UE_LOG(LogTemp,Display,TEXT("FAUNA_RASTRO %s ok=%d ve=%d avance=%.1f"),*Grupo[I]->GetName(),Busca,Grupo[I]->ApuntaA(P),DeltaRastro.X);
+							if(Busca) ++Buscan;
+						}
 						Despues(8.f,[Grupo,Inicio,P,Patrullas,Vistos,Buscan](){
 							int32 Regresos=0;
 							for(int32 I=0;I<3;++I)

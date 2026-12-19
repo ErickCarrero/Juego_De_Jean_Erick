@@ -198,6 +198,7 @@ public:
 	static constexpr float FlechaBase = 32.f;
 	float AtaquePrimario() const { return bArcher ? FlechaBase : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
+	bool UsaFuego() const { return bFuego; }
 	bool EnHumo() const { return bArcher && HumoRestante>0.f && !EstaMuerto(); }
 	float FraccionHumo() const { return HumoRestante/2.f; }
 	uint32 GolpesRecibidos = 0;
@@ -234,15 +235,35 @@ private:
 	bool bArcher=false, Tensando=false;
 	float CargaArco=0, HastaDaga=0, DuracionArco=0;
 	float FinSueltaVisual=-1.f;
+	bool bFuego=false;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LuzRayo;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LuzFuego;
+	struct FHeridaArcher
+	{
+		TWeakObjectPtr<AEnemigoJE> Rival;
+		bool Fuego;
+		int Restantes;
+		float Proxima;
+	};
+	TArray<FHeridaArcher> Heridas;
+	void Herir(AEnemigoJE* Rival,bool Fuego);
+	void ActualizarHeridas();
+	void ArcoElectrico(FVector A,FVector B);
+	void Encadenar(AEnemigoJE* Primero,FVector Origen,float Dano);
+	bool PideRetroceso() const;
+	bool SaltarUmbral(FVector D);
 	struct FSaeta
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Visual;
 		TWeakObjectPtr<UStaticMeshComponent> Estela;
+		TWeakObjectPtr<UStaticMeshComponent> VeloDaga;
 		TWeakObjectPtr<AEnemigoJE> Marca;
 		FVector Vel=FVector::ZeroVector;
 		float Dano=0,Vida=0,Espera=0;
 		bool bSono=false;
 		bool Hoja=false;
+		bool Fuego=false;
+		bool Aturde=false;
 		bool Explosiva=false;
 	};
 	TArray<FSaeta> Saetas;

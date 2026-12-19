@@ -48,6 +48,9 @@ protected:
 	virtual bool EnVuelo() const override { return VidaProyectil > 0.f || Vuelo[0]>0 || Vuelo[1]>0 || Vuelo[2]>0; }
 	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
+	UFUNCTION(NetMulticast, Unreliable)
+	void MostrarDisparo(FVector_NetQuantize10 Boca,FVector_NetQuantize10 Blanco,float Alcance);
+	void IniciarDisparo(FVector Boca,FVector Blanco,float Alcance);
 	float VidaProyectil=0.f;
 	TWeakObjectPtr<UStaticMeshComponent> Corona;
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Dardos;

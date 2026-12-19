@@ -559,7 +559,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 }
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 {
-	Acciones=Pulsos&127;
+	Acciones=Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
 void AExploradorVeta::AlternarAsiento_Implementation()
@@ -905,7 +905,10 @@ void AExploradorVeta::Tick(float Dt)
 		const UInputAction* Atajos[]={K->IALigero,K->IAGuardia,K->IAFuerte,K->IAPaso,K->IACirculo,K->IAEsquivar};
 		for(int i=0;i<6;i++) if(UMovimientoFilo::Pulsada(Cuerpo,Atajos[i])) M|=1<<i;
 		if(K->Movimiento && K->Movimiento->EnSprint()) M|=64;
+		if(Arquero && K->PideRetroceso()) M|=128;
 		if(UInterfazJE::HayMenu(this)) M=0;
+		// En Archer se reenvía el elemento elegido en vez de un flanco que se puede perder.
+		if(Arquero) M=(M&~32)|(K->UsaFuego()?32:0);
 		if(!Arquero && V)
 		{
 			V->Actualizar(Cuerpo,Dt);
@@ -941,6 +944,14 @@ void AExploradorVeta::Tick(float Dt)
 				}
 			}
 			if(!Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
+			{
+				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.
+				K->bFuego=Hora>=5 && Hora<10;
+				M=(M&~32)|(K->bFuego?32:0);
+				if(Hora>6.1f && Hora<6.35f) M=32|16;
+				if(Hora>10.1f && Hora<10.35f) M=128|8;
+			}
 			if(!Arquero && Hora>(EconomiaQA?65:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
@@ -957,6 +968,7 @@ void AExploradorVeta::Tick(float Dt)
 	else if(HasAuthority())
 	{
 		if(Hora-Ultimo>.35f) Acciones=0;
+		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
 		K->EntradaRed=Acciones;
 	}
 	if(HasAuthority())

@@ -1,6 +1,6 @@
 ## Comportamiento de fauna en Veta-9
 
-Las criaturas normales patrullan cerca del punto de aparición cuando hay un jugador a menos de 32,5 m. Durante la búsqueda conservan la última posición visible. El rastreo por sí solo no autoriza ataques nuevos. Los golpes ya anunciados mantienen sus reglas de impacto. Los jefes, el dojo y la prioridad del saqueo de la carretilla conservan su lógica.
+Las criaturas normales patrullan cerca del punto de aparición cuando hay un jugador a menos de 32,5 m. Durante la búsqueda conservan la última posición visible. El rastreo por sí solo no autoriza ataques nuevos. Los tiradores comprueban la cobertura mientras preparan su disparo y durante la recuperación. Los proyectiles en vuelo siguen su trayectoria. El dojo usa los mismos perfiles de combate. Se conserva la prioridad del saqueo de la carretilla.
 
 | Criatura | Radio de ronda | Límite del objetivo desde el nido | Memoria |
 |---|---:|---:|---:|
@@ -26,3 +26,18 @@ Ejecutar con -game -SinMenu -PruebaRutas y buscar RUTAS_FIN aprobadas=6/6. Cada 
 | 5 | Puerta que se cierra durante el recorrido |
 
 En la mina, corta la línea de visión detrás de un pilar, cambia de dirección y observa dónde termina la búsqueda. Comprueba el regreso al abandonar el territorio y la respuesta del Acechador frente al pozo. El cálculo local tiene un alcance limitado. Los laberintos grandes y los pisos superpuestos pueden requerir rutas adicionales.
+
+## Presión en combate
+
+Los valores siguientes son de nivel 1. La velocidad es la de desplazamiento, en metros por segundo. La distancia es la máxima para iniciar un ataque en el plano horizontal. El impacto sigue dependiendo del contacto o del recorrido del proyectil.
+
+| Criatura | Velocidad | Ataque | Distancia | Preparación | Daño base |
+|---|---:|---|---:|---:|---:|
+| Acechador | 3,73 | Mordida | 1,83 m | 0,35 s | 21,6 |
+| Acechador | 3,73 | Arremetida | 5,38 m | 0,56 s | 24,48 |
+| Polilla | 3,62 | Aguja | 13,2 m | 0,42 s | 13 |
+| Fundidor | 2,65 | Escoria | 10,9 m | 0,62 s | 20 |
+| Huso | 4,42 | Mordida | 1,85 m | 0,34 s | 14 |
+| Viuda | 3,92 | Mordida | 1,85 m | 0,34 s | 9 |
+
+Los perseguidores intentan cortar el paso. Los tiradores se apartan de la mira y anticipan el movimiento al soltar el disparo. La aguja viaja a 15 m/s y la escoria a 11,3 m/s. El servidor resuelve el primer choque de la esfera, incluidos los obstáculos. La altura de la criatura solo restringe un golpe de contacto. Para probar el disparo desde arriba y la cobertura, ver [Archer](Archer.md).

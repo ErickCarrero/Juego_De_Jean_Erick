@@ -35,6 +35,7 @@
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
 #include "MonstruoPrueba.h"
+#include "Components/BoxComponent.h"
 #include "PartidaJE.h"
 #include "SangreJE.h"
 #include "Sound/SoundBase.h"
@@ -714,6 +715,7 @@ void UInterfazJE::PrepararPrueba()
 	if(HayParametro(TEXT("PruebaArcher")))
 	{
 		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });
+		En(1.94f,[Foto](){Foto(TEXT("A00_filo"));});
 		En(2.2f,[Kit,Ver](){ if(Kit()) Kit()->ElegirArcher(true); Ver(EPantallaMenu::Personajes); });
 		En(2.65f,[Kit](){
 			if(!Kit()) return;
@@ -723,7 +725,11 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
 		En(3.1f,[this](){PedirJugar();});
-		En(3.7f,[Foto](){Foto(TEXT("A02_archer"));});
+		auto Puerto=MakeShared<FTransform>(FTransform::Identity);
+		En(3.7f,[Foto,Kit,Puerto](){
+			if(Kit()) *Puerto=Kit()->Personaje()->GetActorTransform();
+			Foto(TEXT("A02_archer"));
+		});
 		En(4.f,[Kit](){
 			if(!Kit()) return;
 			auto* C=Kit()->Personaje();
@@ -762,6 +768,9 @@ void UInterfazJE::PrepararPrueba()
 			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
 				Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
 		};
+#if !UE_BUILD_SHIPPING
+#include "PruebaTempestad.inl"
+#endif
 		if(HayParametro(TEXT("PruebaPunteria")))
 		{
 			En(5.25f,[Kit,Entrada](){
@@ -860,10 +869,13 @@ void UInterfazJE::PrepararPrueba()
 		En(11.4f,[Foto](){Foto(TEXT("A09_polilla"));});
 		En(11.7f,[Criatura](){Criatura(false);});
 		En(12.2f,[Foto](){Foto(TEXT("A10_fundidor"));});
-		En(12.6f,[Kit](){
+		// Termina el combate en el dojo antes de fotografiar el humo y Cénit.
+		En(12.6f,[Kit,Puerto](){
 			if(!Kit())return;
 			auto* C=Kit()->Personaje();
 			CastChecked<APlayerController>(C->GetController())->SetViewTarget(C);
+			C->SetActorTransform(*Puerto,false,nullptr,ETeleportType::TeleportPhysics);
+			C->GetController()->SetControlRotation(Puerto->Rotator());
 			Kit()->ElegirArcher(true);
 		});
 		En(13.91f,[Foto](){Foto(TEXT("MiraTensa"));});

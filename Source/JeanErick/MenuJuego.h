@@ -55,6 +55,7 @@ private:
 	TSharedRef<SWidget> CrearPrincipal();
 	TSharedRef<SWidget> CrearPersonajes();
 	FString AvisoPersonaje;
+	int32 VistaPersonaje=INDEX_NONE;
 	TSharedRef<SWidget> CrearPausa();
 	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
 	TSharedRef<SWidget> CrearPestanas();

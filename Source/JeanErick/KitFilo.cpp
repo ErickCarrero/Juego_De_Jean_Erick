@@ -1,4 +1,6 @@
 #include "KitFilo.h"
+#include "Tempestad.h"
+#include "Components/CapsuleComponent.h"
 #include "EfectosFab.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -645,7 +647,14 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		C->AddMovementInput(PruebaMover);
 	}
-	const bool bEsqAhora = (UMovimientoFilo::Pulsada(C, IAEsquivar) || (EntradaRed & 32));
+	const bool TeclaQ=UMovimientoFilo::Pulsada(C,IAEsquivar) || (!bArcher && (EntradaRed&32));
+	const bool bEsqAhora=!bArcher && TeclaQ;
+	if(bArcher && C->IsLocallyControlled() && bLibre && TeclaQ && !bEsq)
+	{
+		bFuego=!bFuego;
+		AudioJE::Local(C,TEXT("Archer_Lista"),.46f);
+	}
+	if(!Heridas.IsEmpty()) ActualizarHeridas();
 
 	if(!Saetas.IsEmpty()) VolarSaetas(DeltaTime);
 	if(bArcher)
@@ -719,7 +728,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (bLibre && bEsqAhora && !bEsq) PedirEsquiva();
 		const bool bPrioridad = Reloj <= EsquivaHasta;
 		const bool bAceptar = bLibre && Manos<2 && !bArcher && !bPrioridad;
-		if (bPrioridad && CdEsquivar <= 0.f && Ocupado <= 0.f && C->GetCharacterMovement()->IsMovingOnGround()
+		if (!bArcher && bPrioridad && CdEsquivar <= 0.f && Ocupado <= 0.f && C->GetCharacterMovement()->IsMovingOnGround()
 			&& (!Combate || Combate->PuedeCancelarCon(EAccionJE::Esquivar)))
 		{
 			Esquivar();
@@ -795,7 +804,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	bQ = bQAhora;
 	bR = bRAhora;
 	bF = bFAhora;
-	bEsq = bEsqAhora;
+	bEsq = TeclaQ;
 	if (Isamu && !bArcher) ActualizarIsamu(C,DeltaTime);
 }
 
@@ -1214,7 +1223,9 @@ void UKitFilo::PrepararPruebaCombate()
 		});
 		Despues(T0 + Golpe, [this]() { GuardarAccion(EAccionGuardadaFilo::Ligero); });
 	}
-	Despues(16.4f, [this, Anotar, Medida, Build]()
+	// El resumen y el cierre pertenecen al ensayo. Morir cancela los ataques pendientes.
+	FTimerHandle Resumen,FinRonda;
+	GetWorld()->GetTimerManager().SetTimer(Resumen,FTimerDelegate::CreateWeakLambda(this,[this, Anotar, Medida, Build]()
 	{
 		Anotar(TEXT("fin de la ronda"));
 		TArray<FString> Partes;
@@ -1229,8 +1240,11 @@ void UKitFilo::PrepararPruebaCombate()
 			Partida->EmpezarPartida();
 		}
 		AnotarAtributos(TEXT("partida nueva"));
-	});
-	Despues(16.8f, [this]() { UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN")); GEngine->Exec(GetWorld(), TEXT("quit")); });
+	}),16.4f,false);
+	GetWorld()->GetTimerManager().SetTimer(FinRonda,FTimerDelegate::CreateWeakLambda(this,[this](){
+		UE_LOG(LogTemp, Display, TEXT("COMBATE_PRUEBA_FIN"));
+		GEngine->Exec(GetWorld(),TEXT("quit"));
+	}),16.8f,false);
 }
 
 void UKitFilo::PrepararPruebaEquipo()
@@ -2549,6 +2563,7 @@ void UKitFilo::Morir()
 		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);
 	AccionGuardada = EAccionGuardadaFilo::Nada;
 	if (!bPrueba) Pendientes.Reset();
+	Heridas.Reset();
 	MostrarBurbuja(false);
 	VolarSaetas(0.f);
 	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
@@ -3120,12 +3135,13 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		H.bActiva = bActiva;
 	};
 	Poner(EIconoHabilidadFilo::Combo, bArcher ? TEXT("Flecha umbral · soltar o mantener") : TEXT("Combo de katana · pulsar o mantener"), IALigero, 0.f, 0.f, Tensando);
-	Poner(EIconoHabilidadFilo::Fuerte, bArcher ? TEXT("Daga · corte rápido") : TEXT("Ataque fuerte (mantener: cargar)"), IAFuerte, 0.f, 0.f, false);
+	Poner(EIconoHabilidadFilo::Fuerte, bArcher ? TEXT("Daga · doble daño y sangrado por la espalda") : TEXT("Ataque fuerte (mantener: cargar)"), IAFuerte, 0.f, 0.f, false);
 	Poner(EIconoHabilidadFilo::Guardia, bArcher ? TEXT("Bomba de humo · invisible 2 s") : TEXT("Guardia de acero"),
 		IAGuardia, bArcher ? CdHumo : 0.f, bArcher ? RecargaHumo() : 0.f, bArcher ? EnHumo() : bGuardia);
-	Poner(EIconoHabilidadFilo::Esquivar, TEXT("Esquivar"), IAEsquivar, CdEsquivar, EsperaEsquivar, false);
-	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Repliegue · tres hojas") : TEXT("Paso fantasma · libre o con objetivo"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
-	Poner(EIconoHabilidadFilo::Circulo, bArcher ? TEXT("Cielo roto · lluvia de dagas") : TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(EsperaCirculo), TiempoCirculo > 0.f);
+	Poner(EIconoHabilidadFilo::Esquivar, bArcher ? (bFuego ? TEXT("Fuego · quemadura") : TEXT("Rayo · cadena")) : TEXT("Esquivar"),
+		IAEsquivar, bArcher ? 0.f : CdEsquivar, bArcher ? 0.f : EsperaEsquivar, false);
+	Poner(EIconoHabilidadFilo::Paso, bArcher ? TEXT("Salto umbral · daga aturdidora") : TEXT("Paso fantasma · libre o con objetivo"), IAPaso, CdPaso, Enfriamiento(EsperaPaso), false);
+	Poner(EIconoHabilidadFilo::Circulo, bArcher ? TEXT("Cielo roto · dagas sangrantes") : TEXT("Círculo de filos"), IACirculo, CdCirculo, Enfriamiento(bArcher ? Tempestad::RecargaLluvia : EsperaCirculo), TiempoCirculo > 0.f);
 	Poner(EIconoHabilidadFilo::Picada, bArcher ? TEXT("Cénit · flecha explosiva (en el aire)") : TEXT("Picada (en el aire)"), IAFuerte, CdPicada, Enfriamiento(EsperaPicada),
 		Combate && Combate->Atacando() && Combate->SerieActual() == ESerieAtaqueJE::Aereo);
 	Salida.Last().Prefijo = TEXT("Aire ");
@@ -3211,8 +3227,12 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 			Aletas->SetVectorParameterValue(TEXT("Color"),FLinearColor(.52f,.024f,2.6f));
 			LuzCenit=UMaterialInstanceDynamic::Create(Brillo,this);
 			LuzCenit->SetVectorParameterValue(TEXT("Color"),FLinearColor(16.f,5.f,38.f));
+			LuzRayo=UMaterialInstanceDynamic::Create(Brillo,this);
+			LuzRayo->SetVectorParameterValue(TEXT("Color"),FLinearColor(.27f,4.f,12.f));
+			LuzFuego=UMaterialInstanceDynamic::Create(Brillo,this);
+			LuzFuego->SetVectorParameterValue(TEXT("Color"),FLinearColor(12.f,1.3f,.06f));
 			LuzUmbral=UMaterialInstanceDynamic::Create(Brillo,this);
-			LuzUmbral->SetVectorParameterValue(TEXT("Color"),FLinearColor(3.f,.25f,10.f));
+			LuzUmbral->SetVectorParameterValue(TEXT("Color"),FLinearColor(1.38f,.035f,7.5f));
 			ResplandorArco=NewObject<UPointLightComponent>(C);
 			ResplandorArco->SetCastShadows(false);
 			ResplandorArco->SetLightColor(FLinearColor(.36f,.038f,1.f));
@@ -3451,6 +3471,7 @@ void UKitFilo::TerminarCenit(bool Disparar)
 	}
 	if(auto* H=T.Estela.Get())
 	{
+		H->SetMaterial(0,LuzCenit);
 		H->SetWorldRotation(T.Vel.Rotation());
 		H->SetWorldScale3D(FVector(4.6,6,6));
 	}
@@ -3541,7 +3562,7 @@ void UKitFilo::ColocarArco()
 		ArmasArcher[2]->SetStaticMesh(Forma);
 		if(Grande) ArmasArcher[2]->SetMaterial(1,Aletas);
 	}
-	if(LuzCenit && LuzUmbral) ArmasArcher[2]->SetMaterial(0,Cenit ? LuzCenit.Get() : LuzUmbral.Get());
+	if(LuzCenit && LuzUmbral) ArmasArcher[2]->SetMaterial(0,Cenit ? LuzCenit.Get() : (bFuego ? LuzFuego.Get() : LuzRayo.Get()));
 	ArmasArcher[2]->SetWorldScale3D(Grande ? FVector(1.05) : FVector(Longitud/70.,Grosor,Grosor));
 	const FRotator Pose=Grande ? (FQuat(EjeFlecha,Reloj*3.f)*FRotationMatrix::MakeFromY(EjeFlecha).ToQuat()).Rotator() : EjeFlecha.Rotation();
 	Poner(2,Nudo+EjeFlecha*Longitud,Pose,Tension>.65);
@@ -3569,6 +3590,8 @@ void UKitFilo::ColocarArco()
 		if(Apuntando || Flash>0.f)
 		{
 			ResplandorArco->SetWorldLocation((Mano+Der)*.5+FVector(0,0,14));
+			ResplandorArco->SetLightColor(Cenit ? FLinearColor(.36f,.038f,1.f) :
+				bFuego ? FLinearColor(1,.16f,.02f) : FLinearColor(.03f,.51f,1));
 			ResplandorArco->SetIntensity(Cenit ? 1770.f+490.f*FMath::Sin(14.f*Reloj) : 85+625*FMath::Square(CargaArco)+1750*Flash);
 		}
 	}
@@ -3638,21 +3661,43 @@ void UKitFilo::CrearSaeta(FVector Desde,FVector Hasta,float Fuerza,float Rapidez
 	M->SetStaticMesh(Hoja ? ArmasArcher[1]->GetStaticMesh() : FlechaNormal);
 	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	M->SetCastShadow(false);
-	if(!Hoja && LuzUmbral) M->SetMaterial(0,LuzUmbral);
+	auto* Luz=Hoja ? LuzUmbral.Get() : (bFuego ? LuzFuego.Get() : LuzRayo.Get());
+	if(Luz) M->SetMaterial(0,Luz);
 	M->SetWorldScale3D(Hoja ? FVector(1.9,1.85,2.2) : FVector(1.75,1.8,1.8));
 	M->SetWorldLocationAndRotation(Desde,Dir.Rotation());
 	M->RegisterComponent();
 	auto& T=Saetas.AddDefaulted_GetRef();
-	if(LuzUmbral)
+	T.Fuego=bFuego;
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
+		UE_LOG(LogTemp,Display,TEXT("SAETA_RED autoridad=%d fuego=%d poder=%.0f"),int(C->HasAuthority()),int(T.Fuego),Fuerza);
+#endif
+	if(Hoja && MallaAura)
+	{
+		auto* Velo=NewObject<UStaticMeshComponent>(C);
+		Velo->SetStaticMesh(MallaAura);
+		Velo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Velo->SetCanEverAffectNavigation(false);
+		Velo->SetCastShadow(false);
+		Velo->SetupAttachment(M);
+		Velo->SetAbsolute(false,true,true);
+		Velo->SetRelativeLocation(FVector(11,0,0));
+		Velo->SetRelativeScale3D(FVector(.19,.19,.44));
+		Velo->RegisterComponent();
+		if(auto* Mat=Velo->CreateDynamicMaterialInstance(0)) Mat->SetScalarParameterValue(TEXT("Brillo"),1.46f);
+		Velo->SetWorldRotation(FRotationMatrix::MakeFromZ(-Dir).Rotator());
+		T.VeloDaga=Velo;
+	}
+	if(Luz)
 	{
 		auto* Halo=NewObject<UStaticMeshComponent>(C);
 		Halo->SetStaticMesh(ArmasArcher[4]->GetStaticMesh());
-		Halo->SetMaterial(0,LuzUmbral);
+		Halo->SetMaterial(0,Luz);
 		Halo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Halo->SetCastShadow(false);
 		Halo->SetupAttachment(M);
 		Halo->SetRelativeLocation(FVector(Hoja ? 36.f:0.f,0,0));
-		Halo->SetRelativeScale3D(FVector(Hoja ? .45 : 1.16,1.9,1.9));
+		Halo->SetRelativeScale3D(Hoja ? FVector(.68,3.6,3.6) : FVector(1.16,1.9,1.9));
 		Halo->RegisterComponent();
 		T.Estela=Halo;
 	}
@@ -3668,8 +3713,21 @@ void UKitFilo::VolarSaetas(float Dt)
 		if(!M || !bArcher || EstaMuerto())
 		{
 			if(T.Estela.IsValid()) T.Estela->DestroyComponent();
+			if(T.VeloDaga.IsValid()) T.VeloDaga->DestroyComponent();
 			if(M) M->DestroyComponent();
 			Saetas.RemoveAtSwap(I); continue;
+		}
+		if(T.Hoja && T.Estela.IsValid())
+		{
+			const float Ancho=3.9f+1.1f*FMath::Sin(Reloj*22+I);
+			T.Estela->SetRelativeScale3D(FVector(.68,Ancho,Ancho));
+			if(auto* Velo=T.VeloDaga.Get())
+			{
+				const FQuat Eje=FRotationMatrix::MakeFromZ(-T.Vel).ToQuat();
+				Velo->SetWorldRotation(Eje*FQuat(FVector::UpVector,Reloj*7.+I));
+				Velo->SetWorldScale3D(FVector(.17+.01*Ancho,.17+.01*Ancho,.45));
+			}
+			if(T.Espera>0 && T.Espera<=Dt) Orla(M->GetComponentLocation(),T.Vel.GetSafeNormal(),52,.23f);
 		}
 		if(T.Marca.IsValid() && T.Marca->EstaVivo() && T.Espera>0)
 		{
@@ -3737,6 +3795,16 @@ void UKitFilo::VolarSaetas(float Dt)
 				const FGameplayTag Tipo=T.Hoja ? EtiquetasJE::Ataque_Habilidad.GetTag() : EtiquetasJE::Ataque_Ligero.GetTag();
 				const float Hecho=Combate ? Combate->GolpeDirecto(Blanco,T.Dano,Tipo,0,0,FImpactoJE(),A,false,&Contacto)
 					: ULibreriaCombateJE::AplicarDano(Blanco,ULibreriaCombateJE::CalcularDano(GetOwner(),T.Dano,Tipo,A));
+				if(Hecho>0 || !GetOwner()->HasAuthority())
+				{
+					if(T.Aturde)
+					{
+						if(GetOwner()->HasAuthority()) Blanco->Aturdir(Tempestad::Aturdimiento);
+						Orla(Contacto,FVector::UpVector,72,.23f);
+					}
+					else if(T.Hoja || T.Fuego) Herir(Blanco,!T.Hoja);
+					else Encadenar(Blanco,Contacto,T.Dano);
+				}
 				if(Hecho>0)
 					AudioJE::Mundo(M,Blanco->TieneCoraza() ? TEXT("Archer_Coraza") : TEXT("Archer_Carne"),Contacto,T.Hoja ? .23f : .68f);
 			}
@@ -3751,6 +3819,7 @@ void UKitFilo::VolarSaetas(float Dt)
 		if(Impacto || T.Vida<=0)
 		{
 			if(T.Estela.IsValid()) T.Estela->DestroyComponent();
+			if(T.VeloDaga.IsValid()) T.VeloDaga->DestroyComponent();
 			if(!T.Explosiva && !T.Hoja && !Blanco && Hit.IsValidBlockingHit() && Hit.ImpactNormal.Z>.6
 				&& T.Vel.Z<0 && Hit.GetComponent() && M->GetStaticMesh())
 			{
@@ -3825,6 +3894,8 @@ void UKitFilo::DispararArcher()
 		UE_LOG(LogTemp,Display,TEXT("UMBRAL disparo %.2f"),CargaArco);
 }
 
+#include "Tempestad.inl"
+
 void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 {
 	auto* C=Personaje();
@@ -3834,18 +3905,16 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 	if(Paso && CdPaso<=0)
 	{
 		MirarComoLaCamara();
-		FVector D=Movimiento ? Movimiento->DireccionPedida().GetSafeNormal2D() : FVector::ZeroVector;
-		if(D.IsNearlyZero()) D=-C->GetActorForwardVector();
+		const bool Atras=C->IsLocallyControlled() ? PideRetroceso() : (EntradaRed&128)!=0;
+		const FVector D=FRotator(0,C->GetControlRotation().Yaw,0).Vector()*(Atras ? -1. : 1.);
+		if(!SaltarUmbral(D)) return;
 		DestinoEspecial=Meta; FinIndicador=Reloj+.52f; bMarcaLluvia=false;
 		TocarAnim(AnimRepliegue,1.f,.035f,.095f);
 		AudioJE::Local(C,TEXT("Eclipse_Impulso"),.74f);
 		Orla(Centro,D,101,.29f);
-		C->LaunchCharacter(D*990+FVector(0,0,205),true,true);
-		for(int32 S : {-1,0,1})
-		{
-			const FVector P=Centro+C->GetActorRightVector()*S*67+FVector(0,0,44);
-			CrearSaeta(P,Meta,24,2950,3000,.1f+.065f*(S+1),true);
-		}
+		const int32 Antes=Saetas.Num();
+		CrearSaeta(Centro+FVector(0,0,32),Meta,Tempestad::DanoPaso,3300,3000,.04f,true);
+		if(Saetas.Num()>Antes) Saetas.Last().Aturde=true;
 		CdPaso=Enfriamiento(EsperaPaso); Invulnerable=.3f; Ocupado=.35f;
 	}
 	else if(Lluvia && CdCirculo<=0)
@@ -3893,9 +3962,9 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 		AudioJE::Mundo(C,TEXT("Eclipse_Raudal"),Foco,.68f);
 		Orla(Foco+FVector(0,0,160),FVector::UpVector,224,.46f,true);
 		Orla(Foco+FVector(0,0,12),FVector::UpVector,147,.65f,false,-1.f);
-		for(int32 I=0;I<12;++I)
+		for(int32 I=0;I<Tempestad::Hojas;++I)
 		{
-			const float Ang=I*2*PI/12;
+			const float Ang=I*2*PI/Tempestad::Hojas;
 			const FVector Lado(FMath::Cos(Ang),FMath::Sin(Ang),0);
 			FVector P=Foco+Lado*213+FVector(0,0,380);
 			const FVector Dest=Foco+Lado*(I%3==0 ? 0 : 112);
@@ -3904,10 +3973,10 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 
 			if(GetWorld()->LineTraceSingleByChannel(H,Foco,P,ECC_Visibility,Q)) P=H.ImpactPoint+H.ImpactNormal*12;
 			const int32 Index=Saetas.Num();
-			CrearSaeta(P,Dest,26,2220,730,.34f+I*.059f,true);
+			CrearSaeta(P,Dest,Tempestad::DanoLluvia,2220,730,.34f+I*.059f,true);
 			if(Marca && I%2==0 && Saetas.IsValidIndex(Index)) Saetas[Index].Marca=Marca;
 		}
-		CdCirculo=Enfriamiento(EsperaCirculo); Ocupado=.48f;
+		CdCirculo=Enfriamiento(Tempestad::RecargaLluvia); Ocupado=.48f;
 	}
 	else if(Aereo && CdPicada<=0)
 	{
@@ -3965,7 +4034,12 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 					if(Delta.Size()>106+Radio || FVector::DotProduct(Delta.GetSafeNormal2D(),Yo->GetActorForwardVector())<.47) continue;
 					if(!GetWorld()->LineTraceTestByChannel(Yo->GetActorLocation(),Punto,ECC_Visibility,Q))
 					{
-						Golpear(*It,38,Yo->GetActorLocation(),EtiquetasJE::Ataque_Ligero,FImpactoJE(),true);
+						const bool Espalda=FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(),Delta.GetSafeNormal2D())>.5;
+						const float Fuerza=Tempestad::Daga*(Espalda ? 2.f : 1.f);
+						const auto Tipo=EtiquetasJE::Ataque_Ligero.GetTag();
+						const float Hecho=Combate ? Combate->GolpeDirecto(*It,Fuerza,Tipo,0,0,FImpactoJE(),Yo->GetActorLocation(),true)
+							: ULibreriaCombateJE::AplicarDano(*It,ULibreriaCombateJE::CalcularDano(Yo,Fuerza,Tipo,Yo->GetActorLocation()));
+						if(Espalda && (Hecho>0 || !Yo->HasAuthority())) Herir(*It,false);
 						if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher"))) UE_LOG(LogTemp,Display,TEXT("ARCHER daga impacto"));
 					}
 				}

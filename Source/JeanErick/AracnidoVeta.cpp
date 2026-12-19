@@ -50,7 +50,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->Nombre=FText::FromString(Jefa?TEXT("NAHRA · MATRIARCA DE LA SIMA"):Toxica?TEXT("Viuda de cobre"):TEXT("Huso"));
 	Perfil->Tipo=Jefa?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::Normal;
 	Perfil->VidaMax=Jefa?3100.f:Toxica?138.f:176.f;
-	Perfil->Velocidad=Jefa?395: Toxica?332:388;
+	Perfil->Velocidad=Jefa?395: Toxica?392:442;
 	Perfil->RadioCuerpo=Jefa?145:42;
 	Perfil->AltoCuerpo=Jefa?316:91;
 	Perfil->AlturaBarra=Jefa?352:113;
@@ -61,11 +61,11 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->PausaEntreAtaques=FVector2D(.37,.72);
 	auto& Mordida=Perfil->Ataques.AddDefaulted_GetRef();
 	Mordida.Nombre=TEXT("Quelíceros");
-	Mordida.DistanciaParaUsar=Jefa?326:151;
-	Mordida.AlcanceGolpe=Jefa?414:218;
-	Mordida.Dano=Jefa?22:Toxica?6:11;
-	Mordida.Telegrafo=Jefa?.62f:.48f;
-	Mordida.Recuperacion=.79f;
+	Mordida.DistanciaParaUsar=Jefa?326:185;
+	Mordida.AlcanceGolpe=Jefa?414:243;
+	Mordida.Dano=Jefa?22:Toxica?9:14;
+	Mordida.Telegrafo=Jefa?.62f:.34f;
+	Mordida.Recuperacion=Jefa?.79f:.53f;
 	if(!Jefa) return;
 	auto& Salto=Perfil->Ataques.AddDefaulted_GetRef();
 	Salto.Nombre=TEXT("Avalancha");

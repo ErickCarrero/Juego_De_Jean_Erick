@@ -318,7 +318,7 @@ namespace
 			for(int32 J=0;J<2;++J)
 			{
 				const int32 Id=static_cast<int32>(Icono);
-				const FString Ruta=FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id<2 ? Id+7 : Id];
+				const FString Ruta=FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id==3 ? 7 : J && Id<2 ? Id+7 : Id];
 				const TCHAR* N=*Ruta;
 				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
 				Pincel[J].SetResourceObject(Imagen[J].Get());
@@ -347,6 +347,14 @@ namespace
 
 			const int32 J=Fuente.IsValid() && Fuente->EsArcher() ? 1 : 0;
 			Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[J],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
+			if(J && Icono==EIconoHabilidadFilo::Esquivar)
+			{
+				const bool Fuego=Fuente->UsaFuego();
+				const FLinearColor Elemento=Fuego ? FLinearColor(1,.32f,.052f) : EstiloUI::Cian;
+				Caja(Capa+3,FVector2f(3,T.Y-20),FVector2f(T.X-6,17),EstiloUI::Blanco(),FLinearColor(.006f,.01f,.026f,.96f));
+				FSlateDrawElement::MakeText(E,Capa+4,G.ToPaintGeometry(T,FSlateLayoutTransform(FVector2f((T.X-(Fuego?47:36))*.5f,T.Y-20))),
+					Fuego ? TEXT("FUEGO") : TEXT("RAYO"),EstiloUI::Letra(11),ESlateDrawEffect::None,Elemento);
+			}
 			if(J && Icono==EIconoHabilidadFilo::Guardia && Fuente->EnHumo())
 				Caja(Capa+6,FVector2f(3,T.Y-8),FVector2f((T.X-6)*Fuente->FraccionHumo(),5),EstiloUI::Blanco(),EstiloUI::Cian);
 			if(J && Icono==EIconoHabilidadFilo::Combo && Fuente->TensionArco()>0)

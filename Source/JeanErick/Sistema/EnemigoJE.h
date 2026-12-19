@@ -319,7 +319,7 @@ protected:
 	virtual bool UsaProyectilVeta() const { return false; }
 	APawn* PresaVeta() const { return Objetivo.Get(); }
 	void ImpactarCristal(APawn* P,const FAtaqueEnemigoJE& A) { GolpearA(P,A); }
-	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) GolpearA(P,D()->Ataques[0]); }
+	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) AplicarImpacto(P,D()->Ataques[0]); }
 
 	/** Datos por defecto de la clase (si no se asigno un Data Asset). */
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const;
@@ -399,6 +399,7 @@ private:
 	void EmpezarAtaque(int32 i);
 	void Golpear();
 	void GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A);
+	void AplicarImpacto(APawn* Jugador, const FAtaqueEnemigoJE& A);
 	void TerminarAtaque();
 	void Morir();
 	void Reaparecer();

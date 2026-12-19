@@ -15,6 +15,7 @@
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
+#include "Tempestad.h"
 #include "PartidaJE.h"
 #include "ComponenteProgresionJE.h"
 #include "AtributosJE.h"
@@ -218,6 +219,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 {
 	Editando=INDEX_NONE;
 	MensajeControl.Reset();
+	if(Nueva!=EPantallaMenu::Personajes) { VistaPersonaje=INDEX_NONE; AvisoPersonaje.Reset(); }
 	Pantalla = Nueva;
 	Primero.Reset();
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
@@ -945,39 +947,4 @@ namespace
 		FSlateBrush Imagen;
 	};
 }
-TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
-{
-	auto* K=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
-	const bool Arco=K && K->EsArcher();
-	auto Lista=SNew(SVerticalBox);
-	auto Ficha=[this,Lista,Arco](bool B,const TCHAR* Nombre,const TCHAR* Perfil,const TCHAR* Texto)
-	{
-		const bool Activo=Arco==B;
-		const auto Color=Activo ? EstiloUI::Cian : EstiloUI::Suave;
-		Lista->AddSlot().AutoHeight().Padding(0,5)
-		[
-			SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(Activo ? FLinearColor(.025f,.13f,.16f) : FLinearColor(.025f,.034f,.055f)).Padding(16)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f)
-				[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(FString(Perfil)+(Activo ? TEXT("     /     EN USO") : TEXT("")),13,Color)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Boton(Nombre,[this,B](){
-					auto* Actual=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
-					AvisoPersonaje=Actual && Actual->ElegirArcher(B) ? TEXT("") : TEXT("Termina la acción actual antes de cambiar de personaje.");
-					Mostrar(EPantallaMenu::Personajes);
-				},Activo)]
-				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(Texto,14,EstiloUI::Claro,false)]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0)[SNew(SEmblemaJE,B ? TEXT("U_Arco") : TEXT("Corte"))]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0)[SNew(SEmblemaJE,B ? TEXT("U_Daga") : TEXT("Ruptura"))]
-			]
-		];
-	};
-	Ficha(false,TEXT("Filo"),TEXT("01    RONIN    /    CUERPO A CUERPO"),TEXT("Encadena cortes de katana y carga un golpe fuerte con F."));
-	Ficha(true,TEXT("Archer"),TEXT("02    UMBRAL    /    DISTANCIA"),TEXT("Clic · Flecha   F · Daga   M2 · Humo   C · Repliegue   R · Cielo roto"));
-	Lista->AddSlot().AutoHeight()[EstiloUI::Texto(AvisoPersonaje,14,EstiloUI::Ambar)];
-	if(bPrincipal) Lista->AddSlot().AutoHeight().HAlign(HAlign_Left)[Boton(TEXT("Jugar"),[this](){if(Interfaz.IsValid()) Interfaz->PedirJugar();})];
-	return CrearPanel(TEXT("Personajes"),830.f,Lista);
-}
+#include "SelectorJE.inl"

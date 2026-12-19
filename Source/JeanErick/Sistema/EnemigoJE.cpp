@@ -444,7 +444,15 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 	if (Distancia > Margen)
 	{
 		const float Ritmo = Rastro ? .84f : Volver ? .68f : Aire ? .51f : .41f;
-		const FVector Rumbo=RumboVeta(Meta,Delta.GetSafeNormal2D());
+		const FVector Directo=Delta.GetSafeNormal2D();
+		FVector Rumbo=RumboVeta(Meta,Directo);
+		// Una puerta puede cerrar la proyección larga de la ruta. Durante la
+		// búsqueda, acercarse al último punto visible mientras aún haya apoyo.
+		if(Rastro && Rumbo.IsNearlyZero())
+		{
+			FVector Fin;
+			if(TramoVeta(Aqui,Aqui+Directo*FMath::Min(36.f,Distancia-Margen),Fin)) Rumbo=Directo;
+		}
 		if(!Rumbo.IsNearlyZero())
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),Dt,8.f));
 		Paso = Rumbo*FMath::Min(Distancia-Margen,DatosEnUso->Velocidad*Ritmo*Dt);
@@ -571,6 +579,27 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			ProximaPercepcion=Tiempo;
 		}
 	}
+	// Durante la preparación y recuperación el tirador también puede perder
+	// de vista a la presa. Conservar la recarga y los proyectiles ya en vuelo.
+	if(UsaProyectilVeta() && Tiempo>=ProximaPercepcion &&
+		(Estado==EEstadoEnemigoJE::Telegrafiando || Estado==EEstadoEnemigoJE::Recuperando))
+	{
+		if(!Objetivo.IsValid() || !VistaLibre(Objetivo.Get()))
+		{
+			Estado=EEstadoEnemigoJE::Persiguiendo;
+			ControlAvance=GetActorLocation();
+			RevisarAvance=Tiempo+.65f;
+		}
+		else
+		{
+			ProximaPercepcion=Tiempo+.09f;
+			if(bFaunaLocal)
+			{
+				UltimaVista=Objetivo->GetActorLocation();
+				HastaRastro=Tiempo+(EsVoladorVeta()?2.6f:1.6f);
+			}
+		}
+	}
 	// Separar percepción y locomoción. Escalonar las consultas de los grupos.
 	if (Tiempo >= ProximaPercepcion && (Estado == EEstadoEnemigoJE::Quieto || Estado == EEstadoEnemigoJE::Persiguiendo))
 	{
@@ -682,17 +711,23 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if(UsaProyectilVeta() && Dist>1.f && Dist<=Deseada)
 		{
 			const FVector Frente=Hacia/Dist;
-			// La Polilla describe pasadas largas. El Fundidor aguanta su puesto salvo a quemarropa.
-			const float Lateral = !bFaunaLocal ? FMath::Sin(Tiempo*1.6f)*.58f :
-				EsVoladorVeta() ? .72f*FMath::Sin(Tiempo*.92f + GetUniqueID()%7) : 0.f;
-			const float Retroceso = Dist<Deseada*.57f ? .76f : 0.f;
-			Desplazar((FVector(-Frente.Y,Frente.X,0)*Lateral - Frente*Retroceso)*Vel*DeltaSeconds);
+			// Un tirador bajo la mira se aparta del eje del disparo.
+			// Mantener el lado durante la pasada evita el zigzag entre fotogramas.
+			const bool EnMira=FVector::DotProduct(Jugador->GetControlRotation().Vector().GetSafeNormal2D(),-Frente)>.94;
+			const float Lado=FMath::Sin(Tiempo*1.4f+GetUniqueID()%7)>0 ? 1.f:-1.f;
+			const float Lateral=Lado*(EsVoladorVeta() ? (EnMira?.86f:.46f) : (EnMira?.48f:.14f));
+			const float Retroceso=FMath::Clamp((Deseada*.62f-Dist)/155.f,0.f,.84f);
+			const FVector Paso=FVector(-Frente.Y,Frente.X,0)*Lateral-Frente*Retroceso+Separacion*.55;
+			Desplazar(Paso.GetClampedToMaxSize(1.)*Vel*DeltaSeconds);
 		}
 		if(Tipo()!=ETipoEnemigoJE::Normal && Dist>1 && Dist<CapsulaCuerpo->GetScaledCapsuleRadius()+66)
 			Desplazar(-Hacia.GetSafeNormal2D()*FMath::Min(175.f*DeltaSeconds,CapsulaCuerpo->GetScaledCapsuleRadius()+66-Dist));
 		if (Dist > Deseada)
 		{
-			const FVector Directo = (Hacia / Dist + Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
+			// Cortar el paso a quien corre de lado sin abandonar el camino transitable.
+			const FVector Adelanto=UsaProyectilVeta() ? FVector::ZeroVector :
+				Jugador->GetVelocity().GetClampedToMaxSize2D(560.)*FMath::Clamp((Dist-Deseada)/1250.f,0.f,.32f);
+			const FVector Directo = ((Hacia+Adelanto).GetSafeNormal2D()+Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
 			const FVector Rumbo = RumboVeta(Jugador->GetActorLocation(),Directo);
 			if (bFaunaLocal && !Rumbo.IsNearlyZero() && FVector::DotProduct(Directo,Rumbo)<.99)
 				SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),DeltaSeconds,16.f));
@@ -701,7 +736,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const float Cautela=Tiempo<FinAcecho ? FMath::SmoothStep(330.f,715.f,Dist)*FMath::SmoothStep(0.f,.48f,FinAcecho-Tiempo) : 0.f;
 			Desplazar(Rumbo * FMath::Min(Vel * (1.f-.66f*Cautela) * Aproximacion * DeltaSeconds, Dist - Deseada));
 		}
-		if (Reloj <= 0.f && Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f)
+		if (Reloj <= 0.f && (UsaProyectilVeta() || Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f))
 		{
 			const int32 i = ElegirAtaque(Dist);
 			FVector Apoyo;
@@ -902,6 +937,14 @@ void AEnemigoJE::GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A)
 {
 	const float Z = Jugador->GetActorLocation().Z-GetActorLocation().Z;
 	if (Z < -35.f || Z > DatosEnUso->AlturaBarra+60.f || !VistaLibre(Jugador)) return;
+	AplicarImpacto(Jugador,A);
+}
+
+// Los proyectiles ya barrieron su trayectoria hasta la cápsula. La cota del
+// atacante al impactar solo sirve para un ataque de contacto.
+void AEnemigoJE::AplicarImpacto(APawn* Jugador, const FAtaqueEnemigoJE& A)
+{
+	if(!HasAuthority() || !IsValid(Jugador)) return;
 	const float Dano = A.Dano * MultFase(1) * (1.f+.055f*(NivelVeta-1));
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{
