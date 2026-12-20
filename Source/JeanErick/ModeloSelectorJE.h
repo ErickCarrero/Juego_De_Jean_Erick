@@ -1,0 +1,329 @@
+// El selector tiene su propio mundo de previsualización. No equipa al jugador al inspeccionar.
+#pragma once
+
+#include "Animation/AnimSequence.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "PreviewScene.h"
+#include "RedVeta.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "KitFilo.h"
+#include "InterfazEstilo.h"
+#include "Widgets/SOverlay.h"
+#include "Distrito.h"
+#include "Sistema/EquipoJE.h"
+#include "ArcoVisualJE.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "IdiomaJE.h"
+#include "ImageUtils.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SLeafWidget.h"
+
+class SRostroJE final : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SRostroJE) {} SLATE_END_ARGS()
+	void Construct(const FArguments&,bool Archer)
+	{
+		const TCHAR* Archivo=Archer ? TEXT("Slate/Patrulla_Archer.png") : TEXT("Slate/Patrulla_Filo.png");
+		Textura.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/Archivo));
+		if(!Textura.IsValid()) return;
+		Imagen.SetResourceObject(Textura.Get());
+		Imagen.DrawAs=ESlateBrushDrawType::Image;
+		ChildSlot[SNew(SBox).WidthOverride(50).HeightOverride(50)[SNew(SImage).Image(&Imagen)]];
+	}
+private:
+	TStrongObjectPtr<UTexture2D> Textura;
+	FSlateBrush Imagen;
+};
+
+class SModeloJE final : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SModeloJE) {} SLATE_END_ARGS()
+	void Construct(const FArguments&,bool Archer,int32 Plaza)
+	{
+		SetCanTick(false);
+		EsArcher=Archer;
+		Retardo=Plaza*.073f;
+		if (!FApp::CanEverRender()) return;
+		auto* Malla=LoadObject<USkeletalMesh>(nullptr,Archer ?
+			TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
+			TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
+		auto* Pose=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Idle.Filo_Idle"));
+		if(!Malla || !Pose) return;
+		// Solo existe mientras el panel de personajes está visible.
+		Estudio=MakeUnique<FPreviewScene>(FPreviewScene::ConstructionValues()
+			.SetEditor(false).SetTransactional(false).SetCreatePhysicsScene(false).ShouldSimulatePhysics(false)
+			.AllowAudioPlayback(false).SetCreateDefaultLighting(false));
+		Modelo=NewObject<USkeletalMeshComponent>();
+		Modelo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Modelo->SetSkeletalMeshAsset(Malla);
+		Modelo->SetCastShadow(false);
+		Modelo->bDisableClothSimulation=true;
+		Modelo->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Estudio->AddComponent(Modelo,FTransform(FRotator(0,-90,0)));
+		Modelo->PlayAnimation(Pose,true);
+		Modelo->SetPosition(.31f*Plaza,false);
+		Modelo->SetPlayRate(.78f);
+		Entrada.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Aterrizar.Filo_Aterrizar")));
+		Espera.Reset(Pose);
+		if(Entrada.IsValid()) Modelo->PlayAnimation(Entrada.Get(),false);
+		if(Archer)
+		{
+			Arco=Accesorio(TEXT("F9UmbralArco"));
+			Daga=Accesorio(TEXT("F9UmbralDaga"));
+			auto* Brillo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Siro/M_FlechaUmbral.M_FlechaUmbral"));
+			for(auto& Hilo:Cuerdas)
+			{
+				Hilo=Accesorio(TEXT("F9UmbralHilo"));
+				if(Hilo && Brillo)
+				{
+					auto* M=UMaterialInstanceDynamic::Create(Brillo,Hilo);
+					M->SetVectorParameterValue(TEXT("Color"),FLinearColor(1.38f,.035f,7.5f));
+					Hilo->SetMaterial(0,M);
+				}
+			}
+		}
+		else if(auto* Hoja=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana")))
+		{
+			auto* Katana=NewObject<USkeletalMeshComponent>();
+			Katana->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Katana->SetSkeletalMeshAsset(Hoja);
+			Katana->SetCastShadow(false);
+			Estudio->AddComponent(Katana,Modelo->GetComponentTransform());
+			UComponenteEquipoJE::ColocarEnCintura(Modelo,Katana,GetDefault<UComponenteEquipoJE>()->Vaina);
+		}
+		Luz(FVector(160,-120,245),FLinearColor(1,.87f,.74f),14.f);
+		Luz(FVector(130,110,122),FLinearColor(.48f,.64f,1),5.f);
+		Luz(FVector(-85,100,177),Archer?FLinearColor(.59f,.19f,1):FLinearColor(1,.36f,.07f),16.f);
+		Luz(FVector(-65,-95,118),Archer?FLinearColor(.27f,.40f,1):FLinearColor(.21f,.91f,1),7.f);
+
+		Salida.Reset(NewObject<UTextureRenderTarget2D>());
+		Salida->ClearColor=FLinearColor(0,0,0,1);
+		Salida->bAutoGenerateMips=true;
+		Salida->Filter=TF_Trilinear;
+		Salida->InitCustomFormat(Plaza?512:896,Plaza?640:1120,PF_FloatRGBA,true);
+		Salida->UpdateResourceImmediate(true);
+		Imagen.SetResourceObject(Salida.Get());
+		Imagen.DrawAs=ESlateBrushDrawType::Image;
+		Camara=NewObject<USceneCaptureComponent2D>();
+		Camara->TextureTarget=Salida.Get();
+		Camara->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
+		Camara->bCaptureEveryFrame=false;
+		Camara->bCaptureOnMovement=false;
+		Camara->ShowFlags.SetMotionBlur(false);
+		Camara->ShowFlags.SetFog(false);
+		Camara->ShowFlags.SetAtmosphere(false);
+		Camara->ShowFlags.SetTemporalAA(false);
+		Camara->ShowFlags.SetGrain(false);
+		auto& PP=Camara->PostProcessSettings;
+		PP.bOverride_AutoExposureMethod=true;
+		PP.AutoExposureMethod=AEM_Manual;
+		PP.bOverride_AutoExposureApplyPhysicalCameraExposure=true;
+		PP.AutoExposureApplyPhysicalCameraExposure=false;
+		PP.bOverride_AutoExposureBias=true;
+		PP.AutoExposureBias=.55f;
+		Camara->FOVAngle=28.f;
+		Estudio->AddComponent(Camara,FTransform::Identity);
+		Angulo=Archer ? 38. : -27.;
+		SetCanTick(true);
+	}
+
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(592,740); }
+	virtual void Tick(const FGeometry&,const double Ahora,const float) override
+	{
+		if(!Camara || Ahora<Proxima) return;
+		if(Ultima==0.) Inicio=Ahora+Retardo;
+		const float Paso=Ultima>0. ? FMath::Clamp(float(Ahora-Ultima),0.f,.08f) : 0.f;
+		const float Tiempo=FMath::Max(0.f,float(Ahora-Inicio));
+		const float Caida=1.f-FMath::Square(FMath::Clamp(Tiempo/.30f,0.f,1.f));
+		const float Giro=1.f-FMath::SmoothStep(0.f,.62f,Tiempo);
+		Opacidad=FMath::SmoothStep(.0f,.24f,Tiempo);
+		Altura=Caida;
+		if(Entrada.IsValid())
+		{
+			if(Tiempo<.76f)
+				Modelo->SetPosition(Entrada->GetPlayLength()*FMath::SmoothStep(.13f,.75f,Tiempo),false);
+			else
+			{
+				Modelo->PlayAnimation(Espera.Get(),true);
+				Modelo->SetPlayRate(.76f);
+				Entrada.Reset();
+			}
+		}
+		Ultima=Ahora;
+		Proxima=Ahora+(HasMouseCapture() || Tiempo<1.f ? 0. : 1./24.);
+		Modelo->TickAnimation(Entrada.IsValid()?0.f:Paso,false);
+		Modelo->RefreshBoneTransforms();
+		if(Arco)
+		{
+			const FVector Mano=ArcoVisualJE::Empunadura(*Modelo);
+			const FRotator Rot=ArcoVisualJE::Reposo(Mano,Modelo->GetSocketLocation(TEXT("spine_04")),-FVector::RightVector).Rotator();
+			Arco->SetWorldLocationAndRotation(Mano,Rot);
+			if(Daga) Daga->SetWorldLocationAndRotation(ArcoVisualJE::DagaEnCintura(*Modelo,FRotator::ZeroRotator),FRotator(-68,180,0));
+			const FVector Nudo=ArcoVisualJE::Nudo(Mano,Rot);
+			for(int32 I=0;I<2;++I)
+			{
+				if(!Cuerdas[I]) continue;
+				const FVector Extremo=ArcoVisualJE::Punta(Mano,Rot,I==0);
+				Cuerdas[I]->SetWorldLocationAndRotation(Extremo,(Extremo-Nudo).Rotation());
+				Cuerdas[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
+			}
+		}
+		const FVector Centro(0,0,94-Caida*16);
+		const FVector Pos=Centro+FVector(385+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
+		Camara->SetWorldLocationAndRotation(Pos,(Centro-Pos).Rotation());
+		Camara->CaptureScene();
+		Invalidate(EInvalidateWidgetReason::Paint);
+	}
+	virtual FReply OnMouseButtonDown(const FGeometry&,const FPointerEvent& E) override
+	{
+		if(E.GetEffectingButton()!=EKeys::LeftMouseButton) return FReply::Unhandled();
+		return FReply::Handled().CaptureMouse(AsShared());
+	}
+	virtual FReply OnMouseMove(const FGeometry&,const FPointerEvent& E) override
+	{
+		if(!HasMouseCapture()) return FReply::Unhandled();
+		Angulo=FMath::UnwindDegrees(Angulo-E.GetCursorDelta().X*.6);
+		return FReply::Handled();
+	}
+	virtual FReply OnMouseButtonUp(const FGeometry&,const FPointerEvent& E) override
+	{
+		return E.GetEffectingButton()==EKeys::LeftMouseButton && HasMouseCapture() ?
+			FReply::Handled().ReleaseMouseCapture() : FReply::Unhandled();
+	}
+	virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,
+		int32 Capa,const FWidgetStyle&,bool) const override
+	{
+		if(!Camara || Opacidad<=0.f) return Capa;
+		const FVector2f D=G.GetLocalSize();
+		// SCS_SceneColorHDR entrega opacidad inversa. La sombra de contacto queda en el suelo.
+		for(int I=0;I<7;++I)
+		{
+			const float R=D.X*(.23f-I*.023f);
+			const float H=D.Y*(.057f-I*.005f);
+			FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(2*R,H),
+				FSlateLayoutTransform(FVector2f(.5f*D.X-R,D.Y*.89f-H*.5f))),
+				&Sombra,ESlateDrawEffect::None,FLinearColor(.004f,.002f,.011f,.25f*Opacidad*(1.f-.68f*Altura)));
+		}
+		FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(),&Imagen,ESlateDrawEffect::InvertAlpha,
+			FLinearColor(.70f,.70f,.70f,1.f));
+		return Capa+1;
+	}
+private:
+	UStaticMeshComponent* Accesorio(const TCHAR* Id)
+	{
+		auto* Malla=Distrito::Buscar(Id);
+		if(!Malla) return nullptr;
+		auto* M=NewObject<UStaticMeshComponent>();
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetStaticMesh(Malla);
+		M->SetCastShadow(false);
+		Estudio->AddComponent(M,FTransform::Identity);
+		return M;
+	}
+	void Luz(const FVector& Pos,FLinearColor Color,float Fuerza)
+	{
+		auto* L=NewObject<UPointLightComponent>();
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetCastShadows(false);
+		L->SetLightColor(Color);
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(Fuerza);
+		L->SetAttenuationRadius(600);
+		Estudio->AddComponent(L,FTransform(Pos));
+	}
+	// FPreviewScene mantiene las referencias de sus componentes hasta cerrar el selector.
+	TStrongObjectPtr<UTextureRenderTarget2D> Salida;
+	FSlateBrush Imagen;
+	FSlateRoundedBoxBrush Sombra{FLinearColor::White};
+	TStrongObjectPtr<UAnimSequence> Entrada,Espera;
+	bool EsArcher=false;
+	float Altura=0,Opacidad=0,Retardo=0;
+	double Inicio=0;
+	TUniquePtr<FPreviewScene> Estudio;
+	USkeletalMeshComponent* Modelo=nullptr;
+	USceneCaptureComponent2D* Camara=nullptr;
+	UStaticMeshComponent* Arco=nullptr;
+	UStaticMeshComponent* Cuerdas[2]={};
+	UStaticMeshComponent* Daga=nullptr;
+	double Angulo=0, Ultima=0, Proxima=0;
+};
+
+class SEscenarioJE final : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SEscenarioJE) {} SLATE_END_ARGS()
+	void Construct(const FArguments&,UKitFilo* Kit,bool Archer)
+	{
+		Local=Kit;
+		EsArcher=Archer;
+		Fondo.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("Slate/Anden.png")));
+		if(Fondo.IsValid())
+		{
+			Imagen.SetResourceObject(Fondo.Get());
+			Imagen.DrawAs=ESlateBrushDrawType::Image;
+		}
+		ChildSlot[SNew(SOverlay)
+			+ SOverlay::Slot()[SNew(SImage).Image(&Imagen).ColorAndOpacity(FLinearColor(.68f,.71f,.84f))]
+			+ SOverlay::Slot()[SAssignNew(Modelos,SOverlay)]];
+		Actualizar();
+		SetCanTick(true);
+	}
+	virtual void Tick(const FGeometry&,const double Ahora,const float) override
+	{
+		if(Ahora<Proxima) return;
+		Proxima=Ahora+.35;
+		Actualizar();
+	}
+private:
+	void Actualizar()
+	{
+		TArray<bool> Grupo{EsArcher};
+		if(Local.IsValid() && Local->GetWorld() && Local->GetWorld()->GetNetMode()!=NM_Standalone)
+		{
+			for(TActorIterator<AExploradorVeta> It(Local->GetWorld());It && Grupo.Num()<4;++It)
+				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Arquero);
+		}
+#if WITH_EDITOR
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIdioma")) && FParse::Param(FCommandLine::Get(),TEXT("SelectorCuatro")))
+			Grupo={EsArcher,!EsArcher,EsArcher,!EsArcher};
+#endif
+		if(Grupo==Anterior) return;
+#if WITH_EDITOR
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")))
+			UE_LOG(LogTemp,Display,TEXT("SELECTOR_QA figuras=%d enRed=%d"),Grupo.Num(),
+				Local.IsValid() && Local->GetWorld()->GetNetMode()!=NM_Standalone);
+#endif
+		Anterior=Grupo;
+		Modelos->ClearChildren();
+		auto Poner=[this,&Grupo](int I,float X,float Y,float H)
+		{
+			const float W=H*.8f;
+			Modelos->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(X-W*.5f,Y-H*.89f,0,0)
+				[SNew(SBox).WidthOverride(W).HeightOverride(H)[SNew(SModeloJE,Grupo[I],I)]];
+		};
+		// Coordenadas del centro de las botas en el lienzo 1600 x 900. La plaza local queda al frente.
+		switch(Grupo.Num())
+		{
+		case 1: Poner(0,834,692,740); break;
+		case 2: Poner(1,983,681,580); Poner(0,692,698,624); break;
+		case 3: Poner(1,643,675,465); Poner(2,1029,675,465); Poner(0,836,705,540); break;
+		default: Poner(2,607,681,394); Poner(3,1051,681,394); Poner(1,911,706,425); Poner(0,755,706,445); break;
+		}
+	}
+	TWeakObjectPtr<UKitFilo> Local;
+	bool EsArcher=false;
+	TStrongObjectPtr<UTexture2D> Fondo;
+	FSlateBrush Imagen;
+	TSharedPtr<SOverlay> Modelos;
+	TArray<bool> Anterior;
+	double Proxima=0;
+};

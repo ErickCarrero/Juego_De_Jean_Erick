@@ -1,4 +1,5 @@
 #include "MenuJuego.h"
+#include "ModeloSelectorJE.h"
 #include "Sistema/EquipoJE.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
@@ -57,8 +58,8 @@ namespace
 			const FVector2f D = G.GetLocalSize();
 			const float T = float(FPlatformTime::Seconds()-Inicio);
 			const FVector2f Src(Textura->GetSizeX(),Textura->GetSizeY());
-			const FVector2f Size = Src * (FMath::Max(D.X/Src.X,D.Y/Src.Y)*(1.01f+0.008f*FMath::Sin(T*0.25f)));
-			FSlateDrawElement::MakeBox(E,C,G.ToPaintGeometry(Size,FSlateLayoutTransform((D-Size)*0.5f)),&Fondo);
+			const FVector2f Size = Src * (FMath::Max(D.X/Src.X,D.Y/Src.Y)*(1.005f+0.004f*FMath::Sin(T*0.25f)));
+			FSlateDrawElement::MakeBox(E,C,G.ToPaintGeometry(Size,FSlateLayoutTransform(FVector2f(D.X-Size.X,(D.Y-Size.Y)*.5f))),&Fondo);
 			for (int32 I=0; I<56; ++I)
 			{
 				const float A = FMath::Frac(I*0.618034f+T*(0.012f+0.003f*(I%5)));
@@ -115,7 +116,7 @@ namespace
 								SNew(STextBlock)
 								.Font(EstiloUI::Letra(15))
 								.ColorAndOpacity(EstiloUI::Claro)
-								.Text_Lambda([this]() { return Valor ? FText::FromString(Valor()) : FText::GetEmpty(); })
+								.Text_Lambda([this]() { return Valor ? IdiomaJE::Texto(Valor()) : FText::GetEmpty(); })
 							]
 							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
 							[
@@ -314,7 +315,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPestanas()
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(13.f, 6.f))
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(P.Nombre))
+				.Text(IdiomaJE::Texto(P.Nombre))
 				.Font(EstiloUI::Letra(17))
 				.ColorAndOpacity_Lambda([BW, bActual]()
 				{
@@ -350,7 +351,7 @@ FReply SMenuJuego::CapturarControl(FKey Nueva)
 		{
 			Editando=INDEX_NONE;
 			MensajeControl=Otra==INDEX_NONE ? FString(TEXT("Control guardado"))
-				: FString::Printf(TEXT("Control guardado · la otra acción quedó con %s"),*NombreTeclaJE(MovimientoControl->Tecla(Otra)));
+				: JE_FORMATO("Control guardado · la otra acción quedó con %s", "Binding saved · other action moved to %s",*NombreTeclaJE(MovimientoControl->Tecla(Otra)));
 		}
 	}
 	return FReply::Handled();
@@ -473,10 +474,10 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 					SNew(SBox).WidthOverride(5.f)[ SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor_Lambda([Elegido](){
 						return Elegido()? EstiloUI::Claro : EstiloUI::Alfa(EstiloUI::Cian,0.52f); }) ]]
 				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(FMargin(24.f,13.f))[
-					SNew(STextBlock).Text(FText::FromString(Texto)).Font(EstiloUI::Titular(17,125))
+					SNew(STextBlock).Text(IdiomaJE::Texto(Texto)).Font(EstiloUI::Titular(17,125))
 					.ColorAndOpacity_Lambda([Elegido](){ return FSlateColor(Elegido()? EstiloUI::Oscuro : EstiloUI::Claro); }) ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(18.f,0.f))[
-					SNew(STextBlock).Text(FText::FromString(TEXT("›"))).Font(EstiloUI::Letra(26))
+					SNew(STextBlock).Text(IdiomaJE::Texto(TEXT("›"))).Font(EstiloUI::Letra(26))
 					.ColorAndOpacity_Lambda([Elegido](){ return FSlateColor(Elegido()? EstiloUI::Oscuro : FLinearColor::Transparent); }) ]
 			]
 		]);
@@ -502,16 +503,16 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(46).HeightOverride(3)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Cian)]]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(14,0)[SNew(STextBlock).Font(EstiloUI::Titular(13,280)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(TEXT("PUERTO MADERA")))]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(14,0)[SNew(STextBlock).Font(EstiloUI::Titular(13,280)).ColorAndOpacity(EstiloUI::Cian).Text(IdiomaJE::Texto(TEXT("EXPEDICIÓN MINERA")))]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(57,-28)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(TEXT("BIO")))]
-				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(57,-28)).ColorAndOpacity(EstiloUI::Claro).Text(FText::FromString(TEXT("PROSPECTORES")))]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(88,-45)).ColorAndOpacity(EstiloUI::Claro).Text(IdiomaJE::Texto(TEXT("VETA")))]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(88,-45)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("-9")))]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(4.f, 2.f, 0.f, 46.f))
 			[
-				EstiloUI::Texto(TEXT("Captura.  Vende.  Sobrevive."), 18, EstiloUI::Ambar, false)
+				SNew(STextBlock).Font(EstiloUI::Titular(24,300)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("ÚLTIMO TURNO")))
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Personajes"), [this]() { Mostrar(EPantallaMenu::Personajes); }) ]
@@ -552,7 +553,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPanel(const FString& Titulo, float Ancho, T
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, Titulo.IsEmpty() ? 0.f : 18.f))
 					[
-						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ SNew(STextBlock).Font(EstiloUI::Titular(25)).ColorAndOpacity(EstiloUI::Ambar).Text(FText::FromString(Titulo)) ]
+						SNew(SBox).Visibility(Titulo.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible)[ SNew(STextBlock).Font(EstiloUI::Titular(25)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(Titulo)) ]
 					]
 					+ SVerticalBox::Slot().AutoHeight()[ Contenido ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 18.f, 0.f, 0.f))
@@ -592,6 +593,14 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	auto Porc = [](float V) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(V * 100.f)); };
 	auto SiNo = [](bool b) { return FString(b ? TEXT("Sí") : TEXT("No")); };
 
+	Fila(TEXT("Idioma"), [](){return FString(FOpcionesJE::Get().bIngles ? TEXT("English") : TEXT("Español"));},
+		[this,Listo](int32)
+		{
+			bool& Ingles=FOpcionesJE::Get().bIngles;
+			Ingles=!Ingles;
+			Listo();
+			Mostrar(EPantallaMenu::Opciones);
+		}, nullptr);
 	Fila(TEXT("Iluminación y reflejos"), []() {
 		const TCHAR* Perfiles[]={TEXT("Rendimiento"),TEXT("Equilibrado"),TEXT("Cinemático")};
 		return FString(Perfiles[FOpcionesJE::Get().PerfilLuz]);
@@ -727,7 +736,7 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 				})
 				[
 					SNew(STextBlock).Font(EstiloUI::Letra(13,true)).ColorAndOpacity(FLinearColor::White)
-					.Text_Lambda([this,I](){return FText::FromString(Editando==I ? FString(TEXT("…")) :
+					.Text_Lambda([this,I](){return IdiomaJE::Texto(Editando==I ? FString(TEXT("…")) :
 						MovimientoControl.IsValid() ? NombreTeclaJE(MovimientoControl->Tecla(I)) : FString());})
 				]
 			];
@@ -785,11 +794,11 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 		+ SHorizontalBox::Slot().VAlign(VAlign_Center)
 		[
 			SNew(STextBlock).Font(EstiloUI::Letra(13,true)).ColorAndOpacity(EstiloUI::Cian)
-			.Text_Lambda([this](){return FText::FromString(MensajeControl.IsEmpty() ? FString(TEXT("Selecciona un botón para cambiarlo · Ambos personajes")) : MensajeControl);})
+			.Text_Lambda([this](){return IdiomaJE::Texto(MensajeControl.IsEmpty() ? FString(TEXT("Selecciona un botón para cambiarlo · Ambos personajes")) : MensajeControl);})
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
-			SNew(SButton).Text(FText::FromString(TEXT("Restaurar controles")))
+			SNew(SButton).Text(IdiomaJE::Texto(TEXT("Restaurar controles")))
 			.OnClicked_Lambda([this](){
 				if (MovimientoControl.IsValid()) MovimientoControl->RestaurarTeclas();
 				MensajeControl=TEXT("Controles originales restaurados");
@@ -843,14 +852,14 @@ TSharedRef<SWidget> SMenuJuego::CrearArsenal()
 					+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(E->FuenteVeta(Id),11,EstiloUI::Suave,false)]]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(EstiloUI::Letra(13))
 					.ColorAndOpacity_Lambda([E,Id,Tiene](){return FSlateColor(!Tiene ? EstiloUI::Suave : E.IsValid() && E->Lleva(Id) ? EstiloUI::Cian : EstiloUI::Ambar);})
-					.Text_Lambda([E,Id,Tiene](){return FText::FromString(!Tiene ? TEXT("Sin obtener") : E.IsValid() && E->Lleva(Id) ? TEXT("En uso  ·  Quitar") : TEXT("Equipar"));})]
+					.Text_Lambda([E,Id,Tiene](){return IdiomaJE::Texto(!Tiene ? TEXT("Sin obtener") : E.IsValid() && E->Lleva(Id) ? TEXT("En uso  ·  Quitar") : TEXT("Equipar"));})]
 			]);
 		Lista->AddSlot().AutoHeight().Padding(0,1)[B];
 	}
 	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
 	return CrearPanel(FString(),1120,SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,9)[SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("ARSENAL   %d / %d"),Total,E->TotalVeta),19,EstiloUI::Ambar)]
+			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(JE_FORMATO("ARSENAL   %d / %d", "ARMORY   %d / %d",Total,E->TotalVeta),19,EstiloUI::Ambar)]
 			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[EstiloUI::Texto(Ayuda,13,EstiloUI::Cian,false)]]
 		+ SVerticalBox::Slot().AutoHeight()[Lista]);
 }
@@ -887,7 +896,7 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	const int32 Segundos = Partida ? FMath::FloorToInt(Partida->Tiempo()) : 0;
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 	[
-		EstiloUI::Texto(FString::Printf(TEXT("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d"),
+		EstiloUI::Texto(JE_FORMATO("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d", "%s      ·      Level %d      ·      Shift %d      ·      Kills %d      ·      %02d:%02d",
 			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
 	];
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);

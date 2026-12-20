@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "IdiomaJE.h"
 #include "EfectosFab.h"
 #include "Distrito.h"
 #include "Components/SpotLightComponent.h"
@@ -2353,8 +2354,8 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 				Premio+=FString(TEXT("\n+ "))+C.Reliquia->Nombre.ToString();
 			return true;
 		}
-		Ayuda=FString::Printf(TEXT("%sLlave %s (%d) · %s"),Llaves[C.Grado]>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · "),
-			GradoVeta(C.Grado),Llaves[C.Grado],*E->Nombre.ToString());
+		Ayuda=JE_FORMATO("%sLlave %s (%d) · %s", "%sKey %s (%d) · %s",*IdiomaJE::Tr(Llaves[C.Grado]>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · ")),
+			*IdiomaJE::Tr(GradoVeta(C.Grado)),Llaves[C.Grado],*IdiomaJE::Tr(E->Nombre.ToString()));
 		if(!Usar || Llaves[C.Grado]<=0) return true;
 		--Llaves[C.Grado];
 		GuardarLlaves();
@@ -2398,7 +2399,7 @@ void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
         Filas.Emplace(TEXT("Centinela del taladro"),Derrotado[0]);
         Filas.Emplace(TEXT("Iria · Profundidades"),Derrotado[1]);
     }
-    Filas.Emplace(FString::Printf(TEXT("Rescate de carga · Cofres %d/%d"),FMath::Min(N,Meta),Meta),N>=Meta);
+    Filas.Emplace(JE_FORMATO("Rescate de carga · Cofres %d/%d", "Cargo recovery · Chests %d/%d",FMath::Min(N,Meta),Meta),N>=Meta);
     if(!bPacifico) Filas.Emplace(TEXT("Caza en la Sima · Nahra"),bNahraVencida);
 }
 
@@ -2420,13 +2421,13 @@ FString APlanetaMinas::ObjetivoMina(bool Resumen) const
     if(Resumen)
     {
         if(bPacifico) return TEXT("Pacífico · F6");
-        return Derrotado[0] && Derrotado[1] ? FString(TEXT("Último turno · Regresa a la nave")) : FString::Printf(TEXT("Último turno · Guardianes %d/2"),int32(Derrotado[0])+int32(Derrotado[1]));
+        return Derrotado[0] && Derrotado[1] ? FString(TEXT("Último turno · Regresa a la nave")) : JE_FORMATO("Último turno · Guardianes %d/2", "Last shift · Guardians %d/2",int32(Derrotado[0])+int32(Derrotado[1]));
     }
 	int32 N=0;
 	for(const auto& C : Cofres) if(C.Abierto) ++N;
-	if(bPacifico) return FString::Printf(TEXT("Cofres %d/%d · Pacífico (F6)"),N,Cofres.Num());
-	return FString::Printf(TEXT("Cofres %d/%d · %s"),N,Cofres.Num(),!Derrotado[0] ? TEXT("Derrota al Centinela") :
-		!Derrotado[1] ? TEXT("Busca a Iria en las profundidades") : TEXT("Iria derrotada · Vuelve a la nave"));
+	if(bPacifico) return JE_FORMATO("Cofres %d/%d · Pacífico (F6)", "Chests %d/%d · Peaceful (F6)",N,Cofres.Num());
+	return JE_FORMATO("Cofres %d/%d · %s", "Chests %d/%d · %s",N,Cofres.Num(),*IdiomaJE::Tr(!Derrotado[0] ? TEXT("Derrota al Centinela") :
+		!Derrotado[1] ? TEXT("Busca a Iria en las profundidades") : TEXT("Iria derrotada · Vuelve a la nave")));
 }
 
 FVector APlanetaMinas::PuntoBotinQA(bool Trampa,float* Lado) const

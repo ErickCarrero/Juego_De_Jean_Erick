@@ -261,6 +261,7 @@ private:
 	void ActualizarPatrulla(float Dt);
 	FVector UltimoCentinela=FVector::ZeroVector;
 	int32 MaxJugadores=1;
+	double TiempoPatrulla=0;
 	int32 TurnoOla=0;
 	void ReiniciarEncuentros();
 	void ActualizarEncuentros(float Dt);

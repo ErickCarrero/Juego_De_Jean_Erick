@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "IdiomaJE.h"
 #include "Tempestad.h"
 #include "Components/CapsuleComponent.h"
 #include "EfectosFab.h"
@@ -17,6 +18,7 @@
 #include "Components/AudioComponent.h"
 #include "TimerManager.h"
 #include "Distrito.h"
+#include "ArcoVisualJE.h"
 #include "Forja.h"
 #include "Components/PointLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -30,6 +32,7 @@
 #include "MonstruoPrueba.h"
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
+#include "RedVeta.h"
 #include "EquipoJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
@@ -535,7 +538,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	SinDano += DeltaTime;
 	Destello = FMath::Max(0.f, Destello - DeltaTime * 2.5f);
 	Gracia = FMath::Max(0.f, Gracia - DeltaTime);
-	if (Partida && !EstaMuerto() && !GetWorld()->IsPaused() && !(Bloqueado && Bloqueado()) && Zona && Zona()==EZona::Veta)
+	if (Partida && !EnPatrulla() && !EstaMuerto() && !GetWorld()->IsPaused() && !(Bloqueado && Bloqueado()) && Zona && Zona()==EZona::Veta)
 		Partida->AvanzarExpedicion(DeltaTime);
 	if (!EstaMuerto() && SinDano > 4.f)
 	{
@@ -649,6 +652,10 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	}
 	const bool TeclaQ=UMovimientoFilo::Pulsada(C,IAEsquivar) || (!bArcher && (EntradaRed&32));
 	const bool bEsqAhora=!bArcher && TeclaQ;
+	// Salir antes de resolver el primer ataque, incluso si se dispara sin caminar.
+	// El bit 32 de Archer selecciona munición y se mantiene activo con fuego.
+	if(bLibre && EsperandoSalida() && (bIzqAhora || bDerAhora || bQAhora || bRAhora || bFAhora || bEsqAhora))
+		Explorador->IniciarMarcha();
 	if(bArcher && C->IsLocallyControlled() && bLibre && TeclaQ && !bEsq)
 	{
 		bFuego=!bFuego;
@@ -1042,6 +1049,17 @@ void UKitFilo::PrepararPruebaCombate()
 		Despues(6.65f,[this,Monstruo]()
 		{
 			UE_LOG(LogTemp,Display,TEXT("RESPUESTA mismo_piso=%d"),int32(Monstruo.IsValid() && Monstruo->EstaPreparando()));
+			if(Monstruo.IsValid())
+			{
+				bPremioEsquiva=false;
+				CdEsquivar=.6f;
+				const float Antes=VidaActual();
+				RecibirGolpe(Monstruo.Get(),10.f,true);
+				const float TrasGolpe=VidaActual();
+				RecibirGolpe(Monstruo.Get(),10.f,true);
+				UE_LOG(LogTemp,Display,TEXT("RESPUESTA impacto_sin_premio=%d"),int32(TrasGolpe<Antes &&
+					VidaActual()==TrasGolpe && !Esquivando() && !bPremioEsquiva && CdEsquivar==.6f && PulsoHerida()>0));
+			}
 			GEngine->Exec(GetWorld(),TEXT("quit"));
 		});
 		return;
@@ -2079,7 +2097,7 @@ void UKitFilo::PasoFantasma()
 	}
 	if (CdPaso > 0.f)
 	{
-		Mensaje(FString::Printf(TEXT("Paso fantasma en %.0fs"), FMath::CeilToFloat(CdPaso)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		Mensaje(JE_FORMATO("Paso fantasma en %.0fs", "Ghost Step in %.0fs", FMath::CeilToFloat(CdPaso)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
 		return;
 	}
 	AEnemigoJE* M = ObjetivoApuntado();
@@ -2229,7 +2247,7 @@ void UKitFilo::EmpezarCirculo()
 	}
 	if (CdCirculo > 0.f)
 	{
-		Mensaje(FString::Printf(TEXT("Circulo de filos en %.0fs"), FMath::CeilToFloat(CdCirculo)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		Mensaje(JE_FORMATO("Circulo de filos en %.0fs", "Circle of Blades in %.0fs", FMath::CeilToFloat(CdCirculo)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
 		return;
 	}
 	if (Combate)
@@ -2398,6 +2416,12 @@ float UKitFilo::ProgresoFoco() const
 	return Combate && Combate->Cargando() ? Combate->Carga() : 0.f;
 }
 
+bool UKitFilo::EsperandoSalida() const
+{
+	const auto* E=Explorador.Get();
+	return E && E->EnRampaInicial;
+}
+
 void UKitFilo::RecibirVeneno(float Dano)
 {
 	// Una dosis no causa retroceso ni abre otra ventana de parry.
@@ -2411,6 +2435,13 @@ void UKitFilo::RecibirVeneno(float Dano)
 		UE_LOG(LogTemp,Display,TEXT("SIMA veneno vida=%.1f"),VidaActual());
 	if(VidaActual()<=0) Morir();
 	else Mensaje(TEXT("Veneno"),FLinearColor(.59f,1,.17f),.72f);
+}
+
+void UKitFilo::MarcarHerida(float Rumbo)
+{
+	// Guardar el rumbo del golpe, nunca seguir al enemigo tras el impacto.
+	YawHerida=Rumbo;
+	FinRumboHerida=Reloj+.72f;
 }
 
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
@@ -2431,7 +2462,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	}
 	if (Invulnerable > 0.f)
 	{
-		if (!bPremioEsquiva && Invulnerable >= .29f)
+		if (bVentanaEsquiva && !bPremioEsquiva && Invulnerable >= .29f)
 		{
 			bPremioEsquiva = true;
 			CdEsquivar = FMath::Max(Ocupado,CdEsquivar-.15f);
@@ -2499,13 +2530,21 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
 	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	static TAutoConsoleVariable<float> Proteccion(TEXT("je.Proteccion"),.4f,TEXT("Segundos de proteccion tras recibir dano"));
+	bVentanaEsquiva=false;
 	Invulnerable = FMath::Max(0.f, Proteccion.GetValueOnGameThread());
 	const float AnteriorVida = VidaActual();
 	FijarVida(VidaActual() - UAtributosJE::ReducirPorDefensa(Dano, Defensa));
 	if (VidaActual()>0)
 	{
 		AudioJE::Local(C,TEXT("Jugador_Herida"));
-		if (AnteriorVida>VidaMaxima()*.25f && VidaActual()<=VidaMaxima()*.25f) AudioJE::Local(C,TEXT("Jugador_Pulso"));
+		const bool Umbral=AnteriorVida>VidaMaxima()*.25f && VidaActual()<=VidaMaxima()*.25f;
+		if(Umbral) AudioJE::Local(C,TEXT("Jugador_Pulso"));
+		if(Monstruo && VidaActual()<AnteriorVida && !Hacia.IsNearlyZero())
+		{
+			MarcarHerida(Hacia.Rotation().Yaw);
+			if(Explorador.IsValid() && C->HasAuthority() && !C->IsLocallyControlled())
+				Explorador->AvisarHerida(YawHerida,Umbral);
+		}
 	}
 	if(bPasajero)
 		if(auto* Carro=Cast<ACarretillaJE>(C->GetAttachParentActor())) Carro->Bajar(true);
@@ -2564,6 +2603,8 @@ void UKitFilo::Morir()
 	AccionGuardada = EAccionGuardadaFilo::Nada;
 	if (!bPrueba) Pendientes.Reset();
 	Heridas.Reset();
+	BlancoAturdido.Reset();
+	FinConfirmacionAturde=FinConfirmacionEspalda=FinConfirmacionRayo=FinRumboHerida=0;
 	MostrarBurbuja(false);
 	VolarSaetas(0.f);
 	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
@@ -2575,7 +2616,7 @@ void UKitFilo::Morir()
 	if (Partida)
 	{
 		const FString Perdido = Partida->Resumen();
-		TextoMuerte = FString::Printf(TEXT("Bajas de la partida: %d\n%s"), Partida->Bajas(),
+		TextoMuerte = JE_FORMATO("Bajas de la partida: %d\n%s", "Run kills: %d\n%s", Partida->Bajas(),
 			Perdido.IsEmpty() ? TEXT("No llevabas objetos") : *((ZonaMuerte==EZona::Sala ? TEXT("Conservas: ") : TEXT("Perdiste: ")) + Perdido));
 	}
 	EsquivaHasta = -1.f;
@@ -2638,7 +2679,7 @@ void UKitFilo::Picada()
 	}
 	if (CdPicada > 0.f)
 	{
-		Mensaje(FString::Printf(TEXT("Picada en %.0fs"), FMath::CeilToFloat(CdPicada)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
+		Mensaje(JE_FORMATO("Picada en %.0fs", "Plunge in %.0fs", FMath::CeilToFloat(CdPicada)), FLinearColor(0.7f, 0.7f, 0.7f), 0.6f);
 		return;
 	}
 	if (Combate->PedirPicada())
@@ -2692,6 +2733,7 @@ void UKitFilo::Esquivar()
 		Orla(C->GetActorLocation()-FVector(0,0,66),FVector::UpVector,98,.25f);
 	}
 	Invulnerable = 0.42f;
+	bVentanaEsquiva = true;
 	bPremioEsquiva = false;
 	CdEsquivar = EsperaEsquivar;
 	Avisar(EtiquetasJE::Evento_Esquivar);
@@ -3502,7 +3544,7 @@ void UKitFilo::ColocarArco()
 	const auto R=C->GetActorRotation();
 	auto* M=C->GetMesh();
 	// Centro de la empuñadura entre el pulgar y el dedo medio.
-	const FVector Mano=FMath::Lerp(M->GetSocketLocation(TEXT("middle_01_l")),M->GetSocketLocation(TEXT("thumb_03_l")),.49);
+	const FVector Mano=ArcoVisualJE::Empunadura(*M);
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
@@ -3516,10 +3558,7 @@ void UKitFilo::ColocarArco()
 	// para que ninguna de las palas de 78 cm se incline hacia las costillas.
 	const FVector Arriba=FVector::UpVector;
 	const FVector Izquierda=-C->GetActorRightVector();
-	const FVector Radial=(Mano-Pecho).GetSafeNormal2D(UE_SMALL_NUMBER,Izquierda);
-	const FVector Tangente=FVector::CrossProduct(Arriba,Radial);
-	const FVector EjeReposo=(Arriba+Tangente*.66).GetSafeNormal();
-	const FQuat Reposo=FRotationMatrix::MakeFromZX(EjeReposo,Tangente).ToQuat();
+	const FQuat Reposo=ArcoVisualJE::Reposo(Mano,Pecho,Izquierda);
 	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
 	const double Retorno=(!Tensando && !GuardarArco) ? FMath::SmoothStep(0.,.19,double(FinSueltaVisual-Reloj)) : 0.;
 	const FVector EjeTiro=FMath::Lerp(Direccion,(R.Vector()+Izquierda*.35).GetSafeNormal(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
@@ -3539,13 +3578,13 @@ void UKitFilo::ColocarArco()
 	const FRotator Giro=GuardarArco ? FRotationMatrix::MakeFromZX(EjeGuardado,Izquierda).Rotator() : EnMano.Rotator();
 	const FVector Centro=GuardarArco ? Espalda : Mano;
 	Poner(0,Centro,Giro,true);
-	Poner(1,Daga ? Der : M->GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0)),
+	Poner(1,Daga ? Der : ArcoVisualJE::DagaEnCintura(*M,R),
 		Daga ? M->GetSocketQuaternion(TEXT("hand_r")).RotateVector(FVector(-104.1,-2.4,14.2)).Rotation()
 		     : FRotator(-68,R.Yaw+180,0),true);
-	const FVector Nudo=FMath::Lerp(Centro-Giro.Vector()*9.,Der,Tension);
+	const FVector Nudo=FMath::Lerp(ArcoVisualJE::Nudo(Centro,Giro),Der,Tension);
 	for(int32 I=3;I<5;I++)
 	{
-		const FVector Extremo=Centro+Giro.RotateVector(FVector(-9,0,I==3 ? 78 : -78));
+		const FVector Extremo=ArcoVisualJE::Punta(Centro,Giro,I==3);
 		Poner(I,Extremo,(Extremo-Nudo).Rotation(),true);
 		ArmasArcher[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
 	}
@@ -3799,7 +3838,15 @@ void UKitFilo::VolarSaetas(float Dt)
 				{
 					if(T.Aturde)
 					{
-						if(GetOwner()->HasAuthority()) Blanco->Aturdir(Tempestad::Aturdimiento);
+						if(GetOwner()->HasAuthority())
+						{
+							Blanco->Aturdir(Tempestad::Aturdimiento);
+							if(Blanco->EstaAturdido())
+							{
+								BlancoAturdido=Blanco;
+								FinConfirmacionAturde=Reloj+Tempestad::Aturdimiento;
+							}
+						}
 						Orla(Contacto,FVector::UpVector,72,.23f);
 					}
 					else if(T.Hoja || T.Fuego) Herir(Blanco,!T.Hoja);
@@ -3915,7 +3962,7 @@ void UKitFilo::ForjaUmbral(bool Paso,bool Lluvia,bool Aereo)
 		const int32 Antes=Saetas.Num();
 		CrearSaeta(Centro+FVector(0,0,32),Meta,Tempestad::DanoPaso,3300,3000,.04f,true);
 		if(Saetas.Num()>Antes) Saetas.Last().Aturde=true;
-		CdPaso=Enfriamiento(EsperaPaso); Invulnerable=.3f; Ocupado=.35f;
+		CdPaso=Enfriamiento(EsperaPaso); Invulnerable=.3f; bVentanaEsquiva=false; Ocupado=.35f;
 	}
 	else if(Lluvia && CdCirculo<=0)
 	{
@@ -4039,7 +4086,11 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 						const auto Tipo=EtiquetasJE::Ataque_Ligero.GetTag();
 						const float Hecho=Combate ? Combate->GolpeDirecto(*It,Fuerza,Tipo,0,0,FImpactoJE(),Yo->GetActorLocation(),true)
 							: ULibreriaCombateJE::AplicarDano(*It,ULibreriaCombateJE::CalcularDano(Yo,Fuerza,Tipo,Yo->GetActorLocation()));
-						if(Espalda && (Hecho>0 || !Yo->HasAuthority())) Herir(*It,false);
+						if(Espalda && (Hecho>0 || !Yo->HasAuthority()))
+						{
+							Herir(*It,false);
+							if(Hecho>0) FinConfirmacionEspalda=Reloj+1.25f;
+						}
 						if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher"))) UE_LOG(LogTemp,Display,TEXT("ARCHER daga impacto"));
 					}
 				}

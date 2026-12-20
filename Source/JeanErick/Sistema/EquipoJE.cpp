@@ -242,6 +242,13 @@ void UComponenteEquipoJE::AplicarVaina(USkeletalMeshComponent* Arma)
 		Arma->SetLeaderPoseComponent(Cuerpo);
 		return;
 	}
+	ColocarEnCintura(Cuerpo,Arma,Vaina);
+}
+
+void UComponenteEquipoJE::ColocarEnCintura(USkeletalMeshComponent* Cuerpo,USkeletalMeshComponent* Arma,FVector Desplazamiento)
+{
+	const USkeletalMesh* Malla=Arma ? Arma->GetSkeletalMeshAsset() : nullptr;
+	if(!Cuerpo || !Malla) return;
 	// A la cintura, del lado izquierdo: deja de seguir la pose (queda en la pose de referencia) y se cuelga de la
 	// pelvis con la empunadura adelante y la punta hacia atras y abajo.
 	const FReferenceSkeleton& Ref = Malla->GetRefSkeleton();
@@ -257,7 +264,7 @@ void UComponenteEquipoJE::AplicarVaina(USkeletalMeshComponent* Arma)
 	const FHojaLocalJE H = MedirHoja(Malla);
 	const FVector Hoja = H.bOk ? H.Punta.GetSafeNormal() : FVector(-1.f, 0.f, 0.f);
 	// En el espacio del personaje (X adelante, Y derecha, Z arriba).
-	const FVector Empunadura = PelvisActor.GetLocation() + FVector(Vaina.X, Vaina.Y, Vaina.Z);
+	const FVector Empunadura = PelvisActor.GetLocation() + Desplazamiento;
 	const FVector Hacia = FVector(-0.86f, -0.12f, -0.5f).GetSafeNormal();
 	const FQuat RotHoja = FRotationMatrix::MakeFromXZ(Hoja, FVector::UpVector).ToQuat();
 	const FQuat RotDeseada = FRotationMatrix::MakeFromXZ(Hacia, FVector(0.f, -1.f, 0.f)).ToQuat();

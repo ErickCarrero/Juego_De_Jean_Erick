@@ -12,6 +12,7 @@
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "ImpactosArcher.h"
 #include "KitFilo.generated.h"
 
 struct FImpactoJE;
@@ -150,7 +151,9 @@ public:
 	TFunction<FTransform(EZona)> PuntoReaparicion;
 	EZona ZonaMuerte = EZona::Tienda;
 	FText DestinoMuerte() const;
-	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f; }
+	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f || EsperandoSalida(); }
+	bool EsperandoSalida() const;
+	bool EnPatrulla() const { return Explorador.IsValid(); }
 	float Gracia = 0.f;
 
 	// Ajustes
@@ -199,6 +202,7 @@ public:
 	float AtaquePrimario() const { return bArcher ? FlechaBase : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
 	bool UsaFuego() const { return bFuego; }
+	FImpactosArcherJE ImpactosArcher() const;
 	bool EnHumo() const { return bArcher && HumoRestante>0.f && !EstaMuerto(); }
 	float FraccionHumo() const { return HumoRestante/2.f; }
 	uint32 GolpesRecibidos = 0;
@@ -213,7 +217,9 @@ public:
 		const float T = SinUsarKatana - TiempoParaEnvainar;
 		return FMath::SmoothStep(-.44f,-.055f,T)*(1.f-FMath::SmoothStep(.035f,.39f,T));
 	}
-	bool EsInvulnerable() const { return Invulnerable > 0.f; }
+	bool Esquivando() const { return bVentanaEsquiva && Invulnerable > 0.f; }
+	float PulsoHerida() const { return FMath::Clamp((FinRumboHerida-Reloj)/.72f,0.f,1.f); }
+	float RumboHerida() const { return YawHerida; }
 	float ProgresoFoco() const;
 	float PulsoContacto() const { return FMath::Clamp((FinContacto-Reloj)/.155f,0.f,1.f); }
 	bool ContactoFuerte() const { return bContactoFuerte; }
@@ -246,6 +252,9 @@ private:
 		float Proxima;
 	};
 	TArray<FHeridaArcher> Heridas;
+	TWeakObjectPtr<AEnemigoJE> BlancoAturdido;
+	float FinConfirmacionAturde=0, FinConfirmacionEspalda=0, FinConfirmacionRayo=0;
+	uint8 SaltosConfirmados=0;
 	void Herir(AEnemigoJE* Rival,bool Fuego);
 	void ActualizarHeridas();
 	void ArcoElectrico(FVector A,FVector B);
@@ -347,6 +356,7 @@ private:
 	friend class UInterfazJE;
 	friend class ANaveTiendaBlockout;
 	friend class AExploradorVeta;
+	TWeakObjectPtr<class AExploradorVeta> Explorador;
 	uint8 EntradaRed=0;
 	TWeakObjectPtr<class ULocalPlayer> JugadorHud;
 	static constexpr float DuracionMuerte = 2.8f;
@@ -467,6 +477,9 @@ private:
 	float FinContacto = -1.f;
 	bool bContactoFuerte = false;
 	bool bPremioEsquiva = false;
+	bool bVentanaEsquiva = false;
+	float YawHerida=0,FinRumboHerida=0;
+	void MarcarHerida(float Rumbo);
 	FVector DireccionEsquiva = FVector::ZeroVector;
 	void PedirEsquiva();
 	/** Ataque o habilidad apretado antes de tiempo: sale en cuanto la tabla de cancelaciones del combate

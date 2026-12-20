@@ -572,7 +572,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	if(Objetivo.IsValid())
 	{
 		const auto* Kit=Objetivo->FindComponentByClass<UKitFilo>();
-		if(Kit && Kit->EnHumo())
+		if(Kit && (Kit->EnHumo() || Kit->EnGracia()))
 		{
 			Objetivo.Reset();
 			if(AcechaEnSima()) { HastaRastro=-1.f; FinAcecho=0.f; }

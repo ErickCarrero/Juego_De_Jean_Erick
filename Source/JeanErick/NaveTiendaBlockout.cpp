@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "IdiomaJE.h"
 #include "CarretillaJE.h"
 #include "Sistema/EquipoJE.h"
 #include "Sistema/BotinNahra.h"
@@ -1672,7 +1673,7 @@ void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
 	VentasCiclo+=Pago;
 	if(VentasCiclo>=MetaCiclo())
 	{
-		ResumenCiclo=FString::Printf(TEXT("Cuota cumplida · %d cr vendidos"),VentasCiclo);
+		ResumenCiclo=JE_FORMATO("Cuota cumplida · %d cr vendidos", "Quota reached · %d cr sold",VentasCiclo);
 		HastaResumen=GetWorld()->GetTimeSeconds()+7;
 		++Ciclo;
 		ViajesCiclo=VentasCiclo=0;
@@ -1780,7 +1781,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 		{
 			const int32 N=Carro->Descargar(Base.Get());
 			Carro->Soltar();
-			MostrarAviso(FString::Printf(TEXT("%d a bordo · %d en el vagón"),N,Carro->Cantidad()),Peon->GetActorLocation(),FColor::Cyan);
+			MostrarAviso(JE_FORMATO("%d a bordo · %d en el vagón", "%d on board · %d in cart",N,Carro->Cantidad()),Peon->GetActorLocation(),FColor::Cyan);
 		}
 		return true;
 	}
@@ -1812,6 +1813,15 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if(bRotulosEnIngles!=IdiomaJE::Ingles())
+	{
+		bRotulosEnIngles=IdiomaJE::Ingles();
+		CartelVentas->SetText(IdiomaJE::Texto(TEXT("VENTAS")));
+		CartelTablero->SetText(IdiomaJE::Texto(TEXT("CONTRATOS")));
+		CartelMisiones->SetText(IdiomaJE::Texto(TEXT("MISIONES")));
+		CartelComputadora->SetText(IdiomaJE::Texto(TEXT("A LA NAVE")));
+		CartelEntrenamiento->SetText(IdiomaJE::Texto(TEXT("ENTRENAMIENTO")));
+	}
 	// El contorno de la cabina delineaba cada particula del salto, incluso en el fundido.
 	const bool EnTunel=Viaje.IsValid() && Viaje->EnTunel();
 	if (Postproceso && EnTunel!=bSinContornoSalto)
@@ -1903,7 +1913,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			Carro=true;
 			const auto* E=Jugador->FindComponentByClass<UComponenteEquipoJE>();
 			const bool Conservar=F->Equipable() && E && !(E->ColeccionVeta & (1<<F->Id));
-			AyudaCarretilla=FString::Printf(TEXT("[E] Vender %s · %d cr%s"),F->Nombre,Cargada->Valor,
+			AyudaCarretilla=JE_FORMATO("[E] Vender %s · %d cr%s", "[E] Sell %s · %d cr%s",F->Nombre,Cargada->Valor,
 				Conservar ? TEXT("    [Y] Conservar") : F->Equipable() ? TEXT(" · Ya en arsenal") : TEXT(""));
 			if(Conservar) AyudaCarretilla+=FString(TEXT("\nBiológica · "))+F->Efecto;
 			if(Conservar && PC->WasInputKeyJustPressed(EKeys::Y))
@@ -2169,7 +2179,7 @@ bool ANaveTiendaBlockout::ConservarNahra(APawn* Jugador)
 	Cargada.Reset();
 	M->Destroy();
 	GuardarEconomia();
-	ResumenCiclo=FString::Printf(TEXT("Biológica · %s\n%s"),F->Nombre,F->Efecto);
+	ResumenCiclo=JE_FORMATO("Biológica · %s\n%s", "Biological · %s\n%s",F->Nombre,F->Efecto);
 	HastaResumen=GetWorld()->GetTimeSeconds()+5;
 	AudioJE::Local(Jugador,TEXT("Objetos_Tomar"));
 	return true;
@@ -2197,7 +2207,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 				AudioJE::Local(Jugador,TEXT("Mercado_Cumplido"));
 				C.bCumplido = true;
 				Pago += C.Bono;
-				Texto = FString::Printf(TEXT("Contrato cumplido!  +%d cr"), Pago);
+				Texto = JE_FORMATO("Contrato cumplido!  +%d cr", "Contract complete!  +%d cr", Pago);
 				ContratoActivo = INDEX_NONE;
 			}
 			else
@@ -2405,14 +2415,14 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 		HojaVolando = INDEX_NONE;
 		ColocarHojas();      // vuelve a su sitio (oculta) por si se reinicia
 		ActualizarTablero();
-		MostrarGanancia(FString::Printf(TEXT("Contrato #%d aceptado"), Indice + 1));
+		MostrarGanancia(JE_FORMATO("Contrato #%d aceptado", "Contract #%d accepted", Indice + 1));
 		InicioGanancia = PosicionTablero() + FVector(0.f, 0.f, 250.f);
 	}
 }
 
 FString ANaveTiendaBlockout::EconomiaHud() const
 {
-	return FString::Printf(TEXT("Créditos %d   ·   Cuota %d/%d"),Creditos,VentasCiclo,MetaCiclo());
+	return JE_FORMATO("Créditos %d   ·   Cuota %d/%d", "Credits %d   ·   Quota %d/%d",Creditos,VentasCiclo,MetaCiclo());
 }
 
 FString ANaveTiendaBlockout::TextoHud() const
@@ -2423,7 +2433,7 @@ FString ANaveTiendaBlockout::TextoHud() const
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
 	if (FilaCaja.Num() > 0)
 	{
-		Texto += FString::Printf(TEXT("\nClientes esperando en caja: %d"), FilaCaja.Num());
+		Texto += JE_FORMATO("\nClientes esperando en caja: %d", "\nCustomers waiting at checkout: %d", FilaCaja.Num());
 	}
 	return Texto;
 }
@@ -2435,8 +2445,8 @@ FString ANaveTiendaBlockout::TextoContrato() const
 		return FString();
 	}
 	const FContratoNave& C = Contratos[ContratoActivo];
-	return FString::Printf(TEXT("CONTRATO #%d\nTraer %d x %s   (%d/%d)\nBono: %d cr  -  entrega en el mostrador de ventas"),
-		ContratoActivo + 1, C.Cantidad, *C.Muestra, C.Entregadas, C.Cantidad, C.Bono);
+	return JE_FORMATO("CONTRATO #%d\nTraer %d x %s   (%d/%d)\nBono: %d cr  -  entrega en el mostrador de ventas", "CONTRACT #%d\nBring %d x %s   (%d/%d)\nBonus: %d cr  -  deliver at checkout",
+		ContratoActivo + 1, C.Cantidad, *IdiomaJE::Tr(C.Muestra), C.Entregadas, C.Cantidad, C.Bono);
 }
 
 FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const
@@ -2461,7 +2471,7 @@ bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, in
 		return false;
 	}
 	const FContratoNave& C = Contratos[ContratoActivo];
-	Texto = FString::Printf(TEXT("Entrega %s en caja · bono +%d cr"), *C.Muestra, C.Bono);
+	Texto = JE_FORMATO("Entrega %s en caja · bono +%d cr", "Deliver %s at checkout · bonus +%d cr", *IdiomaJE::Tr(C.Muestra), C.Bono);
 	Entregadas = C.Entregadas;
 	Pedidas = C.Cantidad;
 	return true;
@@ -2535,7 +2545,7 @@ void ANaveTiendaBlockout::CrearHud()
 					})
 					.Text_Lambda([Yo]()
 					{
-						return Yo.IsValid() ? FText::FromString(Yo->TextoAviso) : FText::GetEmpty();
+						return Yo.IsValid() ? IdiomaJE::Texto(Yo->TextoAviso) : FText::GetEmpty();
 					})
 				]
 			]
@@ -2561,7 +2571,7 @@ void ANaveTiendaBlockout::CrearHud()
 				.ColorAndOpacity(EstiloUI::Ambar)
 				.Text_Lambda([Yo]()
 				{
-					return Yo.IsValid() ? FText::FromString(Yo->TextoHud()) : FText::GetEmpty();
+					return Yo.IsValid() ? IdiomaJE::Texto(Yo->TextoHud()) : FText::GetEmpty();
 				})
 			]
 		]
@@ -2588,7 +2598,7 @@ void ANaveTiendaBlockout::CrearHud()
 				.ColorAndOpacity(EstiloUI::Claro)
 				.Text_Lambda([Yo]()
 				{
-					return Yo.IsValid() ? FText::FromString(Yo->TextoContrato()) : FText::GetEmpty();
+					return Yo.IsValid() ? IdiomaJE::Texto(Yo->TextoContrato()) : FText::GetEmpty();
 				})
 			]
 		];
@@ -2664,7 +2674,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
 		{
-			Texto = FString::Printf(TEXT("[E] Elegir rumbo (ahora: %s)"), *Base->NombreMundo(Base->Rumbo()));
+			Texto = JE_FORMATO("[E] Elegir rumbo (ahora: %s)", "[E] Set course (now: %s)", *IdiomaJE::Tr(Base->NombreMundo(Base->Rumbo())));
 			Color = FColor(150, 230, 255);
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionCasillero(), 230.f))
@@ -2673,7 +2683,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			{
 				if (Base->HayCasillaLibre())
 				{
-					Texto = FString::Printf(TEXT("[E] Guardar %s en tu casillero"), *Cargada->Nombre);
+					Texto = JE_FORMATO("[E] Guardar %s en tu casillero", "[E] Store %s in your locker", *IdiomaJE::Tr(Cargada->Nombre));
 				}
 				else
 				{
@@ -2683,7 +2693,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else if (Base->NumGuardadas() > 0)
 			{
-				Texto = FString::Printf(TEXT("[E] Sacar %s del casillero"), *Base->UltimaGuardada());
+				Texto = JE_FORMATO("[E] Sacar %s del casillero", "[E] Take %s out of the locker", *IdiomaJE::Tr(Base->UltimaGuardada()));
 			}
 			else
 			{
@@ -2694,7 +2704,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		else 		if (bCercaVentas && PrimeroEnFila())
 		{
 			const AClienteNave* Cliente = PrimeroEnFila();
-			Texto = FString::Printf(TEXT("[E] Cobrar a %s  (+%d cr)"), *Cliente->NombreEspecie, Cliente->Precio);
+			Texto = JE_FORMATO("[E] Cobrar a %s  (+%d cr)", "[E] Check out %s  (+%d cr)", *Cliente->NombreEspecie, Cliente->Precio);
 			Color = FColor(255, 215, 90);
 		}
 		else if (Cargada.IsValid())
@@ -2703,7 +2713,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			{
 				if (EsDelContrato(Cargada.Get()))
 				{
-					Texto = FString::Printf(TEXT("[E] Entregar %s para el contrato"), *Cargada->Nombre);
+					Texto = JE_FORMATO("[E] Entregar %s para el contrato", "[E] Deliver %s for the contract", *IdiomaJE::Tr(Cargada->Nombre));
 					Color = FColor(255, 215, 90);
 				}
 				else
@@ -2722,7 +2732,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 				}
 				else
 				{
-					Texto = FString::Printf(TEXT("[E] Poner a la venta %s  (%d cr)"), *Cargada->Nombre, PrecioDe(Cargada.Get()));
+					Texto = JE_FORMATO("[E] Poner a la venta %s  (%d cr)", "[E] Put %s up for sale  (%d cr)", *IdiomaJE::Tr(Cargada->Nombre), PrecioDe(Cargada.Get()));
 				}
 			}
 			else if (JaulaCercana(Jugador) != INDEX_NONE)
@@ -2736,12 +2746,12 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 				}
 				else
 				{
-					Texto = FString::Printf(TEXT("[E] Guardar %s  (%s)"), *Cargada->Nombre, Cargada->bVivo ? TEXT("va a crecer") : TEXT("no crece"));
+					Texto = JE_FORMATO("[E] Guardar %s  (%s)", "[E] Store %s  (%s)", *IdiomaJE::Tr(Cargada->Nombre), *IdiomaJE::Tr(Cargada->bVivo ? TEXT("va a crecer") : TEXT("no crece")));
 				}
 			}
 			else
 			{
-				Texto = FString::Printf(TEXT("%s · %d cr · %s · [E] Interactuar · [G] Soltar"), *Cargada->Nombre, Cargada->Valor, Cargada->Pesada() ? TEXT("Dos manos") : TEXT("Una mano"));
+				Texto = JE_FORMATO("%s · %d cr · %s · [E] Interactuar · [G] Soltar", "%s · %d cr · %s · [E] Interact · [G] Drop", *IdiomaJE::Tr(Cargada->Nombre), Cargada->Valor, *IdiomaJE::Tr(Cargada->Pesada() ? TEXT("Dos manos") : TEXT("Una mano")));
 				Donde = Jugador->GetActorLocation() + FVector(0.f, 0.f, 130.f);
 				Color = FColor(220, 220, 220);
 			}
@@ -2749,7 +2759,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		else if (JaulaCercana(Jugador) != INDEX_NONE && EnJaula[JaulaCercana(Jugador)].IsValid())
 		{
 			const int32 J = JaulaCercana(Jugador);
-			Texto = FString::Printf(TEXT("[E] Sacar %s  (%d cr)"), *EnJaula[J]->Nombre, EnJaula[J]->Valor);
+			Texto = JE_FORMATO("[E] Sacar %s  (%d cr)", "[E] Take %s  (%d cr)", *IdiomaJE::Tr(EnJaula[J]->Nombre), EnJaula[J]->Valor);
 			Donde = PosicionJaula(J) + GetActorUpVector() * 230.f;
 		}
 		else if (bJugadorCerca)
@@ -2768,13 +2778,13 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			else if (Contratos.IsValidIndex(ContratoActivo))
 			{
 				const FContratoNave& C = Contratos[ContratoActivo];
-				Texto = FString::Printf(TEXT("Ya tienes un contrato: %s %d/%d"), *C.Muestra, C.Entregadas, C.Cantidad);
+				Texto = JE_FORMATO("Ya tienes un contrato: %s %d/%d", "Active contract: %s %d/%d", *IdiomaJE::Tr(C.Muestra), C.Entregadas, C.Cantidad);
 				Color = FColor(255, 215, 90);
 			}
 			else if (Hoja != INDEX_NONE)
 			{
 				const FContratoNave& C = Contratos[Hoja];
-				Texto = FString::Printf(TEXT("[E] Tomar contrato #%d  (bono %d cr)"), Hoja + 1, C.Bono);
+				Texto = JE_FORMATO("[E] Tomar contrato #%d  (bono %d cr)", "[E] Take contract #%d  (bonus %d cr)", Hoja + 1, C.Bono);
 				Donde = Hojas[Hoja]->GetComponentLocation() + GetActorTransform().TransformVector(FVector(0.f, 25.f, 110.f));
 			}
 			else
@@ -2798,19 +2808,19 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = FString::Printf(TEXT("[E] Quitar %s de la venta"), *EnVenta[Ex]->Nombre);
+				Texto = JE_FORMATO("[E] Quitar %s de la venta", "[E] Take %s off display", *EnVenta[Ex]->Nombre);
 			}
 		}
 		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
 		{
-			Texto = FString::Printf(TEXT("[E] Recoger %s    ·    %d cr"), *Muestra->Nombre, Muestra->Valor);
+			Texto = JE_FORMATO("[E] Recoger %s    ·    %d cr", "[E] Pick up %s    ·    %d cr", *IdiomaJE::Tr(Muestra->Nombre), Muestra->Valor);
 			Donde = Muestra->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 		}
 	}
 
 	if(!AyudaCarretilla.IsEmpty()) Texto=AyudaCarretilla;
 	else if(ObjetivoCaptura.IsValid())
-		Texto=FString::Printf(TEXT("[E] Mantén para capturar · %d %%"), FMath::FloorToInt(TiempoCaptura*100.f/1.5f));
+		Texto=JE_FORMATO("[E] Mantén para capturar · %d %%", "[E] Hold to capture · %d %%", FMath::FloorToInt(TiempoCaptura*100.f/1.5f));
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
 	CartelUsar->SetVisibility(false);
@@ -2821,7 +2831,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	if (Texto.Len() > 4 && Texto[0] == TEXT('[') && Texto[2] == TEXT(']'))
 	{
 		TeclaAviso = Texto.Mid(1, 1);
-		TextoAviso = Texto.Mid(4).TrimStart();
+		TextoAviso = IdiomaJE::Tr(Texto).Mid(4).TrimStart();
 	}
 	if (Ultimo!=TextoAviso) CambioAviso=GetWorld()->GetTimeSeconds();
 	(void)Donde;

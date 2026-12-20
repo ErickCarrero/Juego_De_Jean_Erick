@@ -62,6 +62,7 @@ public:
 	/** Segundos jugados en esta partida (se detiene con la pausa). */
 	float Tiempo() const;
 	void AvanzarExpedicion(float Dt) { TiempoActivo += Dt; }
+	void SincronizarTiempoPatrulla(double Segundos) { TiempoActivo=Segundos; }
 	/** Nivel del personaje en esta partida: sube con la experiencia de las bajas (vuelve a 1 en otra partida).
 	 *  Por ahora solo se muestra: no cambia las estadisticas. */
 	int32 Nivel() const { return NivelPartida; }

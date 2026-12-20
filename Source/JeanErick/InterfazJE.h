@@ -34,6 +34,7 @@ struct JEANERICK_API FOpcionesJE
 	bool bSangre = true;
 	int32 PerfilLuz = 1;
 	bool bPasos = true;
+	bool bIngles = false;
 
 	static FOpcionesJE& Get();
 	void Guardar() const;

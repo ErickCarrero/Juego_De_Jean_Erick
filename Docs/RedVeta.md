@@ -2,6 +2,18 @@
 
 Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también simula la partida y acepta un invitado. Los jugadores empiezan en la colonia y pueden viajar juntos a Puerto Madera para vender la carga y volver a la misma mina.
 
+## Primera salida
+
+Puedes esperar a tu compañero en el punto de llegada. La protección es individual y termina al alejarte más de 1,2 m en horizontal, saltar más de 95 cm, usar una acción de combate, entrar en la nave, tomar carga, usar el vagón o abrir un cofre. Puedes girar la cámara o elegir munición con Q de Archer mientras esperas. Regresar a la rampa no reactiva la protección.
+
+El reloj de dificultad avanza una vez por segundo mientras al menos uno esté vivo y activo en la mina. Cada 90 segundos sube el nivel de los enemigos. Un invitado que entra tarde comparte ese nivel. La espera en la rampa de un jugador no congela la expedición del otro.
+
+Debajo de las llaves aparecen el retrato, el nombre de juego y la vida del compañero. Tu propia ficha conserva el nivel, la experiencia y la especialidad. Al recibir un golpe directo, un arco rojo marca brevemente la dirección del impacto aunque gires la cámara.
+
+## Selección en red
+
+Abre Pausa → Personajes para ver a la patrulla. El rol de la sesión permanece asignado. Puedes inspeccionar al otro personaje sin cambiar de cuenta. La vista admite hasta cuatro figuras y la partida nativa mantiene dos jugadores. Cerrar el menú devuelve el control sin pausar al otro jugador.
+
 ## Antes de entrar
 
 - Ambos necesitan la misma revisión de main, los archivos de Git LFS, Unreal Engine 5.9, herramientas C++ del proyecto y Node.js 22 o posterior. Con el juego y el editor cerrados, sincronizad con `git pull --ff-only origin main` y `git lfs pull`. Si el motor está en otra ruta, define UE59 con la carpeta UE_5.9.
@@ -10,10 +22,10 @@ Cada PC ejecuta Unreal 5.9 con una cámara propia. El equipo anfitrión también
 
 ## Entrar
 
-1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar.
+1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar. Tras elegir el rol, escribe un nombre de hasta 16 letras, números, guiones o guiones bajos. Enter usa Filo o Archer. El nombre solo afecta a la ficha.
 2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca Filo en la mina.
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
-4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. En el HUD se ve la vida y distancia del compañero.
+4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. Comprueba la ficha del compañero bajo las llaves.
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **E** en el mango y **W/S** para empujar. Salta encima y pulsa **E** para sentarte. Pulsa **E** otra vez para bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
 6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
 7. Pulsa **E** cerca de una muestra del terreno para recogerla, **E** junto al vagón para guardarla y **E** en terreno libre para soltarla. Con las manos libres, **E** al costado retira la última muestra fuera del apartadero. G se conserva como atajo. La capacidad es de seis. Suelta el manillar antes de manipular la carga.
@@ -56,6 +68,10 @@ Usar dos procesos de desarrollo con los argumentos normales de patrulla, servido
 Buscar en ambos registros `CARGA_QA` con la plataforma a 3620 y después a 0, las dos posiciones en la Sima, `SIMARED aranas=7 matriarcas=1` y dos muestras al morir la jefa. El anfitrión debe registrar una única línea `PATRULLA_BODEGA unidades=1 valor=70`. Los totales de bodega se leen del actor de Filo en las dos instancias.
 
 Para probar persistencia, usa perfiles de prueba nuevos, añade `-Pacifico -GuardarQA -RedEconomiaQA` a la prueba de carga y `-RanuraVeta=3` solo en el servidor. La prueba de economía ahora comprueba que el anfitrión no pueda despegar solo y que el invitado no cobre en la mina. Ambos pasan por la escotilla, venden en el mostrador, pagan la cuota y regresan. Para acortar la prueba se colocan automáticamente junto a los puntos de interacción. Revisa las líneas `PUERTO_PASO`, los dos eventos `PUERTO_ATRAQUE` y la captura `Ventas.png`. Cierra los dos procesos y repite con los mismos directorios, sustituyendo `-RedCargaQA -RedEconomiaQA` por `-ReanudarQA`. Comprueba `REANUDAR_QA` en ambos registros. Estas pruebas escriben en `CuentasQA`, separado del guardado normal.
+
+### Comprobar la salida y el combate
+
+En dos procesos locales de desarrollo usa perfiles nuevos y añade `-RedQA -RedLlegadaQA -RedTempestadQA -PruebaArcher`. Espera a que cargue el anfitrión antes de conectar al invitado. Comprueba `LLEGADA_QA bloqueo=1` y `LLEGADA_QA vulnerable=1` en el servidor. Archer selecciona fuego antes de salir, avanza y activa el reloj. Filo ataca al segundo 4 de expedición y vuelve a su origen al segundo 8 sin recuperar la protección. Compara `equipo` en ambos registros y revisa las capturas `Llegada*.png`. La presencia de efectos y golpes reales depende de la fauna de la partida.
 
 ## Referencia técnica
 

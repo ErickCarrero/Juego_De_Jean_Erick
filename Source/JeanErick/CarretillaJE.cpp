@@ -1,4 +1,5 @@
 #include "CarretillaJE.h"
+#include "IdiomaJE.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "AudioJE.h"
@@ -409,9 +410,9 @@ int32 ACarretillaJE::Descargar(ANaveBase* Nave)
 
 FString ACarretillaJE::EstadoCarga() const
 {
-	FString Estado=FString::Printf(TEXT("Vagón   %d/%d"),Cantidad(),Capacidad);
+	FString Estado=JE_FORMATO("Vagón   %d/%d", "Cart   %d/%d",Cantidad(),Capacidad);
 	if(Robada.IsValid()) Estado+=FString::Printf(TEXT("   ·   ¡Recupera %s!  %.1f s"),*Robada->Nombre,8.f-TiempoHuida);
-	else if(Intento>0) Estado+=FString::Printf(TEXT("   ·   ¡Robo!  %.1f s"),2.5f-Intento);
+	else if(Intento>0) Estado+=JE_FORMATO("   ·   ¡Robo!  %.1f s", "   ·   Theft!  %.1f s",2.5f-Intento);
 	else if(Ladron.IsValid()) Estado+=TEXT("   ·   ¡Defiende la carga!");
 	return Estado;
 }

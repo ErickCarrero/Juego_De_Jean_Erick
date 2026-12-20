@@ -500,6 +500,20 @@ void APartidaVeta::PreLogin(const FString& Options,const FString& Address,const 
 		UGameplayStatics::ParseOption(Options,TEXT("Clave"))!=Clave) ErrorMessage=TEXT("Clave incorrecta");
 	else if(GetNumPlayers()>=2) ErrorMessage=TEXT("Partida llena");
 }
+FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
+{
+	const FString Error=Super::InitNewPlayer(PC,Id,Options,Portal);
+	if(!Error.IsEmpty() || !PC) return Error;
+	FString Alias;
+	for(const TCHAR C:UGameplayStatics::ParseOption(Options,TEXT("Piloto")))
+	{
+		if(FChar::IsAlnum(C) || C=='_' || C=='-') Alias.AppendChar(C);
+		if(Alias.Len()>=16) break;
+	}
+	if(Alias.IsEmpty()) Alias=PC->IsLocalController()?TEXT("Filo"):TEXT("Archer");
+	ChangeName(PC,Alias,false);
+	return Error;
+}
 void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
@@ -533,6 +547,8 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Salud);
+	DOREPLIFETIME(AExploradorVeta,SaludMaxima);
+	DOREPLIFETIME(AExploradorVeta,EnRampaInicial);
 	DOREPLIFETIME(AExploradorVeta,ZonaRed);
 	DOREPLIFETIME(AExploradorVeta,EnPuerto);
 	DOREPLIFETIME(AExploradorVeta,SegundosViaje);
@@ -552,7 +568,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Conduce);
 	DOREPLIFETIME(AExploradorVeta,UbicacionFilo);
 	DOREPLIFETIME(AExploradorVeta,RelojEquipo);
-	DOREPLIFETIME(AExploradorVeta,NivelEquipo);
+	DOREPLIFETIME_CONDITION(AExploradorVeta,Impactos,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,ViasActivas);
 	DOREPLIFETIME(AExploradorVeta,CarroPos);
 	DOREPLIFETIME(AExploradorVeta,CarroYaw);
@@ -593,6 +609,7 @@ void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
 	if(!K || K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || Claves[I]<=0 || !K->DatosPartida()) return;
 	auto* R=K->DatosPartida()->ElegirAlAzar();
 	if(!R || !K->DatosPartida()->Ganar(R)) return;
+	IniciarMarcha();
 	--Claves[I];
 	B->Tipo+=3;
 	B->Mostrar();
@@ -734,6 +751,30 @@ void AExploradorVeta::ProbarRuta(float Hora)
 }
 #endif
 
+void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral)
+{
+	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto()) return;
+	K->MarcarHerida(Rumbo);
+	K->Destello=1.f;
+	K->SinDano=0.f;
+	++K->GolpesRecibidos;
+	AudioJE::Local(Cuerpo,TEXT("Jugador_Herida"));
+	if(Umbral) AudioJE::Local(Cuerpo,TEXT("Jugador_Pulso"));
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA")))
+		UE_LOG(LogTemp,Display,TEXT("HERIDA_QA rumbo=%.1f pulso=%.2f"),Rumbo,K->PulsoHerida());
+#endif
+}
+
+void AExploradorVeta::IniciarMarcha()
+{
+	if(!EnRampaInicial || !HasAuthority()) return;
+	EnRampaInicial=false;
+	ForceNetUpdate();
+}
+
 void AExploradorVeta::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -757,7 +798,8 @@ void AExploradorVeta::Tick(float Dt)
 			const auto* Jefe=Capitan();
 			if(Arquero && Jefe && (Jefe->EnPuerto || Jefe->SegundosViaje) && Puerto.IsValid() && Puerto->Base.IsValid()) ZonaRed=1;
 			const FVector L=ZonaRed?Puerto->Base->PuntoLlegada()+FVector(0,-80,0):T.TransformPosition(FVector(-4345,Arquero?5:205,104));
-			Cuerpo->TeleportTo(L,FRotator::ZeroRotator);
+			EnRampaInicial=Cuerpo->TeleportTo(L,FRotator::ZeroRotator) && ZonaRed==0;
+			OrigenDesembarco=Cuerpo->GetActorLocation();
 #if !UE_BUILD_SHIPPING
 			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(Arquero?FVector(-4205,1737,224):FVector(-4337,1783,104)),FRotator(0,-19.44,0));
@@ -785,6 +827,7 @@ void AExploradorVeta::Tick(float Dt)
 			};
 			K->RegisterComponent();
 		}
+		K->Explorador=this;
 		if(!K->ElegirArcher(Arquero)) return;
 		Iniciado=true;
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d"),HasAuthority(),Local,Arquero);
@@ -792,6 +835,13 @@ void AExploradorVeta::Tick(float Dt)
 	if(!K) return;
 	const float Hora=GetWorld()->GetTimeSeconds();
 	auto* V=Mina->Carretilla.Get();
+	if(HasAuthority() && EnRampaInicial)
+	{
+		const FVector Paso=Cuerpo->GetActorLocation()-OrigenDesembarco;
+		if(ZonaRed || Paso.SizeSquared2D()>120.*120. || FMath::Abs(Paso.Z)>95. ||
+			K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas())
+			IniciarMarcha();
+	}
 	Botin(Hora,Local,K,PC);
 	if(HasAuthority())
 	{
@@ -920,6 +970,7 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
+			const bool LlegadaQA=FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA"));
 			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && V)
 			{
 				if(!Arquero && Hora>1 && !V->Empujando()) V->Agarrar(Cuerpo);
@@ -929,7 +980,7 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!Ensayo && Arquero && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			else if(!Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
 			if(!Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
@@ -951,6 +1002,29 @@ void AExploradorVeta::Tick(float Dt)
 				M=(M&~32)|(K->bFuego?32:0);
 				if(Hora>6.1f && Hora<6.35f) M=32|16;
 				if(Hora>10.1f && Hora<10.35f) M=128|8;
+			}
+			if(LlegadaQA)
+			{
+				if(Arquero && Hora<2) { M=32; K->bFuego=true; }
+				if(!Arquero && RelojEquipo==4) M=1;
+				if(!Arquero && int(Hora)==7 && int(Hora-Dt)!=7)
+				{
+					K->RecibirGolpe(nullptr,20,true);
+					K->RecibirVeneno(20);
+					UE_LOG(LogTemp,Display,TEXT("LLEGADA_QA bloqueo=%d"),EnRampaInicial && K->VidaActual()==K->VidaMaxima() && RelojEquipo==0);
+				}
+				if(!Arquero && RelojEquipo==6 && !PruebaSubio)
+				{
+					PruebaSubio=true;
+					const float Antes=K->VidaActual();
+					K->RecibirGolpe(nullptr,10,true);
+					UE_LOG(LogTemp,Display,TEXT("LLEGADA_QA vulnerable=%d"),!EnRampaInicial && K->VidaActual()<Antes);
+				}
+				if(!Arquero && RelojEquipo==8 && !PruebaBajo)
+				{
+					PruebaBajo=true;
+					Cuerpo->TeleportTo(OrigenDesembarco,FRotator::ZeroRotator);
+				}
 			}
 			if(!Arquero && Hora>(EconomiaQA?65:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
@@ -974,20 +1048,19 @@ void AExploradorVeta::Tick(float Dt)
 	if(HasAuthority())
 	{
 		Salud=K->VidaActual();
+		SaludMaxima=K->VidaMaxima();
 		if(K->DatosPartida())
 		{
 			Bajas=K->DatosPartida()->Bajas();
-			if(!Arquero)
-			{
-				UbicacionFilo=Cuerpo->GetActorLocation();
-				RelojEquipo=FMath::FloorToFloat(K->DatosPartida()->Tiempo());
-				NivelEquipo=K->DatosPartida()->NivelEnemigos();
-			}
+			RelojEquipo=FMath::FloorToFloat(K->DatosPartida()->Tiempo());
+			if(!Arquero) UbicacionFilo=Cuerpo->GetActorLocation();
+			else Impactos=K->ImpactosArcher();
 		}
 		Montado=K->bPasajero;
 	}
 	else
 	{
+		if(K->DatosPartida()) K->DatosPartida()->SincronizarTiempoPatrulla(RelojEquipo);
 		if(Local && Salud<=0 && !K->EstaMuerto()) K->Morir();
 		if(Local && K->EstaMuerto()) K->Muerto=Salud>0 ? .001f : FMath::Max(.25f,K->Muerto);
 		if(!FMath::IsNearlyEqual(Salud,K->VidaActual())) K->FijarVida(Salud);
@@ -1033,6 +1106,15 @@ void AExploradorVeta::Tick(float Dt)
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) if(It->EstaVivo()) ++Enemigos;
 		UE_LOG(LogTemp,Display,TEXT("RED_QA t=%.1f archer=%d pos=%s vida=%.1f entrada=%d enemigos=%d asiento=%d"),Hora,Arquero,
 			*T.InverseTransformPosition(Cuerpo->GetActorLocation()).ToString(),Salud,Acciones,Enemigos,K->bPasajero);
+		if(FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			const auto* J=Capitan();
+			if(Arquero) UE_LOG(LogTemp,Display,TEXT("EFECTOS_QA fuego=%d sangre=%d saltos=%d"),Impactos.Fuego,Impactos.Sangrado,Impactos.Saltos);
+			UE_LOG(LogTemp,Display,TEXT("LLEGADA_QA t=%d archer=%d rampa=%d vida=%.1f equipo=%.0f propio=%.2f"),
+				int(Hora),Arquero,EnRampaInicial,Salud,J?J->RelojEquipo:-1.f,K->DatosPartida()?K->DatosPartida()->Tiempo():-1.f);
+			if(Local && ((Arquero && (int(Hora)==1 || int(Hora)==8 || int(Hora)==9)) || (!Arquero && J && (J->RelojEquipo==2 || J->RelojEquipo==9))))
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Llegada%d.png"),int(Hora)),true,false);
+		}
 		if(Local && ((Arquero && int(Hora)==7) || (!Arquero && int(Hora)==16))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Red.png"),true,false);
 	}
 #endif

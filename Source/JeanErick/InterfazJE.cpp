@@ -98,6 +98,7 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetBool(SeccionOpciones, TEXT("Sangre"), O.bSangre, GGameUserSettingsIni);
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
+			GConfig->GetBool(SeccionOpciones,TEXT("Ingles"),O.bIngles,GGameUserSettingsIni);
 			O.PerfilLuz = FMath::Clamp(O.PerfilLuz,0,2);
 			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
 			O.Sensibilidad = FMath::Clamp(O.Sensibilidad, 0.1f, 3.f);
@@ -127,6 +128,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetBool(SeccionOpciones, TEXT("Sangre"), bSangre, GGameUserSettingsIni);
 	GConfig->SetInt(SeccionOpciones,TEXT("PerfilLuz"),PerfilLuz,GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("Pasos"),bPasos,GGameUserSettingsIni);
+	GConfig->SetBool(SeccionOpciones,TEXT("Ingles"),bIngles,GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -336,7 +338,8 @@ void UInterfazJE::Tick(float DeltaTime)
 	{
 		for (UKitFilo* K : UKitFilo::Kits())
 		{
-			if (K->GetWorld() == GetWorld())
+			if (K->GetWorld() == GetWorld() &&
+				(GetWorld()->GetNetMode()==NM_Standalone || (Jugador() && Jugador()->GetPawn()==K->GetOwner())))
 			{
 				KitActual = K;
 				AlEncontrarKit();
@@ -436,8 +439,8 @@ void UInterfazJE::AbrirMenu(bool bEsPrincipal)
 	}
 	else
 	{
-		// PROVISIONAL: la pausa detiene el mundo. Con coop online habra que cambiarla (nadie puede pausar a todos).
-		UGameplayStatics::SetGamePaused(this, true);
+		// En red solo se abre la interfaz local.
+		if(GetWorld()->GetNetMode()==NM_Standalone) UGameplayStatics::SetGamePaused(this, true);
 		Sonar(TEXT("S_Nave_Abrir"));
 	}
 	UE_LOG(LogTemp, Display, TEXT("INTERFAZ menu=%s pausado=%d"), bPrincipal ? TEXT("principal") : TEXT("pausa"), GetWorld()->IsPaused() ? 1 : 0);
@@ -452,7 +455,7 @@ void UInterfazJE::CerrarMenu()
 	MenuEnPantalla.Reset();
 	Menu.Reset();
 	EsperaTecla = 0.2f;
-	UGameplayStatics::SetGamePaused(this, false);
+	if(GetWorld()->GetNetMode()==NM_Standalone) UGameplayStatics::SetGamePaused(this, false);
 	if (APlayerController* PC = Jugador())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
@@ -557,6 +560,63 @@ void UInterfazJE::PrepararPrueba()
 		}
 		return;
 	}
+
+#if WITH_EDITOR
+	if(HayParametro(TEXT("SelectorRed")) && HayParametro(TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		En(3.f,[this](){AbrirMenu(false);});
+		En(3.4f,[Ver](){Ver(EPantallaMenu::Personajes);});
+		En(5.f,[Foto](){Foto(TEXT("Patrulla"));});
+		En(5.5f,[this](){PedirJugar();});
+		return;
+	}
+	if(HayParametro(TEXT("PruebaIdioma")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		const bool Inicio=FOpcionesJE::Get().bIngles;
+		En(1.2f,[Foto,Inicio](){Foto(Inicio ? TEXT("InicioEN") : TEXT("InicioES"));});
+		En(1.7f,[Ver](){Ver(EPantallaMenu::Opciones);});
+		En(2.3f,[Tecla](){Tecla(EKeys::Right);});
+		En(2.9f,[Foto](){Foto(TEXT("Idioma"));});
+		En(3.3f,[Ver](){Ver(EPantallaMenu::Principal);});
+		En(3.9f,[Foto](){Foto(TEXT("Portada"));});
+		En(4.2f,[Ver](){Ver(EPantallaMenu::Personajes);});
+		En(4.58f,[Foto](){Foto(TEXT("Entrada"));});
+		En(6.2f,[Foto](){Foto(TEXT("Filo"));});
+		En(6.5f,[Kit,Ver](){if(Kit()) Kit()->ElegirArcher(true); Ver(EPantallaMenu::Personajes);});
+		En(8.6f,[Foto](){Foto(TEXT("Habilidades"));});
+		// Arrastre en el viewport de la prueba, sin mover el ratón del escritorio.
+		En(8.9f,[this](){
+			if(!Menu.IsValid()) return;
+			const FGeometry G=Menu->GetCachedGeometry();
+			auto& S=FSlateApplication::Get();
+			const FVector2D A=G.LocalToAbsolute(G.GetLocalSize()*FVector2f(.52f,.5f));
+			const FVector2D B=A+FVector2D(129.,0.);
+			const TSet<FKey> Pulsado{EKeys::LeftMouseButton};
+			S.ProcessMouseButtonDownEvent(nullptr,FPointerEvent(0,A,A,Pulsado,EKeys::LeftMouseButton,0,FModifierKeysState()));
+			S.ProcessMouseMoveEvent(FPointerEvent(0,B,A,Pulsado,EKeys::Invalid,0,FModifierKeysState()));
+			S.ProcessMouseButtonUpEvent(FPointerEvent(0,B,B,TSet<FKey>{},EKeys::LeftMouseButton,0,FModifierKeysState()));
+		});
+		En(9.4f,[Foto](){Foto(TEXT("Giro"));});
+		En(9.8f,[Ver](){Ver(EPantallaMenu::Controles);});
+		En(10.3f,[Foto](){Foto(TEXT("Controles"));});
+		En(10.8f,[this](){PedirJugar();});
+		En(11.8f,[Foto](){Foto(TEXT("Hud"));});
+		auto Frontal=[this](){
+			if(auto* PC=Jugador()) for(bool Presionada:{true,false})
+				PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+					EKeys::V,Presionada?IE_Pressed:IE_Released,Presionada?1.f:0.f,false,FPlatformTime::Cycles64()));
+		};
+		En(12.f,Frontal);
+		En(13.2f,[Foto](){Foto(TEXT("ArcherJuego"));});
+		En(13.6f,[Kit](){if(Kit()) Kit()->ElegirArcher(false);});
+		En(16.7f,[Foto](){Foto(TEXT("FiloJuego"));});
+		En(17.1f,[this,Inicio](){
+			UE_LOG(LogTemp,Display,TEXT("IDIOMA_FIN inicioEN=%d finalEN=%d cambio=%d"),Inicio,FOpcionesJE::Get().bIngles,Inicio!=FOpcionesJE::Get().bIngles);
+			PedirSalir();
+		});
+		return;
+	}
+#endif
 
 	if(HayParametro(TEXT("PruebaTeclas")))
 	{

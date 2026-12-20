@@ -76,6 +76,7 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	En(12.12f,[Kit,B,Verificar](){
 		const float X=Kit()->Personaje()->GetActorLocation().X-B->P.X;
 		Verificar(TEXT("adelante"),FMath::Abs(X-500)<5,X);
+		Verificar(TEXT("hud_aturdir"),Kit()->ImpactosArcher().Aturdido,Kit()->Heridas.Num());
 		Verificar(TEXT("aturdir"),B->Rival->EstaAturdido(),B->Vida-B->Rival->VidaActual());
 		Kit()->CdPaso=0;
 	});
@@ -95,16 +96,19 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	Pulsar(13.25f,EKeys::LeftMouseButton,.25f);
 	Pulsar(13.58f,EKeys::Q,.3f);
 	En(14.f,[B,Kit,Verificar](){
+		Verificar(TEXT("hud_rayo_cadena"),Kit()->ImpactosArcher().Saltos==1,Kit()->Heridas.Num());
 		Verificar(TEXT("rayo_cadena"),B->Vecino->VidaActual()<B->Vida,B->Vida-B->Vecino->VidaActual());
 		Verificar(TEXT("cambiar_en_vuelo"),Kit()->UsaFuego() && Kit()->Heridas.IsEmpty(),Kit()->Heridas.Num());
 	});
 	Pulsar(14.1f,EKeys::LeftMouseButton,.24f);
 	En(14.85f,[Kit,B,Verificar](){
+		Verificar(TEXT("hud_fuego"),Kit()->ImpactosArcher().Fuego==1,Kit()->Heridas.Num());
 		Verificar(TEXT("fuego"),Kit()->Heridas.Num()==1 && Kit()->Heridas[0].Fuego,Kit()->Heridas.Num());
 		B->Vida=B->Rival->VidaActual();
 	});
 	En(17.87f,[Kit,B,Verificar](){
 		const float D=B->Vida-B->Rival->VidaActual();
+		Verificar(TEXT("hud_quemadura"),Kit()->ImpactosArcher().Fuego==0,Kit()->Heridas.Num());
 		Verificar(TEXT("quemadura"),FMath::IsNearlyEqual(D,30.f,.1f) && Kit()->Heridas.IsEmpty(),D);
 		B->Rival->Destroy();
 		B->Vecino->Destroy();
@@ -117,18 +121,26 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	Pulsar(18.2f,EKeys::F);
 	En(18.6f,[B,Kit,Verificar](){
 		const float D=B->Vida-B->Rival->VidaActual();
+		Verificar(TEXT("hud_frente"),Kit()->ImpactosArcher().Espalda==false,Kit()->Heridas.Num());
 		Verificar(TEXT("frente"),D>0 && Kit()->Heridas.IsEmpty(),D);
 		B->Rival->SetActorRotation(FRotator::ZeroRotator);
 		B->Vida=B->Rival->VidaActual();
 	});
 	Pulsar(19.f,EKeys::F);
+	if(FParse::Param(FCommandLine::Get(),TEXT("FotosImpactos")))
+	{
+		En(15.1f,[](){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Quemadura.png"),true,false);});
+		En(19.72f,[](){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Espalda.png"),true,false);});
+	}
 	En(19.44f,[B,Kit,Verificar](){
 		const float D=B->Vida-B->Rival->VidaActual();
+		Verificar(TEXT("hud_espalda"),Kit()->ImpactosArcher().Espalda && Kit()->ImpactosArcher().Sangrado==1,Kit()->Heridas.Num());
 		Verificar(TEXT("espalda"),D>=76 && Kit()->Heridas.Num()==1 && !Kit()->Heridas[0].Fuego,D);
 		B->Vida=B->Rival->VidaActual();
 	});
 	En(22.4f,[B,Kit,Verificar,Objetivo,Situar](){
 		const float D=B->Vida-B->Rival->VidaActual();
+		Verificar(TEXT("hud_sangrado"),Kit()->ImpactosArcher().Sangrado==0 && !Kit()->ImpactosArcher().Espalda,Kit()->Heridas.Num());
 		Verificar(TEXT("sangrado"),FMath::IsNearlyEqual(D,36.f,.1f) && Kit()->Heridas.IsEmpty(),D);
 		B->Rival->Destroy();
 		Situar();
@@ -141,6 +153,7 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 		Verificar(TEXT("recarga"),FMath::IsNearlyEqual(Kit()->CdCirculo,4.8f,.08f),Kit()->CdCirculo);
 	});
 	En(24.52f,[Verificar,B,Kit](){
+		Verificar(TEXT("hud_lluvia"),Kit()->ImpactosArcher().Sangrado==1,Kit()->Heridas.Num());
 		Verificar(TEXT("lluvia"),Kit()->Heridas.Num()==1 && !Kit()->Heridas[0].Fuego,B->Vida-B->Rival->VidaActual());
 	});
 	En(28.1f,[Verificar,Kit](){

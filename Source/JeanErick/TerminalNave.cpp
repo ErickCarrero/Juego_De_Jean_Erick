@@ -1,4 +1,5 @@
 #include "TerminalNave.h"
+#include "IdiomaJE.h"
 #include "NaveBase.h"
 
 #include "Framework/Application/SlateApplication.h"
@@ -192,7 +193,7 @@ TSharedRef<SWidget> STerminalNave::CrearPestana(EVistaTerminalNave Cual, const F
 					.Padding(FMargin(16.f, 8.f))
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(Nombre))
+						.Text(IdiomaJE::Texto(Nombre))
 						.Font(Fuente(13, true))
 						.ColorAndOpacity_Lambda([this, Cual]() { return FSlateColor(VistaActual == Cual ? Cian : TextoSuave); })
 					]
@@ -276,7 +277,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 									.Padding(FMargin(14.f, 6.f))
 									[
 										SNew(STextBlock)
-										.Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("%d cr"), Creditos)); })
+										.Text_Lambda([this]() { return IdiomaJE::Texto(FString::Printf(TEXT("%d cr"), Creditos)); })
 										.Font(Fuente(20, true))
 										.ColorAndOpacity(FLinearColor(1.f, 0.8f, 0.4f))
 									]
@@ -288,7 +289,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 							.Padding(0.f, 14.f, 0.f, 0.f)
 							[
 								SNew(STextBlock)
-								.Text_Lambda([this]() { return FText::FromString(Titulo()); })
+								.Text_Lambda([this]() { return IdiomaJE::Texto(Titulo()); })
 								.Font(Fuente(24, true))
 								.ColorAndOpacity(Texto)
 							]
@@ -296,7 +297,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text_Lambda([this]() { return FText::FromString(Subtitulo()); })
+								.Text_Lambda([this]() { return IdiomaJE::Texto(Subtitulo()); })
 								.Font(Fuente(12))
 								.ColorAndOpacity(TextoSuave)
 							]
@@ -342,7 +343,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 								.FillWidth(1.f)
 								[
 									SNew(STextBlock)
-									.Text_Lambda([this]() { return FText::FromString(TextoMensaje); })
+									.Text_Lambda([this]() { return IdiomaJE::Texto(TextoMensaje); })
 									.Font(Fuente(14, true))
 									.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 									.ColorAndOpacity_Lambda([this]()
@@ -356,7 +357,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 								.Padding(16.f, 0.f, 0.f, 0.f)
 								[
 									SNew(STextBlock)
-									.Text_Lambda([this]() { return FText::FromString(Teclas()); })
+									.Text_Lambda([this]() { return IdiomaJE::Texto(Teclas()); })
 									.Font(Fuente(11))
 									.ColorAndOpacity(TextoSuave)
 								]
@@ -476,7 +477,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 						.Text_Lambda([Elegido]()
 						{
 							const FTarjetaMundoNave* M = Elegido();
-							return FText::FromString(!M ? FString() : (M->bAqui ? FString(TEXT("Aquí estás")) : (M->bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("MUNDO")))));
+							return IdiomaJE::Texto(!M ? FString() : (M->bAqui ? FString(TEXT("Aquí estás")) : (M->bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("MUNDO")))));
 						})
 						.Font(Fuente(12, true))
 						.ColorAndOpacity_Lambda([ColorMundo]() { return FSlateColor(ColorMundo()); })
@@ -486,7 +487,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 					.Padding(0.f, 2.f, 0.f, 10.f)
 					[
 						SNew(STextBlock)
-						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return FText::FromString(M ? M->Nombre : FString()); })
+						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return IdiomaJE::Texto(M ? M->Nombre : FString()); })
 						.Font(Fuente(26, true))
 						.ColorAndOpacity(Texto)
 						.AutoWrapText(true)
@@ -495,7 +496,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 					.AutoHeight()
 					[
 						SNew(STextBlock)
-						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return FText::FromString(M ? M->Descripcion : FString()); })
+						.Text_Lambda([Elegido]() { const FTarjetaMundoNave* M = Elegido(); return IdiomaJE::Texto(M ? M->Descripcion : FString()); })
 						.Font(Fuente(15))
 						.ColorAndOpacity(Texto)
 						.AutoWrapText(true)
@@ -506,7 +507,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this]() {
-                            return FText::FromString(SelMundo == ANaveBase::MundoMinas ?
+                            return IdiomaJE::Texto(SelMundo == ANaveBase::MundoMinas ?
                                 TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra.") :
                                 SelMundo == ANaveBase::MundoPuerto ? TEXT("Vende la carga y entrega tus contratos.") : TEXT("Destino de prueba"));
                         })
@@ -542,7 +543,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 								.Text_Lambda([Elegido]()
 								{
 									const FTarjetaMundoNave* M = Elegido();
-									return FText::FromString(!M || !M->bJugable ? TEXT("Próximamente") : M->bAqui ? TEXT("Aquí estás") : M->bRumbo ? TEXT("DESPEGAR   [Enter]") : TEXT("FIJAR RUMBO   [Enter]"));
+									return IdiomaJE::Texto(!M || !M->bJugable ? TEXT("Próximamente") : M->bAqui ? TEXT("Aquí estás") : M->bRumbo ? TEXT("DESPEGAR   [Enter]") : TEXT("FIJAR RUMBO   [Enter]"));
 								})
 								.Font(Fuente(16, true))
 								.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
@@ -643,7 +644,7 @@ void STerminalNave::ReconstruirMundos()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(FString::Printf(TEXT("%d.  %s"), i + 1, *M.Nombre)))
+								.Text(IdiomaJE::Texto(FString::Printf(TEXT("%d.  %s"), i + 1, *IdiomaJE::Tr(M.Nombre))))
 								.Font(Fuente(16, true))
 								.ColorAndOpacity(Texto)
 							]
@@ -651,7 +652,7 @@ void STerminalNave::ReconstruirMundos()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(!M.bJugable ? FString(TEXT("Próximamente")) : M.bAqui ? FString(TEXT("Aquí estás")) : (M.bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("disponible")))))
+								.Text(IdiomaJE::Texto(!M.bJugable ? FString(TEXT("Próximamente")) : M.bAqui ? FString(TEXT("Aquí estás")) : (M.bRumbo ? FString(TEXT("RUMBO FIJADO")) : FString(TEXT("disponible")))))
 								.Font(Fuente(11, true))
 								.ColorAndOpacity(M.bAqui || M.bRumbo ? M.Tierra : TextoSuave)
 							]
@@ -763,7 +764,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.AutoHeight()
 			[
 				SNew(STextBlock)
-				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Categoria : FString()); })
+				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return IdiomaJE::Texto(T ? T->Categoria : FString()); })
 				.Font(Fuente(12, true))
 				.ColorAndOpacity_Lambda([Color]() { return FSlateColor(Color()); })
 			]
@@ -772,7 +773,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.Padding(0.f, 2.f, 0.f, 10.f)
 			[
 				SNew(STextBlock)
-				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Nombre : FString(TEXT("Sin mejoras"))); })
+				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return IdiomaJE::Texto(T ? T->Nombre : FString(TEXT("Sin mejoras"))); })
 				.Font(Fuente(26, true))
 				.ColorAndOpacity(Texto)
 				.AutoWrapText(true)
@@ -781,7 +782,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.AutoHeight()
 			[
 				SNew(STextBlock)
-				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Descripcion : FString()); })
+				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return IdiomaJE::Texto(T ? T->Descripcion : FString()); })
 				.Font(Fuente(15))
 				.ColorAndOpacity(Texto)
 				.AutoWrapText(true)
@@ -791,7 +792,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.Padding(0.f, 16.f, 0.f, 2.f)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("EFECTO")))
+				.Text(IdiomaJE::Texto(TEXT("EFECTO")))
 				.Font(Fuente(11, true))
 				.ColorAndOpacity(TextoSuave)
 			]
@@ -799,7 +800,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.AutoHeight()
 			[
 				SNew(STextBlock)
-				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return FText::FromString(T ? T->Efecto : FString()); })
+				.Text_Lambda([this]() { const FTarjetaMejoraNave* T = Elegida(); return IdiomaJE::Texto(T ? T->Efecto : FString()); })
 				.Font(Fuente(15, true))
 				.ColorAndOpacity_Lambda([Color]() { return FSlateColor(Color()); })
 				.AutoWrapText(true)
@@ -809,7 +810,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 			.Padding(0.f, 14.f, 0.f, 2.f)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("INSTALACION")))
+				.Text(IdiomaJE::Texto(TEXT("INSTALACION")))
 				.Font(Fuente(11, true))
 				.ColorAndOpacity(TextoSuave)
 			]
@@ -820,7 +821,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 				.Text_Lambda([this]()
 				{
 					const FTarjetaMejoraNave* T = Elegida();
-					return FText::FromString(T ? FString::Printf(TEXT("Ranura %d de la bahia (puente, a la izquierda)"), T->Ranura + 1) : FString());
+					return IdiomaJE::Texto(T ? JE_FORMATO("Ranura %d de la bahia (puente, a la izquierda)", "Bay slot %d (bridge, on the left)", T->Ranura + 1) : FString());
 				})
 				.Font(Fuente(13))
 				.ColorAndOpacity(Texto)
@@ -843,7 +844,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 					.Text_Lambda([this]()
 					{
 						const FTarjetaMejoraNave* T = Elegida();
-						return FText::FromString(!T ? FString() : (T->bInstalada ? FString(TEXT("Instalada")) : FString::Printf(TEXT("%d cr"), T->Precio)));
+						return IdiomaJE::Texto(!T ? FString() : (T->bInstalada ? FString(TEXT("Instalada")) : FString::Printf(TEXT("%d cr"), T->Precio)));
 					})
 					.Font(Fuente(28, true))
 					.ColorAndOpacity_Lambda([this]()
@@ -863,9 +864,9 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 					{
 						const FTarjetaMejoraNave* T = Elegida();
 						if (!T || T->bInstalada) { return FText::GetEmpty(); }
-						return FText::FromString(Creditos >= T->Precio
-							? FString::Printf(TEXT("te quedan %d cr"), Creditos - T->Precio)
-							: FString::Printf(TEXT("faltan %d cr"), T->Precio - Creditos));
+						return IdiomaJE::Texto(Creditos >= T->Precio
+							? JE_FORMATO("te quedan %d cr", "%d cr left", Creditos - T->Precio)
+							: JE_FORMATO("faltan %d cr", "%d cr short", T->Precio - Creditos));
 					})
 					.Font(Fuente(13))
 					.ColorAndOpacity(TextoSuave)
@@ -896,9 +897,9 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 						.Text_Lambda([this]()
 						{
 							const FTarjetaMejoraNave* T = Elegida();
-							if (T && T->bInstalada) { return FText::FromString(TEXT("YA INSTALADA")); }
-							if (T && Creditos < T->Precio) { return FText::FromString(TEXT("CREDITOS INSUFICIENTES")); }
-							return FText::FromString(TEXT("INSTALAR   [Enter]"));
+							if (T && T->bInstalada) { return IdiomaJE::Texto(TEXT("YA INSTALADA")); }
+							if (T && Creditos < T->Precio) { return IdiomaJE::Texto(TEXT("CREDITOS INSUFICIENTES")); }
+							return IdiomaJE::Texto(TEXT("INSTALAR   [Enter]"));
 						})
 						.Font(Fuente(16, true))
 						.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
@@ -983,7 +984,7 @@ void STerminalNave::ReconstruirTarjetas()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(T.Categoria))
+								.Text(IdiomaJE::Texto(T.Categoria))
 								.Font(Fuente(10, true))
 								.ColorAndOpacity(T.Color)
 							]
@@ -992,7 +993,7 @@ void STerminalNave::ReconstruirTarjetas()
 							.Padding(0.f, 2.f, 0.f, 0.f)
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(T.Nombre))
+								.Text(IdiomaJE::Texto(T.Nombre))
 								.Font(Fuente(16, true))
 								.ColorAndOpacity(Texto)
 							]
@@ -1005,7 +1006,7 @@ void STerminalNave::ReconstruirTarjetas()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(T.bInstalada ? FString(TEXT("INSTALADA")) : FString::Printf(TEXT("%d cr"), T.Precio)))
+								.Text(IdiomaJE::Texto(T.bInstalada ? FString(TEXT("INSTALADA")) : FString::Printf(TEXT("%d cr"), T.Precio)))
 								.Font(Fuente(14, true))
 								.ColorAndOpacity_Lambda([this, i]()
 								{
@@ -1230,7 +1231,7 @@ TSharedRef<SWidget> STerminalNave::CrearConsola()
 			.Padding(0.f, 0.f, 0.f, 8.f)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("BIO-TERMINAL  //  Tienda orbital de bioprospectores")))
+				.Text(IdiomaJE::Texto(TEXT("BIO-TERMINAL  //  Tienda orbital de bioprospectores")))
 				.Font(FuenteTerminal(15))
 				.ColorAndOpacity(Ambar)
 			]
@@ -1252,7 +1253,7 @@ TSharedRef<SWidget> STerminalNave::CrearConsola()
 				.AutoWidth()
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("> ")))
+					.Text(IdiomaJE::Texto(TEXT("> ")))
 					.Font(FuenteTerminal(16))
 					.ColorAndOpacity(Verde)
 				]
@@ -1262,7 +1263,7 @@ TSharedRef<SWidget> STerminalNave::CrearConsola()
 					SAssignNew(Entrada, SEditableText)
 					.Font(FuenteTerminal(16))
 					.ColorAndOpacity(Verde)
-					.HintText(FText::FromString(TEXT("escribe un comando (ayuda)")))
+					.HintText(IdiomaJE::Texto(TEXT("escribe un comando (ayuda)")))
 					.ClearKeyboardFocusOnCommit(false)
 					.OnKeyDownHandler(this, &STerminalNave::AlPresionarTecla)
 					.OnTextCommitted_Lambda([this](const FText& Escrito, ETextCommit::Type Tipo)
@@ -1296,7 +1297,7 @@ void STerminalNave::AgregarLinea(const FString& Linea, const FLinearColor& Color
 	.Padding(0.f, 1.f)
 	[
 		SNew(STextBlock)
-		.Text(FText::FromString(Linea))
+		.Text(IdiomaJE::Texto(Linea))
 		.Font(FuenteTerminal(15))
 		.ColorAndOpacity(Color)
 		.AutoWrapText(true)

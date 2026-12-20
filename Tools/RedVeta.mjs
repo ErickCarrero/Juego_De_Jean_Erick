@@ -26,6 +26,11 @@ function ranura(valor){
  if(!/^[0-3]$/.test(id))throw Error('Usa 1, 2, 3 o 0 para jugar sin guardar.');
  return '-RanuraVeta='+id;
 }
+function piloto(valor,base){
+ const alias=valor.trim().normalize('NFC')||base;
+ if(!/^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_-]{1,16}$/.test(alias))throw Error('Usa hasta 16 letras, números, guiones o guiones bajos.');
+ return '?Piloto='+alias;
+}
 async function main(){
  if(process.argv.includes('--comprobar')){
   for(const ip of ['10.1.1.8','127.0.0.1','192.168.1.77','100.112.14.29','172.20.0.2'])cliente(ip+'/0123456789abcdef01234567');
@@ -34,14 +39,18 @@ async function main(){
   }
   if(ranura('')!=='-RanuraVeta=1'||ranura('0')!=='-RanuraVeta=0')throw Error('ranura');
   for(const v of ['4','../1','1 -RedQA']){let ok=false;try{ranura(v)}catch{ok=true}if(!ok)throw Error(v)}
+  if(piloto(" Fred ","Archer")!=="?Piloto=Fred" || piloto("","Filo")!=="?Piloto=Filo")throw Error('alias');
+  for(const v of ["A?listen","foo/bar","9".repeat(17)]){let ok=false;try{piloto(v,"Archer")}catch{ok=true}if(!ok)throw Error(v)}
   console.log('RED_LANZADOR_OK');return;
  }
  if(!existsSync(exe))throw Error('Define UE59 con la carpeta UE_5.9.');
  const io=createInterface({input:process.stdin,output:process.stdout});
  const args=[];
  try{
-  console.log('BIOPROSPECTORES  /  VETA-9     Patrulla cooperativa para dos\n1  Alojar como Filo\n2  Entrar como Archer');
+  console.log('VETA-9  /  ÚLTIMO TURNO     Patrulla cooperativa para dos\n1  Alojar como Filo\n2  Entrar como Archer');
   const modo=(await io.question('Elige 1 o 2 > ')).trim();
+  const base=modo==='1'?'Filo':'Archer';
+  const nombre=piloto(await io.question('Nombre de juego (Enter = '+base+') > '),base);
   if(modo==='1'){
    const redes=Object.entries(networkInterfaces()).flatMap(([nombre,ips])=>ips.filter(x=>!x.internal&&priv(x.address)).map(x=>({nombre,ip:x.address})));
    if(!redes.length)throw Error('Conecta una red privada o una VPN entre los dos equipos.');
@@ -51,10 +60,10 @@ async function main(){
    console.log('Cada equipo conserva las cuentas de Filo y Archer en esta PC. Usa otra ranura si cambias de compañero.');
    args.push(ranura(await io.question('Equipo 1, 2 o 3 (Enter = 1) · 0 sin guardar > ')));
    const key=randomBytes(12).toString('hex');
-   args.unshift(map,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
+   args.unshift(map+nombre,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
    console.log('\nInvitación privada de esta partida (envíala cuando veas la mina)\n\n'+r.ip+'/'+key+'\n');
   }else if(modo==='2'){
-   args.push(cliente(await io.question('Pega la invitación del anfitrión > ')));
+   args.push(cliente(await io.question('Pega la invitación del anfitrión > '))+nombre);
   }else throw Error('Opción inválida.');
  }finally{io.close()}
  const run=spawn(exe,[project,...args,'-game','-RedVeta','-SinMenu','-dx11','-windowed','-ResX=1600','-ResY=900','-NoSplash'],{stdio:'ignore'});

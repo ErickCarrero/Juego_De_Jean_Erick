@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "IdiomaJE.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -57,7 +58,7 @@ namespace EstiloUI
 	inline TSharedRef<STextBlock> Texto(const FString& T, int32 Tamano, const FLinearColor& Color, bool bNegrita = true)
 	{
 		return SNew(STextBlock)
-			.Text(FText::FromString(T))
+			.Text_Lambda([T](){ return IdiomaJE::Texto(T); })
 			.Font(Letra(Tamano, bNegrita))
 			.ColorAndOpacity(Color)
 			.ShadowOffset(FVector2D(1.f, 1.f))

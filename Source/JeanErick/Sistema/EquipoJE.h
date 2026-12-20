@@ -103,6 +103,7 @@ public:
 	bool LineaHoja(FVector& Base, FVector& Punta) const;
 	/** Katana a la cintura (true) o en la mano (false). Sin animacion de desenvainar: cambia en el acto. */
 	void Envainar(bool bEnvainada);
+	static void ColocarEnCintura(USkeletalMeshComponent* Cuerpo,USkeletalMeshComponent* Arma,FVector Desplazamiento);
 	bool EstaEnvainada() const { return bEnvainada; }
 	/** Donde queda la empunadura envainada, desde la pelvis (cm: adelante, derecha, arriba). */
 	FVector Vaina = FVector(16.f, -26.f, 4.f);

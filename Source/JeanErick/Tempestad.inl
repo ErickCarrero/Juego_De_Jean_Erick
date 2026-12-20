@@ -1,3 +1,25 @@
+FImpactosArcherJE UKitFilo::ImpactosArcher() const
+{
+	FImpactosArcherJE Info;
+	if(!bArcher || EstaMuerto()) return Info;
+	if(!GetOwner()->HasAuthority())
+	{
+		if(const auto* E=Explorador.Get()) return E->Impactos;
+		return Info;
+	}
+	for(const auto& H:Heridas)
+	{
+		if(!H.Restantes || !H.Rival.IsValid() || !H.Rival->EstaVivo()) continue;
+		uint8& Cuenta=H.Fuego?Info.Fuego:Info.Sangrado;
+		if(Cuenta<255) ++Cuenta;
+	}
+	Info.Espalda=Reloj<FinConfirmacionEspalda;
+	Info.Saltos=Reloj<FinConfirmacionRayo?SaltosConfirmados:0;
+	Info.Aturdido=Reloj<FinConfirmacionAturde && BlancoAturdido.IsValid() &&
+		BlancoAturdido->EstaVivo() && BlancoAturdido->EstaAturdido();
+	return Info;
+}
+
 // Los efectos viven en el kit de quien disparó, por víctima y elemento.
 // Renovar la duración sin reiniciar el reloj evita posponer el próximo pulso.
 void UKitFilo::Herir(AEnemigoJE* Rival,bool Fuego)
@@ -71,6 +93,7 @@ void UKitFilo::Encadenar(AEnemigoJE* Primero,FVector Origen,float Dano)
 {
 	TArray<AEnemigoJE*,TInlineAllocator<4>> Alcanzados;
 	Alcanzados.Add(Primero);
+	uint8 Saltos=0;
 	for(int Salto=0;Salto<Tempestad::Saltos;++Salto)
 	{
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(RayoArcher),false,GetOwner());
@@ -95,8 +118,17 @@ void UKitFilo::Encadenar(AEnemigoJE* Primero,FVector Origen,float Dano)
 		Alcanzados.Add(Siguiente);
 		ArcoElectrico(Origen,Punto);
 		if(GetOwner()->HasAuthority())
+		{
+			const float Salud=Siguiente->VidaActual();
 			Golpear(Siguiente,Dano*Tempestad::Fraccion,Origen,EtiquetasJE::Ataque_Habilidad,FImpactoJE(),false);
+			if(!IsValid(Siguiente) || Siguiente->VidaActual()<Salud) ++Saltos;
+		}
 		Origen=Punto;
+	}
+	if(Saltos)
+	{
+		SaltosConfirmados=Saltos;
+		FinConfirmacionRayo=Reloj+1.1f;
 	}
 }
 

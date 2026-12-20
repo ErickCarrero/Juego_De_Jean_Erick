@@ -289,6 +289,8 @@ void APlanetaMinas::PoblarFauna(int32 Cantidad)
 void APlanetaMinas::ActualizarPatrulla(float Dt)
 {
 	TArray<APawn*,TInlineAllocator<2>> Activos;
+	TArray<UComponentePartidaJE*,TInlineAllocator<2>> Relojes;
+	bool EnMision=false;
 	int32 Jugadores=0;
 	for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
 	{
@@ -298,8 +300,17 @@ void APlanetaMinas::ActualizarPatrulla(float Dt)
 		auto* K=P->FindComponentByClass<UKitFilo>();
 		if(!K) continue;
 		++Jugadores;
-		if(K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado()) continue;
+		if(K->EnPatrulla() && K->DatosPartida()) Relojes.Add(K->DatosPartida());
+		if(K->EstaMuerto() || K->EsperandoSalida() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado()) continue;
+		EnMision=true;
 		if(GetActorTransform().InverseTransformPosition(P->GetActorLocation()).Z>CotaPaso) Activos.Add(P);
+	}
+	// Un reloj por patrulla. No acelerar con dos jugadores ni perder niveles al
+	// cambiar el foco de las oleadas, morir uno o llegar tarde a la partida.
+	if(!Relojes.IsEmpty())
+	{
+		if(EnMision) TiempoPatrulla+=Dt;
+		for(auto* P:Relojes) P->SincronizarTiempoPatrulla(TiempoPatrulla);
 	}
 	if(Jugadores>MaxJugadores)
 	{

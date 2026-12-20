@@ -287,6 +287,7 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelEntrenamiento;
+	bool bRotulosEnIngles = false;
 
 	/** Puerta corrediza de la entrada: dos hojas de madera con flejes de hierro. */
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Puerta")

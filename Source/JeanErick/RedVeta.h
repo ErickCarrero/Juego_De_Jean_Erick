@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "ImpactosArcher.h"
 #include "RedVeta.generated.h"
 
 UCLASS()
@@ -10,6 +11,7 @@ class APartidaVeta : public AGameModeBase
 public:
 	APartidaVeta();
 	virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
+	virtual FString InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 };
@@ -63,12 +65,17 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
 	UPROPERTY(Replicated) bool Arquero=false;
 	UPROPERTY(Replicated) float Salud=100;
+	UPROPERTY(Replicated) float SaludMaxima=100;
+	UPROPERTY(Replicated) bool EnRampaInicial=false;
+	uint8 Sector() const { return ZonaRed; }
+	void IniciarMarcha();
+	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral);
 	UPROPERTY(Replicated) uint8 Acciones=0;
 	UPROPERTY(Replicated) bool Montado=false;
 	UPROPERTY(Replicated) bool Conduce=false;
 	UPROPERTY(Replicated) FVector_NetQuantize10 UbicacionFilo;
 	UPROPERTY(Replicated) float RelojEquipo=0;
-	UPROPERTY(Replicated) int32 NivelEquipo=1;
+	UPROPERTY(Replicated) FImpactosArcherJE Impactos;
 	UPROPERTY(Replicated) FIntVector Claves=FIntVector::ZeroValue;
 	UFUNCTION(Server,Reliable) void Abrir(ABotinRedVeta* B);
 	UFUNCTION(Client,Reliable) void Premiar(const FString& Id);
@@ -136,4 +143,5 @@ private:
 	float Uso=-1;
 	uint8 Anterior=0;
 	bool Iniciado=false;
+	FVector OrigenDesembarco=FVector::ZeroVector;
 };

@@ -73,9 +73,9 @@ public:
 	bool bForzarPanel = false;
 
 private:
-	TSharedRef<SWidget> CrearVida();
-	/** Debajo de la vida: nivel del personaje y su barra de experiencia. */
-	TSharedRef<SWidget> CrearNivel();
+	TWeakObjectPtr<class AExploradorVeta> YoEnRed, SocioEnRed;
+	TStrongObjectPtr<UTexture2D> Retratos[2];
+	FSlateBrush Caras[2];
 	/** Arriba a la derecha (estilo RoR2): shift, tiempo, nivel de los enemigos, bajas y objetivos. */
 	TSharedRef<SWidget> CrearShift();
 	/** Activaciones y recargas sobre las habilidades. */
