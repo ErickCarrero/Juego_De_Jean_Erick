@@ -4,6 +4,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 09:56 AST · Combo ligero cooperativo de Filo. El invitado sigue la sección del montaje, el ritmo y la estela confirmados por el servidor. -RedQA -Pacifico -RedComboQA, dos procesos DX11 en loopback con perfiles aislados. ComboRed2H y ComboRed2C registran 0,1,2,0,1,2 al mantener, luego 0 al volver a pulsar tras la pausa. Ritmo 1,40, combate local del proxy inactivo. Capturas Combo0.png a Combo2.png. Falta probar con latencia por internet y revisar ataques pesados y picada desde la cámara del compañero.
+
 - [x] 09:36 AST · R de Filo vista por Archer. -RedQA -RedCirculoQA -Pacifico, dos procesos locales DX11. AroPrevioC sin animación sostenida. AroRedFinalC/Saved/Aro0.png, Aro1.png y Aro2.png. El servidor confirma duración y el invitado reproduce aro, cortes y remate sin activar combate local (combate=0 en las tres capturas). Falta NS_Trail_05 en esta instalación, se usa SM_Tajo de Filo, 2/4/0 trazos. Queda revisar por internet. Seguimiento nocturno detenido a petición de Jean tras este cambio.
 
 - [x] 09:25 AST · Reingreso a Puerto Madera. El HUD del anfitrión indica conexión y desconexión durante 3 s sin tapar la interacción. RetornoPuerto2H/Saved/Sale.png y Vuelve.png. RetornoPuerto2R/Saved/Reingreso.png, REINGRESO_QA cabina=1 cuenta=1 zona=1, saldos 20/10, aportes 240/60. En el primer ensayo el traslado de RedCargaQA anulaba la aparición en cabina. Se limitó a la mina. Prueba local sin persistencia en disco, sin verificar internet ni equipo al reconectar en combate.

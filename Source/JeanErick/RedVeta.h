@@ -148,7 +148,9 @@ private:
 	TWeakObjectPtr<ACargaPatrulla> DisputadaQA;
 #endif
 	float InicioQA=0;
-	int32 CorteRed=0;
+	// Bajo: índice + 1. Alto: ritmo en pasos de 0,04 y pulso de estela.
+	UPROPERTY(Replicated) uint16 ComboRed=0;
+	uint16 ComboVisto=0;
 	float Espera=0;
 	float Ultimo=-1;
 	float Uso=-1;

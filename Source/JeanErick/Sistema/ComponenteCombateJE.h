@@ -105,6 +105,8 @@ public:
 	ESerieAtaqueJE SerieActual() const { return Serie; }
 	int32 PasoActual() const { return Indice; }
 	float TiempoAnimado() const { return T; }
+	float RitmoActual() const { return RitmoBase; }
+	bool EmitioTajo() const { return bEfectoHecho; }
 
 	// ---------- Feedback suelto (tambien lo pueden usar las habilidades) ----------
 	/** Sacudida corta de la camara (cm). */

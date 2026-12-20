@@ -8,6 +8,7 @@
 #include "AracnidoVeta.h"
 #include "Components/StaticMeshComponent.h"
 #include "Sistema/DatosJE.h"
+#include "Sistema/ComponenteCombateJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
 #include "Sistema/PartidaJE.h"
@@ -590,6 +591,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Bajas);
 	DOREPLIFETIME(AExploradorVeta,Acciones);
 	DOREPLIFETIME(AExploradorVeta,CirculoRed);
+	DOREPLIFETIME(AExploradorVeta,ComboRed);
 	DOREPLIFETIME(AExploradorVeta,Montado);
 	DOREPLIFETIME(AExploradorVeta,Conduce);
 	DOREPLIFETIME(AExploradorVeta,UbicacionFilo);
@@ -1219,7 +1221,8 @@ void AExploradorVeta::Tick(float Dt)
 					Siguiente=0;
 				}
 			}
-			const bool CirculoQA=FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			const bool ComboQA=FParse::Param(FCommandLine::Get(),TEXT("RedComboQA"));
+			const bool CirculoQA=ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
 			if(CirculoQA)
 			{
 				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
@@ -1232,8 +1235,18 @@ void AExploradorVeta::Tick(float Dt)
 						PC->SetControlRotation(FRotator(-16,155,0));
 						PasoQA=1;
 					}
-					if(Toma>5 && Toma<5.23f) M|=16;
-					if(Toma>6.2f && PasoQA==1)
+					if(ComboQA)
+					{
+						if((Toma>5 && Toma<7.15f) || (Toma>9.5f && Toma<9.65f)) M|=1;
+						if(ComboRed!=ComboVisto && (ComboRed&0x8000))
+						{
+							UE_LOG(LogTemp,Display,TEXT("COMBO_RED servidor=%d"),(ComboRed&255)-1);
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Combo%d.png"),(ComboRed&255)-1),true,false);
+						}
+						ComboVisto=ComboRed;
+					}
+					else if(Toma>5 && Toma<5.23f) M|=16;
+					if(!ComboQA && Toma>6.2f && PasoQA==1)
 					{
 						UE_LOG(LogTemp,Display,TEXT("ARO_QA servidor=1 activa=%d estelas=%d"),K->EnCirculo(),K->EstelasCirculo.Num());
 						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Aro.png"),true,false);
@@ -1412,6 +1425,14 @@ void AExploradorVeta::Tick(float Dt)
 			if(!Arquero)
 			{
 				UbicacionFilo=Cuerpo->GetActorLocation();
+				const auto* Ataque=K->Combate.Get();
+				ComboRed=0;
+				if(Ataque && Ataque->Atacando() && Ataque->SerieActual()==ESerieAtaqueJE::Ligero &&
+					Ataque->Arma && Ataque->Arma->ComboLigero.IsValidIndex(Ataque->PasoActual()))
+				{
+					const int32 Cadencia=FMath::Clamp(FMath::RoundToInt(Ataque->RitmoActual()*25.f),1,127);
+					ComboRed=(Ataque->PasoActual()+1) | (Cadencia<<8) | (Ataque->EmitioTajo()?0x8000:0);
+				}
 				CirculoRed=K->EnCirculo() ? FMath::Clamp(FMath::RoundToInt(K->TiempoCirculo*10.f)+1,1,255) : 0;
 			}
 			else Impactos=K->ImpactosArcher();
@@ -1472,8 +1493,30 @@ void AExploradorVeta::Tick(float Dt)
 				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
 				else if(Inicio&4) K->TocarMontaje(K->AMFuerte,1.f);
 				else if(Inicio&2) K->TocarAnim(K->AnimGuardia,1.f);
-				else if((Inicio&1) && K->AnimCortes.Num()) K->TocarAnim(K->AnimCortes[CorteRed++%K->AnimCortes.Num()],1.3f);
+				// Mantener ataque no produce más flancos de entrada. Seguir el paso que
+				// realmente empezó en el servidor, incluso si fue un ataque en cola.
+				const int32 Indice=(ComboRed&255)-1;
+				if(ComboRed!=ComboVisto && K->Combate && K->Combate->Arma &&
+					K->Combate->Arma->ComboLigero.IsValidIndex(Indice))
+				{
+					const auto& Paso=K->Combate->Arma->ComboLigero[Indice];
+					const float Ritmo=((ComboRed>>8)&127)*.04f;
+					const bool Nuevo=(ComboVisto&255)!=(ComboRed&255);
+					if(Nuevo) K->TocarMontaje(Paso.Montaje,Ritmo,Paso.Seccion);
+					if((ComboRed&0x8000) && (Nuevo || !(ComboVisto&0x8000)))
+					{
+						K->TajoDelCombo(FMath::Clamp(Paso.Visual,0,2));
+#if !UE_BUILD_SHIPPING
+						if(FParse::Param(FCommandLine::Get(),TEXT("RedComboQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+						{
+							UE_LOG(LogTemp,Display,TEXT("COMBO_RED paso=%d ritmo=%.2f local=%d"),Indice,Ritmo,K->Combate->Atacando());
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Combo%d.png"),Indice),true,false);
+						}
+#endif
+					}
+				}
 			}
+			ComboVisto=ComboRed;
 			Anterior=Acciones;
 		}
 		if(!Arquero) Mina->RecibirVias(ViasActivas);
