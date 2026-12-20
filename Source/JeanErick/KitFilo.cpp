@@ -2547,7 +2547,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		}
 	}
 	if(bPasajero)
-		if(auto* Carro=Cast<ACarretillaJE>(C->GetAttachParentActor())) Carro->Bajar(true);
+		if(auto* Carro=Cast<ACarretillaJE>(C->GetAttachParentActor())) Carro->Bajar(VidaActual()<=0);
 	++GolpesRecibidos;
 	SinDano = 0.f;
 	Destello = 1.f;
@@ -2558,6 +2558,8 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		Morir();
 		return;
 	}
+	// Sin una salida transitable, mantener la sujecion sin guardar un impulso para el desmontaje.
+	if(bPasajero) return;
 	// Empujon segun el golpe: uno flojo apenas lo mueve, uno fuerte (o imparable) lo tira como antes (700).
 	const float Empujon = !Monstruo ? 100.f : bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano);
 	C->LaunchCharacter(-Hacia.GetSafeNormal() * Empujon + FVector(0.f, 0.f, Empujon * 0.28f), true, true);

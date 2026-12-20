@@ -84,6 +84,7 @@ public:
 	FString Ayuda,Aviso;
 	float Hasta=0,ProximaBusqueda=0;
 	bool PruebaSubio=false, PruebaBajo=false;
+	float InicioAsientoQA=-1.f;
 	UPROPERTY(Replicated) int32 Bajas=0;
 	UPROPERTY(Replicated) uint32 ViasActivas=0;
 	UPROPERTY(Replicated) FVector_NetQuantize10 CarroPos;

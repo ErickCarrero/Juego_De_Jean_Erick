@@ -855,6 +855,33 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(Local && PC) Interacciones(Hora,K,PC);
 #if !UE_BUILD_SHIPPING
+	const bool GolpePasajeroQA=Arquero && FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))
+		&& FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
+		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if(GolpePasajeroQA && InicioAsientoQA<0 && K->bPasajero) InicioAsientoQA=Hora;
+	const float TiempoQA=InicioAsientoQA<0 ? 0.f : Hora-InicioAsientoQA;
+	if(GolpePasajeroQA && HasAuthority() && V && !PruebaBajo)
+	{
+		if(TiempoQA>=.5f && PasoQA==0)
+		{
+			++PasoQA;
+			// Simular un vano solo en este fotograma, sin alterar la via de la partida.
+			const FVector Lugar=V->GetActorLocation();
+			V->SetActorLocation(Lugar+FVector(0,0,550),false,nullptr,ETeleportType::TeleportPhysics);
+			const float Inicial=K->VidaActual();
+			K->RecibirGolpe(nullptr,12,true);
+			V->SetActorLocation(Lugar,false,nullptr,ETeleportType::TeleportPhysics);
+			UE_LOG(LogTemp,Display,TEXT("GOLPE_VANO dano=%.1f sujeto=%d"),Inicial-K->VidaActual(),V->Lleva(Cuerpo));
+		}
+		if(TiempoQA>2.f)
+		{
+			PruebaBajo=true;
+			const bool Antes=V->Lleva(Cuerpo);
+			const float VidaAntes=K->VidaActual();
+			K->RecibirGolpe(nullptr,12,true);
+			UE_LOG(LogTemp,Display,TEXT("GOLPE_ASIENTO antes=%d dano=%.1f despues=%d"),Antes,VidaAntes-K->VidaActual(),V->Lleva(Cuerpo));
+		}
+	}
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
 	if(Local && FParse::Param(FCommandLine::Get(),TEXT("ReanudarQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
@@ -978,7 +1005,7 @@ void AExploradorVeta::Tick(float Dt)
 					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 						if(It->Arquero && It->Montado) V->Guiar(Cuerpo,0,1);
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
-				if(Arquero && Hora>10 && !PruebaBajo){AlternarAsiento();PruebaBajo=true;}
+				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
 			else if(!Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
 			if(!Ensayo && Arquero && !Montado && Hora>4)
@@ -1100,6 +1127,11 @@ void AExploradorVeta::Tick(float Dt)
 		}
 	}
 #if !UE_BUILD_SHIPPING
+	if(GolpePasajeroQA && int(TiempoQA)!=int(TiempoQA-Dt) && (int(TiempoQA)==1 || int(TiempoQA)==3))
+	{
+		UE_LOG(LogTemp,Display,TEXT("PASAJERO_QA t=%d autoridad=%d pos=%s vida=%.1f asiento=%d unido=%d"),int(TiempoQA),HasAuthority(),*T.InverseTransformPosition(Cuerpo->GetActorLocation()).ToString(),Salud,K->bPasajero,Cuerpo->GetAttachParentActor()!=nullptr);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Pasajero%d.png"),int(TiempoQA)),true,false);
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
 		int Enemigos=0;
