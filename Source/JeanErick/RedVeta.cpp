@@ -21,6 +21,7 @@
 #include "PlanetaMinas.h"
 #include "CarretillaJE.h"
 #include "InterfazJE.h"
+#include "IdiomaJE.h"
 #include "MovimientoFilo.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -767,7 +768,8 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 		Ayuda.Reset();
 		return;
 	}
-	if(Hora<ProximaBusqueda) return;
+	// El servidor puede abrir el cofre entre dos búsquedas locales.
+	if(Hora<ProximaBusqueda && !(Local && Cercano.IsValid() && Cercano->Tipo>=6)) return;
 	ProximaBusqueda=Hora+.09f;
 	Cercano=nullptr;
 	if(Local) Ayuda=Hora<Hasta ? Aviso : FString();
@@ -791,20 +793,33 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 	if(Cercano.IsValid())
 	{
 		const int32 I=Cercano->Tipo%3;
-		const TCHAR* Grado=I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común");
-		Ayuda=FString(Claves[I]>0?TEXT("[E] Abrir · llave "):TEXT("Falta llave "))+Grado;
+		const bool Ingles=IdiomaJE::Ingles();
+		const TCHAR* Grado=Ingles ? (I==2?TEXT("Epic"):I==1?TEXT("Rare"):TEXT("Common"))
+			: (I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común"));
+		if(Claves[I]>0)
+			Ayuda=JE_FORMATO("[E] Abrir · Llave %s ×%d","[E] Open · %s key ×%d",Grado,Claves[I]);
+		else
+			Ayuda=JE_FORMATO("Falta llave %s","%s key required",Grado);
 	}
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
-		if(Arquero && Hora>2 && !PruebaSubio && Cercano.IsValid())
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
+		if(Arquero && Hora>2 && PasoQA==0 && Cercano.IsValid() && Claves[Cercano->Tipo%3]>0)
 		{
-			Abrir(Cercano.Get());
-			Abrir(Cercano.Get());
-			PruebaSubio=true;
+			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*Ayuda);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Llave.png"),true,false);
+			PasoQA=1;
 		}
-		if(Hora>4 && !PruebaBajo)
+		else if(Arquero && Hora>3 && PasoQA==1 && Cercano.IsValid())
 		{
+			Abrir(Cercano.Get());
+			Abrir(Cercano.Get());
+			PasoQA=2;
+		}
+		if(Hora>5 && !PruebaBajo)
+		{
+			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO despues=%s"),*Ayuda);
 			UE_LOG(LogTemp,Display,TEXT("RED_BOTIN archer=%d abiertos=%d total=%d saldo=%d premio=%s"),Arquero,Abiertos,Total,Claves.X,*Aviso);
 			PruebaBajo=true;
 		}

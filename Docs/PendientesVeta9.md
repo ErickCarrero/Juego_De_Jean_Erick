@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Revisar por separado el sistema cooperativo de entrega directa.
+- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos y los mensajes sin llave rara o épica.
 
 ## Verificado
+
+- [x] 11:55 AST · Cofres cooperativos. El aviso inglés indicaba que faltaba la llave aun con una disponible. Ahora muestra la cantidad compatible en ambos idiomas y se actualiza al recibir la apertura sin esperar otro barrido. En dos tandas de dos procesos locales con -RedVeta -RedQA -RedBotinQA -Pacifico -PktLag=80, añadir -BotinEN en inglés. Doble solicitud de Archer, una llave común consumida y dos premios por tanda. Capturas Llave.png y Red.png en LlaveES1C/Saved y LlaveEN1C/Saved.
 
 - [x] 11:46 AST · En solitario el equipo sube centrado sobre el cofre, gira sobre un aro de rareza y ajusta su altura al techo. Filo ya no oculta los guantes. Comparar ReliquiaES y Exhibir2 en Saved/FotosViaje/Premio.png dentro de cada perfil. -PruebaMinaViva -PremioQA=5 para reproducir. En CofresLimpios con -SinMenu -ValidarVeta a 60 Hz, 10/10 cofres rechazaron la llave errónea, consumieron la correcta y retiraron malla y aro al recoger. Sin llaves al morir.
 
