@@ -401,8 +401,12 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	const bool E=PC->WasInputKeyJustPressed(EKeys::E);
 	if(K->bPasajero || (V && V->Encima(Cuerpo) && !K->ManosOcupadas()))
 	{
-		Ayuda=K->bPasajero?TEXT("[E] Bajar del vagón"):TEXT("[E] Sentarse");
-		if(E) AlternarAsiento();
+		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
+		if(Ocupado){ Ayuda=TEXT("Asiento ocupado"); return; }
+		Ayuda=K->bPasajero?TEXT("E · Bajar   |   H · Bocina"):TEXT("[E] Sentarse");
+		if(E || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up)) AlternarAsiento();
+		else if(K->bPasajero && (PC->WasInputKeyJustPressed(EKeys::H) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)))
+			PedirBocina();
 		return;
 	}
 	if(V && K->bEmpujaCarga)
@@ -611,6 +615,21 @@ void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 	Acciones=Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
+void AExploradorVeta::PedirBocina_Implementation()
+{
+	if(!IsValid(Cuerpo) || !Mina.IsValid() || ZonaRed!=0) return;
+	auto* V=Mina->Carretilla.Get();
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	// TocarBocina comprueba ocupante y espera, y ya reproduce el sonido en el anfitrión.
+	if(V && K && !K->EstaMuerto() && V->TocarBocina(Cuerpo))
+		OirBocina(Cuerpo->GetActorLocation());
+}
+
+void AExploradorVeta::OirBocina_Implementation(FVector_NetQuantize Punto)
+{
+	if(!HasAuthority()) AudioJE::Mundo(this,TEXT("Via_Bocina"),Punto,.23f);
+}
+
 void AExploradorVeta::AlternarAsiento_Implementation()
 {
 	const float T=GetWorld()->GetTimeSeconds();
@@ -1634,6 +1653,13 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
+		if(Local && Arquero && FParse::Param(FCommandLine::Get(),TEXT("PruebaBocinaRed")) &&
+			FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
+			(int(Hora)==1 || int(Hora)==4 || int(Hora)==5 || int(Hora)==7 || int(Hora)==12))
+		{
+			UE_LOG(LogTemp,Display,TEXT("BOCINA_QA t=%d asiento=%d"),int(Hora),K->bPasajero);
+			PedirBocina();
+		}
 		if(!Arquero && V && FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			UE_LOG(LogTemp,Display,TEXT("RODAJE_QA t=%d servidor=%d recibido=%d aplicado=%d pos=%s"),int(Hora),HasAuthority(),CarroRodaje,V->RodajeRed(),*T.InverseTransformPosition(V->GetActorLocation()).ToString());

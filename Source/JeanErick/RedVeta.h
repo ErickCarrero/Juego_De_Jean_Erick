@@ -96,6 +96,8 @@ public:
 	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
+	UFUNCTION(Server,Unreliable) void PedirBocina();
+	UFUNCTION(NetMulticast,Unreliable) void OirBocina(FVector_NetQuantize Punto);
 private:
 	friend class SHudFilo;
 	friend class APartidaVeta;

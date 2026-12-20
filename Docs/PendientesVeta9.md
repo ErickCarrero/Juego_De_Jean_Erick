@@ -4,6 +4,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 10:44 AST · Bocina del pasajero online con H o cruceta derecha. E o cruceta arriba para bajar. El servidor valida el asiento y los 1,8 s entre toques. -RedQA -RedCarroQA -PruebaBocinaRed -Pacifico en dos perfiles aislados, BocinaRed2C/Saved/Red.png. Cinco solicitudes automáticas en los segundos 1, 4, 5, 7 y 12. Solo 4 y 7 dispararon Via_Bocina, una vez por instancia. HUD compacto a 1280 x 720. Con -NoSound se verificaron eventos, queda escuchar la mezcla y probar con mando físico.
+
 - [x] 10:35 AST · Vagoneta en red. Replicar giro de ruedas y suspensión como ángulos absolutos en dos bytes. -RedQA -RedCarroQA -CofreViaQA -Pacifico, dos perfiles locales. Rodaje1C/Saved/Red.png. El cofre de ensayo está a 164 cm del eje inicial. El pasajero pasó junto al cofre y bajó con 100 de vida. Las 15 lecturas de rodaje recibidas y aplicadas coincidieron. RuedasSolo con -SinMenu -ValidarVeta -PruebaAgujas a 60 Hz llegó al final, 15/15 mandos, salida y reenganche correctos. Pendiente revisar la suspensión en una pendiente pronunciada desde el cliente y con latencia real.
 
 - [x] 10:27 AST · Apoyo de cofres. La referencia de FuerteRed3C dio solo 0,49 cm de desnivel de colisión. En los anillos sí hubo hasta 11,57 cm. Comprobar cuatro apoyos reales antes de colocar. Margen de 2 cm salvo Baja2 (4,5 cm por la rampa, con 3,9 desaparecía el sector). -SinMenu -ValidarVeta -SerieBotin -SemillasQA=256 DX11, Patas1 y Patas6, FotosViaje/Baja. Máximo final 4,40 cm, 2560 cofres, 1280 minas, 13 sectores, 0 fallos. Paso junto al cofre comprobado en Rodaje1.
