@@ -2,6 +2,8 @@
 #include "TimerManager.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
+#include "Sistema/EquipoJE.h"
 #include "NaveTiendaBlockout.h"
 #include "NaveBase.h"
 #include "HAL/FileManager.h"
@@ -598,6 +600,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Bajas);
 	DOREPLIFETIME(AExploradorVeta,Acciones);
 	DOREPLIFETIME(AExploradorVeta,CirculoRed);
+	DOREPLIFETIME(AExploradorVeta,PosturaRed);
 	DOREPLIFETIME(AExploradorVeta,ComboRed);
 	DOREPLIFETIME(AExploradorVeta,FuerteRed);
 	DOREPLIFETIME(AExploradorVeta,Montado);
@@ -1253,7 +1256,8 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			const bool ComboQA=FParse::Param(FCommandLine::Get(),TEXT("RedComboQA"));
 			const bool FuerteQA=FParse::Param(FCommandLine::Get(),TEXT("RedFuerteQA"));
-			const bool CirculoQA=FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			const bool GuardiaQA=FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
+			const bool CirculoQA=GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
 			if(CirculoQA)
 			{
 				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
@@ -1266,7 +1270,11 @@ void AExploradorVeta::Tick(float Dt)
 						PC->SetControlRotation(FRotator(-16,155,0));
 						PasoQA=1;
 					}
-					if(FuerteQA)
+					if(GuardiaQA)
+					{
+						if(Toma>3 && Toma<6.5f) M|=2;
+					}
+					else if(FuerteQA)
 					{
 						if(Toma>4 && Toma<5.5f) M|=4;
 						if(Toma>7 && PasoQA==1)
@@ -1293,7 +1301,7 @@ void AExploradorVeta::Tick(float Dt)
 						ComboVisto=ComboRed;
 					}
 					else if(Toma>5 && Toma<5.23f) M|=16;
-					if(!FuerteQA && !ComboQA && Toma>6.2f && PasoQA==1)
+					if(!GuardiaQA && !FuerteQA && !ComboQA && Toma>6.2f && PasoQA==1)
 					{
 						UE_LOG(LogTemp,Display,TEXT("ARO_QA servidor=1 activa=%d estelas=%d"),K->EnCirculo(),K->EstelasCirculo.Num());
 						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Aro.png"),true,false);
@@ -1304,8 +1312,21 @@ void AExploradorVeta::Tick(float Dt)
 				{
 					auto* J=Capitan();
 					auto* F=J && J->Cuerpo ? J->Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
+					if(GuardiaQA && F && (J->PosturaRed&1) && !InicioQA) InicioQA=Hora;
+					if(GuardiaQA && F && InicioQA && PasoQA<3)
+					{
+						const float Marcas[]={2.6f,4.2f,7.8f};
+						if(Hora-InicioQA>Marcas[PasoQA])
+						{
+							auto* Anim=J->Cuerpo->GetMesh()->GetAnimInstance();
+							const bool Bucle=Anim && J->GuardiaVisual.IsValid() && Anim->Montage_IsPlaying(J->GuardiaVisual.Get());
+							UE_LOG(LogTemp,Display,TEXT("GUARDIA_RED toma=%d estado=%d bucle=%d defensa=%d envainada=%d"),PasoQA,J->PosturaRed,Bucle,F->EnGuardia(),F->Equipo && F->Equipo->EstaEnvainada());
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Guardia%d.png"),PasoQA),true,false);
+							++PasoQA;
+						}
+					}
 					if(F && (J->Acciones&16) && !InicioQA) InicioQA=Hora;
-					if(F && InicioQA && PasoQA<3)
+					if(!GuardiaQA && F && InicioQA && PasoQA<3)
 					{
 						const float Marcas[]={1.2f,3.13f,4.f};
 						if(Hora-InicioQA>Marcas[PasoQA])
@@ -1472,6 +1493,7 @@ void AExploradorVeta::Tick(float Dt)
 			if(!Arquero)
 			{
 				UbicacionFilo=Cuerpo->GetActorLocation();
+				PosturaRed=(K->EnGuardia()?1:0) | (K->Equipo && !K->Equipo->EstaEnvainada()?2:0);
 				const auto* Ataque=K->Combate.Get();
 				FuerteRed=0;
 				if(Ataque && Ataque->Atacando())
@@ -1522,6 +1544,25 @@ void AExploradorVeta::Tick(float Dt)
 			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
 			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.
 			const bool Activo=CirculoRed && Salud>0 && !Conduce;
+			const bool Guardia=(PosturaRed&1) && Salud>0 && !Conduce && !Montado && !Activo;
+			if(K->Equipo)
+			{
+				const bool Hoja=(PosturaRed&2) && Salud>0;
+				K->SinUsarKatana=Hoja ? 0.f : 10.f;
+				K->Equipo->Envainar(!Hoja);
+			}
+			// Solo el montaje de esta guardia puede interrumpirse al soltar. Nunca
+			// activar la defensa del proxy ni detener otro ataque del mismo slot.
+			if(auto* Anim=Cuerpo->GetMesh()->GetAnimInstance())
+			{
+				if(Guardia && K->AnimGuardia && !GuardiaVisual.IsValid())
+					GuardiaVisual=Anim->PlaySlotAnimationAsDynamicMontage(K->AnimGuardia,TEXT("DefaultSlot"),.07f,.15f,1.f,1000);
+				else if(!Guardia && GuardiaVisual.IsValid())
+				{
+					Anim->Montage_Stop(.15f,GuardiaVisual.Get());
+					GuardiaVisual.Reset();
+				}
+			}
 			if(Activo)
 			{
 				K->CentroCirculo=Cuerpo->GetActorLocation()-FVector(0,0,Cuerpo->GetDefaultHalfHeight()-3.f);
@@ -1546,11 +1587,10 @@ void AExploradorVeta::Tick(float Dt)
 			bViendoCirculo=Activo;
 			if(!Activo && K->FinBurbuja>0) K->ActualizarBurbuja(Dt,true);
 			const uint8 Inicio=Acciones&~Anterior;
-			if(!Activo && !Conduce && !K->EstaMuerto())
+			if(!Activo && !Guardia && !Conduce && !K->EstaMuerto())
 			{
 				if(Inicio&32) K->TocarMontaje(K->AMEsquivar,1.f);
 				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
-				else if(Inicio&2) K->TocarAnim(K->AnimGuardia,1.f);
 				// Mantener ataque no produce más flancos de entrada. Seguir el paso que
 				// realmente empezó en el servidor, incluso si fue un ataque en cola.
 				const int32 Indice=(ComboRed&255)-1;

@@ -75,6 +75,8 @@ public:
 	// Décimas restantes + 1. Cero indica que el círculo no está activo.
 	UPROPERTY(Replicated) uint8 CirculoRed=0;
 	bool bViendoCirculo=false;
+	UPROPERTY(Replicated) uint8 PosturaRed=0; // 1 guardia, 2 katana en mano
+	TWeakObjectPtr<class UAnimMontage> GuardiaVisual;
 	UPROPERTY(Replicated) bool Montado=false;
 	UPROPERTY(Replicated) bool Conduce=false;
 	UPROPERTY(Replicated) FVector_NetQuantize10 UbicacionFilo;

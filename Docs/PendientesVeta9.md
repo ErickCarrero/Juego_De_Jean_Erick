@@ -4,6 +4,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 10:54 AST · Filo visto por Archer. La guardia sigue la postura confirmada y la katana sigue el estado del equipo. -RedQA -Pacifico -RedGuardiaQA, dos perfiles locales. Guarda1C/Saved/Guardia0, Guardia1 y Guardia2 muestran guardia sostenida, liberación con arma en mano y reposo envainado. GUARDIA_RED estados 3/2/0 sin activar defensa local. Repetición con -RedComboQA, GuardiaCombo, siete tajos coincidentes 0120120. Pendiente probar parry bajo latencia.
+
 - [x] 10:44 AST · Bocina del pasajero online con H o cruceta derecha. E o cruceta arriba para bajar. El servidor valida el asiento y los 1,8 s entre toques. -RedQA -RedCarroQA -PruebaBocinaRed -Pacifico en dos perfiles aislados, BocinaRed2C/Saved/Red.png. Cinco solicitudes automáticas en los segundos 1, 4, 5, 7 y 12. Solo 4 y 7 dispararon Via_Bocina, una vez por instancia. HUD compacto a 1280 x 720. Con -NoSound se verificaron eventos, queda escuchar la mezcla y probar con mando físico.
 
 - [x] 10:35 AST · Vagoneta en red. Replicar giro de ruedas y suspensión como ángulos absolutos en dos bytes. -RedQA -RedCarroQA -CofreViaQA -Pacifico, dos perfiles locales. Rodaje1C/Saved/Red.png. El cofre de ensayo está a 164 cm del eje inicial. El pasajero pasó junto al cofre y bajó con 100 de vida. Las 15 lecturas de rodaje recibidas y aplicadas coincidieron. RuedasSolo con -SinMenu -ValidarVeta -PruebaAgujas a 60 Hz llegó al final, 15/15 mandos, salida y reenganche correctos. Pendiente revisar la suspensión en una pendiente pronunciada desde el cliente y con latencia real.
