@@ -10,6 +10,12 @@ El reloj de dificultad avanza una vez por segundo mientras al menos uno esté vi
 
 Debajo de las llaves aparecen el retrato, el nombre de juego y la vida del compañero. Tu propia ficha conserva el nivel, la experiencia y la especialidad. Al recibir un golpe directo, un arco rojo marca brevemente la dirección del impacto aunque gires la cámara.
 
+### Explorar sin enemigos
+
+En Veta-9, el anfitrión puede alternar el modo pacífico con F6 fuera de menús. El invitado recibe el modo actual al entrar y los cambios posteriores. El HUD indica cuándo está activo. Las criaturas dejan de atacar, moverse y bloquear el paso. El reloj de la expedición sigue corriendo.
+
+Para verificar en dos procesos locales con perfiles separados y servidor en loopback, usar `-RedVeta -RedQA -PazRedQA` sin otras pruebas. La prueba inicia en pacífico, vuelve a combate seis segundos después de la conexión y activa la paz cinco segundos más tarde. Comparar `PAZ_RED` y las capturas Paz3, Paz8 y Paz13 del invitado. Los dos procesos deben coincidir en el modo y mostrar 15 cofres. La prueba automática simula la orden de cambio en el anfitrión.
+
 ## Selección en red
 
 Abre Pausa → Personajes para ver a la patrulla. El rol de la sesión permanece asignado. Puedes inspeccionar al otro personaje sin cambiar de cuenta. La vista admite hasta cuatro figuras y la partida nativa mantiene dos jugadores. Cerrar el menú devuelve el control sin pausar al otro jugador.

@@ -552,6 +552,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,EnRampaInicial);
 	DOREPLIFETIME(AExploradorVeta,ZonaRed);
 	DOREPLIFETIME(AExploradorVeta,EnPuerto);
+	DOREPLIFETIME(AExploradorVeta,PacificoPatrulla);
 	DOREPLIFETIME(AExploradorVeta,SegundosViaje);
 	DOREPLIFETIME(AExploradorVeta,Ranura);
 	DOREPLIFETIME(AExploradorVeta,EstadoArchivo);
@@ -842,6 +843,31 @@ void AExploradorVeta::Tick(float Dt)
 		if(ZonaRed || Paso.SizeSquared2D()>120.*120. || FMath::Abs(Paso.Z)>95. ||
 			K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas())
 			IniciarMarcha();
+	}
+	// La nave individual no procesa entradas en red. Solo el anfitrion decide el modo.
+	if(!Arquero)
+	{
+		if(HasAuthority())
+		{
+			bool Cambiar=Local && PC && !ZonaRed && !UInterfazJE::HayMenu(this) && PC->WasInputKeyJustPressed(EKeys::F6);
+#if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("PazRedQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
+				&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			{
+				if(!InicioQA && GetWorld()->GetNumPlayerControllers()==2) InicioQA=Hora;
+				const bool Pausa=!InicioQA || Hora-InicioQA<6.f || Hora-InicioQA>=11.f;
+				Cambiar=Mina->Pacifico()!=Pausa;
+			}
+#endif
+			if(Cambiar) Mina->FijarPacifico(!Mina->Pacifico());
+			if(PacificoPatrulla!=Mina->Pacifico())
+			{
+				PacificoPatrulla=Mina->Pacifico();
+				ForceNetUpdate();
+			}
+		}
+		else if(Mina->Pacifico()!=PacificoPatrulla)
+			Mina->FijarPacifico(PacificoPatrulla);
 	}
 	Botin(Hora,Local,K,PC);
 	if(HasAuthority())
@@ -1137,6 +1163,19 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
+		if(Local && FParse::Param(FCommandLine::Get(),TEXT("PazRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			int Total=0,Detenidos=0,Cajas=0;
+			for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+			{
+				++Total;
+				if(It->IsHidden() && !It->EstaVivo() && !It->IsActorTickEnabled() && !It->GetActorEnableCollision()) ++Detenidos;
+			}
+			for(TActorIterator<ABotinRedVeta> It(GetWorld());It;++It) if(It->Tipo>=3 && It->Tipo<6) ++Cajas;
+			UE_LOG(LogTemp,Display,TEXT("PAZ_RED t=%d activo=%d detenidos=%d total=%d cofres=%d"),int(Hora),Mina->Pacifico(),Detenidos,Total,Cajas);
+			if(Arquero && (int(Hora)==3 || int(Hora)==8 || int(Hora)==13))
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Paz%d.png"),int(Hora)),true,false);
+		}
 		int Enemigos=0;
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) if(It->EstaVivo()) ++Enemigos;
 		UE_LOG(LogTemp,Display,TEXT("RED_QA t=%.1f archer=%d pos=%s vida=%.1f entrada=%d enemigos=%d asiento=%d"),Hora,Arquero,

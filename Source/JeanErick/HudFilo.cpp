@@ -1142,6 +1142,11 @@ void SHudFilo::RefrescarObjetivos()
 			const int32 Pagado=Equipo->Aportes.X+Equipo->Aportes.Y;
 			const bool Cumplida=Pagado>=Equipo->MetaCuota;
 			Cuenta=JE_FORMATO("Tus créditos %d  ·  Aportaste %d", "Credits %d  ·  Contributed %d",Saldo,Aportado);
+			if(Equipo->PacificoPatrulla && !Yo->ZonaRed)
+			{
+				Cuenta+=TEXT("\n");
+				Cuenta+=IdiomaJE::Tr(Yo->Arquero?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
+			}
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común")),Pagado,Equipo->MetaCuota),Cumplida});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?JE_FORMATO("Autoguardado · Equipo %d", "Autosave · Crew %d",Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
 			if(Yo->EnMostrador && Venta>0) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta),false});
