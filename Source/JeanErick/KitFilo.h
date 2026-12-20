@@ -142,6 +142,7 @@ public:
 	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
 	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
 	void RecibirVeneno(float Dano);
+	void MostrarVeneno();
 
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;

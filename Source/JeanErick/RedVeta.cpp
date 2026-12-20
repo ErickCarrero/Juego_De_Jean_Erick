@@ -753,6 +753,21 @@ void AExploradorVeta::ProbarRuta(float Hora)
 }
 #endif
 
+void AExploradorVeta::AvisarVeneno_Implementation()
+{
+	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K || K->EstaMuerto()) return;
+	K->MostrarVeneno();
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVenenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		UE_LOG(LogTemp,Display,TEXT("TOXINA_QA aviso=%s"),*K->TextoMensaje);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("DosisRed.png"),true,false);
+	}
+#endif
+}
+
 void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral)
 {
 	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
@@ -910,6 +925,44 @@ void AExploradorVeta::Tick(float Dt)
 		}
 	}
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	const bool VenenoQA=FParse::Param(FCommandLine::Get(),TEXT("RedVenenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if(VenenoQA && Local && Arquero && FParse::Param(FCommandLine::Get(),TEXT("VenenoEN"))) FOpcionesJE::Get().bIngles=true;
+	if(VenenoQA && HasAuthority() && !Arquero && GetWorld()->GetNumPlayerControllers()==2)
+	{
+		if(!InicioQA) InicioQA=Hora;
+		const float t=Hora-InicioQA;
+		if(!PasoQA && t>2)
+		{
+			for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+			{
+				if(!IsValid(It->Cuerpo)) continue;
+				It->IniciarMarcha();
+				It->Cuerpo->TeleportTo(T.TransformPosition(FVector(3620,It->Arquero?1235:1390,-14794)),FRotator::ZeroRotator);
+			}
+			++PasoQA;
+		}
+		if(PasoQA==1 && t>4)
+		{
+			const FTransform Sitio(FRotator(0,180,0),T.TransformPosition(FVector(4020,1315,-14898)));
+			auto* J=GetWorld()->SpawnActorDeferred<AAracnidoVeta>(AAracnidoVeta::StaticClass(),Sitio,Mina.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if(J)
+			{
+				J->Casta=AAracnidoVeta::ECasta::Matriarca;
+				J->FinishSpawning(Sitio);
+			}
+			++PasoQA;
+		}
+		if(PasoQA==2 && K->VidaActual()<K->VidaMaxima())
+		{
+			for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
+				if(It->Casta==AAracnidoVeta::ECasta::Matriarca) It->Aturdir(30);
+			++PasoQA;
+		}
+		if(PasoQA==3 && K->VidaActual()<=82 && FParse::Param(FCommandLine::Get(),TEXT("SalirVenenoQA")))
+		{
+			if(Cuerpo->TeleportTo(OrigenDesembarco,FRotator::ZeroRotator)) ++PasoQA;
+		}
+	}
 	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
 	if(Local && FParse::Param(FCommandLine::Get(),TEXT("ReanudarQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
@@ -1034,8 +1087,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!Ensayo && Arquero && !Montado && Hora>4)
+			else if(!VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1048,7 +1101,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.

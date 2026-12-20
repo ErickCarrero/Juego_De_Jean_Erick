@@ -69,6 +69,7 @@ public:
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
+	UFUNCTION(Client,Unreliable) void AvisarVeneno();
 	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral);
 	UPROPERTY(Replicated) uint8 Acciones=0;
 	UPROPERTY(Replicated) bool Montado=false;

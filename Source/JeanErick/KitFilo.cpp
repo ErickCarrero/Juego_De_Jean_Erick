@@ -33,6 +33,7 @@
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
 #include "RedVeta.h"
+#include "InterfazJE.h"
 #include "EquipoJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
@@ -2434,7 +2435,15 @@ void UKitFilo::RecibirVeneno(float Dano)
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))
 		UE_LOG(LogTemp,Display,TEXT("SIMA veneno vida=%.1f"),VidaActual());
 	if(VidaActual()<=0) Morir();
-	else Mensaje(TEXT("Veneno"),FLinearColor(.59f,1,.17f),.72f);
+	else if(auto* C=Personaje(); C && Explorador.IsValid() && C->HasAuthority() && !C->IsLocallyControlled())
+		Explorador->AvisarVeneno();
+	else MostrarVeneno();
+}
+
+void UKitFilo::MostrarVeneno()
+{
+	Destello=.36f;
+	Mensaje(FOpcionesJE::Get().bIngles?TEXT("Poison"):TEXT("Veneno"),FLinearColor(.59f,1,.17f),.72f);
 }
 
 void UKitFilo::MarcarHerida(float Rumbo)

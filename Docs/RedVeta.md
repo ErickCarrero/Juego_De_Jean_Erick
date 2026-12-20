@@ -84,3 +84,7 @@ En dos procesos locales de desarrollo usa perfiles nuevos y añade `-RedQA -RedL
 ## Referencia técnica
 
 [Redes en Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/networking-overview-for-unreal-engine) · [Argumentos de inicio](https://dev.epicgames.com/documentation/en-us/unreal-engine/command-line-arguments-in-unreal-engine) · [RPC](https://dev.epicgames.com/documentation/en-us/unreal-engine/remote-procedure-calls-in-unreal-engine).
+
+### Veneno cooperativo de Nahra
+
+En dos procesos locales con servidor en loopback, perfiles de prueba separados y ranura 0, añadir a ambos `-RedQA -RedVenenoQA`. La prueba coloca al grupo a cuatro metros de Nahra y la aturde tras su primer ataque para aislar las dosis. Comparar RED_QA de ambos procesos y los tres TOXINA_QA del invitado, además de Saved/DosisRed.png. El aviso puede llegar un fotograma antes que el valor replicado de salud. Comprobar el resultado al segundo 13 del cliente (76/76). Añadir `-SalirVenenoQA -VenenoEN` para retirar a Filo tras la primera dosis y mostrar Poison en el invitado (82/76). No combinar con otros escenarios de RedQA.
