@@ -140,7 +140,7 @@ public:
 
 	/** Un monstruo te pega (aqui se resuelve el bloqueo y el parry). */
 	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
-	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
+	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false, TOptional<FVector> Epicentro = {});
 	void RecibirVeneno(float Dano);
 	float DosisReciente() const { return PulsoVeneno>0 ? UltimaDosis : 0.f; }
 

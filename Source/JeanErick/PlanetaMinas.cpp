@@ -2416,7 +2416,7 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 				FHitResult Obstaculo;
 				const bool Tapado=GetWorld()->LineTraceSingleByChannel(Obstaculo,Centro,Afectado->GetActorLocation(),ECC_Visibility,Q);
 				if(!Tapado)
-					if(auto* K=Afectado->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
+					if(auto* K=Afectado->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true,Centro);
 #if !UE_BUILD_SHIPPING
 				if(FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta")))
 					UE_LOG(LogTemp,Display,TEXT("MINA_RAYO pos=%s cobertura=%s"),*T.Pos.ToString(),*GetNameSafe(Obstaculo.GetComponent()));

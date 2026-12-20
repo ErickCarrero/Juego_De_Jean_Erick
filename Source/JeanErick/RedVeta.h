@@ -70,7 +70,7 @@ public:
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
 	UFUNCTION(Client,Unreliable) void AvisarVeneno(float Perdida);
-	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral);
+	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral,bool ConRumbo);
 	UPROPERTY(Replicated) uint8 Acciones=0;
 	UPROPERTY(Replicated) bool Montado=false;
 	UPROPERTY(Replicated) bool Conduce=false;

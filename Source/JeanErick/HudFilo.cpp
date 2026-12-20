@@ -1187,7 +1187,16 @@ void SHudFilo::RefrescarObjetivos()
 	ClaveObjetivos = Clave;
 	ListaObjetivos->ClearChildren();
 	ListaObjetivos->AddSlot().AutoHeight()[EstiloUI::Texto(Mapa,12,EstiloUI::Cian,true)];
-	ListaObjetivos->AddSlot().AutoHeight().Padding(0,3,0,6)[EstiloUI::Texto(Cuenta,12,EstiloUI::Ambar,true)];
+	// Reservar altura por línea incluso al cambiar entre dos y tres filas en red.
+	TArray<FString> LineasCuenta;
+	Cuenta.ParseIntoArrayLines(LineasCuenta,true);
+	for(int32 I=0;I<LineasCuenta.Num();++I)
+	{
+		const bool Ultima=I==LineasCuenta.Num()-1;
+		const auto Color=Ultima && AvisoMina?FLinearColor(1.f,.38f,.14f):EstiloUI::Ambar;
+		ListaObjetivos->AddSlot().AutoHeight().Padding(0,I==0?3.f:1.f,0,Ultima?6.f:0.f)
+			[EstiloUI::Texto(LineasCuenta[I],12,Color,true)];
+	}
 	for (const FObjetivo& O : Lista)
 	{
 		ListaObjetivos->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f))

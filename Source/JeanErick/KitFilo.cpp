@@ -2456,7 +2456,7 @@ void UKitFilo::MarcarHerida(float Rumbo)
 	FinRumboHerida=Reloj+.72f;
 }
 
-void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
+void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, TOptional<FVector> Epicentro)
 {
 	ACharacter* C = Personaje();
 	if (!C || (!Monstruo && !bImparable) || EnGracia())
@@ -2465,6 +2465,12 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 	}
 	SinUsarKatana = 0.f;
 	FVector Hacia = Monstruo ? Monstruo->GetActorLocation() - C->GetActorLocation() : C->GetActorForwardVector();
+	if(Epicentro.IsSet())
+	{
+		Hacia=Epicentro.GetValue()-C->GetActorLocation();
+		// Justo encima de la mina solo hay impulso vertical.
+		if(Hacia.SizeSquared2D()<1.) Hacia=FVector::ZeroVector;
+	}
 	Hacia.Z = 0.f;
 	const bool bDeFrente = FVector::DotProduct(Hacia.GetSafeNormal(), C->GetActorForwardVector()) > 0.f;
 
@@ -2551,11 +2557,12 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable)
 		AudioJE::Local(C,TEXT("Jugador_Herida"));
 		const bool Umbral=AnteriorVida>VidaMaxima()*.25f && VidaActual()<=VidaMaxima()*.25f;
 		if(Umbral) AudioJE::Local(C,TEXT("Jugador_Pulso"));
-		if(Monstruo && VidaActual()<AnteriorVida && !Hacia.IsNearlyZero())
+		if((Monstruo || Epicentro.IsSet()) && VidaActual()<AnteriorVida)
 		{
-			MarcarHerida(Hacia.Rotation().Yaw);
+			const bool ConRumbo=!Hacia.IsNearlyZero();
+			if(ConRumbo) MarcarHerida(Hacia.Rotation().Yaw);
 			if(Explorador.IsValid() && C->HasAuthority() && !C->IsLocallyControlled())
-				Explorador->AvisarHerida(YawHerida,Umbral);
+				Explorador->AvisarHerida(YawHerida,Umbral,ConRumbo);
 		}
 	}
 	if(bPasajero)

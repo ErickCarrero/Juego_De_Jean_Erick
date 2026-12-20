@@ -773,19 +773,19 @@ void AExploradorVeta::AvisarVeneno_Implementation(float Perdida)
 #endif
 }
 
-void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral)
+void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool ConRumbo)
 {
 	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto()) return;
-	K->MarcarHerida(Rumbo);
+	if(ConRumbo) K->MarcarHerida(Rumbo);
 	K->Destello=1.f;
 	K->SinDano=0.f;
 	++K->GolpesRecibidos;
 	AudioJE::Local(Cuerpo,TEXT("Jugador_Herida"));
 	if(Umbral) AudioJE::Local(Cuerpo,TEXT("Jugador_Pulso"));
 #if !UE_BUILD_SHIPPING
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA")))
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA")) || FParse::Param(FCommandLine::Get(),TEXT("RedMinaQA")))
 		UE_LOG(LogTemp,Display,TEXT("HERIDA_QA rumbo=%.1f pulso=%.2f"),Rumbo,K->PulsoHerida());
 #endif
 }
@@ -956,19 +956,33 @@ void AExploradorVeta::Tick(float Dt)
 	const bool MinaQA=FParse::Param(FCommandLine::Get(),TEXT("RedMinaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	if(MinaQA && !Arquero && !Mina->Trampas.IsEmpty())
 	{
-		const auto& Trampa=Mina->Trampas[0];
+		const bool Doble=FParse::Param(FCommandLine::Get(),TEXT("MinaDobleQA")) && Mina->Trampas.Num()>=2;
+		const auto& Trampa=Mina->Trampas[Doble?1:0];
+		if(Doble && HasAuthority() && !PasoQA && Hora>1)
+		{
+			Mina->FijarPacifico(true);
+			IniciarMarcha();
+			if(Cuerpo->TeleportTo(T.TransformPosition(Mina->Trampas[0].Pos+FVector(0,0,100)),FRotator::ZeroRotator)) PasoQA=1;
+		}
+		if(Doble && !HasAuthority() && !PasoQA)
+		{
+			const auto& Gastada=Mina->Trampas[0];
+			UE_LOG(LogTemp,Display,TEXT("MINA_TARDE agotada=%d oculta=%d sinPulso=%d"),Gastada.Reloj<0,!Gastada.Modelo->IsVisible(),!Gastada.Pulso->IsVisible());
+			PasoQA=1;
+		}
 		if(HasAuthority() && GetWorld()->GetNumPlayerControllers()==2)
 		{
 			if(!InicioQA) InicioQA=Hora;
-			if(Hora-InicioQA>8 && !PasoQA)
+			if(Hora-InicioQA>8 && PasoQA==int(Doble))
 			{
 				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
-					if(It->Arquero && IsValid(It->Cuerpo))
+					if((Doble || It->Arquero) && IsValid(It->Cuerpo))
 					{
 						It->IniciarMarcha();
-						It->Cuerpo->TeleportTo(T.TransformPosition(Trampa.Pos+FVector(0,0,100)),FRotator::ZeroRotator);
-						++PasoQA;
+						const double Y=Doble?(It->Arquero?-68.:68.):0.;
+						It->Cuerpo->TeleportTo(T.TransformPosition(Trampa.Pos+FVector(0,Y,100)),FRotator::ZeroRotator);
 					}
+				++PasoQA;
 			}
 		}
 		if(HasAuthority() && PasoQA==1 && Trampa.Reloj>.42f && FParse::Param(FCommandLine::Get(),TEXT("EvitarMinaQA")))
@@ -978,12 +992,12 @@ void AExploradorVeta::Tick(float Dt)
 		}
 		if(int(Hora*4)!=int((Hora-Dt)*4))
 			UE_LOG(LogTemp,Display,TEXT("MINA_RED n=%d pos=%s reloj=%.2f visible=%d"),Mina->Trampas.Num(),*Trampa.Pos.ToString(),Trampa.Reloj,Trampa.Modelo->IsVisible());
-		if(!HasAuthority() && Trampa.Reloj>.35f && !PruebaSubio)
+		if((Doble || !HasAuthority()) && Trampa.Reloj>.35f && !PruebaSubio)
 		{
 			PruebaSubio=true;
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Mecha.png"),true,false);
 		}
-		if(!HasAuthority() && Trampa.Reloj<0 && !PruebaBajo)
+		if((Doble || !HasAuthority()) && Trampa.Reloj<0 && !PruebaBajo)
 		{
 			PruebaBajo=true;
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Explosion.png"),true,false);
