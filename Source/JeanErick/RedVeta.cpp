@@ -595,8 +595,19 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Tomada.png"),true,false);
 			PasoQA=3;
 		}
-		else if(PasoQA==3 && Hora>5.f && Lleva && Rampa && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")))
+		else if(PasoQA==3 && Hora>4.55f && !Lleva && FParse::Param(FCommandLine::Get(),TEXT("SegundaEQA")))
 		{
+			UE_LOG(LogTemp,Display,TEXT("SIGUIENTE_QA accion=%s muestra=%d"),*Ayuda,Mejor!=nullptr);
+			E=true;
+			PasoQA=5;
+		}
+		else if(((PasoQA==3 && Hora>5.f) || (PasoQA==5 && Hora>5.5f)) && Lleva && Rampa && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")))
+		{
+			if(PasoQA==5)
+			{
+				UE_LOG(LogTemp,Display,TEXT("SIGUIENTE_QA manos=%d rampa=%d"),K->ManosOcupadas(),Rampa);
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("SegundaE.png"),true,false);
+			}
 			E=true;
 			PasoQA=4;
 		}
@@ -845,8 +856,11 @@ void AExploradorVeta::Premiar_Implementation(const FString& Id)
 	auto* R=ULibreriaPartidaJE::Buscar(Id);
 	if(!K || !K->DatosPartida() || !R) return;
 	if(!HasAuthority() && !K->DatosPartida()->Ganar(R)) return;
-	Aviso=R->Nombre.ToString();
-	Hasta=GetWorld()->GetTimeSeconds()+3;
+	// AlGanar ya presenta el premio. La guía debe seguir mostrando la acción real de E.
+	ProximaBusqueda=0;
+#if !UE_BUILD_SHIPPING
+	UltimoPremioQA=R->Nombre.ToString();
+#endif
 }
 void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
 {
@@ -942,7 +956,7 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 		if(Hora>5 && !PruebaBajo)
 		{
 			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO despues=%s"),*Ayuda);
-			UE_LOG(LogTemp,Display,TEXT("RED_BOTIN archer=%d abiertos=%d total=%d saldo=%d premio=%s"),Arquero,Abiertos,Total,Claves.X,*Aviso);
+			UE_LOG(LogTemp,Display,TEXT("RED_BOTIN archer=%d abiertos=%d total=%d saldo=%d premio=%s"),Arquero,Abiertos,Total,Claves.X,*UltimoPremioQA);
 			PruebaBajo=true;
 		}
 	}

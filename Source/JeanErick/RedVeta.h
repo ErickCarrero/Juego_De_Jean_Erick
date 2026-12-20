@@ -92,6 +92,9 @@ public:
 	void Botin(float Hora,bool Local,class UKitFilo* K,APlayerController* PC);
 	TWeakObjectPtr<ABotinRedVeta> Cercano;
 	FString Ayuda,Aviso;
+#if !UE_BUILD_SHIPPING
+	FString UltimoPremioQA;
+#endif
 	float Hasta=0,ProximaBusqueda=0;
 	bool PruebaSubio=false, PruebaBajo=false;
 	float InicioAsientoQA=-1.f;
