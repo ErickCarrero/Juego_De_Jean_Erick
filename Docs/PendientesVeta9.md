@@ -8,6 +8,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 16:20 AST · Cámara de tercera persona. Reproduje el bloqueo en LegadoBomba con Archer (Saved/VistaPozoA/Saved/FotosViaje/Vista.png). El barrido de cámara adelanta la vista 60 cm en ese punto y recupera la distancia al salir. Prueba local -SinMenu -ValidarVeta -PruebaMinaViva -CamaraMinaQA con -GaleriaArcherQA y -GaleriaFiloQA (Saved/GiroArcher y Saved/GiroFilo). En ambos casos, vista inicial, 24 ángulos y salida con línea al torso despejada. Falta repetir en red.
+
 - [x] 16:07 AST · Filo empujaba con las manos en el aire. Corregido el alcance de las muñecas y la posición visual del conductor tras el suavizado de red. Sin cambios a la cápsula. -RedCarroQA -ArcoVagonQA -RedQA -Pacifico -PktLag=80. En el cliente a 5 s, error longitudinal de los nudillos respecto al mango de Blender (X=-91 cm) de 33,4/33,2 cm a 0,33/0,14 cm. Ver Saved/MangoAC/Saved/Vagon5.png y Saved/MangoCC/Saved/Vagon5.png. La primera corrección MangoB aún fallaba en pantalla y se ajustó el orden de actualización. La altura todavía varía con el terreno.
 
 - [x] 15:55 AST · Arco de pasajero. Antes quedaba entre las rodillas y bajaba por el frontal del carro. Se guarda en diagonal detrás del carcaj al sentarse y las armas acompañan las correcciones de posición. -RedQA -RedCarroQA -ArcoVagonQA -Pacifico -PktLag=80 con dos instancias. Comparar Saved/ArcoVagonAC/Saved y Saved/ArcoVagonBC/Saved, Vagon5.png (lateral), Vagon8.png (espalda), Vagon11.png (bajada). Cota inferior de los límites del arco en el cliente a 8 s respecto del pivote del carro de -57,7 a +27,9 cm. Verificado también en el servidor. Falta revisar curvas cerradas y pendientes con Fred.

@@ -533,6 +533,15 @@ void APlanetaMinas::PonerMallas3D()
 		Remache.Montar();
 		UE_LOG(LogTemp,Display,TEXT("REMACHE_FIJOS lotes=%d"),Remache.Grupos.Num());
 	}
+	// Estos revestimientos exceden los volúmenes de juego. Solo la cámara consulta su silueta.
+	auto SoloCamara=[](UStaticMeshComponent* C)
+	{
+		C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		C->SetCollisionResponseToAllChannels(ECR_Ignore);
+		C->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+	};
 	// Los tres originales conservan exactamente su colisión y los impactos de proyectil.
 	// Si falta una pieza del lote se dibuja todo el escenario anterior.
 	struct FRevestimiento { const TCHAR* Modelo; };
@@ -582,6 +591,7 @@ void APlanetaMinas::PonerMallas3D()
 			C->SetCanEverAffectNavigation(false);
 			// Las abrazaderas y el cableado del pozo quedan dentro de las sombras de la estructura.
 			const FName Sector(Revestimientos[I].Modelo);
+			SoloCamara(C);
 			C->SetCastShadow(Sector!=TEXT("Norte") && Sector!=TEXT("Sur") && Sector!=TEXT("Fondo"));
 			C->RegisterComponent();
 			Piezas3D.Add(C);
@@ -617,6 +627,7 @@ void APlanetaMinas::PonerMallas3D()
 				C->SetGenerateOverlapEvents(false);
 				C->SetCanEverAffectNavigation(false);
 				const FName Sector(Nombres[I]);
+				if(Sector!=TEXT("Senales") && Sector!=TEXT("Baliza")) SoloCamara(C);
 				C->SetCastShadow(Sector!=TEXT("Senales") && Sector!=TEXT("Piso"));
 				C->RegisterComponent();
 				Piezas3D.Add(C);
@@ -664,6 +675,7 @@ void APlanetaMinas::PonerMallas3D()
 				C->SetGenerateOverlapEvents(false);
 				C->SetCanEverAffectNavigation(false);
 				const FName Sector(Nombres[I]);
+				if(Sector!=TEXT("Orquideas") && Sector!=TEXT("Velo")) SoloCamara(C);
 				C->SetCastShadow(Sector!=TEXT("Orquideas") && Sector!=TEXT("Velo"));
 				C->RegisterComponent();
 				Piezas3D.Add(C);

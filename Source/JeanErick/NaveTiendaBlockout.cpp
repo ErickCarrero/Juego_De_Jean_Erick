@@ -4091,6 +4091,33 @@ void ANaveTiendaBlockout::BeginPlay()
 			if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Despues(2.f,[P](){if(auto* K=P->FindComponentByClass<UKitFilo>()) K->ElegirArcher(true);});
 			if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
+#if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("CamaraMinaQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			{
+				Planeta->FijarPacifico(true);
+				// Galería de bombeo: el brazo simple se detiene detrás del revestimiento.
+				Despues(2.4f,[Ir](){Ir(FVector(6320.577,-7226.234,-1200),105);});
+				auto FotoCamara=[this,P,PCV](const TCHAR* Nombre){
+					FVector Ojo; FRotator Rot;
+					PCV->GetPlayerViewPoint(Ojo,Rot);
+					const FVector Foco=P->GetActorLocation()+FVector(0,0,42);
+					FHitResult H;
+					GetWorld()->LineTraceSingleByChannel(H,Foco,Ojo,ECC_Camera,FCollisionQueryParams(NAME_None,true,P));
+					UE_LOG(LogTemp,Display,TEXT("CAMARA_QA toma=%s distancia=%.1f bloqueo=%s"),Nombre,FVector::Dist(Ojo,Foco),*GetNameSafe(H.GetComponent()));
+					FotoViaje(Nombre);
+				};
+				Despues(4.f,[FotoCamara](){FotoCamara(TEXT("Vista"));});
+				for(int I=0;I<24;++I)
+				{
+					Despues(4.3f+I*.35f,[PCV,I](){PCV->SetControlRotation(FRotator(-13,I*15,0));});
+					Despues(4.6f+I*.35f,[FotoCamara,I](){FotoCamara(*FString::Printf(TEXT("Giro%02d"),I));});
+				}
+				Despues(13.f,[Ir](){Ir(FVector(-4020,335,0),33);});
+				Despues(14.6f,[FotoCamara](){FotoCamara(TEXT("Libre"));});
+				Despues(15.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+				return;
+			}
+#endif
 			int32 Revisadas=0,Errores=0;
 			for(const auto* R:ULibreriaPartidaJE::ObjetosDePrueba())
 			{

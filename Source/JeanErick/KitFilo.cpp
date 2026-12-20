@@ -56,6 +56,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "CamaraVeta.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Animation/AnimSequence.h"
@@ -486,6 +487,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		TerminarCenit(false);
 		return;
 	}
+	if(PC->IsLocalController() && PC->PlayerCameraManager &&
+		!PC->PlayerCameraManager->FindCameraModifierByClass(UCamaraVeta::StaticClass()))
+		PC->PlayerCameraManager->AddNewCameraModifier(UCamaraVeta::StaticClass());
 	Reloj += DeltaTime;
 	MoverManto(DeltaTime);
 	if(Orlas.Num()) AnimarOrlas(DeltaTime);
@@ -658,7 +662,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	// Al comprimirse la cámara contra una pared, despejar la mira solo para el dueño.
 	if(auto* Cam=C->FindComponentByClass<UCameraComponent>(); Cam && C->IsLocallyControlled())
 	{
-		const double Dist=FVector::Dist(Cam->GetComponentLocation(),C->GetActorLocation());
+		const FVector Ojo=PC->PlayerCameraManager && PC->GetViewTarget()==C ?
+			PC->PlayerCameraManager->GetCameraLocation() : Cam->GetComponentLocation();
+		const double Dist=FVector::Dist(Ojo,C->GetActorLocation());
 		const bool Ocultar=!Retrato.IsValid() && Dist<(C->GetMesh()->bOwnerNoSee ? 139. : 114.);
 		if(C->GetMesh()->bOwnerNoSee!=Ocultar)
 		{
