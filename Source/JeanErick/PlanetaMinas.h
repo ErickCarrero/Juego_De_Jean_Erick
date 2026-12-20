@@ -36,6 +36,7 @@ public:
 	FVector PuntoLlegada() const;
 	void PrepararExpedicion();
 	void FijarPacifico(bool Si);
+	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarPalanca(APawn* P,bool Usar,FString& Ayuda);
 	FVector Apartadero() const { return GetActorTransform().TransformPosition(FVector(-4205,1736.71,3)); }
@@ -199,7 +200,6 @@ private:
 	void PoblarSima();
 	int32 JugadoresNido=0;
 	void ActualizarSima(APawn* P,FVector Local);
-	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool bNidoPoblado=false;
     bool bNahraVencida=false;
     int32 Historia=0;

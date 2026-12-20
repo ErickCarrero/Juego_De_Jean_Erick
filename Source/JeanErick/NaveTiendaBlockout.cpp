@@ -1933,6 +1933,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			else if(bUsar && HasAuthority()) { Vender(Jugador);AyudaCarretilla.Reset(); }
 		}
 	}
+	// La salida debe consumir E antes de que Interactuar suelte el botín.
+	if(Libre && !Carro && Cargada.IsValid() && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
+		Carro=Planeta->SalidaSima(Jugador,bUsar,AyudaCarretilla);
 	if(Libre && !Carro && !Cargada.IsValid() && Planeta.IsValid() && Base.IsValid())
 	{
 		FString Premio;
@@ -3740,7 +3743,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(68.f,Ver);
 			Despues(68.2f,[this](){FotoViaje(TEXT("SimaEntrada"));});
 			Despues(68.3f,[Ir](){Ir(FVector(2985,0,-14900),180);});
-			Despues(68.5f,[this,P](){FString Msg;Planeta->UsarTaladro(P,true,Msg);});
+			Despues(68.5f,[this](){bPidioUsar=true;});
 			Despues(68.7f,Ver);
 			Despues(69.f,[this,Ir](){Planeta->FijarPacifico(false);Ir(FVector(6800,-1270,-14900),0);});
 			Toma(70,{4630,1300,-14900},0,-11,TEXT("Aranas"));
@@ -3776,10 +3779,63 @@ void ANaveTiendaBlockout::BeginPlay()
 					UE_LOG(LogTemp,Display,TEXT("SIMA derrotada=%d %s"),!It->EstaVivo(),*Planeta->ObjetivoMina());
 				}
 			});
-			Despues(81.f,[this,Ir](){Planeta->FijarPacifico(true);Ir(FVector(12800,0,-14900),180);});
-			Despues(82.f,[this,P](){FString Msg;Planeta->UsarTaladro(P,true,Msg);});
-			Despues(83.f,Ver);
-			Despues(84.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			// Mismo evento de interacción que usa E. Conservar la identidad del premio.
+			auto Premio=MakeShared<TWeakObjectPtr<AMuestraVendible>>();
+			const bool bAroInicial=FParse::Param(FCommandLine::Get(),TEXT("AroEntrada"));
+			Despues(81.f,[this,PCV,P,Premio,bAroInicial](){
+				Planeta->FijarPacifico(true);
+				for(auto& Ref:Planeta->RecursosVeta)
+				{
+					if(!Ref.IsValid()) continue;
+					const auto* Dato=BotinNahra::Buscar(Ref->Nombre);
+					if(!Dato || Dato->Equipable()==bAroInicial) continue;
+					*Premio=Ref.Get();
+					const FVector Centro=Ref->GetActorLocation();
+					for(int32 Lado=0;Lado<8;++Lado)
+					{
+						const FRotator Giro(0,Lado*45,0);
+						if(!P->TeleportTo(Centro-Giro.Vector()*105+FVector(0,0,74),Giro)) continue;
+						PCV->SetControlRotation(Giro);
+						if(MuestraMasCercana(P)==Ref.Get()) break;
+					}
+					break;
+				}
+			});
+			Despues(81.25f,[this](){bPidioUsar=true;});
+			Despues(81.9f,[this,Ir,bAroInicial,Premio](){
+				UE_LOG(LogTemp,Display,TEXT("SIMA_TOMAR ok=%d"),Cargada.IsValid() && Cargada.Get()==Premio->Get());
+				Ir(FVector(bAroInicial?2985:12800,0,-14900),180);
+			});
+			Despues(82.6f,[this](){FotoViaje(TEXT("AroConPremio"));});
+			Despues(83.f,[this](){bPidioUsar=true;});
+			Despues(84.f,[this,P,Premio](){
+				const bool Regreso=FVector::Dist(P->GetActorLocation(),Planeta->GetActorTransform().TransformPosition(FVector(3950,0,95)))<150;
+				const bool Misma=Premio->IsValid() && Premio->Get()==Cargada.Get() && Cargada->GetAttachParentActor()==P;
+				UE_LOG(LogTemp,Display,TEXT("SIMA_CARGA regreso=%d misma=%d"),Regreso,Misma);
+				FotoViaje(TEXT("RegresoConPremio"));
+				if(!Regreso || !Misma) return;
+				const int32 Valor=Cargada->Valor,Antes=Base->NumGuardadas();
+				Despues(.5f,[this,P](){P->TeleportTo(Planeta->PosicionRampa()+FVector(0,0,105),FRotator::ZeroRotator);});
+				Despues(1.f,[this](){bPidioUsar=true;});
+				Despues(1.8f,[this,P,Premio,Valor,Antes](){
+					if(FVector::Dist(P->GetActorLocation(),Base->PuntoLlegada())>150 || Cargada.Get()!=Premio->Get()) return;
+					P->TeleportTo(Base->PosicionCasillero()+FVector(0,0,99),FRotator(0,-90,0));
+					Despues(.4f,[this](){bPidioUsar=true;});
+					Despues(.9f,[this,P,Premio,Valor,Antes](){
+						if(Cargada.IsValid() || Base->NumGuardadas()!=Antes+1) return;
+						FotoViaje(TEXT("PremioCasillero"));
+						Despues(.3f,[this](){bPidioUsar=true;});
+						Despues(1.f,[this,P,Premio,Valor,Antes](){
+							const bool Ok=Cargada.IsValid() && Cargada.Get()==Premio->Get() && Cargada->GetAttachParentActor()==P &&
+								Cargada->Valor==Valor && Base->NumGuardadas()==Antes;
+							UE_LOG(LogTemp,Display,TEXT("SIMA_CASILLERO ok=%d valor=%d"),Ok,Valor);
+							FotoViaje(TEXT("PremioRetirado"));
+						});
+					});
+				});
+			});
+			Despues(84.f,Ver);
+			Despues(89.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
 #if !UE_BUILD_SHIPPING
