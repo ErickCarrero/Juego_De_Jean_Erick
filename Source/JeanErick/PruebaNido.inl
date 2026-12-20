@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGestos")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && !DirectorioVeta.IsEmpty())
 	{
+		FOpcionesJE::Get().bIngles=FParse::Param(FCommandLine::Get(),TEXT("GestosEN"));
 		auto Tecla=[this](FKey B,bool On){
 			GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
 				B,On?IE_Pressed:IE_Released,On?1.f:0.f,false,FPlatformTime::Cycles64()));
@@ -21,10 +22,20 @@
 			const float T=2.f+2.f*I;
 			Despues(T,[Tecla](){Tecla(EKeys::B,true);});
 			Despues(T+.11f,[Tecla,Key](){Tecla(Key,true);});
-			if(!I) Despues(T+.29f,[this](){FotoViaje(TEXT("Rueda"));});
+			if(!I) Despues(T+.07f,[this](){FotoViaje(TEXT("RuedaCentro"));});
+			Despues(T+.29f,[this,I](){FotoViaje(I ? FString::Printf(TEXT("Rueda%d"),I) : FString(TEXT("Rueda")));});
 			Despues(T+.39f,[Tecla,Key](){Tecla(Key,false);Tecla(EKeys::B,false);});
 			Despues(T+1.21f,[this,I](){FotoViaje(FString::Printf(TEXT("Gesto_%d"),I));});
 		}
+		// Cancelar con el número de selección aún pulsado y soltar B después.
+		Despues(11.38f,[Tecla](){Tecla(EKeys::B,true);});
+		Despues(11.48f,[Tecla](){Tecla(EKeys::Two,true);});
+		Despues(11.59f,[Tecla](){Tecla(EKeys::Zero,true);});
+		Despues(11.69f,[Tecla](){Tecla(EKeys::Zero,false);Tecla(EKeys::Two,false);Tecla(EKeys::B,false);});
+		Despues(11.85f,[this](){
+			UE_LOG(LogTemp,Display,TEXT("CANCELAR_GESTO miraLibre=%d"),!GetWorld()->GetFirstPlayerController()->IsLookInputIgnored());
+			FotoViaje(TEXT("Cancelado"));
+		});
 		Despues(12.f,[Tecla](){Tecla(EKeys::W,true);});
 		Despues(12.27f,[Tecla](){Tecla(EKeys::W,false);});
 		Despues(12.81f,[this](){GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>()->ElegirArcher(false);});

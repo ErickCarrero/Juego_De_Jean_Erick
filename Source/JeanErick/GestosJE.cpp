@@ -1,5 +1,7 @@
 #include "KitFilo.h"
 #include "AudioJE.h"
+#include "IdiomaJE.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "Sistema/ComponenteCombateJE.h"
@@ -34,10 +36,18 @@ public:
 		int32 L,const FWidgetStyle&,bool) const override
 	{
 		const FVector2f C=FVector2f(G.GetLocalSize())*.5f;
-		const float S=FMath::Min(1.f,FMath::Min(C.X,C.Y)/228.f);
+		const float S=FMath::Min(1.24f,FMath::Min(C.X,C.Y)/242.f);
+		const float Escala=G.GetAccumulatedLayoutTransform().GetScale();
+		static const FSlateRoundedBoxBrush Disco(FLinearColor::White);
+		auto Fondo=[&](int32 Z,float Radio,FLinearColor Color)
+		{
+			const FVector2f R(Radio*S,Radio*S);
+			FSlateDrawElement::MakeBox(E,L+Z,G.ToPaintGeometry(R*2.f,FSlateLayoutTransform(C-R)),&Disco,ESlateDrawEffect::None,Color);
+		};
+		Fondo(0,199.f,FLinearColor(.003f,.007f,.018f,.9f));
 		auto Linea=[&](int32 Z,TArray<FVector2f> P,FLinearColor Color,float Ancho){
 			for(auto& V:P) V=C+V*S;
-			FSlateDrawElement::MakeLines(E,L+Z,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,Ancho*S);
+			FSlateDrawElement::MakeLines(E,L+Z,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,Color,true,Ancho*S*Escala);
 		};
 		auto Texto=[&](FVector2f P,const FString& T,int32 Tam,FLinearColor Col){
 			auto Font=EstiloUI::Titular(FMath::Max(9,FMath::RoundToInt(Tam*S)));
@@ -53,12 +63,12 @@ public:
 			TArray<FVector2f> Arco,Borde;
 			for(int32 J=0;J<=48;++J)
 			{
-				auto U=V(A+.59f*(J/24.f-1));
-				Arco.Add(U*135.f); Borde.Add(U*192.f);
+				auto U=V(A+.605f*(J/24.f-1));
+				Arco.Add(U*134.f); Borde.Add(U*193.f);
 			}
-			Linea(1,Arco,Elegido?FLinearColor(.046f,.123f,.16f,.99f):FLinearColor(.008f,.018f,.045f,.96f),110);
-			Linea(2,Borde,Tinta,Elegido?5:2);
-			const FVector2f P=V(A)*(I==2 || I==3?122.f:135.f);
+			Linea(1,Arco,Elegido?FLinearColor(.085f,.055f,.028f,.99f):FLinearColor(.012f,.026f,.054f,.93f),113);
+			Linea(2,Borde,Tinta,Elegido?6:2);
+			const FVector2f P=V(A)*(I==2 || I==3?123.f:139.f);
 			const FVector2f H=P+FVector2f(0,-27);
 			TArray<FVector2f> Cabeza;
 			for(int32 J=0;J<=16;++J) Cabeza.Add(H+V(J*PI/8)*5.f);
@@ -68,12 +78,18 @@ public:
 			const FVector2f Manos[][2]={{{-15,14},{17,-18}},{{-12,16},{16,15}},{{-21,-14},{20,9}},{{-21,-6},{21,-6}},{{-26,0},{26,-6}}};
 			Linea(3,{Cuello+Manos[I][0],Cuello+FVector2f(-10,I==3?5:0),Cuello,Cuello+FVector2f(10,I==3?5:0),Cuello+Manos[I][1]},Tinta,3);
 			Linea(3,{Cadera+FVector2f(I==1?-19:-11,I==1?4:14),Cadera,Cadera+FVector2f(14,I==1?4:I==2?-3:14)},Tinta,3);
-			Texto(P+FVector2f(0,33),FString::Printf(TEXT("%d  %s"),I+1,Rotulos[I]),14,EstiloUI::Claro);
+			Texto(P+FVector2f(0,33),FString::Printf(TEXT("%d  %s"),I+1,*IdiomaJE::Tr(Rotulos[I])),14,Elegido?EstiloUI::Ambar:EstiloUI::Claro);
 		}
-		FSlateDrawElement::MakeBox(E,L+4,G.ToPaintGeometry(FVector2f(132,62)*S,FSlateLayoutTransform(C-FVector2f(66,31)*S)),EstiloUI::Redondo(),ESlateDrawEffect::None,EstiloUI::Oscuro);
-		Texto({0,-10},Indice<0?TEXT("GESTOS"):Rotulos[Indice],17,EstiloUI::Ambar);
-		Texto({0,12},Indice<0?TEXT("Ratón o 1–5"):TEXT("Suelta B"),13,EstiloUI::Claro);
-		if(Indice>=0) Linea(7,{Cursor*56.f,Cursor*75.f},EstiloUI::Ambar,6);
+		Fondo(4,75.f,FLinearColor(.045f,.10f,.15f));
+		Fondo(5,73.f,FLinearColor(.006f,.013f,.032f));
+		Texto({0,-15},IdiomaJE::Tr(Indice<0?TEXT("GESTOS"):Rotulos[Indice]),16,EstiloUI::Ambar);
+		Texto({0,10},IdiomaJE::Tr(Indice<0?TEXT("Ratón o 1–5"):TEXT("Suelta B")),12,EstiloUI::Claro);
+		if(Indice>=0)
+		{
+			Texto({0,30},IdiomaJE::Tr(TEXT("0  ·  Cancelar")),10,EstiloUI::Cian);
+			const FVector2f D=V(Indice*2.f*PI/5.f), N(-D.Y,D.X);
+			Linea(7,{D*72.f-N*7.f,D*79.f,D*72.f+N*7.f},EstiloUI::Ambar,4);
+		}
 		return L+7;
 	}
 };
@@ -159,6 +175,11 @@ void UKitFilo::ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponi
 		AudioJE::Interfaz(this,TEXT("Confirmar"));
 	}
 	if(!RuedaSocial) return;
+	if(PC->IsInputKeyDown(EKeys::Zero) || PC->WasInputKeyJustPressed(EKeys::Zero))
+	{
+		CerrarRueda(PC);
+		return;
+	}
 	auto& R=*StaticCastSharedPtr<SRuedaSocial>(RuedaSocial);
 	if(B)
 	{
