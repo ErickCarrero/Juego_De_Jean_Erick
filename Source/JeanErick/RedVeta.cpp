@@ -416,7 +416,9 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		if(PC->WasInputKeyJustPressed(EKeys::O)){Operar(Completar,nullptr);return;}
 	}
 	EnMostrador=EnCaja();
-	if(EnMostrador && (E || PC->WasInputKeyJustPressed(EKeys::Y))){Operar(Vender,nullptr);return;}
+	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
+	const bool ConVenta=EquipoVentas && (Arquero ? EquipoVentas->PorVender.Y : EquipoVentas->PorVender.X)>0;
+	if(EnMostrador && ConVenta && (E || PC->WasInputKeyJustPressed(EKeys::Y))){Operar(Vender,nullptr);return;}
 	if(ZonaRed!=0)
 	{
 		auto* Jefe=Capitan();
@@ -444,7 +446,13 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			Ayuda=TEXT("[E] Volver a la nave");
 			if(Usar) Cruzar(2,false);
 		}
-		else if(Hora>=Hasta) Ayuda=EnMostrador?TEXT("[E] Vender"):TEXT("Lleva tu carga al mostrador VENTAS");
+		else if(Hora>=Hasta)
+		{
+			// El HUD ya muestra el precio personal y la tecla en el mostrador.
+			if(ConVenta) Ayuda=EnMostrador ? TEXT("") : TEXT("Lleva tu carga al mostrador VENTAS");
+			else if(Jefe->Aportes.X+Jefe->Aportes.Y>=Jefe->MetaCuota) Ayuda=TEXT("Regresa a la nave");
+			else Ayuda=TEXT("Sin carga propia para vender");
+		}
 		return;
 	}
 	ACargaPatrulla* Mejor=nullptr;
@@ -735,7 +743,13 @@ void AExploradorVeta::ProbarRuta(float Hora)
 	case 5: Cruzar(1,false);break;
 	case 6: Situar(Puerto->PosicionVentas()-Puerto->GetActorForwardVector()*208,0);break;
 	case 7: if(Arquero) Operar(Vender,nullptr);break;
-	case 8: if(Arquero) Operar(Vender,nullptr);break;
+	case 8:
+		if(Arquero)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("VentaInvitado.png"),true,false);
+			Operar(Vender,nullptr);
+		}
+		break;
 	case 9: if(Arquero) Operar(Cincuenta,nullptr);break;
 	case 10: if(Arquero) Operar(Diez,nullptr);break;
 	case 11: if(!Arquero) Operar(Completar,nullptr);break;
@@ -1048,6 +1062,7 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(EconomiaQA && Local)
 	{
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("VentaEN"))) FOpcionesJE::Get().bIngles=true;
 		using namespace Patrulla;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero)
 		{

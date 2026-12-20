@@ -586,3 +586,7 @@
 {TEXT("Glándula venenosa"), TEXT("Venom gland")},
 {TEXT("Veneno por golpe · hasta 3 dosis"), TEXT("Poison on hit · up to 3 stacks")},
 {TEXT("+24 defensa · -60% de veneno"), TEXT("+24 defense · -60% poison damage")},
+
+{TEXT("Regresa a la nave"), TEXT("Return to the ship")},
+
+{TEXT("Sin carga propia para vender"), TEXT("No personal cargo to sell")},

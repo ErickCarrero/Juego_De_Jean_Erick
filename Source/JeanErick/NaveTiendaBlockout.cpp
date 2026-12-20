@@ -3486,6 +3486,57 @@ void ANaveTiendaBlockout::BeginPlay()
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("PicadaAnillosQA")))
+		{
+			Planeta->FijarPacifico(false);
+			auto Blancos=MakeShared<TArray<TWeakObjectPtr<AMonstruoPrueba>>>();
+			auto Vidas=MakeShared<TArray<float>>();
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			const FTransform M=Planeta->GetActorTransform();
+			// Sector 6 de los dos anillos. Misma vertical, 18,8 m de separación.
+			Despues(.7f,[this,P,K,Ir,PCV,Blancos,Vidas,M](){
+				if(!K || !Cast<ACharacter>(P)) return;
+				K->ElegirArcher(false);
+				K->Invulnerable=6.f;
+				Ir(FVector(8450,-4860,3620+390),0);
+				auto* Movimiento=CastChecked<ACharacter>(P)->GetCharacterMovement();
+				Movimiento->StopMovementImmediately();
+				Movimiento->SetMovementMode(MOVE_Falling);
+				PCV->SetControlRotation(FRotator(-24,0,0));
+				for(double Z : {3620.,1740.})
+				{
+					const FVector Lugar=M.TransformPosition(FVector(8680,-4860,Z));
+					auto* Rival=GetWorld()->SpawnActor<AMonstruoPrueba>(Lugar,FRotator(0,180,0));
+					if(!Rival) continue;
+					Rival->PausarHostilidad(false);
+					Rival->SetActorTickEnabled(false);
+					Rival->SetActorLocation(Lugar);
+					Blancos->Add(Rival);
+					Vidas->Add(Rival->VidaActual());
+				}
+			});
+			Despues(.8f,[K](){ if(K) K->bPruebaMantenerF=true; });
+			Despues(.92f,[K](){ if(K) K->bPruebaMantenerF=false; });
+			Despues(1.08f,[this](){ FotoViaje(TEXT("PicadaAnillos")); });
+			Despues(1.42f,[this](){ FotoViaje(TEXT("PicadaGolpe")); });
+			Despues(2.7f,[this,P,M,K,Blancos,Vidas](){
+				const FVector Lugar=M.InverseTransformPosition(P->GetActorLocation());
+				bool Ok=K && K->CdPicada>0 && Blancos->Num()==2 && FMath::Abs(Lugar.Z-3720)<40
+					&& CastChecked<ACharacter>(P)->GetCharacterMovement()->IsMovingOnGround();
+				for(int32 I=0;I<Blancos->Num();++I)
+				{
+					auto* Rival=(*Blancos)[I].Get();
+					if(!Rival || Rival->IsHidden() || !Rival->EstaVivo()){ Ok=false; continue; }
+					const float Dano=(*Vidas)[I]-Rival->VidaActual();
+					Ok &= I==0 ? Dano>0 : Dano==0;
+					UE_LOG(LogTemp,Display,TEXT("PICADA_ANILLO nivel=%d dano=%.1f"),I,Dano);
+				}
+				UE_LOG(LogTemp,Display,TEXT("PICADA_ANILLO_FIN lugar=%s ok=%d"),*Lugar.ToString(),int(Ok));
+				FotoViaje(TEXT("PicadaPiso"));
+			});
+			Despues(3.5f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("HuevoViaQA")))
 		{
 			Planeta->FijarPacifico(true);
