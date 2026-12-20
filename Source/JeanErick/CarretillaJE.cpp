@@ -324,16 +324,20 @@ bool ACarretillaJE::Bajar(bool Forzar)
 	if(!C) return false;
 	FCollisionQueryParams Q(NAME_None,false,this);
 	Q.AddIgnoredActor(C);
+	// El apoyo y el trayecto deben bloquear la capsula real, no solo la camara.
+	const auto* Capsula=C->GetCapsuleComponent();
+	const ECollisionChannel Canal=Capsula->GetCollisionObjectType();
+	const FCollisionResponseParams Respuestas(Capsula->GetCollisionResponseToChannels());
 	FVector Destino=C->GetActorLocation();
 	bool Libre=false;
 	for(const FVector& D : {FVector(22,145,0),FVector(22,-145,0),FVector(172,0,0),FVector(-90,150,0),FVector(-90,-150,0)})
 	{
 		FHitResult Piso;
 		const FVector Punto=GetActorLocation()+GetActorQuat().RotateVector(D);
-		if(!GetWorld()->LineTraceSingleByChannel(Piso,Punto+FVector(0,0,54),Punto-FVector(0,0,110),ECC_Visibility,Q)
+		if(!GetWorld()->LineTraceSingleByChannel(Piso,Punto+FVector(0,0,54),Punto-FVector(0,0,110),Canal,Q,Respuestas)
 			|| !C->GetCharacterMovement()->IsWalkable(Piso)) continue;
 		const FVector Meta=Piso.ImpactPoint+FVector(0,0,C->GetSimpleCollisionHalfHeight()+4);
-		if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Meta,FQuat::Identity,ECC_Pawn,C->GetCapsuleComponent()->GetCollisionShape(),Q)) continue;
+		if(GetWorld()->SweepTestByChannel(C->GetActorLocation(),Meta,FQuat::Identity,Canal,Capsula->GetCollisionShape(),Q,Respuestas)) continue;
 		Destino=Meta;
 		Libre=true;
 		break;

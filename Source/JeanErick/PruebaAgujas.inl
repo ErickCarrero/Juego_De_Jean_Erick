@@ -40,6 +40,33 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMango")) && Planeta->Carretilla
 	Comprobar(.95f,TEXT("Sobre"));
 	Tecla(1.f,EKeys::E);
 	Comprobar(1.4f,TEXT("Sentado"));
+	Despues(1.52f,[this](){FotoViaje(TEXT("MangoSentado"));});
+	// Anden de prueba con un lateral sin suelo fisico y el opuesto transitable.
+	if(FParse::Param(FCommandLine::Get(),TEXT("BordeQA")))
+	{
+		Despues(1.65f,[this,V,P](){
+			if(!V->Lleva(P)) return;
+			V->SetActorLocation(V->GetActorLocation()+FVector(0,0,1800),false,nullptr,ETeleportType::TeleportPhysics);
+			auto Piso=[this,V](double Y,bool Solido){
+				auto* B=NewObject<UStaticMeshComponent>(this);
+				B->SetMobility(EComponentMobility::Movable);
+				B->SetStaticMesh(MallaCubo.Get());
+				B->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+				if(!Solido) B->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+				B->SetWorldLocationAndRotation(V->GetActorTransform().TransformPosition(FVector(0,Y,-55)),V->GetActorRotation());
+				B->SetWorldScale3D(FVector(6,2,.2));
+				B->RegisterComponent();
+			};
+			Piso(150,false);
+			Piso(-150,true);
+		});
+		Despues(2.36f,[this,V,P](){
+			const FVector Local=V->GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+			UE_LOG(LogTemp,Display,TEXT("BAJADA_QA seguro=%d lateral=%.1f vertical=%.1f"),!V->Lleva(P) && Local.Y<0 && Local.Z>0 && FMath::Abs(P->GetVelocity().Z)<1,Local.Y,Local.Z);
+			FotoViaje(TEXT("MangoBorde"));
+		});
+		Despues(2.5f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
 	Tecla(1.9f,EKeys::E);
 	Comprobar(2.25f,TEXT("Bajo"));
 	Despues(2.6f,[Ir](){Ir(FVector(-4337,1783,0),-19.44f);});
@@ -47,6 +74,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMango")) && Planeta->Carretilla
 	Tecla(3.6f,EKeys::W,2.f);
 	Tecla(4.f,EKeys::A,.7f);
 	Comprobar(5.f,TEXT("Rail"));
+	Despues(5.08f,[this](){FotoViaje(TEXT("MangoRail"));});
 	Tecla(6.1f,EKeys::D,.12f);
 	Comprobar(6.45f,TEXT("Toque"));
 	Tecla(6.8f,EKeys::D,1.45f);
