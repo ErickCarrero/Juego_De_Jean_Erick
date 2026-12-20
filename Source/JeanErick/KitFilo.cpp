@@ -708,7 +708,19 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			const float Tiempo=Reloj-FinCenit+5.f;
 			ActualizarAura(Tiempo);
 			SoltarCenit|=!bFAhora;
-			if(!bLibre || Manos || bEsqAhora || EstaMuerto() || C->GetCharacterMovement()->MovementMode!=MOVE_None)
+			// Una corrección del salto anterior puede llegar al invitado después de iniciar Cenit.
+			// Solo cubrir el viaje de ida y vuelta inicial. El servidor conserva la autoridad.
+			auto* MovimientoAereo=C->GetCharacterMovement();
+			if(bLibre && !Manos && Tiempo<.45f && C->GetLocalRole()==ROLE_AutonomousProxy && MovimientoAereo->IsFalling())
+			{
+				MovimientoAereo->StopMovementImmediately();
+				MovimientoAereo->DisableMovement();
+#if !UE_BUILD_SHIPPING
+				if(FParse::Param(FCommandLine::Get(),TEXT("RedCenitQA")))
+					UE_LOG(LogTemp,Display,TEXT("CENIT_CORRECCION tiempo=%.3f"),Tiempo);
+#endif
+			}
+			if(!bLibre || Manos || bEsqAhora || EstaMuerto() || MovimientoAereo->MovementMode!=MOVE_None)
 				TerminarCenit(false);
 			else
 			{
@@ -3598,6 +3610,10 @@ void UKitFilo::TerminarCenit(bool Disparar)
 		else A->Montage_Stop(.08f,GestoCenit.Get());
 	}
 	GestoCenit.Reset();
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedCenitQA")))
+		UE_LOG(LogTemp,Display,TEXT("CENIT_RED autoridad=%d dispara=%d segundos=%.2f gravedad=%d"),Yo->HasAuthority(),Disparar,Tiempo,Mov->IsFalling());
+#endif
 	if(!Disparar || !bArcher || EstaMuerto()) return;
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaArcher")))
 		UE_LOG(LogTemp,Display,TEXT("CENIT suelta %.3f gravedad=%d"),Tiempo,int(Mov->IsFalling()));

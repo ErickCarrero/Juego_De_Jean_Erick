@@ -1697,6 +1697,25 @@ void AExploradorVeta::Tick(float Dt)
 			}
 		}
 #endif
+#if !UE_BUILD_SHIPPING
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCenitQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+			FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			auto* UI=GetWorld()->GetSubsystem<UInterfazJE>();
+			if(Hora>2 && PasoQA==0){ Cuerpo->Jump(); PasoQA=1; }
+			if(Hora>2.24f && PasoQA==1){ Cuerpo->StopJumping(); PasoQA=2; }
+			if(UI && Hora>3.6f && PasoQA==2){ UI->PedirPausa(); PasoQA=3; }
+			if(UI && Hora>5 && PasoQA==3){ UI->PedirReanudar(); PasoQA=4; }
+			if(Hora>9 && PasoQA==4){ Cuerpo->Jump(); PasoQA=5; }
+			if(Hora>9.24f && PasoQA==5){ Cuerpo->StopJumping(); PasoQA=6; }
+			M=(Hora>2.28f && Hora<4.5f) || (Hora>9.28f && Hora<11.6f) ? 4 : 0;
+			if(int(Hora)!=int(Hora-Dt) && (int(Hora)==3 || int(Hora)==6 || int(Hora)==11 || int(Hora)==13))
+			{
+				UE_LOG(LogTemp,Display,TEXT("CENIT_QA t=%d carga=%.2f modo=%d"),int(Hora),K->TiempoCenit(),int(Cuerpo->GetCharacterMovement()->MovementMode));
+				if(int(Hora)!=3) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Cenit%d.png"),int(Hora)),true,false);
+			}
+		}
+#endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
 		if(Interfaz) M=Arquero ? M&32 : 0;
 		Espera-=Dt;
@@ -1962,7 +1981,7 @@ void AExploradorVeta::Tick(float Dt)
 			if(Local && ((Arquero && (int(Hora)==1 || int(Hora)==8 || int(Hora)==9)) || (!Arquero && J && (J->RelojEquipo==2 || J->RelojEquipo==9))))
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Llegada%d.png"),int(Hora)),true,false);
 		}
-		if(Local && ((Arquero && int(Hora)==7) || (!Arquero && int(Hora)==16))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Red.png"),true,false);
+		if(Local && !FParse::Param(FCommandLine::Get(),TEXT("RedCenitQA")) && ((Arquero && int(Hora)==7) || (!Arquero && int(Hora)==16))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Red.png"),true,false);
 	}
 #endif
 }
