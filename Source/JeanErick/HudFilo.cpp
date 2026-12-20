@@ -82,6 +82,13 @@ FString TeclasDeAccionJE(const APlayerController* PC, const UInputAction* Accion
 namespace
 {
 #include "PatrullaHud.inl"
+	// La mira y la tecla F comparten redondeo y nunca marcan cero antes del disparo.
+	static FString CuentaCenit(float Segundos)
+	{
+		const int32 Decimas=FMath::CeilToInt(Segundos*10.f);
+		return FString::Printf(TEXT("%d%c%d"),Decimas/10,IdiomaJE::Ingles()?'.':',',Decimas%10);
+	}
+
 	class SMarcaObjetivo : public SLeafWidget
     {
     public:
@@ -248,7 +255,8 @@ namespace
 			}
 			if(Mira)
 			{
-				const bool Aire=K->TiempoCenit()>0.f;
+				const float Restante=K->TiempoCenit();
+				const bool Aire=Restante>0.f;
 				const FLinearColor Tinta=Blanco.X>=0 ? Oro : (Aire ? EstiloUI::Cian : FLinearColor::White);
 				const float Rayo=FMath::Lerp(16.f,10.f,K->TensionArco());
 				FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(10,10),FSlateLayoutTransform(Centro-FVector2f(5,5))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,FLinearColor::Black);
@@ -263,10 +271,20 @@ namespace
 					TArray<FVector2f> Cuenta;
 					for(int i=0;i<=48;++i)
 					{
-						const float A=2.f*PI*K->TiempoCenit()/5.f*i/48.f;
+						const float A=2.f*PI*Restante/5.f*i/48.f;
 						Cuenta.Add(Centro+FVector2f(FMath::Sin(A),-FMath::Cos(A))*26.f);
 					}
-					Trazo(MoveTemp(Cuenta),EstiloUI::Cian);
+					const bool Inminente=Restante<=1.5f;
+					Trazo(MoveTemp(Cuenta),Inminente ? EstiloUI::Ambar : EstiloUI::Cian);
+					if(Inminente)
+					{
+						const FString Tiempo=CuentaCenit(Restante)+TEXT(" s");
+						const FVector2f Base=Centro+FVector2f(-33,34);
+						FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(66,25),FSlateLayoutTransform(Base)),
+							EstiloUI::RedondoChico(),ESlateDrawEffect::None,FLinearColor(.008f,.012f,.025f,.92f));
+						FSlateDrawElement::MakeText(E,Capa+1,G.ToPaintGeometry(FVector2f(48,24),FSlateLayoutTransform(Base+FVector2f(10,0))),
+							Tiempo,EstiloUI::Letra(14),ESlateDrawEffect::None,EstiloUI::Ambar);
+					}
 				}
 				auto Marca=[&](FVector2D P,float Radio,FLinearColor Color,int N)
 				{
@@ -1408,7 +1426,7 @@ TSharedRef<SWidget> SHudFilo::CrearHabilidad(int32 i)
 					const FHabilidadHudFilo& H = Habilidades[i];
 					if (H.bSinManos) return IdiomaJE::Texto(TEXT("×"));
 					if (H.bActiva && H.Icono==EIconoHabilidadFilo::Picada && H.Restante>0.f)
-						return IdiomaJE::Texto(FString::Printf(TEXT("%.1f"),H.Restante));
+						return IdiomaJE::Texto(CuentaCenit(H.Restante));
 					if (H.Restante <= 0.f || H.Espera <= 2.f)
 					{
 						return FText::GetEmpty();

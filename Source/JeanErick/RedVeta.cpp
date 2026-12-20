@@ -1679,7 +1679,7 @@ void AExploradorVeta::Tick(float Dt)
 			// El invitado cierra a los 96 s de su propio reloj. Contar desde su llegada.
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
 			if(!Arquero && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif
 #if !UE_BUILD_SHIPPING
@@ -1708,8 +1708,9 @@ void AExploradorVeta::Tick(float Dt)
 			if(UI && Hora>5 && PasoQA==3){ UI->PedirReanudar(); PasoQA=4; }
 			if(Hora>9 && PasoQA==4){ Cuerpo->Jump(); PasoQA=5; }
 			if(Hora>9.24f && PasoQA==5){ Cuerpo->StopJumping(); PasoQA=6; }
-			M=(Hora>2.28f && Hora<4.5f) || (Hora>9.28f && Hora<11.6f) ? 4 : 0;
-			if(int(Hora)!=int(Hora-Dt) && (int(Hora)==3 || int(Hora)==6 || int(Hora)==11 || int(Hora)==13))
+			const bool Maximo=FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"));
+			M=(Hora>2.28f && Hora<4.5f) || (Hora>9.28f && Hora<(Maximo?15.6f:11.6f)) ? 4 : 0;
+			if(int(Hora)!=int(Hora-Dt) && (int(Hora)==3 || int(Hora)==6 || int(Hora)==11 || int(Hora)==13 || (Maximo && int(Hora)==16)))
 			{
 				UE_LOG(LogTemp,Display,TEXT("CENIT_QA t=%d carga=%.2f modo=%d"),int(Hora),K->TiempoCenit(),int(Cuerpo->GetCharacterMovement()->MovementMode));
 				if(int(Hora)!=3) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Cenit%d.png"),int(Hora)),true,false);
