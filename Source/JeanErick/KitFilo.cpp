@@ -172,9 +172,9 @@ AEfectoNiebla* AEfectoNiebla::Crear(UWorld* World, const FVector& Donde, float I
 	{
 		return nullptr;
 	}
-	UStaticMesh* Esfera = LoadObject<UStaticMesh>(nullptr, Eclipse ? TEXT("/Game/Personajes/Eclipse/SM_Bruma.SM_Bruma") : TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UStaticMesh* Bruma = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_Bruma.SM_Bruma"));
 	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RutaMatNiebla);
-	if (!Esfera || !Material)
+	if (!Bruma || !Material)
 	{
 		return nullptr;
 	}
@@ -190,7 +190,7 @@ AEfectoNiebla* AEfectoNiebla::Crear(UWorld* World, const FVector& Donde, float I
 	for (int32 i = 0; i < NumBolas; ++i)
 	{
 		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(E);
-		B->SetStaticMesh(Esfera);
+		B->SetStaticMesh(Bruma);
 		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		B->SetCastShadow(false);
 		B->SetupAttachment(E->GetRootComponent());
@@ -214,10 +214,32 @@ AEfectoNiebla* AEfectoNiebla::Crear(UWorld* World, const FVector& Donde, float I
 			M->SetVectorParameterValue(TEXT("Color"),FLinearColor(.048+.12*Tono,.022+.06*Tono,.092+.21*Tono));
 			E->Salida.Last().Z=FMath::Abs(E->Salida.Last().Z)+18;
 		}
-		E->Retraso.Add(FMath::FRandRange(0.f,Eclipse ? .04f : .12f));
+		else B->SetRelativeRotation(FRotator(12*Tono,360*Tono,55*Tono));
+		E->Retraso.Add(FMath::FRandRange(0.f,FMath::Min(E->Vida*.32f,Eclipse ? .04f : .12f)));
 	}
 	E->Tick(0.f);
 	return E;
+}
+
+// Una sola estela entre los dos extremos reales, alineada también en pendientes.
+// Tres velos de bruma y cinco filamentos usan la misma malla pintada por la luz.
+void AEfectoNiebla::EstelaPaso(UWorld* World,const FVector& Inicio,const FVector& Fin)
+{
+	const FVector Tramo=Fin-Inicio;
+	if(Tramo.SizeSquared()<60.*60.) return;
+	auto* E=Crear(World,(Inicio+Fin)*.5,1.f,.5f,8);
+	if(!E) return;
+	E->LongitudPaso=Tramo.Size();
+	E->SetActorRotation(Tramo.Rotation());
+	for(int32 I=0;I<E->Bolas.Num();++I)
+	{
+		const bool Velo=I<3;
+		const float Lado=(I%2)?1.f:-1.f;
+		E->Bolas[I]->SetRelativeRotation(FRotator(Lado*(I+1)*.42f,Lado*1.2f,I*41.f));
+		E->Mats[I]->SetVectorParameterValue(TEXT("Color"),Velo ? FLinearColor(.014f,.085f,.105f) :
+			(I==5 ? ColorTajoClaro : ColorTajo));
+		E->Retraso[I]=.007f*I;
+	}
 }
 
 void AEfectoNiebla::Tick(float DeltaSeconds)
@@ -228,6 +250,19 @@ void AEfectoNiebla::Tick(float DeltaSeconds)
 	{
 		const float T = FMath::Clamp((Edad - Retraso[i]) / (Vida - Retraso[i]), 0.f, 1.f);
 		const float Sale = SalidaSuave(T);
+		if(LongitudPaso>0.)
+		{
+			const bool Velo=i<3;
+			const float Signo=i%2?1.f:-1.f;
+			const float Fade=1.f-T;
+			const float Radio=Velo ? .28f+.25f*Sale : (.051f+.014f*(i%3))*Fade;
+			const float Largo=(Velo ? .98f : .88f+.07f*(i%4))*(1.f-.47f*T);
+			Bolas[i]->SetRelativeLocation(FVector(LongitudPaso*(.19f*T-.012f*(i%4)),
+				Signo*(4.f+Sale*(4+i)), -20.f+Signo*(i*3.f+13.f*Sale)+26.f*T));
+			Bolas[i]->SetRelativeScale3D(FVector(LongitudPaso*Largo/96.f,Radio,Radio));
+			Mats[i]->SetScalarParameterValue(TEXT("Fuerza"),FMath::Min(T*18.f,1.f)*Fade*Fade*(Velo?.48f:1.35f));
+			continue;
+		}
 		Bolas[i]->SetRelativeLocation(Salida[i] * Sale + FVector(0.f, 0.f, 64.f * Tam * T));
 		Bolas[i]->SetRelativeScale3D(FVector(Tam * Escala[i] * (0.3f + 0.85f * Sale)));
 		// Aparece de golpe y se desvanece despacio.
@@ -2169,12 +2204,7 @@ void UKitFilo::PasoFantasma()
 	bGuardia = false;
 	AudioJE::Local(C,TEXT("Filo_Salida"),.65f);
 	AEfectoNiebla::Crear(GetWorld(), Antes, 1.15f, 1.0f, 12);
-	const int32 Rastro = 5;
-	for (int32 i = 1; i < Rastro; ++i)
-	{
-		const FVector P = FMath::Lerp(Antes, M->GetActorLocation(), i / float(Rastro)) + FVector(0.f, 0.f, -20.f);
-		AEfectoNiebla::Crear(GetWorld(), P, 0.45f, 0.45f + i * 0.06f, 4);
-	}
+	AEfectoNiebla::EstelaPaso(GetWorld(),Antes,Llegada);
 	C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	MirarHacia(M->GetActorLocation());
 	AudioJE::Local(C,TEXT("Filo_Llegada"),.65f);

@@ -659,8 +659,7 @@ void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlan
 		return;
 	}
 	AEfectoNiebla::Crear(GetWorld(),Inicio,1.15f,1.f,12);
-	for(int I=1;I<5;++I)
-		AEfectoNiebla::Crear(GetWorld(),Inicio+(Fin-Inicio)*(I*.2f)-FVector(0,0,20),.45f,.45f+I*.06f,4);
+	AEfectoNiebla::EstelaPaso(GetWorld(),Inicio,Fin);
 	AudioJE::Mundo(Cuerpo,TEXT("Filo_Llegada"),Fin,.65f);
 	AEfectoNiebla::Crear(GetWorld(),Fin,1.f,.85f,10);
 	K->CortePasoVisual(1.32f);
@@ -1356,7 +1355,13 @@ void AExploradorVeta::Tick(float Dt)
 						if((Toma>5 && Toma<5.12f) || (Toma>6 && Toma<6.12f)) M|=8;
 						if(Toma>9 && PasoQA==1)
 						{
-							Cuerpo->TeleportTo(T.TransformPosition(FVector(-3630,-140,104)),FRotator(0,90,0));
+							const bool Gruta=FParse::Param(FCommandLine::Get(),TEXT("PasoGrutaQA"));
+							const FVector BasePaso=Mina->DesfaseGruta()+FVector(5250,0,-700);
+							if(Gruta)
+								for(TActorIterator<AExploradorVeta> Otro(GetWorld());Otro;++Otro)
+									if(Otro->Arquero && Otro->Cuerpo)
+										Otro->Cuerpo->TeleportTo(T.TransformPosition(BasePaso+FVector(0,0,110)),FRotator::ZeroRotator);
+							Cuerpo->TeleportTo(T.TransformPosition(Gruta?BasePaso+FVector(625,-310,110):FVector(-3630,-140,104)),FRotator(0,90,0));
 							PC->SetControlRotation(FRotator(0,90,0));
 							FActorSpawnParameters Params;
 							Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

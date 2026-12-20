@@ -4,7 +4,9 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
-- [x] 11:15 AST · Esquiva y paso fantasma de Filo. La vista remota recibe la ejecución confirmada y distingue el paso libre del dirigido. -RedQA -RedPasoQA -Pacifico -PktLag=80 con perfiles aislados, solo el blanco de ensayo habilitado. Cinco pulsaciones generaron tres acciones en ambos procesos, una de cada tipo. Sin enfriamiento local en el compañero. Paso2C/Saved/Rodar.png, Paso.png y Salto.png. Pendiente revisar la niebla en la gruta y el audio de la llegada con Fred.
+- [x] 11:26 AST · Paso dirigido. Sustituir las esferas de niebla por SM_Bruma de Arte/Archer/Tormenta. Una estela de ocho componentes enlaza los extremos reales en lugar de cuatro actores con dieciséis componentes intermedios. -RedQA -RedPasoQA -Pacifico -PktLag=80 con dos perfiles, Estela3C/Saved/Salto.png en superficie y Estela2C/Saved/Salto.png con -PasoGrutaQA. Tres maniobras en ambos procesos en cada prueba. Antes Paso2C/Saved/Salto.png. Pendiente medir rendimiento y legibilidad en combate con varias criaturas.
+
+- [x] 11:15 AST · Esquiva y paso fantasma de Filo. La vista remota recibe la ejecución confirmada y distingue el paso libre del dirigido. -RedQA -RedPasoQA -Pacifico -PktLag=80 con perfiles aislados, solo el blanco de ensayo habilitado. Cinco pulsaciones generaron tres acciones en ambos procesos, una de cada tipo. Sin enfriamiento local en el compañero. Paso2C/Saved/Rodar.png, Paso.png y Salto.png. Niebla revisada en Estela2. Pendiente escuchar la llegada con Fred.
 
 - [x] 11:05 AST · Bloqueo y parry vistos por Archer. Dos procesos con -RedQA -RedParryQA -Pacifico -PktLag=80 en perfiles temporales. El servidor simula dos impactos frontales sobre la guardia real. El primero activa el contraataque, el segundo conserva la guardia. Vida 100 en ambos. Cliente PARRY_RED perfecta=1 y 0, defensa=0 combate=0. Capturas Parada2C/Saved/Parry.png y Bloqueo.png. Sin reproducción de audio, pendiente escuchar los impactos en una partida con Fred.
 

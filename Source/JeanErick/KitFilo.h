@@ -78,6 +78,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Tam = 1 es una nube del tamano de una persona. */
+	static void EstelaPaso(UWorld* World,const FVector& Inicio,const FVector& Fin);
 	static AEfectoNiebla* Crear(UWorld* World, const FVector& Donde, float Tam = 1.f, float Vida = 0.9f, int32 NumBolas = 10, bool Eclipse=false);
 
 	UPROPERTY()
@@ -86,6 +87,7 @@ public:
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;
 
 	TArray<FVector> Salida;
+	double LongitudPaso=0.;
 	TArray<float> Escala;
 	TArray<float> Retraso;
 	float Tam = 1.f;
