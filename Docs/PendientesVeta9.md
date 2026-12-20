@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Revisar con Filo la presentación de armas largas bajo un techo natural de galería. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
+- [ ] Revisar si el sombrero de Filo oculta el aro del botín al acercarse a cofres bajo techos bajos. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 14:17 AST · Cofres en solitario. La prueba de altura ignoraba vigas fuera del centro. Ahora se barre el área de giro del modelo al abrir, se reserva su altura y hasta 9 cm de oscilación, con más luz de relleno. Si ya se toca una pared al iniciar el barrido se conserva la comprobación central. -SinMenu -ValidarVeta -PruebaMinaViva -GaleriaFiloQA -PremioQA=1 -TechoQA -VigaQA, Filo y nodachi. Viga invisible de ensayo a 240 cm, empieza a 20 cm del eje. NodachiA 218 cm antes, NodachiC 197,3 cm después. NodachiNatural2 en galería real sin viga añadida conserva 218 cm. Capturas Saved/FotosViaje/Premio.png en cada perfil, cofres aleatorios distintos. NodachiDiez -ValidarVeta a 60 Hz, 10/10 aperturas con rechazo de llave incorrecta y consumo correcto.
 
 - [x] 14:06 AST · Rueda de B. Corregidos los rótulos que seguían en español al elegir inglés y los sectores cuyos fondos sobresalían a 720p. Centro circular y selección ámbar. 0 cierra la rueda sin ejecutar el gesto incluso con el número de selección aún presionado. -SinMenu -PruebaGestos con y sin -GestosEN, perfiles aislados RuedaC y RuedaD a 720p, RuedaHD en español a 1080p. Los cinco gestos de Archer, cancelación sin animación adicional (miraLibre=1) y baile de Filo pasaron. Comparar Saved/RuedaA/Saved/FotosViaje/Rueda4.png con RuedaD. Pendiente revisar ratón físico y teclado en cooperativo.
 

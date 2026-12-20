@@ -2363,8 +2363,9 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		// La cámara mira por encima del hombro. Elevar la pieza sobre la tapa
 		// sin acercarla a la cápsula del jugador ni desplazarla hacia el carril.
 		const float Subida=1.f-FMath::Square(1.f-T);
-		const float Altura=FMath::Lerp(86.f,C.AlturaPremio,Subida)+
-			Subida*(12.f*FMath::Sin(T*UE_PI)+4.f*FMath::Sin(C.DesdeApertura*3.f));
+		// El cálculo de espacio libre reserva 9 cm para la oscilación.
+		const float Altura=FMath::Min(C.AlturaPremio+9.f,FMath::Lerp(86.f,C.AlturaPremio,Subida)+
+			Subida*(12.f*FMath::Sin(T*UE_PI)+4.f*FMath::Sin(C.DesdeApertura*3.f)));
 		const FVector Centro=C.Pos+FVector(0,0,Altura);
 		if(auto* M=C.Premio.Get())
 		{
@@ -2585,9 +2586,18 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			FHitResult Techo;
 			FCollisionQueryParams Filtro(SCENE_QUERY_STAT(TechoPremio),false,P);
 			if(C.Tope.IsValid()) Filtro.AddIgnoredComponent(C.Tope.Get());
-			if(GetWorld()->LineTraceSingleByChannel(Techo,Base+FVector(0,0,95),Base+FVector(0,0,270),ECC_Visibility,Filtro))
-				C.AlturaPremio=FMath::Clamp(float(Techo.ImpactPoint.Z-Base.Z)-52.f,110.f,218.f);
-			const float Escala=43.f/FMath::Max(1.f,float(Modelo->GetBounds().BoxExtent.GetMax()));
+			// El arma gira sobre Z. Una línea por el centro no detecta una
+			// viga que solo cubra la punta durante parte de la vuelta.
+			const FVector Ext=Modelo->GetBounds().BoxExtent;
+			const float Escala=43.f/FMath::Max(1.f,float(Ext.GetMax()));
+			const double Radio=FMath::Max(1.,Ext.Size2D()*Escala);
+			const FVector Inicio=Base+FVector(0,0,95), Fin=Base+FVector(0,0,270);
+			const bool Barrido=GetWorld()->SweepSingleByChannel(Techo,Inicio,Fin,FQuat::Identity,
+				ECC_Visibility,FCollisionShape::MakeBox(FVector(Radio,Radio,1)),Filtro);
+			// Si la caja ya toca una pared lateral, conservar la referencia central.
+			if(Barrido && (!Techo.bStartPenetrating ||
+				GetWorld()->LineTraceSingleByChannel(Techo,Inicio,Fin,ECC_Visibility,Filtro)))
+				C.AlturaPremio=FMath::Clamp(float(Techo.ImpactPoint.Z-Base.Z-Ext.Z*Escala)-9.f,110.f,218.f);
 			M->SetRelativeScale3D(FVector(Escala));
 			M->SetRelativeLocation(C.Pos+FVector(0,0,86)-Modelo->GetBounds().Origin*Escala);
 			M->RegisterComponent();
@@ -2595,7 +2605,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			// Relleno local para leer el metal sin iluminar toda la galería.
 			const FLinearColor Tono=C.Grado==2 ? FLinearColor(.68f,.18f,1.f) :
 				C.Grado==1 ? FLinearColor(1.f,.5f,.08f) : FLinearColor(.1f,1.f,.52f);
-			C.LuzPremio=Luz(C.Pos+FVector(0,0,105),FLinearColor::White*.78f+Tono*.22f,1.65f,122.f);
+			C.LuzPremio=Luz(C.Pos+FVector(0,0,105),FLinearColor::White*.78f+Tono*.22f,3.6f,135.f);
 			C.LuzPremio->MaxDrawDistance=850.f;
 			C.LuzPremio->MaxDistanceFadeRange=180.f;
 			C.LuzPremio->MarkRenderStateDirty();
@@ -2719,7 +2729,8 @@ void APlanetaMinas::AbrirQA(APawn* P)
 		// Obstáculo de ensayo de visibilidad a 240 cm, sin contacto con el jugador.
 		TechoQA=NewObject<UBoxComponent>(this);
 		TechoQA->SetupAttachment(Raiz);
-		TechoQA->SetRelativeLocation(Cofres[0].Pos+FVector(0,0,245));
+		const bool Lateral=FParse::Param(FCommandLine::Get(),TEXT("VigaQA"));
+		TechoQA->SetRelativeLocation(Cofres[0].Pos+FVector(Lateral?85:0,0,245));
 		TechoQA->SetBoxExtent(FVector(65,65,5));
 		TechoQA->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		TechoQA->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -2730,6 +2741,11 @@ void APlanetaMinas::AbrirQA(APawn* P)
 #endif
 	UsarCofre(P,true,Ayuda,Premio,Saldo);
 #if !UE_BUILD_SHIPPING
+	if(auto* M=Cofres[0].Premio.Get())
+	{
+		const FVector Ext=M->GetSkeletalMeshAsset()->GetBounds().BoxExtent*M->GetRelativeScale3D();
+		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA pieza=%d sector=%d extension=%s"),Cofres[0].Id,int32(Cofres[0].Sector),*Ext.ToString());
+	}
 	if(TechoQA) TechoQA->DestroyComponent();
 #endif
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_ALTURA_QA abierto=%d altura=%.1f"),Cofres[0].Abierto,Cofres[0].AlturaPremio);

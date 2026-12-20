@@ -4106,7 +4106,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(1.6f,[Ir](){Ir(FVector(-3290,512,0),107);});
 			Despues(2.55f,[this](){FotoViaje(TEXT("Turno"));});
 			Despues(2.8f,[this,Ir](){
-				if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")))
+				if((FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) || FParse::Param(FCommandLine::Get(),TEXT("GaleriaFiloQA"))))
 				{
 					float Yaw=0;
 					const FVector Pie=Planeta->AcercarseQA(0,Yaw);

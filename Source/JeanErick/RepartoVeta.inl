@@ -231,7 +231,7 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 		}
 	}
 #if !UE_BUILD_SHIPPING
-	if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) && FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	if((FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) || FParse::Param(FCommandLine::Get(),TEXT("GaleriaFiloQA"))) && FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		const int32 Indice=Cofres.IndexOfByPredicate([](const FCofreVeta& C){return C.Sector==RepartoVeta::Galerias;});
 		if(Indice!=INDEX_NONE) Cofres.Swap(0,Indice);
