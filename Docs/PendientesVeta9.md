@@ -4,6 +4,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 08:56 AST · Katana. Se comprueba cobertura antes de registrar impacto y altura en el ataque sin barrido. Dojo -PruebaInterfaz -PruebaHoja -UserDir=... DX11 a 45 Hz. KatanaMuroBase daba 56 a través de la barrera invisible y 56 sin ella. HojaAislada1 dio 0 y 56. Con -HojaFuerte, HojaAislada0 dio 0 y 201,6. Capturas Vistas/interfaz_ConMuro y Vistas/interfaz_SinMuro. Se congelan los demás rivales del dojo solo en el ensayo porque interrumpieron la segunda carga en KatanaCargada. HojaAislada2 -PruebaCirculo pasó pulsos y remate. KatanaRegresion, KatanaCargaF y KatanaPicada terminaron sin error. Pendiente probar la picada por encima de otra pasarela en la mina.
+
 - [x] 08:46 AST · Círculo de filos comprueba cobertura y distancia al cuerpo en 3D en cada pulso y remate. -PruebaInterfaz -PruebaCirculo -UserDir=... en DX11. Solo en el ensayo se acorta a 1 s para medir el remate antes de matar al rival. CorteBaseCorto y CorteCubiertoQA, Vistas/interfaz_Circulo. Expuesto 112 + 84 en ambos. Tras colisión invisible a la derecha, a +9 m y bajo el suelo pasaron de 112 + 84 a cero sin aturdimiento. Fuera de radio a 5 m sigue a cero. Ambos CIRCULO_FIN ok=1.
 
 - [x] 08:36 AST · Huevo de la colonia fuera de la vía. -SinMenu -ValidarVeta -HuevoViaQA, comparar HuevoAntes y HuevoLibre, FotosViaje/HuevoVia.png. La muestra reposaba sobre la curva (993,357,12) y ahora en el suelo (995,-186,12). HUEVO_VIA tomado=1 tras la solicitud de E. HuevoLibreSerie sin render, 256 distribuciones, 1280 minas, 2560 cofres, cero incidencias.

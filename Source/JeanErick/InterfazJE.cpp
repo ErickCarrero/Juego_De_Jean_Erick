@@ -773,14 +773,19 @@ void UInterfazJE::PrepararPrueba()
 		return;
 	}
 #if !UE_BUILD_SHIPPING
-	if(HayParametro(TEXT("PruebaCirculo")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	const bool HojaQA=HayParametro(TEXT("PruebaHoja"));
+	if((HojaQA || HayParametro(TEXT("PruebaCirculo"))) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		auto Blancos=MakeShared<TArray<TWeakObjectPtr<AMonstruoPrueba>>>();
 		auto Vidas=MakeShared<TArray<float>>();
 		En(2.f,[this](){ PedirJugar(); });
-		En(4.f,[this,Kit,Blancos,Vidas](){
+		auto Barrera=MakeShared<TWeakObjectPtr<UBoxComponent>>();
+		En(4.f,[this,Kit,Blancos,Vidas,HojaQA,Barrera](){
 			if(!Kit()) return;
 			Kit()->ElegirArcher(false);
+			Kit()->Invulnerable=12.f;
+			for(TActorIterator<AMonstruoPrueba> Otro(GetWorld()); Otro; ++Otro)
+				Otro->SetActorTickEnabled(false);
 			auto* C=Kit()->Personaje();
 			for(TActorIterator<ASalaEntrenamiento> It(GetWorld()); It; ++It)
 			{
@@ -792,8 +797,16 @@ void UInterfazJE::PrepararPrueba()
 				Muro->SetBoxExtent(FVector(12,85,225));
 				Muro->SetCollisionProfileName(TEXT("BlockAll"));
 				Muro->SetWorldLocationAndRotation(Suelo+Base.TransformVectorNoScale(FVector(140,110,210)),It->GetActorRotation());
+				if(HojaQA)
+				{
+					Muro->SetBoxExtent(FVector(6,145,225));
+					Muro->SetWorldLocation(Suelo+Base.TransformVectorNoScale(FVector(75,0,210)));
+				}
 				Muro->RegisterComponent();
-				for(FVector Delta : {FVector(280,-220,0),FVector(280,220,0),FVector(0,0,900),FVector(0,0,-230),FVector(-500,0,0)})
+				*Barrera=Muro;
+				TArray<FVector> Posiciones={FVector(280,-220,0),FVector(280,220,0),FVector(0,0,900),FVector(0,0,-230),FVector(-500,0,0)};
+				if(HojaQA) Posiciones={FVector(155,0,0)};
+				for(FVector Delta : Posiciones)
 				{
 					auto* Rival=GetWorld()->SpawnActor<AMonstruoPrueba>(Suelo+Base.TransformVectorNoScale(Delta),It->GetActorRotation()+FRotator(0,180,0));
 					if(!Rival) continue;
@@ -805,6 +818,37 @@ void UInterfazJE::PrepararPrueba()
 				break;
 			}
 		});
+		if(HojaQA)
+		{
+			const bool Fuerte=HayParametro(TEXT("HojaFuerte"));
+			auto Corte=[Kit,Fuerte](bool Pulsar){
+				if(!Kit()) return;
+				if(Fuerte) Kit()->bPruebaMantenerF=Pulsar;
+				else Kit()->bPruebaLigero=Pulsar;
+			};
+			auto Revisar=[Barrera,Blancos,Vidas](bool Libre){
+				if(!Barrera->IsValid() || Blancos->Num()!=1 || !(*Blancos)[0].IsValid())
+				{
+					UE_LOG(LogTemp,Display,TEXT("HOJA_QA sin escenario ok=0"));
+					return;
+				}
+				const float Vida=(*Blancos)[0]->VidaActual();
+				const float Dano=(*Vidas)[0]-Vida;
+				UE_LOG(LogTemp,Display,TEXT("HOJA_QA libre=%d dano=%.1f ok=%d"),int(Libre),Dano,int(Libre ? Dano>0 : Dano==0));
+				(*Vidas)[0]=Vida;
+				if(!Libre) Barrera->Get()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			};
+			En(4.6f,[Corte](){ Corte(true); });
+			En(Fuerte ? 6.6f : 4.73f,[Corte](){ Corte(false); });
+			En(Fuerte ? 7.f : 5.1f,[Foto](){ Foto(TEXT("ConMuro")); });
+			En(Fuerte ? 8.f : 6.f,[Revisar](){ Revisar(false); });
+			En(Fuerte ? 8.5f : 6.3f,[Corte](){ Corte(true); });
+			En(Fuerte ? 10.5f : 6.43f,[Corte](){ Corte(false); });
+			En(Fuerte ? 10.9f : 6.8f,[Foto](){ Foto(TEXT("SinMuro")); });
+			En(Fuerte ? 11.9f : 7.7f,[Revisar](){ Revisar(true); });
+			En(Fuerte ? 12.2f : 8.f,[this](){ PedirSalir(); });
+			return;
+		}
 		En(4.5f,[Kit](){ if(Kit()){ Kit()->EmpezarCirculo(); Kit()->TiempoCirculo=1.f; } });
 		auto MedirCirculo=[Blancos,Vidas](bool Final){
 			bool Ok=Blancos->Num()==5;

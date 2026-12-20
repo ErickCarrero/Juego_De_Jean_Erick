@@ -697,6 +697,26 @@ void UComponenteCombateJE::BuscarGolpes(const FPasoAtaqueJE& P)
 void UComponenteCombateJE::PegarA(AActor* A, const FPasoAtaqueJE& P, const FVector* Contacto)
 {
 	ACharacter* C = Personaje();
+	// La hoja animada puede atravesar un tabique. Comprobar el cuerpo antes
+	// de consumir el impacto permite acertar si el rival sale de cobertura.
+	const FVector Desde = C->GetActorLocation();
+	FVector Destino = A->GetActorLocation() + FVector(0, 0, 80);
+	FVector Base, Punta;
+	float Radio = 0.f;
+	const auto* Cuerpo = Cast<IObjetivoDanoJE>(A);
+	if (Cuerpo && Cuerpo->CuerpoGolpeJE(Base, Punta, Radio))
+		Destino = FMath::ClosestPointOnSegment(Desde, Base, Punta);
+
+	// Sin barrido de hoja, la preselección por arco solo comprobó el plano XY.
+	if (!Contacto)
+	{
+		const float Alcance = P.Alcance > 0.f ? P.Alcance : Arma->Alcance;
+		if (FMath::Abs(Destino.Z - Desde.Z) > Alcance + Radio) return;
+	}
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CoberturaHojaJE), false, C);
+	Q.AddIgnoredActor(A);
+	if (GetWorld()->LineTraceTestByChannel(Desde, Destino, ECC_Visibility, Q)) return;
+
 	Golpeados.Add(A);
 	float Mult = P.MultDano;
 	if (CargaUsada > 0.f)
