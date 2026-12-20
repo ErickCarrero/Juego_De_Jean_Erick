@@ -855,6 +855,14 @@ void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
 	const int32 I=B->Tipo%3;
 	if(!K || K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || Claves[I]<=0 || !K->DatosPartida()) return;
 	auto* R=K->DatosPartida()->ElegirAlAzar();
+#if !UE_BUILD_SHIPPING
+	const TCHAR* Args=FCommandLine::Get();
+	if(FParse::Param(Args,TEXT("RedQA")) && FParse::Param(Args,TEXT("RedBotinQA")) &&
+		FParse::Param(Args,TEXT("MicelioQA")) && FString(Args).Contains(TEXT("-UserDir=")))
+	{
+		R=ULibreriaPartidaJE::Buscar(TEXT("Veta_Micelio"));
+	}
+#endif
 	if(!R || !K->DatosPartida()->Ganar(R)) return;
 	IniciarMarcha();
 	--Claves[I];

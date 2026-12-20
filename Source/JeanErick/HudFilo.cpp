@@ -477,8 +477,9 @@ public:
 	{
 		const FVector2f T=G.GetLocalSize();
 		const FColor Paleta[]={FColor(115,241,194),FColor(114,203,255),FColor(255,174,123),FColor(204,154,255),
-			FColor(255,231,166),FColor(128,221,249),FColor(253,148,128),FColor(154,182,255),FColor(151,243,197),FColor(229,157,255)};
-		const FLinearColor Tinta=Tipo>=0 && Tipo<10 ? FLinearColor::FromSRGBColor(Paleta[Tipo]) : EstiloUI::Ambar;
+			FColor(255,231,166),FColor(128,221,249),FColor(253,148,128),FColor(154,182,255),FColor(151,243,197),FColor(229,157,255),
+			FColor(255,197,105),FColor(97,248,201)};
+		const FLinearColor Tinta=Tipo>=0 && Tipo<UE_ARRAY_COUNT(Paleta) ? FLinearColor::FromSRGBColor(Paleta[Tipo]) : EstiloUI::Ambar;
 		auto Linea=[&](TArray<FVector2f> P, bool Acento=false)
 		{
 			for(auto& V:P) V*=T/20.f;
@@ -516,6 +517,12 @@ public:
 			Linea({{2,18},{9,8},{7,5},{18,2},{14,12},{11,10},{2,18}});Linea({{8,12},{14,6}},true);break;
 		case 10:
 			Linea({{6,11},{2,8},{3,4},{7,2},{11,5},{10,9},{6,11},{16,18},{18,16},{16,14},{18,12},{15,10},{13,12},{10,9}},true);break;
+		case 11: // Micelio reparador. Sombrero, tallo y cruz de curación.
+			Linea({{2,10},{3,6},{6,3},{10,2},{14,3},{17,6},{18,10},{2,10}});
+			Linea({{8,10},{7,16},{4,18}});
+			Linea({{7,16},{10,18}});
+			Linea({{14,12},{14,19}},true);
+			Linea({{10.5f,15.5f},{17.5f,15.5f}},true); break;
 		default: break;
 		}
 		return C+1;
@@ -551,10 +558,14 @@ void SObjetoJE::Construct(const FArguments& InArgs)
 			}
 		}
 		const FString Nombre=O ? O->Nombre.ToString() : FString();
+		const FName Id=O ? O->GetFName() : NAME_None;
 		const auto* Pieza=Cast<UDatosEquipoJE>(O);
 		const int32 Tipo=Pieza ? (O->GetName()==TEXT("Veta_Aguijon") ? 9 : Pieza->Ranura==ERanuraEquipoJE::Botas ? 0 : 4+int32(Pieza->Ranura)) :
-			Nombre.StartsWith(TEXT("Botas")) ? 0 : Nombre.StartsWith(TEXT("Resorte")) ? 1 :
-			Nombre.StartsWith(TEXT("Piedra")) ? 2 : Nombre.StartsWith(TEXT("Reloj")) ? 3 : -1;
+			Id==TEXT("Veta_Micelio") ? 11 :
+			Id==TEXT("PRUEBA_Botas") || Nombre.StartsWith(TEXT("Botas")) ? 0 :
+			Id==TEXT("PRUEBA_Resortes") || Nombre.StartsWith(TEXT("Resorte")) ? 1 :
+			Id==TEXT("PRUEBA_Afilador") || Nombre.StartsWith(TEXT("Piedra")) ? 2 :
+			Id==TEXT("PRUEBA_Reloj") || Nombre.StartsWith(TEXT("Reloj")) ? 3 : -1;
 		if (Tipo>=0) Dentro=SNew(SMarcaObjeto,Tipo,InArgs._Lado-10.f);
 		else Dentro = EstiloUI::Texto(Iniciales.IsEmpty() ? TEXT("?") : Iniciales, FMath::RoundToInt(InArgs._Lado * 0.32f), Color);
 	}
