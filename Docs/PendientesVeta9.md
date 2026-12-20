@@ -1,0 +1,28 @@
+# VETA-9 · Lista de trabajo y memoria del proyecto
+
+Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
+
+## Verificado
+
+- [x] Selector animado, anclajes del arco y la katana, retratos, HUD y cambio de idioma. Prueba local con anfitrión e invitado y composición simulada de cuatro modelos (ecfaf5a).
+- [x] Cifras de daño y pérdida de vida separadas con dos blancos. PruebaTempestad pasó 25 casos, incluidos daño y cobertura de la polilla (429eb49).
+
+## Orden de trabajo para Veta-9
+
+1. [x] Cuatro impactos en la gruta con la cámara del personaje. Ejecutar -SinMenu -FotosViaje -GrupoGrutaQA con -UserDir aislado. Comparar GRUTA_GOLPES=4 con FotosViaje/ImpactosGruta.png. En otra prueba revisar ocultación con muros completos.
+2. [ ] Vagoneta. Probar E en mango y asiento, bajar sin quedar atrapado, curvas, cambios de vía, velocidad en riel y regreso. Revisar carga, descargas repetidas y daños al pasajero. Ver [Carretilla](Carretilla.md).
+3. [ ] Recorrer galerías en ambos sentidos. Revisar bordes, rampas, cuerpos, barandas, uniones del riel y acceso a plataformas altas y bajas. Probar caídas, rescate y penalización.
+4. [ ] Probar llamada al ascensor desde cada parada y dos pasajeros en movimiento. Verificar que el taladro y la rotura del mineral coincidan en ambos equipos.
+5. [ ] Revisar apariciones en distintas semillas, rutas a cofres, minas y llaves, navegación de enemigos y ubicación de Iria. Probar modo pacífico y escalado con dos jugadores.
+6. [ ] Probar encuentros de la gruta, acceso y regreso de la Sima, Nahra, botín y extracción. Revisar ataques que atraviesen paredes, alcance y defensa. Ver [Expedición](ExpedicionVeta9.md) y [Sima](Sima.md).
+7. [ ] Cooperativo. Revisar efectos y animaciones del compañero, cambio de zona, interacción simultánea con mercancía, desconexión y reingreso, créditos individuales, aportes a cuota y ventas sin duplicar. Ver [Red](RedVeta.md).
+8. [ ] Jugar un contrato de ida y vuelta con Filo y Archer. Probar guardado durante compra, restauración de vitrinas, cobro y persistencia del equipo. Revisar precios y dificultad con resultados de expedición. Ver [Revisión](Revision17.md).
+9. [ ] Acabar textos inglés/español en eventos de inventario, tienda y paneles. Revisar textos integrados en imágenes, mando, escalas de UI y legibilidad a 720p.
+10. [ ] Revisar pasos por material, mezcla de la cabina y menú, impactos y repeticiones de ambiente. Comprobar iluminación con y sin linterna. Medir FPS medios y 1 % bajo a 1080p en combate con los tres perfiles.
+11. [ ] Revisar arte pendiente por zona, animaciones, enemigos, materiales y efectos frente a las referencias de Blender. Validar geometría visible, pivotes, colisiones y presupuesto de texturas.
+
+## Requiere una prueba o decisión adicional
+
+- La red actual admite dos jugadores. Validar por internet en dos PC con Fred cuando esté disponible. Antes de extenderla a cuatro, revisar asignación de personajes, carteras, guardados y escalado. La composición del selector por sí sola no verifica esto.
+- Revisar el alcance de campaña, contratos, tienda, mejoras, trampas y progresión permanente en red según Docs/RedVeta.md. Evitar mezclar perfiles reales con pruebas experimentales.
+- Conservar la prioridad de terminar Veta-9 antes de otro planeta. Si falta alguna fuente artística citada en la revisión antigua, comprobar el catálogo vigente y continuar con otra tarea.

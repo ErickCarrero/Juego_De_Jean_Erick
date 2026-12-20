@@ -131,7 +131,18 @@ namespace
 				if(!PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()*.5),Pixel,true)) continue;
 				const FVector2f Centro(Pixel.X*Tam.X/X,Pixel.Y*Tam.Y/Y);
 				if(Desde>2.5f && (Centro-Tam*.5f).Size()>58) continue;
-				if(!PC->LineOfSightTo(*It) || !PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel,true)) continue;
+				if(!PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel,true)) continue;
+				// En pendientes, el origen a los pies puede quedar oculto aunque el torso sea visible.
+				if(!PC->LineOfSightTo(*It))
+				{
+					if(Desde>2.5f) continue;
+					FVector Ojo;
+					FRotator Mirada;
+					PC->GetPlayerViewPoint(Ojo,Mirada);
+					FCollisionQueryParams Consulta(SCENE_QUERY_STAT(VisibilidadImpacto),false,Peon);
+					Consulta.AddIgnoredActor(*It);
+					if(W->LineTraceTestByChannel(Ojo,Base+FVector(0,0,It->AlturaIndicador()*.5),ECC_Visibility,Consulta)) continue;
+				}
 				FVector2f P(Pixel.X*Tam.X/X-43,Pixel.Y*Tam.Y/Y-10);
 				if(P.X < -86 || P.X > Tam.X || P.Y < -8 || P.Y > Tam.Y) continue;
 				// Reservar espacio para la cifra que sube. Limitar el desplazamiento en grupos densos.

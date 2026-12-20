@@ -5599,6 +5599,38 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 	});
 #if !UE_BUILD_SHIPPING
 	// Recorrido opcional tras la cinemática. Conserva la cámara del personaje hasta el embarque.
+	if(FParse::Param(FCommandLine::Get(),TEXT("GrupoGrutaQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		Despues(14.4f,[this,PCW](){
+			APawn* J=PCW.IsValid()?PCW->GetPawn():nullptr;
+			if(!J || !Planeta.IsValid()) return;
+			const auto Marco=Planeta->GetActorTransform();
+			const FVector BaseQA=Planeta->DesfaseGruta()+FVector(5250,0,-700);
+			const auto Giro=Marco.Rotator();
+			J->TeleportTo(Marco.TransformPosition(BaseQA+FVector(0,0,110)),Giro);
+			PCW->SetControlRotation(Giro+FRotator(-8,0,0));
+			TArray<TWeakObjectPtr<AMonstruoPrueba>> Grupo;
+			for(FVector Sitio : {FVector(690,-310,35),FVector(760,250,35),FVector(1010,335,35),FVector(1190,420,35)})
+			{
+				auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(Marco.TransformPosition(BaseQA+Sitio),Giro+FRotator(0,180,0));
+				if(M){ M->SetActorTickEnabled(false); Grupo.Add(M); }
+			}
+			Despues(1.25f,[Grupo,J](){
+				int32 N=0;
+				for(auto M:Grupo) if(M.IsValid()){
+					FInfoDanoJE D;
+					D.Origen=J->GetActorLocation();
+					D.Cantidad=25+N*15;
+					D.bCritico=N==2;
+					if(M->RecibirDanoJE(D)>0) ++N;
+				}
+				UE_LOG(LogTemp,Display,TEXT("GRUTA_GOLPES=%d"),N);
+			});
+		});
+		Despues(15.88f,[this](){FotoViaje(TEXT("ImpactosGruta"));});
+		Despues(16.6f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("FotosAlisio")))
 	{
 		if(FParse::Param(FCommandLine::Get(),TEXT("AlisioArcher")))
