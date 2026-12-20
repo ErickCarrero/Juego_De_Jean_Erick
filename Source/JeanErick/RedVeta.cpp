@@ -16,6 +16,7 @@
 #include "Sistema/ComponenteCombateJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "MonstruoPrueba.h"
 #include "Sistema/PartidaJE.h"
 #include "PlanetaMinas.h"
 #include "CarretillaJE.h"
@@ -618,6 +619,36 @@ void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 	Acciones=Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
+void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)
+{
+	if(HasAuthority() || !IsValid(Cuerpo) || Arquero || Salud<=0) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K) return;
+	const FVector Choque=K->PuntoDeGuardia();
+	K->ChispasGuardia(Choque);
+	if(Perfecta)
+	{
+		// La notificación puede llegar antes que la actualización de la postura.
+		FinRespuestaVisual=GetWorld()->GetTimeSeconds()+.30;
+		K->CorteRespuesta(Enemigo+FVector(0,0,100),(Enemigo-Cuerpo->GetActorLocation()).Rotation().Yaw);
+	}
+	if(K->Combate && K->Combate->Arma)
+	{
+		const auto& Sonidos=K->Combate->Arma->Sonidos;
+		K->Combate->Sonar(Perfecta ? Sonidos.Parry : Sonidos.Bloqueo,Choque);
+	}
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedParryQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		UE_LOG(LogTemp,Display,TEXT("PARRY_RED cliente perfecta=%d defensa=%d combate=%d"),Perfecta,K->EnGuardia(),K->Combate && K->Combate->Atacando());
+		FTimerHandle Foto;
+		GetWorld()->GetTimerManager().SetTimer(Foto,[Perfecta](){
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Perfecta?TEXT("Parry.png"):TEXT("Bloqueo.png")),true,false);
+		},.11f,false);
+	}
+#endif
+}
+
 void AExploradorVeta::PedirBocina_Implementation()
 {
 	if(!IsValid(Cuerpo) || !Mina.IsValid() || ZonaRed!=0) return;
@@ -1256,7 +1287,8 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			const bool ComboQA=FParse::Param(FCommandLine::Get(),TEXT("RedComboQA"));
 			const bool FuerteQA=FParse::Param(FCommandLine::Get(),TEXT("RedFuerteQA"));
-			const bool GuardiaQA=FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
+			const bool ParryQA=FParse::Param(FCommandLine::Get(),TEXT("RedParryQA"));
+			const bool GuardiaQA=ParryQA || FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
 			const bool CirculoQA=GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
 			if(CirculoQA)
 			{
@@ -1273,6 +1305,20 @@ void AExploradorVeta::Tick(float Dt)
 					if(GuardiaQA)
 					{
 						if(Toma>3 && Toma<6.5f) M|=2;
+						if(ParryQA && K->EnGuardia() && (PasoQA==1 || (PasoQA==2 && Toma>5.8f)))
+						{
+							FActorSpawnParameters Params;
+							Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+							const FVector Pos=Cuerpo->GetActorLocation()+Cuerpo->GetActorForwardVector()*180;
+							if(auto* Rival=GetWorld()->SpawnActor<AMonstruoPrueba>(Pos,FRotator::ZeroRotator,Params))
+							{
+								Rival->SetActorTickEnabled(false);
+								Rival->SetLifeSpan(.55f);
+								K->RecibirGolpe(Rival,10,false);
+								UE_LOG(LogTemp,Display,TEXT("PARRY_RED servidor paso=%d guardia=%d vida=%.0f"),PasoQA,K->EnGuardia(),K->VidaActual());
+							}
+							++PasoQA;
+						}
 					}
 					else if(FuerteQA)
 					{
@@ -1312,7 +1358,7 @@ void AExploradorVeta::Tick(float Dt)
 				{
 					auto* J=Capitan();
 					auto* F=J && J->Cuerpo ? J->Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
-					if(GuardiaQA && F && (J->PosturaRed&1) && !InicioQA) InicioQA=Hora;
+					if(!ParryQA && GuardiaQA && F && (J->PosturaRed&1) && !InicioQA) InicioQA=Hora;
 					if(GuardiaQA && F && InicioQA && PasoQA<3)
 					{
 						const float Marcas[]={2.6f,4.2f,7.8f};
@@ -1544,10 +1590,10 @@ void AExploradorVeta::Tick(float Dt)
 			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
 			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.
 			const bool Activo=CirculoRed && Salud>0 && !Conduce;
-			const bool Guardia=(PosturaRed&1) && Salud>0 && !Conduce && !Montado && !Activo;
+			const bool Guardia=(PosturaRed&1) && Hora>=FinRespuestaVisual && Salud>0 && !Conduce && !Montado && !Activo;
 			if(K->Equipo)
 			{
-				const bool Hoja=(PosturaRed&2) && Salud>0;
+				const bool Hoja=((PosturaRed&2) || Hora<FinRespuestaVisual) && Salud>0;
 				K->SinUsarKatana=Hoja ? 0.f : 10.f;
 				K->Equipo->Envainar(!Hoja);
 			}

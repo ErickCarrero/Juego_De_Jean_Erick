@@ -69,6 +69,7 @@ public:
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
+	UFUNCTION(NetMulticast,Unreliable) void VerBloqueo(bool Perfecta,FVector_NetQuantize Enemigo);
 	UFUNCTION(Client,Unreliable) void AvisarVeneno(float Perdida);
 	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral,bool ConRumbo);
 	UPROPERTY(Replicated) uint8 Acciones=0;
@@ -77,6 +78,7 @@ public:
 	bool bViendoCirculo=false;
 	UPROPERTY(Replicated) uint8 PosturaRed=0; // 1 guardia, 2 katana en mano
 	TWeakObjectPtr<class UAnimMontage> GuardiaVisual;
+	double FinRespuestaVisual=0.;
 	UPROPERTY(Replicated) bool Montado=false;
 	UPROPERTY(Replicated) bool Conduce=false;
 	UPROPERTY(Replicated) FVector_NetQuantize10 UbicacionFilo;

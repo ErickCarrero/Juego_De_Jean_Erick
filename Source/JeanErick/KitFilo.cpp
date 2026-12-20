@@ -2491,6 +2491,26 @@ void UKitFilo::MarcarHerida(float Rumbo)
 	FinRumboHerida=Reloj+.72f;
 }
 
+void UKitFilo::ChispasGuardia(FVector Choque)
+{
+	const float YawC = Personaje()->GetActorRotation().Yaw;
+	AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, 60.f), 55.f, ColorDorado, 0.18f, false, 9.f);
+	AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, -60.f), 55.f, ColorTajoClaro, 0.2f, true, 7.f);
+	AEfectoNiebla::Crear(GetWorld(), Choque, 0.35f, 0.45f, 5);
+}
+
+void UKitFilo::CorteRespuesta(FVector Sobre,float Rumbo)
+{
+	// Contraataque con el corte de reves (diagonal hacia arriba).
+	if (!(AnimCortes.IsValidIndex(1) && TocarAnim(AnimCortes[1], 1.6f, 0.03f, 0.22f)))
+	{
+		TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
+	}
+	Despues(0.06f, [this]() { TajoDelCombo(1); });
+	AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Rumbo + 180.f, 35.f), 120.f, ColorDorado, 0.3f, false, 8.f);
+	AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Rumbo + 180.f, -35.f), 120.f, ColorDorado, 0.34f, true, 8.f);
+}
+
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, TOptional<FVector> Epicentro)
 {
 	ACharacter* C = Personaje();
@@ -2527,11 +2547,11 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	{
 		// El golpe cae en la hoja: chispas doradas y un poco de humo donde choca.
 		const FVector Choque = PuntoDeGuardia();
-		const float YawC = C->GetActorRotation().Yaw;
-		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, 60.f), 55.f, ColorDorado, 0.18f, false, 9.f);
-		AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, -60.f), 55.f, ColorTajoClaro, 0.2f, true, 7.f);
-		AEfectoNiebla::Crear(GetWorld(), Choque, 0.35f, 0.45f, 5);
-		if (Reloj - InicioGuardia <= VentanaParry)
+		ChispasGuardia(Choque);
+		const bool Perfecta=Reloj-InicioGuardia<=VentanaParry;
+		if(!bArcher && C->HasAuthority() && Explorador.IsValid())
+			Explorador->VerBloqueo(Perfecta,Monstruo->GetActorLocation());
+		if (Perfecta)
 		{
 			// Parry: desvias el golpe y contraatacas (y sueltas la guardia).
 			bGuardia = false;
@@ -2540,16 +2560,8 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 			Golpear(Monstruo, 40.f, C->GetActorLocation(), EtiquetasJE::Ataque_Contraataque, FImpactoJE(), false);
 			Avisar(EtiquetasJE::Evento_Parry);
 			MirarHacia(Monstruo->GetActorLocation());
-			// Contraataque con el corte de reves (diagonal hacia arriba).
-			if (!(AnimCortes.IsValidIndex(1) && TocarAnim(AnimCortes[1], 1.6f, 0.03f, 0.22f)))
-			{
-				TocarSeccion(MontajeCombo, TEXT("Melee02"), 1.8f);
-			}
 			GolpeCombo = 1;
-			Despues(0.06f, [this]() { TajoDelCombo(1); });
-			const FVector Sobre = Monstruo->GetActorLocation() + FVector(0.f, 0.f, 100.f);
-			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, 35.f), 120.f, ColorDorado, 0.3f, false, 8.f);
-			AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Hacia.Rotation().Yaw + 180.f, -35.f), 120.f, ColorDorado, 0.34f, true, 8.f);
+			CorteRespuesta(Monstruo->GetActorLocation()+FVector(0,0,100),Hacia.Rotation().Yaw);
 			Mensaje(TEXT("PARRY!"), FLinearColor(1.f, 0.8f, 0.3f), 1.f);
 			if (Combate)
 			{
