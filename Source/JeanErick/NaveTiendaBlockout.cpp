@@ -3461,6 +3461,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		};
         if(FParse::Param(FCommandLine::Get(),TEXT("PruebaHistoria")))
         {
+            if(FParse::Param(FCommandLine::Get(),TEXT("HistoriaEN"))) FOpcionesJE::Get().bIngles=true;
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING

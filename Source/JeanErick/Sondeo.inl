@@ -125,7 +125,7 @@ bool APlanetaMinas::UsarTaladro(APawn* P,bool Usar,FString& Ayuda)
 		UE_LOG(LogTemp,Display,TEXT("SONDEO inicio %.3f"),GetWorld()->GetTimeSeconds());
 	}
 	if(SegundosSondeo<0) Ayuda=TEXT("[E] Activar taladro   ·   60 s");
-	else if(SegundosSondeo<CicloVeta) Ayuda=FString::Printf(TEXT("Perforando   ·   %02d s"),FMath::CeilToInt(CicloVeta-SegundosSondeo));
+	else if(SegundosSondeo<CicloVeta) Ayuda=JE_FORMATO("Perforando   ·   %02d s","Drilling   ·   %02d s",FMath::CeilToInt(CicloVeta-SegundosSondeo));
 	else Ayuda=TEXT("Sima abierta   ·   Salta al pozo");
 	return true;
 }

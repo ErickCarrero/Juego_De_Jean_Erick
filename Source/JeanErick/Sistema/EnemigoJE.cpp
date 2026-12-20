@@ -1,4 +1,5 @@
 #include "EnemigoJE.h"
+#include "../IdiomaJE.h"
 #include "EfectosFab.h"
 #include "MovimientoFilo.h"
 #include "GameFramework/Character.h"
@@ -1192,7 +1193,7 @@ void AEnemigoJE::CrearBarraJefe()
 				.ColorAndOpacity(FLinearColor(1.f, 0.93f, 0.85f))
 				.ShadowOffset(FVector2D(1.f, 1.f))
 				.Text_Lambda([Yo]() { if(!Yo.IsValid()) return FText::GetEmpty();
-					return FText::FromString(FString::Printf(TEXT("%s   /   FASE %d     %d / %d"),*Yo->NombreVisible().ToString(),
+					return FText::FromString(JE_FORMATO("%s   /   FASE %d     %d / %d", "%s   /   PHASE %d     %d / %d",*IdiomaJE::Tr(Yo->NombreVisible().ToString()),
 						Yo->FaseJefe+1,FMath::CeilToInt(Yo->VidaActual()),FMath::CeilToInt(Yo->VidaMaxima()))); })
 			]
 			+ SVerticalBox::Slot()

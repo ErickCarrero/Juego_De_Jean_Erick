@@ -63,7 +63,7 @@ void APlanetaMinas::MontarHistoria()
 
 FString APlanetaMinas::DiarioHistoria(bool Terminal) const
 {
-    if(Historia>=HistoriaVeta::Fin) return TEXT("Archivo N-9 · Muestra de Nahra");
+    if(Historia>=HistoriaVeta::Fin) return IdiomaJE::Tr(TEXT("Archivo N-9 · Muestra de Nahra"));
     const auto& H=HistoriaVeta::Ruta[Historia];
     const bool EnSima=UGameplayStatics::GetPlayerPawn(this,0) &&
         GetActorTransform().InverseTransformPosition(UGameplayStatics::GetPlayerPawn(this,0)->GetActorLocation()).Z<CotaPaso;
@@ -74,9 +74,9 @@ FString APlanetaMinas::DiarioHistoria(bool Terminal) const
     else if(Historia==6 && !bNahraVencida) Pista=bPacifico ? TEXT("Activa combate con F6") : TEXT("Derrota a Nahra");
     const int32 FinEtapa=Historia<2?1:Historia<5?4:Historia;
     if(Terminal)
-        return FString::Printf(TEXT("%s · %d cr\n%s\n%s"),H.Capitulo,HistoriaVeta::Ruta[FinEtapa].Pago,
-            Historia==0?TEXT("Una minera pide auxilio por radio."):HistoriaVeta::Ruta[Historia-1].Mensaje,*Pista);
-    return FString::Printf(TEXT("%s  %d/7\n%s"),H.Capitulo,Historia,*Pista);
+        return FString::Printf(TEXT("%s · %d cr\n%s\n%s"),*IdiomaJE::Tr(H.Capitulo),HistoriaVeta::Ruta[FinEtapa].Pago,
+            *IdiomaJE::Tr(Historia==0?TEXT("Una minera pide auxilio por radio."):HistoriaVeta::Ruta[Historia-1].Mensaje),*IdiomaJE::Tr(Pista));
+    return FString::Printf(TEXT("%s  %d/7\n%s"),*IdiomaJE::Tr(H.Capitulo),Historia,*IdiomaJE::Tr(Pista));
 }
 
 bool APlanetaMinas::UsarHistoria(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Saldo)
@@ -85,12 +85,12 @@ bool APlanetaMinas::UsarHistoria(APawn* P,bool Usar,FString& Ayuda,FString& Prem
     const auto& H=HistoriaVeta::Ruta[Historia];
     const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
     if(FVector::Dist(Pie,H.Pie)>205 || (Historia==6 && !bNahraVencida)) return false;
-    Ayuda=FString(TEXT("[E] "))+H.Accion;
+    Ayuda=FString(TEXT("[E] "))+IdiomaJE::Tr(H.Accion);
     if(Usar)
     {
-        Premio=H.Mensaje;
+        Premio=IdiomaJE::Tr(H.Mensaje);
         Saldo+=H.Pago;
-        if(H.Pago) Premio+=FString::Printf(TEXT("\nCapítulo completo · +%d cr"),H.Pago);
+        if(H.Pago) Premio+=JE_FORMATO("\nCapítulo completo · +%d cr","\nChapter complete · +%d cr",H.Pago);
         FijarHistoria(Historia+1);
         Ayuda.Reset();
     }
@@ -120,7 +120,14 @@ void APlanetaMinas::ProbarHistoria(APawn* P)
             bNahraVencida=true;
         }
         Ok&=UsarHistoria(P,false,A,B,Saldo) && Historia==I;
+        if(IdiomaJE::Ingles())
+        {
+            const auto& H=HistoriaVeta::Ruta[I];
+            Ok&=IdiomaJE::Tr(H.Pista)!=H.Pista && A!=FString(TEXT("[E] "))+H.Accion;
+            Ok&=DiarioHistoria(false).StartsWith(IdiomaJE::Tr(H.Capitulo)) && IdiomaJE::Tr(H.Capitulo)!=H.Capitulo;
+        }
         Ok&=UsarHistoria(P,true,A,B,Saldo) && Historia==I+1;
+        if(IdiomaJE::Ingles()) Ok&=!B.StartsWith(HistoriaVeta::Ruta[I].Mensaje);
         Ok&=!UsarHistoria(P,true,A,B,Saldo);
         UE_LOG(LogTemp,Display,TEXT("HISTORIA_QA paso=%d piso=%d altura=%.1f saldo=%d ok=%d"),Historia,Piso,Hit.ImpactPoint.Z-Mundo(0).Z,Saldo,Ok);
     }
