@@ -3419,6 +3419,9 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 			M->SetStaticMesh(Distrito::Buscar(Id));
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			M->SetVisibility(false);
+			// El vagón y las correcciones de red pueden mover la cápsula después de colocar el arma.
+			M->SetupAttachment(C->GetRootComponent());
+			M->SetAbsolute(false,false,true);
 			M->SetCastShadow(ArmasArcher.Num()<2);
 			if(LuzUmbral && ArmasArcher.Num()>=2) M->SetMaterial(0,LuzUmbral);
 			M->RegisterComponent();
@@ -3683,7 +3686,7 @@ void UKitFilo::ColocarArco()
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
-	const bool GuardarArco=Daga || ManosOcupadas()>0 || GestoActual.IsValid() || RuedaSocial.IsValid();
+	const bool GuardarArco=bPasajero || bEmpujaCarga || Daga || ManosOcupadas()>0 || GestoActual.IsValid() || RuedaSocial.IsValid();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);
@@ -3708,8 +3711,9 @@ void UKitFilo::ColocarArco()
 	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
 	const FVector Atras=FVector::CrossProduct(Espina,C->GetActorRightVector()).GetSafeNormal();
 	// El carcaj sobresale de la capa. El arco se sujeta por fuera, en diagonal.
-	const FVector Espalda=Pecho+Atras*49.+Espina*2.;
-	const FVector EjeGuardado=(Espina+Izquierda*1.32-Atras*.37).GetSafeNormal();
+	// Sentado, el extremo inferior debe librar el lateral de la caja.
+	const FVector Espalda=Pecho+Atras*49.+Espina*(bPasajero ? 19. : 2.);
+	const FVector EjeGuardado=(Espina+Izquierda*(bPasajero ? 1.85 : 1.32)-Atras*.37).GetSafeNormal();
 	const FRotator Giro=GuardarArco ? FRotationMatrix::MakeFromZX(EjeGuardado,Izquierda).Rotator() : EnMano.Rotator();
 	const FVector Centro=GuardarArco ? Espalda : Mano;
 	Poner(0,Centro,Giro,true);

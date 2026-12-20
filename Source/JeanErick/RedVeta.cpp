@@ -1837,6 +1837,14 @@ void AExploradorVeta::Tick(float Dt)
 					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 						if(It->Arquero && It->Montado) V->Guiar(Cuerpo,0,1);
 				if(Arquero && Hora>(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 6.5f : 2.5f) && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
+				if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("ArcoVagonQA")))
+				{
+					if(Hora>3 && Hora<9.8f)
+						PC->SetControlRotation(FRotator(-12,V->GetActorRotation().Yaw+(Hora<6 ? 68 : -34),0));
+					for(int Toma : {5,8,11})
+						if(Hora>=Toma && Hora-Dt<Toma)
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Vagon%d.png"),Toma),true,false);
+				}
 				if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("SalidaCarroQA")))
 				{
 					if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
@@ -2197,6 +2205,15 @@ void AExploradorVeta::Tick(float Dt)
 		}
 	}
 #if !UE_BUILD_SHIPPING
+	if(Arquero && V && K->ArmasArcher.Num()==5 && FParse::Param(FCommandLine::Get(),TEXT("ArcoVagonQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
+		int(Hora)!=int(Hora-Dt) && (K->bPasajero || int(Hora)==11))
+	{
+		const auto* Arco=K->ArmasArcher[0].Get();
+		const auto Limites=Arco->Bounds.GetBox();
+		UE_LOG(LogTemp,Display,TEXT("ARCO_VAGON autoridad=%d t=%d sentado=%d altura=%.1f mano=%.1f"),HasAuthority(),int(Hora),K->bPasajero,
+			Limites.Min.Z-V->GetActorLocation().Z,FVector::Dist(Arco->GetComponentLocation(),Cuerpo->GetMesh()->GetSocketLocation(TEXT("hand_l"))));
+	}
 	if(GolpePasajeroQA && int(TiempoQA)!=int(TiempoQA-Dt) && (int(TiempoQA)==1 || int(TiempoQA)==3))
 	{
 		UE_LOG(LogTemp,Display,TEXT("PASAJERO_QA t=%d autoridad=%d pos=%s vida=%.1f asiento=%d unido=%d"),int(TiempoQA),HasAuthority(),*T.InverseTransformPosition(Cuerpo->GetActorLocation()).ToString(),Salud,K->bPasajero,Cuerpo->GetAttachParentActor()!=nullptr);
