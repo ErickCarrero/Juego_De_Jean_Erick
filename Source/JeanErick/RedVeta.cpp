@@ -1245,6 +1245,8 @@ void AExploradorVeta::Tick(float Dt)
 		}
 		K->Explorador=this;
 		if(!K->ElegirArcher(Arquero)) return;
+		if(!HasAuthority() && !Local && !Arquero)
+			AddTickPrerequisiteComponent(Cuerpo->GetCharacterMovement());
 		Iniciado=true;
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d"),HasAuthority(),Local,Arquero);
 	}
@@ -2050,7 +2052,6 @@ void AExploradorVeta::Tick(float Dt)
 		if(!FMath::IsNearlyEqual(Salud,K->VidaActual())) K->FijarVida(Salud);
 		if(!Arquero && !Local)
 		{
-			K->bEmpujaCarga=Conduce;
 			// Al entrar con una base móvil ya asignada, puede llegar primero el movimiento
 			// relativo al suelo. Corregir también si el proxy ya está cayendo.
 			const double Desfase=FVector::Dist(Cuerpo->GetActorLocation(),UbicacionFilo);
@@ -2063,6 +2064,17 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				Cuerpo->SetActorLocation(UbicacionFilo,false,nullptr,ETeleportType::TeleportPhysics);
 			}
+			// El proxy suaviza al conductor con retraso respecto del vagón. Mientras empuja,
+			// dibujar su malla con la misma muestra de red, sin mover la cápsula.
+			if(Conduce && V && !CarroPos.IsNearlyZero() && !UbicacionFilo.IsNearlyZero())
+			{
+				const FQuat Giro=FRotator(0,CarroYaw,0).Quaternion();
+				Cuerpo->GetMesh()->SetWorldLocationAndRotation(UbicacionFilo+Giro.RotateVector(Cuerpo->GetBaseTranslationOffset()),
+					Giro*Cuerpo->GetBaseRotationOffset());
+			}
+			else if(K->bEmpujaCarga)
+				Cuerpo->GetMesh()->SetRelativeLocationAndRotation(Cuerpo->GetBaseTranslationOffset(),Cuerpo->GetBaseRotationOffset());
+			K->bEmpujaCarga=Conduce;
 			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
 			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.
 			const bool Activo=CirculoRed && Salud>0 && !Conduce;
@@ -2230,6 +2242,13 @@ void AExploradorVeta::Tick(float Dt)
 		}
 		if(!Arquero && V && FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
+			if(Conduce && FParse::Param(FCommandLine::Get(),TEXT("ArcoVagonQA")))
+			{
+				const auto Punto=[&](const TCHAR* H){return V->GetActorTransform().InverseTransformPosition(Cuerpo->GetMesh()->GetSocketLocation(H));};
+				UE_LOG(LogTemp,Display,TEXT("MANGO_QA t=%d servidor=%d dedo=%s muneca=%s der=%s base=%s"),int(Hora),HasAuthority(),
+					*Punto(TEXT("middle_01_l")).ToString(),*Punto(TEXT("hand_l")).ToString(),*Punto(TEXT("middle_01_r")).ToString(),
+					*V->GetActorTransform().InverseTransformPosition(Cuerpo->GetMesh()->GetComponentLocation()).ToString());
+			}
 			UE_LOG(LogTemp,Display,TEXT("RODAJE_QA t=%d servidor=%d recibido=%d aplicado=%d pos=%s"),int(Hora),HasAuthority(),CarroRodaje,V->RodajeRed(),*T.InverseTransformPosition(V->GetActorLocation()).ToString());
 		}
 		if(Local && FParse::Param(FCommandLine::Get(),TEXT("PazRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))

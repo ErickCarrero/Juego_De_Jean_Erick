@@ -86,7 +86,8 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			if(A>1 && B>1)
 			{
 				const FVector Destino=Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
-					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*24,28,103);
+					// Mango a 49 cm del eje del conductor. El nudillo sobresale 9 cm de la muñeca.
+					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*26,40,101);
 				const FVector Objetivo=Destino-Origen;
 				const FVector Dir=Objetivo.GetSafeNormal();
 				const FVector Polo=FVector::VectorPlaneProject(FVector(Signo*.65,-1,-.5),Dir).GetSafeNormal();
