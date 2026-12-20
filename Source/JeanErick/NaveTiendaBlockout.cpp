@@ -1891,7 +1891,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
-	const bool Libre = !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
+	const auto* KitSocial=Jugador->FindComponentByClass<UKitFilo>();
+	const bool EnRueda=KitSocial && KitSocial->EligiendoGesto();
+	const bool Libre = !EnRueda && !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
 	if(Libre && Planeta.IsValid() && PC->WasInputKeyJustPressed(EKeys::F6))
 	{
 		Planeta->FijarPacifico(!Planeta->Pacifico());
@@ -1904,6 +1906,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		HastaResumen=World->GetTimeSeconds()+5;
 	}
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
+	if(EnRueda) AyudaCarretilla.Reset();
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
@@ -4118,6 +4121,23 @@ void ANaveTiendaBlockout::BeginPlay()
 				Ir(Pos-FVector(0,145*S,0),90*S);
 			});
 			Despues(3.6f,[this,P](){Planeta->AbrirQA(P);});
+			if(FParse::Param(FCommandLine::Get(),TEXT("CofreSocialQA")))
+			{
+				auto TeclaSocial=[PCV](FKey Tecla,bool Presionada){
+					PCV->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+						Tecla,Presionada?IE_Pressed:IE_Released,Presionada?1.f:0.f,false,FPlatformTime::Cycles64()));
+				};
+				Despues(3.9f,[TeclaSocial](){TeclaSocial(EKeys::B,true);});
+				Despues(4.16f,[TeclaSocial](){TeclaSocial(EKeys::E,true);});
+				Despues(4.23f,[this,P,TeclaSocial](){
+					UE_LOG(LogTemp,Display,TEXT("COFRE_SOCIAL rueda=%d"),P->FindComponentByClass<UKitFilo>()->EligiendoGesto());
+					FotoViaje(TEXT("Gesto"));
+					TeclaSocial(EKeys::E,false);
+				});
+				Despues(4.32f,[TeclaSocial](){TeclaSocial(EKeys::B,false);});
+				Despues(4.55f,[TeclaSocial](){TeclaSocial(EKeys::E,true);});
+				Despues(4.64f,[this,TeclaSocial](){TeclaSocial(EKeys::E,false);FotoViaje(TEXT("Tomado"));});
+			}
 			Despues(3.86f,[this](){FotoViaje(TEXT("Apertura"));});
 			Despues(4.5f,[this](){FotoViaje(TEXT("Premio"));});
 			Despues(4.7f,[this,P](){

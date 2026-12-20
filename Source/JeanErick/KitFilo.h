@@ -156,6 +156,7 @@ public:
 	FText DestinoMuerte() const;
 	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f || EsperandoSalida(); }
 	bool EsperandoSalida() const;
+	bool EligiendoGesto() const { return RuedaSocial.IsValid(); }
 	bool EnPatrulla() const { return Explorador.IsValid(); }
 	float Gracia = 0.f;
 

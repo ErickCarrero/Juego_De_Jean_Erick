@@ -413,6 +413,20 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	bool E=PC->WasInputKeyJustPressed(EKeys::E);
+#if !UE_BUILD_SHIPPING
+	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		if((PasoQA==0 && Hora>4.35f) || (PasoQA==1 && Hora>6.5f))
+		{
+			E=true;
+			++PasoQA;
+			UE_LOG(LogTemp,Display,TEXT("RUEDA_E intento=%d rueda=%d cerca=%d"),PasoQA,K->RuedaSocial.IsValid(),Cercano.IsValid());
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Interaccion%d.png"),PasoQA),true,false);
+		}
+	}
+#endif
+	if(K->EligiendoGesto()) return;
 	if(K->bPasajero || (V && V->Encima(Cuerpo) && !K->ManosOcupadas()))
 	{
 		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
@@ -559,7 +573,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			PasoQA=4;
 		}
 	}
-	if(Arquero && Hora>2 && Cercano.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
+	if(Arquero && Hora>2 && Cercano.IsValid() && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		const bool SinLlave=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA"));
