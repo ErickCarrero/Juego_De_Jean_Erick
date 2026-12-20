@@ -44,6 +44,7 @@
 #include "InterfazJE.h"
 #include "KitFilo.h"
 #include "Sistema/PartidaJE.h"
+#include "Sistema/DatosJE.h"
 #include "MonstruoPrueba.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MonstruoPrueba.h"
@@ -4084,6 +4085,20 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && !DirectorioVeta.IsEmpty())
 		{
+			if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
+			int32 Revisadas=0,Errores=0;
+			for(const auto* R:ULibreriaPartidaJE::ObjetosDePrueba())
+			{
+				const FString Nombre=R->Nombre.ToString();
+				const FString Texto=TEXT("[E] Recoger Hombreras de basalto + ")+Nombre+TEXT("\n+ ")+Nombre;
+				const FString Traducido=IdiomaJE::Tr(Texto);
+				const bool Ok=IdiomaJE::Ingles() ? Traducido.StartsWith(TEXT("[E] Pick up Basalt pauldrons + ")) &&
+					!Traducido.Contains(Nombre) && Traducido.EndsWith(TEXT("\n+ ")+IdiomaJE::Tr(Nombre)) &&
+					IdiomaJE::Tr(R->Descripcion.ToString())!=R->Descripcion.ToString() : Traducido==Texto;
+				++Revisadas;
+				if(!Ok) ++Errores;
+			}
+			UE_LOG(LogTemp,Display,TEXT("RELIQUIA_QA ingles=%d revisadas=%d errores=%d"),IdiomaJE::Ingles(),Revisadas,Errores);
 			Despues(.4f,[Ir](){Ir(FVector(-4020,335,0),33);});
 			Despues(1.4f,[this](){FotoViaje(TEXT("Malacate"));});
 			Despues(1.6f,[Ir](){Ir(FVector(-3290,512,0),107);});

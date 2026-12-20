@@ -28,6 +28,10 @@ namespace
 		const auto& Catalogo=DiccionarioJE();
 		if (const auto* T=Catalogo.Find(S)) return *T;
 
+		// La recompensa añade la reliquia en una línea independiente.
+		if(S.StartsWith(TEXT("+ ")))
+			if(const auto* Nombre=Catalogo.Find(S.Mid(2))) return TEXT("+ ")+*Nombre;
+
 		// Los mensajes de red se reciben en el idioma base, incluso en clientes ingleses.
 		if (S.StartsWith(TEXT("En tránsito · "))) return TEXT("In transit · ")+S.Mid(14);
 		if (S.StartsWith(TEXT("Venta · +"))) return TEXT("Sale · +")+S.Mid(9);
@@ -39,6 +43,9 @@ namespace
 			{
 				const FString Resto=S.Mid(FCString::Strlen(Inicio));
 				const FString* Prefijo=Catalogo.Find(Inicio);
+				FString Equipo,Reliquia;
+				if(Prefijo && Resto.Split(TEXT(" + "),&Equipo,&Reliquia))
+					return *Prefijo+LineaJE(Equipo)+TEXT(" + ")+LineaJE(Reliquia);
 				const FString* Nombre=Catalogo.Find(Resto);
 				if (Prefijo) return *Prefijo + (Nombre ? *Nombre : Resto);
 			}

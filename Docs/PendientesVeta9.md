@@ -2,7 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
+- [ ] Revisar presentación del equipo al abrir cofres. En ReliquiaES/Saved/FotosViaje/Premio.png los guantes quedan ocultos detrás de Filo. Comprobar centro de la malla, animación de salida y visibilidad con cámara frontal al cofre.
+
 ## Verificado
+
+- [x] 11:35 AST · Avisos bilingües de cofre con dos objetos. Traducción de las cinco reliquias básicas, efectos y sinergia del reloj. -SinMenu -ValidarVeta -PruebaMinaViva a 60 Hz, añadir -BotinEN para inglés. RELIQUIA_QA 5/5 en cada idioma, cinco llaves antes de morir y cero después. Capturas FotosViaje/Premio en ReliquiaAntes, ReliquiaEN y ReliquiaES.
 
 - [x] 11:26 AST · Paso dirigido. Sustituir las esferas de niebla por SM_Bruma de Arte/Archer/Tormenta. Una estela de ocho componentes enlaza los extremos reales en lugar de cuatro actores con dieciséis componentes intermedios. -RedQA -RedPasoQA -Pacifico -PktLag=80 con dos perfiles, Estela3C/Saved/Salto.png en superficie y Estela2C/Saved/Salto.png con -PasoGrutaQA. Tres maniobras en ambos procesos en cada prueba. Antes Paso2C/Saved/Salto.png. Pendiente medir rendimiento y legibilidad en combate con varias criaturas.
 
