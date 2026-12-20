@@ -1906,16 +1906,26 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
-		&& FVector::Dist(Jugador->GetActorLocation(),PosicionVentas())<DistanciaVender)
+		&& FVector::Dist2D(Jugador->GetActorLocation(),PosicionVentas())<DistanciaVender)
 	{
 		if(const auto* F=BotinNahra::Buscar(Cargada->Nombre))
 		{
 			Carro=true;
 			const auto* E=Jugador->FindComponentByClass<UComponenteEquipoJE>();
 			const bool Conservar=F->Equipable() && E && !(E->ColeccionVeta & (1<<F->Id));
-			AyudaCarretilla=JE_FORMATO("[E] Vender %s · %d cr%s", "[E] Sell %s · %d cr%s",F->Nombre,Cargada->Valor,
-				Conservar ? TEXT("    [Y] Conservar") : F->Equipable() ? TEXT(" · Ya en arsenal") : TEXT(""));
-			if(Conservar) AyudaCarretilla+=FString(TEXT("\nBiológica · "))+F->Efecto;
+			const int32 Falta=MetaCiclo()-VentasCiclo-Cargada->Valor;
+			AyudaCarretilla=JE_FORMATO("[E] Vender %s · %d cr", "[E] Sell %s · %d cr",*IdiomaJE::Tr(F->Nombre),Cargada->Valor);
+			// La patrulla liquida su cuota por aportes individuales.
+			if(GetNetMode()==NM_Standalone && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+				AyudaCarretilla+=Falta>0 ? JE_FORMATO(" · Faltarían %d cr"," · %d cr short",Falta)
+					: (IdiomaJE::Ingles()?TEXT(" · Covers quota"):TEXT(" · Cubre la cuota"));
+			if(Conservar)
+			{
+				const auto* Pieza=UComponenteEquipoJE::PiezaVeta(F->Id);
+				const FString Efecto=IdiomaJE::Tr(Pieza?Pieza->Descripcion.ToString():FString(F->Efecto));
+				AyudaCarretilla+=JE_FORMATO("\n[Y] Conservar · %s","\n[Y] Keep · %s",*Efecto);
+			}
+			else if(F->Equipable()) AyudaCarretilla+=IdiomaJE::Ingles()?TEXT("\nAlready in arsenal"):TEXT("\nYa en el arsenal");
 			if(Conservar && PC->WasInputKeyJustPressed(EKeys::Y))
 			{
 				if(ConservarNahra(Jugador)) AyudaCarretilla.Reset();
@@ -2179,7 +2189,7 @@ bool ANaveTiendaBlockout::ConservarNahra(APawn* Jugador)
 	Cargada.Reset();
 	M->Destroy();
 	GuardarEconomia();
-	ResumenCiclo=JE_FORMATO("Biológica · %s\n%s", "Biological · %s\n%s",F->Nombre,F->Efecto);
+	ResumenCiclo=JE_FORMATO("Biológica · %s\n%s", "Biological · %s\n%s",*IdiomaJE::Tr(F->Nombre),*IdiomaJE::Tr(F->Efecto));
 	HastaResumen=GetWorld()->GetTimeSeconds()+5;
 	AudioJE::Local(Jugador,TEXT("Objetos_Tomar"));
 	return true;
@@ -4085,11 +4095,13 @@ void ANaveTiendaBlockout::BeginPlay()
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMostradorNahra")))
 	{
-		auto Tomar=[this](){
+		if(FParse::Param(FCommandLine::Get(),TEXT("MostradorEN"))) FOpcionesJE::Get().bIngles=true;
+		auto Tomar=[this](int32 Indice=0){
 			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
 			if(!P || Cargada.IsValid())return;
-			P->TeleportTo(PosicionVentas()-GetActorForwardVector()*199+FVector(0,0,97),GetActorRotation(),false,true);
-			const auto& F=BotinNahra::Tabla[0];
+			const float Radio=FParse::Param(FCommandLine::Get(),TEXT("BordeVenta"))?DistanciaVender-4.f:199.f;
+			P->TeleportTo(PosicionVentas()-GetActorForwardVector()*Radio+FVector(0,0,97),GetActorRotation(),false,true);
+			const auto& F=BotinNahra::Tabla[Indice];
 			auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation(),FRotator::ZeroRotator);
 			M->Configurar(F.Nombre,F.Precio,MallaCubo.Get(),nullptr,F.Tamano);
 			M->Recoger(P,false);
@@ -4103,7 +4115,12 @@ void ANaveTiendaBlockout::BeginPlay()
 		Despues(1.f,[this,Tomar,TeclaBotin](){
 			const int Antes=Creditos,Turno=Ciclo;
 			Tomar();
-			Despues(.65f,[this](){FotoViaje(TEXT("Decidir"));});
+			Despues(.65f,[this](){
+				const bool Bien=AyudaCarretilla.Contains(TEXT("[Y]")) && AyudaCarretilla.Contains(TEXT("340 cr")) &&
+					AyudaCarretilla.Contains(IdiomaJE::Ingles()?TEXT("Covers quota"):TEXT("Cubre la cuota"));
+				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_DECISION ok=%d"),Bien);
+				FotoViaje(TEXT("Decidir"));
+			});
 			Despues(.9f,[TeclaBotin](){TeclaBotin(EKeys::Y,true);});
 			Despues(1.f,[TeclaBotin](){TeclaBotin(EKeys::Y,false);});
 			Despues(1.3f,[this,Tomar,Antes](){
@@ -4119,6 +4136,13 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(3.f,[this,Antes,Turno](){
 				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_E ok=%d pago=%d ciclo=%d"),!Cargada.IsValid() && Creditos==Antes+340 && Ciclo==Turno+1,Creditos-Antes,Ciclo);
 				FotoViaje(TEXT("Pago"));
+			});
+			Despues(3.18f,[Tomar](){Tomar(4);});
+			Despues(3.62f,[this](){
+				const int32 Diferencia=MetaCiclo()-VentasCiclo-BotinNahra::Tabla[4].Precio;
+				const bool Bien=Cargada.IsValid() && Diferencia>0 && AyudaCarretilla.Contains(FString::Printf(TEXT("%d cr"),Diferencia)) && !AyudaCarretilla.Contains(TEXT("[Y]"));
+				UE_LOG(LogTemp,Display,TEXT("MOSTRADOR_CUOTA ok=%d %s"),Bien,*AyudaCarretilla);
+				FotoViaje(TEXT("SaldoNahra"));
 			});
 		});
 		Despues(4.8f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});

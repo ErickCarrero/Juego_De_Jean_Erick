@@ -30,7 +30,7 @@ La primera pieza de una ranura libre se equipa automáticamente si el atuendo es
 | Coraza de la Matriarca | Biológica | Extracción de Nahra |
 | Corazón de la Sima | Biológica | Extracción de Nahra |
 
-Centinela e Iria entregan automáticamente sus piezas o una llave épica si ya las tienes. Nahra deja una pieza y una muestra físicas. Al volver al mostrador, E vende y Y desbloquea el equipo. Los duplicados se pueden vender. Consulta [precios, efectos y pruebas](../Arte/BotinNahra/LEEME.md).
+Centinela e Iria entregan automáticamente sus piezas o una llave épica si ya las tienes. Nahra deja una pieza y una muestra físicas. Al volver al mostrador, E vende y Y desbloquea el equipo. Los duplicados se pueden vender. En solitario, el mostrador indica si el precio cubre la cuota o cuánto faltaría después de vender. La segunda línea muestra el efecto de la pieza que puedes conservar. En patrulla los aportes se hacen por separado. Consulta [precios, efectos y pruebas](../Arte/BotinNahra/LEEME.md).
 
 Para reconstruir las piezas nuevas ejecuta Blender con Arte/Filo/Arsenal.py y después Tools/ImportarEquipoFilo.py como comando Python de Unreal con -ArsenalVeta -AllowCommandletRendering. Usa perfiles temporales separados para estas pruebas.
 
@@ -98,3 +98,7 @@ UnrealEditor-Cmd "$PWD/JeanErick.uproject" -game -dx11 -SinMenu -PruebaNido -Nid
 ```
 
 Cada sesión dura 300 segundos reales desde la selección del personaje. Añadir `-NidoCorto` limita el ensayo a 32 segundos. Se usan entradas por controlador, teletransporte entre zonas y apuntado automático al enemigo cercano. Incluye pisar una mina sin esquivarla, por lo que las muertes no sirven para comparar la dificultad entre personajes. Los registros `NIDO`, `NIDO_FIN` y `VETA_PATRON` acompañan las capturas en Saved/FotosViaje. La prueba queda excluida de Shipping.
+
+## Verificación del mostrador de Nahra
+
+Con perfiles nuevos, cuota inicial de 300 y paso fijo de 60 Hz, ejecutar `-SinMenu -PruebaMostradorNahra` y repetir con `-MostradorEN -BordeVenta`. En el segundo caso el jugador se sitúa a 376 cm horizontales del centro de ventas. Las cinco líneas MOSTRADOR deben indicar ok=1. Comprobar Decidir, Duplicado, Pago y SaldoNahra a 720p. El Colmillo vale 340 y cubre la primera cuota. Tras la venta, el huevo de 185 dejaría pendientes 215 de los 400 de la segunda cuota.
