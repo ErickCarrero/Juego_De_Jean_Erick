@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
+- [ ] Mejorar el contraste de guantes y halo sobre pared azul oscura en Cueva3. Probar techo realmente bajo con altura de premio inferior a 218 cm. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 12:44 AST · En solitario el indicador de recogida aparecía mientras E aún no respondía. La animación y el aviso usan ahora la misma duración. DiezTiempos con -SinMenu -ValidarVeta a 60 Hz, 10/10 rechazan la recogida a 0,47 s y la permiten a 0,48 s, consumo de llave y limpieza correctos. Con -PruebaMinaViva -GaleriaArcherQA -PremioQA=5 se usó el acceso calculado para el cofre tras fallar el desplazamiento fijo en Cueva2. Cueva3/Saved/FotosViaje/Apertura y Premio, Archer en galería, altura libre de 218 cm. Si GALERIA_QA indica -1, el reparto no incluye galería.
 
 - [x] 12:36 AST · HUD de patrulla. Diferenciar mercancía personal por vender y valor global de bodega sin duplicar el precio en el mostrador. -RedVeta -RedQA -RedLlenoQA -Pacifico -PktLag=80 -DescargaDobleQA, servidor local simuló ambas descargas en el fotograma 368. Seis piezas y una manual, 420 cr de Filo y 40 de Archer, total 460 sin duplicar. Doble1H y Doble1C en Saved/Red.png. Con -FueraRampaQA -BotinEN en lugar de -DescargaDobleQA se ve el aviso de G, E conserva 6/6 y ambas manos ocupadas (Fuera2C/Saved/Lleno.png). Primer ensayo descartado porque solo se movió la vista local, se corrigió el traslado de prueba en el servidor.
 

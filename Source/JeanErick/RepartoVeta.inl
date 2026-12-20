@@ -230,6 +230,14 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 			}
 		}
 	}
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) && FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		const int32 Indice=Cofres.IndexOfByPredicate([](const FCofreVeta& C){return C.Sector==RepartoVeta::Galerias;});
+		if(Indice!=INDEX_NONE) Cofres.Swap(0,Indice);
+		UE_LOG(LogTemp,Display,TEXT("GALERIA_QA indice=%d"),Indice);
+	}
+#endif
 	if(Cofres.Num()<Meta) UE_LOG(LogTemp,Warning,TEXT("VETA_SORTEO sin apoyo suficiente: %d/%d"),Cofres.Num(),Meta);
 }
 

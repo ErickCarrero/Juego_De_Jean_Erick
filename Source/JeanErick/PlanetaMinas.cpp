@@ -2358,7 +2358,7 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
 		C.DesdeApertura+=Dt;
-		const float T=FMath::Min(C.DesdeApertura/.48f,1.f);
+		const float T=FMath::Min(C.DesdeApertura/FCofreVeta::DuracionApertura,1.f);
 		// La cámara mira por encima del hombro. Elevar la pieza sobre la tapa
 		// sin acercarla a la cápsula del jugador ni desplazarla hacia el carril.
 		const float Subida=1.f-FMath::Square(1.f-T);
@@ -2538,9 +2538,15 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		if(!E) continue;
 		if(C.Abierto)
 		{
+			if(C.DesdeApertura<FCofreVeta::DuracionApertura)
+			{
+				Ayuda=TEXT("Abriendo cofre…");
+				return true;
+			}
 			Ayuda=FString(TEXT("[E] Recoger "))+E->Nombre.ToString();
 			if(C.Reliquia.IsValid()) Ayuda+=FString(TEXT(" + "))+C.Reliquia->Nombre.ToString();
-			if(!Usar || C.DesdeApertura<.48f) return true;
+			if(!Usar) return true;
+			Ayuda.Reset();
 			C.Recogido=true;
 			if(C.HaloPremio.IsValid()) C.HaloPremio->DestroyComponent();
 			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
@@ -2669,8 +2675,8 @@ FVector APlanetaMinas::AcercarseQA(int32 Indice,float& Yaw) const
 	namespace RV=RepartoVeta;
 	for(const auto& C:Cofres)
 	{
-		const bool Coincide=Indice==1 ? C.Sector==RV::Alta1 || C.Sector==RV::Alta2 :
-			C.Sector>=RV::Baja1 && C.Sector<=RV::Baja3;
+		const bool Coincide=Indice==0 || (Indice==1 ? C.Sector==RV::Alta1 || C.Sector==RV::Alta2 :
+			C.Sector>=RV::Baja1 && C.Sector<=RV::Baja3);
 		if(!Coincide) continue;
 		Yaw=(C.Pos-C.Frente).Rotation().Yaw;
 		return C.Frente;
@@ -2688,6 +2694,7 @@ void APlanetaMinas::AbrirQA(APawn* P)
 	FString Ayuda,Premio;
 	int32 Saldo=0;
 	UsarCofre(P,true,Ayuda,Premio,Saldo);
+	UE_LOG(LogTemp,Display,TEXT("BOTIN_ALTURA_QA abierto=%d altura=%.1f"),Cofres[0].Abierto,Cofres[0].AlturaPremio);
 }
 
 void APlanetaMinas::MedirMinaQA(APawn* P)
@@ -2741,7 +2748,13 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		Llaves[C.Grado]=2;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
 		const bool EnSuelo=C.Premio.IsValid() && C.Reliquia.IsValid() && !C.Recogido;
-		C.DesdeApertura=.51f;
+		C.DesdeApertura=FCofreVeta::DuracionApertura-.01f;
+		UsarCofre(P,true,Ayuda,Premio,Saldo);
+		const bool Espera=!C.Recogido && Ayuda==TEXT("Abriendo cofre…");
+		C.DesdeApertura=FCofreVeta::DuracionApertura;
+		UsarCofre(P,false,Ayuda,Premio,Saldo);
+		const bool Lista=!C.Recogido && Ayuda.StartsWith(TEXT("[E] Recoger "));
+		UE_LOG(LogTemp,Display,TEXT("APERTURA_QA espera=%d lista=%d"),Espera,Lista);
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
 		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d limpio=%d"),EnSuelo,C.Recogido,!C.HaloPremio.IsValid() && !C.Premio.IsValid());
 		UE_LOG(LogTemp,Display,TEXT("LLAVE_QA id=%d rechazo=%d consumo=%d"),C.Id,Rechazo,Llaves[C.Grado]==1);

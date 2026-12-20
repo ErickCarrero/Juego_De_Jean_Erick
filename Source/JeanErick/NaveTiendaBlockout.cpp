@@ -4085,6 +4085,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && !DirectorioVeta.IsEmpty())
 		{
+			if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+				Despues(2.f,[P](){if(auto* K=P->FindComponentByClass<UKitFilo>()) K->ElegirArcher(true);});
 			if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
 			int32 Revisadas=0,Errores=0;
 			for(const auto* R:ULibreriaPartidaJE::ObjetosDePrueba())
@@ -4104,11 +4106,19 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(1.6f,[Ir](){Ir(FVector(-3290,512,0),107);});
 			Despues(2.55f,[this](){FotoViaje(TEXT("Turno"));});
 			Despues(2.8f,[this,Ir](){
+				if(FParse::Param(FCommandLine::Get(),TEXT("GaleriaArcherQA")))
+				{
+					float Yaw=0;
+					const FVector Pie=Planeta->AcercarseQA(0,Yaw);
+					Ir(Pie,Yaw);
+					return;
+				}
 				float S;
 				const FVector Pos=Planeta->PuntoBotinQA(false,&S);
 				Ir(Pos-FVector(0,145*S,0),90*S);
 			});
 			Despues(3.6f,[this,P](){Planeta->AbrirQA(P);});
+			Despues(3.86f,[this](){FotoViaje(TEXT("Apertura"));});
 			Despues(4.5f,[this](){FotoViaje(TEXT("Premio"));});
 			Despues(4.7f,[this,P](){
 				if(auto* K=P->FindComponentByClass<UKitFilo>())

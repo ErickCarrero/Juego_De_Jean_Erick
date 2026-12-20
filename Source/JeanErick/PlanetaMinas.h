@@ -177,6 +177,7 @@ private:
 		TWeakObjectPtr<class UBoxComponent> Tope;
 		bool Abierto=false;
 		bool Recogido=false;
+		static constexpr float DuracionApertura=.48f;
 		float DesdeApertura=0,AlturaPremio=218.f;
 		TWeakObjectPtr<class USkeletalMeshComponent> Premio;
 		TWeakObjectPtr<UStaticMeshComponent> HaloPremio;
