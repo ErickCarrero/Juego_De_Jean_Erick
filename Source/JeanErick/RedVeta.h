@@ -22,7 +22,7 @@ class ABotinRedVeta : public AActor
 	GENERATED_BODY()
 public:
 	ABotinRedVeta();
-	static void Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre);
+	static void Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir=false);
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(ReplicatedUsing=Mostrar) int32 Tipo=-1; // 0..2 llave, 3..5 cofre, 6..8 abierto
 	UFUNCTION() void Mostrar();

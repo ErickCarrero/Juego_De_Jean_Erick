@@ -1628,6 +1628,15 @@ const TCHAR* GradoVeta(int32 R)
 {
 	return R==2 ? TEXT("Épica") : R==1 ? TEXT("Rara") : TEXT("Común");
 }
+// SM_Bio_Tapa tiene el origen en el centro inferior. Mantener el borde
+// de apoyo fijo al girar, tanto en la mina local como en el actor replicado.
+void LevantarTapaVeta(UStaticMeshComponent* Tapa,FVector Cerrada,float Lado)
+{
+	const FVector Bisagra(0,40*Lado,0);
+	const FRotator Giro(0,0,84*Lado);
+	Tapa->SetRelativeLocationAndRotation(Cerrada+Bisagra-Giro.RotateVector(Bisagra),Giro);
+}
+
 UStaticMeshComponent* PiezaBotin(AActor* Mina, const TCHAR* Id, FVector Local, int32 Grado)
 {
 	auto* Parte=NewObject<UStaticMeshComponent>(Mina);
@@ -1660,13 +1669,17 @@ ABotinRedVeta::ABotinRedVeta()
 	Caja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Caja->SetCanEverAffectNavigation(false);
 }
-void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre)
+void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir)
 {
 	if(!Mina->HasAuthority()) return;
 	FActorSpawnParameters Params;
 	Params.Owner=Mina;
 	const FVector Pos=Mina->GetActorTransform().TransformPosition(Local+FVector(0,0,Cofre?44:0));
-	if(auto* B=Mina->GetWorld()->SpawnActor<ABotinRedVeta>(Pos,Mina->GetActorRotation(),Params))
+	// La bisagra abre hacia +Y local. Orientarla lejos del acceso desde el spawn
+	// conserva las dimensiones de la caja y también funciona al entrar tarde.
+	FRotator Orientacion=Mina->GetActorRotation();
+	if(Cofre && Invertir) Orientacion.Yaw+=180.f;
+	if(auto* B=Mina->GetWorld()->SpawnActor<ABotinRedVeta>(Pos,Orientacion,Params))
 	{
 		B->Tipo=Grado+(Cofre?3:0);
 		B->Mostrar();
@@ -1681,6 +1694,7 @@ void ABotinRedVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void ABotinRedVeta::Mostrar()
 {
 	if(Tipo<0) return;
+	const bool YaVisible=Creado;
 	if(!Creado)
 	{
 		Creado=true;
@@ -1691,8 +1705,12 @@ void ABotinRedVeta::Mostrar()
 	}
 	if(Tipo>=6 && Tapa.IsValid())
 	{
-		Tapa->SetRelativeLocationAndRotation(FVector(0,56,61),FRotator(0,0,84));
-		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),GetActorLocation());
+		LevantarTapaVeta(Tapa.Get(),FVector(0,0,17),1.f);
+		if(YaVisible) AudioJE::Mundo(this,TEXT("Objetos_Cofre"),GetActorLocation());
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")))
+			UE_LOG(LogTemp,Display,TEXT("BISAGRA_RED ladoY=%.1f sonido=%d"),Tapa->GetComponentLocation().Y-GetActorLocation().Y,YaVisible);
+#endif
 	}
 }
 bool ABotinRedVeta::Alcance(ACharacter* P) const
@@ -1855,7 +1873,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			ABotinRedVeta::Crear(this,FVector(-4345,5,76),0,false);
-			ABotinRedVeta::Crear(this,FVector(-4195,5,0),0,true);
+			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),0,true,true);
 		}
 #endif
 		if(GetNetMode()==NM_Client) return;
@@ -2504,7 +2522,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		GuardarLlaves();
 		C.Abierto=true;
 		const float S=C.Pos.Y>C.Acceso.Y ? 1.f : -1.f;
-		C.Tapa->SetRelativeLocationAndRotation(C.Pos+FVector(0,56*S,105),FRotator(0,0,84*S));
+		LevantarTapaVeta(C.Tapa.Get(),C.Pos+FVector(0,0,61),S);
 		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),Pos);
 		if(auto* Partida=K->DatosPartida()) C.Reliquia=Partida->ElegirAlAzar();
 		if(auto* Modelo=E->Malla.LoadSynchronous())

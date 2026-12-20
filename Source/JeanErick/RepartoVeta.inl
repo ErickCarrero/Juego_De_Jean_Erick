@@ -203,7 +203,7 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 				FCofreVeta& C=Cofres.AddDefaulted_GetRef();
 				C.Id=Premios[Turno]; C.Pos=Pos; C.Grado=Grados[C.Id]; C.Acceso=Inicio; C.Frente=Frente; C.Sector=Sector;
 				UE_LOG(LogTemp,Display,TEXT("VETA_SORTEO id=%d grado=%d pos=%s zona=%s"),C.Id,C.Grado,*Pos.ToString(),RV::Nombres[Sector]);
-				if(Red) ABotinRedVeta::Crear(this,Pos,C.Grado,true);
+				if(Red) ABotinRedVeta::Crear(this,Pos,C.Grado,true,Inicio.Y>Pos.Y);
 				else
 				{
 					C.Caja=PiezaBotin(this,TEXT("Cofre"),Pos,C.Grado);

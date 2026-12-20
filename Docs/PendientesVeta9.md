@@ -6,6 +6,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 10:15 AST · Cofres. Se corrigió la tapa separada del cuerpo anclando el giro al borde del modelo. En cooperativo abre hacia fuera del acceso. -RedQA -RedBotinQA -Pacifico, dos perfiles locales. BisagraAC/Saved/Red.png frente a BisagraBC/Saved/Red.png. Ambos extremos registraron Y relativa de -35,8 cm, dos solicitudes solo consumieron una llave y repartieron dos premios. Sin audio en la prueba. Pendiente comprobar de oído al entrar tarde y revisar el suelo en la colonia.
+
 - [x] 10:06 AST · Filo en la cámara de Archer. Dos instancias locales con perfiles separados, -RedQA -Pacifico -RedFuerteQA. Carga, tajo pesado y picada visibles sin activar combate en el proxy. El impacto visual espera la interpolación de caída hasta 150 ms. Capturas FuerteRed3C/Saved/Fuerte5, Fuerte25, Fuerte14 y Fuerte26. Falta comprobar con latencia de Internet.
 
 - [x] 09:56 AST · Combo ligero cooperativo de Filo. El invitado sigue la sección del montaje, el ritmo y la estela confirmados por el servidor. -RedQA -Pacifico -RedComboQA, dos procesos DX11 en loopback con perfiles aislados. ComboRed2H y ComboRed2C registran 0,1,2,0,1,2 al mantener, luego 0 al volver a pulsar tras la pausa. Ritmo 1,40, combate local del proxy inactivo. Capturas Combo0.png a Combo2.png. Falta probar con latencia por internet y revisar ataques pesados y picada desde la cámara del compañero.
