@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos y los mensajes sin llave rara o épica.
+- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos y el caso de una muestra junto a un cofre sin llave.
 
 ## Verificado
+
+- [x] 12:05 AST · En patrulla un cofre sin llave interceptaba E junto a la rampa. Se conserva el aviso de rareza y se muestra la acción disponible. Tres tandas locales de dos procesos, -RedVeta -RedQA -RedBotinQA -Pacifico -PktLag=80. Con -SinLlaveQA (rara, RampaRareC) y también -BotinEN (épica, RampaEpicC), E entró a la nave sin abrir el cofre ni gastar la llave común. Capturas Saved/SinLlave.png y Saved/Red.png en cada perfil. RampaComunC sin esas opciones, la llave compatible abrió el cofre una sola vez y se repartieron dos premios pese a duplicar la solicitud.
 
 - [x] 11:55 AST · Cofres cooperativos. El aviso inglés indicaba que faltaba la llave aun con una disponible. Ahora muestra la cantidad compatible en ambos idiomas y se actualiza al recibir la apertura sin esperar otro barrido. En dos tandas de dos procesos locales con -RedVeta -RedQA -RedBotinQA -Pacifico -PktLag=80, añadir -BotinEN en inglés. Doble solicitud de Archer, una llave común consumida y dos premios por tanda. Capturas Llave.png y Red.png en LlaveES1C/Saved y LlaveEN1C/Saved.
 

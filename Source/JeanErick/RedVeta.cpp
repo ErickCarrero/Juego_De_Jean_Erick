@@ -402,7 +402,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	EnRampa=EnMostrador=false;
 	if(K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
-	const bool E=PC->WasInputKeyJustPressed(EKeys::E);
+	bool E=PC->WasInputKeyJustPressed(EKeys::E);
 	if(K->bPasajero || (V && V->Encima(Cuerpo) && !K->ManosOcupadas()))
 	{
 		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
@@ -487,6 +487,9 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	FString Texto;
 	const bool Maquina=Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
 	const bool Mango=Carro && !Arquero && !Lleva && V->EnMango(Cuerpo);
+	// Un cofre cerrado sin llave no debe interceptar la recogida ni la rampa.
+	const int32 GradoCofre=Cercano.IsValid()?Cercano->Tipo%3:INDEX_NONE;
+	const bool PuedeAbrir=GradoCofre!=INDEX_NONE && Claves[GradoCofre]>0;
 	const bool Descarga=Carro && !Lleva && EnCarro>0 && V->EnRampa();
 	if(!Maquina)
 	{
@@ -495,12 +498,45 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		else if(Descarga) Texto=TEXT("[E] Descargar en la nave");
 		else if(Carro && EnCarro>0) Texto=TEXT("[E] Retirar muestra");
 		else if(Lleva) Texto=Rampa?TEXT("[E] Extraer"):TEXT("[E] Soltar");
-		else if(!Cercano.IsValid() && Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
-		else if(!Cercano.IsValid() && Rampa) Texto=TEXT("[E] Subir a la nave");
-		else if(Carro && !Cercano.IsValid()) Texto=TEXT("Sube al vagón para sentarte");
+		else
+		{
+			if(!PuedeAbrir && Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
+			else if(!PuedeAbrir && Rampa) Texto=TEXT("[E] Subir a la nave");
+			else if(Carro && !Cercano.IsValid()) Texto=TEXT("Sube al vagón para sentarte");
+			if(GradoCofre!=INDEX_NONE)
+			{
+				const int32 I=GradoCofre;
+				const bool Ingles=IdiomaJE::Ingles();
+				const TCHAR* Grado=Ingles ? (I==2?TEXT("Epic"):I==1?TEXT("Rare"):TEXT("Common"))
+					: (I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común"));
+				if(PuedeAbrir)
+					Texto=JE_FORMATO("[E] Abrir · Llave %s ×%d","[E] Open · %s key ×%d",Grado,Claves[I]);
+				else
+					Texto=JE_FORMATO("Falta llave %s","%s key required",Grado)+(Texto.IsEmpty()?FString():TEXT("\n")+Texto);
+			}
+		}
 	}
 	if(Texto.IsEmpty()) Texto=Mina->EstadoElevador(Cuerpo);
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
+#if !UE_BUILD_SHIPPING
+	if(Arquero && Hora>2 && Cercano.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		const bool SinLlave=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA"));
+		if(PasoQA==0 && (SinLlave || PuedeAbrir))
+		{
+			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*Ayuda);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(SinLlave?TEXT("SinLlave.png"):TEXT("Llave.png")),true,false);
+			PasoQA=1;
+		}
+		else if(Hora>3 && PasoQA==1)
+		{
+			E=true;
+			if(!SinLlave) Abrir(Cercano.Get()); // Duplicar la petición normal de E.
+			PasoQA=2;
+		}
+	}
+#endif
 	if(E)
 	{
 		if(Maquina) Operar(Mecanismo,nullptr);
@@ -509,7 +545,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		else if(Descarga) Operar(Extraer,nullptr);
 		else if(Carro && EnCarro>0) Operar(Retirar,nullptr);
 		else if(Lleva) Operar(Rampa?Extraer:Dejar,nullptr);
-		else if(Cercano.IsValid()) Abrir(Cercano.Get());
+		else if(PuedeAbrir) Abrir(Cercano.Get());
 		else if(Mejor) Operar(Tomar,Mejor);
 		else if(Rampa) Cruzar(0,false);
 	}
@@ -790,33 +826,10 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 		else if(Local && (!Cercano.IsValid() || It->GetDistanceTo(Cuerpo)<Cercano->GetDistanceTo(Cuerpo))) Cercano=*It;
 	}
 	if(!Local) return;
-	if(Cercano.IsValid())
-	{
-		const int32 I=Cercano->Tipo%3;
-		const bool Ingles=IdiomaJE::Ingles();
-		const TCHAR* Grado=Ingles ? (I==2?TEXT("Epic"):I==1?TEXT("Rare"):TEXT("Common"))
-			: (I==2?TEXT("épica"):I==1?TEXT("rara"):TEXT("común"));
-		if(Claves[I]>0)
-			Ayuda=JE_FORMATO("[E] Abrir · Llave %s ×%d","[E] Open · %s key ×%d",Grado,Claves[I]);
-		else
-			Ayuda=JE_FORMATO("Falta llave %s","%s key required",Grado);
-	}
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
-		if(Arquero && Hora>2 && PasoQA==0 && Cercano.IsValid() && Claves[Cercano->Tipo%3]>0)
-		{
-			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*Ayuda);
-			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Llave.png"),true,false);
-			PasoQA=1;
-		}
-		else if(Arquero && Hora>3 && PasoQA==1 && Cercano.IsValid())
-		{
-			Abrir(Cercano.Get());
-			Abrir(Cercano.Get());
-			PasoQA=2;
-		}
 		if(Hora>5 && !PruebaBajo)
 		{
 			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO despues=%s"),*Ayuda);

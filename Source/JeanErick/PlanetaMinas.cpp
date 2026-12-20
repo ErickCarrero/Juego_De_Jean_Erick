@@ -1881,7 +1881,9 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			ABotinRedVeta::Crear(this,FVector(-4345,5,76),0,false);
-			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),0,true,true);
+			const int32 GradoQA=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA")) ?
+				(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))?2:1) : 0;
+			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),GradoQA,true,true);
 		}
 #endif
 		if(GetNetMode()==NM_Client) return;
