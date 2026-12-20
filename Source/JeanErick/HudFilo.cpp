@@ -120,6 +120,7 @@ namespace
 			if(X<=0 || Y<=0) return Capa;
 			const FVector2f Tam(G.GetLocalSize());
 			const double Ahora=W->GetTimeSeconds();
+			TArray<FVector2f,TInlineAllocator<12>> Barras;
 			for(TActorIterator<AEnemigoJE> It(W);It;++It)
 			{
 				const float Desde=Ahora-It->HoraImpacto;
@@ -131,11 +132,38 @@ namespace
 				const FVector2f Centro(Pixel.X*Tam.X/X,Pixel.Y*Tam.Y/Y);
 				if(Desde>2.5f && (Centro-Tam*.5f).Size()>58) continue;
 				if(!PC->LineOfSightTo(*It) || !PC->ProjectWorldLocationToScreen(Base+FVector(0,0,It->AlturaIndicador()),Pixel,true)) continue;
-				const FVector2f P(Pixel.X*Tam.X/X-43,Pixel.Y*Tam.Y/Y-10);
+				FVector2f P(Pixel.X*Tam.X/X-43,Pixel.Y*Tam.Y/Y-10);
+				if(P.X < -86 || P.X > Tam.X || P.Y < -8 || P.Y > Tam.Y) continue;
+				// Reservar espacio para la cifra que sube. Limitar el desplazamiento en grupos densos.
+				auto Ocupado=[&](float YBarra){
+					return Barras.ContainsByPredicate([&](const FVector2f& Otra){
+						return FMath::Abs(Otra.X-P.X)<90.f && FMath::Abs(Otra.Y-YBarra)<60.f;
+					});
+				};
+				const bool Debajo=Barras.ContainsByPredicate([&](const FVector2f& Otra){
+					return FMath::Abs(Otra.X-P.X)<90.f && Otra.Y<P.Y && P.Y-Otra.Y<60.f;
+				});
+				const float Paso=Debajo ? 61.f : -61.f;
+				for(float Dy : {0.f,Paso,-Paso,2.f*Paso})
+				{
+					const float Fila=P.Y+Dy;
+					if(Fila>=50 && Fila<Tam.Y-10 && !Ocupado(Fila))
+					{
+						P.Y=Fila;
+						break;
+					}
+				}
+				Barras.Add(P);
 				if(It->EstaVivo())
 				{
 					const float Vida=FMath::Clamp(It->VidaActual()/FMath::Max(1.f,It->VidaMaxima()),0.f,1.f);
 					FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(86,8),FSlateLayoutTransform(P)),EstiloUI::RedondoChico(),ESlateDrawEffect::None,EstiloUI::Oscuro);
+					if(Desde>=0 && Desde<.62f)
+					{
+						const float Perdida=FMath::Clamp(It->UltimoImpacto/FMath::Max(1.f,It->VidaMaxima()),0.f,1.f-Vida);
+						const float Resto=Perdida*(1.f-FMath::SmoothStep(.18f,.62f,Desde));
+						if(Resto>0) FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(82*Resto,4),FSlateLayoutTransform(P+FVector2f(2+82*Vida,2))),EstiloUI::Blanco(),ESlateDrawEffect::None,EstiloUI::Ambar);
+					}
 					FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(82*Vida,4),FSlateLayoutTransform(P+FVector2f(2,2))),EstiloUI::Blanco(),ESlateDrawEffect::None,It->EstaAturdido()?EstiloUI::Cian:EstiloUI::Rojo);
 				}
 				if(Desde<.7f && FOpcionesJE::Get().MostrarDano)
@@ -143,7 +171,12 @@ namespace
 					const FString N=FString::Printf(TEXT("%d%s"),FMath::RoundToInt(It->UltimoImpacto),It->CriticoReciente?TEXT("!"):TEXT(""));
 					FLinearColor Tinta=It->CriticoReciente ? EstiloUI::Ambar : FLinearColor::White;
 					Tinta.A=1.f-FMath::SmoothStep(.38f,.7f,Desde);
-					FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(FVector2f(80,26),FSlateLayoutTransform(P+FVector2f(30,-24-Desde*30))),N,EstiloUI::Titular(It->CriticoReciente?18:14),ESlateDrawEffect::None,Tinta);
+					auto Letra=EstiloUI::Titular(It->CriticoReciente?19:16,0);
+					Letra.OutlineSettings.OutlineSize=2;
+					Letra.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1);
+					const FVector2f Medida(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(N,Letra));
+					const FVector2f Origen=P+FVector2f(43-Medida.X*.5f,-Medida.Y-3-Desde*22);
+					FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(Origen)),N,Letra,ESlateDrawEffect::None,Tinta);
 				}
 			}
 			return Capa+2;

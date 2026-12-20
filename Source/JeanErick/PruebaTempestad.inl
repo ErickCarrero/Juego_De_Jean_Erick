@@ -34,7 +34,8 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 		B->Vida=Kit()->VidaActual();
 		B->Rival=GetWorld()->SpawnActor<APolillaVeta>(B->P+FVector(560,0,0),FRotator(0,180,0));
 	});
-	En(7.35f,[Kit,B,Verificar,Caja](){
+	// Dejar que llegue el primer proyectil antes de levantar la cobertura.
+	En(7.95f,[Kit,B,Verificar,Caja](){
 		float Herida=B->Vida-Kit()->VidaActual();
 		Verificar(TEXT("polilla_en_altura"),Herida>0,Herida);
 		B->Vida=Kit()->VidaActual();
@@ -129,6 +130,21 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	Pulsar(19.f,EKeys::F);
 	if(FParse::Param(FCommandLine::Get(),TEXT("FotosImpactos")))
 	{
+		// Dos blancos casi alineados para revisar la lectura de impactos simultaneos.
+		En(28.3f,[B,Situar,Objetivo](){
+			if(B->Rival.IsValid()) B->Rival->Destroy();
+			Situar();
+			B->Rival=Objetivo(600,290,180);
+			B->Vecino=Objetivo(900,435,180);
+			FInfoDanoJE Golpe;
+			Golpe.Origen=B->P;
+			Golpe.Cantidad=24.f;
+			B->Rival->RecibirDanoJE(Golpe);
+			Golpe.bCritico=true;
+			Golpe.Cantidad=51.f;
+			B->Vecino->RecibirDanoJE(Golpe);
+		});
+		En(28.53f,[](){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("GrupoImpactos.png"),true,false);});
 		En(15.1f,[](){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Quemadura.png"),true,false);});
 		En(19.72f,[](){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Espalda.png"),true,false);});
 	}
@@ -159,7 +175,7 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	En(28.1f,[Verificar,Kit](){
 		Verificar(TEXT("lista"),Kit()->CdCirculo==0 && Kit()->Heridas.IsEmpty(),Kit()->CdCirculo);
 	});
-	En(28.25f,[B,this](){
+	En(28.85f,[B,this](){
 		UE_LOG(LogTemp,Display,TEXT("TEMPESTAD_FIN errores=%d"),B->Errores);
 		PedirSalir();
 	});
