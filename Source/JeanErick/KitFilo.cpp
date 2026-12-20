@@ -678,16 +678,21 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		AccionGuardada = EAccionGuardadaFilo::Nada;
 	}
 	// Conservar el estado físico de las teclas durante los menús evita flancos al cerrar.
-	const bool bIzqAhora = (UMovimientoFilo::Pulsada(C, IALigero) || (EntradaRed & 1)) || bPruebaLigero;
-	const bool bDerAhora = bLibre && !Manos && (UMovimientoFilo::Pulsada(C, IAGuardia) || (EntradaRed & 2));
-	const bool bQAhora = (UMovimientoFilo::Pulsada(C, IAPaso) || (EntradaRed & 8));
-	const bool bRAhora = (UMovimientoFilo::Pulsada(C, IACirculo) || (EntradaRed & 16));
-	const bool bFAhora = (UMovimientoFilo::Pulsada(C, IAFuerte) || (EntradaRed & 4)) || bPruebaMantenerF;
+	// La lectura directa del mando debe respetar el mismo bloqueo que el envío al servidor.
+	const auto PulsadaLocal=[&](const UInputAction* Accion,uint8 Bit)
+	{
+		return !(EsperandoSoltarRed & Bit) && UMovimientoFilo::Pulsada(C,Accion);
+	};
+	const bool bIzqAhora = (PulsadaLocal(IALigero, 1) || (EntradaRed & 1)) || bPruebaLigero;
+	const bool bDerAhora = bLibre && !Manos && (PulsadaLocal(IAGuardia, 2) || (EntradaRed & 2));
+	const bool bQAhora = (PulsadaLocal(IAPaso, 8) || (EntradaRed & 8));
+	const bool bRAhora = (PulsadaLocal(IACirculo, 16) || (EntradaRed & 16));
+	const bool bFAhora = (PulsadaLocal(IAFuerte, 4) || (EntradaRed & 4)) || bPruebaMantenerF;
 	if (!PruebaMover.IsNearlyZero())
 	{
 		C->AddMovementInput(PruebaMover);
 	}
-	const bool TeclaQ=UMovimientoFilo::Pulsada(C,IAEsquivar) || (!bArcher && (EntradaRed&32));
+	const bool TeclaQ=PulsadaLocal(IAEsquivar, 32) || (!bArcher && (EntradaRed&32));
 	const bool bEsqAhora=!bArcher && TeclaQ;
 	// Salir antes de resolver el primer ataque, incluso si se dispara sin caminar.
 	// El bit 32 de Archer selecciona munición y se mantiene activo con fuego.

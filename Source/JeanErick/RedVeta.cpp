@@ -1687,10 +1687,12 @@ void AExploradorVeta::Tick(float Dt)
 			FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			auto* UI=GetWorld()->GetSubsystem<UInterfazJE>();
-			M=(Hora>=2 && Hora<5) || (Hora>=7 && Hora<8.5f) ? 1 : 0;
+			const bool Retener=FParse::Param(FCommandLine::Get(),TEXT("RetenerRQA"));
+			if(Retener) M=((Hora>4.4f && Hora<6.7f) || (Hora>8 && Hora<8.4f)) ? 16 : 0;
+			else M=(Hora>=2 && Hora<5) || (Hora>=7 && Hora<8.5f) ? 1 : 0;
 			if(UI && Hora>3.5f && PasoQA==0){ UI->PedirPausa(); PasoQA=1; }
 			if(UI && Hora>5.5f && PasoQA==1){ UI->PedirReanudar(); PasoQA=2; }
-			if(int(Hora)!=int(Hora-Dt) && (int(Hora)==3 || int(Hora)==4 || int(Hora)==8))
+			if(int(Hora)!=int(Hora-Dt) && (Retener ? (int(Hora)==6 || int(Hora)==9) : (int(Hora)==3 || int(Hora)==4 || int(Hora)==8)))
 			{
 				UE_LOG(LogTemp,Display,TEXT("PAUSA_QA t=%d menu=%d tensando=%d"),int(Hora),UInterfazJE::HayMenu(this),K->Tensando);
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Pausa%d.png"),int(Hora)),true,false);
@@ -1718,7 +1720,15 @@ void AExploradorVeta::Tick(float Dt)
 		}
 #endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
-		if(Interfaz) M=Arquero ? M&32 : 0;
+		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
+		// Conservar sprint, dirección y la selección elemental persistente de Archer.
+		K->EsperandoSoltarRed&=M;
+		if(Interfaz)
+		{
+			K->EsperandoSoltarRed=M & (Arquero ? 0x1f : 0x3f);
+			M=Arquero ? M&32 : 0;
+		}
+		else M&=~K->EsperandoSoltarRed;
 		Espera-=Dt;
 		if(Anterior!=M || InterfazAnterior!=Interfaz || Espera<=0)
 		{
@@ -1737,6 +1747,11 @@ void AExploradorVeta::Tick(float Dt)
 		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
 		K->EntradaRed=Acciones;
 	}
+#if !UE_BUILD_SHIPPING
+	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RetenerRQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
+		&& int(Hora)!=int(Hora-Dt) && (Local || HasAuthority()))
+		UE_LOG(LogTemp,Display,TEXT("RETENER_R autoridad=%d t=%d entrada=%d cd=%.2f"),HasAuthority(),int(Hora),K->EntradaRed,K->CdCirculo);
+#endif
 	if(HasAuthority())
 	{
 		Salud=K->VidaActual();
