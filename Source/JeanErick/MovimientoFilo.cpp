@@ -199,6 +199,13 @@ FKey UMovimientoFilo::Tecla(int32 I) const
 	return M ? M->Key : FKey();
 }
 
+bool UMovimientoFilo::UsaBoton(const FKey& Boton) const
+{
+	for(int32 I=0; I<Originales.Num(); ++I)
+		if(Tecla(I)==Boton) return true;
+	return false;
+}
+
 void UMovimientoFilo::AplicarTeclas()
 {
 	if (auto* S=SubsistemaDe(Cast<APawn>(GetOwner())))

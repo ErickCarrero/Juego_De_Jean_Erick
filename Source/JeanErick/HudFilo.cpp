@@ -1208,6 +1208,13 @@ void SHudFilo::RefrescarObjetivos()
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)
 			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Veta-9")):FString(TEXT("Destino · Puerto Madera")),false});
+		if(Yo && Yo->GuiaCruceta)
+		{
+			for(auto& Objetivo : Lista)
+				if(Objetivo.Texto.Contains(TEXT("[E]")))
+					Objetivo.Texto=IdiomaJE::Tr(Objetivo.Texto).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
+			Guia=IdiomaJE::Tr(Guia).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
+		}
 		if(Guia.IsEmpty()) Guia=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
 	}

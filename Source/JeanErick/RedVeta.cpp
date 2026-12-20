@@ -31,6 +31,8 @@
 #include "Net/UnrealNetwork.h"
 #include "Sistema/EnemigoJE.h"
 #include "UnrealClient.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/Engine.h"
 
 ACargaPatrulla::ACargaPatrulla()
 {
@@ -413,6 +415,16 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	bool E=PC->WasInputKeyJustPressed(EKeys::E);
+	const bool Arriba=PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up);
+	if(E || PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::H))
+		GuiaCruceta=false;
+	else if(Arriba || (!GuiaCruceta && FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY))>.4f))
+	{
+		// No disparar dos acciones si el jugador asignó la cruceta a una habilidad.
+		const auto* Mov=Cuerpo->FindComponentByClass<UMovimientoFilo>();
+		GuiaCruceta=!Mov || !Mov->UsaBoton(EKeys::Gamepad_DPad_Up);
+		E=Arriba && GuiaCruceta;
+	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -431,8 +443,8 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	{
 		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
 		if(Ocupado){ Ayuda=TEXT("Asiento ocupado"); return; }
-		Ayuda=K->bPasajero?TEXT("E · Bajar   |   H · Bocina"):TEXT("[E] Sentarse");
-		if(E || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up)) AlternarAsiento();
+		Ayuda=K->bPasajero ? (GuiaCruceta ? TEXT("Cruceta arriba · Bajar   |   Derecha · Bocina") : TEXT("E · Bajar   |   H · Bocina")) : TEXT("[E] Sentarse");
+		if(E) AlternarAsiento();
 		else if(K->bPasajero && (PC->WasInputKeyJustPressed(EKeys::H) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)))
 			PedirBocina();
 		return;
@@ -475,7 +487,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		if(!Jefe || !Puerto.IsValid() || !Puerto->Base.IsValid()) return;
 		auto* Base=Puerto->Base.Get();
 		const FVector Lugar=Cuerpo->GetActorLocation();
-		const bool Usar=PC->WasInputKeyJustPressed(EKeys::E);
+		const bool Usar=E;
 		if(ZonaRed==1)
 		{
 			if(Jefe->SegundosViaje) Ayuda=FString::Printf(TEXT("En tránsito · %d s"),Jefe->SegundosViaje);
@@ -573,10 +585,12 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			PasoQA=4;
 		}
 	}
-	if(Arquero && Hora>2 && Cercano.IsValid() && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
+	if(Arquero && Hora>2 && (Cercano.IsValid() || PasoQA==6) && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		const bool SinLlave=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA"));
+		if(PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up))
+			UE_LOG(LogTemp,Display,TEXT("CRUCETA_QA recibida=1 usar=%d"),E);
 		if(PasoQA==0 && (SinLlave || PuedeAbrir || FParse::Param(FCommandLine::Get(),TEXT("DosCofresQA"))))
 		{
 			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*IdiomaJE::Tr(Ayuda));
@@ -585,8 +599,23 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		}
 		else if(Hora>3 && PasoQA==1)
 		{
-			E=true;
-			if(!SinLlave) Abrir(Cercano.Get()); // Duplicar la petición normal de E.
+			if(FParse::Param(FCommandLine::Get(),TEXT("CrucetaQA")))
+			{
+				PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+					EKeys::Gamepad_DPad_Up,IE_Pressed,1.f,true,FPlatformTime::Cycles64()));
+				PasoQA=6;
+			}
+			else
+			{
+				E=true;
+				if(!SinLlave) Abrir(Cercano.Get()); // Duplicar la petición normal de E.
+				PasoQA=2;
+			}
+		}
+		else if(PasoQA==6 && Hora>3.2f)
+		{
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+				EKeys::Gamepad_DPad_Up,IE_Released,0.f,true,FPlatformTime::Cycles64()));
 			PasoQA=2;
 		}
 		else if(PasoQA==2 && Hora>4.f && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")))

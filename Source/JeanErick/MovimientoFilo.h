@@ -83,6 +83,7 @@ public:
 	/** Filas de moverse en una direccion: 0 avanzar, 1 retroceder, 2 izquierda, 3 derecha. */
 	TArray<int32> AsignacionesMover(int32 Direccion, bool Mando) const;
 	FKey Tecla(int32 Indice) const;
+	bool UsaBoton(const FKey& Boton) const;
 	/** Devuelve un error, o vacio si quedo guardado. Si la tecla ya era de otra fila, las dos se intercambian
 	 *  y Intercambiada dice cual (si no, INDEX_NONE). */
 	FString Reasignar(int32 Indice, FKey Nueva, int32* Intercambiada = nullptr);
