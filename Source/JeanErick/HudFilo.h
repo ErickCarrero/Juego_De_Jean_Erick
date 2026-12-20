@@ -116,6 +116,7 @@ private:
 	TWeakObjectPtr<class APlanetaMinas> MinaHud;
 	TSharedPtr<SVerticalBox> ListaObjetivos;
 	FString ClaveObjetivos;
+	bool AvisoMina=false;
 	float RefrescoEfectos = 0.f;
 	/** Registro de la izquierda: "Conseguiste Botas (2)". */
 	TSharedPtr<SVerticalBox> Registro;

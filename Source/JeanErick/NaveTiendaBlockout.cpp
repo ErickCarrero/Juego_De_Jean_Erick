@@ -3486,6 +3486,41 @@ void ANaveTiendaBlockout::BeginPlay()
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("MinasTiempoQA")))
+		{
+			Planeta->FijarPacifico(true);
+			auto* KitQA=P->FindComponentByClass<UKitFilo>();
+			if(KitQA)
+			{
+				for(int I=0;I<5;++I)
+				{
+					const float Inicio=1.f+I*2;
+					const FVector Punto=APlanetaMinas::SitioMinaQA(I);
+					auto Antes=MakeShared<float>(0.f);
+					Despues(Inicio,[Ir,KitQA,Punto,Antes,I](){
+						Ir(Punto,0);
+						if(I==1) KitQA->RecibirGolpe(nullptr,13,true);
+						*Antes=KitQA->VidaActual();
+					});
+					Despues(Inicio+.48f,[this,KitQA,I,Antes](){
+						if(I==0) FotoViaje(TEXT("MinaActiva"));
+						if(I==2)
+						{
+							KitQA->RecibirGolpe(nullptr,13,true);
+							*Antes=KitQA->VidaActual();
+						}
+					});
+					if(I>=3) Despues(Inicio+.35f,[Ir,Punto,I](){Ir(Punto+FVector(I==3?245:150,0,0),180);});
+					Despues(Inicio+.92f,[this,KitQA,I,Antes](){
+						const float Perdida=*Antes-KitQA->VidaActual();
+						UE_LOG(LogTemp,Display,TEXT("MINA_TIEMPO caso=%d antes=%.1f dano=%.1f ok=%d"),I,*Antes,Perdida,int(FMath::IsNearlyEqual(Perdida,I<2?24.f:0.f,.01f)));
+						if(I==0) FotoViaje(TEXT("MinaImpacto"));
+					});
+				}
+			}
+			Despues(10.7f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaVenenoDoble")))
 		{
 			Planeta->FijarPacifico(false);
@@ -4082,6 +4117,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Foto(4.3f,FVector(12042,-5750,-2100),-58,TEXT("Pozo4"));
 			Foto(5.6f,FVector(14261,-3076,-2700),-28,TEXT("Pozo5"));
 			Foto(6.9f,FVector(5673,-2131,-7943),-52,TEXT("Pozo6"));
+			Despues(7.f,[this,P](){ Planeta->MedirMinaQA(P); });
 			Despues(8.2f,[this,P](){ Planeta->PruebaExpedicion(P); });
 			Despues(9.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
 			return;
@@ -4104,12 +4140,13 @@ void ANaveTiendaBlockout::BeginPlay()
 		Despues(3.6f,[this](){FotoViaje(TEXT("VetaQA3"));});
 		Despues(3.8f,[VerCofre](){VerCofre(2,FVector(21350,0,-3700));});
 		Despues(4.7f,[this](){FotoViaje(TEXT("VetaQA4"));});
-		Despues(4.9f,[this,P,Ir](){Planeta->PruebaExpedicion(P); Ir(FVector(-3600,0,0),0);});
-		Despues(6.f,[this,P](){FotoViaje(TEXT("VetaQA5")); Planeta->PrepararExpedicion();
+		Despues(4.9f,[this,P](){Planeta->MedirMinaQA(P);});
+		Despues(6.1f,[this,P,Ir](){Planeta->PruebaExpedicion(P); Ir(FVector(-3600,0,0),0);});
+		Despues(7.2f,[this,P](){FotoViaje(TEXT("VetaQA5")); Planeta->PrepararExpedicion();
 			if(auto* E=P->FindComponentByClass<UComponenteEquipoJE>()) UE_LOG(LogTemp,Display,TEXT("VETA_QA viaje2 %s"),*E->Resumen());});
-		Despues(6.3f,[PCV,P](){P->SetActorRotation(FRotator(0,180,0)); PCV->SetControlRotation(FRotator(-6,0,0));});
-		Despues(7.4f,[this](){FotoViaje(TEXT("VetaQA6"));});
-		Despues(7.8f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
+		Despues(7.5f,[PCV,P](){P->SetActorRotation(FRotator(0,180,0)); PCV->SetControlRotation(FRotator(-6,0,0));});
+		Despues(8.6f,[this](){FotoViaje(TEXT("VetaQA6"));});
+		Despues(9.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCarro")) && Planeta.IsValid() && Planeta->Carretilla.IsValid())
 	{

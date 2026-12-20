@@ -1157,6 +1157,7 @@ void SHudFilo::RefrescarObjetivos()
 		if(Guia.IsEmpty()) Guia=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
 	}
+	if(AvisoMina) ObjetivoVeta=IdiomaJE::Tr(TEXT("¡Mina! Sal del círculo"));
 	if(!ObjetivoVeta.IsEmpty()) Cuenta+=TEXT("\n")+ObjetivoVeta;
 	if (bContrato)
 	{
@@ -1613,6 +1614,13 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	if (bObjetosSucios || RefrescoEfectos<=Dt)
 	{
 		RefrescarObjetos();
+	}
+	// El peligro dura menos de un segundo. Refrescar al entrar, salir o detonar.
+	const bool Peligro=MinaHud.IsValid() && Kit.IsValid() && !Kit->EstaMuerto() && MinaHud->EnRadioDeMina(Kit->GetOwner());
+	if(AvisoMina!=Peligro)
+	{
+		AvisoMina=Peligro;
+		RefrescoEfectos=0.f;
 	}
 	RefrescoEfectos -= Dt;
 	if (RefrescoEfectos <= 0.f)

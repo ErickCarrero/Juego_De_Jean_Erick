@@ -1775,6 +1775,13 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 	L.Modelo=PiezaBotin(this,TEXT("Llave"),L.Pos,Grado);
 }
 
+FVector APlanetaMinas::SitioMinaQA(int32 I)
+{
+	const FVector Puntos[]={FVector(3135.389,275.627,0),FVector(-2043.038,-29.282,-3.209),
+		FVector(-1450,220,0),FVector(-760,220,0),FVector(-150,220,0)};
+	return Puntos[I];
+}
+
 void APlanetaMinas::CrearTrampa(FVector P)
 {
 	FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
@@ -1890,6 +1897,23 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 		}
 	}
 	#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("MinasTiempoQA")) && FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta"))
+		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Trampas.Num()==5)
+	{
+		for(int I=0;I<5;++I)
+		{
+			Trampas[I].Pos=SitioMinaQA(I);
+			Trampas[I].Modelo->SetRelativeLocation(Trampas[I].Pos);
+		}
+		// PRUEBA: pared entre la quinta mina y una cápsula dentro del radio.
+		auto* Pared=NewObject<UBoxComponent>(this,TEXT("CoberturaMinaQA"));
+		Pared->SetupAttachment(Raiz);
+		Pared->SetRelativeLocation(SitioMinaQA(4)+FVector(75,0,100));
+		Pared->InitBoxExtent(FVector(5,140,100));
+		Pared->SetCollisionProfileName(TEXT("BlockAll"));
+		Pared->SetHiddenInGame(true);
+		Pared->RegisterComponent();
+	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRescate")) && FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta"))
 		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Trampas.Num())
 	{
@@ -2270,14 +2294,12 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(bPozo) ActualizarPatrulla(Dt);
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 	{
-		AvisoTrampa=false;
 		if(bPozo && GetNetMode()!=NM_Client) ProcesarTrampas(Dt);
 		return;
 	}
 	APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
 	if(!P) return;
 	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight()));
-	AvisoTrampa=false;
 	if(auto* Kit=P->FindComponentByClass<UKitFilo>();Kit && Kit->EstaMuerto()) return;
 	if(bDormida && PulsoArena.Mat)
 		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
@@ -2377,8 +2399,6 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 		if(!Replica) T.Reloj+=Dt;
 		else if(Estado<0) T.Reloj=.78f;
 		else T.Reloj=FMath::Min(.77f,FMath::Max(float(Estado),T.Reloj+Dt));
-		const bool Dentro=!Alcanzados.IsEmpty();
-		AvisoTrampa|=Dentro;
 		const float Frac=FMath::Min(T.Reloj/.78f,1.f);
 		T.Pulso->SetVisibility(true);
 		T.Pulso->SetRelativeScale3D(FVector(1.82,1.82,2+2*Frac));
@@ -2393,8 +2413,14 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 			for(APawn* Afectado : Alcanzados)
 			{
 				FCollisionQueryParams Q(NAME_None,false,Afectado);
-				if(!GetWorld()->LineTraceTestByChannel(Centro,Afectado->GetActorLocation(),ECC_Visibility,Q))
+				FHitResult Obstaculo;
+				const bool Tapado=GetWorld()->LineTraceSingleByChannel(Obstaculo,Centro,Afectado->GetActorLocation(),ECC_Visibility,Q);
+				if(!Tapado)
 					if(auto* K=Afectado->FindComponentByClass<UKitFilo>()) K->RecibirGolpe(nullptr,24,true);
+#if !UE_BUILD_SHIPPING
+				if(FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta")))
+					UE_LOG(LogTemp,Display,TEXT("MINA_RAYO pos=%s cobertura=%s"),*T.Pos.ToString(),*GetNameSafe(Obstaculo.GetComponent()));
+#endif
 			}
 			AudioJE::Mundo(this,TEXT("Mina_Estallido"),Centro,1.f);
 			for(int I=0;I<6;++I)
@@ -2512,6 +2538,15 @@ void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
     if(!bPacifico) Filas.Emplace(TEXT("Caza en la Sima · Nahra"),bNahraVencida);
 }
 
+bool APlanetaMinas::EnRadioDeMina(const AActor* Jugador) const
+{
+	if(!Jugador || Trampas.IsEmpty()) return false;
+	const FVector Pie=GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()-FVector(0,0,Jugador->GetSimpleCollisionHalfHeight()));
+	for(const auto& T:Trampas)
+		if(T.Reloj>0 && FMath::Abs(Pie.Z-T.Pos.Z)<106 && FVector::DistSquared2D(Pie,T.Pos)<=182*182) return true;
+	return false;
+}
+
 FString APlanetaMinas::ObjetivoMina(bool Resumen) const
 {
 	if(auto* P=UGameplayStatics::GetPlayerPawn(this,0))
@@ -2526,7 +2561,6 @@ FString APlanetaMinas::ObjetivoMina(bool Resumen) const
 		}
 	}
 	if(Cofres.IsEmpty()) return {};
-	if(AvisoTrampa) return TEXT("¡Mina! Sal del círculo");
     if(Resumen)
     {
         if(bPacifico) return TEXT("Pacífico · F6");
@@ -2569,6 +2603,25 @@ void APlanetaMinas::AbrirQA(APawn* P)
 	UsarCofre(P,true,Ayuda,Premio,Saldo);
 }
 
+void APlanetaMinas::MedirMinaQA(APawn* P)
+{
+	// La mecha y la invulnerabilidad avanzan con los mismos fotogramas.
+	const int32 I=Trampas.IndexOfByPredicate([](const FTrampaVeta& M){return M.Reloj==0;});
+	auto* K=P?P->FindComponentByClass<UKitFilo>():nullptr;
+	if(!K || I==INDEX_NONE) return;
+	const float Antes=K->VidaActual();
+	if(!P->TeleportTo(GetActorTransform().TransformPosition(Trampas[I].Pos+FVector(0,0,96)),FRotator::ZeroRotator)) return;
+	auto Alerta=MakeShared<bool>(false);
+	FTimerHandle A,B;
+	GetWorldTimerManager().SetTimer(A,FTimerDelegate::CreateWeakLambda(this,[this,I,Alerta](){
+		*Alerta=Trampas.IsValidIndex(I) && Trampas[I].Reloj>0 && Trampas[I].Pulso.IsValid() && Trampas[I].Pulso->IsVisible();
+	}),.33f,false);
+	GetWorldTimerManager().SetTimer(B,FTimerDelegate::CreateWeakLambda(this,[this,I,K,Alerta,Antes](){
+		if(!IsValid(K) || !Trampas.IsValidIndex(I) || !Trampas[I].Modelo.IsValid()) return;
+		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f consumida=%d"),*Alerta,Antes,K->VidaActual(),Trampas[I].Reloj<0 && !Trampas[I].Modelo->IsVisible());
+	}),.94f,false);
+}
+
 void APlanetaMinas::PruebaExpedicion(APawn* P)
 {
 	auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
@@ -2606,19 +2659,6 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d"),EnSuelo,C.Recogido);
 		UE_LOG(LogTemp,Display,TEXT("LLAVE_QA id=%d rechazo=%d consumo=%d"),C.Id,Rechazo,Llaves[C.Grado]==1);
 		UE_LOG(LogTemp,Display,TEXT("VETA_QA cofre=%d pos=%s acceso=%d libre=%d abierto=%d"),C.Id,*C.Pos.ToString(),Acceso,Libre,C.Abierto);
-	}
-	// La visita previa al nido puede haber detonado la primera mina.
-	const int32 Intacta=Trampas.IndexOfByPredicate([](const FTrampaVeta& Mina){return Mina.Reloj==0;});
-	if(Intacta!=INDEX_NONE) Trampas.Swap(0,Intacta);
-	if(auto* K=P->FindComponentByClass<UKitFilo>(); K && Intacta!=INDEX_NONE)
-	{
-		const float Antes=K->VidaActual();
-		P->TeleportTo(GetActorTransform().TransformPosition(Trampas[0].Pos+FVector(0,0,96)),FRotator::ZeroRotator);
-		ActualizarEncuentros(.33f);
-		const bool Alerta=AvisoTrampa;
-		ActualizarEncuentros(.5f);
-		ActualizarEncuentros(.01f);
-		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f consumida=%d"),Alerta,Antes,K->VidaActual(),Trampas[0].Reloj<0 && !Trampas[0].Modelo->IsVisible());
 	}
 	if(auto* K=P->FindComponentByClass<UKitFilo>())
 	{

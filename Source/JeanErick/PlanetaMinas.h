@@ -51,6 +51,7 @@ public:
 	FVector ArenaQA() const { return ArenaIria; }
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina(bool Resumen=false) const;
+	bool EnRadioDeMina(const AActor* Jugador) const;
     void MisionesVeta(TArray<TPair<FString,bool>>& Filas) const;
     void RegistrarNahra(AActor* Jefa);
     void FijarHistoria(int32 Paso);
@@ -59,6 +60,8 @@ public:
     bool UsarHistoria(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Saldo);
     void ProbarHistoria(APawn* P);
 	void PruebaExpedicion(APawn* P);
+	void MedirMinaQA(APawn* P);
+	static FVector SitioMinaQA(int32 I);
 	void AbrirQA(APawn* P);
 	FVector AcercarseQA(int32 Indice,float& Yaw) const;
 	void PerderLlaves();
@@ -252,7 +255,7 @@ private:
 	void ProcesarTrampas(float Dt,const TArray<FVector4>* Replica=nullptr);
 	TWeakObjectPtr<AMonstruoPrueba> Guardianes[2];
 	bool Derrotado[2]={false,false};
-	bool AvisoTrampa=false;
+
 	void ConstruirEncuentros();
 	FRandomStream AzarFauna;
 	TArray<FVector> AnclasFauna;
