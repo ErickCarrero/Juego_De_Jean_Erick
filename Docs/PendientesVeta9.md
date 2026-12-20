@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Revisar si el sombrero de Filo oculta el aro del botín al acercarse a cofres bajo techos bajos. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
+- [ ] Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 14:25 AST · Aro de rareza en solitario. El sombrero de Filo tapaba parte del aro y los guantes quedaban fuera de su centro. Inclinación de 30° hacia el acceso, margen de giro y altura para la orla. -SinMenu -ValidarVeta -PruebaMinaViva -TechoQA -VigaQA -Pacifico con -GaleriaFiloQA -PremioQA=1 (NodachiC antes y OrlaFiloC después, ubicación aleatoria distinta, 197,3 cm) y -GaleriaArcherQA -PremioQA=5 (OrlaArcherC, 198 cm). Capturas Saved/FotosViaje/Premio.png en cada perfil. OrlaDiez, 10/10 recogidas con limpieza de pieza, luz y aro. Pendiente medir rendimiento con varios premios visibles.
 
 - [x] 14:17 AST · Cofres en solitario. La prueba de altura ignoraba vigas fuera del centro. Ahora se barre el área de giro del modelo al abrir, se reserva su altura y hasta 9 cm de oscilación, con más luz de relleno. Si ya se toca una pared al iniciar el barrido se conserva la comprobación central. -SinMenu -ValidarVeta -PruebaMinaViva -GaleriaFiloQA -PremioQA=1 -TechoQA -VigaQA, Filo y nodachi. Viga invisible de ensayo a 240 cm, empieza a 20 cm del eje. NodachiA 218 cm antes, NodachiC 197,3 cm después. NodachiNatural2 en galería real sin viga añadida conserva 218 cm. Capturas Saved/FotosViaje/Premio.png en cada perfil, cofres aleatorios distintos. NodachiDiez -ValidarVeta a 60 Hz, 10/10 aperturas con rechazo de llave incorrecta y consumo correcto.
 

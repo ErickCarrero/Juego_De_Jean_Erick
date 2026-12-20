@@ -2379,10 +2379,14 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			}
 			if(auto* Halo=C.HaloPremio.Get())
 			{
-				const double Radio=.48*Subida;
-				const double Abajo=12.+M->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Z*M->GetRelativeScale3D().Z;
-				Halo->SetRelativeLocationAndRotation(Centro-FVector(0,0,Abajo*Subida),FRotator(0,-52*C.DesdeApertura,0));
-				Halo->SetRelativeScale3D(FVector(Radio,Radio,Radio*2.6));
+				// Inclinar hacia el acceso para separar el arco superior del sombrero.
+				// La orla de Blender alcanza 135 cm de radio y 8 cm de relieve.
+				const double Radio=.46*Subida;
+				const double Abajo=7.*Subida;
+				const FQuat Plano=FRotator(-30,(C.Frente-C.Pos).Rotation().Yaw,0).Quaternion();
+				const FQuat Giro(FVector::UpVector,FMath::DegreesToRadians(-52.*C.DesdeApertura));
+				Halo->SetRelativeLocationAndRotation(Centro-FVector(0,0,Abajo),Plano*Giro);
+				Halo->SetRelativeScale3D(FVector(Radio,Radio,Radio*2.2));
 			}
 		}
 	}
@@ -2590,14 +2594,17 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			// viga que solo cubra la punta durante parte de la vuelta.
 			const FVector Ext=Modelo->GetBounds().BoxExtent;
 			const float Escala=43.f/FMath::Max(1.f,float(Ext.GetMax()));
-			const double Radio=FMath::Max(1.,Ext.Size2D()*Escala);
+			// La orla inclinada también necesita espacio en horizontal.
+			const double Radio=FMath::Max(64.,Ext.Size2D()*Escala);
 			const FVector Inicio=Base+FVector(0,0,95), Fin=Base+FVector(0,0,270);
 			const bool Barrido=GetWorld()->SweepSingleByChannel(Techo,Inicio,Fin,FQuat::Identity,
 				ECC_Visibility,FCollisionShape::MakeBox(FVector(Radio,Radio,1)),Filtro);
 			// Si la caja ya toca una pared lateral, conservar la referencia central.
+			// La parte superior del aro queda como máximo 33 cm por encima
+			// del centro, incluso para objetos planos como los guantes.
 			if(Barrido && (!Techo.bStartPenetrating ||
 				GetWorld()->LineTraceSingleByChannel(Techo,Inicio,Fin,ECC_Visibility,Filtro)))
-				C.AlturaPremio=FMath::Clamp(float(Techo.ImpactPoint.Z-Base.Z-Ext.Z*Escala)-9.f,110.f,218.f);
+				C.AlturaPremio=FMath::Clamp(float(Techo.ImpactPoint.Z-Base.Z-FMath::Max(33.,Ext.Z*Escala))-9.f,110.f,218.f);
 			M->SetRelativeScale3D(FVector(Escala));
 			M->SetRelativeLocation(C.Pos+FVector(0,0,86)-Modelo->GetBounds().Origin*Escala);
 			M->RegisterComponent();
@@ -2623,7 +2630,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 				{
 					if(auto* Aro=Halo->CreateDynamicMaterialInstance(0,BaseAro))
 					{
-						Aro->SetVectorParameterValue(TEXT("Color"),Tono*9.f);
+						Aro->SetVectorParameterValue(TEXT("Color"),Tono*48.f);
 					}
 				}
 				Halo->RegisterComponent();
