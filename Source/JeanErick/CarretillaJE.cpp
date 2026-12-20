@@ -178,6 +178,22 @@ bool ACarretillaJE::Situar(APawn* P,float Dt)
 	return true;
 }
 
+// Ángulos absolutos para que una actualización perdida no deje las ruedas desfasadas.
+uint16 ACarretillaJE::RodajeRed() const
+{
+	const uint8 Eje=FRotator::CompressAxisToByte(GiroRuedas);
+	const int32 Pendiente=FMath::Clamp(FMath::RoundToInt(PlataformaMovil->GetRelativeRotation().Pitch*2.),-90,90);
+	return uint16(Eje) | (uint16(Pendiente+90)<<8);
+}
+
+void ACarretillaJE::MostrarRodaje(uint16 Estado)
+{
+	if(Estado==RodajeRed()) return;
+	GiroRuedas=FRotator::DecompressAxisFromByte(uint8(Estado));
+	PlataformaMovil->SetRelativeRotation(FRotator(((Estado>>8)-90)*.5f,0,0));
+	for(auto R:Ruedas) if(R.IsValid()) R->SetRelativeRotation(FRotator(GiroRuedas,0,0));
+}
+
 bool ACarretillaJE::Agarrar(APawn* P)
 {
 	auto* C=Cast<ACharacter>(P);

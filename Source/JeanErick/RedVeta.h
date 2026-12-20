@@ -93,6 +93,7 @@ public:
 	UPROPERTY(Replicated) uint32 ViasActivas=0;
 	UPROPERTY(Replicated) FVector_NetQuantize10 CarroPos;
 	UPROPERTY(Replicated) float CarroYaw=0;
+	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 private:

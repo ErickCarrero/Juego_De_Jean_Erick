@@ -604,6 +604,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,ViasActivas);
 	DOREPLIFETIME(AExploradorVeta,CarroPos);
 	DOREPLIFETIME(AExploradorVeta,CarroYaw);
+	DOREPLIFETIME(AExploradorVeta,CarroRodaje);
 }
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 {
@@ -1212,6 +1213,7 @@ void AExploradorVeta::Tick(float Dt)
 			ViasActivas=Mina->EstadoVias();
 			CarroPos=V->GetActorLocation();
 			CarroYaw=V->GetActorRotation().Yaw;
+			CarroRodaje=V->RodajeRed();
 		}
 #if !UE_BUILD_SHIPPING
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -1613,7 +1615,11 @@ void AExploradorVeta::Tick(float Dt)
 			Anterior=Acciones;
 		}
 		if(!Arquero) Mina->RecibirVias(ViasActivas);
-		if(!Arquero && V && !CarroPos.IsNearlyZero()) V->SetActorLocationAndRotation(CarroPos,FRotator(0,CarroYaw,0));
+		if(!Arquero && V && !CarroPos.IsNearlyZero())
+		{
+			V->SetActorLocationAndRotation(CarroPos,FRotator(0,CarroYaw,0));
+			V->MostrarRodaje(CarroRodaje);
+		}
 		if(V && Montado!=K->bPasajero)
 		{
 			if(Montado) V->Montar(Cuerpo,true);
@@ -1628,6 +1634,10 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
+		if(!Arquero && V && FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			UE_LOG(LogTemp,Display,TEXT("RODAJE_QA t=%d servidor=%d recibido=%d aplicado=%d pos=%s"),int(Hora),HasAuthority(),CarroRodaje,V->RodajeRed(),*T.InverseTransformPosition(V->GetActorLocation()).ToString());
+		}
 		if(Local && FParse::Param(FCommandLine::Get(),TEXT("PazRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			int Total=0,Detenidos=0,Cajas=0;

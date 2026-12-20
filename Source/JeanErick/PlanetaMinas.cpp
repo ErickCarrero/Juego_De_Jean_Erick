@@ -1870,6 +1870,13 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 	{
 #if !UE_BUILD_SHIPPING
+		if(HasAuthority() && FParse::Param(FCommandLine::Get(),TEXT("CofreViaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) &&
+			FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			const FVector Pos=FVector(-4205,1737,0)+FRotator(0,-19.44f,0).RotateVector(FVector(380,164,0));
+			ABotinRedVeta::Crear(this,Pos,1,true);
+			UE_LOG(LogTemp,Display,TEXT("COFRE_VIA_QA pos=%s"),*Pos.ToString());
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			ABotinRedVeta::Crear(this,FVector(-4345,5,76),0,false);
