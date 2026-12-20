@@ -1,4 +1,7 @@
 #include "RedVeta.h"
+#include "TimerManager.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "NaveTiendaBlockout.h"
 #include "NaveBase.h"
 #include "HAL/FileManager.h"
@@ -592,6 +595,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Acciones);
 	DOREPLIFETIME(AExploradorVeta,CirculoRed);
 	DOREPLIFETIME(AExploradorVeta,ComboRed);
+	DOREPLIFETIME(AExploradorVeta,FuerteRed);
 	DOREPLIFETIME(AExploradorVeta,Montado);
 	DOREPLIFETIME(AExploradorVeta,Conduce);
 	DOREPLIFETIME(AExploradorVeta,UbicacionFilo);
@@ -834,6 +838,11 @@ void AExploradorVeta::IniciarMarcha()
 	if(!EnRampaInicial || !HasAuthority()) return;
 	EnRampaInicial=false;
 	ForceNetUpdate();
+}
+
+namespace VisualFilo
+{
+	constexpr uint8 Pesado=1, Picada=2, Tipo=3, Pausa=4, Tajo=8, Impacto=16;
 }
 
 void AExploradorVeta::Tick(float Dt)
@@ -1222,7 +1231,8 @@ void AExploradorVeta::Tick(float Dt)
 				}
 			}
 			const bool ComboQA=FParse::Param(FCommandLine::Get(),TEXT("RedComboQA"));
-			const bool CirculoQA=ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			const bool FuerteQA=FParse::Param(FCommandLine::Get(),TEXT("RedFuerteQA"));
+			const bool CirculoQA=FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
 			if(CirculoQA)
 			{
 				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
@@ -1235,7 +1245,23 @@ void AExploradorVeta::Tick(float Dt)
 						PC->SetControlRotation(FRotator(-16,155,0));
 						PasoQA=1;
 					}
-					if(ComboQA)
+					if(FuerteQA)
+					{
+						if(Toma>4 && Toma<5.5f) M|=4;
+						if(Toma>7 && PasoQA==1)
+						{
+							Cuerpo->TeleportTo(T.TransformPosition(FVector(-3660,120,1000)),FRotator(0,155,0));
+							Cuerpo->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+							PasoQA=2;
+						}
+						if(Toma>7.1f && Toma<7.3f) M|=4;
+						if(FuerteVisto!=FuerteRed)
+						{
+							UE_LOG(LogTemp,Display,TEXT("FUERTE_RED servidor=%d altura=%.0f"),FuerteRed,T.InverseTransformPosition(Cuerpo->GetActorLocation()).Z);
+							FuerteVisto=FuerteRed;
+						}
+					}
+					else if(ComboQA)
 					{
 						if((Toma>5 && Toma<7.15f) || (Toma>9.5f && Toma<9.65f)) M|=1;
 						if(ComboRed!=ComboVisto && (ComboRed&0x8000))
@@ -1246,7 +1272,7 @@ void AExploradorVeta::Tick(float Dt)
 						ComboVisto=ComboRed;
 					}
 					else if(Toma>5 && Toma<5.23f) M|=16;
-					if(!ComboQA && Toma>6.2f && PasoQA==1)
+					if(!FuerteQA && !ComboQA && Toma>6.2f && PasoQA==1)
 					{
 						UE_LOG(LogTemp,Display,TEXT("ARO_QA servidor=1 activa=%d estelas=%d"),K->EnCirculo(),K->EstelasCirculo.Num());
 						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Aro.png"),true,false);
@@ -1426,6 +1452,18 @@ void AExploradorVeta::Tick(float Dt)
 			{
 				UbicacionFilo=Cuerpo->GetActorLocation();
 				const auto* Ataque=K->Combate.Get();
+				FuerteRed=0;
+				if(Ataque && Ataque->Atacando())
+				{
+					if(Ataque->SerieActual()==ESerieAtaqueJE::Pesado) FuerteRed=VisualFilo::Pesado;
+					if(Ataque->SerieActual()==ESerieAtaqueJE::Aereo) FuerteRed=VisualFilo::Picada;
+					if(FuerteRed)
+					{
+						if(Ataque->Cargando() || Ataque->EsperandoPiso()) FuerteRed|=VisualFilo::Pausa;
+						if(Ataque->EmitioTajo()) FuerteRed|=VisualFilo::Tajo;
+						if(Ataque->AbrioGolpe()) FuerteRed|=VisualFilo::Impacto;
+					}
+				}
 				ComboRed=0;
 				if(Ataque && Ataque->Atacando() && Ataque->SerieActual()==ESerieAtaqueJE::Ligero &&
 					Ataque->Arma && Ataque->Arma->ComboLigero.IsValidIndex(Ataque->PasoActual()))
@@ -1491,7 +1529,6 @@ void AExploradorVeta::Tick(float Dt)
 			{
 				if(Inicio&32) K->TocarMontaje(K->AMEsquivar,1.f);
 				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
-				else if(Inicio&4) K->TocarMontaje(K->AMFuerte,1.f);
 				else if(Inicio&2) K->TocarAnim(K->AnimGuardia,1.f);
 				// Mantener ataque no produce más flancos de entrada. Seguir el paso que
 				// realmente empezó en el servidor, incluso si fue un ataque en cola.
@@ -1516,6 +1553,62 @@ void AExploradorVeta::Tick(float Dt)
 					}
 				}
 			}
+			// Solo animación y efectos. La posición y el golpe llegan del servidor.
+			// La malla del proxy interpola la caída por detrás de la cápsula.
+			// Retener el impacto visual como máximo 150 ms sin modificar la simulación.
+			uint8 VisualActual=FuerteRed;
+			if((FuerteRed&VisualFilo::Tipo)==VisualFilo::Picada && (FuerteRed&VisualFilo::Impacto) &&
+				!(FuerteVisto&VisualFilo::Impacto) && EsperaVisualPiso<.15f &&
+				(Cuerpo->GetMesh()->GetComponentLocation().Z > UbicacionFilo.Z-Cuerpo->GetDefaultHalfHeight()+18.f ||
+				 Cuerpo->GetCharacterMovement()->IsFalling()))
+			{
+				EsperaVisualPiso+=Dt;
+				VisualActual=FuerteVisto;
+			}
+			else EsperaVisualPiso=0.f;
+			if(FuerteVisto!=VisualActual && K->Combate && K->Combate->Arma)
+			{
+				using namespace VisualFilo;
+				auto* Anim=Cuerpo->GetMesh()->GetAnimInstance();
+				const uint8 Clase=VisualActual&Tipo;
+				const uint8 Previa=FuerteVisto&Tipo;
+				const auto* Arma=K->Combate->Arma.Get();
+				const auto& Pasos=(Clase ? Clase : Previa)==Picada ? Arma->AtaqueAereo : Arma->ComboPesado;
+				if(Anim && !Pasos.IsEmpty())
+				{
+					const auto& Paso=Pasos[0];
+					const uint8 Antes=Clase==Previa ? FuerteVisto : 0;
+					if(!Clase || Activo || Conduce || K->EstaMuerto())
+					{
+						if((FuerteVisto&Pausa) && Paso.Montaje) Anim->Montage_Stop(.1f,Paso.Montaje);
+					}
+					else
+					{
+						if(!Antes) K->TocarMontaje(Paso.Montaje,Paso.Velocidad,Paso.Seccion);
+						if(Paso.Montaje && ((VisualActual^Antes)&Pausa))
+						{
+							if(VisualActual&Pausa) Anim->Montage_Pause(Paso.Montaje);
+							else Anim->Montage_Resume(Paso.Montaje);
+						}
+						if((VisualActual&Tajo) && !(Antes&Tajo)) K->TajoDelCombo(FMath::Clamp(Paso.Visual,0,2));
+						if((VisualActual&Impacto) && !(Antes&Impacto) && K->Combate->AlAbrirGolpe)
+							K->Combate->AlAbrirGolpe(Paso,Clase==Picada ? ESerieAtaqueJE::Aereo : ESerieAtaqueJE::Pesado);
+					}
+#if !UE_BUILD_SHIPPING
+					if(FParse::Param(FCommandLine::Get(),TEXT("RedFuerteQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+					{
+						UE_LOG(LogTemp,Display,TEXT("FUERTE_RED estado=%d combate=%d"),VisualActual,K->Combate->Atacando());
+						if(VisualActual&(Pausa|Impacto))
+							{
+								const FString Ruta=FPaths::ProjectSavedDir()/FString::Printf(TEXT("Fuerte%d.png"),VisualActual);
+								FTimerHandle Foto;
+								GetWorld()->GetTimerManager().SetTimer(Foto,[Ruta](){ FScreenshotRequest::RequestScreenshot(Ruta,true,false); },.075f,false);
+							}
+					}
+#endif
+				}
+			}
+			FuerteVisto=VisualActual;
 			ComboVisto=ComboRed;
 			Anterior=Acciones;
 		}

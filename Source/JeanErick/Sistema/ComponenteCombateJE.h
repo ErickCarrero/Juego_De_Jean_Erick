@@ -107,6 +107,8 @@ public:
 	float TiempoAnimado() const { return T; }
 	float RitmoActual() const { return RitmoBase; }
 	bool EmitioTajo() const { return bEfectoHecho; }
+	bool EsperandoPiso() const { return bEsperandoPiso; }
+	bool AbrioGolpe() const { return bGolpeAbierto; }
 
 	// ---------- Feedback suelto (tambien lo pueden usar las habilidades) ----------
 	/** Sacudida corta de la camara (cm). */
