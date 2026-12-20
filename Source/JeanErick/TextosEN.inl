@@ -582,6 +582,7 @@
 {TEXT("NAHRA · MATRIARCA DE LA SIMA"), TEXT("NAHRA · MATRIARCH OF THE ABYSS")},
 {TEXT("Iria · Matriarca de la veta"), TEXT("Iria · Matriarch of the Vein")},
 {TEXT("Huevo de Nahra"), TEXT("Nahra's egg")},
+{TEXT("Veneno"), TEXT("Poison")},
 {TEXT("Glándula venenosa"), TEXT("Venom gland")},
 {TEXT("Veneno por golpe · hasta 3 dosis"), TEXT("Poison on hit · up to 3 stacks")},
 {TEXT("+24 defensa · -60% de veneno"), TEXT("+24 defense · -60% poison damage")},

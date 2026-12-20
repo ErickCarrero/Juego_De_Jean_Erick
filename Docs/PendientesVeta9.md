@@ -6,7 +6,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 - [x] 07:23 AST · Veneno por víctima de Nahra y viudas. En un perfil aparte con -SinMenu -ValidarVeta -PruebaVenenoDoble, dos personajes locales reciben el evento de impacto simultáneamente. Antes J1 perdía 0 y J2 9. Ahora ambos pierden 3/6/9/9 en cuatro controles (dos ejecuciones, la última sin errores). FotoViaje VenenoDoble. El ensayo inyecta los impactos para aislar la dosis.
 - [x] 07:32 AST · Barrido real en dos procesos locales. Nahra decide y golpea a ambos con Corona rota. Daño 15 + 3/3/3, ambos con 76. Aviso y destello en el invitado según su idioma. Al retirar solo a Filo tras una dosis, Filo queda con 82 y Archer con 76. Capturas NahPat1C y NahPat2C, DosisRed.png. Ver RedVeta.md.
-- [ ] Escalonar impactos, verificar pausa y protección de la coraza. Falta una conexión por internet.
+- [x] 07:42 AST · Indicador de daño real por dosis sobre las habilidades, independiente de mensajes. -SinMenu -ValidarVeta -PruebaVenenoDoble con perfiles aislados. Sin extras 9/9. Con -CorazaQA dos impactos separados por 0,6 s, 2,90/9 tras defensa y resistencia. Con -PausaVenenoQA se suspende y reactiva la hostilidad, 3/0 sin reanudarse el daño. 15 controles correctos. Capturas VenHudB0 y VenHudRedBC.
+- [ ] Confirmar el combate por internet con Fred.
 
 - [x] Selector animado, anclajes del arco y la katana, retratos, HUD y cambio de idioma. Prueba local con anfitrión e invitado y composición simulada de cuatro modelos (ecfaf5a).
 - [x] Cifras de daño y pérdida de vida separadas con dos blancos. PruebaTempestad pasó 25 casos, incluidos daño y cobertura de la polilla (429eb49).

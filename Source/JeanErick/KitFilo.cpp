@@ -33,7 +33,6 @@
 #include "ComponenteProgresionJE.h"
 #include "PartidaJE.h"
 #include "RedVeta.h"
-#include "InterfazJE.h"
 #include "EquipoJE.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
@@ -536,6 +535,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
 	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
+	PulsoVeneno=FMath::Max(0.f,PulsoVeneno-DeltaTime);
 	SinDano += DeltaTime;
 	Destello = FMath::Max(0.f, Destello - DeltaTime * 2.5f);
 	Gracia = FMath::Max(0.f, Gracia - DeltaTime);
@@ -2429,21 +2429,24 @@ void UKitFilo::RecibirVeneno(float Dano)
 	if(Equipo && Equipo->Lleva(UComponenteEquipoJE::CorazaNahra)) Dano*=.4f;
 	if(EnGracia() || Invulnerable>0 || TiempoCirculo>0 || Dano<=0) return;
 	const float Defensa=Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
-	FijarVida(VidaActual()-UAtributosJE::ReducirPorDefensa(Dano,Defensa));
+	const float Antes=VidaActual();
+	FijarVida(Antes-UAtributosJE::ReducirPorDefensa(Dano,Defensa));
+	const float Perdida=Antes-VidaActual();
+	if(Perdida<=0) return;
 	SinDano=0;
-	Destello=.36f;
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSima")))
 		UE_LOG(LogTemp,Display,TEXT("SIMA veneno vida=%.1f"),VidaActual());
 	if(VidaActual()<=0) Morir();
 	else if(auto* C=Personaje(); C && Explorador.IsValid() && C->HasAuthority() && !C->IsLocallyControlled())
-		Explorador->AvisarVeneno();
-	else MostrarVeneno();
+		Explorador->AvisarVeneno(Perdida);
+	else MostrarVeneno(Perdida);
 }
 
-void UKitFilo::MostrarVeneno()
+void UKitFilo::MostrarVeneno(float Perdida)
 {
-	Destello=.36f;
-	Mensaje(FOpcionesJE::Get().bIngles?TEXT("Poison"):TEXT("Veneno"),FLinearColor(.59f,1,.17f),.72f);
+	Destello=FMath::Max(Destello,.36f);
+	UltimaDosis=Perdida;
+	PulsoVeneno=.95f;
 }
 
 void UKitFilo::MarcarHerida(float Rumbo)
@@ -2607,7 +2610,7 @@ void UKitFilo::Morir()
 	Muerto = DuracionMuerte;
 	ZonaMuerte = Zona ? Zona() : EZona::Tienda;
 	for(TActorIterator<APlanetaMinas> Mina(GetWorld());Mina;++Mina) Mina->PerderLlaves();
-	MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
+	PulsoVeneno = MensajeRestante = Destello = TiempoCirculo = FinBurbuja = Ocupado = CargaArco = 0.f;
 	TerminarCenit(false);
 	Tensando = false;
 		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);

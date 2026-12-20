@@ -753,17 +753,21 @@ void AExploradorVeta::ProbarRuta(float Hora)
 }
 #endif
 
-void AExploradorVeta::AvisarVeneno_Implementation()
+void AExploradorVeta::AvisarVeneno_Implementation(float Perdida)
 {
 	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto()) return;
-	K->MostrarVeneno();
+	K->MostrarVeneno(Perdida);
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVenenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
-		UE_LOG(LogTemp,Display,TEXT("TOXINA_QA aviso=%s"),*K->TextoMensaje);
-		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("DosisRed.png"),true,false);
+		UE_LOG(LogTemp,Display,TEXT("TOXINA_QA dosis=%.2f"),K->DosisReciente());
+		// Dejar que se refresquen tanto la lista de efectos como la salud replicada.
+		FTimerHandle Toma;
+		GetWorld()->GetTimerManager().SetTimer(Toma,[](){
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("DosisRed.png"),true,false);
+		},.35f,false);
 	}
 #endif
 }

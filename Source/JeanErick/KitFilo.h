@@ -142,7 +142,7 @@ public:
 	/** bImparable: la guardia no lo bloquea (ataques marcados como no bloqueables). */
 	void RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable = false);
 	void RecibirVeneno(float Dano);
-	void MostrarVeneno();
+	float DosisReciente() const { return PulsoVeneno>0 ? UltimaDosis : 0.f; }
 
 	/** Si devuelve true, el kit no lee teclas (por ejemplo, con la terminal abierta). */
 	TFunction<bool()> Bloqueado;
@@ -362,6 +362,8 @@ private:
 	TWeakObjectPtr<class ULocalPlayer> JugadorHud;
 	static constexpr float DuracionMuerte = 2.8f;
 	FString TextoMuerte;
+	void MostrarVeneno(float Perdida);
+	float PulsoVeneno=0.f, UltimaDosis=0.f;
 	float Destello = 0.f;
 
 	ACharacter* Personaje() const;

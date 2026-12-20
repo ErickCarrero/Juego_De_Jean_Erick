@@ -1241,6 +1241,12 @@ void SHudFilo::RefrescarEfectos()
 	}
 	if (Kit.IsValid())
 	{
+		if(const float Dosis=Kit->DosisReciente(); Dosis>0.f)
+		{
+			const FString Valor=FMath::IsNearlyEqual(Dosis,FMath::RoundToFloat(Dosis),.001f)
+				? FString::Printf(TEXT("  -%.0f"),Dosis) : FString::Printf(TEXT("  -%.2f"),Dosis);
+			Lista.Add({TEXT("Veneno"),Valor,FLinearColor(.59f,1,.17f),true,nullptr,true});
+		}
 		if(const auto* E=Kit->DatosEquipo())
 		{
 			const float Segundos=E->RecargaCamada();

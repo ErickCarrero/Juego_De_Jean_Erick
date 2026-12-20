@@ -3506,18 +3506,32 @@ void ANaveTiendaBlockout::BeginPlay()
 				J->Casta=AAracnidoVeta::ECasta::Matriarca;
 				J->FinishSpawning(Lugar);
 				J->Aturdir(12.f);
+				const bool Coraza=FParse::Param(FCommandLine::Get(),TEXT("CorazaQA"));
+				const bool Pausa=FParse::Param(FCommandLine::Get(),TEXT("PausaVenenoQA"));
+				if(Coraza)
+					if(auto* E=P->FindComponentByClass<UComponenteEquipoJE>())
+						E->Equipar(E->PiezaVeta(UComponenteEquipoJE::CorazaNahra));
 				J->AlImpactarJugador(P);
-				J->AlImpactarJugador(Otro);
+				if(Coraza || Pausa)
+					Despues(.6f,[J,Otro](){if(IsValid(J)&&IsValid(Otro)) J->AlImpactarJugador(Otro);});
+				else J->AlImpactarJugador(Otro);
+				if(Pausa)
+				{
+					Despues(1.55f,[J](){if(IsValid(J)) J->PausarHostilidad(true);});
+					Despues(2.1f,[J](){if(IsValid(J)) J->PausarHostilidad(false);});
+				}
 				const float A=Uno->VidaActual(), B=Dos->VidaActual();
-				for(int N=1;N<=4;++N) Despues(1.2f*N+.2f,[this,Uno,Dos,A,B,N](){
+				for(int N=1;N<=5;++N) Despues(1.2f*N+.2f,[this,Uno,Dos,A,B,N,Coraza,Pausa](){
 					if(!IsValid(Uno)||!IsValid(Dos)) return;
 					const float X=A-Uno->VidaActual(), Y=B-Dos->VidaActual();
-					const float Esperado=3.f*FMath::Min(3,N);
-					UE_LOG(LogTemp,Display,TEXT("DOSIS_QA paso=%d J1=%.2f J2=%.2f ok=%d"),N,X,Y,int(FMath::IsNearlyEqual(X,Esperado)&&FMath::IsNearlyEqual(Y,Esperado)));
+					const float Ex=(Coraza?1.2f/1.24f:3.f)*FMath::Min(Pausa?1:3,N);
+					const float Ey=Pausa?0.f:3.f*FMath::Min(3,N-int(Coraza));
+					const bool Bien=FMath::IsNearlyEqual(X,Ex,.001f)&&FMath::IsNearlyEqual(Y,Ey,.001f);
+					UE_LOG(LogTemp,Display,TEXT("DOSIS_QA paso=%d J1=%.2f J2=%.2f ok=%d"),N,X,Y,int(Bien));
 					if(N==2) FotoViaje(TEXT("VenenoDoble"));
 				});
 			});
-			Despues(7.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			Despues(8.2f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaLuzVeta")))
