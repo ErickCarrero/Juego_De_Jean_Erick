@@ -1054,7 +1054,9 @@ void AExploradorVeta::Tick(float Dt)
 					Cuerpo->TeleportTo(OrigenDesembarco,FRotator::ZeroRotator);
 				}
 			}
-			if(!Arquero && Hora>(EconomiaQA?65:Ensayo?106:45)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			// El invitado cierra a los 96 s de su propio reloj. Contar desde su llegada.
+			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
+			if(!Arquero && Hora>(EconomiaQA?65.f:Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif

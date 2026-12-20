@@ -102,7 +102,11 @@ void APlanetaMinas::RearmarSondeo()
 	Progreso.M->ClearInstances();
 	Virutas.M->SetVisibility(false);
 	Pulsador.M->SetRelativeLocation(FVector::ZeroVector);
-	for(int I=0;I<Prismas.Num();++I) Prismas[I]->SetRelativeTransform(FormaInicial[I]);
+	for(int I=0;I<Prismas.Num();++I)
+	{
+		Prismas[I]->SetRelativeTransform(FormaInicial[I]);
+		Prismas[I]->SetVisibility(true);
+	}
 	if(ZumbidoTaladro) ZumbidoTaladro->Stop();
 }
 
@@ -213,8 +217,6 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		if(SegundosSondeo>59.999f) SegundosSondeo=CicloVeta;
 		GiroSondeo+=Dt*FMath::SmoothStep(0.f,2.f,SegundosSondeo)*(173+SegundosSondeo*4);
 		AlimentarMotor();
-		while(Progreso.M->GetInstanceCount()<int(SegundosSondeo/2))
-			CajaMinas(Progreso.M,FVector(8025.5+21*Progreso.M->GetInstanceCount(),-1846,3756),FVector(17,6,16));
 		if(SegundosSondeo>=CicloVeta)
 		{
 			ZumbidoTaladro->Stop();
@@ -225,6 +227,12 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	}
 	else if(SegundosSondeo>=CicloVeta) SegundosSondeo=FMath::Min(63.f,SegundosSondeo+Dt);
 	const float T=FMath::Max(0.f,SegundosSondeo);
+	// El primer estado replicado puede llegar con la perforacion ya terminada.
+	const int LucesActivas=FMath::Min(30,int(T/2));
+	while(Progreso.M->GetInstanceCount()<LucesActivas)
+		CajaMinas(Progreso.M,FVector(8025.5+21*Progreso.M->GetInstanceCount(),-1846,3756),FVector(17,6,16));
+	if(T>=63 && !Prismas.IsEmpty() && Prismas[0]->IsVisible())
+		for(const auto& Prisma:Prismas) Prisma->SetVisibility(false);
 	const float Fin=FMath::SmoothStep(60.f,62.6f,T);
 	const FQuat Eje=FRotator(-13,0,11).Quaternion();
 	const float Avance=(119*FMath::SmoothStep(0.f,2.f,T)+391*T/60)*(1-Fin);
@@ -268,3 +276,28 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		Sensor->CaptureScene();
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void APlanetaMinas::ProbarSondeoTardio(bool Aplicar)
+{
+	if(Aplicar)
+	{
+		// Primer paquete de un invitado que entra tras caer el ultimo trozo.
+		SincronizarMaquinas(FIntVector(0,0,63000));
+		return;
+	}
+	int Visibles=0;
+	for(const auto& Prisma:Prismas) if(Prisma->IsVisible()) ++Visibles;
+	if(SegundosSondeo<0)
+	{
+		const bool Ok=Visibles==19 && CoronaVeta->IsVisible() && !Garganta->IsVisible() &&
+			CoronaVeta->GetCollisionEnabled()==ECollisionEnabled::QueryAndPhysics && !Progreso.M->GetInstanceCount();
+		UE_LOG(LogTemp,Display,TEXT("TARDIO_QA reinicio visibles=%d ok=%d"),Visibles,Ok);
+		return;
+	}
+	const bool Abierta=Garganta->IsVisible() && !CoronaVeta->IsVisible() &&
+		CoronaVeta->GetCollisionEnabled()==ECollisionEnabled::NoCollision;
+	UE_LOG(LogTemp,Display,TEXT("TARDIO_QA abierta=%d visibles=%d luces=%d ok=%d"),Abierta,Visibles,
+		Progreso.M->GetInstanceCount(),Abierta && !Visibles && Progreso.M->GetInstanceCount()==30);
+}
+#endif

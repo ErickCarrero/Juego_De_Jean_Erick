@@ -3771,6 +3771,20 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(84.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("SondeoTardio")) && !DirectorioVeta.IsEmpty())
+		{
+			Planeta->FijarPacifico(true);
+			Despues(.5f,[Ir,PCV](){Ir(FVector(8950,-4175,-1500),96);PCV->SetControlRotation(FRotator(-24,96,0));});
+			Despues(1.5f,[this](){FotoViaje(TEXT("Antes"));});
+			Despues(2.f,[this](){Planeta->ProbarSondeoTardio(true);});
+			Despues(3.f,[this](){Planeta->ProbarSondeoTardio(false);FotoViaje(TEXT("Ingreso"));});
+			Despues(4.f,[this](){Planeta->PrepararExpedicion();});
+			Despues(5.f,[this](){Planeta->ProbarSondeoTardio(false);FotoViaje(TEXT("Restaurado"));});
+			Despues(6.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+#endif
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaSondeo")) && !DirectorioVeta.IsEmpty())
 		{
 			Despues(.5f,[this,Ir,PCV](){Planeta->FijarPacifico(true);Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});

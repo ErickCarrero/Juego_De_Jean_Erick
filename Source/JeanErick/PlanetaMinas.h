@@ -82,6 +82,9 @@ public:
 	/** Camaras para las capturas automaticas (0..NumVistas-1). */
 	static constexpr int32 NumVistas = 8;
 	void ComprobarPozo() const;
+#if !UE_BUILD_SHIPPING
+	void ProbarSondeoTardio(bool Aplicar);
+#endif
 	FVector DesfaseGruta() const { return bPozo ? FVector(12500, 0, -3000) : FVector::ZeroVector; }
 	FTransform Vista(int32 i) const;
 	FString NombreVista(int32 i) const;
