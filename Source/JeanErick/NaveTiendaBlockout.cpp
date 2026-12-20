@@ -3944,6 +3944,14 @@ void ANaveTiendaBlockout::BeginPlay()
 				});
 				Despues(2.f*I+1.f,[this,I](){FotoViaje(I==1?TEXT("Alta"):TEXT("Baja"));});
 			}
+			if(FParse::Param(FCommandLine::Get(),TEXT("FotoCristalQA")))
+			{
+				Despues(5.2f,[Ir,PCV](){
+					Ir(FVector(22060,30,-3700),-8);
+					PCV->SetControlRotation(FRotator(-27,-8,0));
+				});
+				Despues(5.85f,[this](){FotoViaje(TEXT("Cristal"));});
+			}
 			Despues(6.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}

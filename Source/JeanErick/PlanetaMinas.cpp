@@ -1833,7 +1833,15 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 		Salida=Mundo.InverseTransformPosition(H.ImpactPoint);
 		return FMath::Abs(Salida.Z-Local.Z)<86;
 	};
+	// Separar la zona de recogida (195 cm) de la explosión (182 cm).
+	// Omitir otros pisos y calcular una sola vez las posiciones de esta expedición.
+	TArray<FVector,TInlineAllocator<16>> Muestras;
+	for(const auto& R:RecursosVeta)
+		if(R.IsValid() && !R->EstaCargada() && !R->bEnJaula)
+			Muestras.Add(Mundo.InverseTransformPosition(R->GetActorLocation()));
 	auto Separado=[&](FVector P){
+		for(const FVector& M:Muestras)
+			if(FMath::Abs(P.Z-M.Z)<=250. && FVector::DistSquared2D(P,M)<420.*420.) return false;
 		for(auto& C:Cofres) if(FVector::Dist(P,C.Pos)<410) return false;
 		for(auto& T:Trampas) if(FVector::Dist(P,T.Pos)<420) return false;
 		return true;

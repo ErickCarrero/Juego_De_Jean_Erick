@@ -348,7 +348,8 @@ void APlanetaMinas::RevisarRepartos()
 	namespace RV=RepartoVeta;
 	const FTransform Mundo=GetActorTransform();
 	const FRandomStream Original=AzarFauna;
-	int Fallos=0,Total=0,Minas=0;
+	int Fallos=0,Total=0,Minas=0,Cercanas=0,PeorSemilla=0;
+	double Minima=1.e9,Gruta=1.e9;
 	TSet<int32> Sectores;
 	int32 Cantidad=32;
 	FParse::Value(FCommandLine::Get(),TEXT("SemillasQA="),Cantidad);
@@ -376,6 +377,18 @@ void APlanetaMinas::RevisarRepartos()
 		}
 		for(const auto& M:Trampas)
 		{
+			double Margen=1.e9;
+			for(const auto& R:RecursosVeta)
+			{
+				if(!R.IsValid()) continue;
+				const FVector Pieza=Mundo.InverseTransformPosition(R->GetActorLocation());
+				if(FMath::Abs(Pieza.Z-M.Pos.Z)>250.) continue;
+				const double D=FVector::Dist2D(Pieza,M.Pos);
+				Margen=FMath::Min(Margen,D);
+				if(Pieza.X>22100 && D<Gruta){Gruta=D;PeorSemilla=Semilla;}
+			}
+			Minima=FMath::Min(Minima,Margen);
+			if(Margen<420.){++Cercanas;++Inseguras;}
 			FHitResult H;
 			const FVector W=Mundo.TransformPosition(M.Pos);
 			if(!GetWorld()->LineTraceSingleByChannel(H,W+FVector(0,0,8),W-FVector(0,0,8),ECC_Visibility) ||
@@ -394,6 +407,15 @@ void APlanetaMinas::RevisarRepartos()
 			UE_LOG(LogTemp,Display,TEXT("SEMILLA_QA n=%d cofres=%d alta=%d baja=%d colonia=%d bloqueados=%d minas=%d inseguras=%d"),
 				Semilla,Cofres.Num(),Alta,Baja,Colonia,Bloqueados,Trampas.Num(),Inseguras);
 		}
+	}
+	UE_LOG(LogTemp,Display,TEXT("SEPARACION_QA recursos=%d cercanas=%d minimo=%.1f gruta=%.1f semilla=%d"),RecursosVeta.Num(),Cercanas,Minima,Gruta,PeorSemilla);
+	int32 Foto=PeorSemilla;
+	FParse::Value(FCommandLine::Get(),TEXT("SemillaFotoQA="),Foto);
+	if(Foto>0 && Foto<=Cantidad && FParse::Param(FCommandLine::Get(),TEXT("FotoCristalQA")))
+	{
+		AzarFauna.Initialize(Foto);
+		DistribuirBotin(Foto);
+		for(const auto& M:Trampas) UE_LOG(LogTemp,Display,TEXT("FOTO_CRISTAL n=%d pos=%s"),Foto,*M.Pos.ToString());
 	}
 	AzarFauna=Original;
 	UE_LOG(LogTemp,Display,TEXT("SERIE_QA cofres=%d minas=%d sectores=%d fallos=%d"),Total,Minas,Sectores.Num(),Fallos);
