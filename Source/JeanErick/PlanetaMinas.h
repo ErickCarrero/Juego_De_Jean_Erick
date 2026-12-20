@@ -89,6 +89,7 @@ public:
 #if !UE_BUILD_SHIPPING
 	void ProbarSondeoTardio(bool Aplicar);
 	void RevisarRepartos();
+	bool PasoNidoQA(APawn* P,FVector& Destino) const;
 #endif
 	FVector DesfaseGruta() const { return bPozo ? FVector(12500, 0, -3000) : FVector::ZeroVector; }
 	FTransform Vista(int32 i) const;

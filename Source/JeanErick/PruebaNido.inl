@@ -79,6 +79,10 @@
 				double Inicio=FPlatformTime::Seconds();
 				int32 Paso=-1, Tramo=-1, Ultima=-1, Muertes=0;
 				int32 Intentos=0, Pasos=0, Ocultos=0;
+				int32 Busquedas=0, Recuperados=0, Bloqueados=0;
+				double Siguiente=0, Limite=0;
+				bool EnRuta=false;
+				FVector Meta=FVector::ZeroVector;
 				float Recarga=0;
 				TArray<FHabilidadHudFilo> Habilidades;
 				bool Caido=false;
@@ -107,6 +111,7 @@
 				{
 					for(auto B:R->Pulsadas.Array()) Boton(B,false);
 					UE_LOG(LogTemp,Display,TEXT("NIDO_PASOS intentos=%d activaciones=%d descartes=%d"),R->Intentos,R->Pasos,R->Ocultos);
+					UE_LOG(LogTemp,Display,TEXT("NIDO_ANGULO rutas=%d recuperados=%d descartes=%d"),R->Busquedas,R->Recuperados,R->Bloqueados);
 					UE_LOG(LogTemp,Display,TEXT("NIDO_FIN archer=%d segundos=%.2f muertes=%d"),K->EsArcher(),T,R->Muertes);
 					GetWorldTimerManager().ClearTimer(R->Timer);
 					GEngine->Exec(GetWorld(),TEXT("quit"));
@@ -134,6 +139,8 @@
 					}
 				}
 				AMonstruoPrueba* Blanco=nullptr;
+				AMonstruoPrueba* Referencia=nullptr;
+				float Cerca=5000;
 				float Dist=2500;
 				FVector PuntoBlanco=FVector::ZeroVector;
 				FVector Camara;
@@ -143,7 +150,9 @@
 				{
 					if(!It->EstaVivo() || It->IsHidden() || It->GetOwner()!=Planeta.Get()) continue;
 					const float D=P->GetDistanceTo(*It);
-					if(D>=Dist || FMath::Abs(P->GetActorLocation().Z-It->GetActorLocation().Z)>=300) continue;
+					if(FMath::Abs(P->GetActorLocation().Z-It->GetActorLocation().Z)>=300) continue;
+					if(D<Cerca){Cerca=D;Referencia=*It;}
+					if(D>=Dist) continue;
 					FVector A,B;
 					float Radio;
 					if(!It->CuerpoGolpeJE(A,B,Radio)) continue;
@@ -161,13 +170,51 @@
 					PuntoBlanco=Centro;
 				}
 				const bool Lucha=Tramo>=2 && !R->Caido && Blanco;
+				if(Cambio || Regreso || R->Caido) { R->EnRuta=false; R->Siguiente=T; }
+				if(Lucha && R->EnRuta)
+				{
+					if(++R->Recuperados==1) FotoViaje(TEXT("Nido_Reencuentro"));
+					R->EnRuta=false;
+				}
+				const FVector Aqui=P->GetActorLocation();
+				if(R->EnRuta && (T>=R->Limite || FVector::Dist2D(Aqui,R->Meta)<85. ||
+					!Planeta->PasoNidoQA(P,R->Meta))) R->EnRuta=false;
+				if(!Lucha && Tramo>=2 && !R->Caido && !R->EnRuta && T>=R->Siguiente)
+				{
+					R->Siguiente=T+.55;
+					const FVector Referente=Referencia?Referencia->GetActorLocation():Planeta->GetActorTransform().TransformPosition(
+						Tramo%2==0?FVector(1900,0,100):FVector(19200,0,-3600));
+					const FRotator Rumbo=(Referente-Aqui).GetSafeNormal2D().Rotation();
+					double Mejor=-1.e9;
+					FCollisionQueryParams Q(SCENE_QUERY_STAT(NidoAngulo),false,P);
+					if(Referencia) Q.AddIgnoredActor(Referencia);
+					for(int I=0;I<12;++I)
+					{
+						const FVector Dir=FRotator(0,Rumbo.Yaw+30*I,0).Vector();
+						for(double Largo:{520.,240.})
+						{
+							FVector Meta=Aqui+Dir*Largo;
+							if(!Planeta->PasoNidoQA(P,Meta)){++R->Bloqueados; continue;}
+							const FVector Ojo=Meta+FVector(0,0,35);
+							const bool Ve=Referencia && !GetWorld()->LineTraceTestByChannel(Ojo,Referente+FVector(0,0,80),ECC_Visibility,Q);
+							const double Puntaje=(Ve?1800.:0.)-FVector::Dist2D(Meta,Referente);
+							if(Puntaje>Mejor){ Mejor=Puntaje; R->Meta=Meta; R->EnRuta=true; }
+						}
+					}
+					if(R->EnRuta)
+					{
+						R->Limite=T+1.8;
+						if(++R->Busquedas==1) FotoViaje(TEXT("Nido_Busqueda"));
+					}
+				}
+				if(R->EnRuta) PCN->SetControlRotation(FRotator(-13,(R->Meta-Aqui).Rotation().Yaw,0));
 				if(Lucha)
 				{
 					auto Vista=(PuntoBlanco-(Arquero?Camara:P->GetActorLocation())).Rotation();
 					Vista.Pitch=FMath::Clamp(Vista.Pitch,-35.,25.);
 					PCN->SetControlRotation(Vista);
 				}
-				Boton(EKeys::W,(T>.6 && T<2.1) || (Lucha && Dist>(Arquero?850:207)));
+				Boton(EKeys::W,R->EnRuta || (T>.6 && T<2.1) || (Lucha && Dist>(Arquero?850:207)));
 				Boton(EKeys::S,Lucha && Arquero && Dist<380 && J%55<32);
 				Boton(EKeys::A,Lucha && J%80<18);
 				Boton(EKeys::D,Lucha && J%80>=40 && J%80<58);

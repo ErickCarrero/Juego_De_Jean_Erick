@@ -343,6 +343,33 @@ void APlanetaMinas::ActualizarPatrulla(float Dt)
 
 #if !UE_BUILD_SHIPPING
 // Repartos independientes sobre el nivel ya montado. Medir con todos los topes presentes.
+// Solo para el piloto de ensayo. Comprobar cada tramo con la cápsula del jugador.
+bool APlanetaMinas::PasoNidoQA(APawn* P,FVector& Destino) const
+{
+	const FVector Inicio=P->GetActorLocation();
+	const double Alto=P->GetSimpleCollisionHalfHeight(), Radio=P->GetSimpleCollisionRadius();
+	const FCollisionShape Forma=FCollisionShape::MakeCapsule(Radio,Alto-5.);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(NidoPaso),false,P);
+	const int N=FMath::Max(1,FMath::CeilToInt(FVector::Dist2D(Inicio,Destino)/80.));
+	FVector Anterior=Inicio;
+	for(int I=1;I<=N;++I)
+	{
+		FVector Centro=FMath::Lerp(Inicio,Destino,double(I)/N);
+		Centro.Z=Anterior.Z-Alto;
+		FHitResult Piso;
+		if(!GetWorld()->LineTraceSingleByChannel(Piso,Centro+FVector(0,0,38),Centro-FVector(0,0,38),ECC_Visibility,Q)
+			|| !SoporteVeta(Piso) || Piso.ImpactNormal.Z<.85) return false;
+		const FVector Local=GetActorTransform().InverseTransformPosition(Piso.ImpactPoint);
+		for(const auto& M:Trampas)
+			if(M.Reloj>=0 && FVector::DistSquared(Local,M.Pos)<260.*260.) return false;
+		Centro=Piso.ImpactPoint+FVector(0,0,Alto+2.);
+		if(GetWorld()->SweepTestByChannel(Anterior,Centro,FQuat::Identity,ECC_Pawn,Forma,Q)) return false;
+		Anterior=Centro;
+	}
+	Destino=Anterior;
+	return true;
+}
+
 void APlanetaMinas::RevisarRepartos()
 {
 	namespace RV=RepartoVeta;

@@ -376,7 +376,7 @@ void APlanetaMinas::PrepararExpedicion()
 		Recurso(FVector(-4130,1570,80),TEXT("Cristal raro"),70,false);
 #endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
-	Recurso(FVector(1000,360,80),TEXT("Huevo de bicho"),95,true);
+	Recurso(FVector(1000,-190,80),TEXT("Huevo de bicho"),95,true);
 	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(9330,200,ZGruta+95),TEXT("Cristal raro"),70,false);
 	Recurso(FVector(9800,-180,ZGruta+95),TEXT("Cristal raro"),70,false);

@@ -3486,6 +3486,33 @@ void ANaveTiendaBlockout::BeginPlay()
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("HuevoViaQA")))
+		{
+			Planeta->FijarPacifico(true);
+			Despues(.7f,[Ir,PCV](){
+				Ir(FVector(650,100,5),0);
+				PCV->SetControlRotation(FRotator(-24,0,0));
+			});
+			Despues(1.65f,[this](){FotoViaje(TEXT("HuevoVia"));});
+			Despues(2.f,[this,Ir](){
+				for(auto M:Planeta->RecursosVeta)
+				{
+					if(!M.IsValid() || M->Nombre!=TEXT("Huevo de bicho")) continue;
+					const FVector Pos=Planeta->GetActorTransform().InverseTransformPosition(M->GetActorLocation());
+					if(FMath::Abs(Pos.X-1000)>350) continue;
+					UE_LOG(LogTemp,Display,TEXT("HUEVO_VIA pos=%s"),*Pos.ToString());
+					Ir(FVector(Pos.X-130,Pos.Y,5),0);
+					break;
+				}
+			});
+			Despues(2.8f,[this](){bPidioUsar=true;});
+			Despues(3.4f,[this](){
+				UE_LOG(LogTemp,Display,TEXT("HUEVO_VIA tomado=%d"),int(Cargada.IsValid() && Cargada->Nombre==TEXT("Huevo de bicho")));
+				FotoViaje(TEXT("HuevoMano"));
+			});
+			Despues(4.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("MinasTiempoQA")))
 		{
 			Planeta->FijarPacifico(true);
