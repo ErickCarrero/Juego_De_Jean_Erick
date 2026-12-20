@@ -21,6 +21,8 @@
 #include "RedVeta.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Sistema/DatosJE.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -1368,8 +1370,55 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	if (bPozo && Local.X > -13000 && Local.X < 25000 && FMath::Abs(Local.Y)<11000 &&
 		((Local.Z < LimiteCaidaPozo && (Local.Z > -12000 || Local.Z < -15600)) || (CoronaVeta && Jugador->GetMovementBaseObject()==CoronaVeta.Get())) && Kit && Kit->Zona && Kit->Zona()==UKitFilo::EZona::Veta)
 	{
-		const FVector Retorno = Local.X < 8450 ? FVector(3890,0,130) : FVector(13000,0,-2870);
-		if (Jugador->TeleportTo(GetActorTransform().TransformPosition(Retorno),Jugador->GetActorRotation()))
+		auto* Personaje=Cast<ACharacter>(Jugador);
+		if(!Personaje) continue;
+		const auto* Capsula=Personaje->GetCapsuleComponent();
+		const ECollisionChannel Canal=Capsula->GetCollisionObjectType();
+		const FCollisionResponseParams Respuestas(Capsula->GetCollisionResponseToChannels());
+		FCollisionQueryParams Consulta(SCENE_QUERY_STAT(RescatePozo),false,Jugador);
+		const double Radio=Capsula->GetScaledCapsuleRadius();
+		const double Altura=Capsula->GetScaledCapsuleHalfHeight();
+		const auto Espacio=FCollisionShape::MakeCapsule(Radio+30.,FMath::Max(Radio+30.,Altura));
+		auto Volver=[&](bool Entrada){
+			const FVector Centro=Entrada ? FVector(3890,0,0) : FVector(13000,0,-3000);
+			TOptional<FVector> Alternativa;
+			for(const FVector& Offset : {FVector::ZeroVector,FVector(240,240,0),FVector(-240,240,0),
+				FVector(240,-240,0),FVector(-240,-240,0),FVector(240,0,0),FVector(-240,0,0),FVector(440,0,0),FVector(-440,0,0)})
+			{
+				const FVector Candidato=Centro+Offset;
+				if(Trampas.ContainsByPredicate([&](const FTrampaVeta& Mina){
+					return Mina.Reloj>=0 && FMath::Abs(Candidato.Z-Mina.Pos.Z)<150 && FVector::Dist2D(Candidato,Mina.Pos)<225.;
+				})) continue;
+				const FVector Pie=GetActorTransform().TransformPosition(Candidato);
+				FHitResult Piso;
+				if(!GetWorld()->LineTraceSingleByChannel(Piso,Pie+FVector(0,0,65),Pie-FVector(0,0,45),Canal,Consulta,Respuestas)
+					|| !Personaje->GetCharacterMovement()->IsWalkable(Piso) || FMath::Abs(Piso.ImpactPoint.Z-Pie.Z)>32) continue;
+				const FVector Meta=Piso.ImpactPoint+FVector(0,0,Altura+6.);
+				if(GetWorld()->OverlapBlockingTestByChannel(Meta,FQuat::Identity,Canal,Espacio,Consulta,Respuestas)) continue;
+				// En los bordes, verificar apoyo alrededor del centro de la capsula.
+				bool Apoyo=true;
+				for(const FVector& Lado : {FVector::ForwardVector,FVector::RightVector,-FVector::ForwardVector,-FVector::RightVector})
+				{
+					FHitResult Borde;
+					const FVector Muestra=Piso.ImpactPoint+Lado*Radio;
+					if(!GetWorld()->LineTraceSingleByChannel(Borde,Muestra+FVector(0,0,32),Muestra-FVector(0,0,32),Canal,Consulta,Respuestas)
+						|| !Personaje->GetCharacterMovement()->IsWalkable(Borde)){Apoyo=false;break;}
+				}
+				if(!Apoyo) continue;
+				const FVector Foco=Meta+FVector(0,0,45);
+				if(GetWorld()->LineTraceTestByChannel(Foco,Foco-Jugador->GetControlRotation().Vector()*310,ECC_Camera,Consulta))
+				{
+					if(!Alternativa.IsSet()) Alternativa=Meta;
+					continue;
+				}
+				if(Jugador->TeleportTo(Meta,Jugador->GetActorRotation())) return true;
+			}
+			return Alternativa.IsSet() && Jugador->TeleportTo(Alternativa.GetValue(),Jugador->GetActorRotation());
+		};
+		// Buscar primero en el mismo andén. Conservar el rescate original como último recurso.
+		const bool EntradaCercana=Local.X<8450;
+		if(Volver(EntradaCercana) || Volver(!EntradaCercana) ||
+			Jugador->TeleportTo(GetActorTransform().TransformPosition(EntradaCercana?FVector(3890,0,130):FVector(13000,0,-2870)),Jugador->GetActorRotation()))
 		{
 			if (auto* Movimiento = Jugador->GetMovementComponent()) Movimiento->StopMovementImmediately();
 			Kit->CaerAlVacio();
@@ -1828,6 +1877,16 @@ void APlanetaMinas::DistribuirBotin()
 		const FVector Sitio=(I==5 || I==8 || I==10) ? EnGaleria(I,1580,350,0) : DescansoVeta(I);
 		Colocar(Sitio+FVector(FMath::RandRange(-65,65),FMath::RandRange(-65,65),0));
 	}
+	#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRescate")) && FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta"))
+		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Trampas.Num())
+	{
+		auto& Peligro=Trampas[0];
+		Peligro.Pos=FVector(13240,240,-3000);
+		Peligro.Modelo->SetRelativeLocation(Peligro.Pos);
+		UE_LOG(LogTemp,Display,TEXT("RESCATE_MINA lista=1"));
+	}
+#endif
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_VETA cofres=%d trampas=%d"),Cofres.Num(),Trampas.Num());
 }
 

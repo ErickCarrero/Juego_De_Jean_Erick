@@ -3875,6 +3875,42 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(17.4f,[this](){UE_LOG(LogTemp,Display,TEXT("VIVA_FIN"));GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRescate")))
+		{
+			Planeta->FijarPacifico(true);
+			const auto Marco=Planeta->GetActorTransform();
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			auto* J=Cast<ACharacter>(P);
+			if(!K || !J){ GEngine->Exec(GetWorld(),TEXT("quit")); return; }
+			const float Salud=K->VidaActual();
+			for(int I=0;I<2;++I)
+			{
+				const FVector BaseRescate=I==0 ? FVector(3890,0,0) : FVector(13000,0,-3000);
+				Despues(1.f+2.f*I,[this,P,PCV,I,Marco,BaseRescate](){
+					// Bloquear la primera opcion sin tocar la geometria compartida del mapa.
+					auto* Caja=NewObject<UStaticMeshComponent>(this);
+					Caja->SetStaticMesh(MallaCubo.Get());
+					Caja->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+					Caja->SetWorldScale3D(FVector(2.4,2.4,3.5));
+					Caja->SetWorldLocation(Marco.TransformPosition(BaseRescate+FVector(0,0,175)));
+					Caja->RegisterComponent();
+					PCV->SetControlRotation(FRotator(-18,I?0:180,0));
+					P->SetActorLocation(Marco.TransformPosition(FVector(I?10900:6500,-3500,-8900)),false,nullptr,ETeleportType::TeleportPhysics);
+				});
+				Despues(2.35f+2.f*I,[this,J,K,I,Marco,Salud,BaseRescate](){
+					const FVector Local=Marco.InverseTransformPosition(J->GetActorLocation());
+					const bool Piso=J->GetCharacterMovement()->IsMovingOnGround() && FVector::Dist(Local,BaseRescate)<620;
+					const float Perdida=Salud-K->VidaActual();
+					const bool Ok=Piso && FMath::Abs(Local.X-BaseRescate.X)>=200 && FMath::IsNearlyEqual(Perdida,(I+1)*.25f*K->VidaMaxima(),.1f);
+					UE_LOG(LogTemp,Display,TEXT("RESCATE_QA lado=%d ok=%d piso=%d perdida=%.1f pos=%s"),I,Ok,Piso,Perdida,*Local.ToString());
+					FotoViaje(I?TEXT("RescateFondo"):TEXT("RescateEntrada"));
+				});
+			}
+			Despues(5.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+#endif
 		if(FParse::Param(FCommandLine::Get(),TEXT("ProbarGalerias")))
 		{
 			auto Foto=[this,Ir,PCV,P](float T,FVector Pie,float Giro,FString Nombre){
