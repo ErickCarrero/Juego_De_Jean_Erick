@@ -139,6 +139,10 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 				FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(44,96),Q)) return false;
 			Frente=Actual;
 		}
+		// Comprobar tambien el acceso recto entre los extremos en las pendientes de la gruta.
+		const FVector Centro(0,0,106);
+		if(GetWorld()->SweepTestByChannel(Mundo.TransformPosition(Inicio+Centro),Mundo.TransformPosition(Frente+Centro),
+			FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(44,96),Q)) return false;
 		return FMath::Abs(Frente.Z-Pos.Z)<=30 && !GetWorld()->LineTraceTestByChannel(
 			Mundo.TransformPosition(Frente+FVector(0,0,96)),Mundo.TransformPosition(Pos+FVector(0,0,114)),ECC_Visibility,Q);
 	};
@@ -336,3 +340,62 @@ void APlanetaMinas::ActualizarPatrulla(float Dt)
 	const FVector Pie=GetActorTransform().InverseTransformPosition(Foco->GetActorLocation()-FVector(0,0,Foco->GetSimpleCollisionHalfHeight()));
 	Reforzar(Dt,Foco,Pie,Jugadores);
 }
+
+#if !UE_BUILD_SHIPPING
+// Repartos independientes sobre el nivel ya montado. Medir con todos los topes presentes.
+void APlanetaMinas::RevisarRepartos()
+{
+	namespace RV=RepartoVeta;
+	const FTransform Mundo=GetActorTransform();
+	const FRandomStream Original=AzarFauna;
+	int Fallos=0,Total=0,Minas=0;
+	TSet<int32> Sectores;
+	int32 Cantidad=32;
+	FParse::Value(FCommandLine::Get(),TEXT("SemillasQA="),Cantidad);
+	Cantidad=FMath::Clamp(Cantidad,1,256);
+	for(int Semilla=1;Semilla<=Cantidad;++Semilla)
+	{
+		AzarFauna.Initialize(Semilla);
+		DistribuirBotin(Semilla);
+		bool Alta=false,Baja=false,Colonia=false;
+		int Bloqueados=0,Inseguras=0;
+		for(const auto& C:Cofres)
+		{
+			Sectores.Add(C.Sector);
+			Alta|=C.Sector==RV::Alta1 || C.Sector==RV::Alta2;
+			Baja|=C.Sector>=RV::Baja1 && C.Sector<=RV::Baja3;
+			Colonia|=C.Sector==RV::Colonia;
+			const FVector Inicio=Mundo.TransformPosition(C.Acceso+FVector(0,0,106));
+			const FVector Fin=Mundo.TransformPosition(C.Frente+FVector(0,0,106));
+			if(GetWorld()->SweepTestByChannel(Inicio,Fin,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(44,96)) ||
+				GetWorld()->LineTraceTestByChannel(Fin,Mundo.TransformPosition(C.Pos+FVector(0,0,114)),ECC_Visibility))
+			{
+				++Bloqueados;
+				UE_LOG(LogTemp,Display,TEXT("ACCESO_QA n=%d zona=%s acceso=%s frente=%s pos=%s"),Semilla,RV::Nombres[C.Sector],*C.Acceso.ToString(),*C.Frente.ToString(),*C.Pos.ToString());
+			}
+		}
+		for(const auto& M:Trampas)
+		{
+			FHitResult H;
+			const FVector W=Mundo.TransformPosition(M.Pos);
+			if(!GetWorld()->LineTraceSingleByChannel(H,W+FVector(0,0,8),W-FVector(0,0,8),ECC_Visibility) ||
+				!SoporteVeta(H) || Rieles.ContainsByPredicate([&](const FTramoVia& R){
+					return FVector::DistSquared(M.Pos,FMath::ClosestPointOnSegment(M.Pos,R.A,R.B))<200*200;}))
+			{
+				++Inseguras;
+				UE_LOG(LogTemp,Display,TEXT("APOYO_QA n=%d pos=%s base=%s"),Semilla,*M.Pos.ToString(),*GetNameSafe(H.GetComponent()));
+			}
+		}
+		Total+=Cofres.Num();
+		Minas+=Trampas.Num();
+		if(Cofres.Num()!=10 || !Alta || !Baja || !Colonia || Bloqueados || Inseguras || Trampas.Num()!=5)
+		{
+			++Fallos;
+			UE_LOG(LogTemp,Display,TEXT("SEMILLA_QA n=%d cofres=%d alta=%d baja=%d colonia=%d bloqueados=%d minas=%d inseguras=%d"),
+				Semilla,Cofres.Num(),Alta,Baja,Colonia,Bloqueados,Trampas.Num(),Inseguras);
+		}
+	}
+	AzarFauna=Original;
+	UE_LOG(LogTemp,Display,TEXT("SERIE_QA cofres=%d minas=%d sectores=%d fallos=%d"),Total,Minas,Sectores.Num(),Fallos);
+}
+#endif

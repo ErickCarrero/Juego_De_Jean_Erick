@@ -84,6 +84,7 @@ public:
 	void ComprobarPozo() const;
 #if !UE_BUILD_SHIPPING
 	void ProbarSondeoTardio(bool Aplicar);
+	void RevisarRepartos();
 #endif
 	FVector DesfaseGruta() const { return bPozo ? FVector(12500, 0, -3000) : FVector::ZeroVector; }
 	FTransform Vista(int32 i) const;
@@ -192,7 +193,7 @@ private:
 	int32 Llaves[3]={};
 	void GuardarLlaves() const;
 	bool PerfilLlaves() const;
-	void DistribuirBotin();
+	void DistribuirBotin(TOptional<int32> Semilla = {});
 	void MontarSondeo();
 	void MontarSima();
 	void PoblarSima();

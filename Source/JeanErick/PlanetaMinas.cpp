@@ -1775,17 +1775,17 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 	L.Modelo=PiezaBotin(this,TEXT("Llave"),L.Pos,Grado);
 }
 
-void APlanetaMinas::DistribuirBotin()
+void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 {
 	// Retirar también los cofres y las llaves replicadas del viaje anterior.
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 		for(TActorIterator<ABotinRedVeta> It(GetWorld());It;++It)
 			if(It->GetOwner()==this) It->Destroy();
 	TArray<FVector> Anteriores;
-	FRandomStream Azar(FGuid::NewGuid().A);
+	FRandomStream Azar(Semilla.IsSet()?Semilla.GetValue():FGuid::NewGuid().A);
 	for(auto& C:Cofres)
 	{
-		Anteriores.Add(C.Pos);
+		if(!Semilla.IsSet()) Anteriores.Add(C.Pos);
 		if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
 		if(C.Tapa.IsValid()) C.Tapa->DestroyComponent();
@@ -1808,7 +1808,7 @@ void APlanetaMinas::DistribuirBotin()
 		const FVector W=Mundo.TransformPosition(Local);
 		FHitResult H;
 		if(!GetWorld()->LineTraceSingleByChannel(H,W+FVector(0,0,110),W-FVector(0,0,176),ECC_Visibility,Q)
-			|| H.bStartPenetrating || H.ImpactNormal.Z<.89f) return false;
+			|| H.bStartPenetrating || H.ImpactNormal.Z<.89f || !SoporteVeta(H)) return false;
 		Salida=Mundo.InverseTransformPosition(H.ImpactPoint);
 		return FMath::Abs(Salida.Z-Local.Z)<86;
 	};
@@ -1842,7 +1842,9 @@ void APlanetaMinas::DistribuirBotin()
 			FVector B;
 			if(!Piso(P+FRotator(0,J*45,0).Vector()*117,B) || FMath::Abs(B.Z-P.Z)>13) return false;
 		}
-		if(P.X>16000) P.Z=FMath::Max(P.Z,-3696.);
+		// La gruta tiene desniveles. Conservar la cota medida, incluso en las depresiones.
+		for(const auto& C:Cofres)
+			if(FVector::DistSquared(P,FMath::ClosestPointOnSegment(P,C.Acceso,C.Frente))<220*220) return false;
 		if(GetWorld()->OverlapBlockingTestByChannel(Mundo.TransformPosition(P+FVector(0,0,110)),
 			Mundo.GetRotation(),ECC_Pawn,FCollisionShape::MakeBox(FVector(106,106,86)),Q)) return false;
 		FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
@@ -1864,7 +1866,7 @@ void APlanetaMinas::DistribuirBotin()
 		const auto& Z=Zonas[Salas[K]];
 		Salas.RemoveAtSwap(K);
 		for(int32 J=0;J<30;++J)
-				if(Colocar(FVector(FMath::FRandRange(Z.Min,Z.Max),FMath::FRandRange(-290.f,290.f),Z.Z))) break;
+				if(Colocar(FVector(Azar.FRandRange(Z.Min,Z.Max),Azar.FRandRange(-290.f,290.f),Z.Z))) break;
 	}
 	TArray<int32> Tramos;
 	// Mantener libres los dos desvíos y las tres entradas del pozo.
@@ -1872,10 +1874,15 @@ void APlanetaMinas::DistribuirBotin()
 		if(I!=3 && I!=7) Tramos.Add(I);
 	while(Tramos.Num() && Trampas.Num()<5)
 	{
-		const int32 I=Tramos[FMath::RandRange(0,Tramos.Num()-1)];
+		const int32 I=Tramos[Azar.RandRange(0,Tramos.Num()-1)];
 		Tramos.Remove(I);
 		const FVector Sitio=(I==5 || I==8 || I==10) ? EnGaleria(I,1580,350,0) : DescansoVeta(I);
-		Colocar(Sitio+FVector(FMath::RandRange(-65,65),FMath::RandRange(-65,65),0));
+		// Reintentar cerca del descanso sin relajar la distancia a la via.
+		for(int J=0;J<12;++J)
+		{
+			const int Margen=J==0?65:155;
+			if(Colocar(Sitio+FVector(Azar.RandRange(-Margen,Margen),Azar.RandRange(-Margen,Margen),0))) break;
+		}
 	}
 	#if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRescate")) && FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta"))

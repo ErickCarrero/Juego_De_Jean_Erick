@@ -3772,6 +3772,23 @@ void ANaveTiendaBlockout::BeginPlay()
 			return;
 		}
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("SerieBotin")) && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && !DirectorioVeta.IsEmpty())
+		{
+			Planeta->FijarPacifico(true);
+			Despues(.5f,[this](){Planeta->RevisarRepartos();});
+			for(int I:{1,2})
+			{
+				Despues(2.f*I,[this,Ir,I,PCV](){
+					float Yaw=0;
+					const FVector Pie=Planeta->AcercarseQA(I,Yaw);
+					Ir(Pie,Yaw);
+					PCV->SetControlRotation(FRotator(-31,Yaw-34,0));
+				});
+				Despues(2.f*I+1.f,[this,I](){FotoViaje(I==1?TEXT("Alta"):TEXT("Baja"));});
+			}
+			Despues(6.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("SondeoTardio")) && !DirectorioVeta.IsEmpty())
 		{
 			Planeta->FijarPacifico(true);
