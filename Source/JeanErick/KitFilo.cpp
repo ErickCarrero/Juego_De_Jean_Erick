@@ -2277,7 +2277,7 @@ void UKitFilo::EmpezarCirculo()
 	Mensaje(TEXT("Circulo de filos"), FLinearColor(1.f, 0.55f, 0.45f), 1.f);
 }
 
-void UKitFilo::ActualizarBurbuja(float Dt)
+void UKitFilo::ActualizarBurbuja(float Dt, bool bVisualRed)
 {
 	TiempoBurbuja += Dt;
 	// Aparece creciendo en 0.3 s; al final las espaditas salen volando hacia afuera y se apagan.
@@ -2300,11 +2300,27 @@ void UKitFilo::ActualizarBurbuja(float Dt)
 	const int32 Corte=FMath::FloorToInt(TiempoBurbuja/Periodo);
 	const bool Nuevo=Dt==0.f || Corte!=FMath::FloorToInt((TiempoBurbuja-Dt)/Periodo);
 	const float Fase=FMath::Frac(TiempoBurbuja/Periodo);
-	if (!bTerminando && Nuevo && TiempoCirculo>.12f && !AnimCortes.IsEmpty())
+	if (!bTerminando && Nuevo && (bVisualRed ? DuracionCirculo-TiempoBurbuja : TiempoCirculo)>.12f && !AnimCortes.IsEmpty())
 	{
 		UAnimSequence* Clip=AnimCortes[Corte%AnimCortes.Num()];
 		if(Clip) TocarAnim(Clip,Clip->GetPlayLength()/(Periodo+.06f),.072f,.11f);
 		else TocarAnim(AnimCirculoCarga,1.f,.08f,.1f);
+	}
+	// Si falta el paquete opcional de Niagara, usar el mismo corte de la katana.
+	if(EstelasCirculo.IsEmpty())
+	{
+		const int32 Pulso=FMath::FloorToInt(TiempoBurbuja*4.f);
+		const bool Tajo=Dt==0.f || Pulso!=FMath::FloorToInt((TiempoBurbuja-Dt)*4.f);
+		const bool Cierre=bTerminando && Fuera*.35f<=Dt+.0001f;
+		if(Cierre || (!bTerminando && Tajo && TiempoBurbuja<DuracionCirculo-.04f))
+		{
+			const float Giro=FMath::RadiansToDegrees(RumboCortes)+Pulso*105.f;
+			const FVector Centro=CentroCirculo+FVector(0,0,Cierre ? 72 : 94);
+			AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,Giro,Cierre ? 6 : (Pulso%2 ? -17 : 17)),
+				RadioCirculo*(Cierre ? .97f : .55f),ColorTajo,Cierre ? .54f : .62f,Pulso%2!=0,5.f);
+			if(Cierre) AEfectoTajo::Crear(GetWorld(),Centro,FRotator(0,Giro+180,-6),
+				RadioCirculo*.94f,ColorTajoClaro,.54f,false,4.f);
+		}
 	}
 	if(EstelasCirculo.Num()==2)
 	{

@@ -413,7 +413,7 @@ private:
 	void Despues(float Segundos, TFunction<void()> Que);
 	/** Tajo del combo, puesto alrededor del personaje (Adelante, Derecha, Arriba en cm). */
 	void TajoDelCombo(int32 Paso);
-	void ActualizarBurbuja(float Dt);
+	void ActualizarBurbuja(float Dt, bool bVisualRed=false);
 	void MostrarBurbuja(bool bVisible);
 	/** Donde esta la hoja durante la guardia (ahi caen los golpes bloqueados). */
 	FVector PuntoDeGuardia() const;

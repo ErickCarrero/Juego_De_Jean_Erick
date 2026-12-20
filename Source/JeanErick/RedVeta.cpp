@@ -589,6 +589,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Maquinas);
 	DOREPLIFETIME(AExploradorVeta,Bajas);
 	DOREPLIFETIME(AExploradorVeta,Acciones);
+	DOREPLIFETIME(AExploradorVeta,CirculoRed);
 	DOREPLIFETIME(AExploradorVeta,Montado);
 	DOREPLIFETIME(AExploradorVeta,Conduce);
 	DOREPLIFETIME(AExploradorVeta,UbicacionFilo);
@@ -1218,7 +1219,48 @@ void AExploradorVeta::Tick(float Dt)
 					Siguiente=0;
 				}
 			}
-			if(Disputa)
+			const bool CirculoQA=FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			if(CirculoQA)
+			{
+				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
+				{
+					if(!InicioQA) InicioQA=Hora;
+					const float Toma=Hora-InicioQA;
+					if(Toma>2 && PasoQA==0)
+					{
+						Cuerpo->TeleportTo(T.TransformPosition(FVector(-3660,120,104)),FRotator(0,155,0));
+						PC->SetControlRotation(FRotator(-16,155,0));
+						PasoQA=1;
+					}
+					if(Toma>5 && Toma<5.23f) M|=16;
+					if(Toma>6.2f && PasoQA==1)
+					{
+						UE_LOG(LogTemp,Display,TEXT("ARO_QA servidor=1 activa=%d estelas=%d"),K->EnCirculo(),K->EstelasCirculo.Num());
+						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Aro.png"),true,false);
+						PasoQA=2;
+					}
+				}
+				if(Arquero)
+				{
+					auto* J=Capitan();
+					auto* F=J && J->Cuerpo ? J->Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
+					if(F && (J->Acciones&16) && !InicioQA) InicioQA=Hora;
+					if(F && InicioQA && PasoQA<3)
+					{
+						const float Marcas[]={1.2f,3.13f,4.f};
+						if(Hora-InicioQA>Marcas[PasoQA])
+						{
+							int32 Trazos=0;
+							for(TActorIterator<AEfectoTajo> It(GetWorld()); It; ++It)
+								if(It->GetDistanceTo(J->Cuerpo)<500.f) ++Trazos;
+							UE_LOG(LogTemp,Display,TEXT("ARO_QA toma=%d trazos=%d tiempo=%.2f fin=%.2f combate=%d"),PasoQA,Trazos,F->TiempoBurbuja,F->FinBurbuja,F->EnCirculo());
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Aro%d.png"),PasoQA),true,false);
+							++PasoQA;
+						}
+					}
+				}
+			}
+			else if(Disputa)
 			{
 				if(!Arquero && HasAuthority())
 				{
@@ -1292,8 +1334,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1306,7 +1348,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.
@@ -1367,7 +1409,11 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			Bajas=K->DatosPartida()->Bajas();
 			RelojEquipo=FMath::FloorToFloat(K->DatosPartida()->Tiempo());
-			if(!Arquero) UbicacionFilo=Cuerpo->GetActorLocation();
+			if(!Arquero)
+			{
+				UbicacionFilo=Cuerpo->GetActorLocation();
+				CirculoRed=K->EnCirculo() ? FMath::Clamp(FMath::RoundToInt(K->TiempoCirculo*10.f)+1,1,255) : 0;
+			}
 			else Impactos=K->ImpactosArcher();
 		}
 		Montado=K->bPasajero;
@@ -1393,11 +1439,36 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				Cuerpo->SetActorLocation(UbicacionFilo,false,nullptr,ETeleportType::TeleportPhysics);
 			}
+			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
+			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.
+			const bool Activo=CirculoRed && Salud>0 && !Conduce;
+			if(Activo)
+			{
+				K->CentroCirculo=Cuerpo->GetActorLocation()-FVector(0,0,Cuerpo->GetDefaultHalfHeight()-3.f);
+				if(!bViendoCirculo)
+				{
+					K->RumboCortes=FMath::DegreesToRadians(Cuerpo->GetActorRotation().Yaw);
+					K->TiempoBurbuja=FMath::Max(0.f,K->DuracionCirculo-(CirculoRed-1)*.1f);
+					K->FinBurbuja=0;
+					K->MostrarBurbuja(true);
+				}
+				K->ActualizarBurbuja(bViendoCirculo ? Dt : 0.f,true);
+			}
+			else if(bViendoCirculo)
+			{
+				if(Salud>0 && !Conduce)
+				{
+					K->FinBurbuja=.35f;
+					K->TocarAnim(K->AnimCirculoFinal,1.1f,.05f,.25f);
+				}
+				else K->MostrarBurbuja(false);
+			}
+			bViendoCirculo=Activo;
+			if(!Activo && K->FinBurbuja>0) K->ActualizarBurbuja(Dt,true);
 			const uint8 Inicio=Acciones&~Anterior;
-			if(!Conduce && !K->EstaMuerto())
+			if(!Activo && !Conduce && !K->EstaMuerto())
 			{
 				if(Inicio&32) K->TocarMontaje(K->AMEsquivar,1.f);
-				else if(Inicio&16) K->TocarAnim(K->AnimCirculoCarga,1.f);
 				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
 				else if(Inicio&4) K->TocarMontaje(K->AMFuerte,1.f);
 				else if(Inicio&2) K->TocarAnim(K->AnimGuardia,1.f);

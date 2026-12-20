@@ -4,6 +4,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 09:36 AST · R de Filo vista por Archer. -RedQA -RedCirculoQA -Pacifico, dos procesos locales DX11. AroPrevioC sin animación sostenida. AroRedFinalC/Saved/Aro0.png, Aro1.png y Aro2.png. El servidor confirma duración y el invitado reproduce aro, cortes y remate sin activar combate local (combate=0 en las tres capturas). Falta NS_Trail_05 en esta instalación, se usa SM_Tajo de Filo, 2/4/0 trazos. Queda revisar por internet. Seguimiento nocturno detenido a petición de Jean tras este cambio.
+
 - [x] 09:25 AST · Reingreso a Puerto Madera. El HUD del anfitrión indica conexión y desconexión durante 3 s sin tapar la interacción. RetornoPuerto2H/Saved/Sale.png y Vuelve.png. RetornoPuerto2R/Saved/Reingreso.png, REINGRESO_QA cabina=1 cuenta=1 zona=1, saldos 20/10, aportes 240/60. En el primer ensayo el traslado de RedCargaQA anulaba la aparición en cabina. Se limitó a la mina. Prueba local sin persistencia en disco, sin verificar internet ni equipo al reconectar en combate.
 
 - [x] 09:16 AST · Muestra disputada. -RedQA -DisputaQA -Pacifico, dos procesos locales y perfiles aislados. En DisputaAvisoH el servidor ejecuta las dos solicitudes de recogida en el mismo cuadro, primero Archer y luego Filo. El segundo recibe un aviso durante 1,6 s. El cliente registra invitado=1. Tras salir Archer, Filo recupera el mismo CargaPatrulla_5, unico=1 y recuperada=1. Capturas Disputa.png, Recuperada.png y DisputaAvisoC/Ganada.png. No simula latencia de internet. Falta probar orden inverso. Reingreso en puerto probado aparte.
