@@ -418,6 +418,7 @@ private:
 	/** Donde esta la hoja durante la guardia (ahi caen los golpes bloqueados). */
 	FVector PuntoDeGuardia() const;
 	void ChispasGuardia(FVector Choque);
+	void CortePasoVisual(float Vel);
 	void CorteRespuesta(FVector Sobre,float Rumbo);
 	void MirarHacia(const FVector& Punto);
 	void MirarComoLaCamara();

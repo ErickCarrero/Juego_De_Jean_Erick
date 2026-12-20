@@ -2075,6 +2075,8 @@ void UKitFilo::PasoLibre(ACharacter* C)
 		Movimiento->GirarHacia(Dir.Rotation().Yaw,.055f);
 		Movimiento->BloquearGiro(Duracion);
 	}
+	if(C->HasAuthority() && Explorador.IsValid())
+		Explorador->VerDesplazamiento(false,false,C->GetActorLocation(),C->GetActorLocation());
 	TocarAnim(AnimPaso,1.38f,.055f,.14f);
 	AudioJE::Local(C,TEXT("Filo_Salida"),.6f);
 	AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation(),.78f,.38f,6);
@@ -2087,6 +2089,25 @@ void UKitFilo::PasoLibre(ACharacter* C)
 	Ocupado=Duracion+.025f;
 	CdPaso=Enfriamiento(EsperaPaso);
 	Avisar(EtiquetasJE::Evento_UsarHabilidad);
+}
+
+void UKitFilo::CortePasoVisual(float Vel)
+{
+	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
+	if (!bConAnim)
+	{
+		TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
+	}
+	// Iai: de la cadera izquierda hacia arriba a la derecha (cuadros 1 a 6 de la animacion).
+	Despues(1.f / 30.f / Vel, [this]()
+	{
+		if (ACharacter* Ch = Personaje())
+		{
+			const float Yaw = Ch->GetActorRotation().Yaw;
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 210.f, ColorTajo, 0.26f, false, 8.f);
+			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 180.f, ColorTajoClaro, 0.22f, false, 4.f);
+		}
+	});
 }
 
 void UKitFilo::PasoFantasma()
@@ -2142,6 +2163,8 @@ void UKitFilo::PasoFantasma()
 		return;
 	}
 	const FVector Llegada = C->GetActorLocation();
+	if(C->HasAuthority() && Explorador.IsValid())
+		Explorador->VerDesplazamiento(false,true,Antes,Llegada);
 	if (Combate) Combate->Interrumpir();
 	bGuardia = false;
 	AudioJE::Local(C,TEXT("Filo_Salida"),.65f);
@@ -2158,22 +2181,8 @@ void UKitFilo::PasoFantasma()
 	AEfectoNiebla::Crear(GetWorld(), Llegada, 1.0f, 0.85f, 10);
 	const float Vel = 1.32f;
 	SinUsarKatana = 0.f;
-	const bool bConAnim = TocarAnim(AnimPaso, Vel, 0.02f, 0.25f);
-	if (!bConAnim)
-	{
-		TocarSeccion(MontajeCombo, TEXT("Melee03"), 1.6f);
-	}
+	CortePasoVisual(Vel);
 	TWeakObjectPtr<AEnemigoJE> Objetivo(M);
-	// Iai: de la cadera izquierda hacia arriba a la derecha (cuadros 1 a 6 de la animacion).
-	Despues(1.f / 30.f / Vel, [this]()
-	{
-		if (ACharacter* Ch = Personaje())
-		{
-			const float Yaw = Ch->GetActorRotation().Yaw;
-			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 210.f, ColorTajo, 0.26f, false, 8.f);
-			AEfectoTajo::Crear(GetWorld(), Ch->GetActorLocation() + FVector(0.f, 0.f, 10.f), FRotator(0.f, Yaw, -16.f), 180.f, ColorTajoClaro, 0.22f, false, 4.f);
-		}
-	});
 	Despues(4.f / 30.f / Vel, [this, Objetivo, Dir]()
 	{
 		ACharacter* Ch = Personaje();
@@ -2793,6 +2802,8 @@ void UKitFilo::Esquivar()
 	{
 		Combate->Interrumpir();
 	}
+	if(!bArcher && C->HasAuthority() && Explorador.IsValid())
+		Explorador->VerDesplazamiento(true,false,C->GetActorLocation(),C->GetActorLocation());
 	TocarMontaje(AMEsquivar, 1.2f);
 	AudioJE::Local(C,TEXT("Jugador_Esquiva"),.58f);
 	if(bArcher)

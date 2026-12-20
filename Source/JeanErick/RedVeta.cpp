@@ -619,6 +619,53 @@ void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
 	Acciones=Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
+// Una entrada rechazada por enfriamiento nunca debe animar al compañero.
+// El movimiento, la invulnerabilidad y el daño quedan en el servidor.
+void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin)
+{
+	if(!IsValid(Cuerpo) || Arquero) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K) return;
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedPasoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		UE_LOG(LogTemp,Display,TEXT("PASO_RED servidor=%d esquiva=%d blanco=%d cd=%.2f"),HasAuthority(),Esquiva,ConBlanco,K->CdPaso);
+		if(!HasAuthority())
+		{
+			const FString Ruta=FPaths::ProjectSavedDir()/(Esquiva?TEXT("Rodar.png"):ConBlanco?TEXT("Salto.png"):TEXT("Paso.png"));
+			FTimerHandle Foto;
+			GetWorld()->GetTimerManager().SetTimer(Foto,[Ruta](){FScreenshotRequest::RequestScreenshot(Ruta,true,false);},.125f,false);
+		}
+	}
+#endif
+	if(HasAuthority() || Salud<=0) return;
+	if(Esquiva)
+	{
+		K->TocarMontaje(K->AMEsquivar,1.2f);
+		AudioJE::Mundo(Cuerpo,TEXT("Jugador_Esquiva"),Inicio,.58f);
+		AEfectoNiebla::Crear(GetWorld(),Inicio-FVector(0,0,75),.5f,.5f,6);
+		return;
+	}
+	AudioJE::Mundo(Cuerpo,TEXT("Filo_Salida"),Inicio,ConBlanco?.65f:.6f);
+	if(!ConBlanco)
+	{
+		K->TocarAnim(K->AnimPaso,1.38f,.055f,.14f);
+		AEfectoNiebla::Crear(GetWorld(),Inicio,.78f,.38f,6);
+		for(int I=1;I<=3;++I)
+			K->Despues(I*.055f,[Kit=TWeakObjectPtr<UKitFilo>(K)](){
+				if(Kit.IsValid() && !Kit->EstaMuerto())
+					if(auto* Ch=Kit->Personaje()) AEfectoNiebla::Crear(Ch->GetWorld(),Ch->GetActorLocation()-FVector(0,0,26),.42f,.25f,3);
+			});
+		return;
+	}
+	AEfectoNiebla::Crear(GetWorld(),Inicio,1.15f,1.f,12);
+	for(int I=1;I<5;++I)
+		AEfectoNiebla::Crear(GetWorld(),Inicio+(Fin-Inicio)*(I*.2f)-FVector(0,0,20),.45f,.45f+I*.06f,4);
+	AudioJE::Mundo(Cuerpo,TEXT("Filo_Llegada"),Fin,.65f);
+	AEfectoNiebla::Crear(GetWorld(),Fin,1.f,.85f,10);
+	K->CortePasoVisual(1.32f);
+}
+
 void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)
 {
 	if(HasAuthority() || !IsValid(Cuerpo) || Arquero || Salud<=0) return;
@@ -1289,7 +1336,8 @@ void AExploradorVeta::Tick(float Dt)
 			const bool FuerteQA=FParse::Param(FCommandLine::Get(),TEXT("RedFuerteQA"));
 			const bool ParryQA=FParse::Param(FCommandLine::Get(),TEXT("RedParryQA"));
 			const bool GuardiaQA=ParryQA || FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
-			const bool CirculoQA=GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			const bool PasoRedQA=FParse::Param(FCommandLine::Get(),TEXT("RedPasoQA"));
+			const bool CirculoQA=PasoRedQA || GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
 			if(CirculoQA)
 			{
 				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
@@ -1302,7 +1350,27 @@ void AExploradorVeta::Tick(float Dt)
 						PC->SetControlRotation(FRotator(-16,155,0));
 						PasoQA=1;
 					}
-					if(GuardiaQA)
+					if(PasoRedQA)
+					{
+						if((Toma>3 && Toma<3.08f) || (Toma>3.22f && Toma<3.3f)) M|=32;
+						if((Toma>5 && Toma<5.12f) || (Toma>6 && Toma<6.12f)) M|=8;
+						if(Toma>9 && PasoQA==1)
+						{
+							Cuerpo->TeleportTo(T.TransformPosition(FVector(-3630,-140,104)),FRotator(0,90,0));
+							PC->SetControlRotation(FRotator(0,90,0));
+							FActorSpawnParameters Params;
+							Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+							if(auto* Rival=GetWorld()->SpawnActor<AMonstruoPrueba>(Cuerpo->GetActorLocation()+FVector(0,380,0),FRotator(0,-90,0),Params))
+							{
+								Rival->PausarHostilidad(false);
+								Rival->SetActorTickEnabled(false);
+								Rival->SetLifeSpan(4.f);
+							}
+							PasoQA=2;
+						}
+						if(Toma>10.8f && Toma<10.93f) M|=8;
+					}
+					else if(GuardiaQA)
 					{
 						if(Toma>3 && Toma<6.5f) M|=2;
 						if(ParryQA && K->EnGuardia() && (PasoQA==1 || (PasoQA==2 && Toma>5.8f)))
@@ -1347,7 +1415,7 @@ void AExploradorVeta::Tick(float Dt)
 						ComboVisto=ComboRed;
 					}
 					else if(Toma>5 && Toma<5.23f) M|=16;
-					if(!GuardiaQA && !FuerteQA && !ComboQA && Toma>6.2f && PasoQA==1)
+					if(!PasoRedQA && !GuardiaQA && !FuerteQA && !ComboQA && Toma>6.2f && PasoQA==1)
 					{
 						UE_LOG(LogTemp,Display,TEXT("ARO_QA servidor=1 activa=%d estelas=%d"),K->EnCirculo(),K->EstelasCirculo.Num());
 						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Aro.png"),true,false);
@@ -1632,11 +1700,8 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			bViendoCirculo=Activo;
 			if(!Activo && K->FinBurbuja>0) K->ActualizarBurbuja(Dt,true);
-			const uint8 Inicio=Acciones&~Anterior;
 			if(!Activo && !Guardia && !Conduce && !K->EstaMuerto())
 			{
-				if(Inicio&32) K->TocarMontaje(K->AMEsquivar,1.f);
-				else if(Inicio&8) K->TocarAnim(K->AnimPaso,1.38f);
 				// Mantener ataque no produce más flancos de entrada. Seguir el paso que
 				// realmente empezó en el servidor, incluso si fue un ataque en cola.
 				const int32 Indice=(ComboRed&255)-1;

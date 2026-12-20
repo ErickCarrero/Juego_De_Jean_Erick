@@ -69,6 +69,7 @@ public:
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
+	UFUNCTION(NetMulticast,Unreliable) void VerDesplazamiento(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin);
 	UFUNCTION(NetMulticast,Unreliable) void VerBloqueo(bool Perfecta,FVector_NetQuantize Enemigo);
 	UFUNCTION(Client,Unreliable) void AvisarVeneno(float Perdida);
 	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral,bool ConRumbo);
