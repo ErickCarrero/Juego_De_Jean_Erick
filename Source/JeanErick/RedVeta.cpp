@@ -208,6 +208,11 @@ bool AExploradorVeta::EnCaja() const
 	return ZonaRed==2 && Puerto.IsValid() && IsValid(Cuerpo) &&
 		FVector::Dist(Cuerpo->GetActorLocation(),Puerto->PosicionVentas())<330;
 }
+void AExploradorVeta::AvisarMuestraOcupada_Implementation()
+{
+	Aviso=TEXT("Tu compañero ya recogió la muestra");
+	Hasta=GetWorld()->GetTimeSeconds()+1.6f;
+}
 void AExploradorVeta::ConfirmarVenta_Implementation(int32 Importe)
 {
 	if(Cuerpo) AudioJE::Local(Cuerpo,TEXT("Mercado_Venta"));
@@ -337,8 +342,17 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 		FString A;
 		if(!Mina->UsarPalanca(Cuerpo,true,A) && !Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
 	}
-	else if(Accion==Tomar && !M && IsValid(Objetivo) && Objetivo->Cerca(Cuerpo))
+	else if(Accion==Tomar && !M && IsValid(Objetivo))
 	{
+		if(!Objetivo->Cerca(Cuerpo))
+		{
+			// La propiedad replicada Mano puede tardar un cuadro en reflejar la primera recogida.
+			auto* Pieza=Objetivo->Pieza.Get();
+			auto* Otro=Pieza && Pieza->EstaCargada() ? Pieza->GetAttachParentActor() : nullptr;
+			if(IsValid(Otro) && Otro!=Cuerpo && Otro->GetDistanceTo(Cuerpo)<390)
+				AvisarMuestraOcupada();
+			return;
+		}
 		Objetivo->Pieza->Recoger(Cuerpo);
 		EnMano=Objetivo;
 	}
@@ -1170,7 +1184,73 @@ void AExploradorVeta::Tick(float Dt)
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			const bool LlegadaQA=FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA"));
-			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && V)
+			const bool Disputa=FParse::Param(FCommandLine::Get(),TEXT("DisputaQA"));
+			if(Disputa)
+			{
+				if(!Arquero && HasAuthority())
+				{
+					AExploradorVeta* Invitado=nullptr;
+					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+						if(It->Arquero && It->Iniciado && IsValid(It->Cuerpo)) Invitado=*It;
+					if(Invitado && !InicioQA) InicioQA=Hora;
+					if(PasoQA<4 && Hora>44.f && !PruebaBajo)
+					{
+						PruebaBajo=true;
+						UE_LOG(LogTemp,Display,TEXT("DISPUTA_QA incompleta paso=%d"),PasoQA);
+					}
+					if(Invitado && PasoQA==0 && Hora-InicioQA>2)
+					{
+						Cuerpo->TeleportTo(T.TransformPosition(FVector(-4220,1480,104)),FRotator(0,35,0));
+						Invitado->Cuerpo->TeleportTo(T.TransformPosition(FVector(-4220,1660,104)),FRotator(0,-35,0));
+						PasoQA=1;
+					}
+					if(Invitado && PasoQA==1 && Hora-InicioQA>3)
+					{
+						for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
+						{
+							if(It->Valor!=70 || !It->Cerca(Cuerpo) || !It->Cerca(Invitado->Cuerpo)) continue;
+							// Las dos solicitudes se resuelven en el mismo cuadro del servidor.
+							DisputadaQA=*It;
+							Invitado->Operar(Patrulla::Tomar,*It);
+							Operar(Patrulla::Tomar,*It);
+							const bool Unico=Invitado->EnMano.Get()==*It && !EnMano.IsValid() && It->Pieza->GetAttachParentActor()==Invitado->Cuerpo;
+							UE_LOG(LogTemp,Display,TEXT("DISPUTA_QA pieza=%s unico=%d"),*It->GetName(),Unico);
+							PasoQA=2;
+							break;
+						}
+					}
+					if(Invitado && PasoQA==2 && !PruebaSubio && Hora-InicioQA>3.65f)
+					{
+						PruebaSubio=true;
+						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Disputa.png"),true,false);
+					}
+					if(!Invitado && PasoQA==2 && DisputadaQA.IsValid() && DisputadaQA->Cerca(Cuerpo))
+					{
+						Operar(Patrulla::Tomar,DisputadaQA.Get());
+						UE_LOG(LogTemp,Display,TEXT("DISPUTA_QA pieza=%s recuperada=%d"),*DisputadaQA->GetName(),
+							EnMano==DisputadaQA && K->ManosOcupadas()>0);
+						PasoQA=3;
+						Siguiente=Hora+1;
+					}
+					if(PasoQA==3 && Hora>Siguiente)
+					{
+						FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Recuperada.png"),true,false);
+						PasoQA=4;
+					}
+				}
+				if(Arquero && K->ManosOcupadas() && !PruebaSubio)
+				{
+					PruebaSubio=true;
+					UE_LOG(LogTemp,Display,TEXT("DISPUTA_QA invitado=1"));
+					Siguiente=Hora+1;
+				}
+				if(Arquero && PruebaSubio && !PruebaBajo && Hora>Siguiente)
+				{
+					PruebaBajo=true;
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ganada.png"),true,false);
+				}
+			}
+			else if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && V)
 			{
 				if(!Arquero && Hora>1 && !V->Empujando()) V->Agarrar(Cuerpo);
 				if(!Arquero && Hora>1)
@@ -1179,8 +1259,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1193,7 +1273,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.

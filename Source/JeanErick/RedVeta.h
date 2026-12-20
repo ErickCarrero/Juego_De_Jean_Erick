@@ -116,6 +116,7 @@ private:
 	void Ruta(float Hora);
 	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);
 	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe);
+	UFUNCTION(Client,Unreliable) void AvisarMuestraOcupada();
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);
 	int32 Etapa=0;
@@ -140,6 +141,9 @@ private:
 	TWeakObjectPtr<ACargaPatrulla> EnMano;
 	float UltimaOperacion=-2;
 	int32 PasoQA=0;
+#if !UE_BUILD_SHIPPING
+	TWeakObjectPtr<ACargaPatrulla> DisputadaQA;
+#endif
 	float InicioQA=0;
 	int32 CorteRed=0;
 	float Espera=0;

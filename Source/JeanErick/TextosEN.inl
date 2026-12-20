@@ -590,3 +590,4 @@
 {TEXT("Regresa a la nave"), TEXT("Return to the ship")},
 
 {TEXT("Sin carga propia para vender"), TEXT("No personal cargo to sell")},
+{TEXT("Tu compañero ya recogió la muestra"), TEXT("Your teammate already picked up the sample")},

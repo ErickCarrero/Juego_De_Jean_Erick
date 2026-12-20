@@ -372,7 +372,7 @@ void APlanetaMinas::PrepararExpedicion()
 		Recurso(EnPozo(2.5,3960,-7943+85),TEXT("Huevo de bicho"),95,true,true);
 	}
 	#if !UE_BUILD_SHIPPING
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	if((FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) || FParse::Param(FCommandLine::Get(),TEXT("DisputaQA"))) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		Recurso(FVector(-4130,1570,80),TEXT("Cristal raro"),70,false);
 #endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
