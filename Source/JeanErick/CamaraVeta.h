@@ -10,7 +10,10 @@ class UCamaraVeta : public UCameraModifier
 	GENERATED_BODY()
 public:
 	virtual bool ModifyCamera(float DeltaTime, FMinimalViewInfo& Vista) override;
+	virtual void BeginDestroy() override;
 private:
-	float Separacion=0.f;
-	TWeakObjectPtr<AActor> Objetivo;
+	void Restaurar();
+	UPROPERTY(Transient)
+	TMap<TObjectPtr<UMaterialInterface>,TObjectPtr<UMaterialInstanceDynamic>> Variantes;
+	TMap<TWeakObjectPtr<UStaticMeshComponent>,TWeakObjectPtr<UMaterialInterface>> Activas;
 };

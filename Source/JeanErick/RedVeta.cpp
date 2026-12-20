@@ -1644,7 +1644,36 @@ void AExploradorVeta::Tick(float Dt)
 			const bool GuardiaQA=ParryQA || FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
 			const bool PasoRedQA=FParse::Param(FCommandLine::Get(),TEXT("RedPasoQA"));
 			const bool CirculoQA=PasoRedQA || GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
-			if(CirculoQA)
+			if(FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")))
+			{
+				if(!InicioQA && (Arquero || GetWorld()->GetNumPlayerControllers()==2)) InicioQA=Hora;
+				const float Toma=Hora-InicioQA;
+				if(InicioQA && Toma>2 && !PasoQA)
+				{
+					const FVector PArcher(6320.577,-7226.234,-1094);
+					if(HasAuthority() && !Arquero)
+						for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+							if(It->Arquero && IsValid(It->Cuerpo))
+								It->Cuerpo->TeleportTo(T.TransformPosition(PArcher),FRotator::ZeroRotator,false,true);
+					const FVector Pos=Arquero?PArcher:FVector(6680,-7120,-1094);
+					Cuerpo->TeleportTo(T.TransformPosition(Pos),FRotator::ZeroRotator,false,true);
+					PasoQA=1;
+				}
+				if(PasoQA)
+				{
+					M=0;
+					PC->SetControlRotation(FRotator(-13,Arquero?(Toma<9?105:180):-154,0));
+					for(int I : {7,11})
+						if(Toma>=I && Toma-Dt<I)
+						{
+							FVector O; FRotator R;
+							PC->GetPlayerViewPoint(O,R);
+							UE_LOG(LogTemp,Display,TEXT("VISOR_RED t=%d pos=%s cam=%s"),I,*T.InverseTransformPosition(Cuerpo->GetActorLocation()).ToString(),*T.InverseTransformPosition(O).ToString());
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Visor%d.png"),I),true,false);
+						}
+				}
+			}
+			else if(CirculoQA)
 			{
 				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
 				{
@@ -1863,8 +1892,8 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				else if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1877,7 +1906,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1 && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA"))) M|=1;
+			if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1 && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA"))) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.

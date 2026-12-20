@@ -4103,7 +4103,7 @@ void ANaveTiendaBlockout::BeginPlay()
 					const FVector Foco=P->GetActorLocation()+FVector(0,0,42);
 					FHitResult H;
 					GetWorld()->LineTraceSingleByChannel(H,Foco,Ojo,ECC_Camera,FCollisionQueryParams(NAME_None,true,P));
-					UE_LOG(LogTemp,Display,TEXT("CAMARA_QA toma=%s distancia=%.1f bloqueo=%s"),Nombre,FVector::Dist(Ojo,Foco),*GetNameSafe(H.GetComponent()));
+					UE_LOG(LogTemp,Display,TEXT("CAMARA_QA toma=%s distancia=%.1f bloqueo=%s material=%s"),Nombre,FVector::Dist(Ojo,Foco),*GetNameSafe(H.GetComponent()),*GetNameSafe(H.GetComponent()?H.GetComponent()->GetMaterial(0):nullptr));
 					FotoViaje(Nombre);
 				};
 				Despues(4.f,[FotoCamara](){FotoCamara(TEXT("Vista"));});
