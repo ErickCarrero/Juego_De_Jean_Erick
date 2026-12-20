@@ -82,6 +82,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 		struct FPaseo
 		{
 			double Inicio=FPlatformTime::Seconds(),Ultimo=0;
+			bool FotoTorno=false;
+			bool Explanada=FParse::Param(FCommandLine::Get(),TEXT("SoloExplanada"));
 			bool Nave=FParse::Param(FCommandLine::Get(),TEXT("RutaNave"));
 			bool Tunel=FParse::Param(FCommandLine::Get(),TEXT("SoloTunel"));
 			bool Orilla=Tunel || FParse::Param(FCommandLine::Get(),TEXT("SoloOrilla"));
@@ -93,12 +95,12 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			TArray<FVector> Ruta;
 		};
 		auto R=MakeShared<FPaseo>();
-		if(R->Nave || R->Salas || R->Orilla || R->Anillos) R->Inicio=GetWorld()->GetTimeSeconds();
+		if(R->Explanada || R->Nave || R->Salas || R->Orilla || R->Anillos) R->Inicio=GetWorld()->GetTimeSeconds();
 		FTimerHandle Timer;
 		GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[this,P,PCV,R](){
-			const double T=(R->Nave || R->Salas || R->Orilla || R->Anillos?GetWorld()->GetTimeSeconds():FPlatformTime::Seconds())-R->Inicio;
+			const double T=(R->Explanada || R->Nave || R->Salas || R->Orilla || R->Anillos?GetWorld()->GetTimeSeconds():FPlatformTime::Seconds())-R->Inicio;
 			if(R->Finalizado) return;
-			if(T>=(R->Nave?320.:R->Orilla?44.:R->Salas?99.:R->Anillos?1200.:600.) || R->Anillo>13)
+			if(T>=(R->Explanada?80.:R->Nave?320.:R->Orilla?44.:R->Salas?99.:R->Anillos?1200.:600.) || R->Anillo>13)
 			{
 				R->Finalizado=true;
 				if(R->Anillos) UE_LOG(LogTemp,Display,TEXT("ANILLO_QA completos=%d fallos=%d"),R->Completos,R->Fallos);
@@ -112,7 +114,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			};
 			const FTransform M=Planeta->GetActorTransform();
 			const FVector L=M.InverseTransformPosition(P->GetActorLocation());
-			const int32 Z=R->Nave?16:R->Orilla?15:R->Salas?4+int32(T/33):R->Anillos?R->Anillo:int32(T/37.5);
+			const int32 Z=R->Explanada?0:R->Nave?16:R->Orilla?15:R->Salas?4+int32(T/33):R->Anillos?R->Anillo:int32(T/37.5);
 			auto& Ruta=R->Ruta;
 			auto Saltar=[&](FVector Pie){
 				P->GetMovementComponent()->StopMovementImmediately();
@@ -122,7 +124,19 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			if(Z!=R->Zona)
 			{
 				R->Zona=Z; Ruta.Reset(); R->Indice=1; R->FallosAlEntrar=R->Fallos;
-				if(Z==0) Ruta={{-4120,0,0},{-3440,512,0},{-2390,640,0},{-1010,535,0},{1120,0,0},{2200,0,0},{3900,0,0}};
+				if(R->Explanada)
+				{
+					// Sondear el tramo original a la altura del centro del tambor.
+					FHitResult H;
+					if(GetWorld()->LineTraceSingleByChannel(H,M.TransformPosition(FVector(-3440,590,81)),M.TransformPosition(FVector(-2390,590,81)),ECC_Pawn,FCollisionQueryParams(NAME_None,false,P)))
+					{
+						const auto* Pieza=Cast<UStaticMeshComponent>(H.GetComponent());
+						UE_LOG(LogTemp,Display,TEXT("EXPLANADA_TOPE actor=%s componente=%s malla=%s local=%s"),
+							*GetNameSafe(H.GetActor()),*GetNameSafe(H.GetComponent()),*GetNameSafe(Pieza?Pieza->GetStaticMesh():nullptr),*M.InverseTransformPosition(H.ImpactPoint).ToString());
+					}
+				}
+				// Evitar el eje del carrete y el haz de tubos. En la vuelta probar el lado del riel.
+				if(Z==0) Ruta={{-4120,0,0},{-3440,512,0},{-3270,360,0},{-2290,360,0},{-1010,535,0},{-160,568,0},{630,410,0},{1830,0,0},{2200,0,0},{3900,0,0}};
 				if(Z==1) Ruta={{-4200,-505,0},{-2530,-710,0},{-1920,-533,0},{-770,-600,0},{0,-1380,0},{-1550,-1840,0},{-3780,-1720,0}};
 				if(Z==2 || Z==3)
 				{
@@ -170,10 +184,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 					Ruta.Append(TArray<FVector>{{14500,0,-3000},{15600,0,-3300},{17100,0,-3700},{18500,0,-3700},{20500,0,-3700},{22300,0,-3700}});
 				}
 				if(R->Tunel) Ruta={{-7960,2140,0},{-9230,2140,0},{-10400,2140,0},{-12050,2140,0}};
-				for(int I=Ruta.Num()-2;I>=0;--I) Ruta.Add(FVector(Ruta[I]));
+				for(int I=Ruta.Num()-2;I>=0;--I)
+				{
+					FVector Vuelta=Ruta[I];
+					if(Z==0 && (I==2 || I==3)) Vuelta.Y=830;
+					Ruta.Add(Vuelta);
+				}
 				Saltar(Ruta[0]);
 				return;
 			}
+			if(R->Explanada && !R->FotoTorno && T>=3) { R->FotoTorno=true; FotoViaje(TEXT("ExplanadaTorno")); }
 			if(R->Foto!=int(T/6))
 			{
 				R->Foto=int(T/6);
@@ -185,10 +205,11 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			const bool SaltoIsla=R->Anillos && (Z==11 || Z==13) && R->Indice>0 && FVector::Dist2D(Ruta[R->Indice],Ruta[R->Indice-1])>420;
 			if(Delta.Size2D()<65 && FMath::Abs(Delta.Z+95)<170 && (!SaltoIsla || (Caminante && Caminante->GetCharacterMovement()->IsMovingOnGround())))
 			{
-				if(R->Nave && R->Indice==Ruta.Num()-1)
+				if((R->Nave || R->Explanada) && R->Indice==Ruta.Num()-1)
 				{
 					R->Finalizado=true;
-					UE_LOG(LogTemp,Display,TEXT("PASEO_NAVE_OK segundos=%.2f puntos=%d"),T,R->Indice);
+					if(R->Explanada) { UE_LOG(LogTemp,Display,TEXT("EXPLANADA_OK segundos=%.2f puntos=%d"),T,R->Indice); }
+					else { UE_LOG(LogTemp,Display,TEXT("PASEO_NAVE_OK segundos=%.2f puntos=%d"),T,R->Indice); }
 					GEngine->Exec(GetWorld(),TEXT("quit"));
 					return;
 				}
@@ -216,7 +237,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			if(T-R->Ultimo>1.6 || Delta.Size2D()>4100 || FMath::Abs(Delta.Z)>1050)
 			{
 				++R->Fallos;
-				if(R->Nave)
+				if(R->Nave || R->Explanada)
 				{
 					FHitResult Tope;
 					const FVector Desde=P->GetActorLocation()-FVector(0,0,24);
@@ -224,7 +245,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 						UE_LOG(LogTemp,Display,TEXT("OBSTACULO %s %s normal=%s"),*GetNameSafe(Tope.GetActor()),*GetNameSafe(Tope.GetComponent()),*Tope.ImpactNormal.ToString());
 				}
 				UE_LOG(LogTemp,Display,TEXT("ATASCO t=%.1f zona=%d punto=%d local=%s destino=%s"),T,Z,R->Indice,*L.ToString(),*Ruta[R->Indice].ToString());
-				if(R->Nave || R->Tunel){ R->Finalizado=true; GEngine->Exec(GetWorld(),TEXT("quit")); return; }
+				if(R->Explanada || R->Nave || R->Tunel){ R->Finalizado=true; GEngine->Exec(GetWorld(),TEXT("quit")); return; }
 				if(R->Anillos && R->Indice==Ruta.Num()-1){ ++R->Anillo; return; }
 				Saltar(Ruta[R->Indice]);
 				R->Indice=(R->Indice+1)%Ruta.Num();
