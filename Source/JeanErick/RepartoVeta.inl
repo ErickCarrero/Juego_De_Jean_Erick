@@ -3,6 +3,8 @@
 namespace RepartoVeta
 {
 	enum ESector { Colonia, Tunel, Pozo, Galerias, Alta1, Alta2, Operaciones, Baja1, Baja2, Baja3, Gruta, Repisa, Sima, Total };
+	// La rampa del segundo anillo inferior da hasta 4,4 cm en los apoyos.
+	constexpr double ToleranciaPie(int32 Sector){return Sector==Baja2 ? 4.5 : 2.;}
 	const TCHAR* const Nombres[]={TEXT("colonia"),TEXT("tunel"),TEXT("pozo"),TEXT("galerias"),
 		TEXT("alta1"),TEXT("alta2"),TEXT("operaciones"),TEXT("baja1"),TEXT("baja2"),TEXT("baja3"),TEXT("gruta"),TEXT("repisa"),TEXT("sima")};
 
@@ -115,12 +117,19 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 		Salida=Mundo.InverseTransformPosition(H.ImpactPoint);
 		return FMath::Abs(Salida.Z-Local.Z)<39;
 	};
-	auto Acceso=[&](const RV::FSitio& Sitio,FVector& Pos,FVector& Frente,FVector& Inicio){
+	auto Acceso=[&](int32 Sector,const RV::FSitio& Sitio,FVector& Pos,FVector& Frente,FVector& Inicio){
 		if(!Piso(Sitio.Lateral,Pos)) return false;
 		for(int X:{-68,68}) for(int Y:{-42,42})
 		{
 			FVector Apoyo;
 			if(!Piso(Pos+FVector(X,Y,0),Apoyo) || FMath::Abs(Apoyo.Z-Pos.Z)>12) return false;
+		}
+		// Las esquinas exteriores no coinciden con las cuatro patas de CrearBotin.py.
+		// Rechazar los bordes de rampa que dejan una pata suspendida o enterrada.
+		for(int X:{-54,54}) for(int Y:{-28,28})
+		{
+			FVector Pie;
+			if(!Piso(Pos+FVector(X,Y,0),Pie) || FMath::Abs(Pie.Z-Pos.Z)>RV::ToleranciaPie(Sector)) return false;
 		}
 		if(GetWorld()->OverlapBlockingTestByChannel(Mundo.TransformPosition(Pos+FVector(0,0,86)),
 			Mundo.GetRotation(),ECC_Pawn,FCollisionShape::MakeBox(FVector(79,59,79)),Q)) return false;
@@ -197,7 +206,7 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 				if(Rieles.ContainsByPredicate([&](const FTramoVia& T){
 					return FVector::DistSquared(Lugar,FMath::ClosestPointOnSegment(Lugar,T.A,T.B))<155*155;})) continue;
 				FVector Pos,Frente,Inicio;
-				if(!Acceso(Sitio,Pos,Frente,Inicio)) continue;
+				if(!Acceso(Sector,Sitio,Pos,Frente,Inicio)) continue;
 				const int32 Turno=Cofres.Num()%UE_ARRAY_COUNT(Premios);
 				if(Turno==0) for(int32 I=UE_ARRAY_COUNT(Premios)-1;I>0;--I) Swap(Premios[I],Premios[AzarFauna.RandRange(0,I)]);
 				FCofreVeta& C=Cofres.AddDefaulted_GetRef();
@@ -376,6 +385,22 @@ void APlanetaMinas::RevisarRepartos()
 	const FTransform Mundo=GetActorTransform();
 	const FRandomStream Original=AzarFauna;
 	int Fallos=0,Total=0,Minas=0,Cercanas=0,PeorSemilla=0;
+	int Desnivelados=0;
+	double MaxHueco=0;
+	auto Hueco=[&](FVector Base,UBoxComponent* Tope){
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(PatasCofreQA),false);
+		if(Tope) Q.AddIgnoredComponent(Tope);
+		double Error=0;
+		for(int X:{-54,54}) for(int Y:{-28,28})
+		{
+			const FVector Pie=Mundo.TransformPosition(Base+FVector(X,Y,0));
+			FHitResult H;
+			if(!GetWorld()->LineTraceSingleByChannel(H,Pie+FVector(0,0,18),Pie-FVector(0,0,18),ECC_Visibility,Q)
+				|| !SoporteVeta(H)) return 99.;
+			Error=FMath::Max(Error,FMath::Abs(Pie.Z-H.ImpactPoint.Z));
+		}
+		return Error;
+	};
 	double Minima=1.e9,Gruta=1.e9;
 	TSet<int32> Sectores;
 	int32 Cantidad=32;
@@ -390,6 +415,10 @@ void APlanetaMinas::RevisarRepartos()
 		for(const auto& C:Cofres)
 		{
 			Sectores.Add(C.Sector);
+			const double Error=Hueco(C.Pos,C.Tope.Get());
+			if(Error>MaxHueco) UE_LOG(LogTemp,Display,TEXT("PATAS_QA semilla=%d zona=%s cm=%.2f pos=%s"),Semilla,RV::Nombres[C.Sector],Error,*C.Pos.ToString());
+			MaxHueco=FMath::Max(MaxHueco,Error);
+			if(Error>RV::ToleranciaPie(C.Sector)){++Desnivelados; ++Inseguras;}
 			Alta|=C.Sector==RV::Alta1 || C.Sector==RV::Alta2;
 			Baja|=C.Sector>=RV::Baja1 && C.Sector<=RV::Baja3;
 			Colonia|=C.Sector==RV::Colonia;
@@ -445,6 +474,8 @@ void APlanetaMinas::RevisarRepartos()
 		for(const auto& M:Trampas) UE_LOG(LogTemp,Display,TEXT("FOTO_CRISTAL n=%d pos=%s"),Foto,*M.Pos.ToString());
 	}
 	AzarFauna=Original;
+	if(Cantidad>=256 && Sectores.Num()!=RV::Total) ++Fallos;
+	UE_LOG(LogTemp,Display,TEXT("APOYO_COFRES desnivelados=%d maximo=%.2f"),Desnivelados,MaxHueco);
 	UE_LOG(LogTemp,Display,TEXT("SERIE_QA cofres=%d minas=%d sectores=%d fallos=%d"),Total,Minas,Sectores.Num(),Fallos);
 }
 #endif

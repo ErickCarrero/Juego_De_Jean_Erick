@@ -2,9 +2,9 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Revisar apoyo del cofre de superficie a la izquierda de Filo en FuerteRed3C/Saved/Fuerte26.png. Confirmar altura real antes de modificar el anclaje.
-
 ## Verificado
+
+- [x] 10:27 AST · Apoyo de cofres. La referencia de FuerteRed3C dio solo 0,49 cm de desnivel de colisión. En los anillos sí hubo hasta 11,57 cm. Comprobar cuatro apoyos reales antes de colocar. Margen de 2 cm salvo Baja2 (4,5 cm por la rampa, con 3,9 desaparecía el sector). -SinMenu -ValidarVeta -SerieBotin -SemillasQA=256 DX11, Patas1 y Patas6, FotosViaje/Baja. Máximo final 4,40 cm, 2560 cofres, 1280 minas, 13 sectores, 0 fallos. Pendiente comprobar recorrido del vagón junto al cofre con dos jugadores.
 
 - [x] 10:15 AST · Cofres. Se corrigió la tapa separada del cuerpo anclando el giro al borde del modelo. En cooperativo abre hacia fuera del acceso. -RedQA -RedBotinQA -Pacifico, dos perfiles locales. BisagraAC/Saved/Red.png frente a BisagraBC/Saved/Red.png. Ambos extremos registraron Y relativa de -35,8 cm, dos solicitudes solo consumieron una llave y repartieron dos premios. Sin audio en la prueba. Pendiente comprobar de oído al entrar tarde y revisar el suelo en la colonia.
 
