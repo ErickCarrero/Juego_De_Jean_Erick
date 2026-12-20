@@ -1,3 +1,79 @@
+#if !UE_BUILD_SHIPPING
+if(FParse::Param(FCommandLine::Get(),TEXT("CazaVias")) && !DirectorioVeta.IsEmpty())
+{
+	Planeta->FijarPacifico(true);
+	auto Pasan=MakeShared<int>(0);
+	for(int Caso=0;Caso<14;++Caso)
+	{
+		const float Inicio=1.f+Caso*7.f;
+		Despues(Inicio,[this,P,PCV,Ir,Caso,Pasan](){
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			if(!K) return;
+			K->FijarVida(K->VidaMaxima());
+			const bool Vano=Caso>=10;
+			const int Nivel=Vano?(Caso<12?2:4):Caso/2;
+			auto Eje=[Nivel,Vano](double A){
+				const int N=Nivel-2;
+				auto Nodo=[N](double I){
+					const double R=N<0?4860.:4580.-110*N;
+					const double H=N<0?(N==-2?1740.:3620.):-3980.-1880*N+300*FMath::Sin(I*UE_DOUBLE_PI/4+N);
+					return FVector(8450-R*FMath::Cos(I*UE_DOUBLE_PI/12),-R*FMath::Sin(I*UE_DOUBLE_PI/12),H);
+				};
+				if(Vano) return Nodo(A);
+				const int I=FMath::FloorToInt(A);
+				return FMath::Lerp(Nodo(I),Nodo(I+1),A-I);
+			};
+			const double Lado=(Caso%2?1:-1)*(Vano?.25:.56);
+			const double Curva=Vano?3.5:Nivel<2?10.:Nivel==4?10.5:11.5;
+			FVector Pie=Eje(Curva+Lado),Salida=Eje(Curva-Lado);
+			// En las islas, situar a ambos dentro del alcance de carga pero separados por el hueco.
+			if(Vano)
+			{
+				const FVector Paso=(Salida-Pie).GetSafeNormal2D()*64.;
+				Pie+=Paso;
+				Salida-=Paso;
+			}
+			const FTransform Mundo=Planeta->GetActorTransform();
+			const FRotator Mirada=(Salida-Pie).Rotation();
+			Ir(Pie,Mirada.Yaw);
+			PCV->SetControlRotation(FRotator(Mirada.Pitch-24,Mirada.Yaw-30,0));
+			FActorSpawnParameters Params;
+			Params.Owner=Planeta.Get();
+			Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			TWeakObjectPtr<AMonstruoPrueba> M=GetWorld()->SpawnActor<AMonstruoPrueba>(Mundo.TransformPosition(Salida+FVector(0,0,55)),(-Mirada.Vector()).Rotation(),Params);
+			if(!M.IsValid()) return;
+			M->PausarHostilidad(false);
+			auto SinApoyo=MakeShared<int>(0);
+			for(int J=1;J<=60;++J)
+			{
+				Despues(J*.1f,[this,M,P,K,Caso,J,Pasan,SinApoyo,Mundo,Pie,Vano,Salida](){
+					if(!M.IsValid()) return;
+					const FVector Pos=M->GetActorLocation();
+					const FVector Local=Mundo.InverseTransformPosition(Pos);
+					const FVector Meta=Mundo.InverseTransformPosition(P->GetActorLocation());
+					const double D=FVector::Dist2D(Local,Meta);
+					if(!GetWorld()->LineTraceTestByChannel(Pos+FVector(0,0,18),Pos-FVector(0,0,35),ECC_Visibility,
+						FCollisionQueryParams(NAME_None,false,M.Get()))) ++*SinApoyo;
+					if(J==13 || J==26 || J==55) FotoViaje(FString::Printf(TEXT("Caza%d_%d"),Caso,J));
+					const bool Golpe=K->VidaActual()<K->VidaMaxima();
+					if(!Golpe && J<60) return;
+					const bool Llego=Vano?(!Golpe && FVector::Dist2D(Local,Salida)<210 && D>240 && D<=538):(Golpe && D<=245);
+					const bool Ok=Llego && !*SinApoyo && FVector::Dist2D(Meta,Pie)<115 && FMath::Abs(Meta.Z-Pie.Z-92)<70
+						&& FMath::Abs(Meta.Z-Local.Z)<320;
+					if(Ok) ++*Pasan;
+					UE_LOG(LogTemp,Display,TEXT("CAZA_QA caso=%d ok=%d t=%d distancia=%.0f sinApoyo=%d pie=%s meta=%s"),Caso,Ok,J,D,*SinApoyo,*Local.ToString(),*Meta.ToString());
+					M->Destroy();
+				});
+			}
+		});
+	}
+	Despues(99.f,[this,Pasan](){
+		UE_LOG(LogTemp,Display,TEXT("CAZA_FIN aprobadas=%d/14"),*Pasan);
+		GEngine->Exec(GetWorld(),TEXT("quit"));
+	});
+	return;
+}
+#endif
 // Dentro de ValidarVeta, con perfil de pruebas explícito. Duración de reloj real.
 if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.IsEmpty())
 {
