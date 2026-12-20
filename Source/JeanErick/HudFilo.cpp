@@ -1188,6 +1188,9 @@ void SHudFilo::RefrescarObjetivos()
 				Cuenta+=IdiomaJE::Tr(Yo->Arquero?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común")),Pagado,Equipo->MetaCuota),Cumplida});
+			if(!Yo->ZonaRed && Yo->CofresTotales>0)
+				Lista.Add({JE_FORMATO("Cofres de equipo  %d/%d","Team chests  %d/%d",Yo->CofresAbiertos,Yo->CofresTotales),
+					Yo->CofresAbiertos==Yo->CofresTotales});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?JE_FORMATO("Autoguardado · Equipo %d", "Autosave · Crew %d",Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
 			if(Yo->EnMostrador && Venta>0) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta),false});
 			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});

@@ -106,6 +106,8 @@ public:
 	UFUNCTION(NetMulticast,Unreliable) void OirBocina(FVector_NetQuantize Punto);
 private:
 	friend class SHudFilo;
+	// Cada jugador cuenta los cofres replicados durante su búsqueda de botín.
+	int32 CofresAbiertos=0, CofresTotales=0;
 	friend class APartidaVeta;
 	// El anfitrión conserva las cuentas de la sesión. X = Filo, Y = Archer.
 	UPROPERTY(Replicated) FIntPoint Creditos=FIntPoint::ZeroValue;

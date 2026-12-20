@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
+- [ ] Revisar el icono de Micelio reparador en patrulla (aparecen las letras MR en PrioridadBC/Saved/Red.png). Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 14:46 AST · Dos cofres al alcance en patrulla. Ahora E da prioridad al más cercano con llave compatible y el HUD de la mina cuenta los abiertos por todo el equipo. Dos procesos reales locales con -RedQA -RedBotinQA -DosCofresQA -Pacifico -PktLag=80. En PrioridadAC indicaba falta de llave rara aunque había una común utilizable. En PrioridadBC, la petición duplicada abrió una vez y dio dos premios. Ambos HUD indicaron 1/17 (incluye dos cofres de prueba). Con -SinLlaveQA -BotinEN, PrioridadSinC conservó la llave común y no abrió el raro ni el épico. Capturas Saved/Llave.png y Saved/Red.png.
 
 - [x] 14:37 AST · E durante la rueda de gestos. -RedQA -RedBotinQA -RedGestoQA -PktLag=80 en dos procesos locales, entrada simulada de Archer junto al cofre. GestoCofreA consumía la llave con la rueda abierta. GestoCofreB conservó la llave y solo abrió con la segunda pulsación tras cerrar (Saved/Interaccion1.png y 2). En solitario -ValidarVeta -PruebaMinaViva -GaleriaFiloQA -PremioQA=1 -CofreSocialQA -Pacifico, GestoSoloA con teclas B y E inyectadas. Filo dejó la nodachi disponible y la equipó tras soltar B y pulsar E de nuevo. Ver Saved/FotosViaje/Gesto, Premio y Tomado. Pendiente comprobar con mando y por Internet.
 

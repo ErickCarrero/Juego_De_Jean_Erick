@@ -1900,6 +1900,8 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 			const int32 GradoQA=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA")) ?
 				(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))?2:1) : 0;
 			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),GradoQA,true,true);
+			if(FParse::Param(FCommandLine::Get(),TEXT("DosCofresQA")))
+				ABotinRedVeta::Crear(this,FVector(-4260,102,0),1,true);
 		}
 #endif
 		if(GetNetMode()==NM_Client) return;

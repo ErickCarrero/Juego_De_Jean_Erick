@@ -577,7 +577,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		const bool SinLlave=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA"));
-		if(PasoQA==0 && (SinLlave || PuedeAbrir))
+		if(PasoQA==0 && (SinLlave || PuedeAbrir || FParse::Param(FCommandLine::Get(),TEXT("DosCofresQA"))))
 		{
 			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*IdiomaJE::Tr(Ayuda));
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(SinLlave?TEXT("SinLlave.png"):TEXT("Llave.png")),true,false);
@@ -887,13 +887,15 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 	ProximaBusqueda=Hora+.09f;
 	Cercano=nullptr;
 	if(Local) Ayuda=Hora<Hasta ? Aviso : FString();
-	if(K->bPasajero || K->bEmpujaCarga) return;
+	const bool PuedeInteractuar=!K->bPasajero && !K->bEmpujaCarga;
+	if(!PuedeInteractuar && !Local) return;
+	ABotinRedVeta* PorGrado[3]={};
 	int32 Abiertos=0,Total=0;
 	for(TActorIterator<ABotinRedVeta> It(GetWorld());It;++It)
 	{
 		if(It->Tipo>=3) ++Total;
 		if(It->Tipo>=6){++Abiertos;continue;}
-		if(!It->Alcance(Cuerpo)) continue;
+		if(!PuedeInteractuar || !It->Alcance(Cuerpo)) continue;
 		if(It->Tipo<3)
 		{
 			if(!HasAuthority()) continue;
@@ -901,9 +903,30 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 			UE_LOG(LogTemp,Display,TEXT("RED_LLAVE archer=%d grado=%d"),Arquero,It->Tipo);
 			It->Destroy();
 		}
-		else if(Local && (!Cercano.IsValid() || It->GetDistanceTo(Cuerpo)<Cercano->GetDistanceTo(Cuerpo))) Cercano=*It;
+		else if(Local)
+		{
+			auto*& Mejor=PorGrado[It->Tipo%3];
+			if(!Mejor || It->GetDistanceTo(Cuerpo)<Mejor->GetDistanceTo(Cuerpo)) Mejor=*It;
+		}
 	}
 	if(!Local) return;
+	CofresAbiertos=Abiertos;
+	CofresTotales=Total;
+	// Elegir después de recoger llaves para que el orden de actores no importe.
+	// A igualdad de compatibilidad se conserva el más cercano.
+	bool ConLlave=false;
+	for(auto* B:PorGrado)
+	{
+		if(!B) continue;
+		const bool Compatible=Claves[B->Tipo%3]>0;
+		if(!Cercano.IsValid() || (Compatible && !ConLlave) ||
+			(Compatible==ConLlave && B->GetDistanceTo(Cuerpo)<Cercano->GetDistanceTo(Cuerpo)))
+		{
+			Cercano=B;
+			ConLlave=Compatible;
+		}
+	}
+	if(!PuedeInteractuar) return;
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
