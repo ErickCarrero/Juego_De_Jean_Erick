@@ -12,6 +12,7 @@
 #include "MuestraVendible.h"
 #include "AracnidoVeta.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/BoxComponent.h"
 #include "Sistema/DatosJE.h"
 #include "Sistema/ComponenteCombateJE.h"
 #include "AudioJE.h"
@@ -439,11 +440,14 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	}
 #endif
 	if(K->EligiendoGesto()) return;
+	if(!K->bPasajero) HastaBajadaBloqueada=0;
 	if(K->bPasajero || (V && V->Encima(Cuerpo) && !K->ManosOcupadas()))
 	{
 		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
 		if(Ocupado){ Ayuda=TEXT("Asiento ocupado"); return; }
 		Ayuda=K->bPasajero ? (GuiaCruceta ? TEXT("Cruceta arriba · Bajar   |   Derecha · Bocina") : TEXT("E · Bajar   |   H · Bocina")) : TEXT("[E] Sentarse");
+		if(K->bPasajero && Hora<HastaBajadaBloqueada)
+			Ayuda=(IdiomaJE::Ingles()?TEXT("No safe footing. Move the cart."):TEXT("Sin apoyo seguro. Mueve el vagón."))+FString(TEXT("\n"))+IdiomaJE::Tr(Ayuda);
 		if(E) AlternarAsiento();
 		else if(K->bPasajero && (PC->WasInputKeyJustPressed(EKeys::H) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)))
 			PedirBocina();
@@ -865,6 +869,16 @@ void AExploradorVeta::OirBocina_Implementation(FVector_NetQuantize Punto)
 	if(!HasAuthority()) AudioJE::Mundo(this,TEXT("Via_Bocina"),Punto,.23f);
 }
 
+void AExploradorVeta::AvisarBajadaBloqueada_Implementation()
+{
+	if(!IsValid(Cuerpo)) return;
+	const float Ahora=GetWorld()->GetTimeSeconds();
+	// Bajar ya reproduce el freno en el anfitrión.
+	if(!HasAuthority() && Ahora>=HastaBajadaBloqueada)
+		AudioJE::Local(Cuerpo,TEXT("Via_Freno"),.28f);
+	HastaBajadaBloqueada=Ahora+1.8f;
+}
+
 void AExploradorVeta::AlternarAsiento_Implementation()
 {
 	const float T=GetWorld()->GetTimeSeconds();
@@ -872,7 +886,33 @@ void AExploradorVeta::AlternarAsiento_Implementation()
 	Uso=T;
 	if(auto* V=Mina->Carretilla.Get())
 	{
-		if(V->Lleva(Cuerpo)) V->Bajar();
+		if(V->Lleva(Cuerpo))
+		{
+#if !UE_BUILD_SHIPPING
+			// PRUEBA: bloquear solo el barrido de la primera bajada, sin persistir geometría.
+			UBoxComponent* Tope=nullptr;
+			if(!PruebaBajo && FParse::Param(FCommandLine::Get(),TEXT("SalidaCarroQA")) &&
+				FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+				FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			{
+				PruebaBajo=true;
+				Tope=NewObject<UBoxComponent>(this);
+				Tope->InitBoxExtent(FVector(290,290,55));
+				Tope->SetWorldLocation(V->GetActorLocation()+FVector(0,0,120));
+				Tope->SetGenerateOverlapEvents(false);
+				Tope->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+				Tope->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+				Tope->RegisterComponent();
+			}
+#endif
+			const bool Bajo=V->Bajar();
+			if(!Bajo) AvisarBajadaBloqueada();
+#if !UE_BUILD_SHIPPING
+			if(Tope) Tope->DestroyComponent();
+			if(FParse::Param(FCommandLine::Get(),TEXT("SalidaCarroQA")))
+				UE_LOG(LogTemp,Display,TEXT("BAJADA_QA tope=%d bajo=%d"),Tope!=nullptr,Bajo);
+#endif
+		}
 		else if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>(); K && !K->EstaMuerto() && !K->ManosOcupadas()) V->Montar(Cuerpo);
 	}
 }
@@ -1797,7 +1837,21 @@ void AExploradorVeta::Tick(float Dt)
 					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 						if(It->Arquero && It->Montado) V->Guiar(Cuerpo,0,1);
 				if(Arquero && Hora>(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 6.5f : 2.5f) && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
-				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
+				if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("SalidaCarroQA")))
+				{
+					if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
+					if((Hora>5 && PasoQA==0) || (Hora>8 && PasoQA==1)){AlternarAsiento(); ++PasoQA;}
+					if(Hora>4 && Hora<10) M=1;
+					for(int Toma : {6,9})
+					{
+						if(Hora>=Toma && Hora-Dt<Toma)
+						{
+							UE_LOG(LogTemp,Display,TEXT("BAJADA_QA t=%d asiento=%d tensando=%d ayuda=%s"),Toma,K->bPasajero,K->Tensando,*Ayuda);
+							FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Salida%d.png"),Toma),true,false);
+						}
+					}
+				}
+				else if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
 			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
 			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
