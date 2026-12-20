@@ -500,7 +500,8 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		else if(Lleva) Texto=Rampa?TEXT("[E] Extraer"):TEXT("[E] Soltar");
 		else
 		{
-			if(!PuedeAbrir && Mejor) Texto=TEXT("[E] ")+Mejor->Nombre;
+			if(!PuedeAbrir && Mejor)
+				Texto=JE_FORMATO("[E] Recoger %s · %d cr","[E] Pick up %s · %d cr",*IdiomaJE::Tr(Mejor->Nombre),Mejor->Valor);
 			else if(!PuedeAbrir && Rampa) Texto=TEXT("[E] Subir a la nave");
 			else if(Carro && !Cercano.IsValid()) Texto=TEXT("Sube al vagón para sentarte");
 			if(GradoCofre!=INDEX_NONE)
@@ -516,6 +517,12 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			}
 		}
 	}
+	// Desde atrás la capa oculta la carga. Conservar su identidad hasta descargarla.
+	if(Lleva && !Maquina)
+	{
+		if(const auto* Muestra=K->CargaManual.Get())
+			Texto+=FString::Printf(TEXT("\n%s · %d cr"),*IdiomaJE::Tr(Muestra->Nombre),Muestra->Valor);
+	}
 	if(Texto.IsEmpty()) Texto=Mina->EstadoElevador(Cuerpo);
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
 #if !UE_BUILD_SHIPPING
@@ -525,7 +532,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		const bool SinLlave=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA"));
 		if(PasoQA==0 && (SinLlave || PuedeAbrir))
 		{
-			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*Ayuda);
+			UE_LOG(LogTemp,Display,TEXT("COFRE_AVISO antes=%s"),*IdiomaJE::Tr(Ayuda));
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(SinLlave?TEXT("SinLlave.png"):TEXT("Llave.png")),true,false);
 			PasoQA=1;
 		}
@@ -534,6 +541,17 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			E=true;
 			if(!SinLlave) Abrir(Cercano.Get()); // Duplicar la petición normal de E.
 			PasoQA=2;
+		}
+		else if(PasoQA==2 && Hora>4.f && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")))
+		{
+			UE_LOG(LogTemp,Display,TEXT("MUESTRA_COFRE manos=%d rampa=%d zona=%d"),K->ManosOcupadas(),Rampa,ZonaRed);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Tomada.png"),true,false);
+			PasoQA=3;
+		}
+		else if(PasoQA==3 && Hora>5.f && Lleva && Rampa && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")))
+		{
+			E=true;
+			PasoQA=4;
 		}
 	}
 #endif

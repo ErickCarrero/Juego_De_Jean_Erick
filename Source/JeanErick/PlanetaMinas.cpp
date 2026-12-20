@@ -374,6 +374,10 @@ void APlanetaMinas::PrepararExpedicion()
 	#if !UE_BUILD_SHIPPING
 	if((FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) || FParse::Param(FCommandLine::Get(),TEXT("DisputaQA"))) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		Recurso(FVector(-4130,1570,80),TEXT("Cristal raro"),70,false);
+	if(GetNetMode()==NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("MuestraCofreQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+		FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		Recurso(FVector(-4255,81,65),TEXT("Cristal raro"),70,false);
 #endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,-190,80),TEXT("Huevo de bicho"),95,true);
