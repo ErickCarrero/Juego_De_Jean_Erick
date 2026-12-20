@@ -1008,11 +1008,33 @@ void AExploradorVeta::AvisarVeneno_Implementation(float Perdida)
 #endif
 }
 
+// Comparar las dos muestras del servidor. Los atributos locales pueden
+// haberse actualizado antes de recibir Salud y el aviso visual puede perderse.
+void AExploradorVeta::AlCambiarSalud(float AnteriorSalud)
+{
+	if(Salud>=AnteriorSalud || !IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
+	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
+	if(!K) return;
+	if(K->GestoActual.IsValid()) K->MostrarGesto(Cuerpo->GetMesh()->GetAnimInstance(),0);
+	auto* PC=Cast<APlayerController>(Cuerpo->GetController());
+	K->CerrarRueda(PC);
+	K->CerrarRetrato(PC);
+}
+
 void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool ConRumbo)
 {
 	if(!IsValid(Cuerpo) || !Cuerpo->IsLocallyControlled()) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto()) return;
+#if !UE_BUILD_SHIPPING
+	// Simular pérdida del aviso cosmético sin perder la replicación de salud.
+	if(FParse::Param(FCommandLine::Get(),TEXT("GestoHeridaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		UE_LOG(LogTemp,Display,TEXT("GESTO_QA aviso omitido"));
+		return;
+	}
+#endif
 	if(ConRumbo) K->MarcarHerida(Rumbo);
 	K->Destello=1.f;
 	K->SinDano=0.f;
@@ -1112,7 +1134,7 @@ void AExploradorVeta::Tick(float Dt)
 	else
 	{
 		auto* Anim=Cuerpo->GetMesh()->GetAnimInstance();
-		if(HasAuthority() && GestoRed && (K->EstaMuerto() || Montado || Conduce || K->ManosOcupadas() ||
+		if(HasAuthority() && GestoRed && (K->VidaActual()<Salud || K->EstaMuerto() || Montado || Conduce || K->ManosOcupadas() ||
 			Cuerpo->GetVelocity().Size2D()>15 || !Cuerpo->GetCharacterMovement()->IsMovingOnGround() ||
 			(Acciones & (Arquero ? 31 : 63)))) GestoRed=0;
 		if(Anim && UltimoGesto!=GestoRed)
@@ -1130,6 +1152,18 @@ void AExploradorVeta::Tick(float Dt)
 	{
 		if(!InicioQA) InicioQA=Hora;
 		const int32 Segundo=int32(Hora-InicioQA);
+		if(HasAuthority() && FParse::Param(FCommandLine::Get(),TEXT("GestoHeridaQA")) && K->IdGesto==2 && K->GestoActual.IsValid())
+		{
+			if(!PasoQA){ PasoQA=1; InicioAsientoQA=Hora; }
+			if(PasoQA==1 && Hora-InicioAsientoQA>=1.f)
+			{
+				PasoQA=2;
+				IniciarMarcha();
+				const float Antes=K->VidaActual();
+				K->RecibirGolpe(nullptr,24,true,Cuerpo->GetActorLocation()+FVector(60,0,0));
+				UE_LOG(LogTemp,Display,TEXT("GESTO_QA impacto=%.1f"),Antes-K->VidaActual());
+			}
+		}
 		if(Local && PC && Segundo>=3 && FParse::Param(FCommandLine::Get(),TEXT("GestoFiloQA")))
 			PC->SetControlRotation(FRotator(-9,176,0));
 		if(Segundo!=int32(Hora-InicioQA-Dt) && (Segundo==5 || Segundo==8 || Segundo==12 || Segundo==14))
@@ -1674,7 +1708,7 @@ void AExploradorVeta::Tick(float Dt)
 				if(!Arquero && Hora>1)
 					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 						if(It->Arquero && It->Montado) V->Guiar(Cuerpo,0,1);
-				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
+				if(Arquero && Hora>(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 6.5f : 2.5f) && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
 			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);

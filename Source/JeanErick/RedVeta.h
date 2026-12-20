@@ -64,7 +64,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
 	UPROPERTY(Replicated) bool Arquero=false;
-	UPROPERTY(Replicated) float Salud=100;
+	UPROPERTY(ReplicatedUsing=AlCambiarSalud) float Salud=100;
+	UFUNCTION() void AlCambiarSalud(float AnteriorSalud);
 	UPROPERTY(Replicated) float SaludMaxima=100;
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
