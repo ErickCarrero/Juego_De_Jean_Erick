@@ -74,6 +74,8 @@ public:
 
 private:
 	TWeakObjectPtr<class AExploradorVeta> YoEnRed, SocioEnRed;
+	bool bSocioPresente=false;
+	double FinAvisoSocio=0.;
 	TStrongObjectPtr<UTexture2D> Retratos[2];
 	FSlateBrush Caras[2];
 	/** Arriba a la derecha (estilo RoR2): shift, tiempo, nivel de los enemigos, bajas y objetivos. */

@@ -768,7 +768,15 @@ void AExploradorVeta::ProbarRuta(float Hora)
 	case 10: if(Arquero) Operar(Diez,nullptr);break;
 	case 11: if(!Arquero) Operar(Completar,nullptr);break;
 	case 12: FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventas.png"),true,false); EsperaQA=1.6f;break;
-	case 13: Situar(Puerto->PosicionPuertaNave()+FVector(-212,85,0),0);break;
+	case 13:
+		if(FParse::Param(FCommandLine::Get(),TEXT("ReingresoPuertoQA")))
+		{
+			if(Arquero) GEngine->Exec(GetWorld(),TEXT("quit"));
+			Etapa=20; // El anfitrión permanece en la tienda hasta que vuelva el invitado.
+			return;
+		}
+		Situar(Puerto->PosicionPuertaNave()+FVector(-212,85,0),0);
+		break;
 	case 14: Cruzar(2,false);break;
 	case 15: Situar(Base->PosicionConsolaCentral()+FVector(-210,0,0),0);break;
 	case 16: if(Arquero) Cruzar(1,true); EsperaQA=3.6f;break;
@@ -853,7 +861,7 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(Arquero?FVector(-4205,1737,224):FVector(-4337,1783,104)),FRotator(0,-19.44,0));
-			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			if(Arquero && ZonaRed==0 && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4255,1595,104)),FRotator::ZeroRotator);
 #endif
 			PC->ClientSetRotation(FRotator(-12,0,0));
@@ -1069,6 +1077,19 @@ void AExploradorVeta::Tick(float Dt)
 		}
 	}
 	const bool EconomiaQA=Ensayo && FParse::Param(FCommandLine::Get(),TEXT("RedEconomiaQA"));
+	if(Local && Arquero && FParse::Param(FCommandLine::Get(),TEXT("ReingresoPuertoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("ReanudarQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+		FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && !PruebaSubio && Hora>5.f)
+	{
+		PruebaSubio=true;
+		const auto* J=Capitan();
+		const bool Cabina=Puerto.IsValid() && Puerto->Base.IsValid() && ZonaRed==1 &&
+			FVector::Dist(Cuerpo->GetActorLocation(),Puerto->Base->PuntoLlegada())<350;
+		const bool Cuenta=J && J->EnPuerto && J->Creditos.X==20 && J->Creditos.Y==10 && J->Aportes.X==240 &&
+			J->Aportes.Y==60 && J->Bodega==0 && J->ValorBodega==0;
+		UE_LOG(LogTemp,Display,TEXT("REINGRESO_QA cabina=%d cuenta=%d zona=%d"),Cabina,Cuenta,ZonaRed);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Reingreso.png"),true,false);
+	}
 	if(Local && FParse::Param(FCommandLine::Get(),TEXT("ReanudarQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && int(Hora)!=int(Hora-Dt))
 	{
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(!It->Arquero)
@@ -1185,6 +1206,18 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			const bool LlegadaQA=FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA"));
 			const bool Disputa=FParse::Param(FCommandLine::Get(),TEXT("DisputaQA"));
+			const bool Reingreso=FParse::Param(FCommandLine::Get(),TEXT("ReingresoPuertoQA"));
+			if(Reingreso && !Arquero && Etapa>19)
+			{
+				const bool Juntos=GetWorld()->GetNumPlayerControllers()==2;
+				if(!Juntos && !PruebaSubio){ PruebaSubio=true; Siguiente=Hora+.9f; }
+				if(PruebaSubio && Juntos && !PruebaBajo){ PruebaBajo=true; Siguiente=Hora+.9f; }
+				if(PruebaSubio && Siguiente>0 && Hora>Siguiente)
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Juntos?TEXT("Vuelve.png"):TEXT("Sale.png")),true,false);
+					Siguiente=0;
+				}
+			}
 			if(Disputa)
 			{
 				if(!Arquero && HasAuthority())
@@ -1259,8 +1292,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1273,7 +1306,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.
@@ -1307,7 +1340,7 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			// El invitado cierra a los 96 s de su propio reloj. Contar desde su llegada.
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
-			if(!Arquero && Hora>(EconomiaQA?65.f:Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!Arquero && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif

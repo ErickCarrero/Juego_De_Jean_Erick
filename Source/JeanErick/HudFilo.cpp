@@ -1142,6 +1142,22 @@ void SHudFilo::RefrescarObjetivos()
 			const int32 Pagado=Equipo->Aportes.X+Equipo->Aportes.Y;
 			const bool Cumplida=Pagado>=Equipo->MetaCuota;
 			Cuenta=JE_FORMATO("Tus créditos %d  ·  Aportaste %d", "Credits %d  ·  Contributed %d",Saldo,Aportado);
+			if(Yo==Equipo)
+			{
+				const double Ahora=FPlatformTime::Seconds();
+				if(bSocioPresente!=SocioEnRed.IsValid())
+				{
+					bSocioPresente=SocioEnRed.IsValid();
+					FinAvisoSocio=Ahora+3.;
+				}
+				if(Ahora<FinAvisoSocio)
+				{
+					Cuenta+=TEXT("\n");
+					Cuenta+=bSocioPresente
+						? (IdiomaJE::Ingles()?TEXT("Teammate connected"):TEXT("Compañero conectado"))
+						: (IdiomaJE::Ingles()?TEXT("Teammate disconnected"):TEXT("Compañero desconectado"));
+				}
+			}
 			if(Equipo->PacificoPatrulla && !Yo->ZonaRed)
 			{
 				Cuenta+=TEXT("\n");
