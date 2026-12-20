@@ -10,7 +10,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			bool Orilla=Tunel || FParse::Param(FCommandLine::Get(),TEXT("SoloOrilla"));
 			bool Anillos=FParse::Param(FCommandLine::Get(),TEXT("CompletarAnillos"));
 			bool Salas=FParse::Param(FCommandLine::Get(),TEXT("SoloSalas"));
-			int32 Zona=-1,Indice=0,Foto=-1;
+			int32 Zona=-1,Indice=0,Foto=-1,Anillo=9,Fallos=0,FallosAlEntrar=0,Completos=0;
+			bool Finalizado=false;
 			FVector Control=FVector::ZeroVector;
 			TArray<FVector> Ruta;
 		};
@@ -19,8 +20,11 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 		FTimerHandle Timer;
 		GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[this,P,PCV,R](){
 			const double T=(R->Salas || R->Orilla || R->Anillos?GetWorld()->GetTimeSeconds():FPlatformTime::Seconds())-R->Inicio;
-			if(T>=(R->Orilla?44.:R->Salas?99.:R->Anillos?210.:600.))
+			if(R->Finalizado) return;
+			if(T>=(R->Orilla?44.:R->Salas?99.:R->Anillos?1200.:600.) || R->Anillo>13)
 			{
+				R->Finalizado=true;
+				if(R->Anillos) UE_LOG(LogTemp,Display,TEXT("ANILLO_QA completos=%d fallos=%d"),R->Completos,R->Fallos);
 				UE_LOG(LogTemp,Display,TEXT("PASEO_FIN segundos=%.2f"),T);
 				GEngine->Exec(GetWorld(),TEXT("quit"));
 				return;
@@ -31,7 +35,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			};
 			const FTransform M=Planeta->GetActorTransform();
 			const FVector L=M.InverseTransformPosition(P->GetActorLocation());
-			const int32 Z=R->Orilla?15:R->Salas?4+int32(T/33):R->Anillos?9+int32(T/42):int32(T/37.5);
+			const int32 Z=R->Orilla?15:R->Salas?4+int32(T/33):R->Anillos?R->Anillo:int32(T/37.5);
 			auto& Ruta=R->Ruta;
 			auto Saltar=[&](FVector Pie){
 				P->GetMovementComponent()->StopMovementImmediately();
@@ -40,7 +44,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			};
 			if(Z!=R->Zona)
 			{
-				R->Zona=Z; Ruta.Reset(); R->Indice=1;
+				R->Zona=Z; Ruta.Reset(); R->Indice=1; R->FallosAlEntrar=R->Fallos;
 				if(Z==0) Ruta={{-4120,0,0},{-3440,512,0},{-2390,640,0},{-1010,535,0},{1120,0,0},{2200,0,0},{3900,0,0}};
 				if(Z==1) Ruta={{-4200,-505,0},{-2530,-710,0},{-1920,-533,0},{-770,-600,0},{0,-1380,0},{-1550,-1840,0},{-3780,-1720,0}};
 				if(Z==2 || Z==3)
@@ -72,6 +76,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 				if(Z>=11 && Z<=13) for(int I=0;I<=96;++I)
 				{
 					const double J=I*.25+(R->Anillos?11.:0.);
+					// Los vanos 3 y 4 solo tienen apoyos en .25 y .75. Apuntar al centro de cada isla.
+					if(R->Anillos && Z!=12 && I>=64 && I<=72 && I%2==0) continue;
 					Ruta.Add(Polar(J,4580-110*(Z-11),-3980-1880*(Z-11)+300*FMath::Sin(J*UE_DOUBLE_PI/4+Z-11)));
 				}
 				if(Z==14) Ruta={{12950,0,-3000},{14500,0,-3000},{15600,0,-3300},{17100,0,-3700},{18500,0,-3700},{20500,0,-3700},{22300,0,-3700}};
@@ -88,7 +94,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 				UE_LOG(LogTemp,Display,TEXT("PASEO t=%.1f zona=%d punto=%d local=%s"),T,Z,R->Indice,*L.ToString());
 			}
 			const FVector Delta=Ruta[R->Indice]-L;
-			if(Delta.Size2D()<65 && FMath::Abs(Delta.Z+95)<170)
+			auto* Caminante=Cast<ACharacter>(P);
+			const bool SaltoIsla=R->Anillos && (Z==11 || Z==13) && R->Indice>0 && FVector::Dist2D(Ruta[R->Indice],Ruta[R->Indice-1])>420;
+			if(Delta.Size2D()<65 && FMath::Abs(Delta.Z+95)<170 && (!SaltoIsla || (Caminante && Caminante->GetCharacterMovement()->IsMovingOnGround())))
 			{
 				if(R->Tunel && R->Indice==Ruta.Num()-1)
 				{
@@ -96,7 +104,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 					GEngine->Exec(GetWorld(),TEXT("quit"));
 					return;
 				}
-				if(R->Indice==Ruta.Num()-1) UE_LOG(LogTemp,Display,TEXT("REGRESO_QA zona=%d"),Z);
+				if(R->Indice==Ruta.Num()-1)
+				{
+					UE_LOG(LogTemp,Display,TEXT("REGRESO_QA zona=%d"),Z);
+					if(R->Anillos)
+					{
+						if(R->Fallos==R->FallosAlEntrar) ++R->Completos;
+						++R->Anillo;
+						return;
+					}
+				}
 				R->Indice=(R->Indice+1)%Ruta.Num();
 				R->Ultimo=T;
 				return;
@@ -104,14 +121,29 @@ if(FParse::Param(FCommandLine::Get(),TEXT("RecorridoVeta")) && !DirectorioVeta.I
 			if(FVector::Dist2D(R->Control,L)>55){ R->Control=L; R->Ultimo=T; }
 			if(T-R->Ultimo>1.6 || Delta.Size2D()>4100 || FMath::Abs(Delta.Z)>1050)
 			{
+				++R->Fallos;
 				UE_LOG(LogTemp,Display,TEXT("ATASCO t=%.1f zona=%d punto=%d local=%s destino=%s"),T,Z,R->Indice,*L.ToString(),*Ruta[R->Indice].ToString());
 				if(R->Tunel){ GEngine->Exec(GetWorld(),TEXT("quit")); return; }
+				if(R->Anillos && R->Indice==Ruta.Num()-1){ ++R->Anillo; return; }
 				Saltar(Ruta[R->Indice]);
 				R->Indice=(R->Indice+1)%Ruta.Num();
 				return;
 			}
 			const FVector Dir=M.TransformVectorNoScale(Delta.GetSafeNormal2D());
-			if(Z==11 || Z==13)
+			if(SaltoIsla && Caminante)
+			{
+				auto* Mov=Caminante->GetCharacterMovement();
+				if(Mov->IsMovingOnGround() && Delta.Size2D()>310) Caminante->Jump();
+				else Caminante->StopJumping();
+				const FVector Rumbo=M.TransformVectorNoScale((Ruta[R->Indice]-Ruta[R->Indice-1]).GetSafeNormal2D());
+				PCV->SetControlRotation(FRotator(-22,Rumbo.Rotation().Yaw,0));
+				// Frenar al acercarse al centro de la isla para aterrizar antes del siguiente salto.
+				const FVector Objetivo=Dir*FMath::Min(400.,Delta.Size2D()*3.);
+				const FVector Error=Objetivo-Caminante->GetVelocity().GetSafeNormal2D()*Caminante->GetVelocity().Size2D();
+				if(P->GetPendingMovementInputVector().IsNearlyZero()) P->AddMovementInput(Error.GetSafeNormal2D(),FMath::Clamp(float(Error.Size2D()/100.),0.f,1.f));
+				return;
+			}
+			if(!R->Anillos && (Z==11 || Z==13))
 			{
 				// Saltar al detectar un hueco, sin alterar la gravedad ni el impulso.
 				if(auto* Ch=Cast<ACharacter>(P))
