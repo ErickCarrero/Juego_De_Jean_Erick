@@ -1825,6 +1825,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 	for(auto& C:Cofres)
 	{
 		if(!Semilla.IsSet()) Anteriores.Add(C.Pos);
+		if(C.HaloPremio.IsValid()) C.HaloPremio->DestroyComponent();
 		if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
 		if(C.Tapa.IsValid()) C.Tapa->DestroyComponent();
@@ -2341,15 +2342,24 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	{
 		C.DesdeApertura+=Dt;
 		const float T=FMath::Min(C.DesdeApertura/.48f,1.f);
-		// Mantener la pieza a un lado de la silueta al mirar de frente.
-		const FVector HaciaJugador=(C.Frente-C.Pos).GetSafeNormal2D();
-		const FVector Meta=C.Pos+HaciaJugador*92+FVector(-HaciaJugador.Y,HaciaJugador.X,0)*45+FVector(0,0,82);
-		const FVector Centro=FMath::Lerp(C.Pos+FVector(0,0,84),Meta,T)+FVector(0,0,273*T*(1-T)+4*FMath::Sin(Tiempo*3));
+		// La cámara mira por encima del hombro. Elevar la pieza sobre la tapa
+		// sin acercarla a la cápsula del jugador ni desplazarla hacia el carril.
+		const float Subida=1.f-FMath::Square(1.f-T);
+		const float Altura=FMath::Lerp(86.f,C.AlturaPremio,Subida)+
+			Subida*(12.f*FMath::Sin(T*UE_PI)+4.f*FMath::Sin(C.DesdeApertura*3.f));
+		const FVector Centro=C.Pos+FVector(0,0,Altura);
 		if(auto* M=C.Premio.Get())
 		{
-			const FRotator R(0,Tiempo*58,0);
+			const FRotator R(0,(C.Frente-C.Pos).Rotation().Yaw+38.f*C.DesdeApertura,0);
 			const FVector Origen=M->GetSkeletalMeshAsset()->GetBounds().Origin;
 			M->SetRelativeLocationAndRotation(Centro-R.RotateVector(Origen*M->GetRelativeScale3D()),R);
+			if(auto* Halo=C.HaloPremio.Get())
+			{
+				const double Radio=.48*Subida;
+				const double Abajo=12.+M->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Z*M->GetRelativeScale3D().Z;
+				Halo->SetRelativeLocationAndRotation(Centro-FVector(0,0,Abajo*Subida),FRotator(0,-52*C.DesdeApertura,0));
+				Halo->SetRelativeScale3D(FVector(Radio));
+			}
 		}
 	}
 	for(int32 I=Sueltas.Num()-1;I>=0;--I)
@@ -2515,6 +2525,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			if(C.Reliquia.IsValid()) Ayuda+=FString(TEXT(" + "))+C.Reliquia->Nombre.ToString();
 			if(!Usar || C.DesdeApertura<.48f) return true;
 			C.Recogido=true;
+			if(C.HaloPremio.IsValid()) C.HaloPremio->DestroyComponent();
 			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(Equipo->Lleva(C.Id) ? TEXT("Equipado · ") : TEXT("Arsenal · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
 			else { Creditos+=45; Premio=TEXT("Pieza repetida · +45 cr"); }
@@ -2539,10 +2550,33 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			M->SetSkeletalMesh(Modelo);
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			M->SetCanEverAffectNavigation(false);
-			M->SetRelativeLocation(C.Pos+FVector(0,0,90));
-			M->SetRelativeScale3D(FVector(43.f/FMath::Max(1.f,float(Modelo->GetBounds().BoxExtent.GetMax()))));
+			// Reservar el radio de la pieza y la oscilación bajo techos bajos.
+			const FVector Base=GetActorTransform().TransformPosition(C.Pos);
+			FHitResult Techo;
+			FCollisionQueryParams Filtro(SCENE_QUERY_STAT(TechoPremio),false,P);
+			if(C.Tope.IsValid()) Filtro.AddIgnoredComponent(C.Tope.Get());
+			if(GetWorld()->LineTraceSingleByChannel(Techo,Base+FVector(0,0,95),Base+FVector(0,0,270),ECC_Visibility,Filtro))
+				C.AlturaPremio=FMath::Clamp(float(Techo.ImpactPoint.Z-Base.Z)-52.f,110.f,218.f);
+			const float Escala=43.f/FMath::Max(1.f,float(Modelo->GetBounds().BoxExtent.GetMax()));
+			M->SetRelativeScale3D(FVector(Escala));
+			M->SetRelativeLocation(C.Pos+FVector(0,0,86)-Modelo->GetBounds().Origin*Escala);
 			M->RegisterComponent();
 			C.Premio=M;
+			if(auto* Orla=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_Orla.SM_Orla")))
+			{
+				auto* Halo=NewObject<UStaticMeshComponent>(this);
+				Halo->SetupAttachment(GetRootComponent());
+				Halo->SetStaticMesh(Orla);
+				Halo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Halo->SetCanEverAffectNavigation(false);
+				Halo->SetCastShadow(false);
+				Halo->SetRelativeLocation(C.Pos+FVector(0,0,86));
+				Halo->SetRelativeScale3D(FVector(.01));
+				const TCHAR* Color=C.Grado==2 ? TEXT("FrascoMorado") : C.Grado==1 ? TEXT("FrascoAmbar") : TEXT("FrascoVerde");
+				Halo->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),Color,Color)));
+				Halo->RegisterComponent();
+				C.HaloPremio=Halo;
+			}
 		}
 		Ayuda=TEXT("Abriendo cofre…");
 		return true;
@@ -2630,6 +2664,9 @@ FVector APlanetaMinas::AcercarseQA(int32 Indice,float& Yaw) const
 void APlanetaMinas::AbrirQA(APawn* P)
 {
 	if(Cofres.IsEmpty() || !P || PerfilLlaves()) return;
+	int32 Pieza=INDEX_NONE;
+	if(FParse::Value(FCommandLine::Get(),TEXT("PremioQA="),Pieza) && (Pieza==5 || (Pieza>=0 && Pieza<=3)))
+		Cofres[0].Id=Pieza;
 	for(auto& L:Llaves) L=2;
 	FString Ayuda,Premio;
 	int32 Saldo=0;
@@ -2689,7 +2726,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		const bool EnSuelo=C.Premio.IsValid() && C.Reliquia.IsValid() && !C.Recogido;
 		C.DesdeApertura=.51f;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
-		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d"),EnSuelo,C.Recogido);
+		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d limpio=%d"),EnSuelo,C.Recogido,!C.HaloPremio.IsValid() && !C.Premio.IsValid());
 		UE_LOG(LogTemp,Display,TEXT("LLAVE_QA id=%d rechazo=%d consumo=%d"),C.Id,Rechazo,Llaves[C.Grado]==1);
 		UE_LOG(LogTemp,Display,TEXT("VETA_QA cofre=%d pos=%s acceso=%d libre=%d abierto=%d"),C.Id,*C.Pos.ToString(),Acceso,Libre,C.Abierto);
 	}

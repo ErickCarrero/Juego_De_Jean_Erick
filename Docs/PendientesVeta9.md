@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Revisar presentación del equipo al abrir cofres. En ReliquiaES/Saved/FotosViaje/Premio.png los guantes quedan ocultos detrás de Filo. Comprobar centro de la malla, animación de salida y visibilidad con cámara frontal al cofre.
+- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Revisar por separado el sistema cooperativo de entrega directa.
 
 ## Verificado
+
+- [x] 11:46 AST · En solitario el equipo sube centrado sobre el cofre, gira sobre un aro de rareza y ajusta su altura al techo. Filo ya no oculta los guantes. Comparar ReliquiaES y Exhibir2 en Saved/FotosViaje/Premio.png dentro de cada perfil. -PruebaMinaViva -PremioQA=5 para reproducir. En CofresLimpios con -SinMenu -ValidarVeta a 60 Hz, 10/10 cofres rechazaron la llave errónea, consumieron la correcta y retiraron malla y aro al recoger. Sin llaves al morir.
 
 - [x] 11:35 AST · Avisos bilingües de cofre con dos objetos. Traducción de las cinco reliquias básicas, efectos y sinergia del reloj. -SinMenu -ValidarVeta -PruebaMinaViva a 60 Hz, añadir -BotinEN para inglés. RELIQUIA_QA 5/5 en cada idioma, cinco llaves antes de morir y cero después. Capturas FotosViaje/Premio en ReliquiaAntes, ReliquiaEN y ReliquiaES.
 
