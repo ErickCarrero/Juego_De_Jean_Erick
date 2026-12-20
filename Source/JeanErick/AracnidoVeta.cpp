@@ -120,14 +120,36 @@ void AAracnidoVeta::BeginPlay()
 
 void AAracnidoVeta::AlImpactarJugador(APawn* P)
 {
-	if(Casta==ECasta::Huso || !EstaVivo()) return;
-	Victima=P;
-	Dosis=3;
-	Proximo=Tiempo+1.2f;
+	if(!HasAuthority() || !IsValid(P) || Casta==ECasta::Huso || !EstaVivo()) return;
+	// Otro impacto refresca solo a su víctima, incluso en un barrido de Nahra.
+	Venenos.Add(P,FVeneno{Tiempo+1.2f,3});
 }
 
 void AAracnidoVeta::ActualizarCuerpo(float Dt)
 {
+	if(!Venenos.IsEmpty())
+	{
+		if(!EstaVivo()) Venenos.Reset();
+		TArray<TWeakObjectPtr<UKitFilo>,TInlineAllocator<4>> Afectados;
+		for(auto It=Venenos.CreateIterator();It;++It)
+		{
+			auto& V=It.Value();
+			if(Tiempo<V.Proximo) continue;
+			auto* P=It.Key().Get();
+			auto* K=P?P->FindComponentByClass<UKitFilo>():nullptr;
+			if(!K || K->EstaMuerto() || FVector::DistSquared(P->GetActorLocation(),GetActorLocation())>3600.f*3600.f)
+			{
+				It.RemoveCurrent();
+				continue;
+			}
+			V.Proximo=Tiempo+1.2f;
+			if(--V.Dosis==0) It.RemoveCurrent();
+			Afectados.Add(K);
+		}
+		// Una muerte puede pausar la zona y vaciar la tabla.
+		for(auto K:Afectados)
+			if(K.IsValid()) K->RecibirVeneno(Casta==ECasta::Matriarca?3.f:2.f);
+	}
 	if(Patas.Num()!=8) return;
 	const bool Jefa=Casta==ECasta::Matriarca;
 	const float Escala=Jefa?4.45f:1.32f;
@@ -145,12 +167,5 @@ void AAracnidoVeta::ActualizarCuerpo(float Dt)
 		const float F=Paso+UE_PI*((I+I/4)%2);
 		Patas[I]->SetRelativeRotation(FRotator(22*Marcha*FMath::Max(0.f,FMath::Sin(F))+Muerta*75,(I<4?1:-1)*(39+(I%4)*34+15*Marcha*FMath::Cos(F)),0));
 	}
-	if(Dosis && Tiempo>=Proximo)
-	{
-		auto* P=Victima.Get();
-		auto* K=P?P->FindComponentByClass<UKitFilo>():nullptr;
-		if(!EstaVivo() || !K || K->EstaMuerto() || FVector::Dist(P->GetActorLocation(),Anterior)>3600) {Dosis=0;return;}
-		--Dosis;Proximo=Tiempo+1.2f;
-		K->RecibirVeneno(Jefa?3.f:2.f);
-	}
+
 }

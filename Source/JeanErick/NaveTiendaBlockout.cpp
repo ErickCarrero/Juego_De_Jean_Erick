@@ -3486,6 +3486,40 @@ void ANaveTiendaBlockout::BeginPlay()
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaVenenoDoble")))
+		{
+			Planeta->FijarPacifico(false);
+			Despues(.5f,[Ir](){Ir(FVector(3620,1390,-14900),0);});
+			Despues(1.5f,[this,P](){
+				FActorSpawnParameters Params;
+				Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				auto* Otro=GetWorld()->SpawnActor<APawn>(P->GetClass(),P->GetActorLocation()+FVector(65,-155,0),P->GetActorRotation(),Params);
+				auto* Uno=P->FindComponentByClass<UKitFilo>();
+				if(!Otro || !Uno) return;
+				auto* Dos=NewObject<UKitFilo>(Otro,TEXT("KitFilo"));
+				Dos->Zona=[](){return UKitFilo::EZona::Veta;};
+				Dos->RegisterComponent();
+				Dos->ElegirArcher(!Uno->EsArcher());
+				const FTransform Lugar(FRotator(0,180,0),P->GetActorLocation()+FVector(620,0,-94));
+				auto* J=GetWorld()->SpawnActorDeferred<AAracnidoVeta>(AAracnidoVeta::StaticClass(),Lugar,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if(!J) return;
+				J->Casta=AAracnidoVeta::ECasta::Matriarca;
+				J->FinishSpawning(Lugar);
+				J->Aturdir(12.f);
+				J->AlImpactarJugador(P);
+				J->AlImpactarJugador(Otro);
+				const float A=Uno->VidaActual(), B=Dos->VidaActual();
+				for(int N=1;N<=4;++N) Despues(1.2f*N+.2f,[this,Uno,Dos,A,B,N](){
+					if(!IsValid(Uno)||!IsValid(Dos)) return;
+					const float X=A-Uno->VidaActual(), Y=B-Dos->VidaActual();
+					const float Esperado=3.f*FMath::Min(3,N);
+					UE_LOG(LogTemp,Display,TEXT("DOSIS_QA paso=%d J1=%.2f J2=%.2f ok=%d"),N,X,Y,int(FMath::IsNearlyEqual(X,Esperado)&&FMath::IsNearlyEqual(Y,Esperado)));
+					if(N==2) FotoViaje(TEXT("VenenoDoble"));
+				});
+			});
+			Despues(7.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaLuzVeta")))
 		{
 			Planeta->FijarPacifico(true);

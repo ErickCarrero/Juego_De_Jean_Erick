@@ -18,11 +18,15 @@ public:
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const override;
 	virtual void ActualizarCuerpo(float Dt) override;
 	virtual void AlImpactarJugador(APawn* P) override;
-	virtual void CancelarProyectil() override { Dosis=0; }
+	virtual void CancelarProyectil() override { Venenos.Reset(); }
 private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Patas;
-	TWeakObjectPtr<APawn> Victima;
+	struct FVeneno
+	{
+		float Proximo;
+		int32 Dosis;
+	};
+	TMap<TWeakObjectPtr<APawn>, FVeneno> Venenos;
 	FVector Anterior=FVector::ZeroVector;
-	float Paso=0, Proximo=0;
-	int32 Dosis=0;
+	float Paso=0;
 };
