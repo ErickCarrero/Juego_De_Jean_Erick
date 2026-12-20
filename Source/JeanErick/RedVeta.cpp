@@ -1888,6 +1888,15 @@ void AExploradorVeta::Tick(float Dt)
 			}
 		}
 #endif
+#if !UE_BUILD_SHIPPING
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&
+			FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			M=((Hora>4.15f && Hora<7.2f) || (Hora>8.4f && Hora<8.8f)) ? 2 : 0;
+			if((Hora>5.85f && Hora-Dt<=5.85f) || (Hora>9.1f && Hora-Dt<=9.1f))
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Hora<7?TEXT("Carga.png"):TEXT("Nueva.png")),true,false);
+		}
+#endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
 		// Conservar sprint, dirección y la selección elemental persistente de Archer.
@@ -1917,6 +1926,10 @@ void AExploradorVeta::Tick(float Dt)
 		K->EntradaRed=Acciones;
 	}
 #if !UE_BUILD_SHIPPING
+	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
+		int(Hora*2)!=int((Hora-Dt)*2) && Hora>=4 && Hora<(Local ? 10.f : 20.f) && (Local || HasAuthority()))
+		UE_LOG(LogTemp,Display,TEXT("HUMOCARGA autoridad=%d t=%.2f manos=%d entrada=%d cd=%.2f"),HasAuthority(),Hora,K->ManosOcupadas(),K->EntradaRed,K->CdHumo);
 	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RetenerRQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
 		&& int(Hora)!=int(Hora-Dt) && (Local || HasAuthority()))
 		UE_LOG(LogTemp,Display,TEXT("RETENER_R autoridad=%d t=%d entrada=%d cd=%.2f"),HasAuthority(),int(Hora),K->EntradaRed,K->CdCirculo);

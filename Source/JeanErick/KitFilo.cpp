@@ -684,7 +684,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		return !(EsperandoSoltarRed & Bit) && UMovimientoFilo::Pulsada(C,Accion);
 	};
 	const bool bIzqAhora = (PulsadaLocal(IALigero, 1) || (EntradaRed & 1)) || bPruebaLigero;
-	const bool bDerAhora = bLibre && !Manos && (PulsadaLocal(IAGuardia, 2) || (EntradaRed & 2));
+	// Recordar la pulsación incluso con carga. Liberar las manos no debe disparar la bomba.
+	const bool DerPulsada = PulsadaLocal(IAGuardia, 2) || (EntradaRed & 2);
+	const bool bDerAhora = bLibre && !Manos && DerPulsada;
 	const bool bQAhora = (PulsadaLocal(IAPaso, 8) || (EntradaRed & 8));
 	const bool bRAhora = (PulsadaLocal(IACirculo, 16) || (EntradaRed & 16));
 	const bool bFAhora = (PulsadaLocal(IAFuerte, 4) || (EntradaRed & 4)) || bPruebaMantenerF;
@@ -861,7 +863,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		Equipo->Envainar(Manos==2 || !EnArmas());
 	}
 	bIzq = bIzqAhora;
-	bDer = bDerAhora;
+	bDer = DerPulsada;
 	bQ = bQAhora;
 	bR = bRAhora;
 	bF = bFAhora;
