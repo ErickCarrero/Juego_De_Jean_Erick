@@ -2342,6 +2342,25 @@ void UKitFilo::ActualizarBurbuja(float Dt)
 	}
 }
 
+// El aro se dibuja al ras del suelo. Comprobar desde el torso evita que
+// un escalón bajo corte el tajo. El centro horizontal sigue siendo el del aro.
+static bool AlcanzadoPorCirculoJE(ACharacter* Autor, AEnemigoJE* Rival, const FVector& Centro, float Radio)
+{
+	if (!Autor || !Rival->EstaVivo() || FVector::Dist2D(Rival->GetActorLocation(), Centro) >= Radio)
+		return false;
+
+	FVector A, B;
+	float R;
+	if (!Rival->CuerpoGolpeJE(A, B, R)) return false;
+	const FVector Origen(Centro.X, Centro.Y, Autor->GetActorLocation().Z);
+	const FVector Punto = FMath::ClosestPointOnSegment(Origen, A, B);
+	if (FVector::Dist(Origen, Punto) >= Radio + R) return false;
+
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CirculoFilo), false, Autor);
+	Q.AddIgnoredActor(Rival);
+	return !Autor->GetWorld()->LineTraceTestByChannel(Origen, Punto, ECC_Visibility, Q);
+}
+
 void UKitFilo::ActualizarCirculo(float Dt)
 {
 	TiempoCirculo -= Dt;
@@ -2357,7 +2376,7 @@ void UKitFilo::ActualizarCirculo(float Dt)
 		TicCirculo = 0.25f;
 		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
-			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
+			if (AlcanzadoPorCirculoJE(Personaje(), *It, Centro, RadioCirculo))
 			{
 				// Tic del circulo: mismo camino de dano, sin pausa ni sacudida (son muchos y seguidos).
 				Golpear(*It, 10.f, Centro, EtiquetasJE::Ataque_Habilidad, FImpactoJE(), false);
@@ -2396,7 +2415,7 @@ void UKitFilo::TerminarCirculo()
 	{
 		for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 		{
-			if (It->EstaVivo() && FVector::Dist2D(It->GetActorLocation(), Centro) < RadioCirculo)
+			if (AlcanzadoPorCirculoJE(Personaje(), *It, Centro, RadioCirculo))
 			{
 				Golpear(*It, 30.f, Centro, EtiquetasJE::Ataque_Habilidad, FImpactoJE(), false);
 				It->Aturdir(0.8f);

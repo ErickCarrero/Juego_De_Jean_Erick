@@ -772,6 +772,60 @@ void UInterfazJE::PrepararPrueba()
 		En(5.3f,[this](){PedirSalir();});
 		return;
 	}
+#if !UE_BUILD_SHIPPING
+	if(HayParametro(TEXT("PruebaCirculo")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		auto Blancos=MakeShared<TArray<TWeakObjectPtr<AMonstruoPrueba>>>();
+		auto Vidas=MakeShared<TArray<float>>();
+		En(2.f,[this](){ PedirJugar(); });
+		En(4.f,[this,Kit,Blancos,Vidas](){
+			if(!Kit()) return;
+			Kit()->ElegirArcher(false);
+			auto* C=Kit()->Personaje();
+			for(TActorIterator<ASalaEntrenamiento> It(GetWorld()); It; ++It)
+			{
+				const FTransform Base=It->GetActorTransform();
+				const FVector Suelo=Base.TransformPosition(FVector(-870,-50,0));
+				C->SetActorLocationAndRotation(Suelo+FVector(0,0,104),It->GetActorRotation());
+				C->GetController()->SetControlRotation(It->GetActorRotation()+FRotator(-16,0,0));
+				auto* Muro=NewObject<UBoxComponent>(GetWorld()->SpawnActor<AActor>());
+				Muro->SetBoxExtent(FVector(12,85,225));
+				Muro->SetCollisionProfileName(TEXT("BlockAll"));
+				Muro->SetWorldLocationAndRotation(Suelo+Base.TransformVectorNoScale(FVector(140,110,210)),It->GetActorRotation());
+				Muro->RegisterComponent();
+				for(FVector Delta : {FVector(280,-220,0),FVector(280,220,0),FVector(0,0,900),FVector(0,0,-230),FVector(-500,0,0)})
+				{
+					auto* Rival=GetWorld()->SpawnActor<AMonstruoPrueba>(Suelo+Base.TransformVectorNoScale(Delta),It->GetActorRotation()+FRotator(0,180,0));
+					if(!Rival) continue;
+					Rival->SetActorTickEnabled(false);
+					Rival->SetActorLocation(Suelo+Base.TransformVectorNoScale(Delta));
+					Blancos->Add(Rival);
+					Vidas->Add(Rival->VidaActual());
+				}
+				break;
+			}
+		});
+		En(4.5f,[Kit](){ if(Kit()){ Kit()->EmpezarCirculo(); Kit()->TiempoCirculo=1.f; } });
+		auto MedirCirculo=[Blancos,Vidas](bool Final){
+			bool Ok=Blancos->Num()==5;
+			for(int32 I=0;I<Blancos->Num();++I)
+			{
+				auto* Rival=(*Blancos)[I].Get();
+				if(!Rival){ Ok=false; continue; }
+				float Dano=(*Vidas)[I]-Rival->VidaActual();
+				Ok &= I==0 ? Dano>0 : Dano==0 && !Rival->EstaAturdido();
+				UE_LOG(LogTemp,Display,TEXT("CIRCULO final=%d blanco=%d dano=%.1f aturdido=%d"),int(Final),I,Dano,int(Rival->EstaAturdido()));
+				(*Vidas)[I]=Rival->VidaActual();
+			}
+			UE_LOG(LogTemp,Display,TEXT("CIRCULO_FIN final=%d ok=%d"),int(Final),int(Ok));
+		};
+		En(5.25f,[Foto](){ Foto(TEXT("Circulo")); });
+		En(5.62f,[MedirCirculo](){ MedirCirculo(false); });
+		En(6.15f,[MedirCirculo](){ MedirCirculo(true); });
+		En(8.6f,[this](){ PedirSalir(); });
+		return;
+	}
+#endif
 	if(HayParametro(TEXT("PruebaArcher")))
 	{
 		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });
