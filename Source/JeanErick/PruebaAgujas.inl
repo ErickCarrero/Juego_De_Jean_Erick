@@ -193,7 +193,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAgujas")) && Planeta->Carretill
 	// Recorrido continuado por las pendientes y mesetas hasta el fondo.
 	Marcha(66.55f,6260,1);
 	for(int J=1;J<=10;++J) Despues(66.55f+10.f*J,[Estado,J](){Estado(*FString::Printf(TEXT("Pozo%d"),J));});
-	Despues(171.1f,[Estado](){Estado(TEXT("Fondo"));});
+	Despues(171.1f,[V,Estado](){
+		Estado(TEXT("Fondo"));
+		UE_LOG(LogTemp,Display,TEXT("VAGON_FINAL %s"),*V->AyudaMarcha());
+	});
 	if(FParse::Param(FCommandLine::Get(),TEXT("RegresoVagon")))
 	{
 		// La vía continúa al socavón. Soltar S en el apartadero de descarga.

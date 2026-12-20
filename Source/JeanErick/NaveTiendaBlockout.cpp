@@ -3993,8 +3993,24 @@ void ANaveTiendaBlockout::BeginPlay()
 		Despues(9.4f,[this,Carro](){
 			const int32 N=Carro->Cantidad();
 			Carro->Aparcar(Planeta->PosicionRampa()+FVector(245,205,0),FRotator::ZeroRotator);
+			const int32 Inicial=Base->NumGuardadas();
 			const int32 EnNave=Carro->Descargar(Base.Get());
+			const int32 Repetida=Carro->Descargar(Base.Get());
+			TSet<AMuestraVendible*> Unicas;
+			for(int32 I=0;I<Base->NumGuardadas();++I)
+				if(auto* Item=Base->GuardadaEnOrden(I)) Unicas.Add(Item);
+			const bool Completa=N==6 && EnNave==N && !Repetida && !Carro->Cantidad() && Unicas.Num()==Inicial+N;
+			UE_LOG(LogTemp,Display,TEXT("CARGA_QA ok=%d repetida=%d unicas=%d"),Completa,Repetida,Unicas.Num());
 			UE_LOG(LogTemp,Display,TEXT("CARRO_FIN recuperadas=%d descargadas=%d libre=%d"),N,EnNave,Base->HayCasillaLibre());
+			if(Completa)
+			{
+				auto* Pieza=Base->SacarUltima();
+				const bool Una=Pieza && Carro->Guardar(Pieza) && !Carro->Guardar(Pieza);
+				const bool Retorno=Carro->Descargar(Base.Get())==1;
+				auto* Otra=Base->SacarUltima();
+				const bool Rechaza=Otra && !Base->Guardar(Base->GuardadaEnOrden(0)) && Base->Guardar(Otra);
+				UE_LOG(LogTemp,Display,TEXT("CARGA_REINTENTO ok=%d"),Una && Retorno && Rechaza && Base->NumGuardadas()==Inicial+N && !Carro->Cantidad());
+			}
 		});
 		Despues(10.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}

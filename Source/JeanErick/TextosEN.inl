@@ -384,6 +384,7 @@
 {TEXT("Pasajero"), TEXT("Passenger")},
 {TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [E] Soltar"), TEXT("Fare dodger on the track   ·   [S] Reverse   ·   [E] Release")},
 {TEXT("Paso"), TEXT("Step")},
+{TEXT("Fin de vía   ·   [S] Retroceder   ·   [E] Soltar"), TEXT("Track ends   ·   [S] Reverse   ·   [E] Release")},
 {TEXT("Paso cerrado   ·   [S] Retroceder   ·   [E] Soltar"), TEXT("Blocked   ·   [S] Reverse   ·   [E] Release")},
 {TEXT("Paso fantasma"), TEXT("Ghost Step")},
 {TEXT("Paso fantasma · libre o con objetivo"), TEXT("Ghost Step · free or targeted")},

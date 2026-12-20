@@ -1089,6 +1089,8 @@ int32 ANaveBase::NumGuardadas() const
 
 bool ANaveBase::Guardar(AMuestraVendible* Muestra)
 {
+	if(!IsValid(Muestra)) return false;
+	for(const auto& Slot : Casillas) if(Slot.Get()==Muestra) return false;
 	for (int32 i = 0; i < NumCasillas; ++i)
 	{
 		if (!Casillas[i].IsValid())

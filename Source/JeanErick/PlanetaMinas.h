@@ -41,7 +41,7 @@ public:
 	FVector Apartadero() const { return GetActorTransform().TransformPosition(FVector(-4205,1736.71,3)); }
 	uint32 EstadoVias() const;
 	void RecibirVias(uint32 Estado);
-	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto) const;
+	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto,bool* FinDeVia=nullptr) const;
 	bool UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<class AMuestraVendible>& Mano);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
 	bool Pacifico() const { return bPacifico; }

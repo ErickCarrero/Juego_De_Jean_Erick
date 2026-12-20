@@ -109,8 +109,9 @@ bool APlanetaMinas::UsarPalanca(APawn* P,bool Usar,FString& Ayuda)
 
 // Proyectar los pies sobre una sección activa y avanzar sólo por extremos coincidentes.
 // No saltar entre vías vecinas, ni entre pisos superpuestos.
-bool APlanetaMinas::SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto) const
+bool APlanetaMinas::SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto,bool* FinDeVia) const
 {
+	if(FinDeVia) *FinDeVia=false;
 	const auto& M=GetActorTransform();
 	const FVector P=M.InverseTransformPosition(Pie);
 	const FVector D=M.InverseTransformVectorNoScale(Rumbo).GetSafeNormal2D();
@@ -146,7 +147,11 @@ bool APlanetaMinas::SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Pu
 			else continue;
 			Proximo=&T;break;
 		}
-		if(!Proximo) break;
+		if(!Proximo)
+		{
+			if(FinDeVia) *FinDeVia=true;
+			break;
+		}
 		Actual=Proximo;
 	}
 	Punto=M.TransformPosition(Q);

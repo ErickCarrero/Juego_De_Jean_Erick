@@ -60,6 +60,7 @@ private:
 	TWeakObjectPtr<ACharacter> Pasajero;
 	TWeakObjectPtr<class UAnimMontage> Viaje;
 	FVector Asiento(const FVector& Centro,const FRotator& Giro) const;
-	bool Frenar(int32 Sentido);
+	bool bFinDelante=false;
+	bool Frenar(int32 Sentido,bool FinDelante=false);
 	bool Situar(APawn* P,float Dt);
 };

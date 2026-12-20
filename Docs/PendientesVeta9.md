@@ -10,10 +10,11 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 ## Orden de trabajo para Veta-9
 
 1. [x] Cuatro impactos en la gruta con la cámara del personaje. Ejecutar -SinMenu -FotosViaje -GrupoGrutaQA con -UserDir aislado. Comparar GRUTA_GOLPES=4 con FotosViaje/ImpactosGruta.png. En otra prueba revisar ocultación con muros completos.
-2. [ ] Vagoneta. Faltan regreso completo con -RegresoVagon, descargas repetidas y daño al pasajero. Ver [Carretilla](Carretilla.md).
+2. [ ] Vagoneta. Falta probar daño al pasajero y su salida en cooperativo. Ver [Carretilla](Carretilla.md).
    - [x] PruebaCarro recuperó y descargó 6/6. Con -SinMenu -ValidarVeta -PruebaMango a 60 Hz, E sentó y bajó al jugador, agarró y soltó el mango. Un toque lateral mantuvo la guía. Velocidad 630 cm/s en riel y 210 fuera.
    - [x] Añadir -BordeQA al comando anterior con perfil aislado. En un andén de prueba con un lado sin colisión de personaje, BAJADA_QA pasó de seguro=0 a seguro=1. La salida usa la colisión de la cápsula para elegir el suelo.
-   - [x] -SinMenu -ValidarVeta -PruebaAgujas a 60 Hz. Curva y marcha atrás, 15/15 palancas, desenganche y reenganche. El vagón termina en X=14660,8 con el riel de la gruta hasta X=14670 en RedVeta.inl. Aclarar el mensaje de final de vía frente a obstáculo físico cuando se revise el regreso.
+   - [x] -SinMenu -ValidarVeta -PruebaAgujas a 60 Hz. Curva y marcha atrás, 15/15 palancas, desenganche y reenganche. El vagón termina en X=14660,8 con el riel de la gruta hasta X=14670 en RedVeta.inl. La ayuda distingue el final de vía del bloqueo físico en español e inglés.
+   - [x] -PruebaAgujas -RegresoVagon bajo -ValidarVeta. VUELTA_VAGON rampa=1 carga=1 guiado=1. Capturas Fondo y LlegadaNave. En -PruebaCarro se descargaron seis piezas distintas, la segunda descarga transfirió cero y el intento de guardar dos veces la misma pieza se rechazó en el vagón y en el casillero.
 3. [ ] Recorrer galerías en ambos sentidos. Revisar bordes, rampas, cuerpos, barandas, uniones del riel y acceso a plataformas altas y bajas. Probar caídas, rescate y penalización.
 4. [ ] Probar llamada al ascensor desde cada parada y dos pasajeros en movimiento. Verificar que el taladro y la rotura del mineral coincidan en ambos equipos.
 5. [ ] Revisar apariciones en distintas semillas, rutas a cofres, minas y llaves, navegación de enemigos y ubicación de Iria. Probar modo pacífico y escalado con dos jugadores.

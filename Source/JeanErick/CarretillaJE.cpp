@@ -203,13 +203,15 @@ bool ACarretillaJE::Agarrar(APawn* P)
 FString ACarretillaJE::AyudaMarcha() const
 {
 	if(!bGuiado) return TEXT("Libre   ·   Alinea el vagón con la vía para volver   ·   [E] Soltar");
+	if(Freno>0 && bFinDelante) return TEXT("Fin de vía   ·   [S] Retroceder   ·   [E] Soltar");
 	if(Freno>0) return TEXT("Paso cerrado   ·   [S] Retroceder   ·   [E] Soltar");
 	if(Freno<0) return TEXT("Fin de vía   ·   [W] Avanzar   ·   [E] Soltar");
 	return TEXT("[W/S] Avanzar / retroceder   ·   Mantén A/D sin W/S para salir   ·   [E] Soltar");
 }
 
-bool ACarretillaJE::Frenar(int32 Sentido)
+bool ACarretillaJE::Frenar(int32 Sentido,bool FinDelante)
 {
+	bFinDelante=FinDelante;
 	if(auto* C=Cast<ACharacter>(Conductor.Get())) C->GetCharacterMovement()->StopMovementImmediately();
 	if(Freno!=Sentido) AudioJE::Mundo(this,TEXT("Via_Freno"),GetActorLocation(),.44f);
 	Freno=Sentido;
@@ -251,8 +253,9 @@ bool ACarretillaJE::Guiar(APawn* P,float Lateral,float Avance)
 	if(Avance>0)
 	{
 		// Anticipar el tope o una tolva estacionada antes del barrido físico.
-		if(Mina->SeguirVia(Pie,GetActorForwardVector(),185,Frente) && FVector::Dist2D(Frente,Pie)<166)
-			return Frenar(1);
+		bool FinDelante=false;
+		if(Mina->SeguirVia(Pie,GetActorForwardVector(),185,Frente,&FinDelante) && FVector::Dist2D(Frente,Pie)<166)
+			return Frenar(1,FinDelante);
 		FCollisionQueryParams Filtro(SCENE_QUERY_STAT(FrenoVagon),false,this);
 		Filtro.AddIgnoredActor(P);
 		if(Pasajero.IsValid()) Filtro.AddIgnoredActor(Pasajero.Get());
@@ -391,7 +394,7 @@ void ACarretillaJE::Actualizar(APawn* P,float Dt)
 
 bool ACarretillaJE::Guardar(AMuestraVendible* M)
 {
-	if(!M || Cantidad()>=Capacidad) return false;
+	if(!IsValid(M) || Cantidad()>=Capacidad || Carga.ContainsByPredicate([M](const auto& Item){ return Item.Get()==M; })) return false;
 	const int32 I=Carga.Num();
 	M->Encerrar(PlataformaMovil,PlataformaMovil->GetComponentTransform().TransformPosition(FVector(48*(I/2-1),I%2 ? 24:-24,28)));
 	M->SetActorRelativeRotation(FRotator::ZeroRotator);
@@ -407,6 +410,7 @@ AMuestraVendible* ACarretillaJE::Sacar()
 
 int32 ACarretillaJE::Descargar(ANaveBase* Nave)
 {
+	Carga.RemoveAll([](const auto& Item){ return !Item.IsValid(); });
 	const int32 Antes=Cantidad();
 	while(Nave && !Carga.IsEmpty() && Nave->Guardar(Carga.Last().Get())) Carga.Pop();
 	return Antes-Cantidad();
