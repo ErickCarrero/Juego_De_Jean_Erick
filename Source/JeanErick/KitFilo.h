@@ -606,5 +606,6 @@ private:
 	float MensajeRestante = 0.f;
 
 	bool bIzq = false, bDer = false, bQ = false, bR = false;
+	bool bEsperarSoltarArco = false;
 	float VelocidadNormal = 600.f;
 };

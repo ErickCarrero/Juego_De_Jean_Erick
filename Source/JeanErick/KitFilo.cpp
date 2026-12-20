@@ -765,7 +765,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			Ocupado=.51f;
 			AudioJE::Mundo(C,TEXT("Eclipse_Frasco"),Base,.65f);
 		}
-		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !Manos,bFAhora && !C->GetCharacterMovement()->IsFalling(),LanzarHumo || bEsqAhora || Paso || Lluvia || Aereo);
+		// Recoger cancela la tensión, sin convertir la descarga en otra pulsación.
+		bEsperarSoltarArco=bIzqAhora && (bEsperarSoltarArco || Manos>0 || bPasajero || bEmpujaCarga);
+		AccionesArcher(DeltaTime,bLibre && Manos<2,bIzqAhora && !bEsperarSoltarArco,bFAhora && !C->GetCharacterMovement()->IsFalling(),LanzarHumo || bEsqAhora || Paso || Lluvia || Aereo);
 		if(bLibre && !Manos && !bEsqAhora && (Paso || Lluvia || Aereo)) ForjaUmbral(Paso,Lluvia,Aereo);
 	}
 	// Un flanco válido inicia la serie. No rearmar el botón al cerrar un menú o soltar carga.
@@ -3841,7 +3843,7 @@ void UKitFilo::CrearSaeta(FVector Desde,FVector Hasta,float Fuerza,float Rapidez
 	auto& T=Saetas.AddDefaulted_GetRef();
 	T.Fuego=bFuego;
 #if !UE_BUILD_SHIPPING
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")) || FParse::Param(FCommandLine::Get(),TEXT("ArcoCargaQA")))
 		UE_LOG(LogTemp,Display,TEXT("SAETA_RED autoridad=%d fuego=%d poder=%.0f"),int(C->HasAuthority()),int(T.Fuego),Fuerza);
 #endif
 	if(Hoja && MallaAura)
@@ -4192,7 +4194,11 @@ void UKitFilo::AccionesArcher(float Dt,bool Libre,bool Flecha,bool Cuchillo,bool
 		Tensando=false;
 		if(CuerdaArco.IsValid()) CuerdaArco->FadeOut(.032f,0.f);
 		if(auto* Anim=C->GetMesh()->GetAnimInstance();Anim && PoseTiro.IsValid()) Anim->Montage_Stop(.12f,PoseTiro.Get());
-		if(Puede && !Cuchillo) DispararArcher();
+		#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("ArcoCargaQA")))
+			UE_LOG(LogTemp,Display,TEXT("ARCO_CARGA autoridad=%d manos=%d t=%.2f"),C->HasAuthority(),ManosOcupadas(),Reloj);
+#endif
+		if(Puede && !Cuchillo && !ManosOcupadas()) DispararArcher();
 		CargaArco=0;
 	}
 	if(Puede && Ocupado<=0)

@@ -1889,6 +1889,14 @@ void AExploradorVeta::Tick(float Dt)
 		}
 #endif
 #if !UE_BUILD_SHIPPING
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("ArcoCargaQA")) &&
+			FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			M=((Hora>2.45f && Hora<7.2f) || (Hora>8.f && Hora<9.f)) ? 1 : 0;
+			for(float Toma : {2.88f,4.2f,6.55f,8.84f})
+				if(Hora>=Toma && Hora-Dt<Toma)
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Arco%d.png"),int(Toma)),true,false);
+		}
 		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&
 			FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
