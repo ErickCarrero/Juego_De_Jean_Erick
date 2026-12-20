@@ -553,6 +553,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,ZonaRed);
 	DOREPLIFETIME(AExploradorVeta,EnPuerto);
 	DOREPLIFETIME(AExploradorVeta,PacificoPatrulla);
+	DOREPLIFETIME(AExploradorVeta,PeligrosVeta);
 	DOREPLIFETIME(AExploradorVeta,SegundosViaje);
 	DOREPLIFETIME(AExploradorVeta,Ranura);
 	DOREPLIFETIME(AExploradorVeta,EstadoArchivo);
@@ -888,6 +889,28 @@ void AExploradorVeta::Tick(float Dt)
 		else if(Mina->Pacifico()!=PacificoPatrulla)
 			Mina->FijarPacifico(PacificoPatrulla);
 	}
+	if(!Arquero)
+	{
+		if(HasAuthority())
+		{
+			bool Cambio=PeligrosVeta.Num()!=Mina->Trampas.Num();
+			PeligrosVeta.SetNum(Mina->Trampas.Num());
+			for(int I=0;I<PeligrosVeta.Num();++I)
+			{
+				const auto& Peligro=Mina->Trampas[I];
+				// Corregir el pulso cada décima durante el encendido, sin retransmitir cada fotograma.
+				const double Fase=Peligro.Reloj>0 ? .001+.1*FMath::FloorToInt(Peligro.Reloj*10) : Peligro.Reloj;
+				const FVector4 Valor(Peligro.Pos,Fase);
+				if(Cambio || PeligrosVeta[I]!=Valor)
+				{
+					PeligrosVeta[I]=Valor;
+					Cambio=true;
+				}
+			}
+			if(Cambio) ForceNetUpdate();
+		}
+		else Mina->ProcesarTrampas(Dt,&PeligrosVeta);
+	}
 	Botin(Hora,Local,K,PC);
 	if(HasAuthority())
 	{
@@ -930,6 +953,42 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool VenenoQA=FParse::Param(FCommandLine::Get(),TEXT("RedVenenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	const bool MinaQA=FParse::Param(FCommandLine::Get(),TEXT("RedMinaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if(MinaQA && !Arquero && !Mina->Trampas.IsEmpty())
+	{
+		const auto& Trampa=Mina->Trampas[0];
+		if(HasAuthority() && GetWorld()->GetNumPlayerControllers()==2)
+		{
+			if(!InicioQA) InicioQA=Hora;
+			if(Hora-InicioQA>8 && !PasoQA)
+			{
+				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+					if(It->Arquero && IsValid(It->Cuerpo))
+					{
+						It->IniciarMarcha();
+						It->Cuerpo->TeleportTo(T.TransformPosition(Trampa.Pos+FVector(0,0,100)),FRotator::ZeroRotator);
+						++PasoQA;
+					}
+			}
+		}
+		if(HasAuthority() && PasoQA==1 && Trampa.Reloj>.42f && FParse::Param(FCommandLine::Get(),TEXT("EvitarMinaQA")))
+		{
+			for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+				if(It->Arquero && IsValid(It->Cuerpo) && It->Cuerpo->TeleportTo(It->OrigenDesembarco,FRotator::ZeroRotator)) ++PasoQA;
+		}
+		if(int(Hora*4)!=int((Hora-Dt)*4))
+			UE_LOG(LogTemp,Display,TEXT("MINA_RED n=%d pos=%s reloj=%.2f visible=%d"),Mina->Trampas.Num(),*Trampa.Pos.ToString(),Trampa.Reloj,Trampa.Modelo->IsVisible());
+		if(!HasAuthority() && Trampa.Reloj>.35f && !PruebaSubio)
+		{
+			PruebaSubio=true;
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Mecha.png"),true,false);
+		}
+		if(!HasAuthority() && Trampa.Reloj<0 && !PruebaBajo)
+		{
+			PruebaBajo=true;
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Explosion.png"),true,false);
+		}
+	}
 	if(VenenoQA && Local && Arquero && FParse::Param(FCommandLine::Get(),TEXT("VenenoEN"))) FOpcionesJE::Get().bIngles=true;
 	if(VenenoQA && HasAuthority() && !Arquero && GetWorld()->GetNumPlayerControllers()==2)
 	{
@@ -1091,8 +1150,8 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -1105,7 +1164,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
+			if(!MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1) M|=1;
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.

@@ -1775,6 +1775,20 @@ void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 	L.Modelo=PiezaBotin(this,TEXT("Llave"),L.Pos,Grado);
 }
 
+void APlanetaMinas::CrearTrampa(FVector P)
+{
+	FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
+	T.Pos=P;
+	T.Modelo=PiezaBotin(this,TEXT("Mina"),P,-1);
+	T.Pulso=NewObject<UStaticMeshComponent>(this);
+	T.Pulso->SetupAttachment(Raiz);
+	T.Pulso->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Botin/SM_Bio_Cerco.SM_Bio_Cerco")));
+	T.Pulso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	T.Pulso->SetCastShadow(false);
+	T.Pulso->SetVisibility(false);
+	T.Pulso->RegisterComponent();
+}
+
 void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 {
 	// Retirar también los cofres y las llaves replicadas del viaje anterior.
@@ -1829,7 +1843,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 			ABotinRedVeta::Crear(this,FVector(-4195,5,0),0,true);
 		}
 #endif
-		return;
+		if(GetNetMode()==NM_Client) return;
 	}
 	auto Colocar=[&](FVector Local){
 		FVector P;
@@ -1847,16 +1861,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 			if(FVector::DistSquared(P,FMath::ClosestPointOnSegment(P,C.Acceso,C.Frente))<220*220) return false;
 		if(GetWorld()->OverlapBlockingTestByChannel(Mundo.TransformPosition(P+FVector(0,0,110)),
 			Mundo.GetRotation(),ECC_Pawn,FCollisionShape::MakeBox(FVector(106,106,86)),Q)) return false;
-		FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
-		T.Pos=P;
-		T.Modelo=PiezaBotin(this,TEXT("Mina"),P,-1);
-		T.Pulso=NewObject<UStaticMeshComponent>(this);
-		T.Pulso->SetupAttachment(Raiz);
-		T.Pulso->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Botin/SM_Bio_Cerco.SM_Bio_Cerco")));
-		T.Pulso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		T.Pulso->SetCastShadow(false);
-		T.Pulso->SetVisibility(false);
-		T.Pulso->RegisterComponent();
+		CrearTrampa(P);
 		return true;
 	};
 	TArray<int32> Salas={0,1,2,3,4};
@@ -2263,6 +2268,12 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 {
 	if(!EncuentrosListos) return;
 	if(bPozo) ActualizarPatrulla(Dt);
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		AvisoTrampa=false;
+		if(bPozo && GetNetMode()!=NM_Client) ProcesarTrampas(Dt);
+		return;
+	}
 	APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
 	if(!P) return;
 	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation()-FVector(0,0,P->GetSimpleCollisionHalfHeight()));
@@ -2271,8 +2282,6 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 	if(bDormida && PulsoArena.Mat)
 		PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),3.2f+1.8f*FMath::Sin(Tiempo*3.4f));
 	if(!bPozo && !bPacifico && Pie.Z>CotaPaso) Reforzar(Dt,P,Pie);
-	// Patrulla de red sin minas invisibles ni recompensas de una partida individual.
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))) return;
 	for(auto& C:Cofres) if(C.Abierto && !C.Recogido)
 	{
 		C.DesdeApertura+=Dt;
@@ -2311,12 +2320,44 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 		{
 			Derrotado[I]=true;
 		}
-	for(auto& T : Trampas)
+	ProcesarTrampas(Dt);
+}
+
+// XYZ local y W = 0 intacta, positivo segundos de mecha, -1 consumida. El cliente solo anima.
+void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
+{
+	if(Replica)
 	{
+		bool Nuevo=Replica->Num()!=Trampas.Num();
+		for(int I=0;!Nuevo && I<Trampas.Num();++I)
+			Nuevo=!Trampas[I].Pos.Equals(FVector((*Replica)[I]),.01);
+		if(Nuevo)
+		{
+			for(auto& T:Trampas)
+			{
+				if(T.Modelo.IsValid()) T.Modelo->DestroyComponent();
+				if(T.Pulso.IsValid()) T.Pulso->DestroyComponent();
+			}
+			Trampas.Reset();
+			for(const FVector4& Estado:*Replica)
+			{
+				CrearTrampa(FVector(Estado));
+				if(Estado.W<0)
+				{
+					Trampas.Last().Modelo->SetVisibility(false);
+					Trampas.Last().Reloj=-1;
+				}
+			}
+		}
+	}
+	for(int ITrampa=0;ITrampa<Trampas.Num();++ITrampa)
+	{
+		auto& T=Trampas[ITrampa];
 		if(T.Reloj<0) continue;
 		TArray<APawn*,TInlineAllocator<2>> Alcanzados;
-		bool Activada=false;
-		for(int32 J=0; J<UGameplayStatics::GetNumPlayerControllers(this); ++J)
+		const double Estado=Replica?(*Replica)[ITrampa].W:0;
+		bool Activada=Estado!=0;
+		for(int32 J=0; !Replica && J<UGameplayStatics::GetNumPlayerControllers(this); ++J)
 		{
 			APawn* Candidato=UGameplayStatics::GetPlayerPawn(this,J);
 			auto* Equipo=Candidato ? Candidato->FindComponentByClass<UKitFilo>() : nullptr;
@@ -2333,7 +2374,9 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			if(!Activada) continue;
 			AudioJE::Mundo(this,TEXT("Mina_Aviso"),Centro,.86f);
 		}
-		T.Reloj+=Dt;
+		if(!Replica) T.Reloj+=Dt;
+		else if(Estado<0) T.Reloj=.78f;
+		else T.Reloj=FMath::Min(.77f,FMath::Max(float(Estado),T.Reloj+Dt));
 		const bool Dentro=!Alcanzados.IsEmpty();
 		AvisoTrampa|=Dentro;
 		const float Frac=FMath::Min(T.Reloj/.78f,1.f);

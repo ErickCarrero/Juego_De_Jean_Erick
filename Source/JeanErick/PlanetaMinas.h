@@ -248,6 +248,8 @@ private:
 	bool EncuentrosListos=false;
 	TArray<FCofreVeta> Cofres;
 	TArray<FTrampaVeta> Trampas;
+	void CrearTrampa(FVector P);
+	void ProcesarTrampas(float Dt,const TArray<FVector4>* Replica=nullptr);
 	TWeakObjectPtr<AMonstruoPrueba> Guardianes[2];
 	bool Derrotado[2]={false,false};
 	bool AvisoTrampa=false;

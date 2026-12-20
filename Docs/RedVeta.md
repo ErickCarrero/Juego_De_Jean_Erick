@@ -65,7 +65,7 @@ En la PC anfitriona, cada equipo alterna dos archivos en `Saved/Patrullas`. Para
 
 El servidor controla enemigos, impactos, vida y reaparición. La partida usa replicación de movimiento y llamadas remotas para las acciones de Archer. La representación de algunos efectos y animaciones del compañero aún es parcial. Los contadores individuales de progresión son provisionales.
 
-El recorrido completo de campaña, contratos, clientes y vitrinas de la tienda, mejoras de la nave, inventario permanente compartido, trampas y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
+El recorrido completo de campaña, contratos, clientes y vitrinas de la tienda, mejoras de la nave, inventario permanente compartido y equipo permanente quedan fuera de esta prueba. No probéis una partida de progreso en este modo. Para el juego habitual abrid el proyecto normalmente. Para la opción de transmisión del segundo mando está [JugarRemoto.cmd](Enlace.md).
 
 ## Prueba local automatizada
 
@@ -88,3 +88,9 @@ En dos procesos locales de desarrollo usa perfiles nuevos y añade `-RedQA -RedL
 ### Veneno cooperativo de Nahra
 
 En dos procesos locales con servidor en loopback, perfiles de prueba separados y ranura 0, añadir a ambos `-RedQA -RedVenenoQA`. La prueba coloca al grupo a cuatro metros de Nahra y la aturde tras su primer ataque para aislar las dosis. Comparar RED_QA de ambos procesos y los tres TOXINA_QA del invitado, además de Saved/DosisRed.png. La captura espera 0,35 s para que se actualicen el indicador y la salud replicada. Comprobar el resultado al segundo 13 del cliente (76/76). Añadir `-SalirVenenoQA -VenenoEN` para retirar a Filo tras la primera dosis y mostrar Poison -3 encima de las habilidades del invitado (82/76). No combinar con otros escenarios de RedQA.
+
+### Minas explosivas en patrulla
+
+El servidor elige los lugares al crear la expedición. Replica las coordenadas locales de las minas y su estado desde el capitán. Solo el servidor comprueba la distancia, la altura, la cobertura y el daño. Los invitados reproducen la mecha, el sonido y la explosión. Una mina ya gastada se carga oculta sin volver a explotar al incorporarse.
+
+Prueba en dos procesos locales, sin guardar y con directorios nuevos. Añadir a ambos `-RedQA -RedMinaQA`. Tras ocho segundos juntos el servidor coloca a Archer encima de la primera mina. Comparar MINA_RED en ambos registros (cinco, misma posición y reloj final negativo, visible=0) y RED_QA justo después de detonar. Esperar 24 puntos por la mina, sin contar posibles golpes de la fauna. La captura Mecha.png muestra el anillo y Explosion.png o Red.png el destello según el fotograma. Repetir con `-EvitarMinaQA` para retirar al invitado automáticamente antes de detonar. No prueba el recorrido a pie.

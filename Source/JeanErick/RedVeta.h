@@ -105,6 +105,7 @@ private:
 	UPROPERTY(Replicated) uint8 ZonaRed=0; // 0 mina, 1 nave, 2 puerto
 	UPROPERTY(Replicated) bool EnPuerto=false;
 	UPROPERTY(Replicated) bool PacificoPatrulla=false;
+	UPROPERTY(Replicated) TArray<FVector4> PeligrosVeta;
 	UPROPERTY(Replicated) int32 SegundosViaje=0;
 	float Llegada=0;
 	float ProximaPuerta=0;
