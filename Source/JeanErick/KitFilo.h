@@ -237,6 +237,8 @@ private:
 	TWeakObjectPtr<class ACameraActor> Retrato;
 	TSharedPtr<class SWidget> RuedaSocial;
 	TWeakObjectPtr<UAnimMontage> GestoActual;
+	uint8 IdGesto=0;
+	void MostrarGesto(class UAnimInstance* Anim,uint8 Id);
 	FVector2f DesplazamientoGesto=FVector2f::ZeroVector;
 	bool BAnterior=false;
 	uint32 UltimosGolpesSocial=0;

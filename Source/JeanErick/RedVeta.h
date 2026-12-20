@@ -167,6 +167,9 @@ private:
 	float Uso=-1;
 	uint8 Anterior=0;
 	bool InterfazAnterior=false;
+	UPROPERTY(Replicated) uint8 GestoRed=0;
+	uint8 UltimoGesto=0;
+	UFUNCTION(Server,Reliable) void SolicitarGesto(uint8 Id);
 	bool InterfazRemota=false;
 	bool Iniciado=false;
 	FVector OrigenDesembarco=FVector::ZeroVector;

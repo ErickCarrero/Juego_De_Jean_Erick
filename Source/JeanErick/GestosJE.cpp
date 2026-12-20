@@ -107,7 +107,14 @@ void UKitFilo::ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponi
 	const bool Quieto=Libre && !Accion && !Herido && !ManosOcupadas() && Ocupado<=0 &&
 		C->GetVelocity().Size2D()<15 && C->GetCharacterMovement()->IsMovingOnGround();
 	auto* Anim=C->GetMesh()->GetAnimInstance();
-	const bool B=PC->IsInputKeyDown(EKeys::B);
+	bool B=PC->IsInputKeyDown(EKeys::B);
+#if !UE_BUILD_SHIPPING
+	const bool Prueba=(bArcher || FParse::Param(FCommandLine::Get(),TEXT("GestoFiloQA"))) && FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	const float HoraQA=GetWorld()->GetTimeSeconds();
+	if(Prueba) B=bArcher ? (HoraQA>4 && HoraQA<5) || (HoraQA>9 && HoraQA<10)
+		: (HoraQA>8 && HoraQA<9) || (HoraQA>12 && HoraQA<13) || (HoraQA>15 && HoraQA<16);
+#endif
 	const bool Abrir=B && !BAnterior;
 	BAnterior=B;
 	if(GestoActual.IsValid() && (!Anim || !Anim->Montage_IsPlaying(GestoActual.Get()))) GestoActual.Reset();
@@ -162,6 +169,13 @@ void UKitFilo::ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponi
 		const FKey Teclas[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five};
 		for(int32 I=0;I<5;++I) if(PC->IsInputKeyDown(Teclas[I]))
 			DesplazamientoGesto=FVector2f(FMath::Sin(I*2.f*PI/5),-FMath::Cos(I*2.f*PI/5))*60.f;
+#if !UE_BUILD_SHIPPING
+		if(Prueba)
+		{
+			const int32 Opcion=bArcher ? (HoraQA<9 ? 1 : 0) : (HoraQA<12 ? 2 : HoraQA<15 ? 3 : 4);
+			DesplazamientoGesto=FVector2f(FMath::Sin(Opcion*2.f*PI/5),-FMath::Cos(Opcion*2.f*PI/5))*60.f;
+		}
+#endif
 		const int32 Anterior=R.Indice;
 		R.Cursor=DesplazamientoGesto.GetSafeNormal();
 		R.Indice=DesplazamientoGesto.Size()<10 ? -1 : (5+FMath::RoundToInt(FMath::Atan2(R.Cursor.X,-R.Cursor.Y)*5/(2*PI)))%5;
@@ -172,10 +186,21 @@ void UKitFilo::ActualizarGestos(ACharacter* C,APlayerController* PC,bool Disponi
 	const int32 I=R.Indice;
 	CerrarRueda(PC);
 	if(!Anim || I<0) return;
+	MostrarGesto(Anim,uint8(I+1));
+}
+
+void UKitFilo::MostrarGesto(UAnimInstance* Anim,uint8 Id)
+{
+	if(Anim && GestoActual.IsValid()) Anim->Montage_Stop(.16f,GestoActual.Get());
+	GestoActual.Reset();
+	IdGesto=0;
+	if(!Anim || !Id || Id>UE_ARRAY_COUNT(Archivos)) return;
+	const int32 I=Id-1;
 	const FString Ruta=FString::Printf(TEXT("/Game/Personajes/Siro/Gesto_%s.Gesto_%s"),Archivos[I],Archivos[I]);
 	if(auto* Sec=LoadObject<UAnimSequence>(nullptr,*Ruta))
 	{
 		GestoActual=Anim->PlaySlotAnimationAsDynamicMontage(Sec,TEXT("DefaultSlot"),I==1?.46f:.17f,.22f,1.f,I==0 || I==3?1:9999);
+		if(GestoActual.IsValid()) IdGesto=Id;
 		UE_LOG(LogTemp,Display,TEXT("GESTO %s activo=%d frontal=%d"),Archivos[I],GestoActual.IsValid(),Retrato.IsValid());
 	}
 }
