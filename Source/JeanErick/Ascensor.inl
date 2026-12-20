@@ -3,6 +3,32 @@ namespace
 {
 	const FVector Muelle(6150,1850,0);
 	constexpr double CotasIzado[]={0.,3620.,-4236.066,-6087.605,-7729.884};
+	double DuracionIzado(int Origen,int Destino)
+	{
+		return FMath::Max(4.,FMath::Abs(CotasIzado[Destino]-CotasIzado[Origen])/452.5);
+	}
+	FVector BotonIzado(int I)
+	{
+		return I==1?FVector(6315,1410,3620):FVector(I==0?5720:5670,2010,CotasIzado[I]);
+	}
+	const TCHAR* NombreIzado(int I)
+	{
+		static const TCHAR* ES[]={TEXT("Entrada"),TEXT("Operaciones"),TEXT("Galería I"),TEXT("Galería II"),TEXT("Galería III")};
+		static const TCHAR* EN[]={TEXT("Entrance"),TEXT("Operations"),TEXT("Gallery I"),TEXT("Gallery II"),TEXT("Gallery III")};
+		return IdiomaJE::Ingles()?EN[I]:ES[I];
+	}
+}
+
+// Solo informa. No ocupa la tecla de uso durante el trayecto.
+FString APlanetaMinas::EstadoElevador(const APawn* P) const
+{
+	if(!EnMarcha || !P) return {};
+	const FVector Pie=GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+	const FVector D=Pie-Muelle;
+	const bool Pasajero=FMath::Abs(D.X)<279 && FMath::Abs(D.Y)<279 && FMath::Abs(D.Z-AlturaElevador)<150;
+	if(!Pasajero && FVector::Dist(Pie,BotonIzado(PisoDestino))>=215) return {};
+	const int Segundos=FMath::Max(1,FMath::CeilToInt((1.-AvanceElevador)*DuracionIzado(PisoOrigen,PisoDestino)));
+	return JE_FORMATO("Ascensor · %s · %d s","Lift · %s · %d s",NombreIzado(PisoDestino),Segundos);
 }
 
 void APlanetaMinas::MontarAscensor()
@@ -96,19 +122,24 @@ bool APlanetaMinas::UsarElevador(APawn* P,bool Usar,FString& Ayuda)
 		if(Baja) Destino=PisoDestino==1?0:PisoDestino==0?2:FMath::Min(PisoDestino+1,4);
 		else Destino=PisoDestino==0?1:PisoDestino==2?0:PisoDestino-1;
 		if(Destino==PisoDestino) Destino=3;
-		static const TCHAR* Nombres[]={TEXT("Entrada"),TEXT("Operaciones"),TEXT("Galería I"),TEXT("Galería II"),TEXT("Galería III")};
-		Ayuda=FString::Printf(TEXT("[E] %s · %s"),CotasIzado[Destino]>AlturaElevador?TEXT("Subir"):TEXT("Bajar"),Nombres[Destino]);
-		if(PisoDestino!=1 && PisoDestino!=4) Ayuda+=D.Y>90?TEXT(" · Centro para subir"):TEXT(" · Panel lateral para bajar");
+		const bool Sube=CotasIzado[Destino]>AlturaElevador;
+		Ayuda=Sube?JE_FORMATO("[E] Subir · %s","[E] Up · %s",NombreIzado(Destino))
+			:JE_FORMATO("[E] Bajar · %s","[E] Down · %s",NombreIzado(Destino));
+		if(PisoDestino!=1 && PisoDestino!=4)
+		{
+			if(IdiomaJE::Ingles()) Ayuda+=D.Y>90?TEXT(" · Center to go up"):TEXT(" · Side panel to go down");
+			else Ayuda+=D.Y>90?TEXT(" · Centro para subir"):TEXT(" · Panel lateral para bajar");
+		}
 	}
 	else
 	{
 		for(int I=0;I<5;++I)
 		{
-			const FVector Boton=I==1?FVector(6315,1410,3620):FVector(I==0?5720:5670,2010,CotasIzado[I]);
+			const FVector Boton=BotonIzado(I);
 			if(I!=PisoDestino && FVector::Dist(Pie,Boton)<215) Destino=I;
 		}
 		if(Destino==INDEX_NONE) return false;
-		Ayuda=TEXT("[E] Llamar ascensor");
+		Ayuda=IdiomaJE::Ingles()?TEXT("[E] Call lift"):TEXT("[E] Llamar ascensor");
 	}
 	if(Usar && HasAuthority()) IniciarViaje(PisoDestino,Destino);
 	return true;
@@ -132,7 +163,7 @@ void APlanetaMinas::IniciarViaje(int32 Origen,int32 Destino)
 void APlanetaMinas::MoverElevador(float Dt)
 {
 	if(!EnMarcha) return;
-	AvanceElevador=FMath::Min(1.,AvanceElevador+Dt/FMath::Max(4.,FMath::Abs(CotasIzado[PisoDestino]-CotasIzado[PisoOrigen])/452.5));
+	AvanceElevador=FMath::Min(1.,AvanceElevador+Dt/DuracionIzado(PisoOrigen,PisoDestino));
 	const double T=FMath::SmoothStep(0.,1.,AvanceElevador);
 	AlturaElevador=FMath::Lerp(CotasIzado[PisoOrigen],CotasIzado[PisoDestino],T);
 	const FVector Centro=Muelle+FVector(0,0,AlturaElevador);

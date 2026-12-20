@@ -44,6 +44,7 @@ public:
 	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto,bool* FinDeVia=nullptr) const;
 	bool UsarVagon(APawn* P,bool Usar,FString& Ayuda,TWeakObjectPtr<class AMuestraVendible>& Mano);
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
+	FString EstadoElevador(const APawn* P) const;
 	bool Pacifico() const { return bPacifico; }
 	void ValidarIrisQA(APawn* P);
 	FVector ArenaQA() const { return ArenaIria; }

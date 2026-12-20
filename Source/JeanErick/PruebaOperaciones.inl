@@ -1,3 +1,68 @@
+#if !UE_BUILD_SHIPPING
+// Llamar desde cada anden, cruzar la puerta a pie y viajar al piso vecino.
+if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMuelles")) && !DirectorioVeta.IsEmpty())
+{
+	Planeta->FijarPacifico(true);
+	if(FParse::Param(FCommandLine::Get(),TEXT("MuellesEN"))) FOpcionesJE::Get().bIngles=true;
+	const double Z[]={0.,3620.,-4236.066,-6087.605,-7729.884};
+	int Desde=0;
+	float T=1.f;
+	auto Fallos=MakeShared<int>(0);
+	for(int I : {1,2,3,4,0})
+	{
+		const int J=I==0?1:I<=2?0:I-1;
+		const FVector Anden=I==1?FVector(6150,1340,Z[I]):FVector(5640,1850,Z[I]);
+		const FVector Meta(6150,1850,Z[I]);
+		const FVector Dir=Planeta->GetActorTransform().TransformVectorNoScale((Meta-Anden).GetSafeNormal());
+		Despues(T,[Ir,Anden,Dir](){Ir(Anden,Dir.Rotation().Yaw);});
+		Despues(T+.55f,[this,P,I,Fallos](){
+			FString A;
+			const bool Ok=Planeta->UsarElevador(P,true,A) && A.Contains(IdiomaJE::Ingles()?TEXT("Call lift"):TEXT("Llamar")) && !Planeta->UsarElevador(P,true,A);
+			if(!Ok) ++*Fallos;
+			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA llamada=%d ok=%d"),I,Ok);
+		});
+		Despues(T+1.f,[this,P,I,Fallos](){
+			const FString Estado=Planeta->EstadoElevador(P);
+			if(!Estado.StartsWith(IdiomaJE::Ingles()?TEXT("Lift"):TEXT("Ascensor"))) ++*Fallos;
+			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA espera=%s"),*Estado);
+			FotoViaje(FString::Printf(TEXT("Llamada%d"),I));
+		});
+		T+=1.45f+FMath::Max(4.,FMath::Abs(Z[I]-Z[Desde])/452.5);
+		for(int K=0;K<120;++K)
+			Despues(T+K/60.f,[this,P,Dir,Meta](){
+				if(FVector::Dist2D(Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation()),Meta)>55)
+					P->AddMovementInput(Dir,.68f);
+			});
+		Despues(T+2.35f,[this,P,I,Meta,Fallos](){
+			FString A;
+			const FVector Pie=Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+			const bool Ok=FVector::Dist(Pie,Meta)<140 && Planeta->UsarElevador(P,true,A);
+			if(!Ok) ++*Fallos;
+			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA entrada=%d pie=%s ok=%d"),I,*Pie.ToString(),Ok);
+		});
+		Despues(T+4.3f,[this,P,I,Fallos](){
+			if(Planeta->EstadoElevador(P).IsEmpty()) ++*Fallos;
+			FotoViaje(FString::Printf(TEXT("Cabina%d"),I));
+		});
+		T+=3.2f+FMath::Max(4.,FMath::Abs(Z[I]-Z[J])/452.5);
+		const FVector Fin(6150,1850,Z[J]);
+		Despues(T,[this,P,J,Fin,Fallos](){
+			const FVector Pie=Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+			FString A;
+			const bool Ok=FVector::Dist(Pie,Fin)<140 && FMath::Abs(Pie.Z-Fin.Z)<12 && Planeta->EstadoElevador(P).IsEmpty() && Planeta->UsarElevador(P,false,A);
+			if(!Ok) ++*Fallos;
+			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA llegada=%d pie=%s ok=%d"),J,*Pie.ToString(),Ok);
+		});
+		Desde=J;
+		T+=.5f;
+	}
+	Despues(T,[this,Fallos](){
+		UE_LOG(LogTemp,Display,TEXT("MUELLE_QA fallos=%d"),*Fallos);
+		GEngine->Exec(GetWorld(),TEXT("quit"));
+	});
+	return;
+}
+#endif
 // Con -ValidarVeta -PruebaOperaciones y un UserDir de pruebas.
 if(FParse::Param(FCommandLine::Get(),TEXT("PruebaOperaciones")) && !DirectorioVeta.IsEmpty())
 {

@@ -465,6 +465,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		else if(!Cercano.IsValid() && Rampa) Texto=TEXT("[E] Subir a la nave");
 		else if(Carro && !Cercano.IsValid()) Texto=TEXT("Sube al vagón para sentarte");
 	}
+	if(Texto.IsEmpty()) Texto=Mina->EstadoElevador(Cuerpo);
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
 	if(E)
 	{

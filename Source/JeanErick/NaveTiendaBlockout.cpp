@@ -2821,6 +2821,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	if(!AyudaCarretilla.IsEmpty()) Texto=AyudaCarretilla;
 	else if(ObjetivoCaptura.IsValid())
 		Texto=JE_FORMATO("[E] Mantén para capturar · %d %%", "[E] Hold to capture · %d %%", FMath::FloorToInt(TiempoCaptura*100.f/1.5f));
+	if(Texto.IsEmpty() && Planeta.IsValid()) Texto=Planeta->EstadoElevador(Jugador);
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
 	CartelUsar->SetVisibility(false);
