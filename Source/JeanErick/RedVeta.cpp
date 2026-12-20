@@ -376,6 +376,16 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	{
 		for(TActorIterator<AExploradorVeta> Equipo(GetWorld());Equipo;++Equipo) if(!Equipo->Arquero)
 		{
+#if !UE_BUILD_SHIPPING
+			// Dos descargas en el mismo fotograma, primero la del compañero.
+			if(Arquero && V && V->Cantidad() && FParse::Param(FCommandLine::Get(),TEXT("DescargaDobleQA")) &&
+				FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+				FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			{
+				Equipo->Operar(Extraer,nullptr);
+				UE_LOG(LogTemp,Display,TEXT("DOBLE_QA primera=%d carro=%d"),Equipo->Bodega,V->Cantidad());
+			}
+#endif
 			const int32 Antes=Equipo->Bodega;
 			auto Asegurar=[&](AMuestraVendible* Objeto)
 			{
@@ -1048,6 +1058,10 @@ void AExploradorVeta::Tick(float Dt)
 				Cuerpo->TeleportTo(T.TransformPosition(Arquero?FVector(-4205,1737,224):FVector(-4337,1783,104)),FRotator(0,-19.44,0));
 			if(Arquero && ZonaRed==0 && (FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) || FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA"))) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4255,1595,104)),FRotator::ZeroRotator);
+			if(!Arquero && ZonaRed==0 && FParse::Param(FCommandLine::Get(),TEXT("DescargaDobleQA")) &&
+				FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+				FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4205,1880,104)),FRotator::ZeroRotator);
 #endif
 			PC->ClientSetRotation(FRotator(-12,0,0));
 			Cuerpo->bAlwaysRelevant=true;
@@ -1145,6 +1159,14 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(Local && PC) Interacciones(Hora,K,PC);
 #if !UE_BUILD_SHIPPING
+	if(HasAuthority() && Arquero && V && K->ManosOcupadas()==2 && V->EnRampa() &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("FueraRampaQA")))
+	{
+		const FVector Lugar=Mina->Apartadero()+T.TransformVectorNoScale(FVector(465,-165,0));
+		if(Cuerpo->TeleportTo(Lugar+T.TransformVectorNoScale(FVector(50,142,104)),Cuerpo->GetActorRotation()))
+			V->Aparcar(Lugar,V->GetActorRotation());
+	}
 	const bool GolpePasajeroQA=Arquero && FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))
 		&& FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
 		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));

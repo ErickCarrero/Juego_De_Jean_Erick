@@ -1158,6 +1158,12 @@ void SHudFilo::RefrescarObjetivos()
 						: (IdiomaJE::Ingles()?TEXT("Teammate disconnected"):TEXT("Compañero desconectado"));
 				}
 			}
+			// El valor de bodega es de la patrulla. La venta solo acredita la parte propia.
+			if(Stock>0 && !(Yo->EnMostrador && Venta>0))
+			{
+				Cuenta+=TEXT("\n");
+				Cuenta+=JE_FORMATO("Tu carga por vender · %d cr","Your unsold cargo · %d cr",Venta);
+			}
 			if(Equipo->PacificoPatrulla && !Yo->ZonaRed)
 			{
 				Cuenta+=TEXT("\n");

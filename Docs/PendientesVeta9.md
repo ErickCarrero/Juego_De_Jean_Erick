@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos. Verificar aviso de vagón lleno fuera de la zona de extracción y descarga simultánea desde dos equipos.
+- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 12:36 AST · HUD de patrulla. Diferenciar mercancía personal por vender y valor global de bodega sin duplicar el precio en el mostrador. -RedVeta -RedQA -RedLlenoQA -Pacifico -PktLag=80 -DescargaDobleQA, servidor local simuló ambas descargas en el fotograma 368. Seis piezas y una manual, 420 cr de Filo y 40 de Archer, total 460 sin duplicar. Doble1H y Doble1C en Saved/Red.png. Con -FueraRampaQA -BotinEN en lugar de -DescargaDobleQA se ve el aviso de G, E conserva 6/6 y ambas manos ocupadas (Fuera2C/Saved/Lleno.png). Primer ensayo descartado porque solo se movió la vista local, se corrigió el traslado de prueba en el servidor.
 
 - [x] 12:24 AST · En cooperativo E intentaba guardar una séptima muestra con el vagón lleno. En el apartadero descarga ahora vagón y manos, fuera se indica G para soltar. -RedVeta -RedQA -RedLlenoQA -Pacifico -PktLag=80 en dos procesos locales. Se prepararon seis cristales y Archer tomó chatarra con ambas manos. E simulada dejó cero en mano y vagón, siete en bodega, por vender 420 para Filo y 40 para Archer. LlenoESC/Saved/Lleno.png y Red.png. Comprobar a mano con Fred fuera del apartadero.
 
