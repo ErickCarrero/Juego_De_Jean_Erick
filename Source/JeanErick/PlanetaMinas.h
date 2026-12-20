@@ -181,6 +181,7 @@ private:
 		float DesdeApertura=0,AlturaPremio=218.f;
 		TWeakObjectPtr<class USkeletalMeshComponent> Premio;
 		TWeakObjectPtr<UStaticMeshComponent> HaloPremio;
+		TWeakObjectPtr<UPointLightComponent> LuzPremio;
 		TWeakObjectPtr<class UDatosObjetoJE> Reliquia;
 		TWeakObjectPtr<UStaticMeshComponent> Tapa;
 	};

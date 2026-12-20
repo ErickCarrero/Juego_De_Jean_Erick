@@ -1840,6 +1840,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 	for(auto& C:Cofres)
 	{
 		if(!Semilla.IsSet()) Anteriores.Add(C.Pos);
+		if(C.LuzPremio.IsValid()) C.LuzPremio->DestroyComponent();
 		if(C.HaloPremio.IsValid()) C.HaloPremio->DestroyComponent();
 		if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 		if(C.Caja.IsValid()) C.Caja->DestroyComponent();
@@ -2370,12 +2371,17 @@ void APlanetaMinas::ActualizarEncuentros(float Dt)
 			const FRotator R(0,(C.Frente-C.Pos).Rotation().Yaw+38.f*C.DesdeApertura,0);
 			const FVector Origen=M->GetSkeletalMeshAsset()->GetBounds().Origin;
 			M->SetRelativeLocationAndRotation(Centro-R.RotateVector(Origen*M->GetRelativeScale3D()),R);
+			if(auto* L=C.LuzPremio.Get())
+			{
+				const FVector HaciaAcceso=(C.Frente-C.Pos).GetSafeNormal2D();
+				L->SetRelativeLocation(Centro+HaciaAcceso*54.+FVector(0,0,27));
+			}
 			if(auto* Halo=C.HaloPremio.Get())
 			{
 				const double Radio=.48*Subida;
 				const double Abajo=12.+M->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Z*M->GetRelativeScale3D().Z;
 				Halo->SetRelativeLocationAndRotation(Centro-FVector(0,0,Abajo*Subida),FRotator(0,-52*C.DesdeApertura,0));
-				Halo->SetRelativeScale3D(FVector(Radio));
+				Halo->SetRelativeScale3D(FVector(Radio,Radio,Radio*2.6));
 			}
 		}
 	}
@@ -2548,6 +2554,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			if(!Usar) return true;
 			Ayuda.Reset();
 			C.Recogido=true;
+			if(C.LuzPremio.IsValid()) C.LuzPremio->DestroyComponent();
 			if(C.HaloPremio.IsValid()) C.HaloPremio->DestroyComponent();
 			if(C.Premio.IsValid()) C.Premio->DestroyComponent();
 			if(Equipo->ObtenerVeta(C.Id)) Premio=FString(Equipo->Lleva(C.Id) ? TEXT("Equipado · ") : TEXT("Arsenal · "))+E->Nombre.ToString()+TEXT("\n")+E->Descripcion.ToString();
@@ -2585,6 +2592,13 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 			M->SetRelativeLocation(C.Pos+FVector(0,0,86)-Modelo->GetBounds().Origin*Escala);
 			M->RegisterComponent();
 			C.Premio=M;
+			// Relleno local para leer el metal sin iluminar toda la galería.
+			const FLinearColor Tono=C.Grado==2 ? FLinearColor(.68f,.18f,1.f) :
+				C.Grado==1 ? FLinearColor(1.f,.5f,.08f) : FLinearColor(.1f,1.f,.52f);
+			C.LuzPremio=Luz(C.Pos+FVector(0,0,105),FLinearColor::White*.78f+Tono*.22f,1.65f,122.f);
+			C.LuzPremio->MaxDrawDistance=850.f;
+			C.LuzPremio->MaxDistanceFadeRange=180.f;
+			C.LuzPremio->MarkRenderStateDirty();
 			if(auto* Orla=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Eclipse/SM_Orla.SM_Orla")))
 			{
 				auto* Halo=NewObject<UStaticMeshComponent>(this);
@@ -2595,8 +2609,13 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 				Halo->SetCastShadow(false);
 				Halo->SetRelativeLocation(C.Pos+FVector(0,0,86));
 				Halo->SetRelativeScale3D(FVector(.01));
-				const TCHAR* Color=C.Grado==2 ? TEXT("FrascoMorado") : C.Grado==1 ? TEXT("FrascoAmbar") : TEXT("FrascoVerde");
-				Halo->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),Color,Color)));
+				if(auto* BaseAro=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Siro/M_FlechaUmbral.M_FlechaUmbral")))
+				{
+					if(auto* Aro=Halo->CreateDynamicMaterialInstance(0,BaseAro))
+					{
+						Aro->SetVectorParameterValue(TEXT("Color"),Tono*9.f);
+					}
+				}
 				Halo->RegisterComponent();
 				C.HaloPremio=Halo;
 			}
@@ -2693,7 +2712,26 @@ void APlanetaMinas::AbrirQA(APawn* P)
 	for(auto& L:Llaves) L=2;
 	FString Ayuda,Premio;
 	int32 Saldo=0;
+#if !UE_BUILD_SHIPPING
+	UBoxComponent* TechoQA=nullptr;
+	if(FParse::Param(FCommandLine::Get(),TEXT("TechoQA")) && FParse::Param(FCommandLine::Get(),TEXT("PruebaMinaViva")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		// Obstáculo de ensayo de visibilidad a 240 cm, sin contacto con el jugador.
+		TechoQA=NewObject<UBoxComponent>(this);
+		TechoQA->SetupAttachment(Raiz);
+		TechoQA->SetRelativeLocation(Cofres[0].Pos+FVector(0,0,245));
+		TechoQA->SetBoxExtent(FVector(65,65,5));
+		TechoQA->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		TechoQA->SetCollisionResponseToAllChannels(ECR_Ignore);
+		TechoQA->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+		TechoQA->SetCanEverAffectNavigation(false);
+		TechoQA->RegisterComponent();
+	}
+#endif
 	UsarCofre(P,true,Ayuda,Premio,Saldo);
+#if !UE_BUILD_SHIPPING
+	if(TechoQA) TechoQA->DestroyComponent();
+#endif
 	UE_LOG(LogTemp,Display,TEXT("BOTIN_ALTURA_QA abierto=%d altura=%.1f"),Cofres[0].Abierto,Cofres[0].AlturaPremio);
 }
 
@@ -2747,7 +2785,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		const bool Rechazo=!C.Abierto && Llaves[(C.Grado+1)%3]==1 && !Ayuda.IsEmpty();
 		Llaves[C.Grado]=2;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
-		const bool EnSuelo=C.Premio.IsValid() && C.Reliquia.IsValid() && !C.Recogido;
+		const bool EnSuelo=C.LuzPremio.IsValid() && C.HaloPremio.IsValid() && C.Premio.IsValid() && C.Reliquia.IsValid() && !C.Recogido;
 		C.DesdeApertura=FCofreVeta::DuracionApertura-.01f;
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
 		const bool Espera=!C.Recogido && Ayuda==TEXT("Abriendo cofre…");
@@ -2756,7 +2794,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		const bool Lista=!C.Recogido && Ayuda.StartsWith(TEXT("[E] Recoger "));
 		UE_LOG(LogTemp,Display,TEXT("APERTURA_QA espera=%d lista=%d"),Espera,Lista);
 		UsarCofre(P,true,Ayuda,Premio,Saldo);
-		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d limpio=%d"),EnSuelo,C.Recogido,!C.HaloPremio.IsValid() && !C.Premio.IsValid());
+		UE_LOG(LogTemp,Display,TEXT("PREMIO_QA suelo=%d recogido=%d limpio=%d"),EnSuelo,C.Recogido,!C.LuzPremio.IsValid() && !C.HaloPremio.IsValid() && !C.Premio.IsValid());
 		UE_LOG(LogTemp,Display,TEXT("LLAVE_QA id=%d rechazo=%d consumo=%d"),C.Id,Rechazo,Llaves[C.Grado]==1);
 		UE_LOG(LogTemp,Display,TEXT("VETA_QA cofre=%d pos=%s acceso=%d libre=%d abierto=%d"),C.Id,*C.Pos.ToString(),Acceso,Libre,C.Abierto);
 	}

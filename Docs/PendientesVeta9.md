@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Mejorar el contraste de guantes y halo sobre pared azul oscura en Cueva3. Probar techo realmente bajo con altura de premio inferior a 218 cm. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
+- [ ] Revisar con Filo la presentación de armas largas bajo un techo natural de galería. Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
 ## Verificado
+
+- [x] 12:55 AST · Aro más grueso por rareza y luz local sin sombras sobre el equipo del cofre en solitario. -SinMenu -ValidarVeta -PruebaMinaViva -GaleriaArcherQA -PremioQA=5. Cueva3 y BrilloAro en Saved/FotosViaje/Premio.png, ubicaciones aleatorias distintas en galerías. En LuzBaja2, -TechoQA simula un obstáculo invisible a 240 cm y la altura baja de 218 a 188 cm. En LimpiarLuz, -SinMenu -ValidarVeta a 60 Hz, 10/10 aperturas y recogidas retiran luz, aro y equipo y consumen una llave. Pendiente medir el coste de varios cofres sin recoger.
 
 - [x] 12:44 AST · En solitario el indicador de recogida aparecía mientras E aún no respondía. La animación y el aviso usan ahora la misma duración. DiezTiempos con -SinMenu -ValidarVeta a 60 Hz, 10/10 rechazan la recogida a 0,47 s y la permiten a 0,48 s, consumo de llave y limpieza correctos. Con -PruebaMinaViva -GaleriaArcherQA -PremioQA=5 se usó el acceso calculado para el cofre tras fallar el desplazamiento fijo en Cueva2. Cueva3/Saved/FotosViaje/Apertura y Premio, Archer en galería, altura libre de 218 cm. Si GALERIA_QA indica -1, el reparto no incluye galería.
 
