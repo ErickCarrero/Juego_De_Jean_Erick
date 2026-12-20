@@ -78,6 +78,9 @@
 			{
 				double Inicio=FPlatformTime::Seconds();
 				int32 Paso=-1, Tramo=-1, Ultima=-1, Muertes=0;
+				int32 Intentos=0, Pasos=0, Ocultos=0;
+				float Recarga=0;
+				TArray<FHabilidadHudFilo> Habilidades;
 				bool Caido=false;
 				TSet<FKey> Pulsadas;
 				FTimerHandle Timer;
@@ -103,6 +106,7 @@
 				if(T>=(Corta?32.:300.))
 				{
 					for(auto B:R->Pulsadas.Array()) Boton(B,false);
+					UE_LOG(LogTemp,Display,TEXT("NIDO_PASOS intentos=%d activaciones=%d descartes=%d"),R->Intentos,R->Pasos,R->Ocultos);
 					UE_LOG(LogTemp,Display,TEXT("NIDO_FIN archer=%d segundos=%.2f muertes=%d"),K->EsArcher(),T,R->Muertes);
 					GetWorldTimerManager().ClearTimer(R->Timer);
 					GEngine->Exec(GetWorld(),TEXT("quit"));
@@ -131,17 +135,36 @@
 				}
 				AMonstruoPrueba* Blanco=nullptr;
 				float Dist=2500;
+				FVector PuntoBlanco=FVector::ZeroVector;
+				FVector Camara;
+				FRotator VistaActual;
+				PCN->GetPlayerViewPoint(Camara,VistaActual);
 				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
 				{
 					if(!It->EstaVivo() || It->IsHidden() || It->GetOwner()!=Planeta.Get()) continue;
 					const float D=P->GetDistanceTo(*It);
-					if(D<Dist && FMath::Abs(P->GetActorLocation().Z-It->GetActorLocation().Z)<300){Dist=D; Blanco=*It;}
+					if(D>=Dist || FMath::Abs(P->GetActorLocation().Z-It->GetActorLocation().Z)>=300) continue;
+					FVector A,B;
+					float Radio;
+					if(!It->CuerpoGolpeJE(A,B,Radio)) continue;
+					const FVector Centro=(A+B)*.5;
+					FCollisionQueryParams Q(SCENE_QUERY_STAT(NidoVista),false,P);
+					Q.AddIgnoredActor(*It);
+					if(GetWorld()->LineTraceTestByChannel(P->GetActorLocation()+FVector(0,0,35),Centro,ECC_Visibility,Q)
+						|| (Arquero && GetWorld()->LineTraceTestByChannel(Camara,Centro,ECC_Visibility,Q)))
+					{
+						++R->Ocultos;
+						continue;
+					}
+					Dist=D;
+					Blanco=*It;
+					PuntoBlanco=Centro;
 				}
 				const bool Lucha=Tramo>=2 && !R->Caido && Blanco;
 				if(Lucha)
 				{
-					auto Vista=(Blanco->GetActorLocation()+FVector(0,0,112)-P->GetActorLocation()).Rotation();
-					Vista.Pitch=FMath::Clamp(Vista.Pitch-4.,-23.,7.);
+					auto Vista=(PuntoBlanco-(Arquero?Camara:P->GetActorLocation())).Rotation();
+					Vista.Pitch=FMath::Clamp(Vista.Pitch,-35.,25.);
 					PCN->SetControlRotation(Vista);
 				}
 				Boton(EKeys::W,(T>.6 && T<2.1) || (Lucha && Dist>(Arquero?850:207)));
@@ -154,7 +177,23 @@
 				Boton(EKeys::Q,Lucha && J%91<3);
 				Boton(EKeys::R,Lucha && J%167<3);
 				Boton(EKeys::SpaceBar,Lucha && J%121<3);
-				Boton(EKeys::LeftControl,Lucha && Blanco->EstaPreparando() && J%21<4);
+				// El perfil limpio usa C. Confirmar el inicio real de la recarga, no solo la tecla.
+				R->Habilidades.Reset();
+				K->HabilidadesHud(R->Habilidades);
+				for(const auto& H:R->Habilidades)
+				{
+					if(H.Icono!=EIconoHabilidadFilo::Paso) continue;
+					if(H.Restante>0 && R->Recarga<=0)
+					{
+						++R->Pasos;
+						if(R->Pasos==1) FotoViaje(TEXT("Nido_Paso"));
+					}
+					R->Recarga=H.Restante;
+					break;
+				}
+				const bool Paso=Lucha && R->Recarga<=0 && (Blanco->EstaPreparando() || Dist>700) && J%21<4;
+				if(Paso && !R->Pulsadas.Contains(EKeys::C)) ++R->Intentos;
+				Boton(EKeys::C,Paso);
 				const int32 Seg=int32(T);
 				if(J==85 || J==89) FotoViaje(J==85 ? TEXT("Nido_Aviso"):TEXT("Nido_Explosion"));
 				if(Seg!=R->Ultima)
