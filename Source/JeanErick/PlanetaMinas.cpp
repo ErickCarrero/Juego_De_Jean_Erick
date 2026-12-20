@@ -378,6 +378,17 @@ void APlanetaMinas::PrepararExpedicion()
 		FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
 		FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		Recurso(FVector(-4255,81,65),TEXT("Cristal raro"),70,false);
+	if(GetNetMode()==NM_ListenServer && Carretilla.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		for(int32 I=0; I<ACarretillaJE::Capacidad; ++I)
+		{
+			const int32 N=RecursosVeta.Num();
+			Recurso(FVector(-4130,1570,80),TEXT("Cristal raro"),70,false);
+			if(RecursosVeta.Num()>N) Carretilla->Guardar(RecursosVeta.Last().Get());
+		}
+		Recurso(FVector(-4130,1570,80),TEXT("Chatarra"),40,false);
+	}
 #endif
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,-190,80),TEXT("Huevo de bicho"),95,true);

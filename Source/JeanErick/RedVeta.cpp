@@ -490,10 +490,14 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	// Un cofre cerrado sin llave no debe interceptar la recogida ni la rampa.
 	const int32 GradoCofre=Cercano.IsValid()?Cercano->Tipo%3:INDEX_NONE;
 	const bool PuedeAbrir=GradoCofre!=INDEX_NONE && Claves[GradoCofre]>0;
-	const bool Descarga=Carro && !Lleva && EnCarro>0 && V->EnRampa();
+	const bool Lleno=Carro && EnCarro>=ACarretillaJE::Capacidad;
+	const bool Descarga=Carro && (!Lleva || Lleno) && EnCarro>0 && V->EnRampa();
 	if(!Maquina)
 	{
-		if(Carro && Lleva) Texto=TEXT("[E] Guardar en el vagón");
+		if(Lleno && Lleva)
+			Texto=Descarga ? (IdiomaJE::Ingles()?TEXT("[E] Unload cart + cargo"):TEXT("[E] Descargar vagón + carga"))
+				: (IdiomaJE::Ingles()?TEXT("Cart full · [G] Drop cargo"):TEXT("Vagón lleno · [G] Soltar carga"));
+		else if(Carro && Lleva) Texto=TEXT("[E] Guardar en el vagón");
 		else if(Mango) Texto=TEXT("[E] Agarrar el mango");
 		else if(Descarga) Texto=TEXT("[E] Descargar en la nave");
 		else if(Carro && EnCarro>0) Texto=TEXT("[E] Retirar muestra");
@@ -526,6 +530,25 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(Texto.IsEmpty()) Texto=Mina->EstadoElevador(Cuerpo);
 	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
 #if !UE_BUILD_SHIPPING
+	if(Arquero && Hora>1 && FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		if(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))) FOpcionesJE::Get().bIngles=true;
+		if(PasoQA==0 && Mejor && Lleno){ Operar(Tomar,Mejor); PasoQA=1; }
+		else if(PasoQA==1 && Hora>3 && Lleva)
+		{
+			UE_LOG(LogTemp,Display,TEXT("LLENO_QA manos=%d carro=%d descarga=%d"),K->ManosOcupadas(),EnCarro,Descarga);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Lleno.png"),true,false);
+			PasoQA=2;
+		}
+		else if(PasoQA==2 && Hora>4){ E=true; PasoQA=3; }
+		else if(PasoQA==3 && Hora>6)
+		{
+			if(auto* J=Capitan())
+				UE_LOG(LogTemp,Display,TEXT("LLENO_QA manos=%d carro=%d bodega=%d valores=%d,%d"),K->ManosOcupadas(),EnCarro,J->Bodega,J->PorVender.X,J->PorVender.Y);
+			PasoQA=4;
+		}
+	}
 	if(Arquero && Hora>2 && Cercano.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
@@ -558,7 +581,11 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(E)
 	{
 		if(Maquina) Operar(Mecanismo,nullptr);
-		else if(Carro && Lleva) Operar(Guardar,nullptr);
+		else if(Carro && Lleva)
+		{
+			if(Descarga) Operar(Extraer,nullptr);
+			else if(!Lleno) Operar(Guardar,nullptr);
+		}
 		else if(Mango) V->Agarrar(Cuerpo);
 		else if(Descarga) Operar(Extraer,nullptr);
 		else if(Carro && EnCarro>0) Operar(Retirar,nullptr);
@@ -1019,7 +1046,7 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 			if(FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(Arquero?FVector(-4205,1737,224):FVector(-4337,1783,104)),FRotator(0,-19.44,0));
-			if(Arquero && ZonaRed==0 && FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+			if(Arquero && ZonaRed==0 && (FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) || FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA"))) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 				Cuerpo->TeleportTo(T.TransformPosition(FVector(-4255,1595,104)),FRotator::ZeroRotator);
 #endif
 			PC->ClientSetRotation(FRotator(-12,0,0));
@@ -1580,7 +1607,7 @@ void AExploradorVeta::Tick(float Dt)
 				if(Arquero && Hora>2.5 && !PruebaSubio){AlternarAsiento();PruebaSubio=true;}
 				if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			else if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<4 && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
 			if(!CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;

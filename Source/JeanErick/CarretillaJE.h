@@ -42,8 +42,8 @@ public:
 	FString EstadoCarga() const;
 	bool Saquear(AEnemigoJE* M,float Dt,TFunctionRef<void(const FVector&)> Mover,float Rapidez);
 	void Interrumpir(AEnemigoJE* M);
-private:
 	static constexpr int32 Capacidad=6;
+private:
 	TArray<TWeakObjectPtr<AMuestraVendible>> Carga;
 	TWeakObjectPtr<APawn> Conductor;
 	TWeakObjectPtr<AEnemigoJE> Ladron;

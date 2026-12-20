@@ -2,9 +2,11 @@
 
 Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
 
-- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos. Revisar carga pesada al descargar el vagón.
+- [ ] Verificar la lectura del botín en galerías de techo bajo y con Archer. Probar con Fred la apertura simultánea desde dos equipos. Verificar aviso de vagón lleno fuera de la zona de extracción y descarga simultánea desde dos equipos.
 
 ## Verificado
+
+- [x] 12:24 AST · En cooperativo E intentaba guardar una séptima muestra con el vagón lleno. En el apartadero descarga ahora vagón y manos, fuera se indica G para soltar. -RedVeta -RedQA -RedLlenoQA -Pacifico -PktLag=80 en dos procesos locales. Se prepararon seis cristales y Archer tomó chatarra con ambas manos. E simulada dejó cero en mano y vagón, siete en bodega, por vender 420 para Filo y 40 para Archer. LlenoESC/Saved/Lleno.png y Red.png. Comprobar a mano con Fred fuera del apartadero.
 
 - [x] 12:15 AST · En cooperativo el aviso de recogida identifica acción, nombre localizado y valor. Se conserva el nombre y valor mientras la capa tapa el objeto. Dos procesos con -RedVeta -RedQA -RedBotinQA -Pacifico -PktLag=80 -SinLlaveQA -MuestraCofreQA, añadir -BotinEN para inglés. En ambos casos Archer recogió con una mano junto al cofre cerrado, conservó la llave común y extrajo una unidad de 70 cr. Capturas SinLlave, Tomada y Red en CargaValorESC/Saved y CargaValorENC/Saved.
 
