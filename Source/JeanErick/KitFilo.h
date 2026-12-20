@@ -361,6 +361,7 @@ private:
 	friend class AExploradorVeta;
 	TWeakObjectPtr<class AExploradorVeta> Explorador;
 	uint8 EntradaRed=0;
+	bool SuspenderEntradaRed=false;
 	TWeakObjectPtr<class ULocalPlayer> JugadorHud;
 	static constexpr float DuracionMuerte = 2.8f;
 	FString TextoMuerte;

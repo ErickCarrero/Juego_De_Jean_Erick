@@ -670,7 +670,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	}
 	const int32 Manos=ManosOcupadas();
 	ActualizarGestos(C,PC,!bEmpujaCarga && !bPasajero);
-	const bool bLibre = !RuedaSocial && !bPasajero && !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
+	const bool EnInterfaz=C->IsLocallyControlled() ? UInterfazJE::HayMenu(this) : SuspenderEntradaRed;
+	const bool bLibre = !EnInterfaz && !RuedaSocial && !bPasajero && !bEmpujaCarga && !(Bloqueado && Bloqueado()) && Muerto <= 0.f;
 	if (!bLibre)
 	{
 		EsquivaHasta = -1.f;
@@ -4043,6 +4044,10 @@ void UKitFilo::DispararArcher()
 		FinSueltaVisual=Reloj+.245f;
 	AudioJE::Local(C,TEXT("Eclipse_Silbido"),.33f+.19f*CargaArco);
 	Orla(Pos,(Meta-Pos).GetSafeNormal(),24+33*CargaArco,.14f);
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedPausaQA")))
+		UE_LOG(LogTemp,Display,TEXT("TIRO_PAUSA autoridad=%d menu=%d"),GetOwner()->HasAuthority(),UInterfazJE::HayMenu(this));
+#endif
 	CrearSaeta(Pos,Meta,FlechaBase+58*CargaArco,2450+1050*CargaArco,6200,0,false);
 	AEfectoTajo::Crear(GetWorld(),Pos,(Meta-Pos).Rotation(),48.f,FLinearColor(.42f,.07f,2.f),.17f,true,4.f);
 	Ocupado=.28f;

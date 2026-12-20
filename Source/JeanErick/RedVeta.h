@@ -99,7 +99,7 @@ public:
 	UPROPERTY(Replicated) FVector_NetQuantize10 CarroPos;
 	UPROPERTY(Replicated) float CarroYaw=0;
 	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
-	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos);
+	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos,bool Interfaz);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 	UFUNCTION(Server,Unreliable) void PedirBocina();
 	UFUNCTION(NetMulticast,Unreliable) void OirBocina(FVector_NetQuantize Punto);
@@ -166,6 +166,8 @@ private:
 	float Ultimo=-1;
 	float Uso=-1;
 	uint8 Anterior=0;
+	bool InterfazAnterior=false;
+	bool InterfazRemota=false;
 	bool Iniciado=false;
 	FVector OrigenDesembarco=FVector::ZeroVector;
 };

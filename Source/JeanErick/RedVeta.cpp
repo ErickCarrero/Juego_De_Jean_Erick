@@ -706,9 +706,10 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,CarroYaw);
 	DOREPLIFETIME(AExploradorVeta,CarroRodaje);
 }
-void AExploradorVeta::Enviar_Implementation(uint8 Pulsos)
+void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 {
-	Acciones=Pulsos;
+	InterfazRemota=Interfaz;
+	Acciones=Interfaz ? (Arquero ? Pulsos&32 : 0) : Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
 // Una entrada rechazada por enfriamiento nunca debe animar al compañero.
@@ -1397,7 +1398,7 @@ void AExploradorVeta::Tick(float Dt)
 		for(int i=0;i<6;i++) if(UMovimientoFilo::Pulsada(Cuerpo,Atajos[i])) M|=1<<i;
 		if(K->Movimiento && K->Movimiento->EnSprint()) M|=64;
 		if(Arquero && K->PideRetroceso()) M|=128;
-		if(UInterfazJE::HayMenu(this)) M=0;
+
 		// En Archer se reenvía el elemento elegido en vez de un flanco que se puede perder.
 		if(Arquero) M=(M&~32)|(K->UsaFuego()?32:0);
 		if(!Arquero && V)
@@ -1681,10 +1682,28 @@ void AExploradorVeta::Tick(float Dt)
 			if(Arquero && Hora>(EconomiaQA?39:Ensayo?96:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 		}
 #endif
-		Espera-=Dt;
-		if(Anterior!=M || Espera<=0)
+#if !UE_BUILD_SHIPPING
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedPausaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+			FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
-			Enviar(M);
+			auto* UI=GetWorld()->GetSubsystem<UInterfazJE>();
+			M=(Hora>=2 && Hora<5) || (Hora>=7 && Hora<8.5f) ? 1 : 0;
+			if(UI && Hora>3.5f && PasoQA==0){ UI->PedirPausa(); PasoQA=1; }
+			if(UI && Hora>5.5f && PasoQA==1){ UI->PedirReanudar(); PasoQA=2; }
+			if(int(Hora)!=int(Hora-Dt) && (int(Hora)==3 || int(Hora)==4 || int(Hora)==8))
+			{
+				UE_LOG(LogTemp,Display,TEXT("PAUSA_QA t=%d menu=%d tensando=%d"),int(Hora),UInterfazJE::HayMenu(this),K->Tensando);
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Pausa%d.png"),int(Hora)),true,false);
+			}
+		}
+#endif
+		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
+		if(Interfaz) M=Arquero ? M&32 : 0;
+		Espera-=Dt;
+		if(Anterior!=M || InterfazAnterior!=Interfaz || Espera<=0)
+		{
+			Enviar(M,Interfaz);
+			InterfazAnterior=Interfaz;
 			Anterior=M;
 			Espera=.06f;
 		}
@@ -1692,6 +1711,8 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	else if(HasAuthority())
 	{
+		// Una interrupción de la entrada no equivale a soltar una flecha cargada.
+		K->SuspenderEntradaRed=InterfazRemota || Hora-Ultimo>.35f;
 		if(Hora-Ultimo>.35f) Acciones=0;
 		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
 		K->EntradaRed=Acciones;
