@@ -8,6 +8,17 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMuelles")) && !DirectorioVeta.I
 	int Desde=0;
 	float T=1.f;
 	auto Fallos=MakeShared<int>(0);
+	const bool ConCarga=FParse::Param(FCommandLine::Get(),TEXT("MuellesCarga"));
+	auto Objeto=MakeShared<TWeakObjectPtr<AMuestraVendible>>();
+	if(ConCarga) Despues(.6f,[this,P,Objeto,Fallos](){
+		const auto& F=BotinNahra::Tabla[0];
+		auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation(),FRotator::ZeroRotator);
+		if(!M){ ++*Fallos; return; }
+		M->Configurar(F.Nombre,F.Precio,MallaCubo.Get(),nullptr,F.Tamano);
+		M->Recoger(P,false);
+		Cargada=M;
+		*Objeto=M;
+	});
 	for(int I : {1,2,3,4,0})
 	{
 		const int J=I==0?1:I<=2?0:I-1;
@@ -15,9 +26,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMuelles")) && !DirectorioVeta.I
 		const FVector Meta(6150,1850,Z[I]);
 		const FVector Dir=Planeta->GetActorTransform().TransformVectorNoScale((Meta-Anden).GetSafeNormal());
 		Despues(T,[Ir,Anden,Dir](){Ir(Anden,Dir.Rotation().Yaw);});
-		Despues(T+.55f,[this,P,I,Fallos](){
+		Despues(T+.55f,[this,P,I,Fallos,ConCarga](){
 			FString A;
-			const bool Ok=Planeta->UsarElevador(P,true,A) && A.Contains(IdiomaJE::Ingles()?TEXT("Call lift"):TEXT("Llamar")) && !Planeta->UsarElevador(P,true,A);
+			const bool Ok=Planeta->UsarElevador(P,!ConCarga,A) && A.Contains(IdiomaJE::Ingles()?TEXT("Call lift"):TEXT("Llamar")) && (ConCarga || !Planeta->UsarElevador(P,true,A));
+			if(ConCarga) bPidioUsar=true;
 			if(!Ok) ++*Fallos;
 			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA llamada=%d ok=%d"),I,Ok);
 		});
@@ -33,23 +45,26 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PruebaMuelles")) && !DirectorioVeta.I
 				if(FVector::Dist2D(Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation()),Meta)>55)
 					P->AddMovementInput(Dir,.68f);
 			});
-		Despues(T+2.35f,[this,P,I,Meta,Fallos](){
+		Despues(T+2.35f,[this,P,I,Meta,Fallos,ConCarga](){
 			FString A;
 			const FVector Pie=Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
-			const bool Ok=FVector::Dist(Pie,Meta)<140 && Planeta->UsarElevador(P,true,A);
+			const bool Ok=FVector::Dist(Pie,Meta)<140 && Planeta->UsarElevador(P,!ConCarga,A);
+			if(ConCarga) bPidioUsar=true;
 			if(!Ok) ++*Fallos;
 			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA entrada=%d pie=%s ok=%d"),I,*Pie.ToString(),Ok);
 		});
+		if(ConCarga) Despues(T+3.4f,[this](){bPidioUsar=true;});
 		Despues(T+4.3f,[this,P,I,Fallos](){
 			if(Planeta->EstadoElevador(P).IsEmpty()) ++*Fallos;
 			FotoViaje(FString::Printf(TEXT("Cabina%d"),I));
 		});
 		T+=3.2f+FMath::Max(4.,FMath::Abs(Z[I]-Z[J])/452.5);
 		const FVector Fin(6150,1850,Z[J]);
-		Despues(T,[this,P,J,Fin,Fallos](){
+		Despues(T,[this,P,J,Fin,Fallos,ConCarga,Objeto](){
 			const FVector Pie=Planeta->GetActorTransform().InverseTransformPosition(P->GetActorLocation())-FVector(0,0,P->GetSimpleCollisionHalfHeight());
 			FString A;
-			const bool Ok=FVector::Dist(Pie,Fin)<140 && FMath::Abs(Pie.Z-Fin.Z)<12 && Planeta->EstadoElevador(P).IsEmpty() && Planeta->UsarElevador(P,false,A);
+			const bool Conserva=!ConCarga || (Cargada.IsValid() && Cargada.Get()==Objeto->Get() && Cargada->GetAttachParentActor()==P);
+			const bool Ok=Conserva && FVector::Dist(Pie,Fin)<140 && FMath::Abs(Pie.Z-Fin.Z)<12 && Planeta->EstadoElevador(P).IsEmpty() && Planeta->UsarElevador(P,false,A);
 			if(!Ok) ++*Fallos;
 			UE_LOG(LogTemp,Display,TEXT("MUELLE_QA llegada=%d pie=%s ok=%d"),J,*Pie.ToString(),Ok);
 		});

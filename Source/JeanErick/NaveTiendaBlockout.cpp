@@ -1935,7 +1935,15 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	// La salida debe consumir E antes de que Interactuar suelte el botín.
 	if(Libre && !Carro && Cargada.IsValid() && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
-		Carro=Planeta->SalidaSima(Jugador,bUsar,AyudaCarretilla);
+	{
+		Carro=Planeta->SalidaSima(Jugador,bUsar,AyudaCarretilla) || Planeta->UsarElevador(Jugador,bUsar,AyudaCarretilla);
+		// Una segunda pulsación durante el viaje no debe soltar la carga.
+		if(!Carro)
+		{
+			const FString Estado=Planeta->EstadoElevador(Jugador);
+			if(!Estado.IsEmpty()) { AyudaCarretilla=Estado; Carro=true; }
+		}
+	}
 	if(Libre && !Carro && !Cargada.IsValid() && Planeta.IsValid() && Base.IsValid())
 	{
 		FString Premio;
