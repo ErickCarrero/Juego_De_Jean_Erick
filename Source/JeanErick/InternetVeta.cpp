@@ -11,6 +11,37 @@
 
 namespace InternetVeta
 {
+	static TOptional<TPair<FName,FName>> TransporteAnterior;
+
+	void SalirDePatrulla()
+	{
+		// El viewport y los argumentos de arranque sobreviven a OpenLevel.
+		// Mantener las comillas originales de rutas y las opciones ajenas a la sala.
+		const TCHAR* Cursor=FCommandLine::Get();
+		FString Limpia,Token;
+		while(*Cursor)
+		{
+			const TCHAR* Inicio=Cursor;
+			FParse::Token(Cursor,Token,false);
+			if(Cursor==Inicio) break;
+			if(Token.Equals(TEXT("-RedVeta"),ESearchCase::IgnoreCase) ||
+			   Token.Equals(TEXT("-SinMenu"),ESearchCase::IgnoreCase) ||
+			   Token.Equals(TEXT("-VetaEOS"),ESearchCase::IgnoreCase) ||
+			   Token.StartsWith(TEXT("-ClaveVeta=")) || Token.StartsWith(TEXT("-RanuraVeta="))) continue;
+			Limpia.AppendChars(Inicio,int32(Cursor-Inicio));
+		}
+		FCommandLine::Set(*Limpia);
+		if(TransporteAnterior.IsSet() && GEngine)
+		{
+			if(auto* Def=GEngine->NetDriverDefinitions.FindByPredicate([](const FNetDriverDefinition& D){return D.DefName==NAME_GameNetDriver;}))
+			{
+				Def->DriverClassName=TransporteAnterior->Key;
+				Def->DriverClassNameFallback=TransporteAnterior->Value;
+			}
+			TransporteAnterior.Reset();
+		}
+	}
+
 	static bool Hex(const FString& S,int N)
 	{
 		if(S.Len()!=N) return false;
@@ -72,6 +103,7 @@ namespace InternetVeta
 			auto* Clase=LoadClass<UNetDriver>(nullptr,Ruta);
 			if(!Def || !Clase || !Clase->GetDefaultObject<UNetDriver>()->IsAvailable())
 				return Aviso(EN?TEXT("Epic P2P unavailable."):TEXT("El transporte P2P de Epic no está disponible."));
+			if(!TransporteAnterior.IsSet()) TransporteAnterior.Emplace(Def->DriverClassName,Def->DriverClassNameFallback);
 			Def->DriverClassName=Def->DriverClassNameFallback=FName(Ruta);
 			const FString Opciones=Nombre+TEXT("?ClaseVeta=")+(Archer?TEXT("Archer"):TEXT("Filo"));
 			FString Flags=TEXT(" -RedVeta -SinMenu -VetaEOS");

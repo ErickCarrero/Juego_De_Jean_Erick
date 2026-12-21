@@ -741,7 +741,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPausa()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SBox).Visibility(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))?EVisibility::Collapsed:EVisibility::Visible)[Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); })] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [this]() { Mostrar(EPantallaMenu::ConfirmarMenu); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir del juego"), [this]() { Mostrar(EPantallaMenu::ConfirmarSalir); }) ]
 		];

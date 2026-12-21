@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "InternetVeta.h"
 #include "AudioJE.h"
 #include "MovimientoFilo.h"
 #include "Misc/FileHelper.h"
@@ -487,6 +488,11 @@ void UInterfazJE::MoverCamaraMenu(float Dt)
 
 void UInterfazJE::Recargar(bool bConMenu)
 {
+	if(HayParametro(TEXT("RedVeta")))
+	{
+		InternetVeta::SalirDePatrulla();
+		bConMenu=true;
+	}
 	GSaltarMenuUnaVez = !bConMenu;
 	UGameplayStatics::SetGamePaused(this, false);
 	const FString Mapa = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
@@ -543,6 +549,31 @@ void UInterfazJE::PrepararPrueba()
 		S.ProcessKeyUpEvent(E);
 	};
 	#if !UE_BUILD_SHIPPING
+	if(HayParametro(TEXT("RetornoRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		static int PasoRed=0;
+		const int Paso=PasoRed++;
+		const bool Sala=Paso%2!=0;
+		const bool Correcto=Sala ? GetWorld()->GetNetMode()==NM_ListenServer && !Menu.IsValid() :
+			GetWorld()->GetNetMode()==NM_Standalone && Menu.IsValid() && bPrincipal &&
+			!HayParametro(TEXT("RedVeta")) && !HayParametro(TEXT("SinMenu")) && !HayParametro(TEXT("VetaEOS")) &&
+			!FString(FCommandLine::Get()).Contains(TEXT("-ClaveVeta=")) && !FString(FCommandLine::Get()).Contains(TEXT("-RanuraVeta="));
+		UE_LOG(LogTemp,Display,TEXT("RETORNO_RED paso=%d sala=%d correcto=%d"),Paso,Sala,Correcto);
+		En(1.5f,[Foto,Paso](){Foto(*FString::Printf(TEXT("retorno%d"),Paso));});
+		if(!Correcto || Paso>=4) En(3.f,[this](){PedirSalir();});
+		else if(Sala)
+		{
+			En(2.f,[this](){AbrirMenu(false);});
+			En(3.f,[this](){PedirMenuPrincipal();});
+		}
+		else En(3.f,[this,Paso](){
+			CerrarMenu();
+			FCommandLine::Append(*FString::Printf(TEXT(" -RedVeta -SinMenu -ClaveVeta=%s -RanuraVeta=0"),*FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24)));
+			UGameplayStatics::OpenLevel(this,TEXT("/Game/ThirdPerson/Lvl_ThirdPerson"),true,
+				FString(TEXT("listen?game=/Script/JeanErick.PartidaVeta?ClaseVeta="))+(Paso==0?TEXT("Archer"):TEXT("Filo")));
+		});
+		return;
+	}
 	if(HayParametro(TEXT("MenuRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		En(3.f,[Foto](){Foto(TEXT("inicio"));});
