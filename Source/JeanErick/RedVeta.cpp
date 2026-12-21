@@ -1256,6 +1256,12 @@ void AExploradorVeta::Tick(float Dt)
 		if(!K->ElegirArcher(Arquero)) return;
 		if(!HasAuthority() && !Local && !EsInvitado)
 			AddTickPrerequisiteComponent(Cuerpo->GetCharacterMovement());
+		if(Local && PC && !UInterfazJE::HayMenu(this))
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+			PC->SetShowMouseCursor(false);
+			PC->FlushPressedKeys();
+		}
 		Iniciado=true;
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d"),HasAuthority(),Local,Arquero);
 	}

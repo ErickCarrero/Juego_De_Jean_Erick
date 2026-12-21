@@ -567,7 +567,9 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 					return Activa?EstiloUI::Ambar:FLinearColor(.022f,.046f,.07f,1);
 				}).HAlign(HAlign_Center).Padding(FMargin(4,14))
 				[EstiloUI::Texto(Texto,17,Activa?EstiloUI::Oscuro:EstiloUI::Claro)]);
-			if(Tipo==1 && !Activa) Primero=Btn;
+			#if !UE_BUILD_SHIPPING
+			if(Tipo==1 && !Activa && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA"))) Primero=Btn;
+#endif
 			return Btn;
 		};
 		Fila(SNew(SHorizontalBox)
@@ -584,7 +586,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			.OnTextChanged_Lambda([this,EsNombre](const FText& T){(EsNombre?AliasRed:CodigoRed)=T.ToString();}));
 	};
 	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
-	Opciones(1,Anfitrion,EN?TEXT("Host game"):TEXT("Crear partida"),EN?TEXT("Join game"):TEXT("Unirse"));
+	Opciones(1,Anfitrion,EN?TEXT("Host"):TEXT("Anfitrión"),EN?TEXT("Guest"):TEXT("Invitado"));
 	Opciones(2,ArcherRed,TEXT("Archer"),TEXT("Filo"));
 	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
 #if !UE_BUILD_SHIPPING
@@ -616,8 +618,13 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	else Campo(CodigoRed,EN?TEXT("Paste invitation here"):TEXT("Pega la invitación aquí"),false);
 	auto Aviso=SNew(STextBlock).Font(EstiloUI::Letra(14)).ColorAndOpacity(EstiloUI::Ambar).AutoWrapText(true)
 		.Text(FText::FromString(Anfitrion?(EN?TEXT("Hosting copies a private invite to your clipboard."):TEXT("Al alojar se copia la invitación privada al portapapeles.")):TEXT("")));
-	Fila(Aviso);
-	auto Conectar=[this,Dir,Aviso,EN,Prueba]()
+	if(PorEpic && InternetVeta::Esperando())
+		Aviso->SetText(TAttribute<FText>::CreateLambda([EN](){
+			return FText::FromString(InternetVeta::Esperando()?InternetVeta::Indicacion(EN):
+				(EN?TEXT("Confirm your selection below to continue."):TEXT("Confirma tu selección abajo para continuar.")));
+		}));
+	auto Acciones=SNew(SVerticalBox);
+	auto Conectar=[this,Dir,Aviso,EN,Prueba,Panel=TWeakPtr<SVerticalBox>(Col),Pie=TWeakPtr<SVerticalBox>(Acciones)]()
 		{
 			auto Error=[Aviso](const TCHAR* T){Aviso->SetText(FText::FromString(T));};
 			FString Nombre=AliasRed.TrimStartAndEnd();
@@ -630,6 +637,12 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			{
 				auto* PC=Interfaz.IsValid()?Interfaz->GetWorld()->GetFirstPlayerController():nullptr;
 				InternetVeta::Conectar(PC,Aviso,EN,Anfitrion,Nombre,CodigoRed,SlotRed,ArcherRed);
+				if(InternetVeta::Esperando())
+				{
+					auto Libre=TAttribute<bool>::CreateLambda([](){return !InternetVeta::Esperando();});
+					if(auto P=Panel.Pin()) P->SetEnabled(Libre);
+					if(auto P=Pie.Pin()) P->SetEnabled(Libre);
+				}
 				return;
 			}
 			FString Ip,Clave,Args;
@@ -665,8 +678,11 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			if(Anfitrion && Prueba.IsEmpty()) FPlatformApplicationMisc::ClipboardCopy(*(Dir+TEXT("/")+Clave));
 			if(Interfaz.IsValid()) Interfaz->PedirSalir();
 		};
-	Fila(Boton(Anfitrion?(EN?TEXT("Host and copy invite"):TEXT("Alojar y copiar invitación")):(EN?TEXT("Join game"):TEXT("Unirse a partida")),Conectar));
+	const FString Accion=Anfitrion?(EN?TEXT("Create game"):TEXT("Crear partida")):(EN?TEXT("Join game"):TEXT("Unirse a partida"));
+	Acciones->AddSlot().AutoHeight()[Boton(Accion,Conectar,!Primero.IsValid())];
 #if !UE_BUILD_SHIPPING
+	if(PorEpic && FParse::Param(FCommandLine::Get(),TEXT("EsperaEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
+		Aviso->SetText(FText::FromString(InternetVeta::Indicacion(EN)));
 	if(PorEpic && Anfitrion && FParse::Param(FCommandLine::Get(),TEXT("SinEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
 	{
 		UE_LOG(LogTemp,Display,TEXT("EOS_INVITACION_QA ok=%d"),InternetVeta::Probar());
@@ -674,9 +690,13 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	}
 	if(!Prueba.IsEmpty() && Anfitrion!=FParse::Param(FCommandLine::Get(),TEXT("InvitadoQA"))) Conectar();
 #endif
-	Fila(Boton(TEXT("Volver"),[this](){Volver();}));
+	auto PanelRed=SNew(SVerticalBox)
+		+SVerticalBox::Slot().AutoHeight()[Col]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,5)[Aviso]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,5)[Acciones]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,5)[Boton(TEXT("Volver"),[this](){Volver();})];
 	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
-		[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.009f,.022f,.045f,.98f)).Padding(32)[SNew(SBox).WidthOverride(460)[Col]]];
+		[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.009f,.022f,.045f,.98f)).Padding(32)[SNew(SBox).WidthOverride(460)[PanelRed]]];
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearPrincipal()

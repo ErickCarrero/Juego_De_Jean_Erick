@@ -7,6 +7,8 @@ DefaultPlatformService=EOS
 bEnabled=true
 
 [/Script/OnlineSubsystemEOS.EOSSettings]
+!AuthScopeFlags=ClearArray
++AuthScopeFlags=BasicProfile
 DefaultArtifactName=Veta9
 bUseEAS=true
 bUseEOSConnect=true

@@ -39,6 +39,16 @@ namespace InternetVeta
 		GEngine->AddOnScreenDebugMessage(-1,9.f,FColor::Cyan,TEXT("VETA-9  |  Invitación copiada / Invite copied"));
 	}
 
+	// Una sola autenticación para el usuario local. El panel que pidió viajar
+	// puede haberse cerrado y vuelto a abrir mientras Epic responde.
+	static TFunction<void(bool)> AlTerminar;
+	bool Esperando() { return !!AlTerminar; }
+	const TCHAR* Indicacion(bool EN)
+	{
+		return EN ? TEXT("Waiting for Epic. Press Alt+Tab and approve the sign-in in your browser. Keep the game open.")
+			: TEXT("Esperando a Epic. Pulsa Alt+Tab y autoriza el inicio de sesión en el navegador. Deja el juego abierto.");
+	}
+
 	void Conectar(APlayerController* PC,TSharedRef<STextBlock> Texto,bool EN,bool Host,
 		const FString& Nombre,const FString& Codigo,int Slot,bool Archer)
 	{
@@ -67,6 +77,10 @@ namespace InternetVeta
 			FString Flags=TEXT(" -RedVeta -SinMenu -VetaEOS");
 			if(Host) Flags+=FString::Printf(TEXT(" -ClaveVeta=%s -RanuraVeta=%d"),*FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24).ToLower(),Slot);
 			FCommandLine::Append(*Flags);
+			// El viewport sobrevive al viaje y conserva UIOnly si se sale desde el menú.
+			Jugador->SetInputMode(FInputModeGameOnly());
+			Jugador->SetShowMouseCursor(false);
+			Jugador->FlushPressedKeys();
 			UGameplayStatics::SetGamePaused(Jugador,false);
 			if(Host)
 				UGameplayStatics::OpenLevel(Jugador,TEXT("/Game/ThirdPerson/Lvl_ThirdPerson"),true,
@@ -74,28 +88,28 @@ namespace InternetVeta
 			else Jugador->ClientTravel(Url+TEXT("?Piloto=")+Opciones,TRAVEL_Absolute);
 		};
 		if(Identidad->GetLoginStatus(0)==ELoginStatus::LoggedIn) return Viajar();
-		static bool Pendiente=false;
-		if(Pendiente) return Aviso(EN?TEXT("Waiting for Epic…"):TEXT("Esperando a Epic…"));
-		Pendiente=true;
-		Aviso(EN?TEXT("Sign in through Epic to continue."):TEXT("Inicia sesión en Epic para continuar."));
+		const bool EnCurso=Esperando();
+		AlTerminar=[Viajar,Aviso,EN](bool Ok)
+		{
+			if(Ok) Viajar();
+			else Aviso(EN?TEXT("Epic sign-in cancelled or expired. Try again."):TEXT("Inicio de sesión cancelado o caducado. Vuelve a intentarlo."));
+		};
+		Aviso(Indicacion(EN));
+		if(EnCurso) return;
 		auto Handle=MakeShared<FDelegateHandle>();
 		*Handle=Identidad->AddOnLoginCompleteDelegate_Handle(0,FOnLoginCompleteDelegate::CreateLambda(
-			[Handle,Aviso,EN,Viajar](int32 Num,bool Ok,const FUniqueNetId&,const FString&)
+			[Handle](int32 Num,bool Ok,const FUniqueNetId&,const FString&)
 			{
-				// Desregistrar el delegado puede destruir sus capturas durante el callback.
-				auto Continuar=Viajar;
-				auto Informar=Aviso;
-				const bool Ingles=EN;
 				FDelegateHandle Registro=*Handle;
-				Pendiente=false;
 				if(auto* S=IOnlineSubsystem::Get();S && S->GetIdentityInterface().IsValid())
 					S->GetIdentityInterface()->ClearOnLoginCompleteDelegate_Handle(Num,Registro);
-				if(Ok) Continuar();
-				else Informar(Ingles?TEXT("Epic sign-in cancelled or failed."):TEXT("Inicio de sesión cancelado o fallido."));
+				auto Continuar=MoveTemp(AlTerminar);
+				AlTerminar=nullptr;
+				if(Continuar) Continuar(Ok);
 			}));
-		if(!Identidad->Login(0,FOnlineAccountCredentials(TEXT("accountportal"),TEXT(""),TEXT(""))) && Pendiente)
+		if(!Identidad->Login(0,FOnlineAccountCredentials(TEXT("accountportal"),TEXT(""),TEXT(""))) && Esperando())
 		{
-			Pendiente=false;
+			AlTerminar=nullptr;
 			Identidad->ClearOnLoginCompleteDelegate_Handle(0,*Handle);
 			Aviso(EN?TEXT("Epic sign-in unavailable."):TEXT("No se pudo iniciar sesión con Epic."));
 		}
