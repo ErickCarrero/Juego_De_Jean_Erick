@@ -169,6 +169,11 @@ private:
 	float InicioQA=0;
 	// Bajo: índice + 1. Alto: ritmo en pasos de 0,04 y pulso de estela.
 	UPROPERTY(Replicated) uint16 ComboRed=0;
+	UPROPERTY(Replicated) uint8 ArsenalNahra=0;
+	uint8 ArsenalAplicado=0;
+	UPROPERTY(Replicated) uint8 AccionArco=0;
+	uint8 ArcoVisto=0;
+	float DesfasePersistente=0;
 	uint16 ComboVisto=0;
 	UPROPERTY(Replicated) uint8 FuerteRed=0;
 	uint8 FuerteVisto=0;

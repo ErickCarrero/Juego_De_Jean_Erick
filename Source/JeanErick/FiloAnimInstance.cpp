@@ -142,6 +142,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const FVector V = C->GetVelocity();
 	const FRotator Rot = C->GetActorRotation();
 	Velocidad = V.Size2D();
+	const float ZAnterior=VelocidadVertical;
 	VelocidadVertical = V.Z;
 	if (Velocidad > 15.f)
 	{
@@ -152,7 +153,11 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		Direccion = bInversion || VelPrevia.SizeSquared2D()<225. ? Rumbo : AnguloHacia(Direccion,Rumbo,Dt,18.f);
 	}
 	bEnSuelo = !Mov->IsFalling();
-	const FVector Acc = Mov->GetCurrentAcceleration();
+	// El proxy simulado recibe velocidad, pero no el eje de entrada del dueño.
+	const bool Proxy=C->GetLocalRole()==ROLE_SimulatedProxy;
+	if(Proxy) bBusquedaActiva=false; // Blend space por velocidad, sin trayectoria predicha local.
+	const FVector Acc = Proxy ? (Velocidad>18.f ? V.GetSafeNormal2D()*Mov->GetMaxAcceleration()*
+		FMath::Clamp(Velocidad/FMath::Max(1.f,Mov->GetMaxSpeed()),.1f,1.f) : FVector::ZeroVector) : Mov->GetCurrentAcceleration();
 	const bool bVeniaMoviendose = bQuiereMoverse;
 	bQuiereMoverse = Acc.SizeSquared2D() > 1.f;
 	float DirPedido = 0.f;
@@ -165,7 +170,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Analogo = Mov->GetMaxAcceleration() > 0.f ? FMath::Clamp(Acc.Size() / Mov->GetMaxAcceleration(), 0.f, 1.f) : 1.f;
 	const float VelObjetivo = Mov->GetMaxSpeed() * Analogo;
 	const bool bCaminando = VelObjetivo < 420.f;
-	bSprint = MF && MF->EnSprint();
+	bSprint = Proxy ? Velocidad>705.f : MF && MF->EnSprint();
 	const bool bMontaje = IsAnyMontagePlaying();
 	// El grafo arranca de frente con un clip dedicado. De lado el blend space
 	// arranca con ambas suelas bajas. Transferir el apoyo al pie interior.
@@ -178,7 +183,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	PasoLateral = !bEnSuelo || bMontaje ? 1.f : FMath::Min(1.f,PasoLateral+Dt/.24f);
 
 	// ---------------------------------------------------------------- salto, doble salto y caida
-	const int32 Saltos = C->JumpCurrentCount;
+	const int32 Saltos = !Proxy ? C->JumpCurrentCount : bEnSuelo ? 0 :
+		(VelocidadVertical>100 && (SaltosPrevios==0 || ZAnterior<=0)) ? FMath::Min(2,SaltosPrevios+1) : SaltosPrevios;
 	if (!bEnSuelo)
 	{
 		TiempoAire += Dt;

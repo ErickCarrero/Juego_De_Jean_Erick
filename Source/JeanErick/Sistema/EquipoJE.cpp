@@ -502,8 +502,10 @@ bool UComponenteEquipoJE::VisibleVeta(int32 Id) const
 
 namespace
 {
-	bool PerfilArsenal()
+	bool PerfilArsenal(const AActor* Actor)
 	{
+		const auto* P=Cast<APawn>(Actor);
+		if(P && P->GetNetMode()!=NM_Standalone && !P->IsLocallyControlled()) return false;
 		const FString Cmd=FCommandLine::Get();
 		if(!GConfig) return false;
 		FString Perfil;
@@ -515,7 +517,7 @@ namespace
 
 void UComponenteEquipoJE::LeerVeta()
 {
-	if(!PerfilArsenal()) return;
+	if(!PerfilArsenal(GetOwner())) return;
 	GConfig->GetInt(SeccionArsenal,TEXT("Coleccion"),ColeccionVeta,GGameUserSettingsIni);
 	ColeccionVeta&=(1<<TotalVeta)-1;
 	GConfig->GetBool(SeccionArsenal,TEXT("Vestir"),VestirVeta,GGameUserSettingsIni);
@@ -544,7 +546,7 @@ void UComponenteEquipoJE::LeerVeta()
 
 void UComponenteEquipoJE::GuardarVeta() const
 {
-	if(!PerfilArsenal()) return;
+	if(!PerfilArsenal(GetOwner())) return;
 	GConfig->SetBool(SeccionArsenal,TEXT("Vestir"),VestirVeta,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionArsenal,TEXT("Coleccion"),ColeccionVeta,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionArsenal,TEXT("Espada"),EspadaVeta,GGameUserSettingsIni);

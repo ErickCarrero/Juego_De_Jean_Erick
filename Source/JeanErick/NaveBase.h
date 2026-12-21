@@ -54,6 +54,7 @@ public:
 
 	// Consola del centro: holograma del mundo actual y elegir a donde viajar.
 	FVector PosicionConsolaCentral() const;
+	bool EnMandosDeViaje(FVector P) const;
 	int32 NumMundos() const;
 	FString NombreMundo(int32 i) const;
 	int32 MundoActual() const { return Mundo; }

@@ -1359,6 +1359,13 @@ void ANaveBase::BeginPlay()
 	}
 }
 
+bool ANaveBase::EnMandosDeViaje(FVector P) const
+{
+	const FVector Local=GetActorTransform().InverseTransformPosition(P);
+	return FVector::Dist(Local,PosHolo+FVector(0,0,95))<=345 ||
+		FVector::Dist(Local,PosConsola+FVector(0,0,95))<=330;
+}
+
 FVector ANaveBase::PosicionConsolaCentral() const
 {
 	return GetActorTransform().TransformPosition(PosHolo);
