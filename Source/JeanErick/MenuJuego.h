@@ -54,7 +54,7 @@ private:
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
 	TSharedRef<SWidget> CrearPrincipal();
 	TSharedRef<SWidget> CrearRed();
-	bool Anfitrion=true,PorEpic=true;
+	bool Anfitrion=true,PorEpic=true,ArcherRed=false,ClaseManual=false;
 	int32 IndiceRed=0, SlotRed=1;
 	FString CodigoRed,AliasRed;
 	TSharedRef<SWidget> CrearPersonajes();

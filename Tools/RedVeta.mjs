@@ -47,17 +47,19 @@ async function main(){
  const io=createInterface({input:process.stdin,output:process.stdout});
  const args=[];
  try{
-  console.log('VETA-9  /  ÚLTIMO TURNO     Patrulla cooperativa para dos\n1  Alojar como Filo\n2  Entrar como Archer');
+  console.log('VETA-9  /  ÚLTIMO TURNO     Patrulla cooperativa para dos\n1  Crear partida\n2  Unirse a partida');
   const modo=(await io.question('Elige 1 o 2 > ')).trim();
-  const base=modo==='1'?'Filo':'Archer';
-  const nombre=piloto(await io.question('Nombre de juego (Enter = '+base+') > '),base);
+  const clase=(await io.question('Personaje: 1 Filo / 2 Archer > ')).trim()||modo;
+  if(!['1','2'].includes(clase))throw Error('Personaje inválido.');
+  const base=clase==='1'?'Filo':'Archer';
+  const nombre=piloto(await io.question('Nombre de juego (Enter = '+base+') > '),base)+'?ClaseVeta='+base;
   if(modo==='1'){
    const redes=Object.entries(networkInterfaces()).flatMap(([nombre,ips])=>ips.filter(x=>!x.internal&&priv(x.address)).map(x=>({nombre,ip:x.address})));
    if(!redes.length)throw Error('Conecta una red privada o una VPN entre los dos equipos.');
    redes.forEach((r,i)=>console.log((i+1)+'  '+r.nombre+'  '+r.ip));
    const r=redes[Number(await io.question('Red compartida con Fred (número) > '))-1];
    if(!r)throw Error('Elige una red de la lista.');
-   console.log('Cada equipo conserva las cuentas de Filo y Archer en esta PC. Usa otra ranura si cambias de compañero.');
+   console.log('Cada equipo conserva las cuentas del anfitrión y del invitado en esta PC. Usa otra ranura si cambias de compañero.');
    args.push(ranura(await io.question('Equipo 1, 2 o 3 (Enter = 1) · 0 sin guardar > ')));
    const key=randomBytes(12).toString('hex');
    args.unshift(map+nombre,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);

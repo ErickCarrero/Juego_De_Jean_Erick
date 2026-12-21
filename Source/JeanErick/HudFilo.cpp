@@ -1155,7 +1155,7 @@ void SHudFilo::RefrescarObjetivos()
 		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
 		{
 			Total+=It->Bajas;
-			if(!It->Arquero){Equipo=*It; Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
+			if(!It->EsInvitado){Equipo=*It; Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
 			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda;}
 			else if(IsValid(It->Cuerpo)) SocioEnRed=*It;
 		}
@@ -1165,9 +1165,9 @@ void SHudFilo::RefrescarObjetivos()
 		{
 			if(Equipo->EstadoArchivo==2) Lista.Add({TEXT("Error al guardar · progreso en memoria"),false});
 			else if(Equipo->EstadoArchivo==1) Lista.Add({TEXT("Copia anterior recuperada"),false});
-			const int32 Saldo=Yo->Arquero?Equipo->Creditos.Y:Equipo->Creditos.X;
-			const int32 Venta=Yo->Arquero?Equipo->PorVender.Y:Equipo->PorVender.X;
-			const int32 Aportado=Yo->Arquero?Equipo->Aportes.Y:Equipo->Aportes.X;
+			const int32 Saldo=Yo->EsInvitado?Equipo->Creditos.Y:Equipo->Creditos.X;
+			const int32 Venta=Yo->EsInvitado?Equipo->PorVender.Y:Equipo->PorVender.X;
+			const int32 Aportado=Yo->EsInvitado?Equipo->Aportes.Y:Equipo->Aportes.X;
 			const int32 Pagado=Equipo->Aportes.X+Equipo->Aportes.Y;
 			const bool Cumplida=Pagado>=Equipo->MetaCuota;
 			Cuenta=JE_FORMATO("Tus créditos %d  ·  Aportaste %d", "Credits %d  ·  Contributed %d",Saldo,Aportado);
@@ -1196,7 +1196,7 @@ void SHudFilo::RefrescarObjetivos()
 			if(Equipo->PacificoPatrulla && !Yo->ZonaRed)
 			{
 				Cuenta+=TEXT("\n");
-				Cuenta+=IdiomaJE::Tr(Yo->Arquero?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
+				Cuenta+=IdiomaJE::Tr(Yo->EsInvitado?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común")),Pagado,Equipo->MetaCuota),Cumplida});
 			if(!Yo->ZonaRed && Yo->CofresTotales>0)

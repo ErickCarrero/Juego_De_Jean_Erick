@@ -40,7 +40,7 @@ namespace InternetVeta
 	}
 
 	void Conectar(APlayerController* PC,TSharedRef<STextBlock> Texto,bool EN,bool Host,
-		const FString& Nombre,const FString& Codigo,int Slot)
+		const FString& Nombre,const FString& Codigo,int Slot,bool Archer)
 	{
 		auto Aviso=[Weak=TWeakPtr<STextBlock>(Texto)](const TCHAR* T)
 		{
@@ -53,7 +53,7 @@ namespace InternetVeta
 		if(!PC || !OSS || OSS->GetSubsystemName()!=FName(TEXT("EOS")) || !OSS->GetIdentityInterface().IsValid())
 			return Aviso(EN?TEXT("Epic is not set up on this PC. Switch to LAN."):TEXT("Falta configurar Epic en este equipo. Puedes cambiar a LAN."));
 		auto Identidad=OSS->GetIdentityInterface();
-		auto Viajar=[Weak=TWeakObjectPtr<APlayerController>(PC),Panel=TWeakPtr<STextBlock>(Texto),Aviso,EN,Host,Nombre,Slot,Url]()
+		auto Viajar=[Weak=TWeakObjectPtr<APlayerController>(PC),Panel=TWeakPtr<STextBlock>(Texto),Aviso,EN,Host,Nombre,Slot,Url,Archer]()
 		{
 			auto* Jugador=Weak.Get();
 			if(!Jugador || !Panel.IsValid()) return;
@@ -63,14 +63,15 @@ namespace InternetVeta
 			if(!Def || !Clase || !Clase->GetDefaultObject<UNetDriver>()->IsAvailable())
 				return Aviso(EN?TEXT("Epic P2P unavailable."):TEXT("El transporte P2P de Epic no está disponible."));
 			Def->DriverClassName=Def->DriverClassNameFallback=FName(Ruta);
+			const FString Opciones=Nombre+TEXT("?ClaseVeta=")+(Archer?TEXT("Archer"):TEXT("Filo"));
 			FString Flags=TEXT(" -RedVeta -SinMenu -VetaEOS");
 			if(Host) Flags+=FString::Printf(TEXT(" -ClaveVeta=%s -RanuraVeta=%d"),*FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24).ToLower(),Slot);
 			FCommandLine::Append(*Flags);
 			UGameplayStatics::SetGamePaused(Jugador,false);
 			if(Host)
 				UGameplayStatics::OpenLevel(Jugador,TEXT("/Game/ThirdPerson/Lvl_ThirdPerson"),true,
-					TEXT("listen?game=/Script/JeanErick.PartidaVeta?Piloto=")+Nombre);
-			else Jugador->ClientTravel(Url+TEXT("?Piloto=")+Nombre,TRAVEL_Absolute);
+					TEXT("listen?game=/Script/JeanErick.PartidaVeta?Piloto=")+Opciones);
+			else Jugador->ClientTravel(Url+TEXT("?Piloto=")+Opciones,TRAVEL_Absolute);
 		};
 		if(Identidad->GetLoginStatus(0)==ELoginStatus::LoggedIn) return Viajar();
 		static bool Pendiente=false;

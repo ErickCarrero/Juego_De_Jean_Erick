@@ -10,6 +10,7 @@ class APartidaVeta : public AGameModeBase
 	GENERATED_BODY()
 public:
 	APartidaVeta();
+	TMap<TWeakObjectPtr<APlayerController>,bool> Selecciones;
 	virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
 	virtual FString InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
@@ -63,6 +64,7 @@ public:
 	virtual void Tick(float Dt) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
+	UPROPERTY(Replicated) bool EsInvitado=false;
 	UPROPERTY(Replicated) bool Arquero=false;
 	UPROPERTY(ReplicatedUsing=AlCambiarSalud) float Salud=100;
 	UFUNCTION() void AlCambiarSalud(float AnteriorSalud);
@@ -115,7 +117,7 @@ private:
 	// Cada jugador cuenta los cofres replicados durante su búsqueda de botín.
 	int32 CofresAbiertos=0, CofresTotales=0;
 	friend class APartidaVeta;
-	// El anfitrión conserva las cuentas de la sesión. X = Filo, Y = Archer.
+	// El anfitrión conserva las cuentas de la sesión. X = anfitrión, Y = invitado.
 	UPROPERTY(Replicated) FIntPoint Creditos=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) FIntPoint Aportes=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) FIntPoint PorVender=FIntPoint::ZeroValue;
