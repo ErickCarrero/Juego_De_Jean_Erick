@@ -1,0 +1,15 @@
+; Copiar a Config/UserEngine.ini únicamente después de completar los campos.
+; Credenciales del cliente de juego. No usar credenciales de servidor ni de administración.
+[OnlineSubsystem]
+DefaultPlatformService=EOS
+
+[OnlineSubsystemEOS]
+bEnabled=true
+
+[/Script/OnlineSubsystemEOS.EOSSettings]
+DefaultArtifactName=Veta9
+bUseEAS=true
+bUseEOSConnect=true
+bEnableOverlay=false
+bEnableSocialOverlay=false
++Artifacts=(ArtifactName="Veta9",ClientId="",ClientSecret="",ProductId="",SandboxId="",DeploymentId="",ClientEncryptionKey="")

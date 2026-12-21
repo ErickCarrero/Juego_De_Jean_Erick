@@ -6,6 +6,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 - [ ] Comprobar la altura de las manos en pendientes pronunciadas y el agarre de los dedos al girar, con Fred.
 
+- [ ] 21 dic · Internet Epic en juego/internet-epic. Compilado y probado el menú sin credenciales (EpicUltima, EOS_INVITACION_QA ok=1) y dos procesos por LAN local (PruebaLANEpicH y C, Join succeeded: Archer). Falta registrar producto, configurar ambos equipos según Docs/InternetVeta.md, probar inicio de sesión y conexión entre redes antes de integrar en main.
+
 ## Verificado
 
 - [x] 21 dic · Multijugador en el menú principal. El anfitrión escoge una red privada y equipo 0 a 3, la invitación se copia al iniciar. Archer pega la invitación completa. Se abre otro proceso con los parámetros de JugarOnline.cmd. -PruebaInterfaz -MenuRedQA, Saved/MenuSala/Saved/Vistas. Dos perfiles de prueba con -SalaLocalQA=<24 hex aleatorios> y -InvitadoQA en el segundo. Prueba de conexión por loopback sin guardar ni copiar claves al portapapeles. Ver Saved/SalaFinalC/Saved/Simulada.log y equivalente H. Pendiente probar con Fred por VPN. Declarado BlendStack en el proyecto. El aviso Fab/ToolsetRegistry es del motor.

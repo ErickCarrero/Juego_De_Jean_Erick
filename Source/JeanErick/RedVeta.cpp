@@ -1,4 +1,5 @@
 #include "RedVeta.h"
+#include "InternetVeta.h"
 #include "TimerManager.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -701,6 +702,8 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
+	if(NewPlayer->IsLocalController() && FParse::Param(FCommandLine::Get(),TEXT("VetaEOS")))
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this,[this](){InternetVeta::Copiar(GetWorld());}));
 	if(GetNumPlayers()>2){GameSession->KickPlayer(NewPlayer,FText::FromString(TEXT("Partida llena"))); return;}
 	FActorSpawnParameters Datos;
 	Datos.Owner=NewPlayer;

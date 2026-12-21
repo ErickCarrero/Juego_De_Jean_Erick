@@ -30,7 +30,7 @@ public class JeanErick : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystem" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"JeanErick",

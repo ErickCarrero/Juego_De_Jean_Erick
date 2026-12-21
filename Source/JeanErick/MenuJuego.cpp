@@ -1,4 +1,5 @@
 #include "MenuJuego.h"
+#include "InternetVeta.h"
 #include "ModeloSelectorJE.h"
 #include "Sistema/EquipoJE.h"
 #include "ImageUtils.h"
@@ -535,7 +536,13 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	auto Col=SNew(SVerticalBox);
 	auto Fila=[Col](TSharedRef<SWidget> W){Col->AddSlot().AutoHeight().Padding(0,5)[W];};
 	Fila(EstiloUI::Texto(EN?TEXT("MULTIPLAYER"):TEXT("MULTIJUGADOR"),29,EstiloUI::Claro));
-	Fila(EstiloUI::Texto(EN?TEXT("2 players   /   Shared network or VPN"):TEXT("2 jugadores   /   Red compartida o VPN"),15,EstiloUI::Cian));
+	#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-SalaLocalQA="))) PorEpic=false;
+#endif
+	Fila(Boton(PorEpic?TEXT("Internet   /   Epic"):TEXT("LAN   /   VPN"),
+		[this](){PorEpic=!PorEpic;CodigoRed.Reset();Mostrar(EPantallaMenu::Red);}));
+	Fila(EstiloUI::Texto(PorEpic?(EN?TEXT("2 players   /   Epic account"):TEXT("2 jugadores   /   Cuenta de Epic")):
+		(EN?TEXT("2 players   /   Shared network"):TEXT("2 jugadores   /   Red compartida")),15,EstiloUI::Cian));
 	auto Campo=[&](FString Valor,const TCHAR* Pista,bool EsNombre)
 	{
 		Fila(SNew(SEditableTextBox).Font(EstiloUI::Letra(16)).Padding(12)
@@ -568,7 +575,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 #endif
 	if(Anfitrion)
 	{
-		Fila(Boton(Dir.IsEmpty()?(EN?TEXT("Refresh networks"):TEXT("Buscar redes")):FString(EN?TEXT("Network   "):TEXT("Red   "))+Dir,
+		if(!PorEpic) Fila(Boton(Dir.IsEmpty()?(EN?TEXT("Refresh networks"):TEXT("Buscar redes")):FString(EN?TEXT("Network   "):TEXT("Red   "))+Dir,
 			[this](){++IndiceRed;Mostrar(EPantallaMenu::Red);}));
 		Fila(Boton(SlotRed?FString(EN?TEXT("Crew save   "):TEXT("Guardar en equipo   "))+FString::FromInt(SlotRed):FString(EN?TEXT("No save"):TEXT("Sin guardar")),
 			[this](){SlotRed=(SlotRed+1)%4;Mostrar(EPantallaMenu::Red);}));
@@ -585,6 +592,12 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			for(TCHAR L:Nombre)
 				if(Nombre.Len()>16 || !FString(TEXT("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_ÁÉÍÓÚÜÑáéíóúüñ-")).Contains(FString::Chr(L),ESearchCase::CaseSensitive))
 					return Error(EN?TEXT("Use 1–16 letters, digits, - or _."):TEXT("Usa de 1 a 16 letras, números, - o _."));
+			if(PorEpic)
+			{
+				auto* PC=Interfaz.IsValid()?Interfaz->GetWorld()->GetFirstPlayerController():nullptr;
+				InternetVeta::Conectar(PC,Aviso,EN,Anfitrion,Nombre,CodigoRed,SlotRed);
+				return;
+			}
 			FString Ip,Clave,Args;
 			if(Anfitrion)
 			{
@@ -620,6 +633,11 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 		};
 	Fila(Boton(Anfitrion?(EN?TEXT("Host and copy invite"):TEXT("Alojar y copiar invitación")):(EN?TEXT("Join game"):TEXT("Unirse a partida")),Conectar));
 #if !UE_BUILD_SHIPPING
+	if(PorEpic && Anfitrion && FParse::Param(FCommandLine::Get(),TEXT("SinEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
+	{
+		UE_LOG(LogTemp,Display,TEXT("EOS_INVITACION_QA ok=%d"),InternetVeta::Probar());
+		Conectar();
+	}
 	if(!Prueba.IsEmpty() && Anfitrion!=FParse::Param(FCommandLine::Get(),TEXT("InvitadoQA"))) Conectar();
 #endif
 	Fila(Boton(TEXT("Volver"),[this](){Volver();}));

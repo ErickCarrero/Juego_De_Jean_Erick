@@ -53,6 +53,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "OnlineSubsystemEOS",
+			"Enabled": true
+		},
+		{
 			"Name": "BlendStack",
 			"Enabled": true
 		},

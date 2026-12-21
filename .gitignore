@@ -44,3 +44,6 @@ desktop.ini
 /Content/NiagaraExamples/
 /Content/SwordTrailVFX/
 /Content/Vefects/
+
+# Configuración de Epic local
+/Config/UserEngine.ini
