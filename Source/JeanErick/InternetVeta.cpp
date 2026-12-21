@@ -76,8 +76,8 @@ namespace InternetVeta
 	bool Esperando() { return !!AlTerminar; }
 	const TCHAR* Indicacion(bool EN)
 	{
-		return EN ? TEXT("Waiting for Epic. Press Alt+Tab and approve the sign-in in your browser. Keep the game open.")
-			: TEXT("Esperando a Epic. Pulsa Alt+Tab y autoriza el inicio de sesión en el navegador. Deja el juego abierto.");
+		return EN ? TEXT("Checking your Epic session. If prompted, use Alt+Tab to sign in through your browser.")
+			: TEXT("Comprobando tu sesión de Epic. Si te pide autorización, usa Alt+Tab para entrar desde el navegador.");
 	}
 
 	void Conectar(APlayerController* PC,TSharedRef<STextBlock> Texto,bool EN,bool Host,
@@ -98,6 +98,14 @@ namespace InternetVeta
 		{
 			auto* Jugador=Weak.Get();
 			if(!Jugador || !Panel.IsValid()) return;
+#if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("SesionEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
+			{
+				UE_LOG(LogTemp,Display,TEXT("SESION_EPIC_QA autenticado=1"));
+				Aviso(EN?TEXT("Epic account connected."):TEXT("Cuenta de Epic conectada."));
+				return;
+			}
+#endif
 			auto* Def=GEngine->NetDriverDefinitions.FindByPredicate([](const FNetDriverDefinition& D){return D.DefName==NAME_GameNetDriver;});
 			const TCHAR* Ruta=TEXT("/Script/SocketSubsystemEOS.NetDriverEOS");
 			auto* Clase=LoadClass<UNetDriver>(nullptr,Ruta);
@@ -139,7 +147,8 @@ namespace InternetVeta
 				AlTerminar=nullptr;
 				if(Continuar) Continuar(Ok);
 			}));
-		if(!Identidad->Login(0,FOnlineAccountCredentials(TEXT("accountportal"),TEXT(""),TEXT(""))) && Esperando())
+		// EOS intenta la sesión persistente y abre Account Portal si necesita autorización.
+		if(!Identidad->AutoLogin(0) && Esperando())
 		{
 			AlTerminar=nullptr;
 			Identidad->ClearOnLoginCompleteDelegate_Handle(0,*Handle);

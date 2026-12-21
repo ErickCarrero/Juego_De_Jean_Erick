@@ -578,6 +578,12 @@ void UInterfazJE::PrepararPrueba()
 	{
 		En(3.f,[Foto](){Foto(TEXT("inicio"));});
 		En(4.f,[Ver](){Ver(EPantallaMenu::Red);});
+		if(HayParametro(TEXT("SesionEpicQA")))
+		{
+			En(13.f,[Foto](){Foto(TEXT("sesion"));});
+			En(14.f,[this](){PedirSalir();});
+			return;
+		}
 		En(5.f,[Foto](){Foto(TEXT("alojar"));});
 		En(6.f,[Tecla](){Tecla(EKeys::Enter);});
 		En(7.f,[Foto](){Foto(TEXT("entrar"));});

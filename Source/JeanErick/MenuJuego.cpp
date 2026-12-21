@@ -681,6 +681,9 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	const FString Accion=Anfitrion?(EN?TEXT("Create game"):TEXT("Crear partida")):(EN?TEXT("Join game"):TEXT("Unirse a partida"));
 	Acciones->AddSlot().AutoHeight()[Boton(Accion,Conectar,!Primero.IsValid())];
 #if !UE_BUILD_SHIPPING
+	if(PorEpic && Anfitrion && FParse::Param(FCommandLine::Get(),TEXT("SesionEpicQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")) && FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) &&
+		FString(FCommandLine::Get()).Contains(TEXT("-UserDir="))) Conectar();
 	if(PorEpic && FParse::Param(FCommandLine::Get(),TEXT("EsperaEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
 		Aviso->SetText(FText::FromString(InternetVeta::Indicacion(EN)));
 	if(PorEpic && Anfitrion && FParse::Param(FCommandLine::Get(),TEXT("SinEpicQA")) && FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")))
