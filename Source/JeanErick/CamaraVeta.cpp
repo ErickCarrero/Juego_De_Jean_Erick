@@ -40,6 +40,12 @@ bool UCamaraVeta::ModifyCamera(float Dt,FMinimalViewInfo& Vista)
 	const FVector Ojo=Brazo->IsCollisionFixApplied()?Brazo->GetUnfixedCameraPosition():Vista.Location;
 	const FVector Eje=Ojo-Foco;
 	if(Eje.SizeSquared()<100 || Eje.SizeSquared()>650.*650.) { Restaurar(); return false; }
+	// Plano perpendicular a la vista. El margen conserva el suelo y el equipo
+	// a la altura del personaje incluso al apuntar desde el hombro.
+	const FVector Frente=Vista.Rotation.Vector();
+	const double Fondo=FVector::DotProduct(Foco-Ojo,Frente)-30.;
+	if(Fondo<=0.) { Restaurar(); return false; }
+	double Corte=0.;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CamaraVeta),true,C);
 	if(auto* Base=C->GetAttachParentActor()) Q.AddIgnoredActor(Base);
 	TArray<UStaticMeshComponent*,TInlineAllocator<12>> Tapando;
@@ -65,8 +71,10 @@ bool UCamaraVeta::ModifyCamera(float Dt,FMinimalViewInfo& Vista)
 		}
 		auto* Mat=Variantes.FindRef(Original).Get();
 		if(!Mat) continue;
-		Mat->SetVectorParameterValue(TEXT("VisorLocalEye"),FLinearColor(Ojo.X,Ojo.Y,Ojo.Z));
-		Mat->SetVectorParameterValue(TEXT("VisorTarget"),FLinearColor(Foco.X,Foco.Y,Foco.Z));
+		// El primer impacto desde el torso marca la cara interior del obstáculo.
+		// No seccionar piezas del mismo lote más próximas al personaje.
+		const double Limite=H.bStartPenetrating?Fondo:FMath::Min(Fondo,FVector::DotProduct(H.Location-Ojo,Frente)+12.);
+		Corte=FMath::Max(Corte,Limite);
 		if(!Activas.Contains(M))
 		{
 			Activas.Add(M,Original);
@@ -82,6 +90,19 @@ bool UCamaraVeta::ModifyCamera(float Dt,FMinimalViewInfo& Vista)
 			M->SetMaterial(0,It.Value().Get());
 		It.RemoveCurrent();
 	}
-	if(!Tapando.IsEmpty()) Vista.Location=Ojo;
+	if(!Tapando.IsEmpty())
+	{
+		Vista.Location=Ojo;
+		const FVector Plano=Ojo+Frente*Corte;
+		for(auto* M:Tapando)
+		{
+			auto* Mat=Variantes.FindRef(Activas.FindRef(M).Get()).Get();
+			Mat->SetVectorParameterValue(TEXT("VisorLocalEye"),FLinearColor(Ojo.X,Ojo.Y,Ojo.Z));
+			Mat->SetVectorParameterValue(TEXT("VisorTarget"),FLinearColor(Plano.X,Plano.Y,Plano.Z));
+			// En el editor el shader puede tardar en estar listo la primera vez.
+			if(!Mat->IsComplete() || Mat->IsCompiling())
+				Vista.PerspectiveNearClipPlane=FMath::Max(float(Corte),Vista.GetFinalPerspectiveNearClipPlane());
+		}
+	}
 	return false;
 }

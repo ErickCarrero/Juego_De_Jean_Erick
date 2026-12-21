@@ -2,13 +2,34 @@ import unreal as u
 
 lib=u.EditorAssetLibrary
 mel=u.MaterialEditingLibrary
-# Solo variantes nuevas. No reescribir materiales que ya se hayan editado.
+# El plano se calcula en la cámara local y solo afecta al componente interpuesto.
+CODE = '''
+if (distance(Eye,LocalEye)>3.0) return 1;
+float3 axis = Target-Eye;
+float depth = dot(P-Eye,axis);
+return (depth>0 && depth<dot(axis,axis)) ? 0 : 1;
+'''
+
 for src in lib.list_assets('/Game/Minas', recursive=True):
     name=src.split('.')[-1]
     if '/Visor/' in src or not (name.startswith(('M_V9_', 'M_NC_', 'M_FO_', 'M_E9_')) or name in ('M_Minas','M_Pozo','M_Gruta','M_Explanada','M_Colonia')):
         continue
     dest='/Game/Minas/Visor/'+name+'_Visor'
     if lib.does_asset_exist(dest):
+        mat=lib.load_asset(dest)
+        mask=mel.get_material_property_input_node(mat,u.MaterialProperty.MP_OPACITY_MASK)
+        if not isinstance(mask,u.MaterialExpressionCustom):
+            raise RuntimeError('Revisar manualmente '+dest)
+        old=mask.get_editor_property('code')
+        if old.strip()==CODE.strip():
+            continue
+        if 'return r>80+grain*12' not in old:
+            raise RuntimeError('Conservar cambios manuales en '+dest)
+        mat.modify()
+        mask.set_editor_property('code',CODE)
+        mel.recompile_material(mat)
+        assert lib.save_loaded_asset(mat,only_if_is_dirty=False)
+        u.log('VISOR_OK '+name)
         continue
     original=lib.load_asset(src)
     if original.get_editor_property('blend_mode')!=u.BlendMode.BLEND_OPAQUE:
@@ -19,20 +40,7 @@ for src in lib.list_assets('/Game/Minas', recursive=True):
         return mel.create_material_expression(mat,kind,x,y)
     mask=node(u.MaterialExpressionCustom,-420,1700)
     mask.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT1)
-    mask.set_editor_property('code',"""
-// Do not cut shadows, reflection captures or other local cameras.
-if (distance(Eye,LocalEye)>3.0) return 1;
-float3 axis = Target-Eye;
-float lengthToHero = max(1.0,length(axis));
-float3 ray = P-Eye;
-float t = dot(ray, axis)/(lengthToHero*lengthToHero);
-if (t<=0 || t>=1.0-30.0/lengthToHero) return 1;
-float3 offset = ray/max(t,0.001)-axis;
-offset.z *= 0.62;
-float r = length(offset);
-float grain = frac(52.982 * frac(dot(floor(Parameters.SvPosition.xy),float2(.06711,.00584))));
-return r>80+grain*12 ? 1 : 0;
-""")
+    mask.set_editor_property('code',CODE)
     inputs=[]
     nodes=[]
     for i,(key,kind) in enumerate([('Eye',u.MaterialExpressionCameraPositionWS),('P',u.MaterialExpressionWorldPosition),('Target',u.MaterialExpressionVectorParameter),('LocalEye',u.MaterialExpressionVectorParameter)]):

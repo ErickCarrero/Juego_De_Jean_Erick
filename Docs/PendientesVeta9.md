@@ -8,6 +8,8 @@ Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 ## Verificado
 
+- [x] 23:48 AST · Visibilidad completa de la galería. Sustituido el círculo de las 19 variantes por un plano local limitado al obstáculo. Dos procesos -RedQA -VisorRedQA -Pacifico -PktLag=80. Saved/FinalVisorC/Saved/Visor7.png y FinalVisorH muestran a ambos personajes, el fondo y la plataforma sin cortes. Comparar con OjoBC. Primer intento sin shaders preparados quedó tapado, se añadió respaldo de plano cercano. Falta repetir con caché fría y enemigos.
+
 - [x] 16:35 AST · Sustituido el acercamiento de las 16:20 por un recorte local en el material entre la cámara y el personaje. Tools/VisorVeta.py genera 19 variantes opacas de Minas con máscara. -RedQA -VisorRedQA -Pacifico -PktLag=80, dos instancias en la misma galería. Saved/OjoBC/Saved/Visor7.png muestra la abertura de Archer y OjoBH la estructura entera con ambos jugadores. A los 11 s la cámara gira y desaparece la abertura. No modifica colisión ni replica materiales. La primera compilación de sombreadores en frío demoró el efecto en VentanaA. Pendiente comprobar otros materiales y equipos con Fred.
 
 - [x] 16:20 AST · Cámara de tercera persona. Reproduje el bloqueo en LegadoBomba con Archer (Saved/VistaPozoA/Saved/FotosViaje/Vista.png). El barrido de cámara adelanta la vista 60 cm en ese punto y recupera la distancia al salir. Prueba local -SinMenu -ValidarVeta -PruebaMinaViva -CamaraMinaQA con -GaleriaArcherQA y -GaleriaFiloQA (Saved/GiroArcher y Saved/GiroFilo). En ambos casos, vista inicial, 24 ángulos y salida con línea al torso despejada. Falta repetir en red.
