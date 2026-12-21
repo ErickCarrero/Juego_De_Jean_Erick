@@ -1,5 +1,6 @@
 #include "NaveTiendaBlockout.h"
 #include "IdiomaJE.h"
+#include "IdiomaJE.h"
 #include "CarretillaJE.h"
 #include "Sistema/EquipoJE.h"
 #include "Sistema/BotinNahra.h"
@@ -2908,6 +2909,91 @@ void ANaveTiendaBlockout::RepartirMuestras()
 	}
 }
 
+FVector ANaveTiendaBlockout::PuestoPuerto(int32 I) const
+{
+	return GetActorTransform().TransformPosition(FVector(1560,I==1?-475:475,100));
+}
+
+void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos)
+{
+	const bool EN=IdiomaJE::Ingles();
+	const int Estado=Fase*10+Segundos+(EN?100:0);
+	if(!RotuloMotor.IsValid() || EstadoMotor==Estado) return;
+	EstadoMotor=Estado;
+	FString Texto=EN?TEXT("02  BLEND"):TEXT("02  LICUAR");
+	if(Fase==2) Texto=FString::Printf(TEXT("%s  %d s"),EN?TEXT("BLENDING"):TEXT("LICUANDO"),Segundos);
+	if(Fase==3) Texto=EN?TEXT("READY!"):TEXT("¡LISTO!");
+	RotuloMotor->SetText(FText::FromString(Texto));
+	RotuloMotor->SetTextRenderColor(Fase==3 ? FColor(96,255,186) : Fase==2 ? FColor(255,146,231) : FColor(255,218,142));
+}
+
+void ANaveTiendaBlockout::MontarCocina()
+{
+	Orbital::FLote Acero(this,TEXT("Metal"),FLinearColor(.055,.13,.21));
+	Orbital::FLote Borde(this,TEXT("Oro"),FLinearColor(.96,.31,.05),.12f);
+	Orbital::FLote Placa(this,TEXT("Papel"),FLinearColor(.75,.84,.82));
+	Orbital::FLote LuzBar(this,TEXT("Papel"),FLinearColor(.025,.82,.74),1.3f);
+	Orbital::FLote Fruta(this,TEXT("Papel"),FLinearColor(.7,.15,.68),.32f);
+	for(int I=1;I<=2;++I)
+	{
+		const FVector P=GetActorTransform().InverseTransformPosition(PuestoPuerto(I))-FVector(0,0,100);
+		Forja::Limite(this,P+FVector(0,0,50),FVector(112,235,100));
+		Acero.Pieza(P+FVector(0,0,48),FVector(102,222,94));
+		Borde.Pieza(P+FVector(0,0,92),FVector(112,234,7));
+		Placa.Pieza(P+FVector(0,0,99),FVector(110,232,7));
+		LuzBar.Pieza(P+FVector(-52,0,78),FVector(3,201,3));
+		for(int S:{-1,1})
+		{
+			Acero.Pieza(P+FVector(44,S*102,154),FVector(8,8,150));
+			Borde.Pieza(P+FVector(-52,S*101,40),FVector(6,13,70));
+			for(int N=0;N<4;++N) Placa.Pieza(P+FVector(-52,S*48,26+10*N),FVector(3,66,3));
+		}
+		Acero.Pieza(P+FVector(44,0,228),FVector(12,222,47));
+		LuzBar.Pieza(P+FVector(36,0,208),FVector(4,210,3));
+		auto* Texto=NewObject<UTextRenderComponent>(this);
+		Texto->SetupAttachment(GetRootComponent());
+		Texto->SetRelativeLocationAndRotation(P+FVector(36,0,230),FRotator(0,180,0));
+		Texto->SetHorizontalAlignment(EHTA_Center);
+		Texto->SetVerticalAlignment(EVRTA_TextCenter);
+		if(I==2) RotuloMotor=Texto;
+		else Texto->SetText(FText::FromString(IdiomaJE::Ingles()?TEXT("01  PREP"):TEXT("01  PREPARAR")));
+		Texto->SetWorldSize(22);
+		Texto->SetTextRenderColor(FColor(255,218,142));
+		Texto->RegisterComponent();
+		if(I==1)
+		{
+			Borde.Pieza(P+FVector(-8,0,105),FVector(66,91,5));
+			for(int S:{-1,1})
+			{
+				Acero.Pieza(P+FVector(0,S*78,110),FVector(76,45,16));
+				for(int N=-1;N<=1;++N)
+				{
+					Placa.Pieza(P+FVector(N*22,S*78,126),FVector(12,13,20));
+					if(S<0) LuzBar.Pieza(P+FVector(N*22,S*78,137),FVector(19,22,7));
+				}
+			}
+			Placa.Pieza(P+FVector(-12,-8,111),FVector(12,39,3),FRotator(0,23,0));
+			Acero.Pieza(P+FVector(-24,19,111),FVector(7,21,5),FRotator(0,23,0));
+		}
+		else
+		{
+			Acero.Pieza(P+FVector(0,0,117),FVector(69,76,30));
+			LuzBar.Pieza(P+FVector(-35,0,119),FVector(3,34,9));
+			for(int N=0;N<8;++N)
+			{
+				const float A=45*N;
+				const FRotator Giro(0,A,0);
+				Fruta.Pieza(P+Giro.RotateVector(FVector(16,0,153)),FVector(10,18,42),Giro);
+				Acero.Pieza(P+Giro.RotateVector(FVector(24,0,186)),FVector(10,23,9),Giro);
+				LuzBar.Pieza(P+Giro.RotateVector(FVector(21,0,176)),FVector(4,18,6),Giro);
+			}
+			for(int S:{-1,1}) for(int N=-1;N<=1;++N)
+				Placa.Pieza(P+FVector(24*N,S*77,117),FVector(17,17,29));
+		}
+	}
+	Acero.Terminar(); Borde.Terminar(); Placa.Terminar(); LuzBar.Terminar(); Fruta.Terminar();
+}
+
 void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
@@ -3346,6 +3432,7 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	if(PatrullaRed)
 	{
+		MontarCocina();
 		if(Decor.IsValidIndex(DCriatura)) Decor[DCriatura]->SetVisibility(false);
 		ColocarPuertaTienda();
 		PintarCartelTienda();

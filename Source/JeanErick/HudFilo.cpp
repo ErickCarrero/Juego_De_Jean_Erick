@@ -1203,7 +1203,15 @@ void SHudFilo::RefrescarObjetivos()
 				Lista.Add({JE_FORMATO("Cofres de equipo  %d/%d","Team chests  %d/%d",Yo->CofresAbiertos,Yo->CofresTotales),
 					Yo->CofresAbiertos==Yo->CofresTotales});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?JE_FORMATO("Autoguardado · Equipo %d", "Autosave · Crew %d",Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
-			if(Yo->EnMostrador && Venta>0) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta),false});
+			if(Yo->ZonaRed==2)
+			{
+				Cuenta+=TEXT("\n")+Equipo->Carta();
+				if(!Equipo->FaseCocina && Yo->PuestoCocina()!=1)
+					Lista.Add({IdiomaJE::Ingles()?TEXT("Kitchen · Prep left of sales"):TEXT("Cocina · Preparación a la izquierda de ventas"),false});
+				if(Equipo->FaseCocina==3 && Yo->EnMostrador && Venta>0)
+					Lista.Add({IdiomaJE::Ingles()?TEXT("[Y] Sell raw cargo"):TEXT("[Y] Vender carga sin cocinar"),false});
+			}
+			if(Yo->EnMostrador && Venta>0 && Equipo->FaseCocina!=3) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta),false});
 			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)

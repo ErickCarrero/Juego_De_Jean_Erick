@@ -120,6 +120,7 @@ namespace Patrulla
 {
 	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, VestirNahra, Vender, Diez, Cincuenta, Completar };
 }
+#include "CocinaJE.inl"
 // Dos generaciones independientes. Solo se sustituye la más antigua.
 namespace
 {
@@ -127,21 +128,37 @@ namespace
 	{
 		int32 Revision=0,Meta=0;
 		FIntPoint Saldo,Aporte,Precio,Unidades;
+		FIntPoint H=FIntPoint::ZeroValue,V=FIntPoint::ZeroValue,Reserva=FIntPoint::ZeroValue;
+		int32 Plato=0,Fase=0,Total=0;
+		bool Antigua=false;
 		FString Texto() const
 		{
-			return FString::Printf(TEXT("VETA1 %d %d %d %d %d %d %d %d %d %d"),Revision,Meta,Saldo.X,Saldo.Y,
+			const FString Datos=FString::Printf(TEXT("VETA1 %d %d %d %d %d %d %d %d %d %d"),Revision,Meta,Saldo.X,Saldo.Y,
 				Aporte.X,Aporte.Y,Precio.X,Precio.Y,Unidades.X,Unidades.Y);
+			if(Antigua) return Datos;
+			return TEXT("VETA2")+Datos.Mid(5)+FString::Printf(TEXT(" %d %d %d %d %d %d %d %d %d"),
+				H.X,H.Y,V.X,V.Y,Reserva.X,Reserva.Y,Plato,Fase,Total);
 		}
 		bool Leer(const FString& Ruta)
 		{
 			FString Datos;
 			if(IFileManager::Get().FileSize(*Ruta)>256 || !FFileHelper::LoadFileToString(Datos,*Ruta)) return false;
 			TArray<FString> Valores;
-			if(Datos.ParseIntoArrayWS(Valores)!=12) return false;
-			int32* Campos[]={&Revision,&Meta,&Saldo.X,&Saldo.Y,&Aporte.X,&Aporte.Y,&Precio.X,&Precio.Y,&Unidades.X,&Unidades.Y};
-			for(int32 I=0;I<10;++I)
+			Antigua=Datos.StartsWith(TEXT("VETA1 "));
+			if(Datos.ParseIntoArrayWS(Valores)!=(Antigua?12:21)) return false;
+			int32* Campos[]={&Revision,&Meta,&Saldo.X,&Saldo.Y,&Aporte.X,&Aporte.Y,&Precio.X,&Precio.Y,&Unidades.X,&Unidades.Y,
+				&H.X,&H.Y,&V.X,&V.Y,&Reserva.X,&Reserva.Y,&Plato,&Fase,&Total};
+			for(int32 I=0;I<(Antigua?10:19);++I)
 			{
 				if(!LexTryParseString(*Campos[I],*Valores[I+1]) || *Campos[I]<0 || *Campos[I]>500000000) return false;
+			}
+			if(Plato>2 || Fase>3) return false;
+			const auto& R=CocinaJE::Menu[Plato];
+			if(Reserva.X+Reserva.Y!=(Fase ? R.Hongo*35+R.Huevo*95 : 0)) return false;
+			for(int I=0;I<2;++I)
+			{
+				const int64 Base=35LL*H[I]+95LL*V[I];
+				if(H[I]+V[I]>Unidades[I] || Base>Precio[I] || ((H[I]+V[I]==Unidades[I])!=(Base==Precio[I]))) return false;
 			}
 			return Revision>0 && Meta>0 && Meta<=1000000 && Aporte.X+Aporte.Y<=Meta &&
 				(Unidades.X==0)==(Precio.X==0) && (Unidades.Y==0)==(Precio.Y==0) && Datos==Serializar();
@@ -175,6 +192,10 @@ void AExploradorVeta::AbrirCuentas()
 		Aportes=C.Aporte;
 		PorVender=C.Precio;
 		Existencias=C.Unidades;
+		Hongos=C.H; Huevos=C.V; Coste=C.Reserva;
+		Receta=C.Plato; Servidos=C.Total;
+		// Tras interrumpir el motor se reanuda con la mezcla preparada.
+		FaseCocina=C.Fase==2?1:C.Fase;
 		Bodega=Existencias.X+Existencias.Y;
 		ValorBodega=PorVender.X+PorVender.Y;
 	}
@@ -188,7 +209,7 @@ void AExploradorVeta::AbrirCuentas()
 void AExploradorVeta::GuardarCuentas()
 {
 	if(BaseArchivo.IsEmpty() || !HasAuthority() || EsInvitado) return;
-	const FCuentasVeta C{Revision+1,MetaCuota,Creditos,Aportes,PorVender,Existencias};
+	const FCuentasVeta C{Revision+1,MetaCuota,Creditos,Aportes,PorVender,Existencias,Hongos,Huevos,Coste,Receta,FaseCocina,Servidos};
 	const FString Ruta=BaseArchivo+FString::Printf(TEXT(".%d.sav"),C.Revision%2);
 	FCuentasVeta Verificar;
 	if(!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Ruta),true) ||
@@ -282,6 +303,18 @@ void AExploradorVeta::Ruta(float Hora)
 	if(!Puerto.IsValid()) for(TActorIterator<ANaveTiendaBlockout> It(GetWorld());It;++It)
 		if(It->Base.IsValid()){Puerto=*It;break;}
 	if(EsInvitado || !Puerto.IsValid() || !Puerto->Base.IsValid()) return;
+	if(HasAuthority() && FaseCocina==2)
+	{
+		SegundosCocina=FMath::Max(0,FMath::CeilToInt(FinCocina-Hora));
+		if(!SegundosCocina)
+		{
+			FaseCocina=3;
+			++TurnoCocina;
+			GuardarCuentas();
+			ForceNetUpdate();
+		}
+	}
+	Puerto->RotularCocina(FaseCocina,SegundosCocina);
 	if(HasAuthority() && SegundosViaje)
 	{
 		SegundosViaje=FMath::Max(0,FMath::CeilToInt(Llegada-Hora));
@@ -318,6 +351,8 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 		Equipo.Bodega-=Unidades;
 		Equipo.ValorBodega-=Precio;
 		Unidades=Precio=0;
+		Equipo.Hongos[EsInvitado?1:0]=0;
+		Equipo.Huevos[EsInvitado?1:0]=0;
 	}
 	else
 	{
@@ -413,6 +448,8 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 				++(DeArcher?Equipo->Existencias.Y:Equipo->Existencias.X);
 				Equipo->Bodega++;
 				Equipo->ValorBodega+=Objeto->Valor;
+				if(Objeto->Nombre==TEXT("Hongo brillante") && Objeto->Valor==35) ++Equipo->Hongos[DeArcher?1:0];
+				if(Objeto->Nombre==TEXT("Huevo de bicho") && Objeto->Valor==95) ++Equipo->Huevos[DeArcher?1:0];
 				Objeto->Destroy();
 			};
 			if(M){ Asegurar(M); EnMano.Reset(); }
@@ -508,6 +545,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	EnMostrador=EnCaja();
 	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
 	const bool ConVenta=EquipoVentas && (EsInvitado ? EquipoVentas->PorVender.Y : EquipoVentas->PorVender.X)>0;
+	if(ZonaRed==2 && AtenderCocina(PC,E)) return;
 	if(EnMostrador && ConVenta && (E || PC->WasInputKeyJustPressed(EKeys::Y))){Operar(Vender,nullptr);return;}
 	if(ZonaRed!=0)
 	{
@@ -780,6 +818,13 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Creditos);
 	DOREPLIFETIME(AExploradorVeta,Aportes);
 	DOREPLIFETIME(AExploradorVeta,PorVender);
+	DOREPLIFETIME(AExploradorVeta,Hongos);
+	DOREPLIFETIME(AExploradorVeta,Huevos);
+	DOREPLIFETIME(AExploradorVeta,TurnoCocina);
+	DOREPLIFETIME(AExploradorVeta,Servidos);
+	DOREPLIFETIME(AExploradorVeta,Receta);
+	DOREPLIFETIME(AExploradorVeta,FaseCocina);
+	DOREPLIFETIME(AExploradorVeta,SegundosCocina);
 	DOREPLIFETIME(AExploradorVeta,MetaCuota);
 	DOREPLIFETIME(AExploradorVeta,Bodega);
 	DOREPLIFETIME(AExploradorVeta,ValorBodega);
@@ -1729,6 +1774,64 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
+			if(FParse::Param(FCommandLine::Get(),TEXT("CocinaQA")) && Puerto.IsValid() && Capitan())
+			{
+				auto* Chef=Capitan();
+				if(HasAuthority() && !EsInvitado && GetWorld()->GetNumPlayerControllers()==2 && !Chef->EnPuerto && Hora>5)
+				{
+					// Usar muestras de la mina y la descarga de producción, sin tocar cuentas normales.
+					if(!Chef->Servidos)
+					{
+						for(TActorIterator<AExploradorVeta> Jug(GetWorld());Jug;++Jug)
+						{
+							if(!Jug->Cuerpo || Chef->Existencias[Jug->EsInvitado?1:0]>=2) continue;
+							Jug->Cuerpo->TeleportTo(Mina->PosicionRampa()+FVector(0,Jug->EsInvitado?-95:95,102),FRotator::ZeroRotator);
+							if(!Jug->EnMano.IsValid())
+								for(TActorIterator<ACargaPatrulla> CargaQA(GetWorld());CargaQA;++CargaQA)
+									if(CargaQA->Pieza.IsValid() && CargaQA->Pieza->Nombre==(Jug->EsInvitado?TEXT("Huevo de bicho"):TEXT("Hongo brillante")))
+									{
+										CargaQA->Pieza->Recoger(Jug->Cuerpo);
+										Jug->EnMano=*CargaQA;
+										break;
+									}
+							Jug->Operar(Patrulla::Extraer,nullptr);
+						}
+					}
+					Chef->EnPuerto=Chef->Servidos || Chef->Bodega==4;
+				}
+				if(Chef->EnPuerto && Etapa<=Chef->TurnoCocina)
+				{
+					Etapa=Chef->TurnoCocina+1;
+					Siguiente=Hora+1.6f;
+					UE_LOG(LogTemp,Display,TEXT("COCINA_QA turno=%d fase=%d servidos=%d saldo=%d,%d stock=%d"),Etapa-1,Chef->FaseCocina,Chef->Servidos,Chef->Creditos.X,Chef->Creditos.Y,Chef->ValorBodega);
+					if(HasAuthority())
+					{
+						const FVector DestinoQA=Chef->FaseCocina==3?Puerto->PosicionVentas()+FVector(0,0,100):Puerto->PuestoPuerto(Chef->FaseCocina?2:1);
+						for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Cuerpo)
+						{
+							It->ZonaRed=2;
+							It->Cuerpo->TeleportTo(DestinoQA+FVector(-158,It->EsInvitado?-62:62,0),FRotator::ZeroRotator);
+							if(auto* ControlQA=Cast<APlayerController>(It->GetOwner())) ControlQA->ClientSetRotation(FRotator(-12,0,0));
+						}
+					}
+				}
+				if(Chef->EnPuerto && Siguiente>0 && Hora>Siguiente)
+				{
+					Siguiente=0;
+					UE_LOG(LogTemp,Display,TEXT("COCINA_QA puesto=%d ayuda=%s"),PuestoCocina(),*Ayuda);
+					if(Chef->Servidos==0) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Cocina%d.png"),Etapa),true,false);
+					if(Chef->Servidos<3 && Chef->FaseCocina!=2 && (EsInvitado==(Chef->FaseCocina==1) || Chef->FaseCocina==3))
+					{
+						const int VersionQA=Chef->TurnoCocina;
+						const uint8 AccionQA=Chef->FaseCocina==3?3:Chef->FaseCocina+1;
+						Cocinar(VersionQA,AccionQA);
+						Cocinar(VersionQA,AccionQA);
+					}
+				}
+				if(Hora>(EsInvitado?36:46)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			}
+			else
+			{
 			const bool LlegadaQA=FParse::Param(FCommandLine::Get(),TEXT("RedLlegadaQA"));
 			const bool Disputa=FParse::Param(FCommandLine::Get(),TEXT("DisputaQA"));
 			const bool Reingreso=FParse::Param(FCommandLine::Get(),TEXT("ReingresoPuertoQA"));
@@ -2047,6 +2150,7 @@ void AExploradorVeta::Tick(float Dt)
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
 			if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			if(EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			}
 		}
 #endif
 #if !UE_BUILD_SHIPPING

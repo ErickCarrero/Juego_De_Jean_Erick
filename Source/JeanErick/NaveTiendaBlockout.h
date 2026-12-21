@@ -430,6 +430,11 @@ private:
 
 	// ---------- Ventas ----------
 	FVector PosicionVentas() const;
+	FVector PuestoPuerto(int32 I) const;
+	void RotularCocina(uint8 Fase,int Segundos);
+	TWeakObjectPtr<class UTextRenderComponent> RotuloMotor;
+	int EstadoMotor=-1;
+	void MontarCocina();
 	/** Lo que hace E segun donde estes: terminal, vender o recoger. */
 	void Interactuar(APlayerController* PC, APawn* Jugador);
 	AMuestraVendible* MuestraMasCercana(const APawn* Jugador) const;
