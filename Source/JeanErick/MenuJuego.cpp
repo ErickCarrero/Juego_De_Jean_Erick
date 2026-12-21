@@ -228,6 +228,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	switch (Nueva)
 	{
 	case EPantallaMenu::Personajes: Contenido=CrearPersonajes(); break;
+	case EPantallaMenu::Red: Contenido=CrearRed(); break;
 	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
@@ -492,6 +493,140 @@ TSharedRef<SWidget> SMenuJuego::Boton(const FString& Texto, TFunction<void()> Ac
 // Pantallas
 // =====================================================================
 
+#include "SocketSubsystem.h"
+#include "IPAddress.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "Widgets/Input/SEditableTextBox.h"
+
+namespace SalaJE
+{
+	bool Privada(const FString& Ip)
+	{
+		TArray<FString> Partes;
+		if(Ip.ParseIntoArray(Partes,TEXT("."),false)!=4) return false;
+		for(const auto& P:Partes)
+			if(P.IsEmpty() || P.Len()>3 || (P.Len()>1 && P[0]=='0') ||
+				!P.Equals(FString::FromInt(FCString::Atoi(*P))) || FCString::Atoi(*P)<0 || FCString::Atoi(*P)>255) return false;
+		const int A=FCString::Atoi(*Partes[0]), B=FCString::Atoi(*Partes[1]);
+		return A==10 || A==127 || (A==172 && B>=16 && B<=31) || (A==192 && B==168) || (A==100 && B>=64 && B<=127);
+	}
+
+	bool Invitacion(const FString& Codigo,FString& Ip,FString& Token)
+	{
+		if(!Codigo.Split(TEXT("/"),&Ip,&Token) || !Privada(Ip) || Token.Len()!=24) return false;
+		for(TCHAR X:Token) if(!FChar::IsHexDigit(X)) return false;
+		return true;
+	}
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearRed()
+{
+	const bool EN=IdiomaJE::Ingles();
+	TArray<TSharedPtr<FInternetAddr>> Adaptadores;
+	if(auto* S=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)) S->GetLocalAdapterAddresses(Adaptadores);
+	TArray<FString> Redes;
+	for(auto& A:Adaptadores)
+	{
+		const FString Ip=A->ToString(false);
+		if(SalaJE::Privada(Ip) && !Ip.StartsWith(TEXT("127."))) Redes.AddUnique(Ip);
+	}
+	Redes.Sort();
+	if(!Redes.IsValidIndex(IndiceRed)) IndiceRed=0;
+	auto Col=SNew(SVerticalBox);
+	auto Fila=[Col](TSharedRef<SWidget> W){Col->AddSlot().AutoHeight().Padding(0,5)[W];};
+	Fila(EstiloUI::Texto(EN?TEXT("MULTIPLAYER"):TEXT("MULTIJUGADOR"),29,EstiloUI::Claro));
+	Fila(EstiloUI::Texto(EN?TEXT("2 players   /   Shared network or VPN"):TEXT("2 jugadores   /   Red compartida o VPN"),15,EstiloUI::Cian));
+	auto Campo=[&](FString Valor,const TCHAR* Pista,bool EsNombre)
+	{
+		Fila(SNew(SEditableTextBox).Font(EstiloUI::Letra(16)).Padding(12)
+			.Text(FText::FromString(Valor)).HintText(FText::FromString(Pista))
+			.OnTextChanged_Lambda([this,EsNombre](const FText& T){(EsNombre?AliasRed:CodigoRed)=T.ToString();}));
+	};
+	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
+	Fila(Boton(Anfitrion? (EN?TEXT("Host as Filo"):TEXT("Alojar como Filo")) : (EN?TEXT("Join as Archer"):TEXT("Entrar como Archer")),
+		[this](){Anfitrion=!Anfitrion; Mostrar(EPantallaMenu::Red);},true));
+	Fila(EstiloUI::Texto(EN?TEXT("Select the role above to switch."):TEXT("Pulsa el rol de arriba para cambiarlo."),13,EstiloUI::Suave));
+	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
+#if !UE_BUILD_SHIPPING
+	FString Prueba;
+	if(FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")) && FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) &&
+		FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		FString Llave;
+		FParse::Value(FCommandLine::Get(),TEXT("SalaLocalQA="),Llave);
+		FString Local;
+		if(SalaJE::Invitacion(TEXT("127.0.0.1/")+Llave,Local,Prueba))
+		{
+			Dir=Local;
+			SlotRed=0;
+			CodigoRed=Local+TEXT("/")+Llave;
+		}
+		else Prueba.Reset();
+	}
+#else
+	const FString Prueba;
+#endif
+	if(Anfitrion)
+	{
+		Fila(Boton(Dir.IsEmpty()?(EN?TEXT("Refresh networks"):TEXT("Buscar redes")):FString(EN?TEXT("Network   "):TEXT("Red   "))+Dir,
+			[this](){++IndiceRed;Mostrar(EPantallaMenu::Red);}));
+		Fila(Boton(SlotRed?FString(EN?TEXT("Crew save   "):TEXT("Guardar en equipo   "))+FString::FromInt(SlotRed):FString(EN?TEXT("No save"):TEXT("Sin guardar")),
+			[this](){SlotRed=(SlotRed+1)%4;Mostrar(EPantallaMenu::Red);}));
+	}
+	else Campo(CodigoRed,EN?TEXT("Paste invitation here"):TEXT("Pega la invitación aquí"),false);
+	auto Aviso=SNew(STextBlock).Font(EstiloUI::Letra(14)).ColorAndOpacity(EstiloUI::Ambar).AutoWrapText(true)
+		.Text(FText::FromString(Anfitrion?(EN?TEXT("Hosting copies a private invite to your clipboard."):TEXT("Al alojar se copia la invitación privada al portapapeles.")):TEXT("")));
+	Fila(Aviso);
+	auto Conectar=[this,Dir,Aviso,EN,Prueba]()
+		{
+			auto Error=[Aviso](const TCHAR* T){Aviso->SetText(FText::FromString(T));};
+			FString Nombre=AliasRed.TrimStartAndEnd();
+			if(Nombre.IsEmpty()) Nombre=Anfitrion?TEXT("Filo"):TEXT("Archer");
+			for(TCHAR L:Nombre)
+				if(Nombre.Len()>16 || !FString(TEXT("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_ÁÉÍÓÚÜÑáéíóúüñ-")).Contains(FString::Chr(L),ESearchCase::CaseSensitive))
+					return Error(EN?TEXT("Use 1–16 letters, digits, - or _."):TEXT("Usa de 1 a 16 letras, números, - o _."));
+			FString Ip,Clave,Args;
+			if(Anfitrion)
+			{
+				if(Dir.IsEmpty()) return Error(EN?TEXT("Connect to a private network first."):TEXT("Conecta una red privada primero."));
+				Clave=!Prueba.IsEmpty()?Prueba:FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24).ToLower();
+				Args=FString::Printf(TEXT("/Game/ThirdPerson/Lvl_ThirdPerson?listen?game=/Script/JeanErick.PartidaVeta?Piloto=%s -port=7777 -MULTIHOME=%s -ClaveVeta=%s -RanuraVeta=%d"),*Nombre,*Dir,*Clave,SlotRed);
+			}
+			else
+			{
+				if(!SalaJE::Invitacion(CodigoRed.TrimStartAndEnd(),Ip,Clave))
+					return Error(EN?TEXT("Paste the full private invitation."):TEXT("Pega la invitación privada completa."));
+				Args=Ip+TEXT(":7777?Clave=")+Clave+TEXT("?Piloto=")+Nombre;
+			}
+#if WITH_EDITOR
+			Args=TEXT("\"")+FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath())+TEXT("\" ")+Args+TEXT(" -game");
+#endif
+			Args+=TEXT(" -RedVeta -SinMenu -dx11 -windowed -ResX=1600 -ResY=900 -NoSplash");
+			#if !UE_BUILD_SHIPPING
+			if(!Prueba.IsEmpty())
+			{
+				Args+=Anfitrion?TEXT(" -ModelContextProtocolPort=18968"):TEXT(" -ModelContextProtocolPort=18969");
+				Args.ReplaceInline(TEXT("-port=7777"),TEXT("-port=17846"));
+				Args.ReplaceInline(TEXT(":7777?"),TEXT(":17846?"));
+				const FString Base=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir())/TEXT("Simulada");
+				Args+=TEXT(" -RedQA -VisorRedQA -Pacifico -RenderOffscreen -unattended -NoSound -nop4 -UserDir=\"")+Base+TEXT("/\" -abslog=\"")+Base+TEXT(".log\"");
+			}
+#endif
+			auto H=FPlatformProcess::CreateProc(FPlatformProcess::ExecutablePath(),*Args,true,false,false,nullptr,0,nullptr,nullptr);
+			if(!H.IsValid()) return Error(EN?TEXT("Could not start the game."):TEXT("No se pudo iniciar la partida."));
+			FPlatformProcess::CloseProc(H);
+			if(Anfitrion && Prueba.IsEmpty()) FPlatformApplicationMisc::ClipboardCopy(*(Dir+TEXT("/")+Clave));
+			if(Interfaz.IsValid()) Interfaz->PedirSalir();
+		};
+	Fila(Boton(Anfitrion?(EN?TEXT("Host and copy invite"):TEXT("Alojar y copiar invitación")):(EN?TEXT("Join game"):TEXT("Unirse a partida")),Conectar));
+#if !UE_BUILD_SHIPPING
+	if(!Prueba.IsEmpty() && Anfitrion!=FParse::Param(FCommandLine::Get(),TEXT("InvitadoQA"))) Conectar();
+#endif
+	Fila(Boton(TEXT("Volver"),[this](){Volver();}));
+	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.009f,.022f,.045f,.98f)).Padding(32)[SNew(SBox).WidthOverride(460)[Col]]];
+}
+
 TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 {
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
@@ -515,6 +650,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 				SNew(STextBlock).Font(EstiloUI::Titular(24,300)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("ÚLTIMO TURNO")))
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Multiplayer"):TEXT("Multijugador"), [this]() { Mostrar(EPantallaMenu::Red); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Personajes"), [this]() { Mostrar(EPantallaMenu::Personajes); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Controles"), [this]() { Mostrar(EPantallaMenu::Controles); }) ]

@@ -542,6 +542,19 @@ void UInterfazJE::PrepararPrueba()
 		S.ProcessKeyDownEvent(E);
 		S.ProcessKeyUpEvent(E);
 	};
+	#if !UE_BUILD_SHIPPING
+	if(HayParametro(TEXT("MenuRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		En(3.f,[Foto](){Foto(TEXT("inicio"));});
+		En(4.f,[Ver](){Ver(EPantallaMenu::Red);});
+		En(5.f,[Foto](){Foto(TEXT("alojar"));});
+		En(6.f,[Tecla](){Tecla(EKeys::Enter);});
+		En(7.f,[Foto](){Foto(TEXT("entrar"));});
+		En(8.f,[this](){PedirSalir();});
+		return;
+	}
+#endif
+
 	auto Anotar = [this](const TCHAR* Que)
 	{
 		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_TECLA %s -> menu=%d pantalla=%d pausado=%d"), Que, Menu.IsValid() ? 1 : 0,

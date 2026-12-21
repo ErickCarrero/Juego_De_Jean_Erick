@@ -23,7 +23,7 @@ enum class EPantallaMenu : uint8
 	ConfirmarSalir,
 	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
 	Estadisticas,
-	Arsenal
+	Arsenal, Red
 };
 
 class JEANERICK_API SMenuJuego : public SCompoundWidget
@@ -53,6 +53,10 @@ private:
 	void EnfocarPrimero();
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
 	TSharedRef<SWidget> CrearPrincipal();
+	TSharedRef<SWidget> CrearRed();
+	bool Anfitrion=true;
+	int32 IndiceRed=0, SlotRed=1;
+	FString CodigoRed,AliasRed;
 	TSharedRef<SWidget> CrearPersonajes();
 	FString AvisoPersonaje;
 	int32 VistaPersonaje=INDEX_NONE;

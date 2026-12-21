@@ -12,7 +12,7 @@ public class JeanErick : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core",
 			"CoreUObject",
-			"Engine", "EngineSettings", "Sockets",
+			"Engine", "EngineSettings", "Sockets", "ApplicationCore",
 			"InputCore",
 			"EnhancedInput",
 			"AIModule",
