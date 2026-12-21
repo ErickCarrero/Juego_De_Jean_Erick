@@ -539,8 +539,40 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	#if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-SalaLocalQA="))) PorEpic=false;
 #endif
-	Fila(Boton(PorEpic?TEXT("Internet   /   Epic"):TEXT("LAN   /   VPN"),
-		[this](){PorEpic=!PorEpic;CodigoRed.Reset();Mostrar(EPantallaMenu::Red);}));
+	// Ambos destinos permanecen visibles. El estado seleccionado no depende del foco.
+	auto Opciones=[this,&Fila](bool Red,bool Izquierda,const TCHAR* A,const TCHAR* B)
+	{
+		auto Opcion=[this,Red,Izquierda](bool L,const TCHAR* Texto)
+		{
+			const bool Activa=L==Izquierda;
+			auto Btn=SNew(SButton).ButtonStyle(&EstiloLimpio)
+				.OnClicked_Lambda([this,Red,L]()
+				{
+					bool& Valor=Red?PorEpic:Anfitrion;
+					if(Valor!=L)
+					{
+						Valor=L;
+						if(Red) CodigoRed.Reset();
+						Mostrar(EPantallaMenu::Red);
+					}
+					return FReply::Handled();
+				});
+			TWeakPtr<SButton> Ref=Btn;
+			Btn->SetContent(SNew(SBorder).BorderImage(EstiloUI::RedondoChico())
+				.BorderBackgroundColor_Lambda([Activa,Ref](){
+					auto W=Ref.Pin();
+					if(W && (W->IsHovered() || W->HasKeyboardFocus())) return Activa?EstiloUI::Cian:FLinearColor(.08f,.15f,.22f,1);
+					return Activa?EstiloUI::Ambar:FLinearColor(.022f,.046f,.07f,1);
+				}).HAlign(HAlign_Center).Padding(FMargin(4,14))
+				[EstiloUI::Texto(Texto,17,Activa?EstiloUI::Oscuro:EstiloUI::Claro)]);
+			if(!Red && !Activa) Primero=Btn;
+			return Btn;
+		};
+		Fila(SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0)[Opcion(true,A)]
+			+SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0)[Opcion(false,B)]);
+	};
+	Opciones(true,PorEpic,TEXT("Internet / Epic"),TEXT("LAN / VPN"));
 	Fila(EstiloUI::Texto(PorEpic?(EN?TEXT("2 players   /   Epic account"):TEXT("2 jugadores   /   Cuenta de Epic")):
 		(EN?TEXT("2 players   /   Shared network"):TEXT("2 jugadores   /   Red compartida")),15,EstiloUI::Cian));
 	auto Campo=[&](FString Valor,const TCHAR* Pista,bool EsNombre)
@@ -550,9 +582,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			.OnTextChanged_Lambda([this,EsNombre](const FText& T){(EsNombre?AliasRed:CodigoRed)=T.ToString();}));
 	};
 	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
-	Fila(Boton(Anfitrion? (EN?TEXT("Host as Filo"):TEXT("Alojar como Filo")) : (EN?TEXT("Join as Archer"):TEXT("Entrar como Archer")),
-		[this](){Anfitrion=!Anfitrion; Mostrar(EPantallaMenu::Red);},true));
-	Fila(EstiloUI::Texto(EN?TEXT("Select the role above to switch."):TEXT("Pulsa el rol de arriba para cambiarlo."),13,EstiloUI::Suave));
+	Opciones(false,Anfitrion,EN?TEXT("Host as Filo"):TEXT("Crear como Filo"),EN?TEXT("Join as Archer"):TEXT("Entrar como Archer"));
 	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
 #if !UE_BUILD_SHIPPING
 	FString Prueba;

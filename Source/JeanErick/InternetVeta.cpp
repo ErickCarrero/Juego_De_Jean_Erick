@@ -81,11 +81,16 @@ namespace InternetVeta
 		*Handle=Identidad->AddOnLoginCompleteDelegate_Handle(0,FOnLoginCompleteDelegate::CreateLambda(
 			[Handle,Aviso,EN,Viajar](int32 Num,bool Ok,const FUniqueNetId&,const FString&)
 			{
+				// Desregistrar el delegado puede destruir sus capturas durante el callback.
+				auto Continuar=Viajar;
+				auto Informar=Aviso;
+				const bool Ingles=EN;
+				FDelegateHandle Registro=*Handle;
 				Pendiente=false;
 				if(auto* S=IOnlineSubsystem::Get();S && S->GetIdentityInterface().IsValid())
-					S->GetIdentityInterface()->ClearOnLoginCompleteDelegate_Handle(Num,*Handle);
-				if(Ok) Viajar();
-				else Aviso(EN?TEXT("Epic sign-in cancelled or failed."):TEXT("Inicio de sesión cancelado o fallido."));
+					S->GetIdentityInterface()->ClearOnLoginCompleteDelegate_Handle(Num,Registro);
+				if(Ok) Continuar();
+				else Informar(Ingles?TEXT("Epic sign-in cancelled or failed."):TEXT("Inicio de sesión cancelado o fallido."));
 			}));
 		if(!Identidad->Login(0,FOnlineAccountCredentials(TEXT("accountportal"),TEXT(""),TEXT(""))) && Pendiente)
 		{
