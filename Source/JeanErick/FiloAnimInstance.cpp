@@ -466,9 +466,18 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 			FMath::Sin(PI*(PasoLateral-.41f)/.59f)*9.f : 0.f;
 		PieIzqIK = FVector(0.f, 0.f, IzqZ + (bPasoDerecho ? Segundo : Primero));
 		PieDerIK = FVector(0.f, 0.f, DerZ + (bPasoDerecho ? Primero : Segundo));
-		PelvisIK = FVector(0.f, 0.f, PelvisZ - 5.f*Amortiguacion);
+		// En los cortes la cadera baja y avanza con la hoja: las piernas cargan el golpe en vez de quedar rigidas.
+		// Sale de la velocidad de la mano, asi coincide con el barrido a cualquier ritmo de ataque.
+		const FVector ManoArma = Malla->GetSocketTransform(TEXT("hand_r"),RTS_Component).GetLocation();
+		const float VelMano = FMath::Min(3000.f,float(FVector::Dist(ManoArma,ManoPrevia))/Dt);
+		ManoPrevia = ManoArma;
+		const UAnimMontage* Golpe = GetCurrentActiveMontage();
+		const bool bCorte = bEnSuelo && Golpe && Kit && Kit->EnArmas() && (!Kit->EsArcher() || Golpe->GetName().Contains(TEXT("Daga")));
+		const float MetaGolpe = bCorte ? FMath::SmoothStep(260.f,1050.f,VelMano)*(1.f-.5f*FMath::SmoothStep(60.f,300.f,Velocidad)) : 0.f;
+		PesoGolpe = FMath::Lerp(PesoGolpe,MetaGolpe,1.f-FMath::Exp(-(MetaGolpe>PesoGolpe ? 24.f : 5.5f)*Dt));
+		PelvisIK = FVector(0.f, 8.f*PesoGolpe, PelvisZ - 5.f*Amortiguacion - 10.f*PesoGolpe);
 	}
 	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? 22.f : 15.f)*Dt));
 	bBloquearPies = bEnSuelo && (!bRaizMontaje || (GetCurrentActiveMontage() && GetCurrentActiveMontage()->GetFName()==TEXT("AM_Filo_Fuerte")));
-	bAjustarApoyos = bQuietoEnSitio && !bEnGiro && TiempoEstado>.12f && FMath::Abs(DeltaYaw)<1.f;
+	bAjustarApoyos = bQuietoEnSitio && !bEnGiro && TiempoEstado>.03f && FMath::Abs(DeltaYaw)<1.f;
 }

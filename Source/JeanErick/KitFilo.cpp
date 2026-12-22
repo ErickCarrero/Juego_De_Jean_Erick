@@ -436,6 +436,7 @@ void UKitFilo::BeginPlay()
 	bool Preferencia=false;
 	if(!Isamu && !FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaCombate"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirArcher(true);
+	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("ArcherQA"))) ElegirArcher(true);
 	if(Personaje() && Personaje()->IsLocallyControlled()) CrearHud();
 
 	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,
@@ -2904,6 +2905,22 @@ void UKitFilo::PrepararPrueba()
 			PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
 		}
 	}
+	// -PruebaParadas: para caminando y corriendo en dieciseis fases distintas de la zancada, de frente y de lado.
+	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaParadas")))
+	{
+		float T = 1.f;
+		for (int32 I = 0; I < 32; ++I)
+		{
+			const bool bAndar = I < 16;
+			const float Andando = .85f + (I % 16) * (bAndar ? .065f : .041f);
+			const FVector Dir = FVector(I % 2 ? 1 : -1, 0, 0).RotateAngleAxis(I % 4 > 1 ? 90.f : 0.f, FVector::UpVector);
+			Despues(T, [this, Dir, bAndar]() { DirPrueba = Dir; EscalaPrueba = 1.f; if (Movimiento) Movimiento->bPruebaCaminar = bAndar; });
+			Despues(T + Andando, [this, I]() { DirPrueba = FVector::ZeroVector; UE_LOG(LogTemp, Display, TEXT("PARADA %d t=%.2f"), I, RelojPrueba); });
+			T += Andando + .8f;
+		}
+		Despues(T, [this]() { GEngine->Exec(GetWorld(), TEXT("quit")); });
+		return;
+	}
 	struct FPaso
 	{
 		float T;
@@ -3052,6 +3069,34 @@ void UKitFilo::PrepararVistas()
 			Despues(Desde + Paso * I, [this, Archivo]() { Foto(Archivo); });
 		}
 	};
+	// -PruebaVistas -PruebaAtaques: carrera y ataques de perfil, un cuadro cada 0,05 s.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaAtaques")))
+	{
+		YawVista = 0.f;
+		Movimiento->bPruebaOrientar = false;
+		if (auto* Camara = C->FindComponentByClass<USpringArmComponent>())
+		{
+			Camara->TargetArmLength = 380.f;
+			Camara->bUsePawnControlRotation = false;
+			Camara->SetUsingAbsoluteRotation(true);
+			Camara->SetWorldRotation(FRotator(-6.f,-115.f,0.f));
+		}
+		Despues(.6f,[this](){PruebaMover=FVector::ForwardVector;});
+		Serie(TEXT("a_arranque"),.6f,.05f,10);
+		Serie(TEXT("b_trote"),1.8f,.05f,12);
+		Despues(2.5f,[this](){PruebaMover=FVector::ZeroVector;});
+		Serie(TEXT("c_frenar"),2.5f,.05f,12);
+		for (int32 I=0;I<3;++I) Despues(4.f+I*.42f,[this](){Combo();});
+		Serie(TEXT("d_combo"),4.f,.05f,36);
+		Despues(7.f,[this](){AtaqueFuerte();});
+		Serie(TEXT("e_fuerte"),7.f,.05f,24);
+		Despues(9.f,[this](){PruebaMover=FVector::ForwardVector;});
+		for (int32 I=0;I<3;++I) Despues(10.f+I*.42f,[this](){Combo();});
+		Serie(TEXT("f_movil"),10.f,.05f,30);
+		Despues(12.2f,[this](){PruebaMover=FVector::ZeroVector;});
+		Despues(13.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
 	// -PruebaVistas -PruebaBusqueda. Mismo suelo, orientación fija para comprobar las ocho direcciones.
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaPostura")))
 	{
@@ -3188,6 +3233,13 @@ void UKitFilo::MedirPrueba(float Dt)
 	const float BaseZ = PisoPruebaZ;
 	const FName Bolas[2] = { TEXT("ball_l"), TEXT("ball_r") };
 	const FName Estado = Anim->IsAnyMontagePlaying() ? FName(TEXT("(montaje)")) : Anim->EstadoLocomocion();
+	static const bool bTraza = FParse::Param(FCommandLine::Get(), TEXT("TrazaPies"));
+	if (bTraza)
+	{
+		const FVector I = Malla->GetSocketLocation(Bolas[0]), D = Malla->GetSocketLocation(Bolas[1]);
+		UE_LOG(LogTemp, Display, TEXT("TRAZA %.3f %s v=%.0f cuerpo=%.1f,%.1f izq=%.1f,%.1f,%.1f der=%.1f,%.1f,%.1f"), RelojPrueba, *Estado.ToString(), Anim->Velocidad,
+			C->GetActorLocation().X, C->GetActorLocation().Y, I.X, I.Y, I.Z - BaseZ, D.X, D.Y, D.Z - BaseZ);
+	}
 	const bool bSuelo = C->GetCharacterMovement()->IsMovingOnGround();
 	if (bSuelo)
 	{

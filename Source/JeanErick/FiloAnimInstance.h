@@ -171,6 +171,9 @@ private:
 	float DerZ = 0.f;
 	float PelvisZ = 0.f;
 	float Amortiguacion = 0.f;
+	/** 0-1: peso del cuerpo en un corte, sacado de la velocidad de la mano del arma. */
+	float PesoGolpe = 0.f;
+	FVector ManoPrevia = FVector::ZeroVector;
 	float VelPreviaZ = 0.f;
 	float PasoLateral = 1.f;
 	FName UltimoClip = NAME_None;

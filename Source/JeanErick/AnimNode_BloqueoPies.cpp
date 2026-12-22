@@ -2,6 +2,7 @@
 
 #include "Animation/AnimInstanceProxy.h"
 #include "KitFilo.h"
+#include "FiloAnimInstance.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNode_BloqueoPies)
 
@@ -13,6 +14,14 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && !Kit->EsArcher();
+	const UFiloAnimInstance* Anim = Cast<UFiloAnimInstance>(Instancia);
+	bPasoBajo = Anim && Anim->bEnSuelo && !Anim->GetRootMotionMontageInstance() &&
+		(Anim->bQuiereMoverse ? Anim->Velocidad<430.f : !Anim->IsAnyMontagePlaying());
+	if (Anim)
+	{
+		Pies[0].Suelo = Anim->PieIzqIK.Z;
+		Pies[1].Suelo = Anim->PieDerIK.Z;
+	}
 	bApunta=Kit && !Manos && !bCarga && Kit->BlancoVisual(Blanco);
 }
 
@@ -266,18 +275,23 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		const bool bAbajo = BolaMalla.Z < (P.bClavado ? Umbral+1.5f : Umbral);
 		// Al parar tras un cruce de piernas, recolocar un único pie cada vez.
 		// El otro sigue soportando el peso. Al interrumpir, soltar desde la pose visible.
-		if (PieEnPaso == INDEX_NONE && bRecolocar && P.bClavado && bAbajo &&
-			Velocidad < 40.f && FVector::Dist2D(BolaMundo,P.Clavo)>9.f)
+		if (PieEnPaso == INDEX_NONE && bRecolocar && P.bClavado && bAbajo && Pies[1-i].bClavado &&
+			FVector::Dist2D(BolaMundo,P.Clavo)>9.f)
 		{
+			// Empezar durante la mezcla hacia quieto: esperar a que termine arrastraba el pie hasta medio metro.
+			// Un paso largo dura mas y sube mas.
+			const float Largo=FMath::Min(FVector::Dist2D(BolaMundo,P.Clavo)+Velocidad*.12f,60.f);
 			PieEnPaso=i;
+			DuracionPaso=FMath::GetMappedRangeValueClamped(FVector2f(9.f,55.f),FVector2f(.205f,.31f),Largo);
+			AlturaPaso=FMath::GetMappedRangeValueClamped(FVector2f(9.f,55.f),FVector2f(6.f,11.f),Largo);
 			TiempoPaso=0.f;
 		}
 		if (PieEnPaso == i)
 		{
-			TiempoPaso = FMath::Min(1.f,TiempoPaso+Dt/.205f);
+			TiempoPaso = FMath::Min(1.f,TiempoPaso+Dt/DuracionPaso);
 			const float Fase = FMath::SmoothStep(.12f,.88f,TiempoPaso);
 			FVector Paso = (Componente.InverseTransformPosition(FVector(P.Clavo.X,P.Clavo.Y,BolaMundo.Z))-BolaMalla)*(1.f-Fase);
-			Paso.Z += 7.f*FMath::Sin(PI*TiempoPaso);
+			Paso.Z += AlturaPaso*FMath::Sin(PI*TiempoPaso);
 			if (!bRecolocar || TiempoPaso>=1.f)
 			{
 				PieEnPaso=INDEX_NONE;
@@ -306,11 +320,12 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 				P.Soltando = 0.f;
 			}
 		}
-		else if (!bAbajo || FVector::Dist2D(BolaMundo, P.Clavo) > (Velocidad>310.f ? FMath::Min(22.f,DistanciaSoltar) : DistanciaSoltar))
+		// Mientras el otro pie da su paso, este aguanta el peso aunque la pose final quede lejos.
+		else if (!bAbajo || FVector::Dist2D(BolaMundo, P.Clavo) > (bRecolocar && PieEnPaso!=INDEX_NONE ? 90.f : Velocidad>310.f ? FMath::Min(22.f,DistanciaSoltar) : DistanciaSoltar))
 		{
 			// La animacion levanta el pie (o se fue lejos): se suelta desde donde estaba clavado.
 			P.bClavado = false;
-			P.bDespegueRapido = bAbajo && Velocidad>310.f;
+			P.bDespegueRapido = bAbajo && (Velocidad>310.f || FVector::Dist2D(BolaMundo,P.Clavo)>12.f);
 			P.Soltando = 1.f;
 			P.DesfaseAlSoltar = (Componente.InverseTransformPosition(FVector(P.Clavo.X, P.Clavo.Y, BolaMundo.Z)) - BolaMalla).GetClampedToMaxSize(DistanciaSoltar);
 		}
@@ -328,6 +343,14 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			// recuperar la zancada. La altura ya aportada por el clip se descuenta.
 			if (P.bDespegueRapido)
 				Desfase.Z += FMath::Max(0.f, 9.f*FMath::Sin(PI*P.Soltando)-FMath::Max(0.f,float(BolaMalla.Z)-Umbral));
+		}
+		{
+			// Al detenerse y al caminar, el pie en vuelo pasa con altura en vez de rozar el piso.
+			const float Meta = bPasoBajo && !P.bClavado ? 6.f*FMath::SmoothStep(120.f,520.f,Velocidad) : 0.f;
+			P.Alzado = FMath::Lerp(P.Alzado,Meta,1.f-FMath::Exp(-(Meta>P.Alzado ? 40.f : 22.f)*Dt));
+			// Mezclar dos poses apoyadas puede dejar la bola del pie bajo el piso.
+			const float Minimo = P.Suelo + P.Alzado;
+			Desfase.Z += FMath::Clamp(Minimo-float(BolaMalla.Z+Desfase.Z),0.f,9.f);
 		}
 		if (!Desfase.IsNearlyZero(0.01f))
 		{

@@ -56,3 +56,9 @@ En el aire, F dispara Cénit a los 0,30 s. Daño base máximo de 125, radio de 3
 Ritmo.py gira el brazo derecho sobre la línea entre el hombro y la muñeca y compensa la rotación de la mano en Tensar, Soltar y Cénit. En el cuadro 40 el codo queda a 142 cm y la muñeca a 151 cm. [Comparación de la última corrección desde el juego](Muestras/AntesDespuesCodo.png). La mira dorada señala adquisición de blanco, sin garantizar impacto. Las marcas de C y R muestran el destino al activar la habilidad. El círculo de Cénit indica el tiempo restante.
 
 Con -PruebaInterfaz -PruebaArcher se disparan doce flechas verticales en el dojo. Comparar PRUEBA_CLAVADAS con los impactos en suelo de poder 0, descontando los que intercepten enemigos. Sólo se conservan las diez últimas flechas normales de suelo, sin colisión.
+
+## Pies, peso y telas
+
+AnimNode_BloqueoPies levanta el pie en vuelo al caminar y al detenerse, recoloca un pie cada vez al quedar quieto y no deja que la bola del pie baje del piso. FiloAnimInstance baja y adelanta la cadera en los cortes de Filo según la velocidad de la mano. La bufanda y las cintas tienen un plano límite bajo el ala del sombrero. El amortiguado de AnimDynamics es una fracción por segundo y debe ser menor que 1.
+
+Con -PruebaFilo, añadir -PruebaParadas para detenerse en 32 fases de la zancada y -TrazaPies para registrar ambos pies en cada cuadro. Con -PruebaVistas, -PruebaAtaques guarda la carrera y los cortes de perfil. -ArcherQA elige a Archer en estas pruebas. Usar siempre -UseFixedTimeStep -FPS=60 para comparar.

@@ -71,14 +71,19 @@ private:
 		FVector Anterior = FVector::ZeroVector;     // donde la puso la animacion el cuadro anterior (mundo)
 		float Soltando = 0.f;                       // 1 -> 0 mientras vuelve a la animacion
 		bool bDespegueRapido = false;
+		float Alzado = 0.f;                         // cm que se levanta el pie en vuelo al detenerse o caminar
+		float Suelo = 0.f;                          // altura del terreno bajo el pie (espacio de la malla)
 		FVector DesfaseAlSoltar = FVector::ZeroVector;
 	};
 	FPie Pies[2];
 	int32 PieEnPaso = INDEX_NONE;
 	float TiempoPaso = 0.f;
+	float DuracionPaso = .205f;
+	float AlturaPaso = 7.f;
 	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
 	FBoneReference Hombro, HombroDer;
 	bool bFilo = false;
+	bool bPasoBajo = false;   // al detenerse y al caminar, el pie en vuelo necesita altura
 	FBoneReference Torso, Pulgar, Ancla;
 	FVector Blanco = FVector::ZeroVector;
 	FQuat GiroArco = FQuat::Identity;

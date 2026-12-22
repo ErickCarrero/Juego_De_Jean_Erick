@@ -798,10 +798,10 @@ namespace ConstructorFilo
 	UEdGraphNode* ArmarFisicaCadenas(UEdGraph* AG, const FReferenceSkeleton& R, UEdGraphNode* Ultimo, int32& X)
 	{
 		const FCadenaFisica Cadenas[] = {
-			{ TEXT("bufanda_frente"), 4, 1.0f, 35.f, 2.5f },
-			{ TEXT("bufanda_atras"), 3, 0.6f, 40.f, 2.5f },
-			{ TEXT("cinta_a"), 2, 0.8f, 45.f, 1.5f },
-			{ TEXT("cinta_b"), 2, 0.8f, 45.f, 1.5f },
+			{ TEXT("bufanda_frente"), 4, 1.3f, 24.f, 2.5f },
+			{ TEXT("bufanda_atras"), 3, 0.75f, 27.f, 2.5f },
+			{ TEXT("cinta_a"), 2, 1.1f, 32.f, 1.5f },
+			{ TEXT("cinta_b"), 2, 1.1f, 32.f, 1.5f },
 			{ TEXT("pelo_izq"), 2, 1.0f, 30.f, 2.f },
 			{ TEXT("pelo_centro"), 2, 1.0f, 30.f, 2.f },
 			{ TEXT("pelo_der"), 2, 1.0f, 30.f, 2.f },
@@ -872,12 +872,17 @@ namespace ConstructorFilo
 				A.SimulationSpace = AnimPhysSimSpaceType::Component;
 				A.GravityScale = C.Gravedad;
 				// lo que recibe del movimiento en el mundo (con tope, asi un teletransporte no la hace volar)
-				A.ComponentLinearVelScale = FVector(1.f, 1.f, 0.5f);
-				A.ComponentLinearAccScale = FVector(0.6f, 0.6f, 0.6f);
-				A.ComponentAppliedLinearAccClamp = FVector(1800.f, 1800.f, 1800.f);
+				A.ComponentLinearVelScale = FVector(1.2f, 1.2f, 0.2f);
+				A.ComponentLinearAccScale = FVector(0.4f, 0.4f, 0.25f);
+				A.ComponentAppliedLinearAccClamp = FVector(1100.f, 1100.f, 500.f);
+				// En los cortes el torso gira de golpe: sin amortiguar, la tela subia recta y cruzaba el sombrero.
+				A.bOverrideAngularDamping = true;
+				A.AngularDampingOverride = 0.95f;   // fraccion por segundo: con 1 o mas la simulacion se rompe
+				A.bOverrideLinearDamping = true;
+				A.LinearDampingOverride = 0.8f;
 				A.SimSpaceSettings.SimSpaceAngularAlpha = 1.f;
-				A.SimSpaceSettings.MaxAngularVelocity = 10.f;
-				A.SimSpaceSettings.MaxAngularAcceleration = 100.f;
+				A.SimSpaceSettings.MaxAngularVelocity = 5.f;
+				A.SimSpaceSettings.MaxAngularAcceleration = 45.f;
 				A.NumSolverIterationsPreUpdate = 4;
 				A.NumSolverIterationsPostUpdate = 1;
 				A.bUsePlanarLimit = false;
@@ -890,6 +895,16 @@ namespace ConstructorFilo
 					L.SphereLocalOffset = EnHueso(R, E.Hueso, E.Centro);
 					L.LimitRadius = E.Radio;
 					L.LimitType = ESphericalLimitType::Outer;
+				}
+				if (!FString(C.Nombre).StartsWith(TEXT("pelo")))
+				{
+					// Plano bajo el ala del sombrero, mirando hacia abajo: la bufanda no lo cruza al agacharse en un corte.
+					A.bUsePlanarLimit = true;
+					A.PlanarLimits.Reset();
+					FAnimPhysPlanarLimit& L = A.PlanarLimits.AddDefaulted_GetRef();
+					L.DrivingBone.BoneName = TEXT("head");
+					const FTransform Cabeza = FAnimationRuntime::GetComponentSpaceTransformRefPose(R, R.FindBoneIndex(TEXT("head")));
+					L.PlaneTransform = FTransform(FQuat(FVector(1, 0, 0), PI), FVector(0, 0, 161)).GetRelativeTransform(Cabeza);
 				}
 			});
 			Unir(Salida(Ultimo), Pin(D, TEXT("ComponentPose")));
