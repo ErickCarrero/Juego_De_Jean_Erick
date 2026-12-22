@@ -1,6 +1,6 @@
 #include "NaveTiendaBlockout.h"
 #include "IdiomaJE.h"
-#include "IdiomaJE.h"
+#include "MenuCocina.h"
 #include "CarretillaJE.h"
 #include "Sistema/EquipoJE.h"
 #include "Sistema/BotinNahra.h"
@@ -471,7 +471,7 @@ void ANaveTiendaBlockout::ArmarNave()
 	// Arriba (fondo, detras del mostrador de ventas)
 	AgregarCaja(Paredes, FVector(L - G * 0.5f, 0.f, 0.f), FVector(G, Ancho, H));
 	// Izquierda y derecha
-	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && Largo==4800 && Ancho==2700)
+	if(bDecoracion && Largo==4800 && Ancho==2700)
 	{
 		AgregarCaja(Paredes,FVector(-990,-A+G*.5f,0),FVector(2820,G,H));
 		AgregarCaja(Paredes,FVector(1575,-A+G*.5f,0),FVector(1650,G,H));
@@ -1494,7 +1494,7 @@ FString ANaveTiendaBlockout::InventarioSeguro() const
 		if (It->EstaCargada() || It->bEnJaula || It->GetOwner()) continue;
 		const FVector Pos=It->GetActorLocation();
 		const FVector Local=GetActorTransform().InverseTransformPosition(Pos);
-		if (FMath::Abs(Local.X)<Largo*.5 && FMath::Abs(Local.Y)<Ancho*.5 && Local.Z>-10 && Local.Z<550)
+		if (((FMath::Abs(Local.X)<Largo*.5 && FMath::Abs(Local.Y)<Ancho*.5) || (Local.X>-165 && Local.X<1335 && Local.Y<-1300 && Local.Y>-2700)) && Local.Z>-10 && Local.Z<550)
 			Agregar(*It,TEXT("S")+Local.ToString());
 		else if (Base.IsValid() && FVector::DistSquared(Pos,Base->GetActorLocation())<FMath::Square(2400.))
 			Agregar(*It,TEXT("N")+Base->GetActorTransform().InverseTransformPosition(Pos).ToString());
@@ -1631,6 +1631,9 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	GuardarTablero();
 	UltimoInventario=InventarioSeguro();
 	GConfig->SetString(SeccionEconomia,TEXT("MercanciaV1"),*UltimoInventario,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("FasePedido"),FaseSolo,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionEconomia,TEXT("Servidos"),ServidosSolo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
     if(Planeta.IsValid()) GConfig->SetInt(SeccionEconomia,TEXT("HistoriaN9"),Planeta->PasoHistoria(),GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
@@ -1646,6 +1649,9 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	const FString Cmd=FCommandLine::Get();
 	bGuardarEconomia=GConfig && !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !IsRunningCommandlet();
 	bEnsayoMercado=FParse::Param(*Cmd,TEXT("PruebaMercado"));
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(*Cmd,TEXT("CocinaSoloQA")) && Cmd.Contains(TEXT("-UserDir="))) SeccionEconomia=TEXT("JeanErick.EnsayoCocina");
+#endif
 	if (bEnsayoMercado)
 	{
 		SeccionEconomia=TEXT("JeanErick.EnsayoMercado");
@@ -1672,6 +1678,13 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	}
 	LeerTablero();
 	RestaurarInventario(Peon);
+	GConfig->GetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
+	GConfig->GetInt(SeccionEconomia,TEXT("FasePedido"),FaseSolo,GGameUserSettingsIni);
+	GConfig->GetInt(SeccionEconomia,TEXT("Servidos"),ServidosSolo,GGameUserSettingsIni);
+	ServidosSolo=FMath::Clamp(ServidosSolo,0,10000000);
+	if(PlatoSolo<0 || PlatoSolo>=UE_ARRAY_COUNT(CocinaJE::Menu) || PlatoSolo==2 || FaseSolo<0 || FaseSolo>6 ||
+		(PlatoSolo<4 && FaseSolo!=0 && FaseSolo!=2 && FaseSolo!=3)) PlatoSolo=FaseSolo=0;
+	if(FaseSolo==2 || FaseSolo==5) FinSolo=GetWorld()->GetTimeSeconds()+(FaseSolo==2?3:PlatoSolo==6?4:2);
 }
 
 void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
@@ -1817,6 +1830,8 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 	return Carro->Cantidad()>0 || Cargada.IsValid();
 }
 
+#include "CocinaIndividual.inl"
+
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -1900,6 +1915,71 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	const auto* KitSocial=Jugador->FindComponentByClass<UKitFilo>();
 	const bool EnRueda=KitSocial && KitSocial->EligiendoGesto();
 	const bool Libre = !EnRueda && !Terminal.IsValid() && !Viajando() && !UInterfazJE::HayMenu(this);
+	#if !UE_BUILD_SHIPPING
+	// Perfil desechable: conducir el mismo flujo de interacción que usan E e Y.
+	if(FParse::Param(FCommandLine::Get(),TEXT("CocinaSoloQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Base.IsValid() && Libre)
+	{
+		static double Proximo=1.5;
+		static int Anterior=-1;
+		static int Inicio=0;
+		static bool Foto=false;
+		const double Reloj=World->GetTimeSeconds();
+		if(Reloj>Proximo)
+		{
+			Proximo=Reloj+.55;
+			if(Anterior<0)
+			{
+				Inicio=Creditos;
+				UE_LOG(LogTemp,Display,TEXT("SOLO_INICIO fase=%d servidos=%d saldo=%d stock=%d"),FaseSolo,ServidosSolo,Creditos,Base->NumGuardadas());
+				if(!ServidosSolo && !FaseSolo && !Base->NumGuardadas())
+				{
+					for(int I=0;I<6;++I)
+					{
+						auto* M=World->SpawnActor<AMuestraVendible>();
+						if(!M) continue;
+						M->Configurar(I%3==0?TEXT("Hongo brillante"):I%3==1?TEXT("Huevo de bicho"):TEXT("Brasa de fundidor"),
+							I%3==0?35:I%3==1?95:55,MallaCubo.Get(),nullptr,FVector(.32,.32,.4),true);
+						Base->Guardar(M);
+					}
+				}
+				Jugador->TeleportTo(PuntoLocal(FVector(585,-847,100)),FRotator(0,-90,0));
+				PC->SetControlRotation(FRotator(-10,-90,0));
+				Anterior=100;
+			}
+			else if(Anterior==100)
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("EntradaSolo.png"),true,false);
+				FHitResult Hit;
+				const bool Bloqueo=World->SweepSingleByChannel(Hit,PuntoLocal(FVector(585,-965,104)),PuntoLocal(FVector(585,-2420,104)),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(43,90));
+				UE_LOG(LogTemp,Display,TEXT("SOLO_ACCESO bloqueo=%d actor=%s"),Bloqueo,*GetNameSafe(Hit.GetActor()));
+				Anterior=101;
+			}
+			else if(ServidosSolo>=6 || (FaseSolo==4 && FParse::Param(FCommandLine::Get(),TEXT("PararFogon"))))
+			{
+				UE_LOG(LogTemp,Display,TEXT("SOLO_FIN fase=%d servidos=%d saldo=%d venta=%d stock=%d"),FaseSolo,ServidosSolo,Creditos,Creditos-Inicio,Base->NumGuardadas());
+				GEngine->Exec(World,TEXT("quit"));
+			}
+			else if(Anterior!=FaseSolo)
+			{
+				const FVector ObjetivoQA=FaseSolo==3?PosicionVentas()+FVector(0,0,100):PuestoPuerto(PlatoSolo<4?2:FaseSolo?3:1);
+				Jugador->TeleportTo(ObjetivoQA+FVector(-150,0,0),FRotator::ZeroRotator);
+				PC->SetControlRotation(FRotator(-12,0,0));
+				Anterior=FaseSolo;
+			}
+			else if(FaseSolo!=2 && FaseSolo!=5)
+			{
+				if(FaseSolo==4 && !Foto)
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("EstufaSolo.png"),true,false);
+					Foto=true;
+				}
+				UE_LOG(LogTemp,Display,TEXT("SOLO_USAR plato=%d fase=%d ayuda=%s"),PlatoSolo,FaseSolo,*AyudaCarretilla);
+				bPidioUsar=true;
+			}
+		}
+		if(Reloj>65) GEngine->Exec(World,TEXT("quit"));
+	}
+#endif
 	if(Libre && Planeta.IsValid() && PC->WasInputKeyJustPressed(EKeys::F6))
 	{
 		Planeta->FijarPacifico(!Planeta->Pacifico());
@@ -1913,6 +1993,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
 	if(EnRueda) AyudaCarretilla.Reset();
+	if(Libre && !Carro && RotuloMotor.IsValid())
+		Carro=AtenderPedido(Jugador,bUsar,PC->WasInputKeyJustPressed(EKeys::Y));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
@@ -2453,7 +2535,9 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 
 FString ANaveTiendaBlockout::EconomiaHud() const
 {
-	return JE_FORMATO("Créditos %d   ·   Cuota %d/%d", "Credits %d   ·   Quota %d/%d",Creditos,VentasCiclo,MetaCiclo());
+	FString SaldoHud=JE_FORMATO("Créditos %d   ·   Cuota %d/%d", "Credits %d   ·   Quota %d/%d",Creditos,VentasCiclo,MetaCiclo());
+	if(!CartaSolo.IsEmpty()) SaldoHud+=TEXT("\n")+CartaSolo;
+	return SaldoHud;
 }
 
 FString ANaveTiendaBlockout::TextoHud() const
@@ -3153,7 +3237,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		for(int32 S : {-1,1})
 		{
 			for(int32 Y : {-1,1})
-				if(PatrullaRed && S>0 && Y<0) Forja::Limite(this,FVector(1400,-1312,264),FVector(1300,24,528));
+				if(S>0 && Y<0) Forja::Limite(this,FVector(1400,-1312,264),FVector(1300,24,528));
 				else Forja::Limite(this,FVector(1224*S,1312*Y,264),FVector(1652,24,528));
 			Forja::Limite(this,FVector(2310,S*610,54),FVector(17,690,108));
 		}
@@ -3175,9 +3259,8 @@ void ANaveTiendaBlockout::BeginPlay()
 			for(int32 K=-2;K<=2;++K) PiezaF9(TEXT("F9Plancha"),X,528*K,1.12,0,FVector(480./499.,528./499.,1));
 			PiezaF9(TEXT("F9Carril"),X,0,2.54,0,FVector(.96,1,1));
 			if(bConTecho) PiezaF9(TEXT("F9Techo"),X,0,0,0,FVector(.96,1,1));
-			for(int32 S : {-1,1}) if(!PatrullaRed || S>0 || I!=6) PiezaF9(TEXT("F9Mamparo"),X,S*(I==4 || I==5 ? 1362 : 1324),0,S*90,FVector(1,.97,1));
+			for(int32 S : {-1,1}) if(S>0 || I!=6) PiezaF9(TEXT("F9Mamparo"),X,S*(I==4 || I==5 ? 1362 : 1324),0,S*90,FVector(1,.97,1));
 		}
-		if(PatrullaRed)
 		{
 			// El vano de 332 cm queda entre los arcos de 365 y 810.
 			for(int S:{-1,1})
@@ -3229,7 +3312,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				for(float Y : {-1.f,1.f})
 				{
 					if(bMostrarBodega && Y>0 && S>0 && K==3) continue;
-					if(PatrullaRed && Y<0 && S>0 && K==0) continue;
+					if(Y<0 && S>0 && K==0) continue;
 					if(K==2)
 					{
 						const float Tam=Hueco/228.f;
@@ -3559,10 +3642,13 @@ void ANaveTiendaBlockout::BeginPlay()
 		Base = GetWorld()->SpawnActor<ANaveBase>(ANaveBase::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
 
-	if(PatrullaRed)
+	if(bDecoracion && Largo==4800 && Ancho==2700)
 	{
 		DespejarCocina();
 		MontarCocina();
+	}
+	if(PatrullaRed)
+	{
 		if(Decor.IsValidIndex(DCriatura)) Decor[DCriatura]->SetVisibility(false);
 		ColocarPuertaTienda();
 		PintarCartelTienda();
@@ -3622,6 +3708,7 @@ void ANaveTiendaBlockout::BeginPlay()
 			Kit->RegisterComponent();
 		}
 		LeerEconomia(Jugador);
+		RotularCocina(FaseSolo,0,PlatoSolo);
 	}
 	// Sala de entrenamiento: un lugar aparte (como la nave) con monstruos de prueba.
 	if (!Sala.IsValid())

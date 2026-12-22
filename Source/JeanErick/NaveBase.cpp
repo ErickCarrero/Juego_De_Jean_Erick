@@ -1106,6 +1106,20 @@ bool ANaveBase::Guardar(AMuestraVendible* Muestra)
 	return false;
 }
 
+bool ANaveBase::RetirarIngrediente(AMuestraVendible* M)
+{
+	if(!IsValid(M)) return false;
+	for(int32 I=0;I<NumCasillas;++I)
+		if(Casillas[I].Get()==M)
+		{
+			Casillas[I].Reset();
+			Orden.Remove(I);
+			ActualizarCartelCasillero();
+			return true;
+		}
+	return false;
+}
+
 AMuestraVendible* ANaveBase::SacarUltima()
 {
 	while (Orden.Num() > 0)

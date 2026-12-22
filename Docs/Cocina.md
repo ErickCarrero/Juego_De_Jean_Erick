@@ -1,4 +1,14 @@
-# Cocina cooperativa de Puerto Madera
+# Cocina de Puerto Madera
+
+## Individual
+
+La entrada está a la derecha del tablón de Contratos. Usa las mismas estaciones, recetas y precios de la patrulla. Hay hongos brillantes, huevos de bicho y brasas de fundidor en Veta-9. Trae el ingrediente en la mano o déjalo en el casillero de la nave. Se usa primero el de la mano si coincide. La cocina no retira mercancía de las jaulas ni de los expositores.
+
+Con las manos libres pulsa **E** en Ventas para servir. Recibes el precio completo y la venta cuenta para la cuota. Si llevas otro objeto en la mano se conserva su interacción normal de venta. El pedido se guarda con el inventario. Al volver a entrar, un temporizador interrumpido reinicia su etapa sin consumir otra unidad.
+
+Para probar con un perfil vacío y aislado, ejecutar en desarrollo con -SinMenu -CocinaSoloQA -UserDir=... . Se esperan seis pedidos por 920 créditos y el casillero vacío. Añadir -PararFogon para interrumpir el primer plato caliente. Reabrir el mismo perfil de prueba sin ese último parámetro para reanudarlo con cuatro ingredientes restantes.
+
+## Patrulla
 
 En patrulla en red, recoge los ingredientes en Veta-9 y descárgalos con **E** en la rampa. En Puerto Madera busca la entrada abierta de **COCINA** al lado del tablón. La mesa, la estufa y la licuadora comparten una encimera. Pueden turnarse en cualquier paso.
 

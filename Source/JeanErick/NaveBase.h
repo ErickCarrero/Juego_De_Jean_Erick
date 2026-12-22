@@ -50,6 +50,7 @@ public:
 	AMuestraVendible* GuardadaEnOrden(int32 I) const;
 	bool Guardar(AMuestraVendible* Muestra);
 	AMuestraVendible* SacarUltima();
+	bool RetirarIngrediente(AMuestraVendible* M);
 	FString UltimaGuardada() const;
 
 	// Consola del centro: holograma del mundo actual y elegir a donde viajar.

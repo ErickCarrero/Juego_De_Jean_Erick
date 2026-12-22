@@ -425,6 +425,10 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> HojasAcceso[2];
 	bool ManejarCarretilla(APawn* Peon,bool Usar,float Dt);
 	FString AyudaCarretilla;
+	FString CartaSolo;
+	int32 PlatoSolo=0,FaseSolo=0,ServidosSolo=0;
+	float FinSolo=0;
+	bool AtenderPedido(APawn* Peon,bool Usar,bool Cambiar);
 	double ConfirmarAbandonoHasta=-1;
 	bool bPidioUsar = false;
 
