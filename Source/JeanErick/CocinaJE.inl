@@ -2,7 +2,9 @@
 
 FString AExploradorVeta::Carta() const
 {
-	return CocinaJE::Carta(Receta,Servidos,FaseCocina,SegundosCocina,Hongos,Huevos,Brasas);
+	FString Texto=CocinaJE::Estado(FilaPedidos,Receta);
+	if(FilaPedidos.X>=15) Texto+=TEXT("\n")+CocinaJE::Carta(Receta,Servidos,FaseCocina,SegundosCocina,Hongos,Huevos,Brasas);
+	return Texto;
 }
 
 int32 AExploradorVeta::PuestoCocina() const
@@ -19,13 +21,16 @@ int32 AExploradorVeta::PuestoCocina() const
 void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 {
 	auto* J=Capitan();
-	if(!J || !J->EnPuerto || J->SegundosViaje || Salud<=0 || J->TurnoCocina!=Version || Paso>5) return;
+	if(!J || !J->EnPuerto || J->SegundosViaje || Salud<=0 || J->TurnoCocina!=Version || Paso>5 || J->FilaPedidos.X<15) return;
 	const int32 Puesto=PuestoCocina();
 	const auto& R=CocinaJE::Menu[J->Receta];
 	const int Objetivo=Paso==0?1:Paso==1?(R.Paso?1:2):Paso==3?3:R.Paso?4:2;
 	if(Puesto!=Objetivo && !(Paso==0 && Puesto==2)) return;
 	if(Paso==0 && !J->FaseCocina)
+	{
+		CocinaJE::Despachar(J->FilaPedidos);
 		J->Receta=CocinaJE::SiguientePedido[J->Receta];
+	}
 	else if(Paso==1 && !J->FaseCocina)
 	{
 		if(J->Hongos.X+J->Hongos.Y<R.Hongo || J->Huevos.X+J->Huevos.Y<R.Huevo || J->Brasas.X+J->Brasas.Y<R.Brasa) return;
@@ -63,13 +68,20 @@ void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 	else if(Paso==5 && R.Paso && J->FaseCocina==6) J->FaseCocina=3;
 	else if(Paso==3 && J->FaseCocina==3)
 	{
+		if(J->FilaPedidos.X<CocinaJE::EnCaja) return;
+		const int Extra=CocinaJE::Propina(J->Receta,J->FilaPedidos.X);
 		const int Margen=R.Precio-J->Coste.X-J->Coste.Y;
 		bool Dos=false;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->EsInvitado && IsValid(It->Cuerpo)) Dos=true;
 		const FIntPoint Pago=J->Coste+FIntPoint(Dos?Margen-Margen/2:Margen,Dos?Margen/2:0);
-		J->Creditos+=Pago;
+		// Alternar el crédito impar para que no siempre lo reciba el anfitrión.
+		const int ParaInvitado=Dos ? (Extra+(J->Servidos%2))/2 : 0;
+		const FIntPoint Bono(Extra-ParaInvitado,ParaInvitado);
+		J->Creditos+=Pago+Bono;
+		UE_LOG(LogTemp,Display,TEXT("PEDIDO_RED base=%d propina=%d reparto=%d,%d"),R.Precio,Extra,Bono.X,Bono.Y);
+		CocinaJE::Despachar(J->FilaPedidos);
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
-			It->ConfirmarVenta(It->EsInvitado?Pago.Y:Pago.X);
+			It->ConfirmarVenta(It->EsInvitado?Pago.Y+Bono.Y:Pago.X+Bono.X,It->EsInvitado?Bono.Y:Bono.X);
 		J->Coste=FIntPoint::ZeroValue;
 		++J->Servidos;
 		J->FaseCocina=0;
@@ -88,6 +100,11 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 	if(!Puesto || !J) return false;
 	const bool EN=IdiomaJE::Ingles();
 	const auto& R=CocinaJE::Menu[J->Receta];
+	if(Puesto!=3 && J->FilaPedidos.X<15)
+	{
+		Ayuda=EN?TEXT("Waiting for customers"):TEXT("Esperando clientes");
+		return true;
+	}
 	if((Puesto==1 || Puesto==2) && !J->FaseCocina)
 	{
 		const bool Hay=J->Hongos.X+J->Hongos.Y>=R.Hongo && J->Huevos.X+J->Huevos.Y>=R.Huevo && J->Brasas.X+J->Brasas.Y>=R.Brasa;
@@ -95,7 +112,7 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 		if(!Hay) Ayuda=EN?TEXT("Missing ingredients"):TEXT("Faltan ingredientes");
 		else if(Aqui) Ayuda=R.Paso?(EN?TEXT("[E] Prep"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
 		else Ayuda=R.Paso?(EN?TEXT("Go to prep"):TEXT("Ve a Preparar")):(EN?TEXT("Go to blender"):TEXT("Ve a Licuar"));
-		Ayuda+=EN?TEXT(" · [Y] Next request"):TEXT(" · [Y] Otro pedido");
+		Ayuda+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
 		if(PC->WasInputKeyJustPressed(EKeys::Y)) Cocinar(J->TurnoCocina,0);
 		else if(E && Hay && Aqui) Cocinar(J->TurnoCocina,1);
 	}
@@ -116,6 +133,12 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 	}
 	else if(Puesto==3 && J->FaseCocina==3)
 	{
+		if(J->FilaPedidos.X<CocinaJE::EnCaja)
+		{
+			Ayuda=EN?TEXT("Customer approaching"):TEXT("Cliente en camino");
+			if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::Vender,nullptr);
+			return true;
+		}
 		Ayuda=EN?TEXT("[E] Serve order"):TEXT("[E] Servir pedido");
 		if(E) Cocinar(J->TurnoCocina,3);
 		else if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::Vender,nullptr);

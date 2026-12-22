@@ -20,7 +20,12 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoPuerto || Local.SizeSquared()>FMath::Square(3200.)) return false;
 	const bool EnSala=Local.X>-165 && Local.X<1335 && Local.Y<-990 && Local.Y>-2700;
 	const bool Caja=FVector::Dist2D(Peon->GetActorLocation(),PosicionVentas())<DistanciaVender;
-	if(!EnSala && !FaseSolo) return false;
+	if(!EnSala && !FaseSolo && !FilaSolo.X) return false;
+	if(!FilaSolo.X)
+	{
+		CartaSolo=EN?TEXT("Open the shop to take orders"):TEXT("Abre la tienda para recibir pedidos");
+		return false;
+	}
 	int Puesto=0;
 	for(int I=1;I<=3;++I)
 	{
@@ -41,18 +46,28 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		Contar(Cargada.Get());
 		for(int I=0;I<Base->NumGuardadas();++I) Contar(Base->GuardadaEnOrden(I));
 	}
-	CartaSolo=CocinaJE::Carta(PlatoSolo,ServidosSolo,FaseSolo,Segundos,H,V,B);
+	CartaSolo=CocinaJE::Estado(FilaSolo,PlatoSolo);
+	if(FilaSolo.X<15) return false;
+	CartaSolo+=TEXT("\n")+CocinaJE::Carta(PlatoSolo,ServidosSolo,FaseSolo,Segundos,H,V,B);
 	if(Caja && FaseSolo==3 && !Cargada.IsValid())
 	{
+		if(FilaSolo.X<CocinaJE::EnCaja)
+		{
+			AyudaCarretilla=EN?TEXT("Customer approaching"):TEXT("Cliente en camino");
+			return !PrimeroEnFila();
+		}
 		AyudaCarretilla=EN?TEXT("[E] Serve order"):TEXT("[E] Servir pedido");
 		if(Usar)
 		{
 			FaseSolo=0;
 			++ServidosSolo;
+			const int Extra=CocinaJE::Propina(PlatoSolo,FilaSolo.X);
 			PlatoSolo=CocinaJE::SiguientePedido[PlatoSolo];
-			Creditos+=R.Precio;
-			RegistrarVenta(R.Precio);
-			MostrarGanancia(FString::Printf(TEXT("+%d cr"),R.Precio));
+			CocinaJE::Despachar(FilaSolo);
+			Creditos+=R.Precio+Extra;
+			RegistrarVenta(R.Precio+Extra);
+			MostrarGanancia(FString::Printf(TEXT("+%d cr · %s +%d"),R.Precio,EN?TEXT("Tip"):TEXT("Propina"),Extra));
+			UE_LOG(LogTemp,Display,TEXT("PEDIDO_SOLO base=%d propina=%d fila=%d"),R.Precio,Extra,Comensales.Num());
 			AudioJE::Local(Peon,TEXT("Mercado_Venta"));
 			ActualizarTablero();
 		}
@@ -65,8 +80,12 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		if(!Ingrediente) AyudaCarretilla=EN?TEXT("Bring ingredient in hand or locker"):TEXT("Trae el ingrediente en mano o en el casillero");
 		else if(!Aqui) AyudaCarretilla=R.Paso?(EN?TEXT("Prep first"):TEXT("Ve a Preparar")):(EN?TEXT("Use blender"):TEXT("Ve a Licuar"));
 		else AyudaCarretilla=R.Paso?(EN?TEXT("[E] Prepare"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
-		AyudaCarretilla+=EN?TEXT(" · [Y] Next order"):TEXT(" · [Y] Otro pedido");
-		if(Cambiar) PlatoSolo=CocinaJE::SiguientePedido[PlatoSolo];
+		AyudaCarretilla+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
+		if(Cambiar)
+		{
+			CocinaJE::Despachar(FilaSolo);
+			PlatoSolo=CocinaJE::SiguientePedido[PlatoSolo];
+		}
 		else if(Usar && Aqui && Ingrediente)
 		{
 			if(Cargada.Get()==Ingrediente) Cargada.Reset();

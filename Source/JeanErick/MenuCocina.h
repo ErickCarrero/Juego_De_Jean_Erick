@@ -15,6 +15,47 @@ namespace CocinaJE
 	};
 	inline constexpr int SiguientePedido[]={4,5,0,6,1,3,0};
 	inline constexpr const TCHAR* Clientes[]={TEXT("Lía"),TEXT("Taro"),TEXT("Nela"),TEXT("Kai"),TEXT("Uma"),TEXT("Sol")};
+// Décimas de segundo de cada cliente. El reloj de propina solo corre en la cabecera.
+inline constexpr int EnCaja=150;
+inline void Avanzar(FIntVector& Fila,float& Fraccion,float Dt,bool Abierta)
+{
+	Fraccion+=Dt*10;
+	const int Pasos=FMath::FloorToInt(Fraccion);
+	Fraccion-=Pasos;
+	for(int I=0;I<3;++I)
+	{
+		if(Fila[I]>0) Fila[I]=FMath::Min(Fila[I]+Pasos,I==0?EnCaja+1200:EnCaja-6*I);
+		else if(Abierta && (I==0 || Fila[I-1]>=45)) Fila[I]=1;
+	}
+}
+inline void Despachar(FIntVector& Fila)
+{
+	Fila=FIntVector(Fila.Y,Fila.Z,0);
+}
+inline constexpr int Porcentaje(int Edad)
+{
+	const int Espera=Edad-EnCaja;
+	return Espera<450?20:Espera<750?10:Espera<1200?5:0;
+}
+static_assert(Porcentaje(EnCaja)==20 && Porcentaje(EnCaja+449)==20 && Porcentaje(EnCaja+450)==10);
+static_assert(Porcentaje(EnCaja+749)==10 && Porcentaje(EnCaja+750)==5 && Porcentaje(EnCaja+1200)==0);
+inline int Propina(int Plato,int Edad)
+{
+	return Edad<EnCaja?0:(Menu[Plato].Precio*Porcentaje(Edad)+50)/100;
+}
+inline FString Estado(const FIntVector& Fila,int Plato)
+{
+	const bool EN=IdiomaJE::Ingles();
+	if(Fila.X<15) return EN?TEXT("Waiting for customers"):TEXT("Esperando clientes");
+	const int N=1+int(Fila.Y>=15)+int(Fila.Z>=15);
+	const int P=Porcentaje(Fila.X);
+	FString S=FString::Printf(TEXT("%s %d · "),EN?TEXT("Queue"):TEXT("Fila"),N);
+	if(Fila.X<EnCaja) return S+(EN?TEXT("Walking to sales"):TEXT("Va a Ventas"));
+	S+=FString::Printf(TEXT("%s +%d cr"),EN?TEXT("Tip"):TEXT("Propina"),Propina(Plato,Fila.X));
+	if(P) S+=FString::Printf(TEXT(" · %ds"),(EnCaja+(P==20?450:P==10?750:1200)-Fila.X+9)/10);
+	return S;
+}
+static_assert(UE_ARRAY_COUNT(Menu)==UE_ARRAY_COUNT(SiguientePedido));
 inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,FIntPoint Hongos,FIntPoint Huevos,FIntPoint Brasas)
 {
 	const auto& R=CocinaJE::Menu[Receta];

@@ -1634,6 +1634,7 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	GConfig->SetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("FasePedido"),FaseSolo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Servidos"),ServidosSolo,GGameUserSettingsIni);
+	for(int I=0;I<3;++I) GConfig->SetInt(SeccionEconomia,*FString::Printf(TEXT("Fila%d"),I),FilaSolo[I],GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
     if(Planeta.IsValid()) GConfig->SetInt(SeccionEconomia,TEXT("HistoriaN9"),Planeta->PasoHistoria(),GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
@@ -1684,6 +1685,12 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	ServidosSolo=FMath::Clamp(ServidosSolo,0,10000000);
 	if(PlatoSolo<0 || PlatoSolo>=UE_ARRAY_COUNT(CocinaJE::Menu) || PlatoSolo==2 || FaseSolo<0 || FaseSolo>6 ||
 		(PlatoSolo<4 && FaseSolo!=0 && FaseSolo!=2 && FaseSolo!=3)) PlatoSolo=FaseSolo=0;
+	for(int I=0;I<3;++I)
+	{
+		GConfig->GetInt(SeccionEconomia,*FString::Printf(TEXT("Fila%d"),I),FilaSolo[I],GGameUserSettingsIni);
+		FilaSolo[I]=FMath::Clamp(FilaSolo[I],0,I?FMath::Min(FilaSolo[I-1],CocinaJE::EnCaja-6*I):1350);
+	}
+	if(FaseSolo && !FilaSolo.X) FilaSolo.X=CocinaJE::EnCaja;
 	if(FaseSolo==2 || FaseSolo==5) FinSolo=GetWorld()->GetTimeSeconds()+(FaseSolo==2?3:PlatoSolo==6?4:2);
 }
 
@@ -1830,6 +1837,41 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 	return Carro->Cantidad()>0 || Cargada.IsValid();
 }
 
+void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,float Dt)
+{
+	// Cada receta aparece una vez por ronda. El local reconstruye la misma ruta incluso al entrar tarde.
+	TArray<int32,TInlineAllocator<3>> Presentes;
+	for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::SiguientePedido[Plato])
+	{
+		Presentes.Add(Plato);
+		const auto& R=CocinaJE::Menu[Plato];
+		const int Nombre=Plato==2?0:Plato>2?Plato-1:Plato;
+		const float Tramo=FMath::Min(1.f,Edades[I]/float(CocinaJE::EnCaja));
+		const float X=FMath::Min(1940.f-175*I,FMath::Lerp(-2680.f,1940.f,Tramo));
+		const float Y=-225.f*FMath::Clamp((X+2120)/960.f,0.f,1.f);
+		const FVector Meta=PuntoLocal(FVector(X,Y,3));
+		auto& Ref=Comensales.FindOrAdd(Plato);
+		if(!Ref.IsValid())
+		{
+			auto* C=GetWorld()->SpawnActor<AClienteNave>(Meta,GetActorRotation());
+			if(!C) continue;
+			Ref=C;
+			const auto& Tipo=Especies[Nombre%UE_ARRAY_COUNT(Especies)];
+			C->Iniciar(this,CocinaJE::Clientes[Nombre],TEXT(""),LoadObject<UMaterialInterface>(nullptr,
+				*FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"),Tipo.Material,Tipo.Material)));
+			C->Globo->SetWorldSize(17);
+			C->Globo->SetCullDistance(1150);
+		}
+		Ref->SeguirPedido(Meta,I,Edades[I],IdiomaJE::Ingles()?R.EN:R.ES,Dt);
+	}
+	for(auto It=Comensales.CreateIterator();It;++It)
+		if(!Presentes.Contains(It.Key()))
+		{
+			if(It.Value().IsValid()) It.Value()->SalirDeCocina();
+			It.RemoveCurrent();
+		}
+}
+
 #include "CocinaIndividual.inl"
 
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
@@ -1929,6 +1971,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			Proximo=Reloj+.55;
 			if(Anterior<0)
 			{
+				if(!bTiendaAbierta) AbrirCerrarTienda();
 				Inicio=Creditos;
 				UE_LOG(LogTemp,Display,TEXT("SOLO_INICIO fase=%d servidos=%d saldo=%d stock=%d"),FaseSolo,ServidosSolo,Creditos,Base->NumGuardadas());
 				if(!ServidosSolo && !FaseSolo && !Base->NumGuardadas())
@@ -1963,21 +2006,27 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			{
 				const FVector ObjetivoQA=FaseSolo==3?PosicionVentas()+FVector(0,0,100):PuestoPuerto(PlatoSolo<4?2:FaseSolo?3:1);
 				Jugador->TeleportTo(ObjetivoQA+FVector(-150,0,0),FRotator::ZeroRotator);
-				PC->SetControlRotation(FRotator(-12,0,0));
+				PC->SetControlRotation(FRotator(-12,FaseSolo==3?-110:0,0));
 				Anterior=FaseSolo;
 			}
-			else if(FaseSolo!=2 && FaseSolo!=5)
+			else if(FaseSolo!=2 && FaseSolo!=5 && FilaSolo.X>=(FaseSolo==3?CocinaJE::EnCaja:15))
 			{
 				if(FaseSolo==4 && !Foto)
 				{
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("EstufaSolo.png"),true,false);
 					Foto=true;
 				}
+				if(FaseSolo==3 && FParse::Param(FCommandLine::Get(),TEXT("PropinasQA")))
+				{
+					constexpr int Demoras[]={0,450,750,1200,449,1199};
+					FilaSolo.X=CocinaJE::EnCaja+Demoras[ServidosSolo%6];
+				}
+				if(FaseSolo==3 && ServidosSolo==0) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FilaSolo.png"),true,false);
 				UE_LOG(LogTemp,Display,TEXT("SOLO_USAR plato=%d fase=%d ayuda=%s"),PlatoSolo,FaseSolo,*AyudaCarretilla);
 				bPidioUsar=true;
 			}
 		}
-		if(Reloj>65) GEngine->Exec(World,TEXT("quit"));
+		if(Reloj>100) GEngine->Exec(World,TEXT("quit"));
 	}
 #endif
 	if(Libre && Planeta.IsValid() && PC->WasInputKeyJustPressed(EKeys::F6))
@@ -1993,6 +2042,11 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
 	if(EnRueda) AyudaCarretilla.Reset();
+	if(RotuloMotor.IsValid() && bEnTienda && !UInterfazJE::HayMenu(this))
+	{
+		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes);
+		MostrarFila(FilaSolo,PlatoSolo,DeltaSeconds);
+	}
 	if(Libre && !Carro && RotuloMotor.IsValid())
 		Carro=AtenderPedido(Jugador,bUsar,PC->WasInputKeyJustPressed(EKeys::Y));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
@@ -6059,7 +6113,8 @@ void ANaveTiendaBlockout::PintarCartelTienda()
 
 void ANaveTiendaBlockout::ActualizarPuertaTienda(float DeltaSeconds)
 {
-	const float Meta = bTiendaAbierta ? 1.f : 0.f;
+	const float Meta = (bTiendaAbierta || PasoClientes>0.f) ? 1.f : 0.f;
+	PasoClientes=FMath::Max(0.f,PasoClientes-DeltaSeconds);
 	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.001f))
 	{
 		return;

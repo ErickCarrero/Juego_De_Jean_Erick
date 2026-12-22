@@ -138,6 +138,8 @@ private:
 	FIntPoint Coste=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) int32 TurnoCocina=0;
 	UPROPERTY(Replicated) int32 Servidos=0;
+	UPROPERTY(Replicated) FIntVector FilaPedidos=FIntVector::ZeroValue;
+	float RestoFila=0;
 	UPROPERTY(Replicated) int32 Receta=0;
 	UPROPERTY(Replicated) int32 FaseCocina=0;
 	UPROPERTY(Replicated) int32 SegundosCocina=0;
@@ -152,7 +154,7 @@ private:
 	AExploradorVeta* Capitan() const;
 	void Ruta(float Hora);
 	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);
-	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe);
+	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe,int32 Extra);
 	UFUNCTION(Client,Unreliable) void AvisarMuestraOcupada();
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);

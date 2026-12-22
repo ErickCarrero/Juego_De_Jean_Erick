@@ -426,6 +426,10 @@ private:
 	bool ManejarCarretilla(APawn* Peon,bool Usar,float Dt);
 	FString AyudaCarretilla;
 	FString CartaSolo;
+	FIntVector FilaSolo=FIntVector::ZeroValue;
+	float FraccionFila=0;
+	TMap<int32,TWeakObjectPtr<AClienteNave>> Comensales;
+	void MostrarFila(const FIntVector& Edades,int Plato,float Dt);
 	int32 PlatoSolo=0,FaseSolo=0,ServidosSolo=0;
 	float FinSolo=0;
 	bool AtenderPedido(APawn* Peon,bool Usar,bool Cambiar);
@@ -559,6 +563,7 @@ private:
 	// ---------- Puerta de la tienda (abrir y cerrar) ----------
 	bool bTiendaAbierta = false;
 	float AperturaPuerta = 0.f;
+	float PasoClientes=0;
 	FVector PosicionPuertaTienda() const;
 	void AbrirCerrarTienda();
 	void ActualizarPuertaTienda(float DeltaSeconds);

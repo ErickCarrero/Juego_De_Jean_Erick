@@ -32,6 +32,8 @@ public:
 	bool EsperandoCobro() const { return Estado == EEstado::Esperando; }
 	/** La tienda ya le cobro: se lleva la compra y se va. */
 	void Cobrado();
+	void SeguirPedido(FVector Destino,int Puesto,int Edad,const TCHAR* Producto,float Dt);
+	void SalirDeCocina();
 	AMuestraVendible* CompraPendiente() const;
 
 	FString NombreEspecie;
@@ -66,6 +68,7 @@ private:
 	TWeakObjectPtr<AMuestraVendible> Compra;
 	TArray<FVector> Ruta;
 	int32 Paso = 0;
+	int32 UltimoPuesto=-2;
 	EEstado Estado = EEstado::Caminando;
 	EMeta Meta = EMeta::Entrar;
 	int32 Exhibidor = INDEX_NONE;

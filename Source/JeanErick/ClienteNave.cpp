@@ -132,6 +132,12 @@ void AClienteNave::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Cuando la tienda cierra, dejar pasar a quienes ya estaban dentro.
+	if(!N->bTiendaAbierta && (Meta==EMeta::Salir || Meta==EMeta::Entrar) && Estado!=EEstado::Quieto)
+	{
+		const FVector Local=N->GetActorTransform().InverseTransformPosition(GetActorLocation());
+		if(Local.X<-1900 && Local.X>-2720 && FMath::Abs(Local.Y)<240) N->PasoClientes=.6f;
+	}
 	// Globo de texto: mira a la camara y se apaga solo (menos al esperar en caja).
 	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
@@ -208,6 +214,50 @@ void AClienteNave::Tick(float DeltaSeconds)
 	Cabeza->SetRelativeLocation(FVector(0.f, 0.f, 128.f + Rebote * 1.3f));
 	OjoIzq->SetRelativeLocation(FVector(30.f, -13.f, 135.f + Rebote * 1.3f));
 	OjoDer->SetRelativeLocation(FVector(30.f, 13.f, 135.f + Rebote * 1.3f));
+}
+
+void AClienteNave::SeguirPedido(FVector Destino,int Puesto,int Edad,const TCHAR* Producto,float Dt)
+{
+	Estado=EEstado::Quieto;
+	if(Edad<27 && Nave.IsValid()) Nave->PasoClientes=.6f;
+	const FVector Antes=GetActorLocation();
+	const FVector P=FMath::VInterpConstantTo(Antes,Destino,Dt,375.f);
+	SetActorLocation(P);
+	if((P-Antes).SizeSquared2D()>.001)
+	{
+		Fase+=Dt*9.f;
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(),(P-Antes).Rotation(),Dt,10.f));
+	}
+	const int Orden=Edad<15?-1:Puesto;
+	if(Orden!=UltimoPuesto)
+	{
+		UltimoPuesto=Orden;
+		if(Orden<0) return;
+		Globo->SetRelativeLocation(FVector(0,0,210+Puesto*35));
+		Globo->SetTextRenderColor(Puesto?FColor(146,235,255):FColor(255,211,103));
+		Decir(FString::Printf(TEXT("%d · %s\n%s"),Puesto+1,*NombreEspecie,Producto),0.f);
+	}
+}
+
+void AClienteNave::SalirDeCocina()
+{
+	auto* N=Nave.Get();
+	if(!N){ Destroy(); return; }
+	Globo->SetVisibility(false);
+	const FVector Local=N->GetActorTransform().InverseTransformPosition(GetActorLocation());
+	Ruta.Reset();
+	if(Local.X>650)
+	{
+		Ruta.Add(N->PuntoLocal(FVector(Local.X,-680,3)));
+		Ruta.Add(N->PuntoLocal(FVector(-1200,-680,3)));
+	}
+	else if(Local.X>-1200) Ruta.Add(N->PuntoLocal(FVector(-1200,-225,3)));
+	Ruta.Add(N->PuntoLocal(FVector(-2120,65,3)));
+	Ruta.Add(N->PuntoLocal(FVector(-2760,65,3)));
+	Velocidad=335;
+	Paso=0;
+	Meta=EMeta::Salir;
+	Estado=EEstado::Caminando;
 }
 
 void AClienteNave::Llegar()
