@@ -13,10 +13,28 @@ namespace CocinaJE
 		{TEXT("Tortilla acechador"),TEXT("Stalker omelet"),0,1,225,0,TEXT("Voltear"),TEXT("Flip")},
 		{TEXT("Asado fundidor"),TEXT("Smelter roast"),0,0,185,1,TEXT("Sellar"),TEXT("Sear")}
 	};
-	inline constexpr int SiguientePedido[]={4,5,0,6,1,3,0};
+	// Cada ciclo trae otra ronda. Todas pasan una vez por cada plato y dejan ver la fila completa sin guardar nada extra.
+	inline constexpr int Rondas[][7]={{4,5,0,6,1,3,0},{5,6,0,1,3,4,0},{6,4,0,0,3,1,5},{1,6,0,0,5,3,4}};
+	inline constexpr int Siguiente(int Plato,int Ciclo){ return Rondas[FMath::Max(0,Ciclo-1)%UE_ARRAY_COUNT(Rondas)][Plato]; }
+	// Meta del ciclo: 300, 500, 750, 1050… La misma para el juego individual y la patrulla.
+	inline constexpr int MetaDeCiclo(int Inicial,int Ciclo)
+	{
+		const int64 N=FMath::Clamp(Ciclo,1,190)-1;
+		return int(FMath::Min<int64>(1000000,Inicial+N*150+25*N*(N+1)));
+	}
+	// La patrulla solo guarda la meta. El ciclo se deduce y las metas antiguas entran en el tramo que les toca.
+	inline constexpr int CicloDeMeta(int Inicial,int Meta)
+	{
+		int C=1;
+		while(C<190 && MetaDeCiclo(Inicial,C+1)<=Meta) ++C;
+		return C;
+	}
+	static_assert(MetaDeCiclo(300,1)==300 && MetaDeCiclo(300,2)==500 && MetaDeCiclo(300,3)==750 && CicloDeMeta(300,750)==3);
 	inline constexpr const TCHAR* Clientes[]={TEXT("Lía"),TEXT("Taro"),TEXT("Nela"),TEXT("Kai"),TEXT("Uma"),TEXT("Sol")};
 // Décimas de segundo de cada cliente. El reloj de propina solo corre en la cabecera.
 inline constexpr int EnCaja=150;
+// Tras dos minutos sin que nadie empiece su plato, el cliente se marcha.
+inline constexpr int Paciencia=EnCaja+1200;
 inline void Avanzar(FIntVector& Fila,float& Fraccion,float Dt,bool Abierta)
 {
 	Fraccion+=Dt*10;
@@ -52,10 +70,11 @@ inline FString Estado(const FIntVector& Fila,int Plato)
 	FString S=FString::Printf(TEXT("%s %d · "),EN?TEXT("Queue"):TEXT("Fila"),N);
 	if(Fila.X<EnCaja) return S+(EN?TEXT("Walking to sales"):TEXT("Va a Ventas"));
 	S+=FString::Printf(TEXT("%s +%d cr"),EN?TEXT("Tip"):TEXT("Propina"),Propina(Plato,Fila.X));
+	if(!P && Fila.X>=Paciencia) return S;
 	if(P) S+=FString::Printf(TEXT(" · %ds"),(EnCaja+(P==20?450:P==10?750:1200)-Fila.X+9)/10);
 	return S;
 }
-static_assert(UE_ARRAY_COUNT(Menu)==UE_ARRAY_COUNT(SiguientePedido));
+static_assert(UE_ARRAY_COUNT(Menu)==UE_ARRAY_COUNT(Rondas[0]));
 inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,FIntPoint Hongos,FIntPoint Huevos,FIntPoint Brasas)
 {
 	const auto& R=CocinaJE::Menu[Receta];

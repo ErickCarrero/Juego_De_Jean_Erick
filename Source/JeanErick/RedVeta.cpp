@@ -118,7 +118,7 @@ void ACargaPatrulla::Tick(float Dt)
 }
 namespace Patrulla
 {
-	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, VestirNahra, Vender, Diez, Cincuenta, Completar };
+	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, VestirNahra, Vender, Diez, Cincuenta, Completar, VenderTodo };
 }
 #include "CocinaJE.inl"
 // Dos generaciones independientes. Solo se sustituye la más antigua.
@@ -205,6 +205,8 @@ void AExploradorVeta::AbrirCuentas()
 		Bodega=Existencias.X+Existencias.Y;
 		ValorBodega=PorVender.X+PorVender.Y;
 	}
+	// Los equipos guardados con la cuota ya cubierta estrenan ciclo al volver.
+	if(Revision && Aportes.X+Aportes.Y>=MetaCuota) CerrarCiclo();
 	if(Danados)
 	{
 		EstadoArchivo=Revision?1:2;
@@ -240,7 +242,11 @@ AExploradorVeta* AExploradorVeta::Capitan() const
 bool AExploradorVeta::TodosDentro() const
 {
 	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
-		if(!IsValid(It->Cuerpo) || It->ZonaRed!=1 || It->Salud<=0) return false;
+	{
+		if(!IsValid(It->Cuerpo)) return false;
+		// Un caído no retiene la nave: reaparece a bordo.
+		if(It->Salud>0 && It->ZonaRed!=1) return false;
+	}
 	return true;
 }
 bool AExploradorVeta::EnCaja() const
@@ -256,7 +262,7 @@ void AExploradorVeta::AvisarMuestraOcupada_Implementation()
 void AExploradorVeta::ConfirmarVenta_Implementation(int32 Importe,int32 Extra)
 {
 	if(Cuerpo) AudioJE::Local(Cuerpo,TEXT("Mercado_Venta"));
-	Aviso=FString::Printf(TEXT("Venta · +%d cr"),Importe);
+	Aviso=JE_FORMATO("Venta · +%d cr","Sale · +%d cr",Importe);
 	if(Extra) Aviso+=FString::Printf(TEXT(" · %s +%d"),IdiomaJE::Ingles()?TEXT("Tip included"):TEXT("Propina incluida"),Extra);
 	Hasta=GetWorld()->GetTimeSeconds()+2.4f;
 }
@@ -341,10 +347,19 @@ void AExploradorVeta::Ruta(float Hora)
 			{
 				const int TramoPrevio=CocinaJE::Porcentaje(FilaPedidos.X);
 				CocinaJE::Avanzar(FilaPedidos,RestoFila,DeltaFila,true);
-				if(TramoPrevio!=CocinaJE::Porcentaje(FilaPedidos.X)) GuardarCuentas();
+				if(!FaseCocina && FilaPedidos.X>=CocinaJE::Paciencia)
+				{
+					CocinaJE::Despachar(FilaPedidos);
+					Receta=CocinaJE::Siguiente(Receta,CicloRed());
+					++TurnoCocina;
+					GuardarCuentas();
+					ForceNetUpdate();
+					UE_LOG(LogTemp,Display,TEXT("PEDIDO_PERDIDO siguiente=%d"),Receta);
+				}
+				else if(TramoPrevio!=CocinaJE::Porcentaje(FilaPedidos.X)) GuardarCuentas();
 			}
 		}
-		Puerto->MostrarFila(FilaPedidos,Receta,DeltaFila);
+		Puerto->MostrarFila(FilaPedidos,Receta,CicloRed(),DeltaFila);
 	}
 	Puerto->RotularCocina(FaseCocina,SegundosCocina,Receta);
 	if(HasAuthority() && SegundosViaje)
@@ -367,6 +382,20 @@ void AExploradorVeta::Ruta(float Hora)
 	}
 }
 
+void AExploradorVeta::CelebrarCuota_Implementation(int32 NuevaMeta)
+{
+	if(Cuerpo) AudioJE::Local(Cuerpo,TEXT("Mercado_Cumplido"));
+	Aviso=JE_FORMATO("Cuota cumplida · Nueva meta %d cr","Quota met · New goal %d cr",NuevaMeta);
+	Hasta=GetWorld()->GetTimeSeconds()+5;
+}
+void AExploradorVeta::CerrarCiclo()
+{
+	MetaCuota=CocinaJE::MetaDeCiclo(300,CicloRed()+1);
+	Aportes=FIntPoint::ZeroValue;
+	// Nueva ronda de clientes. El pedido que ya está en la cocina se respeta.
+	FilaPedidos=FIntVector(FaseCocina?FilaPedidos.X:0,0,0);
+	UE_LOG(LogTemp,Display,TEXT("CICLO_RED ciclo=%d meta=%d"),CicloRed(),MetaCuota);
+}
 void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 {
 	using namespace Patrulla;
@@ -375,17 +404,21 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 	int32& Aporte=EsInvitado?Equipo.Aportes.Y:Equipo.Aportes.X;
 	int32& Precio=EsInvitado?Equipo.PorVender.Y:Equipo.PorVender.X;
 	int32& Unidades=EsInvitado?Equipo.Existencias.Y:Equipo.Existencias.X;
-	if(Accion==Vender)
+	if(Accion==Vender || Accion==VenderTodo)
 	{
-		if(Precio<=0 || Unidades<=0) return;
-		Saldo+=Precio;
-		ConfirmarVenta(Precio,0);
-		Equipo.Bodega-=Unidades;
-		Equipo.ValorBodega-=Precio;
-		Unidades=Precio=0;
-		Equipo.Hongos[EsInvitado?1:0]=0;
-		Equipo.Huevos[EsInvitado?1:0]=0;
-		Equipo.Brasas[EsInvitado?1:0]=0;
+		// La venta normal aparta los ingredientes de la cocina. Solo VenderTodo los liquida crudos.
+		const int I=EsInvitado?1:0;
+		const bool Todo=Accion==VenderTodo;
+		const int32 Pago=Precio-(Todo?0:Equipo.ValorIngredientes(EsInvitado));
+		const int32 Piezas=Unidades-(Todo?0:Equipo.Hongos[I]+Equipo.Huevos[I]+Equipo.Brasas[I]);
+		if(Pago<=0 || Piezas<=0) return;
+		Saldo+=Pago;
+		ConfirmarVenta(Pago,0);
+		Equipo.Bodega-=Piezas;
+		Equipo.ValorBodega-=Pago;
+		Unidades-=Piezas;
+		Precio-=Pago;
+		if(Todo) Equipo.Hongos[I]=Equipo.Huevos[I]=Equipo.Brasas[I]=0;
 	}
 	else
 	{
@@ -395,6 +428,11 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 		if(Pago<=0) return;
 		Saldo-=Pago;
 		Aporte+=Pago;
+		if(Equipo.Aportes.X+Equipo.Aportes.Y>=Equipo.MetaCuota)
+		{
+			Equipo.CerrarCiclo();
+			for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) It->CelebrarCuota(Equipo.MetaCuota);
+		}
 	}
 	Equipo.GuardarCuentas();
 	Equipo.ForceNetUpdate();
@@ -413,7 +451,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
 	if(Accion>=Vender)
 	{
-		if(!EnCaja() && (Accion==Vender || ZonaRed!=0 || FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390)) return;
+		if(!EnCaja() && (Accion==Vender || Accion==VenderTodo || ZonaRed!=0 || FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390)) return;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 			if(!It->EsInvitado){Liquidar(**It,Accion);break;}
 		return;
@@ -580,7 +618,11 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
 	const bool ConVenta=EquipoVentas && (EsInvitado ? EquipoVentas->PorVender.Y : EquipoVentas->PorVender.X)>0;
 	if(ZonaRed==2 && AtenderCocina(PC,E)) return;
-	if(EnMostrador && ConVenta && (E || PC->WasInputKeyJustPressed(EKeys::Y))){Operar(Vender,nullptr);return;}
+	if(EnMostrador && ConVenta)
+	{
+		const bool Crudo=PC->WasInputKeyJustPressed(EKeys::Y) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right);
+		if(E || Crudo){Operar(Crudo?VenderTodo:Vender,nullptr);return;}
+	}
 	if(ZonaRed!=0)
 	{
 		auto* Jefe=Capitan();
@@ -590,7 +632,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		const bool Usar=E;
 		if(ZonaRed==1)
 		{
-			if(Jefe->SegundosViaje) Ayuda=FString::Printf(TEXT("En tránsito · %d s"),Jefe->SegundosViaje);
+			if(Jefe->SegundosViaje) Ayuda=JE_FORMATO("En tránsito · %d s","In transit · %d s",Jefe->SegundosViaje);
 			else if(Base->EnMandosDeViaje(Lugar))
 			{
 				Ayuda=!TodosDentro()?TEXT("Esperando al compañero a bordo"):Jefe->EnPuerto?TEXT("[E] Viajar a Veta-9"):TEXT("[E] Viajar a Puerto Madera");
@@ -612,8 +654,8 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		{
 			// El HUD ya muestra el precio personal y la tecla en el mostrador.
 			if(!EnMostrador && Jefe->FaseCocina) Ayuda=Jefe->FaseCocina==3?TEXT("Sirve en VENTAS"):TEXT("Cocina · Junto al tablón");
-			else if(ConVenta) Ayuda=EnMostrador ? TEXT("") : TEXT("Lleva tu carga al mostrador VENTAS");
-			else if(Jefe->Aportes.X+Jefe->Aportes.Y>=Jefe->MetaCuota) Ayuda=TEXT("Regresa a la nave");
+			else if(ConVenta) Ayuda=EnMostrador ? TEXT("") : EquipoVentas->PorVender[EsInvitado?1:0]>EquipoVentas->ValorIngredientes(EsInvitado) ?
+				TEXT("Lleva tu carga al mostrador VENTAS") : TEXT("Tienes ingredientes · Cocina junto al tablón");
 			else Ayuda=TEXT("Sin carga propia para vender");
 		}
 		return;
@@ -1185,6 +1227,28 @@ void AExploradorVeta::ProbarRuta(float Hora)
 		if(!Arquero)
 		{
 			Cuerpo->TeleportTo(Base->PosicionConsolaCentral()+FVector(-210,85,100),FRotator::ZeroRotator);
+			if(FParse::Param(FCommandLine::Get(),TEXT("CaidoQA")))
+			{
+				// El compañero cae en la mina: la nave despega igual y él reaparece a bordo.
+				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+				{
+					auto* C=It->EsInvitado && It->Cuerpo ? It->Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
+					if(!C) continue;
+					const bool Antes=TodosDentro();
+					C->Morir();
+					It->Salud=0;
+					UE_LOG(LogTemp,Display,TEXT("CAIDO_QA vivo_bloquea=%d caido_libera=%d"),!Antes,TodosDentro());
+				}
+				Cruzar(1,true);
+				FTimerHandle Fin;
+				GetWorldTimerManager().SetTimer(Fin,FTimerDelegate::CreateWeakLambda(this,[this](){
+					for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->EsInvitado && It->Cuerpo)
+						UE_LOG(LogTemp,Display,TEXT("CAIDO_QA puerto=%d zona=%d salud=%.0f distancia=%.0f"),EnPuerto,It->ZonaRed,It->Salud,
+							FVector::Dist(It->Cuerpo->GetActorLocation(),Puerto->Base->PuntoLlegada()));
+				}),12.f,false);
+				Siguiente=Hora+1000;
+				return;
+			}
 			Cruzar(1,true);
 			UE_LOG(LogTemp,Display,TEXT("PUERTO_ESPERA bloqueo=%d"),!SegundosViaje && !TodosDentro());
 			// La prueba de carga empieza junto al vagón. Acercar al invitado antes de probar la puerta.
@@ -1204,12 +1268,12 @@ void AExploradorVeta::ProbarRuta(float Hora)
 	case 4: Situar(Base->PosicionEscotilla()+FVector(175,0,0),180);break;
 	case 5: Cruzar(1,false);break;
 	case 6: Situar(Puerto->PosicionVentas()-Puerto->GetActorForwardVector()*208,0);break;
-	case 7: if(Arquero) Operar(Vender,nullptr);break;
+	case 7: if(Arquero) Operar(VenderTodo,nullptr);break;
 	case 8:
 		if(Arquero)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("VentaInvitado.png"),true,false);
-			Operar(Vender,nullptr);
+			Operar(VenderTodo,nullptr);
 		}
 		break;
 	case 9: if(Arquero) Operar(Cincuenta,nullptr);break;
@@ -1355,7 +1419,9 @@ void AExploradorVeta::Tick(float Dt)
 				return UKitFilo::EZona::Veta;
 			};
 			K->PuntoReaparicion=[T,J2=EsInvitado,Yo=TWeakObjectPtr<AExploradorVeta>(this)](UKitFilo::EZona){
-				if(Yo.IsValid() && Yo->ZonaRed && Yo->Puerto.IsValid() && Yo->Puerto->Base.IsValid())
+				const auto* Jefe=Yo.IsValid()?Yo->Capitan():nullptr;
+				const bool NaveFuera=Jefe && (Jefe->EnPuerto || Jefe->SegundosViaje);
+				if(Yo.IsValid() && (Yo->ZonaRed || NaveFuera) && Yo->Puerto.IsValid() && Yo->Puerto->Base.IsValid())
 				{
 					Yo->ZonaRed=1;
 					return FTransform(Yo->Puerto->Base->GiroLlegada(),Yo->Puerto->Base->PuntoLlegada()+FVector(0,J2?-80:80,0));

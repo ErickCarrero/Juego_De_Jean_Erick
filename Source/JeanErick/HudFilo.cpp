@@ -1198,7 +1198,7 @@ void SHudFilo::RefrescarObjetivos()
 				Cuenta+=TEXT("\n");
 				Cuenta+=IdiomaJE::Tr(Yo->EsInvitado?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
-			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común")),Pagado,Equipo->MetaCuota),Cumplida});
+			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*(IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"))+JE_FORMATO(" · Ciclo %d"," · Cycle %d",Equipo->CicloRed())),Pagado,Equipo->MetaCuota),Cumplida});
 			if(!Yo->ZonaRed && Yo->CofresTotales>0)
 				Lista.Add({JE_FORMATO("Cofres de equipo  %d/%d","Team chests  %d/%d",Yo->CofresAbiertos,Yo->CofresTotales),
 					Yo->CofresAbiertos==Yo->CofresTotales});
@@ -1211,7 +1211,12 @@ void SHudFilo::RefrescarObjetivos()
 				if(Equipo->FaseCocina==3 && Yo->EnMostrador && Venta>0)
 					Lista.Add({IdiomaJE::Ingles()?TEXT("[Y] Sell raw cargo"):TEXT("[Y] Vender carga sin cocinar"),false});
 			}
-			if(Yo->EnMostrador && Venta>0 && Equipo->FaseCocina!=3) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta),false});
+			if(Yo->EnMostrador && Venta>0 && Equipo->FaseCocina!=3)
+			{
+				const int32 Cocina=Equipo->ValorIngredientes(Yo->EsInvitado);
+				if(Venta>Cocina) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta-Cocina),false});
+				if(Cocina) Lista.Add({JE_FORMATO("[Y] Vender también ingredientes · %d cr", "[Y] Sell ingredients too · %d cr",Venta),false});
+			}
 			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)

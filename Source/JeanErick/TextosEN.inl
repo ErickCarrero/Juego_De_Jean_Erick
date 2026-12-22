@@ -610,3 +610,8 @@
 {TEXT("Recupera 2 de vida por segundo tras 4 s sin recibir daño. Las copias tienen rendimiento decreciente."), TEXT("Restore 2 HP per second after 4 s without taking damage. Each extra copy grants a smaller bonus.")},
 {TEXT("-10% de enfriamiento de habilidades (tope 50%). Sinergia: con algo de Filo, +8% crítico."), TEXT("-10% ability cooldown (50% cap). Gain +8% critical chance with a blade item.")},
 {TEXT("Filo a tiempo: +8% de crítico si también llevas algo de corte."), TEXT("Perfect timing grants +8% critical chance while carrying a blade item.")},
+{TEXT("Sirve en VENTAS"), TEXT("Serve at SALES")},
+{TEXT("Cocina · Junto al tablón"), TEXT("Kitchen · Beside the board")},
+{TEXT("Tienes ingredientes · Cocina junto al tablón"), TEXT("You have ingredients · Cook beside the board")},
+{TEXT("Tienda · Escotilla | Viajar · Puente"), TEXT("Shop · Hatch | Travel · Bridge")},
+{TEXT("Viajar · Puente o mapa central"), TEXT("Travel · Bridge or central map")},

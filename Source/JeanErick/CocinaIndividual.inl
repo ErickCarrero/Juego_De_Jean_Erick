@@ -1,8 +1,17 @@
 // Los pedidos individuales usan la mercancía real del perfil, sin duplicar existencias.
 bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 {
-	const auto& R=CocinaJE::Menu[PlatoSolo];
 	const bool EN=IdiomaJE::Ingles();
+	if(!FaseSolo && FilaSolo.X>=CocinaJE::Paciencia)
+	{
+		CocinaJE::Despachar(FilaSolo);
+		PlatoSolo=CocinaJE::Siguiente(PlatoSolo,Ciclo);
+		ResumenCiclo=EN?TEXT("A customer got tired of waiting"):TEXT("Un cliente se cansó de esperar");
+		HastaResumen=GetWorld()->GetTimeSeconds()+4;
+		UE_LOG(LogTemp,Display,TEXT("PEDIDO_PERDIDO siguiente=%d"),PlatoSolo);
+		GuardarEconomia();
+	}
+	const auto& R=CocinaJE::Menu[PlatoSolo];
 	const float Ahora=GetWorld()->GetTimeSeconds();
 	int Segundos=0;
 	if(FaseSolo==2 || FaseSolo==5)
@@ -62,7 +71,7 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 			FaseSolo=0;
 			++ServidosSolo;
 			const int Extra=CocinaJE::Propina(PlatoSolo,FilaSolo.X);
-			PlatoSolo=CocinaJE::SiguientePedido[PlatoSolo];
+			PlatoSolo=CocinaJE::Siguiente(PlatoSolo,Ciclo);
 			CocinaJE::Despachar(FilaSolo);
 			Creditos+=R.Precio+Extra;
 			RegistrarVenta(R.Precio+Extra);
@@ -84,7 +93,7 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		if(Cambiar)
 		{
 			CocinaJE::Despachar(FilaSolo);
-			PlatoSolo=CocinaJE::SiguientePedido[PlatoSolo];
+			PlatoSolo=CocinaJE::Siguiente(PlatoSolo,Ciclo);
 		}
 		else if(Usar && Aqui && Ingrediente)
 		{

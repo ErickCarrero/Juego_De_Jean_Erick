@@ -150,11 +150,15 @@ private:
 	bool AtenderCocina(APlayerController* PC,bool E);
 	UFUNCTION(Server,Reliable) void Cocinar(int32 Version,uint8 Paso);
 	bool TodosDentro() const;
+	int32 CicloRed() const;
+	int32 ValorIngredientes(bool Invitado) const;
 	bool EnCaja() const;
 	AExploradorVeta* Capitan() const;
 	void Ruta(float Hora);
 	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);
 	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe,int32 Extra);
+	UFUNCTION(Client,Reliable) void CelebrarCuota(int32 NuevaMeta);
+	void CerrarCiclo();
 	UFUNCTION(Client,Unreliable) void AvisarMuestraOcupada();
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);

@@ -5,6 +5,8 @@
 #include "GameFramework/Pawn.h"
 #include "Components/SphereComponent.h"
 #include "MonstruoPrueba.h"
+#include "NaveTiendaBlockout.h"
+#include "EngineUtils.h"
 #include "AudioJE.h"
 #include "Distrito.h"
 
@@ -93,6 +95,18 @@ AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector P
 	auto* M=Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos,FRotator::ZeroRotator,Params);
 	if (!M) return nullptr;
 	const int32 Valor=Aire ? 70 : Metal ? 45 : 95;
+	if(!bCaptura && (Aire || Metal))
+	{
+		// La caza abastece la cocina, salvo que el encargo activo pida el mineral de esa criatura.
+		FString Pedido;
+		for(TActorIterator<ANaveTiendaBlockout> It(Animal->GetWorld());It;++It){Pedido=It->MaterialPedido();break;}
+		if(Pedido!=(Aire ? TEXT("Cristal raro") : TEXT("Chatarra")))
+		{
+			M->Configurar(Aire ? TEXT("Hongo brillante") : TEXT("Brasa de fundidor"),Aire ? 35 : 55,
+				LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.32,.32,.38),true);
+			return M;
+		}
+	}
 	M->Configurar(bCaptura ? FString(TEXT("Jaula · "))+Tipo : FString(Aire ? TEXT("Cristal raro") : Metal ? TEXT("Chatarra") : TEXT("Huevo de bicho")),
 		bCaptura ? Valor*3 : Valor, LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
 		LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),*Material,*Material)),

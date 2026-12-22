@@ -1578,7 +1578,7 @@ void ANaveTiendaBlockout::AlCerrarMundo(UWorld* Mundo)
 
 int32 ANaveTiendaBlockout::MetaCiclo() const
 {
-	return FMath::Clamp(CVarCuotaInicial.GetValueOnGameThread(),1,1000000)+100*(Ciclo-1);
+	return FMath::Clamp(CVarCuotaInicial.GetValueOnGameThread(),1,1000000)+CocinaJE::MetaDeCiclo(0,Ciclo);
 }
 
 void ANaveTiendaBlockout::GuardarTablero() const
@@ -1704,6 +1704,7 @@ void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
 		HastaResumen=GetWorld()->GetTimeSeconds()+7;
 		++Ciclo;
 		ViajesCiclo=VentasCiclo=0;
+		FilaSolo=FIntVector(FaseSolo?FilaSolo.X:0,0,0);
 		AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Cumplido"));
 	}
 	GuardarEconomia();
@@ -1837,11 +1838,11 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 	return Carro->Cantidad()>0 || Cargada.IsValid();
 }
 
-void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,float Dt)
+void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ronda,float Dt)
 {
 	// Cada receta aparece una vez por ronda. El local reconstruye la misma ruta incluso al entrar tarde.
 	TArray<int32,TInlineAllocator<3>> Presentes;
-	for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::SiguientePedido[Plato])
+	for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::Siguiente(Plato,Ronda))
 	{
 		Presentes.Add(Plato);
 		const auto& R=CocinaJE::Menu[Plato];
@@ -2045,7 +2046,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	if(RotuloMotor.IsValid() && bEnTienda && !UInterfazJE::HayMenu(this))
 	{
 		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes);
-		MostrarFila(FilaSolo,PlatoSolo,DeltaSeconds);
+		MostrarFila(FilaSolo,PlatoSolo,Ciclo,DeltaSeconds);
 	}
 	if(Libre && !Carro && RotuloMotor.IsValid())
 		Carro=AtenderPedido(Jugador,bUsar,PC->WasInputKeyJustPressed(EKeys::Y));

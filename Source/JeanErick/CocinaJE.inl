@@ -7,6 +7,17 @@ FString AExploradorVeta::Carta() const
 	return Texto;
 }
 
+int32 AExploradorVeta::CicloRed() const
+{
+	return CocinaJE::CicloDeMeta(300,MetaCuota);
+}
+
+int32 AExploradorVeta::ValorIngredientes(bool Invitado) const
+{
+	const int I=Invitado?1:0;
+	return 35*Hongos[I]+95*Huevos[I]+55*Brasas[I];
+}
+
 int32 AExploradorVeta::PuestoCocina() const
 {
 	if(ZonaRed!=2 || !Puerto.IsValid() || !IsValid(Cuerpo)) return 0;
@@ -29,7 +40,7 @@ void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 	if(Paso==0 && !J->FaseCocina)
 	{
 		CocinaJE::Despachar(J->FilaPedidos);
-		J->Receta=CocinaJE::SiguientePedido[J->Receta];
+		J->Receta=CocinaJE::Siguiente(J->Receta,J->CicloRed());
 	}
 	else if(Paso==1 && !J->FaseCocina)
 	{
@@ -85,7 +96,7 @@ void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 		J->Coste=FIntPoint::ZeroValue;
 		++J->Servidos;
 		J->FaseCocina=0;
-		J->Receta=CocinaJE::SiguientePedido[J->Receta];
+		J->Receta=CocinaJE::Siguiente(J->Receta,J->CicloRed());
 	}
 	else return;
 	++J->TurnoCocina;
@@ -136,12 +147,12 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 		if(J->FilaPedidos.X<CocinaJE::EnCaja)
 		{
 			Ayuda=EN?TEXT("Customer approaching"):TEXT("Cliente en camino");
-			if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::Vender,nullptr);
+			if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::VenderTodo,nullptr);
 			return true;
 		}
 		Ayuda=EN?TEXT("[E] Serve order"):TEXT("[E] Servir pedido");
 		if(E) Cocinar(J->TurnoCocina,3);
-		else if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::Vender,nullptr);
+		else if(PC->WasInputKeyJustPressed(EKeys::Y)) Operar(Patrulla::VenderTodo,nullptr);
 	}
 	else return false;
 	return true;

@@ -405,6 +405,10 @@ private:
 	bool ActualizarCaptura(APawn* Peon, bool Pulsado, bool Inicio, float Dt);
 	int32 VentasCiclo = 0, ViajesCiclo = 0, Ciclo = 1;
 	int32 MetaCiclo() const;
+public:
+	/** Material del encargo activo, vacío si no hay. */
+	FString MaterialPedido() const { return Contratos.IsValidIndex(ContratoActivo) && !Contratos[ContratoActivo].bCumplido ? Contratos[ContratoActivo].Muestra : FString(); }
+private:
 	void RegistrarVenta(int32 Pago);
 	void GuardarEconomia() const;
 	void GuardarTablero() const;
@@ -429,7 +433,7 @@ private:
 	FIntVector FilaSolo=FIntVector::ZeroValue;
 	float FraccionFila=0;
 	TMap<int32,TWeakObjectPtr<AClienteNave>> Comensales;
-	void MostrarFila(const FIntVector& Edades,int Plato,float Dt);
+	void MostrarFila(const FIntVector& Edades,int Plato,int Ronda,float Dt);
 	int32 PlatoSolo=0,FaseSolo=0,ServidosSolo=0;
 	float FinSolo=0;
 	bool AtenderPedido(APawn* Peon,bool Usar,bool Cambiar);
