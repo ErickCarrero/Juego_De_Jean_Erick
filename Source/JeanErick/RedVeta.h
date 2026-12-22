@@ -133,6 +133,7 @@ private:
 	float ProximaPuerta=0;
 	bool EnMostrador=false;
 	UPROPERTY(Replicated) FIntPoint Hongos=FIntPoint::ZeroValue;
+	UPROPERTY(Replicated) FIntPoint Brasas=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) FIntPoint Huevos=FIntPoint::ZeroValue;
 	FIntPoint Coste=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) int32 TurnoCocina=0;
@@ -141,6 +142,7 @@ private:
 	UPROPERTY(Replicated) int32 FaseCocina=0;
 	UPROPERTY(Replicated) int32 SegundosCocina=0;
 	float FinCocina=0;
+	bool PuertoDespejado=false;
 	FString Carta() const;
 	int32 PuestoCocina() const;
 	bool AtenderCocina(APlayerController* PC,bool E);

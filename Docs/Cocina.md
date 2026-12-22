@@ -1,21 +1,28 @@
-# Cocina de Puerto Madera
+# Cocina cooperativa de Puerto Madera
 
-En patrulla en red, descarga muestras de Veta-9 con **E** en la rampa. Viajen a Puerto Madera. Las mesas flanquean el pasillo del mostrador de Ventas.
+En patrulla en red, recoge los ingredientes en Veta-9 y descárgalos con **E** en la rampa. En Puerto Madera busca la entrada abierta de **COCINA** al lado del tablón. La mesa, la estufa y la licuadora comparten una encimera. Pueden turnarse en cualquier paso.
 
-| Pedido | Ingredientes | Venta | Ganancia sobre venta directa |
-| --- | --- | ---: | ---: |
-| Brillo azul | Hongo brillante | 85 | 50 |
-| Malteada solar | Huevo de bicho | 155 | 60 |
-| Eclipse doble | Uno de cada tipo | 240 | 110 |
+| Fauna | Ingrediente | Batida automática | Comida manual | Acción en la estufa |
+| --- | --- | --- | --- | --- |
+| Polilla | Hongo brillante | Brillo azul · 85 cr | Crema de polilla · 145 cr | Remover |
+| Acechador | Huevo de bicho | Malteada solar · 155 cr | Tortilla acechador · 225 cr | Voltear |
+| Fundidor | Brasa de fundidor | Sol de brasa · 125 cr | Asado fundidor · 185 cr | Sellar |
 
-1. En **01 Preparar**, pulsa **Y** para cambiar el pedido compartido o **E** para reservar los ingredientes de la bodega. El indicador muestra las unidades disponibles y necesarias.
-2. En **02 Licuar**, cualquiera puede pulsar **E**. El letrero cuenta tres segundos.
-3. En **Ventas**, pulsa **E** para servir. Con **Y** puedes vender directamente toda tu carga restante. Sin pedido listo, **E** también vende esa carga.
+Las criaturas normales dejan un ingrediente al morir en la patrulla de red. También hay muestras sueltas en la mina. Cada receta consume una unidad. Los pedidos de los clientes aparecen en el HUD y se atiende uno a la vez. No hay una fila física de clientes.
 
-Hay un pedido activo por patrulla. Al servir, cada jugador recupera el valor de sus ingredientes y se reparte el margen a partes iguales con el compañero presente. Si ambos tienen el mismo ingrediente se usa primero el del preparador. La cuota mantiene sus aportaciones manuales.
+- **Y** en la mesa o licuadora cambia de pedido antes de gastar ingredientes.
+- **Batidas**. Pulsa **E** en Licuar. La máquina tarda tres segundos.
+- **Platos**. Pulsa **E** en Preparar y después **E** en la estufa para encender. Tras tres segundos, pulsa **E** para la acción indicada. Al terminar la segunda cocción, pulsa **E** para emplatar. Puedes esperar a tu compañero sin perder el plato.
+- **Ventas**. Pulsa **E** para servir el pedido listo. Con **Y** puedes vender tu carga restante sin cocinar. Sin pedido listo, **E** también vende esa carga.
 
-Las ranuras de patrulla conservan el pedido. Si se interrumpe el licuado, se retoma desde la mezcla preparada. La mercancía guardada antes de VETA2 mantiene su precio de venta directa, pero carece de identificación para recetas.
+Cada jugador recupera el valor de sus ingredientes y se reparte el margen a partes iguales con el compañero presente. Si ambos tienen el mismo ingrediente se usa primero el del preparador. La cuota mantiene sus aportaciones manuales.
+
+Las ranuras de patrulla conservan el pedido. Una cocción interrumpida vuelve al paso manual anterior. El formato VETA3 lee VETA1 y VETA2. Los pedidos antiguos de Eclipse doble ya preparados se pueden terminar.
 
 ## Prueba de red
 
-Con dos procesos de desarrollo, perfiles de prueba nuevos y separados y los parámetros -RedQA -CocinaQA -Pacifico -UserDir=... se colocan las muestras en las manos de ambos jugadores y se automatiza la descarga, el traslado y el servicio. Añadir -GuardarQA -RanuraVeta=1 para probar persistencia. Usar exclusivamente perfiles de prueba. El anfitrión prepara, el invitado licúa y ambos intentan servir con solicitudes repetidas. Los dos registros deben mostrar COCINA_QA turno=12 fase=0 servidos=3 saldo=180,300 stock=0. Al recargar se esperan los mismos saldos y pedidos servidos.
+Usar dos procesos de desarrollo con perfiles nuevos separados y -RedQA -CocinaQA -Pacifico -UserDir=... para automatizar la descarga de seis muestras, el traslado, la preparación por turnos y los cobros repetidos. Añadir -GuardarQA -RanuraVeta=1 para probar persistencia. Se esperan los dos barridos centrales ACCESO_QA libres, seis pedidos servidos, 920 créditos totales y stock cero.
+
+## Modelo
+
+El script Docs/Fogon.py se ejecuta en Blender 5.3 en segundo plano con la carpeta de destino como último argumento. Genera Fogon.blend y SM_Fogon.fbx en centímetros. Importar el FBX como malla estática combinada en /Game/Cocina sin materiales ni colisión automática. El juego usa los nombres de ranura para aplicar los acabados de la nave.

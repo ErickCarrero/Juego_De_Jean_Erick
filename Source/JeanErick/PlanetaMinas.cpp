@@ -390,6 +390,11 @@ void APlanetaMinas::PrepararExpedicion()
 		Recurso(FVector(-4130,1570,80),TEXT("Chatarra"),40,false);
 	}
 #endif
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		Recurso(FVector(-1800,280,80),TEXT("Brasa de fundidor"),55,true);
+		Recurso(FVector(1140,-190,80),TEXT("Brasa de fundidor"),55,true);
+	}
 	Recurso(FVector(-1950,280,80),TEXT("Hongo brillante"),35,true);
 	Recurso(FVector(1000,-190,80),TEXT("Huevo de bicho"),95,true);
 	Recurso(FVector(5200,-270,ZGruta+95),TEXT("Hongo brillante"),35,true);

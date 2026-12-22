@@ -471,7 +471,12 @@ void ANaveTiendaBlockout::ArmarNave()
 	// Arriba (fondo, detras del mostrador de ventas)
 	AgregarCaja(Paredes, FVector(L - G * 0.5f, 0.f, 0.f), FVector(G, Ancho, H));
 	// Izquierda y derecha
-	AgregarCaja(Paredes, FVector(0.f, -A + G * 0.5f, 0.f), FVector(Largo, G, H));
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && Largo==4800 && Ancho==2700)
+	{
+		AgregarCaja(Paredes,FVector(-990,-A+G*.5f,0),FVector(2820,G,H));
+		AgregarCaja(Paredes,FVector(1575,-A+G*.5f,0),FVector(1650,G,H));
+	}
+	else AgregarCaja(Paredes, FVector(0.f, -A + G * 0.5f, 0.f), FVector(Largo, G, H));
 	AgregarCaja(Paredes, FVector(0.f, A - G * 0.5f, 0.f), FVector(Largo, G, H));
 	// Abajo: dos tramos con el hueco de la entrada al centro
 	const float Puerta = FMath::Min(AnchoEntrada, Ancho - 2.f * G - 100.f);
@@ -2911,15 +2916,30 @@ void ANaveTiendaBlockout::RepartirMuestras()
 
 FVector ANaveTiendaBlockout::PuestoPuerto(int32 I) const
 {
-	return GetActorTransform().TransformPosition(FVector(1560,I==1?-475:475,100));
+	return GetActorTransform().TransformPosition(FVector(1230,I==1?-1570:I==2?-2350:-1960,100));
 }
 
-void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos)
+void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos,int Plato)
 {
 	const bool EN=IdiomaJE::Ingles();
-	const int Estado=Fase*10+Segundos+(EN?100:0);
+	const bool Caliente=Plato>=4;
+	const int Estado=Fase*10+Segundos+(EN?100:0)+Plato*200;
 	if(!RotuloMotor.IsValid() || EstadoMotor==Estado) return;
 	EstadoMotor=Estado;
+	if(RotuloFogon.IsValid())
+	{
+		FString Letra=EN?TEXT("STOVE"):TEXT("ESTUFA");
+		if(Caliente)
+		{
+			if(Fase==2 || Fase==5) Letra=FString::Printf(TEXT("%s  %d s"),EN?TEXT("HEAT"):TEXT("FUEGO"),Segundos);
+			if(Fase==4) Letra=Plato==4?(EN?TEXT("STIR"):TEXT("REMOVER")):
+				Plato==5?(EN?TEXT("FLIP"):TEXT("VOLTEAR")):(EN?TEXT("SEAR"):TEXT("SELLAR"));
+			if(Fase==6) Letra=EN?TEXT("PLATE"):TEXT("EMPLATAR");
+			if(Fase==3) Letra=EN?TEXT("READY"):TEXT("LISTO");
+		}
+		RotuloFogon->SetText(FText::FromString(Letra));
+	}
+	if(Caliente) Fase=0;
 	FString Texto=EN?TEXT("02  BLEND"):TEXT("02  LICUAR");
 	if(Fase==2) Texto=FString::Printf(TEXT("%s  %d s"),EN?TEXT("BLENDING"):TEXT("LICUANDO"),Segundos);
 	if(Fase==3) Texto=EN?TEXT("READY!"):TEXT("¡LISTO!");
@@ -2927,13 +2947,27 @@ void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos)
 	RotuloMotor->SetTextRenderColor(Fase==3 ? FColor(96,255,186) : Fase==2 ? FColor(255,146,231) : FColor(255,218,142));
 }
 
+void ANaveTiendaBlockout::DespejarCocina()
+{
+	// El nivel ThirdPerson conserva rampas de prueba justo detrás del mamparo.
+	const FBox VolumenCocina=FBox(FVector(-150,-2670,0),FVector(1320,-1350,510)).TransformBy(GetActorTransform());
+	for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
+	{
+		auto* C=It->GetStaticMeshComponent();
+		if(!C || !C->GetStaticMesh() || !VolumenCocina.Intersect(C->Bounds.GetBox()) ||
+			!C->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/LevelPrototyping/"))) continue;
+		C->SetVisibility(false);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+}
+
 void ANaveTiendaBlockout::MontarCocina()
 {
-	Orbital::FLote Acero(this,TEXT("Metal"),FLinearColor(.055,.13,.21));
-	Orbital::FLote Borde(this,TEXT("Oro"),FLinearColor(.96,.31,.05),.12f);
-	Orbital::FLote Placa(this,TEXT("Papel"),FLinearColor(.75,.84,.82));
-	Orbital::FLote LuzBar(this,TEXT("Papel"),FLinearColor(.025,.82,.74),1.3f);
-	Orbital::FLote Fruta(this,TEXT("Papel"),FLinearColor(.7,.15,.68),.32f);
+	Orbital::FLote Acero(this,TEXT("Metal"),FLinearColor(.055f,.13f,.21f));
+	Orbital::FLote Borde(this,TEXT("Oro"),FLinearColor(.96f,.31f,.05f),.12f);
+	Orbital::FLote Placa(this,TEXT("Papel"),FLinearColor(.75f,.84f,.82f));
+	Orbital::FLote LuzBar(this,TEXT("Papel"),FLinearColor(.025f,.82f,.74f),1.3f);
+	Orbital::FLote Fruta(this,TEXT("Papel"),FLinearColor(.7f,.15f,.68f),.32f);
 	for(int I=1;I<=2;++I)
 	{
 		const FVector P=GetActorTransform().InverseTransformPosition(PuestoPuerto(I))-FVector(0,0,100);
@@ -2989,6 +3023,69 @@ void ANaveTiendaBlockout::MontarCocina()
 			}
 			for(int S:{-1,1}) for(int N=-1;N<=1;++N)
 				Placa.Pieza(P+FVector(24*N,S*77,117),FVector(17,17,29));
+		}
+	}
+	const FVector Fogon(1230,-1960,0);
+	auto* Cocina=NewObject<UStaticMeshComponent>(this);
+	Cocina->SetupAttachment(GetRootComponent());
+	Cocina->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Cocina/SM_Fogon.SM_Fogon")));
+	Cocina->SetRelativeLocation(Fogon);
+	Cocina->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	auto Acabado=[&](const TCHAR* Slot,Orbital::FLote& Lote)
+	{
+		const int N=Cocina->GetMaterialIndex(FName(Slot));
+		if(N>=0) Cocina->SetMaterial(N,Lote.M->GetMaterial(0));
+	};
+	Acabado(TEXT("Azul"),Acero); Acabado(TEXT("Vidrio"),Acero);
+	Acabado(TEXT("Cobre"),Borde); Acabado(TEXT("Acero"),Placa);
+	Acabado(TEXT("Luz"),LuzBar); Acabado(TEXT("Fuego"),Borde);
+	Cocina->RegisterComponent();
+	Forja::Limite(this,Fogon+FVector(0,0,54),FVector(126,269,108));
+	Forja::Luz(this,Fogon+FVector(-105,0,172),FLinearColor(1,.45f,.15f),16,163);
+	for(int S:{-1,1})
+	{
+		// Encimera continua, cajoneras y marcos del acceso.
+		Acero.Pieza(Fogon+FVector(0,S*207,48),FVector(104,157,94));
+		Placa.Pieza(Fogon+FVector(0,S*207,99),FVector(111,152,7));
+		Forja::Limite(this,Fogon+FVector(0,S*207,50),FVector(105,155,100));
+		for(int Z:{21,49,77}) Borde.Pieza(Fogon+FVector(-54,S*207,Z),FVector(6,82,5));
+		Acero.Pieza(FVector(585+S*186,-1315,210),FVector(44,123,420));
+		LuzBar.Pieza(FVector(585+S*165,-1315,187),FVector(6,115,374));
+		Borde.Pieza(FVector(585+S*185,-1315,50),FVector(45,128,100));
+		LuzBar.Pieza(FVector(585+S*130,-1390,3),FVector(5,455,1));
+	}
+	Acero.Pieza(FVector(585,-1320,454),FVector(400,120,155));
+	LuzBar.Pieza(FVector(585,-1315,376),FVector(335,110,4));
+	auto Cartel=[&](FVector P,float Yaw,const TCHAR* Nombre)
+	{
+		auto* T=NewObject<UTextRenderComponent>(this);
+		T->SetupAttachment(GetRootComponent());
+		T->SetRelativeLocationAndRotation(P,FRotator(0,Yaw,0));
+		T->SetHorizontalAlignment(EHTA_Center);
+		T->SetVerticalAlignment(EVRTA_TextCenter);
+		T->SetText(FText::FromString(Nombre));
+		T->SetWorldSize(34);
+		T->SetTextRenderColor(FColor(255,228,160));
+		T->RegisterComponent();
+		return T;
+	};
+	Cartel(FVector(585,-1209,420),90,IdiomaJE::Ingles()?TEXT("KITCHEN"):TEXT("COCINA"));
+	Acero.Pieza(Fogon+FVector(36,0,230),FVector(6,250,48));
+	RotuloFogon=Cartel(Fogon+FVector(30,0,230),180,TEXT("ESTUFA"));
+	RotuloFogon->SetWorldSize(24);
+	RotuloFogon->SetTextRenderColor(FColor(255,218,142));
+	// Especias sobre las dos secciones de encimera, fuera de los fogones.
+	for(int S:{-1,1})
+	{
+		Acero.Pieza(Fogon+FVector(47,S*201,159),FVector(37,115,7));
+		LuzBar.Pieza(Fogon+FVector(28,S*201,158),FVector(3,113,3));
+		for(int N=-2;N<=2;++N)
+		{
+			const FVector P=Fogon+FVector(46,S*201+N*21,176);
+			auto& Tarro=N==0?Fruta:N<0?Placa:Borde;
+			Tarro.Pieza(P,FVector(16,16,26));
+			Acero.Pieza(P+FVector(0,0,15),FVector(18,18,5));
+			Acero.Pieza(P-FVector(8,0,0),FVector(2,11,7));
 		}
 	}
 	Acero.Terminar(); Borde.Terminar(); Placa.Terminar(); LuzBar.Terminar(); Fruta.Terminar();
@@ -3055,7 +3152,9 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		for(int32 S : {-1,1})
 		{
-			for(int32 Y : {-1,1}) Forja::Limite(this,FVector(1224*S,1312*Y,264),FVector(1652,24,528));
+			for(int32 Y : {-1,1})
+				if(PatrullaRed && S>0 && Y<0) Forja::Limite(this,FVector(1400,-1312,264),FVector(1300,24,528));
+				else Forja::Limite(this,FVector(1224*S,1312*Y,264),FVector(1652,24,528));
 			Forja::Limite(this,FVector(2310,S*610,54),FVector(17,690,108));
 		}
 		// La sonda de cámara debe topar con las hojas de la esclusa antes que con el casco.
@@ -3076,7 +3175,36 @@ void ANaveTiendaBlockout::BeginPlay()
 			for(int32 K=-2;K<=2;++K) PiezaF9(TEXT("F9Plancha"),X,528*K,1.12,0,FVector(480./499.,528./499.,1));
 			PiezaF9(TEXT("F9Carril"),X,0,2.54,0,FVector(.96,1,1));
 			if(bConTecho) PiezaF9(TEXT("F9Techo"),X,0,0,0,FVector(.96,1,1));
-			for(int32 S : {-1,1}) PiezaF9(TEXT("F9Mamparo"),X,S*(I==4 || I==5 ? 1362 : 1324),0,S*90,FVector(1,.97,1));
+			for(int32 S : {-1,1}) if(!PatrullaRed || S>0 || I!=6) PiezaF9(TEXT("F9Mamparo"),X,S*(I==4 || I==5 ? 1362 : 1324),0,S*90,FVector(1,.97,1));
+		}
+		if(PatrullaRed)
+		{
+			// El vano de 332 cm queda entre los arcos de 365 y 810.
+			for(int S:{-1,1})
+			{
+				const float X=585+S*750;
+				for(int J=0;J<3;++J)
+					PiezaF9(TEXT("F9Mamparo"),X+S*22,-1540-460*J,0,S>0?0:180,FVector(1,.94,1));
+				Forja::Limite(this,FVector(X,-2000,264),FVector(25,1380,528));
+				Forja::Limite(this,FVector(585+S*458,-1330,264),FVector(584,40,528));
+				PiezaF9(TEXT("F9Mamparo"),585+S*458,-1360,0,90,FVector(1,1.18,1));
+			}
+			for(int I=-1;I<=1;++I)
+			{
+				const float X=585+I*500;
+				PiezaF9(TEXT("F9Mamparo"),X,-2710,0,-90);
+				for(int J=0;J<3;++J) PiezaF9(TEXT("F9Plancha"),X,-1545-450*J,1.12,0,FVector(1,.902,1));
+				PiezaF9(TEXT("F9Techo"),X,-2000,0,0,FVector(1,.515,1));
+				PiezaF9(I?TEXT("F9Stock"):TEXT("F9Reserva"),X,-2640,0,-90,FVector(1,1.31,.92));
+				Forja::Limite(this,FVector(X,-2590,238),FVector(423,115,476));
+				Forja::Luz(this,FVector(I==1?1290:X,-1970,353),I?FLinearColor(.55f,.78f,1):FLinearColor(1,.65f,.32f),128,730);
+			}
+			Forja::Limite(this,FVector(585,-2680,264),FVector(1500,36,528));
+			Forja::Limite(this,FVector(585,-2000,-10),FVector(1500,1400,24));
+			Forja::Limite(this,FVector(585,-2000,524),FVector(1500,1400,24));
+			PiezaF9(TEXT("F9Letrero"),585,-1240,420,-90,FVector(1,.83,1));
+			PiezaF9(TEXT("F9Caja"),-65,-1990,0,180,FVector(1,1.55,1));
+			Forja::Limite(this,FVector(-65,-1990,55),FVector(135,780,110));
 		}
 		// Los dos lados de cada arco delimitan los huecos de estantes, jardines y bodega.
 		constexpr float Ejes[]={365,810,1225,1435,1965};
@@ -3101,6 +3229,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				for(float Y : {-1.f,1.f})
 				{
 					if(bMostrarBodega && Y>0 && S>0 && K==3) continue;
+					if(PatrullaRed && Y<0 && S>0 && K==0) continue;
 					if(K==2)
 					{
 						const float Tam=Hueco/228.f;
@@ -3432,6 +3561,7 @@ void ANaveTiendaBlockout::BeginPlay()
 
 	if(PatrullaRed)
 	{
+		DespejarCocina();
 		MontarCocina();
 		if(Decor.IsValidIndex(DCriatura)) Decor[DCriatura]->SetVisibility(false);
 		ColocarPuertaTienda();

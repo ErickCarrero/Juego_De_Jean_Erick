@@ -2,6 +2,7 @@
 #include "Net/UnrealNetwork.h"
 #include "PlanetaMinas.h"
 #include "MuestraVendible.h"
+#include "RedVeta.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
 #include "Distrito.h"
@@ -568,6 +569,22 @@ void AMonstruoPrueba::AlMorir()
 		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
 	if (Cast<APlanetaMinas>(GetOwner()) && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
 		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
+	else if(GetNetMode()==NM_ListenServer && Cast<APlanetaMinas>(GetOwner()) && Tipo()==ETipoEnemigoJE::Normal &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		FVector Lugar=GetActorLocation();
+		FHitResult Suelo;
+		if(GetWorld()->LineTraceSingleByChannel(Suelo,Lugar,Lugar-FVector(0,0,1000),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this)))
+			Lugar=Suelo.ImpactPoint+FVector(0,0,43);
+		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(Lugar,FRotator::ZeroRotator))
+		{
+			const bool Ala=IsA<APolillaVeta>(), Fuego=IsA<AFundidorVeta>();
+			M->Configurar(Ala?TEXT("Hongo brillante"):Fuego?TEXT("Brasa de fundidor"):TEXT("Huevo de bicho"),
+				Ala?35:Fuego?55:95,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.32,.32,.4),true);
+			if(auto* B=GetWorld()->SpawnActor<ACargaPatrulla>()) B->Vincular(M);
+			else M->Destroy();
+		}
+	}
 	CancelarProyectil();
 }
 void AMonstruoPrueba::AlCambiarFase(int32 NuevaFase)

@@ -1206,8 +1206,8 @@ void SHudFilo::RefrescarObjetivos()
 			if(Yo->ZonaRed==2)
 			{
 				Cuenta+=TEXT("\n")+Equipo->Carta();
-				if(!Equipo->FaseCocina && Yo->PuestoCocina()!=1)
-					Lista.Add({IdiomaJE::Ingles()?TEXT("Kitchen · Prep left of sales"):TEXT("Cocina · Preparación a la izquierda de ventas"),false});
+				if(!Equipo->FaseCocina && !Yo->PuestoCocina())
+					Lista.Add({IdiomaJE::Ingles()?TEXT("Kitchen · Beside the board"):TEXT("Cocina · Junto al tablón"),false});
 				if(Equipo->FaseCocina==3 && Yo->EnMostrador && Venta>0)
 					Lista.Add({IdiomaJE::Ingles()?TEXT("[Y] Sell raw cargo"):TEXT("[Y] Vender carga sin cocinar"),false});
 			}
