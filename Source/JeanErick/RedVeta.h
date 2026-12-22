@@ -151,6 +151,7 @@ private:
 	UFUNCTION(Server,Reliable) void Cocinar(int32 Version,uint8 Paso);
 	bool TodosDentro() const;
 	int32 CicloRed() const;
+	bool ComprasRed(FString& Texto) const;
 	int32 ValorIngredientes(bool Invitado) const;
 	bool EnCaja() const;
 	AExploradorVeta* Capitan() const;

@@ -12,6 +12,11 @@ int32 AExploradorVeta::CicloRed() const
 	return CocinaJE::CicloDeMeta(300,MetaCuota);
 }
 
+bool AExploradorVeta::ComprasRed(FString& Texto) const
+{
+	return CocinaJE::Compras(Receta,CicloRed(),FaseCocina!=0,FIntVector(Hongos.X+Hongos.Y,Huevos.X+Huevos.Y,Brasas.X+Brasas.Y),Texto);
+}
+
 int32 AExploradorVeta::ValorIngredientes(bool Invitado) const
 {
 	const int I=Invitado?1:0;

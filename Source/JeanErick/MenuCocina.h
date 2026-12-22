@@ -75,6 +75,25 @@ inline FString Estado(const FIntVector& Fila,int Plato)
 	return S;
 }
 static_assert(UE_ARRAY_COUNT(Menu)==UE_ARRAY_COUNT(Rondas[0]));
+// Lista de la compra para la expedición: lo que piden los próximos tres clientes frente a lo que ya hay.
+// Tengo lleva hongos, huevos y brasas. Devuelve true si no falta nada.
+inline bool Compras(int Plato,int Ciclo,bool EnMarcha,const FIntVector& Tengo,FString& Texto)
+{
+	const bool EN=IdiomaJE::Ingles();
+	FIntVector Pide(0,0,0);
+	if(EnMarcha) Plato=Siguiente(Plato,Ciclo);
+	for(int I=0;I<3;++I,Plato=Siguiente(Plato,Ciclo)) Pide+=FIntVector(Menu[Plato].Hongo,Menu[Plato].Huevo,Menu[Plato].Brasa);
+	const TCHAR* Nombres[]={EN?TEXT("Mushroom"):TEXT("Hongo"),EN?TEXT("Egg"):TEXT("Huevo"),EN?TEXT("Ember"):TEXT("Brasa")};
+	Texto=EN?TEXT("Next orders"):TEXT("Próximos pedidos");
+	bool Listo=true;
+	for(int I=0;I<3;++I)
+		if(Pide[I])
+		{
+			Texto+=FString::Printf(TEXT(" · %s %d/%d"),Nombres[I],FMath::Min(Tengo[I],Pide[I]),Pide[I]);
+			Listo&=Tengo[I]>=Pide[I];
+		}
+	return Listo;
+}
 inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,FIntPoint Hongos,FIntPoint Huevos,FIntPoint Brasas)
 {
 	const auto& R=CocinaJE::Menu[Receta];

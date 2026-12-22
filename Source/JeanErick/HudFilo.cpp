@@ -1199,6 +1199,12 @@ void SHudFilo::RefrescarObjetivos()
 				Cuenta+=IdiomaJE::Tr(Yo->EsInvitado?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
 			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*(IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"))+JE_FORMATO(" · Ciclo %d"," · Cycle %d",Equipo->CicloRed())),Pagado,Equipo->MetaCuota),Cumplida});
+			if(!Yo->ZonaRed)
+			{
+				FString Compra;
+				const bool Listo=Equipo->ComprasRed(Compra);
+				Lista.Add({Compra,Listo});
+			}
 			if(!Yo->ZonaRed && Yo->CofresTotales>0)
 				Lista.Add({JE_FORMATO("Cofres de equipo  %d/%d","Team chests  %d/%d",Yo->CofresAbiertos,Yo->CofresTotales),
 					Yo->CofresAbiertos==Yo->CofresTotales});

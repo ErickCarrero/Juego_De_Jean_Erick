@@ -2623,6 +2623,22 @@ FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Fil
 {
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoMinas || !Planeta.IsValid()) return {};
     Planeta->MisionesVeta(Filas);
+	FIntVector Tengo(0,0,0);
+	auto Contar=[&Tengo](const AMuestraVendible* M)
+	{
+		if(!IsValid(M)) return;
+		if(M->Nombre==TEXT("Hongo brillante")) ++Tengo.X;
+		else if(M->Nombre==TEXT("Huevo de bicho")) ++Tengo.Y;
+		else if(M->Nombre==TEXT("Brasa de fundidor")) ++Tengo.Z;
+	};
+	Contar(Cargada.Get());
+	for(int32 I=0;I<Base->NumGuardadas();++I) Contar(Base->GuardadaEnOrden(I));
+	if(const AActor* Carro=Planeta->Carretilla.Get())
+		for(TActorIterator<AMuestraVendible> It(GetWorld());It;++It)
+			if(It->bEnJaula && It->GetAttachParentActor()==Carro) Contar(*It);
+	FString Lista;
+	const bool Listo=CocinaJE::Compras(PlatoSolo,Ciclo,FaseSolo!=0,Tengo,Lista);
+	Filas.Emplace(Lista,Listo);
     return Planeta->ObjetivoMina(true);
 }
 

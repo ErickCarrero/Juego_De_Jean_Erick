@@ -200,15 +200,15 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	// corresponde al foco de casco que se compra en la nave.
 	const FVector Rebote=P->GetActorRotation().RotateVector(FVector(-94,-72,88));
 	LuzCasco->SetRelativeLocation(Local+GetActorTransform().InverseTransformVectorNoScale(Rebote));
-	LuzCasco->SetIntensity((17.f+7.f*Fondo)*Penumbra);
+	LuzCasco->SetIntensity((30.f+34.f*Fondo)*Penumbra);
 	if(AmbienteVeta)
 	{
 		auto& S=AmbienteVeta->Settings;
 		AmbienteVeta->BlendWeight=Penumbra;
-		S.AutoExposureBias=-.48f-.48f*Fondo;
+		S.AutoExposureBias=-.30f-.08f*Fondo;
 		S.SceneColorTint=FLinearColor(.89f,.94f,1.f);
-		S.VignetteIntensity=.40f+.06f*Fondo;
-		S.ColorSaturation=FVector4(1,1,1,.94f-.10f*Fondo);
+		S.VignetteIntensity=.40f;
+		S.ColorSaturation=FVector4(1,1,1,1.f+.06f*Fondo);
 	}
 	const bool Marcha=SegundosSondeo>=0 && SegundosSondeo<CicloVeta;
 	if(Marcha)
