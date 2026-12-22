@@ -426,62 +426,12 @@ def crear_vidrio():
     eal.save_loaded_asset(mi2)
 
 
-CODIGO_CONTORNO = """
-float2 uv = GetDefaultSceneTextureUV(Parameters, 14);
-// Muestras simetricas en centros de pixel, incluso con jitter temporal.
-float2 t = View.BufferSizeAndInvSize.zw * max(1.0, floor(Thickness + 0.5));
-float d = SceneTextureLookup(uv, 1, false).r;
-float3 n = SceneTextureLookup(uv, 8, false).rgb;
-float2 curvature = 0.0;
-float nd = 0.0;
-for (int k = 0; k < 4; k++)
-{
-    float2 off = k == 0 ? float2(t.x, 0.0) : (k == 1 ? float2(-t.x, 0.0) : (k == 2 ? float2(0.0, t.y) : float2(0.0, -t.y)));
-    float dk = SceneTextureLookup(uv + off, 1, false).r;
-    float3 nk = SceneTextureLookup(uv + off, 8, false).rgb;
-    // En perspectiva, 1/z es lineal en pantalla sobre un plano.
-    // Las pendientes opuestas se cancelan, los saltos de profundidad permanecen.
-    float delta = d / max(dk, 0.001) - 1.0;
-    curvature += k < 2 ? float2(delta, 0.0) : float2(0.0, delta);
-    nd += 1.0 - saturate(dot(n, nk));
-}
-float dd = max(abs(curvature.x), abs(curvature.y));
-float edge = saturate(smoothstep(0.02, 0.06, dd) + smoothstep(0.3, 0.8, nd));
-edge *= 1.0 - smoothstep(3000.0, 8000.0, d);
-float3 col = SceneTextureLookup(uv, 14, false).rgb;
-return lerp(col, col * 0.2, edge * Strength);
-"""
-
-
 def crear_contorno():
-    # Post-proceso: contorno oscuro en los bordes de los objetos, estilo dibujado.
-    mat = cargar_o_crear("M_NaveContorno", unreal.Material, unreal.MaterialFactoryNew())
-    mel.delete_all_material_expressions(mat)
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
-    escena = nodo(mat, unreal.MaterialExpressionSceneTexture, -800, 0)
-    escena.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
-    grosor = escalar(mat, "Thickness", 1.5, -800, 200)
-    fuerza = escalar(mat, "Strength", 0.85, -800, 300)
-    custom = nodo(mat, unreal.MaterialExpressionCustom, -450, 0)
-    custom.set_editor_property("code", CODIGO_CONTORNO)
-    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    custom.set_editor_property("description", "Contorno")
-    entradas = []
-    for nombre in ("Dummy", "Thickness", "Strength"):
-        ci = unreal.CustomInput()
-        ci.set_editor_property("input_name", nombre)
-        entradas.append(ci)
-    custom.set_editor_property("inputs", entradas)
-    mel.connect_material_expressions(escena, "Color", custom, "Dummy")
-    mel.connect_material_expressions(grosor, "", custom, "Thickness")
-    mel.connect_material_expressions(fuerza, "", custom, "Strength")
-    mel.connect_material_property(custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.recompile_material(mat)
-    eal.save_loaded_asset(mat)
-    mi = cargar_o_crear("MI_Nave_Contorno", unreal.MaterialInstanceConstant,
-                        unreal.MaterialInstanceConstantFactoryNew())
-    mel.set_material_instance_parent(mi, mat)
-    eal.save_loaded_asset(mi)
+    # El contorno vive en su propio script para poder regenerarlo sin tocar el resto de materiales.
+    import os
+    import runpy
+    ruta = os.path.join(unreal.SystemLibrary.get_project_directory(), "Tools", "PulirContorno.py")
+    runpy.run_path(ruta)["crear_contorno"]()
 
 
 def crear_cubo_biselado():
