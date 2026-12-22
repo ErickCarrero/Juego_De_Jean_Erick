@@ -6,7 +6,6 @@ body='/Game/Personajes/Filo/Equipo'
 name='SKM_Filo_Cuerpo'
 lib=u.EditorAssetLibrary
 tools=u.AssetToolsHelpers.get_asset_tools()
-mel=u.MaterialEditingLibrary
 u.SystemLibrary.execute_console_command(None,'Interchange.FeatureFlags.Import.FBX False')
 def save(o):
     if not lib.save_loaded_asset(o,only_if_is_dirty=False): raise RuntimeError(str(o))
@@ -24,11 +23,6 @@ def load_file(f,d,op=None):
     u.log('RONIN_IMPORT '+str(paths))
     if not paths: raise RuntimeError(f)
     return u.load_asset(paths[0])
-mat=lib.load_asset(target+'/M_Ronin') if lib.does_asset_exist(target+'/M_Ronin') else tools.create_asset('M_Ronin',target,u.Material,u.MaterialFactoryNew())
-mat.modify()
-mel.delete_all_material_expressions(mat)
-mat.set_editor_property('used_with_skeletal_mesh',True)
-mat.set_editor_property('two_sided',True)
 for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL')]):
     tx=load_file('T_Ronin_'+key+'.png',target)
     if i:
@@ -36,24 +30,31 @@ for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORM
         tx.set_editor_property('srgb',False)
     if i==2:tx.set_editor_property('flip_green_channel',True)
     save(tx)
-    node=mel.create_material_expression(mat,u.MaterialExpressionTextureSample,-440,i*310-300)
-    node.set_editor_property('texture',tx)
-    node.set_editor_property('sampler_type',getattr(u.MaterialSamplerType,'SAMPLERTYPE_'+kind))
-    for channel,prop in [[('RGB','BASE_COLOR')],[('G','ROUGHNESS'),('B','METALLIC')],[('RGB','NORMAL')]][i]:
-        assert mel.connect_material_property(node,channel,getattr(u.MaterialProperty,'MP_'+prop))
-mel.recompile_material(mat)
-save(mat)
+import sys
+sys.path.insert(0,os.path.join(u.SystemLibrary.get_project_directory(),'Tools'))
+import MaterialPersonaje
+mat=MaterialPersonaje.ronin()
 skeleton=u.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin')
 physics=u.load_asset('/Game/Characters/Mannequins/Rigs/PA_Mannequin')
 assert skeleton and physics
 op=u.FbxImportUI()
 for k,v in dict(import_mesh=True,import_as_skeletal=True,mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH,import_materials=False,import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skeleton).items():op.set_editor_property(k,v)
 sk=op.get_editor_property('skeletal_mesh_import_data')
+sk.set_editor_property('import_morph_targets',True)
+sk.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
 sk.set_editor_property('update_skeleton_reference_pose',False)
 sk.set_editor_property('use_t0_as_ref_pose',False)
+# Al reimportar mandan los ajustes guardados en el asset, no los de la tarea.
+if lib.does_asset_exist(body+'/'+name):
+    guardado=u.load_asset(body+'/'+name).get_editor_property('asset_import_data')
+    guardado.set_editor_property('import_morph_targets',True)
+    guardado.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
 mesh=load_file(name+'.fbx',body,op)
 assert mesh.get_path_name()==body+'/'+name+'.'+name
 assert mesh.get_editor_property('skeleton')==skeleton
+morphs=sorted(str(m) for m in mesh.get_all_morph_target_names())
+u.log('RONIN_MORPHS '+str(morphs))
+assert set(morphs)=={'Caida','Vuelo','Sesgo','Onda'}
 mesh.modify()
 # El reimportador de UE puede conservar el primer índice del cuerpo anterior.
 slots=list(mesh.get_editor_property('materials'))

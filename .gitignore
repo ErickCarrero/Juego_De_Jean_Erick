@@ -47,3 +47,4 @@ desktop.ini
 
 # Configuración de Epic local
 /Config/UserEngine.ini
+__pycache__/

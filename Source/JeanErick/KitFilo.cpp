@@ -3550,7 +3550,7 @@ void UKitFilo::AnimarOrlas(float Dt)
 void UKitFilo::MoverManto(float Dt)
 {
 	auto* C=Personaje();
-	if(!C || !bArcher || EstaMuerto()) return;
+	if(!C || EstaMuerto()) return;
 	const FVector V=C->GetActorRotation().UnrotateVector(C->GetVelocity());
 	const float Aire=FinCenit>0 ? .75f : FMath::Clamp(float(-V.Z/1100.),-.18f,.72f);
 	const float Meta=FMath::Clamp(float(V.Size2D()/1050.)+Aire,0.f,1.f);
@@ -3569,7 +3569,7 @@ void UKitFilo::MoverManto(float Dt)
 	M->SetMorphTarget(TEXT("Vuelo"),K);
 	M->SetMorphTarget(TEXT("Sesgo"),SesgoManto+.11f*FMath::Sin(2.8f*Reloj));
 	M->SetMorphTarget(TEXT("Onda"),(.18f+.64f*K)*FMath::Sin(4.1f*Reloj+2.f*K));
-	if(Reloj>TelaLista && FMath::Abs(VelManto)>2.25f && !EnHumo())
+	if(bArcher && Reloj>TelaLista && FMath::Abs(VelManto)>2.25f && !EnHumo())
 	{
 		TelaLista=Reloj+.82f;
 		AudioJE::Local(C,TEXT("Eclipse_Seda"),.21f);
