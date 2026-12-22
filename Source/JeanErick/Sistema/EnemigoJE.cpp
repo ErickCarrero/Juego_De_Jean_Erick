@@ -124,6 +124,8 @@ void AEnemigoJE::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	DOREPLIFETIME(AEnemigoJE,Vida);
 	DOREPLIFETIME(AEnemigoJE,NivelVeta);
 	DOREPLIFETIME(AEnemigoJE,Reloj);
+	DOREPLIFETIME(AEnemigoJE,Elegido);
+	DOREPLIFETIME(AEnemigoJE,TelegrafoTotal);
 }
 void AEnemigoJE::BeginPlay()
 {
@@ -490,6 +492,16 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	Tiempo += DeltaSeconds;
 	if(!HasAuthority())
 	{
+		// Entre dos envíos el reloj sigue corriendo y una bajada de vida estremece el cuerpo.
+		Reloj -= DeltaSeconds;
+		Golpeado = FMath::Max(0.f, Golpeado - DeltaSeconds);
+		if(VidaVista>=0.f && Vida<VidaVista-.5f && EstaVivo())
+		{
+			GolpeadoTotal = Golpeado = .18f;
+			PesoGolpe = FMath::Clamp((VidaVista-Vida)/70.f,.35f,1.f);
+			DirGolpe = -GetActorForwardVector();
+		}
+		VidaVista = Vida;
 		ActualizarCuerpo(DeltaSeconds);
 		ActualizarBarra();
 		return;

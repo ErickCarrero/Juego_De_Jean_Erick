@@ -508,7 +508,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 						SNew(STextBlock)
 						.Text_Lambda([this]() {
                             return IdiomaJE::Texto(SelMundo == ANaveBase::MundoMinas ?
-                                TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra.") :
+                                TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres · 90 cr\nCaza en la Sima · Derrota a Nahra.") :
                                 SelMundo == ANaveBase::MundoPuerto ? TEXT("Vende la carga y entrega tus contratos.") : TEXT("Destino de prueba"));
                         })
 						.Font(Fuente(12))

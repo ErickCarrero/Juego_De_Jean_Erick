@@ -675,7 +675,8 @@ namespace ConstructorFilo
 				FindFProperty<FFloatProperty>(Campo->Struct,TEXT("SearchThrottleTime"))->SetPropertyValue_InContainer(Datos,.033f);
 				*FindFProperty<FStructProperty>(Campo->Struct,TEXT("PlayRate"))->ContainerPtrToValuePtr<FFloatInterval>(Datos)=FFloatInterval(.84f,1.16f);
 			});
-			Unir(Variable(G,TEXT("bBusquedaActiva"),-1150,-270),Pin(Selector,TEXT("bActiveValue")));
+			// En sprint la búsqueda elegía el trote por parecido y tapaba la carrera ninja de Filo.
+			Unir(Variable(G,b2D ? TEXT("bBusquedaActiva") : TEXT("bBusquedaSprint"),-1150,-270),Pin(Selector,TEXT("bActiveValue")));
 			Unir(Salida(Buscar),Pin(Selector,TEXT("BlendPose_0")));
 			Unir(Salida(Mez),Pin(Selector,TEXT("BlendPose_1")));
 			Unir(Salida(Selector), Pin(L, TEXT("BasePose")));

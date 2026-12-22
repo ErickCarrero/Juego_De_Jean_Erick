@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "EnemigoJE.h"
+#include "PasoPatas.h"
 #include "MonstruoPrueba.generated.h"
 
 class UStaticMeshComponent;
@@ -64,11 +65,21 @@ protected:
 
 private:
 	void VestirFauna();
-	void MostrarFauna(float Tamano);
+	void MostrarFauna(float Dt);
+	/** Movimiento de todo el cuerpo que los clips no tienen: salto, embestida, caída y hundimiento. */
+	FTransform ImpulsoFauna(float Dt);
+	void ApoyarFauna(float Dt,const FTransform& Quieta);
+	FPasoPatas Pasos;
+	TArray<FVector> PuntasFauna;
+	FVector LugarFauna=FVector::ZeroVector;
+	FVector GiroFauna=FVector::ZeroVector;
+	float SinVerFauna=0.f;
 	UPROPERTY(Transient)
 	TObjectPtr<class USkeletalMeshComponent> PielFauna;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<class UAnimSequence>> ClipsFauna;
+	UPROPERTY(Transient)
+	TObjectPtr<class UFaunaAnimInstance> MenteFauna;
 	int32 PoseFauna=INDEX_NONE;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Patas;

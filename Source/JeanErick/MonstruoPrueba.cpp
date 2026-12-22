@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "FaunaAnimInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "PlanetaMinas.h"
 #include "MuestraVendible.h"
@@ -69,7 +70,30 @@ void AMonstruoPrueba::VestirFauna()
 	PielFauna->SetCanEverAffectNavigation(false);
 	PielFauna->SetSkeletalMeshAsset(Modelo);
 	PielFauna->SetRelativeRotation(FRotator(0,-90,0));
+	PielFauna->SetAnimInstanceClass(UFaunaAnimInstance::StaticClass());
 	PielFauna->RegisterComponent();
+	MenteFauna=Cast<UFaunaAnimInstance>(PielFauna->GetAnimInstance());
+	if(MenteFauna && !EsVoladorVeta())
+	{
+		// Puntas de las patas en la pose de referencia de Fauna.blend, ya en los ejes de Unreal.
+		auto Pata=[this](const FString& Muslo,const FString& Tibia,FVector Punta)
+		{
+			UFaunaAnimInstance::FPata P;
+			P.Muslo=*Muslo;
+			P.Tibia=Tibia.IsEmpty() ? NAME_None : FName(*Tibia);
+			P.Punta=Punta;
+			MenteFauna->Patas.Add(P);
+			PuntasFauna.Add(Punta);
+		};
+		for(int32 S:{-1,1})
+			if(UsaProyectilVeta())
+				for(int32 J:{-1,1})
+					Pata(FString::Printf(TEXT("Piston%d_%d"),S,J),FString(),FVector(S*(J<0?41:34),J<0?68.9:-68.9,1));
+			else
+				for(int32 J:{-1,0,1})
+					Pata(FString::Printf(TEXT("Muslo%d_%d"),S,J),FString::Printf(TEXT("Tibia%d_%d"),S,J),
+						FVector(S*(J==0?98.6:78.5),J<0?-87.6:J==0?-9.:69.6,1));
+	}
 	// Conservar los anclajes del equipo de élite y las trayectorias originales.
 	for(auto* C : {Cuerpo.Get(),Cabeza.Get(),CuernoIzq.Get(),CuernoDer.Get(),OjoIzq.Get(),OjoDer.Get()})
 		C->SetVisibility(false);
@@ -86,24 +110,162 @@ void AMonstruoPrueba::VestirFauna()
 		for(auto& E:Estrellas){E->SetStaticMesh(M);E->SetMaterial(0,M->GetMaterial(0));}
 }
 
-void AMonstruoPrueba::MostrarFauna(float Tamano)
+FTransform AMonstruoPrueba::ImpulsoFauna(float Dt)
 {
-	if(!PielFauna) return;
 	using E=EEstadoEnemigoJE;
+	const bool Aire=EsVoladorVeta(), Tira=UsaProyectilVeta();
+	FVector L=FVector::ZeroVector, G=FVector::ZeroVector; // lugar; cabeceo, guiñada y alabeo
+	float Rapidez=16.f;
+	const FAtaqueEnemigoJE* A=AtaqueActual();
+	const bool Embiste=A && A->Forma==EFormaAtaqueEnemigoJE::Embestida;
+	const float T=ProgresoTelegrafo();
+	if(!Aire) switch(Estado)
+	{
+	case E::Telegrafiando:
+	{
+		const float S=FMath::SmoothStep(0.f,.6f,T), Tiembla=FMath::SmoothStep(.6f,1.f,T)*FMath::Sin(Tiempo*58.f);
+		if(Embiste) { L=FVector(-17,0,-17+.9f*Tiembla)*S; G=FVector(-6,0,1.1f*Tiembla)*S; }
+		else if(Tira) { L=FVector(-11,0,-5+.6f*Tiembla)*S; G=FVector(9,0,0)*S; }
+		else if(A && A->Forma==EFormaAtaqueEnemigoJE::Area) { L=FVector(-8,0,16+1.2f*Tiembla)*S; G=FVector(17,0,1.4f*Tiembla)*S; }
+		else { L=FVector(-14,0,4)*S; G=FVector(10,0,.8f*Tiembla)*S; }
+		break;
+	}
+	case E::Atacando:
+	{
+		const float V=FMath::Clamp(1.f-Reloj/.35f,0.f,1.f);
+		L=FVector(10,0,46*4*V*(1-V)); G=FVector(15-32*V,0,0); Rapidez=38.f;
+		break;
+	}
+	case E::Recuperando:
+	{
+		if(!A) break;
+		const float R=FMath::Max(0.f,A->Recuperacion-Reloj);
+		const float C=1.f-FMath::SmoothStep(.1f,FMath::Max(.2f,FMath::Min(.45f,A->Recuperacion*.9f)),R);
+		if(Tira) { L=FVector(-20,0,4)*C; G=FVector(11,0,0)*C; }
+		else if(Embiste) { L=FVector(5,0,-22)*C; G=FVector(-8,0,0)*C; }
+		else if(A->Forma==EFormaAtaqueEnemigoJE::Area) { L=FVector(0,0,-24)*C; G=FVector(-5,0,0)*C; }
+		else { L=FVector(27,0,-6)*C; G=FVector(-12,0,0)*C; }
+		Rapidez=R<.16f ? 44.f : 14.f;
+		break;
+	}
+	case E::Stagger:
+	case E::Aturdido:
+		L=FVector(3*FMath::Sin(Tiempo*2.6f),4*FMath::Sin(Tiempo*3.4f),Tira?-7:-15);
+		G=FVector(4*FMath::Sin(Tiempo*2.6f),4*FMath::Sin(Tiempo*1.8f),7*FMath::Sin(Tiempo*3.4f));
+		break;
+	default: break;
+	}
+	const float K=Dt>0.f ? 1.f-FMath::Exp(-Rapidez*Dt) : 1.f;
+	LugarFauna=FMath::Lerp(LugarFauna,L,K);
+	GiroFauna=FMath::Lerp(GiroFauna,G,K);
+	FVector Lugar=LugarFauna;
+	FRotator Giro(GiroFauna.X,GiroFauna.Y,GiroFauna.Z);
+	float Centro=62.f;
+	if(!EstaVivo())
+	{
+		const float R=(1.f-RestanteMuerte())*5.f;
+		const float Hunde=FMath::Square(FMath::Clamp((R-1.15f)/.75f,0.f,1.f));
+		if(!Tira)
+		{
+			// Vuelca de lado hasta quedar panza arriba, con un rebote corto.
+			const float V=FMath::SmoothStep(.05f,.5f,R);
+			const float Bote=FMath::Exp(-FMath::Max(0.f,R-.5f)*7)*FMath::Sin(FMath::Max(0.f,R-.5f)*21);
+			const float S=GetUniqueID()%2 ? 1.f : -1.f;
+			Giro.Roll+=S*(164*V+7*Bote);
+			Lugar+=FVector(0,-S*22*V,30*FMath::Sin(PI*V)*(1-V)-6*V+5*FMath::Abs(Bote));
+			Centro=58.f;
+		}
+		Lugar.Z-=120*Hunde;
+	}
+	const FQuat Q=Giro.Quaternion();
+	const FVector P(0,0,Centro);
+	return FTransform(Q,P+Lugar-Q.RotateVector(P));
+}
+
+void AMonstruoPrueba::ApoyarFauna(float Dt,const FTransform& Quieta)
+{
+	if(!MenteFauna || PuntasFauna.IsEmpty()) return;
+	const FTransform Mundo=GetActorTransform();
+	const bool Tira=UsaProyectilVeta();
+	TArray<FVector,TInlineAllocator<6>> Casillas;
+	TArray<uint8,TInlineAllocator<6>> Grupos;
+	const int32 PorLado=PuntasFauna.Num()/2;
+	for(int32 I=0;I<PuntasFauna.Num();++I)
+	{
+		FVector P=Quieta.TransformPosition(PuntasFauna[I]);
+		if(EstaAturdido()) { P.X*=1.08f; P.Y*=1.12f; }
+		Casillas.Add(Mundo.TransformPositionNoScale(P));
+		Grupos.Add(uint8((I%PorLado+I/PorLado)%2));
+	}
+	const float Z=GetActorLocation().Z;
+	Pasos.Mover(Dt,Casillas,Grupos,Tira?24.f:36.f,Tira?14.f:22.f,[this,Z](const FVector& P)
+	{
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(PieFauna),false,this);
+		if(GetWorld()->LineTraceSingleByChannel(H,FVector(P.X,P.Y,Z+42),FVector(P.X,P.Y,Z-34),ECC_Visibility,Q)
+			&& !H.bStartPenetrating && H.ImpactNormal.Z>.55f) return float(H.ImpactPoint.Z);
+		return Z;
+	});
+	const FTransform Piel=PielFauna->GetRelativeTransform()*Mundo;
+	const bool Salta=Estado==EEstadoEnemigoJE::Atacando;
+	for(int32 I=0;I<PuntasFauna.Num();++I)
+	{
+		auto& P=MenteFauna->Patas[I];
+		FVector Meta=Piel.InverseTransformPosition(Pasos.Pies[I].Punta);
+		float Peso=1.f;
+		if(!EstaVivo())
+		{
+			// Las patas se cierran sobre el vientre. El Fundidor se desploma con su clip.
+			Peso=Tira ? 0.f : 1.f;
+			Meta=FVector(PuntasFauna[I].X*.44f,PuntasFauna[I].Y*.52f,16.f+7*FMath::Sin(I*2.1f));
+		}
+		else if(Salta)
+		{
+			const bool Delante=PuntasFauna[I].Y>30.f;
+			Meta=PuntasFauna[I]+(Delante ? FVector(-PuntasFauna[I].X*.25f,38,44) : FVector(0,-30,16));
+		}
+		const float K=Dt>0.f ? 1.f-FMath::Exp(-(EstaVivo() ? Salta ? 26.f : 60.f : 9.f)*Dt) : 1.f;
+		// En marcha el apoyo manda sin retraso: un pie clavado no puede ir detrás del cuerpo.
+		P.Meta=EstaVivo() && !Salta ? Meta : FMath::Lerp(P.Meta,Meta,K);
+		P.Peso=FMath::Lerp(P.Peso,Peso,K);
+	}
+	if(Salta) Pasos.bReplantar=true;
+}
+
+void AMonstruoPrueba::MostrarFauna(float Dt)
+{
+	if(!PielFauna || !MenteFauna) return;
+	using E=EEstadoEnemigoJE;
+	Pasos.Medir(GetActorLocation(),Dt);
+	const float V=float(Pasos.Ritmo.Size());
+	const bool Aire=EsVoladorVeta();
+	// La ronda de vigilancia también camina: antes se deslizaba con el clip de reposo.
 	const int32 I=!EstaVivo()?6:EstaAturdido()?5:Estado==E::Telegrafiando?2:
 		(Estado==E::Atacando || Estado==E::Recuperando)?3:
-		(Estado==E::Stagger || FuerzaGolpeado()>.14f)?4:Estado==E::Persiguiendo?1:0;
+		FuerzaGolpeado()>.14f?4:(V>38.f || (Aire && Estado==E::Persiguiendo))?1:0;
 	if(I!=PoseFauna)
 	{
+		static const float Entrada[]={.2f,.16f,.09f,.05f,.045f,.12f,.08f};
 		PoseFauna=I;
-		PielFauna->PlayAnimation(ClipsFauna[I],I==0 || I==1 || I==5);
-		PielFauna->SetPlayRate(I==2 ? 0.f:1.f);
+		MenteFauna->Tocar(ClipsFauna[I],I==0 || I==1 || I==5,Entrada[I]);
 	}
-	if(I==2) PielFauna->SetPosition(ClipsFauna[I]->GetPlayLength()*ProgresoTelegrafo(),false);
-	const bool Aire=EsVoladorVeta();
+	if(I==2) MenteFauna->Situar(ProgresoTelegrafo());
+	if(I==1) MenteFauna->Velocidad(Aire ? 1.f : FMath::Clamp(V/(UsaProyectilVeta()?150.f:190.f),.6f,2.f));
 	const float Escala=Aire?.73f:UsaProyectilVeta()?.89f:1.f;
-	PielFauna->SetRelativeScale3D(FVector(Escala*Tamano));
-	PielFauna->SetRelativeLocation(Aire?Cuerpo->GetRelativeLocation()-FVector(0,0,74*Tamano):DesplazamientoGolpe());
+	const FTransform Quieta(FRotator(0,-90,0),FVector::ZeroVector,FVector(Escala));
+	const FTransform Impulso=ImpulsoFauna(Dt);
+	FTransform Base=Quieta;
+	Base.SetLocation(Aire?Cuerpo->GetRelativeLocation()-FVector(0,0,74):DesplazamientoGolpe());
+	PielFauna->SetRelativeTransform(Base*Impulso);
+	// El equipo de los guardianes cuelga de estas piezas y debe seguir el mismo impulso.
+	if(Corona.IsValid())
+	{
+		Cuerpo->SetRelativeTransform(Cuerpo->GetRelativeTransform()*Impulso);
+		Cabeza->SetRelativeTransform(Cabeza->GetRelativeTransform()*Impulso);
+	}
+	SinVerFauna=PielFauna->WasRecentlyRendered(.4f) ? 0.f : SinVerFauna+Dt;
+	if(SinVerFauna>1.f) { Pasos.bReplantar=true; return; }
+	ApoyarFauna(Dt,Quieta);
 }
 
 void AMonstruoPrueba::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -314,7 +476,8 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 {
 	const float TrasMuerte=EstaVivo() ? 0.f : (1.f-RestanteMuerte())*5.f;
 	const float Colapso=FMath::SmoothStep(0.f,.38f,TrasMuerte);
-	const float Tamano=1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
+	// La fauna modelada ya no encoge al morir: cae y se hunde (ImpulsoFauna).
+	const float Tamano=PielFauna ? 1.f : 1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
 	if(Corona.IsValid())
 	{
 
@@ -363,7 +526,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		Cuerpo->SetRelativeScale3D(FVector(Tamano,Tamano,Tamano*(1+.1f*T-.11f*Reaccion)));
 		Cuerpo->SetRelativeLocationAndRotation(Sacudida+FVector(-T*8-Recoil*17,0,Z-Hundido-(Aire?14:7)*Reaccion),
 			Actitud+LadeoGolpe());
-		MostrarFauna(Tamano);
+		MostrarFauna(Dt);
 		MostrarAturdimiento(134.f);
 		if(!ProyectilVeta) return;
 		if(VidaProyectil>0)
@@ -382,7 +545,6 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		ProyectilVeta->SetVisibility(VidaProyectil>0);
 		return;
 	}
-	MostrarFauna(Tamano);
 	// Pose continua en el mismo reloj que resuelve el impacto.
 	const float T = ProgresoTelegrafo();
 	const float Carga = FMath::SmoothStep(0.f,.82f,T);
@@ -439,6 +601,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			const FVector Rodilla=(Pie+A)*.5+FVector(18*J,42*S,64-14*Recoge-49*Colapso-18*Susto+7*Marcha*FMath::Sin(F))*Vivo;
 			Tramo(I*2,A,Rodilla); Tramo(I*2+1,Rodilla,Pie);
 		}
+		MostrarFauna(Dt);
 	}
 	else
 	{

@@ -222,6 +222,10 @@ public:
 		return FMath::SmoothStep(-.44f,-.055f,T)*(1.f-FMath::SmoothStep(.035f,.39f,T));
 	}
 	bool Esquivando() const { return bVentanaEsquiva && Invulnerable > 0.f; }
+#if !UE_BUILD_SHIPPING
+	/** Solo para ensayos con cámara fija: aguanta los golpes sin perder vida. */
+	void AguantarQA(float Segundos) { Invulnerable = Segundos; }
+#endif
 	float PulsoHerida() const { return FMath::Clamp((FinRumboHerida-Reloj)/.72f,0.f,1.f); }
 	float RumboHerida() const { return YawHerida; }
 	float ProgresoFoco() const;

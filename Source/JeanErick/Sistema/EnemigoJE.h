@@ -308,6 +308,8 @@ public:
 	bool CriticoReciente = false;
 	float AlturaIndicador() const { return DatosEnUso ? DatosEnUso->AlturaBarra : 180.f; }
 	float VidaActual() const { return Vida; }
+	/** Línea de estado para los ensayos de animación. */
+	FString ResumenQA() const { return FString::Printf(TEXT("estado=%d ataque=%d T=%.2f reloj=%.2f"),int32(Estado),Elegido,ProgresoTelegrafo(),Reloj); }
 	float VidaMaxima() const;
 	void EscalarNivel(int32 Nuevo);
 	FText NombreVisible() const;
@@ -417,8 +419,10 @@ private:
 	UPROPERTY(Replicated) float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;
-	int32 Elegido = INDEX_NONE;
-	float TelegrafoTotal = 1.f;
+	// Replicados para que el invitado vea el gesto del ataque que de verdad se prepara.
+	UPROPERTY(Replicated) int32 Elegido = INDEX_NONE;
+	UPROPERTY(Replicated) float TelegrafoTotal = 1.f;
+	float VidaVista = -1.f;
 	TArray<float> ListoEn;
 	TWeakObjectPtr<APawn> Objetivo;
 	FVector InicioEmbestida = FVector::ZeroVector;

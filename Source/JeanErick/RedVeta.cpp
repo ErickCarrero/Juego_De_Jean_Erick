@@ -1147,6 +1147,11 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 	int32 Abiertos=0,Total=0;
 	for(TActorIterator<ABotinRedVeta> It(GetWorld());It;++It)
 	{
+#if !UE_BUILD_SHIPPING
+		// Ensayo del encargo de rescate: el anfitrión da por abiertos los cofres a los 20 s.
+		if(HasAuthority() && Local && Hora>20 && It->Tipo>=3 && It->Tipo<6 && FParse::Param(FCommandLine::Get(),TEXT("RescateQA"))
+			&& FParse::Param(FCommandLine::Get(),TEXT("RedQA"))) It->Tipo+=3;
+#endif
 		if(It->Tipo>=3) ++Total;
 		if(It->Tipo>=6){++Abiertos;continue;}
 		if(!PuedeInteractuar || !It->Alcance(Cuerpo)) continue;
@@ -1166,6 +1171,17 @@ void AExploradorVeta::Botin(float Hora,bool Local,UKitFilo* K,APlayerController*
 	if(!Local) return;
 	CofresAbiertos=Abiertos;
 	CofresTotales=Total;
+	// El encargo de rescate se reparte a partes iguales. Solo lo abona el anfitrión, una vez por viaje.
+	if(HasAuthority() && !EsInvitado)
+	{
+		if(Abiertos==0) bRescatePagado=false;
+		else if(!bRescatePagado && Total>0 && Abiertos>=FMath::Min(3,Total))
+		{
+			bRescatePagado=true;
+			Creditos+=FIntPoint(APlanetaMinas::PagoRescate/2,APlanetaMinas::PagoRescate/2);
+			UE_LOG(LogTemp,Display,TEXT("RESCATE_RED saldos=%d,%d"),Creditos.X,Creditos.Y);
+		}
+	}
 	// Elegir después de recoger llaves para que el orden de actores no importe.
 	// A igualdad de compatibilidad se conserva el más cercano.
 	bool ConLlave=false;

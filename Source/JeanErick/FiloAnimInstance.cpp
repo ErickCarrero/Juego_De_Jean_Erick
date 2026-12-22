@@ -401,10 +401,14 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
 	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
 	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
+	bBusquedaSprint = bBusquedaActiva && Kit && Kit->EsArcher();
 	const float Alerta = Kit && Kit->EnArmas() && bEnSuelo ? 1.f : 0.f;
+	// La carrera de Shift es la ninja completa: espalda baja y los dos brazos atrás con la katana.
+	// Las capas de torso solo valen para el trote. Archer conserva las suyas.
+	const float SinNinja = Kit && !Kit->EsArcher() ? 1.f-FMath::SmoothStep(.1f,.8f,IntensidadSprint) : 1.f;
 	const float Carrera = FMath::SmoothStep(190.f, 730.f, Velocidad);
 	const float Tasa = Alerta > 0.f ? 17.f : 10.f;
-	PesoEnArmas = FMath::Lerp(PesoEnArmas, Alerta*(1.f-.78f*Carrera),1.f-FMath::Exp(-Tasa*Dt));
+	PesoEnArmas = FMath::Lerp(PesoEnArmas, Alerta*(1.f-.78f*Carrera)*SinNinja,1.f-FMath::Exp(-Tasa*Dt));
 	const float Plantado = (bQuiereMoverse || !bEnSuelo) ? 0.f : 1.f-FMath::SmoothStep(10.f,85.f,Velocidad);
 	PesoBaseCombate = FMath::Lerp(PesoBaseCombate,Alerta*Plantado,1.f-FMath::Exp(-(Plantado>0.f?12.f:28.f)*Dt));
 	const float Vaina = Kit ? Kit->GestoVaina() : 0.f;
@@ -415,7 +419,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		&& !Kit->EnGuardia() && !Kit->EnCirculo();
 	const float Frente=FVector::DotProduct(V.GetSafeNormal2D(),C->GetActorForwardVector());
 	const float Meta=PuedeLlevar && Mov->IsMovingOnGround() ? FMath::SmoothStep(260.f,540.f,Velocidad)
-		*FMath::SmoothStep(.05f,.65f,Frente)*(1.f-Vaina) : 0.f;
+		*FMath::SmoothStep(.05f,.65f,Frente)*(1.f-Vaina)*SinNinja : 0.f;
 	CarreraKatana=Equipo ? FMath::Lerp(CarreraKatana,Meta,1.f-FMath::Exp(-19.f*Dt)) : 0.f;
 	PesoVaina = FMath::Lerp(PesoVaina,Vaina,1.f-FMath::Exp(-32.f*Dt));
 	// En carrera sin katana alinear hasta la última falange, sin tocar el agarre al atacar.

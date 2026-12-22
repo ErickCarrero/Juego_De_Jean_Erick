@@ -49,6 +49,7 @@ public:
 	bool Pacifico() const { return bPacifico; }
 	void ValidarIrisQA(APawn* P);
 	FVector ArenaQA() const { return ArenaIria; }
+	static constexpr int32 PagoRescate=90;
 	bool UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Creditos);
 	FString ObjetivoMina(bool Resumen=false) const;
 	bool EnRadioDeMina(const AActor* Jugador) const;

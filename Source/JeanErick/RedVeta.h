@@ -116,6 +116,7 @@ private:
 	friend class SHudFilo;
 	// Cada jugador cuenta los cofres replicados durante su búsqueda de botín.
 	int32 CofresAbiertos=0, CofresTotales=0;
+	bool bRescatePagado=false;
 	friend class APartidaVeta;
 	// El anfitrión conserva las cuentas de la sesión. X = anfitrión, Y = invitado.
 	UPROPERTY(Replicated) FIntPoint Creditos=FIntPoint::ZeroValue;

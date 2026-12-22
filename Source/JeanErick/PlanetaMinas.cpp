@@ -2592,6 +2592,15 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		--Llaves[C.Grado];
 		GuardarLlaves();
 		C.Abierto=true;
+		// Encargo de rescate: se cobra una sola vez por viaje, al abrir el tercer cofre. PROVISIONAL.
+		int32 Rescatados=0;
+		for(const auto& Otro:Cofres) Rescatados+=int32(Otro.Abierto);
+		if(Rescatados==FMath::Min(3,Cofres.Num()))
+		{
+			Creditos+=PagoRescate;
+			Premio=JE_FORMATO("Rescate de carga completo · +%d cr","Cargo recovery complete · +%d cr",PagoRescate);
+			UE_LOG(LogTemp,Display,TEXT("RESCATE_PAGO %d"),PagoRescate);
+		}
 		const float S=C.Pos.Y>C.Acceso.Y ? 1.f : -1.f;
 		LevantarTapaVeta(C.Tapa.Get(),C.Pos+FVector(0,0,61),S);
 		AudioJE::Mundo(this,TEXT("Objetos_Cofre"),Pos);
@@ -2678,7 +2687,7 @@ void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
         Filas.Emplace(TEXT("Centinela del taladro"),Derrotado[0]);
         Filas.Emplace(TEXT("Iria · Profundidades"),Derrotado[1]);
     }
-    Filas.Emplace(JE_FORMATO("Rescate de carga · Cofres %d/%d", "Cargo recovery · Chests %d/%d",FMath::Min(N,Meta),Meta),N>=Meta);
+    Filas.Emplace(JE_FORMATO("Rescate · Cofres %d/%d · %d cr", "Recovery · Chests %d/%d · %d cr",FMath::Min(N,Meta),Meta,PagoRescate),N>=Meta);
     if(!bPacifico) Filas.Emplace(TEXT("Caza en la Sima · Nahra"),bNahraVencida);
 }
 
@@ -2802,7 +2811,7 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
     auto VerificarCarga=[this](bool Esperado){
         TArray<TPair<FString,bool>> Filas;
         MisionesVeta(Filas);
-        const auto* Fila=Filas.FindByPredicate([](const auto& F){return F.Key.StartsWith(TEXT("Rescate de carga"));});
+        const auto* Fila=Filas.FindByPredicate([](const auto& F){return F.Key.StartsWith(TEXT("Rescate · "));});
         UE_LOG(LogTemp,Display,TEXT("MISION_QA filas=%d carga=%d ok=%d"),Filas.Num(),Esperado,Fila && Fila->Value==Esperado);
     };
     VerificarCarga(false);

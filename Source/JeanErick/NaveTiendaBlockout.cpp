@@ -3978,6 +3978,103 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(10.7f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 			return;
 		}
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaAracnidos")))
+		{
+			// Ensayo de animación con cámara lateral: -SinMenu -ValidarVeta -PruebaAracnidos -Casta=0|1|2.
+			// Persecución, ataques elegidos por la propia araña, aturdimiento, segunda fase y muerte.
+			int32 Casta=2;
+			FParse::Value(FCommandLine::Get(),TEXT("Casta="),Casta);
+			Planeta->FijarPacifico(false);
+			struct FEnsayo { TWeakObjectPtr<AAracnidoVeta> A; TWeakObjectPtr<ACameraActor> C; int32 N=0; int32 Estado=-1; };
+			auto Dato=MakeShared<FEnsayo>();
+			Despues(.5f,[Ir](){Ir(FVector(9250,0,-14900),0);});
+			Despues(1.6f,[this,P,PCV,Dato,Casta](){
+				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It) It->Destroy();
+				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->AguantarQA(999);
+				const FTransform T(FRotator(0,180,0),Planeta->GetActorTransform().TransformPosition(FVector(10750,0,-14870)));
+				auto* A=GetWorld()->SpawnActorDeferred<AAracnidoVeta>(AAracnidoVeta::StaticClass(),T,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if(!A) return;
+				A->Casta=AAracnidoVeta::ECasta(FMath::Clamp(Casta,0,2));
+				A->FinishSpawning(T);
+				Dato->A=A;
+				Dato->C=GetWorld()->SpawnActor<ACameraActor>();
+				PCV->SetViewTargetWithBlend(Dato->C.Get(),0.f);
+			});
+			auto Camara=[Dato,Casta](float Lado){
+				if(!Dato->A.IsValid() || !Dato->C.IsValid()) return;
+				const float D=Casta==2?760.f:290.f;
+				const FVector Punto=Dato->A->GetActorLocation()+FVector(0,0,Casta==2?125:38);
+				const FVector Desde=Punto+FVector(-.62f*D*Lado,-D*.8f,Casta==2?230:75);
+				Dato->C->SetActorLocationAndRotation(Desde,(Punto-Desde).Rotation());
+			};
+			for(int32 I=0;I<=60*23;++I) Despues(1.65f+I/60.f,[Camara](){Camara(1);});
+			for(int32 I=0;I<200;++I) Despues(1.9f+I*.1f,[this,Dato](){
+				if(Dato->A.IsValid()) UE_LOG(LogTemp,Display,TEXT("ARACNIDO_QA foto=%03d %s"),Dato->N,*Dato->A->ResumenQA());
+				FotoViaje(FString::Printf(TEXT("A%03d"),Dato->N++));
+			});
+			auto Lugar=[this,P,Dato](float T,float Lejos){ Despues(T,[this,P,Dato,Lejos](){
+				if(!Dato->A.IsValid()) return;
+				// De vuelta al centro de la cámara de la Matriarca para que nada tape la toma.
+				const FVector Medio=Planeta->GetActorTransform().TransformPosition(FVector(10900,0,0));
+				Dato->A->SetActorLocationAndRotation(FVector(Medio.X,Medio.Y,Dato->A->GetActorLocation().Z),FRotator(0,180,0));
+				P->TeleportTo(Dato->A->GetActorLocation()+FVector(-Lejos,0,106),FRotator::ZeroRotator);
+			}); };
+			Lugar(5.f,Casta==2?430.f:420.f); Lugar(8.6f,Casta==2?860.f:420.f); Lugar(11.8f,Casta==2?300.f:420.f);
+			Lugar(14.4f,700.f); Lugar(18.5f,600.f);
+			Despues(14.5f,[Dato](){if(Dato->A.IsValid()) Dato->A->Aturdir(1.6f);});
+			Despues(16.4f,[P,Dato](){ if(!Dato->A.IsValid()) return; FInfoDanoJE G; G.Origen=P->GetActorLocation(); G.Cantidad=Dato->A->VidaMaxima()*.55f; Dato->A->RecibirDanoJE(G); });
+			Despues(18.6f,[P,Dato](){ if(!Dato->A.IsValid()) return; FInfoDanoJE G; G.Origen=P->GetActorLocation(); G.Cantidad=99999; Dato->A->RecibirDanoJE(G); });
+			Despues(22.3f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPoses")))
+		{
+			// Ensayo con cámara lateral de Acechador, Fundidor, Polilla y Centinela: -Especie=0|1|2|3.
+			int32 Especie=0;
+			FParse::Value(FCommandLine::Get(),TEXT("Especie="),Especie);
+			Planeta->FijarPacifico(false);
+			struct FEnsayo { TWeakObjectPtr<AMonstruoPrueba> A; TWeakObjectPtr<ACameraActor> C; int32 N=0; };
+			auto Dato=MakeShared<FEnsayo>();
+			Despues(.5f,[Ir](){Ir(FVector(10100,0,-14900),0);});
+			Despues(1.6f,[this,P,PCV,Dato,Especie](){
+				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It) It->Destroy();
+				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->AguantarQA(999);
+				const FTransform T(FRotator(0,180,0),Planeta->GetActorTransform().TransformPosition(FVector(10900,0,-14870)));
+				UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AMonstruoPrueba::StaticClass()};
+				auto* A=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(Clases[FMath::Clamp(Especie,0,3)],T,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if(!A) return;
+				if(Especie==3) A->RangoVeta=ETipoEnemigoJE::MiniJefe;
+				A->FinishSpawning(T);
+				Dato->A=A;
+				Dato->C=GetWorld()->SpawnActor<ACameraActor>();
+				PCV->SetViewTargetWithBlend(Dato->C.Get(),0.f);
+			});
+			for(int32 I=0;I<=60*21;++I) Despues(1.65f+I/60.f,[Dato,Especie](){
+				if(!Dato->A.IsValid() || !Dato->C.IsValid()) return;
+				const float D=Especie==3?470.f:330.f;
+				const FVector Punto=Dato->A->GetActorLocation()+FVector(0,0,Especie==2?20:62);
+				const FVector Desde=Punto+FVector(-.62f*D,-D*.8f,85);
+				Dato->C->SetActorLocationAndRotation(Desde,(Punto-Desde).Rotation());
+			});
+			for(int32 I=0;I<190;++I) Despues(1.9f+I*.1f,[this,Dato](){
+				if(!Dato->A.IsValid()) return;
+				UE_LOG(LogTemp,Display,TEXT("POSES_QA foto=%03d %s"),Dato->N,*Dato->A->ResumenQA());
+				FotoViaje(FString::Printf(TEXT("A%03d"),Dato->N++));
+			});
+			auto Lugar=[this,P,Dato,Especie](float T,float Lejos){ Despues(T,[this,P,Dato,Lejos,Especie](){
+				if(!Dato->A.IsValid()) return;
+				const FVector Medio=Planeta->GetActorTransform().TransformPosition(FVector(10900,0,0));
+				Dato->A->SetActorLocationAndRotation(FVector(Medio.X,Medio.Y,Dato->A->GetActorLocation().Z),FRotator(0,180,0));
+				P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(10900-Lejos,0,-14794)),FRotator::ZeroRotator);
+			}); };
+			Lugar(5.f,480.f); Lugar(8.f,700.f); Lugar(11.f,200.f);
+			Lugar(14.f,700.f); Lugar(17.4f,600.f);
+			Despues(14.1f,[Dato](){if(Dato->A.IsValid()) Dato->A->Aturdir(1.6f);});
+			Despues(16.4f,[P,Dato](){ if(!Dato->A.IsValid()) return; FInfoDanoJE G; G.Origen=P->GetActorLocation(); G.Causante=P; G.Cantidad=Dato->A->VidaMaxima()*.2f; Dato->A->RecibirDanoJE(G); });
+			Despues(17.6f,[P,Dato](){ if(!Dato->A.IsValid()) return; FInfoDanoJE G; G.Origen=P->GetActorLocation(); G.Cantidad=99999; Dato->A->RecibirDanoJE(G); });
+			Despues(20.8f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaVenenoDoble")))
 		{
 			Planeta->FijarPacifico(false);

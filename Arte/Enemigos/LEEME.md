@@ -61,3 +61,10 @@ Verificar FAUNA_IMPORT_OK. Usar el editor completo para los LOD estáticos. El m
 | ![Acechador inicial](../V0/Antes/Distrito/D29_acechador.png) | ![Acechador](Juego/Acechador.png) |
 
 Build Win64 Development, importación con FAUNA_IMPORT_OK y pruebas de Archer, combate base y Distrito. El combate base terminó con 644 de daño, 10 golpes y dos bajas. El paso fijo de estas capturas no mide rendimiento. La iluminación puntual del dojo desactiva sombras en SalaEntrenamiento.cpp. Revisar el contacto de patas en V7. La caída de la Polilla usa el desplazamiento ya existente. Todavía falta un desvanecimiento de cuarzo por material y fragmentación fina del Fundidor.
+
+## Movimiento y contraluz
+
+`FaunaAnimInstance` mezcla los clips y apoya las patas con `PasoPatas.h`. El salto, el retroceso y la caída se suman en
+`MonstruoPrueba::ImpulsoFauna`. Los enganches de élite siguen a sus huesos. Tras ejecutar `ImportarFauna.py`, ejecutar
+`ContraluzFauna.py` para recuperar el borde claro (`Borde` y `ColorBorde` en `M_Fauna`). Pruebas en
+[Arácnidos](../Minas/Aracnidos/LEEME.md).

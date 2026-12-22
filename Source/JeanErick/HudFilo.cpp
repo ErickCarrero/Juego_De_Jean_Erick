@@ -1206,8 +1206,9 @@ void SHudFilo::RefrescarObjetivos()
 				Lista.Add({Compra,Listo});
 			}
 			if(!Yo->ZonaRed && Yo->CofresTotales>0)
-				Lista.Add({JE_FORMATO("Cofres de equipo  %d/%d","Team chests  %d/%d",Yo->CofresAbiertos,Yo->CofresTotales),
-					Yo->CofresAbiertos==Yo->CofresTotales});
+				Lista.Add({JE_FORMATO("Rescate · Cofres %d/%d · %d cr","Recovery · Chests %d/%d · %d cr",
+					FMath::Min(Yo->CofresAbiertos,FMath::Min(3,Yo->CofresTotales)),FMath::Min(3,Yo->CofresTotales),APlanetaMinas::PagoRescate/2),
+					Yo->CofresTotales>0 && Yo->CofresAbiertos>=FMath::Min(3,Yo->CofresTotales)});
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?JE_FORMATO("Autoguardado · Equipo %d", "Autosave · Crew %d",Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
 			if(Yo->ZonaRed==2)
 			{

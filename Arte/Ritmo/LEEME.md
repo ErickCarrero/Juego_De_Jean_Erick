@@ -62,3 +62,5 @@ Con -PruebaInterfaz -PruebaArcher se disparan doce flechas verticales en el dojo
 AnimNode_BloqueoPies levanta el pie en vuelo al caminar y al detenerse, recoloca un pie cada vez al quedar quieto y no deja que la bola del pie baje del piso. FiloAnimInstance baja y adelanta la cadera en los cortes de Filo según la velocidad de la mano. La bufanda y las cintas tienen un plano límite bajo el ala del sombrero. El amortiguado de AnimDynamics es una fracción por segundo y debe ser menor que 1.
 
 Con -PruebaFilo, añadir -PruebaParadas para detenerse en 32 fases de la zancada y -TrazaPies para registrar ambos pies en cada cuadro. Con -PruebaVistas, -PruebaAtaques guarda la carrera y los cortes de perfil. -ArcherQA elige a Archer en estas pruebas. Usar siempre -UseFixedTimeStep -FPS=60 para comparar.
+
+Con Shift, Filo usa siempre `Filo_SprintNinja`, con la katana en la mano o en la funda. `Filo_CarreraKatana` queda para el trote armado. La búsqueda de poses se apaga solo en ese estado (`bBusquedaSprint`), porque elegía el trote. Archer la conserva. Revisar con `-PruebaVistas` y `-PruebaVistas -ArcherQA`.

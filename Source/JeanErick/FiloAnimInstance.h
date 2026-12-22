@@ -60,6 +60,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_FrenarMover = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_Sprint = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Locomocion") bool bBusquedaActiva = true;
+	/** Búsqueda de poses al correr con Shift. Solo Archer: Filo usa siempre la carrera ninja. */
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Locomocion") bool bBusquedaSprint = true;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_SalirSprint = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarIzq = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarDer = false;

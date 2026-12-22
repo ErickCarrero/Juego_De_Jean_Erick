@@ -414,7 +414,7 @@
 {TEXT("Poco frecuente"), TEXT("Uncommon")},
 {TEXT("Poder"), TEXT("Power")},
 {TEXT("Ponlo en un exhibidor para que un cliente lo compre"), TEXT("Place this on a display for sale")},
-{TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres.\nCaza en la Sima · Derrota a Nahra."), TEXT("PER TRIP · Sentinel and Iria\nSalvage · Open 3 chests.\nHunt in the Abyss · Defeat Nahra.")},
+{TEXT("POR VIAJE · Centinela e Iria\nRescate de carga · Abre 3 cofres · 90 cr\nCaza en la Sima · Derrota a Nahra."), TEXT("PER TRIP · Sentinel and Iria\nCargo recovery · Open 3 chests · 90 cr\nHunt in the Abyss · Defeat Nahra.")},
 {TEXT("Probabilidad crítica"), TEXT("Critical chance")},
 {TEXT("Protección de llegada · Avanza o usa una habilidad"), TEXT("Landing protection · Move out or use an ability")},
 {TEXT("Próximamente"), TEXT("Coming soon")},
