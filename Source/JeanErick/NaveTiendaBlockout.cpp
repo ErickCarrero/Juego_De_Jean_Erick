@@ -1463,7 +1463,8 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 		Destino = GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 595.f, -Ancho * 0.5f + 475.f, 100.f));
 		Giro = FRotator(-6.f, GetActorRotation().Yaw + 154.f, 0.f);
 	}
-	Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f));
+	if(!Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f))) return;
+	if(Viaje.IsValid()) Viaje->OcultarLlegada();
 	PC->SetControlRotation(Giro);
 	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
 	MostrarAviso(bANave ? TEXT("Tu nave") : TEXT("La tienda"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
@@ -6491,14 +6492,14 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	}
 	if (Destino == ANaveBase::MundoMinas && Planeta.IsValid())
 	{
-		D.Subtitulo = TEXT("Colonia minera abandonada");
+		D.Subtitulo = IdiomaJE::Ingles()?TEXT("Abandoned mining colony"):TEXT("Colonia minera abandonada");
 		D.Planeta = Planeta;
 		D.Llegada = Planeta->PuntoLlegada();
 		D.GiroLlegada = Planeta->GiroLlegada();
 	}
 	else
 	{
-		D.Subtitulo = TEXT("Tu tienda te espera: sal por la escotilla");
+		D.Subtitulo = IdiomaJE::Ingles()?TEXT("Exit through the hatch to reach your shop"):TEXT("Cruza la escotilla para volver a tu tienda");
 		D.Llegada = Base->PuntoLlegada();
 		D.GiroLlegada = Base->GiroLlegada();
 	}
@@ -6774,6 +6775,10 @@ void ANaveTiendaBlockout::PrepararFotosViaje()
 	{
 		FotoViaje(TEXT("18_llegada_puerto"));
 		UE_LOG(LogTemp, Display, TEXT("FOTOS_VIAJE vuelta mundo=%d"), Base->MundoActual());
+	});
+	// Capturar primero la cabina y después cruzar la escotilla.
+	Despues(T + 8.35f, [this, PCW]()
+	{
 		if (PCW.IsValid() && PCW->GetPawn())
 		{
 			PCW->GetPawn()->TeleportTo(Base->PosicionEscotilla() + FVector(0.f, 0.f, 100.f), Base->GiroLlegada());

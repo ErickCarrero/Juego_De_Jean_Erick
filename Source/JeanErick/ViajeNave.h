@@ -47,6 +47,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Razon) override;
 
 	void Iniciar(APlayerController* PC, const FDatosViajeNave& Datos);
+	void OcultarLlegada() { if(!bEnCurso) MostrarTitulo(false); }
 	bool EnCurso() const { return bEnCurso; }
 	bool EnTunel() const { return bEnCurso && (Fase==2 || Fase==3); }
 	/** Segundos desde que empezo el viaje (para las capturas). */

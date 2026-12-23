@@ -1,4 +1,6 @@
 #include "ViajeNave.h"
+#include "InterfazEstilo.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Components/StaticMeshComponent.h"
 #include "EfectosFab.h"
 #include "NiagaraSystem.h"
@@ -454,19 +456,22 @@ void AViajeNave::MostrarTitulo(bool bSi)
 	auto Color = [Yo](const FLinearColor& Base)
 	{
 		const float A = Yo.IsValid() ? FMath::Clamp(Yo->AlfaTitulo, 0.f, 1.f) : 0.f;
-		return FSlateColor(FLinearColor(Base.R, Base.G, Base.B, A));
+		return FSlateColor(FLinearColor(Base.R, Base.G, Base.B, A*Base.A));
 	};
 	Titulo = SNew(SBox)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(0.f, 120.f, 0.f, 0.f))
+		.Visibility(EVisibility::HitTestInvisible)
+		.Padding(FMargin(0.f, 65.f, 0.f, 0.f))
 		[
-			SNew(SVerticalBox)
+			SNew(SBorder).BorderImage(EstiloUI::Redondo()).Padding(FMargin(36,15))
+			.BorderBackgroundColor_Lambda([Color](){return Color(FLinearColor(.005f,.016f,.035f,.88f));})
+			[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(Datos.Destino.ToUpper()))
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 54))
+				.Font(EstiloUI::Titular(34,165))
 				.ColorAndOpacity_Lambda([Color]() { return Color(FLinearColor(1.f, .78f, .45f)); })
 				.ShadowOffset(FVector2D(2.f, 2.f))
 				.ShadowColorAndOpacity_Lambda([Yo]() { return FLinearColor(0.f, 0.f, 0.f, Yo.IsValid() ? FMath::Clamp(Yo->AlfaTitulo, 0.f, 1.f) * 0.8f : 0.f); })
@@ -475,10 +480,10 @@ void AViajeNave::MostrarTitulo(bool bSi)
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(Datos.Subtitulo))
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 22))
+				.Font(EstiloUI::Letra(18,false))
 				.ColorAndOpacity_Lambda([Color]() { return Color(FLinearColor(.75f, .92f, 1.f)); })
 			]
-		];
+		]];
 	GEngine->GameViewport->AddViewportWidgetContent(Titulo.ToSharedRef(), 40);
 }
 

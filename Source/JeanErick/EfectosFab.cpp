@@ -16,6 +16,7 @@
 #include "NaveBase.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -34,6 +35,13 @@ namespace EfectosFab
 		UNiagaraSystem* S = nullptr;
 		if (GConfig->GetString(TEXT("EfectosFab"), Clave, Ruta, GGameIni) && !Ruta.IsEmpty())
 		{
+			// Los paquetes de Fab son opcionales. No solicitar una carga síncrona de un paquete ausente.
+			if (!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Ruta)))
+			{
+				UE_LOG(LogTemp,Display,TEXT("EFECTOS_FAB %s sin paquete opcional, usar efecto local"),Clave);
+				Cache.Add(Clave,nullptr);
+				return nullptr;
+			}
 			S = LoadObject<UNiagaraSystem>(nullptr, *Ruta);
 			UE_LOG(LogTemp, Display, TEXT("EFECTOS_FAB %s=%s %s"), Clave, *Ruta, S ? TEXT("ok") : TEXT("NO_CARGA"));
 			if (S)
@@ -144,7 +152,8 @@ void AGestorEfectosFab::Tick(float Dt)
 	}
 	static int32 Fotos = 0;
 	static double UltimaFoto = 0.0;
-	if (FParse::Param(FCommandLine::Get(), TEXT("FotosFab")) && Fotos < (int32)EfectosFab::Numero(TEXT("FotosMax"), 16.f))
+	const bool bFotos=FParse::Param(FCommandLine::Get(), TEXT("FotosFab"));
+	if (bFotos && Fotos < (int32)EfectosFab::Numero(TEXT("FotosMax"), 16.f))
 	{
 		const double T = GetWorld()->GetTimeSeconds();
 		if (T - GUltimoGolpeFab < 0.12 && T - UltimaFoto > EfectosFab::Numero(TEXT("FotoCada"), 0.9f))
@@ -154,7 +163,15 @@ void AGestorEfectosFab::Tick(float Dt)
 		}
 	}
 	UNiagaraSystem* S = EfectosFab::Sistema(TEXT("Estela"));
-	if (!S) return;
+	if (!S)
+	{
+		if(bNaveLista && !bFotos)
+		{
+			SetActorTickEnabled(false);
+			UE_LOG(LogTemp,Display,TEXT("EFECTOS_FAB gestor inactivo sin estela externa"));
+		}
+		return;
+	}
 	const float Punto = EfectosFab::Numero(TEXT("EstelaPunto"), 0.55f);
 	const int32 Eje = (int32)EfectosFab::Numero(TEXT("EstelaEje"), 0.f);
 	const float Escala = EfectosFab::Numero(TEXT("EstelaEscala"), 1.f);
