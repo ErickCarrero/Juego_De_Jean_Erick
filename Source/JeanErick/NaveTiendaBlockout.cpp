@@ -3361,7 +3361,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		SalaMercado->SetupAttachment(Raiz);
 		SalaMercado->InitBoxExtent(FVector(Largo,Ancho,AltoParedes)*.5);
 		SalaMercado->SetRelativeLocation(FVector(0,0,AltoParedes*.5));
-		SalaMercado->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SalaMercado->SetCollisionResponseToAllChannels(ECR_Ignore);
+		SalaMercado->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		SalaMercado->SetGenerateOverlapEvents(false);
 		SalaMercado->SetCanEverAffectNavigation(false);
 		SalaMercado->SetHiddenInGame(true);
@@ -3370,15 +3371,15 @@ void ANaveTiendaBlockout::BeginPlay()
 		auto* AjusteMercado=NewObject<UPostProcessComponent>(this,TEXT("LuzMercado"));
 		AjusteMercado->SetupAttachment(SalaMercado);
 		AjusteMercado->bUnbound=false;
-		AjusteMercado->Priority=Postproceso->Priority+1.f;
+		AjusteMercado->Priority=16.f;
 		AjusteMercado->BlendRadius=220.f;
 		auto& LuzPuerto=AjusteMercado->Settings;
 		LuzPuerto.bOverride_AutoExposureBias=true;
-		LuzPuerto.AutoExposureBias=-.10f;
+		LuzPuerto.AutoExposureBias=-.45f;
 		LuzPuerto.bOverride_ColorGainHighlights=true;
 		LuzPuerto.ColorGainHighlights=FVector4(1.f,.98f,.94f,.84f);
-		LuzPuerto.bOverride_BloomIntensity=true;
-		LuzPuerto.BloomIntensity=.24f;
+		LuzPuerto.bOverride_SceneColorTint=true;
+		LuzPuerto.SceneColorTint=FLinearColor(.96f,.92f,.88f);
 		AjusteMercado->RegisterComponent();
 	}
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
