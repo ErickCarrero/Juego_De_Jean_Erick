@@ -3373,6 +3373,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		AjusteMercado->bUnbound=false;
 		AjusteMercado->Priority=16.f;
 		AjusteMercado->BlendRadius=220.f;
+		// Mantener legible la espalda del jugador al cruzar desde la cabina iluminada.
+		AjusteMercado->BlendWeight=.62f;
 		auto& LuzPuerto=AjusteMercado->Settings;
 		LuzPuerto.bOverride_AutoExposureBias=true;
 		LuzPuerto.AutoExposureBias=-.45f;
