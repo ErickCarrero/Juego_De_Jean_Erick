@@ -401,6 +401,7 @@ void AExploradorVeta::CelebrarCuota_Implementation(int32 NuevaMeta)
 }
 void AExploradorVeta::CerrarCiclo()
 {
+	UE_LOG(LogTemp,Display,TEXT("CUOTA_CERRADA meta=%d aportes=%d,%d"),MetaCuota,Aportes.X,Aportes.Y);
 	MetaCuota=CocinaJE::MetaDeCiclo(300,CicloRed()+1);
 	Aportes=FIntPoint::ZeroValue;
 	// Nueva ronda de clientes. El pedido que ya está en la cocina se respeta.
@@ -1794,8 +1795,8 @@ void AExploradorVeta::Tick(float Dt)
 		const auto* J=Capitan();
 		const bool Cabina=Puerto.IsValid() && Puerto->Base.IsValid() && ZonaRed==1 &&
 			FVector::Dist(Cuerpo->GetActorLocation(),Puerto->Base->PuntoLlegada())<350;
-		const bool Cuenta=J && J->EnPuerto && J->Creditos.X==20 && J->Creditos.Y==10 && J->Aportes.X==240 &&
-			J->Aportes.Y==60 && J->Bodega==0 && J->ValorBodega==0;
+		const bool Cuenta=J && J->EnPuerto && J->Creditos.X==20 && J->Creditos.Y==10 && J->Aportes==FIntPoint::ZeroValue &&
+			J->CicloRed()==2 && J->MetaCuota==500 && J->Bodega==0 && J->ValorBodega==0;
 		UE_LOG(LogTemp,Display,TEXT("REINGRESO_QA cabina=%d cuenta=%d zona=%d"),Cabina,Cuenta,ZonaRed);
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Reingreso.png"),true,false);
 	}

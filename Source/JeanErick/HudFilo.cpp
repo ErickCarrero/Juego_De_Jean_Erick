@@ -1126,7 +1126,8 @@ void SHudFilo::RefrescarObjetivos()
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
 	bool bContrato = false;
-	FString ObjetivoVeta, Guia, Cuenta;
+	FString ObjetivoVeta, Guia, Cuenta, EstadoCuota, Recibo;
+	float FraccionCuota=0.f;
 	const auto Zona=Kit.IsValid() && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
 	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("VETA-9  /  MINA ABANDONADA") :
 		Zona==UKitFilo::EZona::Sala ? TEXT("ENTRENAMIENTO") :
@@ -1201,7 +1202,13 @@ void SHudFilo::RefrescarObjetivos()
 				Cuenta+=TEXT("\n");
 				Cuenta+=IdiomaJE::Tr(Yo->EsInvitado?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
-			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*(IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"))+JE_FORMATO(" · Ciclo %d"," · Cycle %d",Equipo->CicloRed())),Pagado,Equipo->MetaCuota),Cumplida,1});
+			EstadoCuota=JE_FORMATO("Cuota · Ciclo %d    %d/%d cr","Quota · Cycle %d    %d/%d cr",Equipo->CicloRed(),Pagado,Equipo->MetaCuota);
+			FraccionCuota=FMath::Clamp(float(Pagado)/FMath::Max(1,Equipo->MetaCuota),0.f,1.f);
+			if(!Guia.IsEmpty() && Guia==Yo->Aviso)
+			{
+				Recibo=Guia;
+				Guia.Reset();
+			}
 			if(!Yo->ZonaRed)
 			{
 				FString Compra;
@@ -1238,7 +1245,7 @@ void SHudFilo::RefrescarObjetivos()
 					Objetivo.Texto=IdiomaJE::Tr(Objetivo.Texto).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
 			Guia=IdiomaJE::Tr(Guia).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
 		}
-		if(Guia.IsEmpty()) Guia=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
+		if(Guia.IsEmpty() && Recibo.IsEmpty()) Recibo=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
 	}
 	if(AvisoMina) ObjetivoVeta=IdiomaJE::Tr(TEXT("¡Mina! Sal del círculo"));
@@ -1277,7 +1284,7 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	const FString Pie=Ocultos ? JE_FORMATO("TAB  Inventario y %d más", "TAB  Inventory and %d more",Ocultos) : IdiomaJE::Tr(TEXT("TAB  Inventario"));
 
-	FString Clave=Mapa+Cuenta+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
+	FString Clave=Mapa+Cuenta+EstadoCuota+Recibo+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
 	for (const FObjetivo& O : Lista)
 	{
 		Clave += O.Texto + (O.bHecho ? TEXT("1|") : TEXT("0|"));
@@ -1299,6 +1306,26 @@ void SHudFilo::RefrescarObjetivos()
 		const auto Color=Ultima && AvisoMina?FLinearColor(1.f,.38f,.14f):EstiloUI::Ambar;
 		ListaObjetivos->AddSlot().AutoHeight().Padding(0,I==0?3.f:1.f,0,Ultima?6.f:0.f)
 			[EstiloUI::Texto(LineasCuenta[I],12,Color,true)];
+	}
+	if(!EstadoCuota.IsEmpty())
+	{
+		ListaObjetivos->AddSlot().AutoHeight()[EstiloUI::Texto(EstadoCuota,12,EstiloUI::Cian,true)];
+		ListaObjetivos->AddSlot().AutoHeight().Padding(0,3,0,6)
+		[
+			SNew(SBox).HeightOverride(5.f)
+			[
+				SNew(SHorizontalBox)
+				+SHorizontalBox::Slot().FillWidth(FraccionCuota)
+				[SNew(SBorder).Padding(0).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Cian)]
+				+SHorizontalBox::Slot().FillWidth(1.f-FraccionCuota)
+				[SNew(SBorder).Padding(0).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(FLinearColor(.11f,.18f,.24f))]
+			]
+		];
+	}
+	if(!Recibo.IsEmpty())
+	{
+		ListaObjetivos->AddSlot().AutoHeight().Padding(0,1,0,4)
+		[SNew(STextBlock).Font(EstiloUI::Letra(12)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(Recibo)).WrapTextAt(244.f)];
 	}
 	for (const FObjetivo& O : Lista)
 	{
