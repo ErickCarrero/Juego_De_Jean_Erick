@@ -63,6 +63,8 @@ private:
 	TSharedRef<SWidget> CrearPausa();
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	TSharedRef<SWidget> CrearPruebas();
+	friend class UInterfazJE;
+	int32 PaginaPrueba=0;
 #endif
 	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
 	TSharedRef<SWidget> CrearPestanas();

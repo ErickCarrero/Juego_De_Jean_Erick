@@ -1755,6 +1755,9 @@ bool ABotinRedVeta::Alcance(ACharacter* P) const
 void APlanetaMinas::PerderLlaves()
 {
 	for(auto& L:Llaves) L=0;
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	for(auto& L:LlavesPrueba) L=0;
+#endif
 	GuardarLlaves();
 	for(auto& L:Sueltas)
 	{
@@ -2588,10 +2591,14 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 				Premio+=FString(TEXT("\n+ "))+C.Reliquia->Nombre.ToString();
 			return true;
 		}
-		Ayuda=JE_FORMATO("%sLlave %s (%d) · %s", "%sKey %s (%d) · %s",*IdiomaJE::Tr(Llaves[C.Grado]>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · ")),
-			*IdiomaJE::Tr(GradoVeta(C.Grado)),Llaves[C.Grado],*IdiomaJE::Tr(E->Nombre.ToString()));
-		if(!Usar || Llaves[C.Grado]<=0) return true;
-		--Llaves[C.Grado];
+		Ayuda=JE_FORMATO("%sLlave %s (%d) · %s", "%sKey %s (%d) · %s",*IdiomaJE::Tr(NumeroLlaves(C.Grado)>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · ")),
+			*IdiomaJE::Tr(GradoVeta(C.Grado)),NumeroLlaves(C.Grado),*IdiomaJE::Tr(E->Nombre.ToString()));
+		if(!Usar || NumeroLlaves(C.Grado)<=0) return true;
+		#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		if(LlavesPrueba[C.Grado]>0) --LlavesPrueba[C.Grado];
+		else
+#endif
+		{ --Llaves[C.Grado]; }
 		GuardarLlaves();
 		C.Abierto=true;
 		// Encargo de rescate: se cobra una sola vez por viaje, al abrir el tercer cofre. PROVISIONAL.

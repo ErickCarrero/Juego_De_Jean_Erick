@@ -66,7 +66,18 @@ public:
 	void AbrirQA(APawn* P);
 	FVector AcercarseQA(int32 Indice,float& Yaw) const;
 	void PerderLlaves();
-	int32 NumeroLlaves(int32 Grado) const { return Grado>=0 && Grado<3 ? Llaves[Grado] : 0; }
+	int32 NumeroLlaves(int32 Grado) const
+	{
+		if(Grado<0 || Grado>=3) return 0;
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		return Llaves[Grado]+LlavesPrueba[Grado];
+#else
+		return Llaves[Grado];
+#endif
+	}
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	int32 LlavesPrueba[3]={};
+#endif
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
 	void PremioJefe(const AActor* Enemigo);

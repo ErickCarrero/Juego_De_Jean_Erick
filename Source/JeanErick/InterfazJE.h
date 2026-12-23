@@ -71,6 +71,11 @@ public:
 	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	enum class EPrueba { Herir, Curar, Recargar, Pacifico, Marcar, Volver, Inicio, FPS };
 	void Probar(EPrueba Accion);
+	enum class ELab { Campo, Equipo, Reliquias, Llaves, Atributos, Fauna };
+	void ProbarCatalogo(ELab Tipo,int32 Id,class UDatosObjetoJE* Objeto=nullptr);
+	TMap<int32,float> BasesPrueba;
+	TArray<TWeakObjectPtr<AEnemigoJE>> FaunaPrueba;
+	int32 NivelPrueba=1;
 	FText Diagnostico() const;
 	FString ResultadoPrueba;
 	TOptional<FTransform> MarcaPrueba;

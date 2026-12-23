@@ -2,6 +2,8 @@
 #include "InternetVeta.h"
 #include "ModeloSelectorJE.h"
 #include "Sistema/EquipoJE.h"
+#include "Sistema/PartidaJE.h"
+#include "Sistema/DatosJE.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
@@ -418,6 +420,14 @@ void SMenuJuego::EnfocarPrimero()
 void SMenuJuego::Volver()
 {
 	const EPantallaMenu Raiz = bPrincipal ? EPantallaMenu::Principal : EPantallaMenu::Pausa;
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(Pantalla==EPantallaMenu::Pruebas && PaginaPrueba!=0)
+	{
+		PaginaPrueba=0;
+		Mostrar(Pantalla);
+		return;
+	}
+#endif
 	if (Pantalla != Raiz)
 	{
 		Mostrar(Raiz);
@@ -775,7 +785,77 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Fila->AddSlot().AutoWidth()[Opcion(Der,Dos)];
 		Lista->AddSlot().AutoHeight()[Fila];
 	};
+	using L=UInterfazJE::ELab;
+	const L Pag=static_cast<L>(PaginaPrueba);
+	const TCHAR* ES[] = {TEXT("Campo"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos")};
+	const TCHAR* US[] = {TEXT("Field"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies")};
 	if(Solo)
+	{
+		auto Tabs=SNew(SHorizontalBox);
+		for(int32 J=0;J<6;++J)
+		{
+			Tabs->AddSlot().FillWidth(1).Padding(0,0,5,0)[SNew(SButton)
+				.ButtonColorAndOpacity(J==PaginaPrueba?EstiloUI::Ambar:FLinearColor(.06f,.12f,.18f))
+				.HAlign(HAlign_Center).ContentPadding(FMargin(2,8))
+				.OnClicked_Lambda([this,J](){PaginaPrueba=J; if(Interfaz.IsValid()) Interfaz->ResultadoPrueba.Reset(); Mostrar(EPantallaMenu::Pruebas);return FReply::Handled();})
+				[EstiloUI::Texto(EN?US[J]:ES[J],15,J==PaginaPrueba?EstiloUI::Ambar:EstiloUI::Claro)]];
+		}
+		Lista->AddSlot().AutoHeight().Padding(0,0,0,8)[Tabs];
+	}
+	if(Solo && Pag!=L::Campo)
+	{
+		auto Scroll=SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll);
+		TSharedPtr<SHorizontalBox> Fila;
+		int32 Num=0;
+		auto Add=[&](FString Nombre,int32 Id,UDatosObjetoJE* D=nullptr)
+		{
+			if(Num++%2==0) Scroll->AddSlot()[SAssignNew(Fila,SHorizontalBox)];
+			TStrongObjectPtr<UDatosObjetoJE> Ob(D);
+			auto B=Boton(Nombre,[I,Pag,Id,Ob](){if(I.IsValid()) I->ProbarCatalogo(Pag,Id,Ob.Get());},!Primero.IsValid());
+			if(D) B->SetToolTipText(D->Descripcion);
+			Fila->AddSlot().AutoWidth().Padding(0,0,10,0)[B];
+		};
+		FString Nota;
+		if(Pag==L::Equipo || Pag==L::Reliquias)
+		{
+			Nota=Pag==L::Equipo?(EN?TEXT("Equip immediately · replaces the current slot"):TEXT("Equipar ahora · reemplaza la pieza de esa ranura")):
+				(EN?TEXT("Add one copy · hover for details"):TEXT("Añadir una copia · pasa el cursor para ver el efecto"));
+			auto Objetos=ULibreriaPartidaJE::ObjetosDePartida();
+			if(Pag==L::Equipo)
+				for(int32 J=0;J<UComponenteEquipoJE::TotalVeta;++J)
+					if(auto* Pieza=UComponenteEquipoJE::PiezaVeta(J)) Objetos.AddUnique(Pieza);
+			Objetos.Remove(nullptr);
+			Objetos.Sort([](const UDatosObjetoJE& X,const UDatosObjetoJE& Y){return X.Nombre.ToString()<Y.Nombre.ToString();});
+			for(auto* D:Objetos) if(D && D->IsA<UDatosEquipoJE>()==(Pag==L::Equipo)) Add(IdiomaJE::Tr(D->Nombre.ToString()),0,D);
+		}
+		if(Pag==L::Llaves)
+		{
+			Nota=EN?TEXT("Temporary keys are used first"):TEXT("Las llaves temporales se consumen primero");
+			Add(EN?TEXT("Common +1"):TEXT("Común +1"),0);Add(EN?TEXT("Rare +1"):TEXT("Rara +1"),1);
+			Add(EN?TEXT("Epic +1"):TEXT("Épica +1"),2);Add(EN?TEXT("All +5"):TEXT("Todas +5"),3);
+			Add(EN?TEXT("Clear test keys"):TEXT("Retirar temporales"),4);
+		}
+		if(Pag==L::Atributos)
+		{
+			Nota=EN?TEXT("Adjust base values · equipment stays active"):TEXT("Valores base · conservas las bonificaciones de equipo");
+			Add(EN?TEXT("Max HP +50"):TEXT("Vida máxima +50"),0);Add(EN?TEXT("Damage +25%"):TEXT("Daño +25%"),1);
+			Add(EN?TEXT("Defense +10"):TEXT("Defensa +10"),2);Add(EN?TEXT("Critical chance +10%"):TEXT("Crítico +10%"),3);
+			Add(EN?TEXT("Attack speed +10%"):TEXT("Vel. ataque +10%"),4);Add(EN?TEXT("Movement +10%"):TEXT("Movimiento +10%"),5);
+			Add(EN?TEXT("Jump +10%"):TEXT("Salto +10%"),6);Add(EN?TEXT("Cooldown -10%"):TEXT("Recarga -10%"),7);
+			Add(EN?TEXT("Regen +2 HP/s"):TEXT("Regeneración +2 HP/s"),8);Add(EN?TEXT("Restore stats"):TEXT("Restaurar atributos"),9);
+		}
+		if(Pag==L::Fauna)
+		{
+			Nota=EN?TEXT("Spawn ahead · face open ground · up to 12"):TEXT("Aparecen al frente · mira hacia terreno libre · máximo 12");
+			Add(EN?TEXT("Stalker"):TEXT("Acechador"),0);Add(EN?TEXT("Smelter"):TEXT("Fundidor"),1);
+			Add(EN?TEXT("Moth"):TEXT("Polilla"),2);Add(TEXT("Huso"),3);Add(EN?TEXT("Widow"):TEXT("Viuda"),4);Add(TEXT("Nahra"),5);
+			Add(EN?TEXT("Level -1"):TEXT("Nivel -1"),6);Add(EN?TEXT("Level +1"):TEXT("Nivel +1"),7);
+			Add(EN?TEXT("Clear spawns"):TEXT("Retirar invocados"),8);
+		}
+		Lista->AddSlot().AutoHeight().Padding(0,0,0,6)[EstiloUI::Texto(Nota,15,EstiloUI::Claro)];
+		Lista->AddSlot().AutoHeight()[SNew(SBox).MaxDesiredHeight(320)[Scroll]];
+	}
+	else if(Solo)
 	{
 		Par(EN?TEXT("Set HP to 25%"):TEXT("Vida al 25%"),A::Herir,EN?TEXT("Full health"):TEXT("Recuperar vida"),A::Curar);
 		Par(EN?TEXT("Reset cooldowns"):TEXT("Recargar habilidades"),A::Recargar,EN?TEXT("Toggle peaceful mode"):TEXT("Alternar modo pacífico"),A::Pacifico);
@@ -790,7 +870,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	Lista->AddSlot().AutoHeight().Padding(0,12,0,0)[SNew(STextBlock).Font(EstiloUI::Titular(15)).ColorAndOpacity(EstiloUI::Ambar)
 		.Text_Lambda([I,EN](){return FText::FromString(I.IsValid() && !I->ResultadoPrueba.IsEmpty()?I->ResultadoPrueba:
 			(EN?TEXT("F7   /   Return to game"):TEXT("F7   /   Volver al juego")));})];
-	return CrearPanel(EN?TEXT("DEBUG    /    FIELD TESTS"):TEXT("PRUEBAS    /    CAMPO"),960,Lista);
+	return CrearPanel(EN?TEXT("DEBUG    /    LAB"):TEXT("PRUEBAS    /    LABORATORIO"),960,Lista);
 }
 #endif
 

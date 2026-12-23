@@ -29,6 +29,10 @@
 #include "IdiomaJE.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Sistema/EquipoJE.h"
+#include "Sistema/PartidaJE.h"
+#include "Sistema/ComponenteProgresionJE.h"
+#include "Sistema/AtributosJE.h"
+#include "AracnidoVeta.h"
 #include "MenuJuego.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -597,8 +601,50 @@ void UInterfazJE::PrepararPrueba()
 			}
 			UE_LOG(LogTemp,Display,TEXT("DEBUG_JE vida=%d recarga=%d marca=%d"),Baja && Kit()->VidaActual()==Kit()->VidaMaxima(),Kit()->CdPaso==0,MarcaPrueba.IsSet() && Kit()->Personaje()->GetActorLocation().Equals(MarcaPrueba->GetLocation(),1.f));
 		});
-		En(6.f,[Tecla](){Tecla(EKeys::F7);});
-		En(8.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
+		if(GetWorld()->GetNetMode()==NM_Standalone)
+		{
+			for(int32 J=1;J<=5;++J)
+			{
+				En(5.f+2*J,[this,J](){if(Menu.IsValid()){ResultadoPrueba.Reset();Menu->PaginaPrueba=J;Menu->Mostrar(EPantallaMenu::Pruebas);}});
+				En(6.f+2*J,[Foto,J](){Foto(*FString::Printf(TEXT("lab%d"),J));});
+			}
+			En(17.f,[this,Kit](){
+				auto* K=Kit();
+				if(!K || !K->DatosProgresion() || !K->DatosPartida()) return;
+				auto* G=K->DatosProgresion();
+				const float Base=K->VidaMaxima();
+				for(int32 J=0;J<9;++J) ProbarCatalogo(ELab::Atributos,J);
+				const bool Sube=K->VidaMaxima()>Base;
+				ProbarCatalogo(ELab::Atributos,9);
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE stats=%d"),Sube && K->VidaMaxima()==Base);
+				TActorIterator<APlanetaMinas> M(GetWorld());
+				if(M)
+				{
+					const int32 Antes=M->NumeroLlaves(2);
+					ProbarCatalogo(ELab::Llaves,3);
+					const bool Suma=M->NumeroLlaves(2)==Antes+5;
+					ProbarCatalogo(ELab::Llaves,4);
+					UE_LOG(LogTemp,Display,TEXT("LAB_JE llaves=%d"),Suma && M->NumeroLlaves(2)==Antes);
+				}
+				for(bool Equipo:{true,false}) for(auto* D:ULibreriaPartidaJE::ObjetosDePartida())
+				{
+					if(D->IsA<UDatosEquipoJE>()!=Equipo) continue;
+					ProbarCatalogo(Equipo?ELab::Equipo:ELab::Reliquias,0,D);
+					UE_LOG(LogTemp,Display,TEXT("LAB_JE equipo=%d resultado=%s copias=%d"),Equipo,*ResultadoPrueba,G->Copias(D));
+					break;
+				}
+				ProbarCatalogo(ELab::Equipo,0,UComponenteEquipoJE::PiezaVeta(0));
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE veta=%s"),*ResultadoPrueba);
+				for(int32 J=0;J<=5;++J)
+				{
+					ProbarCatalogo(ELab::Fauna,J);
+					UE_LOG(LogTemp,Display,TEXT("LAB_JE tipo=%d cantidad=%d"),J,FaunaPrueba.Num());
+					ProbarCatalogo(ELab::Fauna,8);
+				}
+			});
+		}
+		En(19.f,[Tecla](){Tecla(EKeys::F7);});
+		En(21.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
 		return;
 	}
 #endif
@@ -1341,6 +1387,101 @@ void UInterfazJE::PrepararPrueba()
 }
 
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
+{
+	auto* K=Kit();
+	auto* PC=Jugador();
+	if(GetWorld()->GetNetMode()!=NM_Standalone || !PC || !PC->IsLocalController() || !K) return;
+	const bool EN=IdiomaJE::Ingles();
+	ResultadoPrueba=EN?TEXT("Unavailable right now"):TEXT("No disponible ahora");
+	auto* C=K->Personaje();
+	if(!C || C!=PC->GetPawn() || K->EstaMuerto()) return;
+	auto* P=K->DatosPartida();
+	auto* G=K->DatosProgresion();
+	TActorIterator<APlanetaMinas> Mina(GetWorld());
+	if((Tipo==ELab::Equipo || Tipo==ELab::Reliquias) && IsValid(Objeto) && P)
+	{
+		const FString Nombre=IdiomaJE::Tr(Objeto->Nombre.ToString());
+		if(!P->Ganar(Objeto)) ResultadoPrueba=EN?TEXT("Limit reached or incompatible"):TEXT("Límite alcanzado o pieza incompatible");
+		else ResultadoPrueba=Nombre+(Tipo==ELab::Equipo?(EN?TEXT("   /   Equipped"):TEXT("   /   Equipado")):FString::Printf(TEXT("   x%d"),P->Copias(Objeto)));
+	}
+	if(Tipo==ELab::Llaves && Mina && Id>=0 && Id<=4)
+	{
+		for(int32 J=0;J<3;++J)
+		{
+			int32& N=Mina->LlavesPrueba[J];
+			N=Id==4?0:FMath::Min(999,N+(Id==3?5:int32(J==Id)));
+		}
+		ResultadoPrueba=JE_FORMATO("Común %d    Rara %d    Épica %d","Common %d    Rare %d    Epic %d",Mina->NumeroLlaves(0),Mina->NumeroLlaves(1),Mina->NumeroLlaves(2));
+	}
+	if(Tipo==ELab::Atributos && G && Id>=0 && Id<=9)
+	{
+		using A=UAtributosJE;
+		struct FAjuste { FGameplayAttribute Campo; float Paso,Tope; };
+		const FAjuste Tabla[]={
+			{A::GetVidaMaxAttribute(),50,5000},{A::GetMultDanoAttribute(),.25f,20},{A::GetDefensaAttribute(),10,500},
+			{A::GetProbCriticoAttribute(),.1f,1},{A::GetVelocidadAtaqueAttribute(),.1f,A::TopeVelocidadAtaque},
+			{A::GetVelocidadMovAttribute(),.1f,A::TopeVelocidadMov},{A::GetMultSaltoAttribute(),.1f,A::TopeMultSalto},
+			{A::GetReduccionEnfriamientoAttribute(),.1f,A::TopeReduccionEnfriamiento},{A::GetRegeneracionAttribute(),2,100}};
+		if(Id==UE_ARRAY_COUNT(Tabla))
+		{
+			for(const auto& Par:BasesPrueba) G->FijarBase(Tabla[Par.Key].Campo,Par.Value);
+			BasesPrueba.Reset();
+			ResultadoPrueba=EN?TEXT("Base stats restored"):TEXT("Atributos base restaurados");
+			return;
+		}
+		const auto& T=Tabla[Id];
+		const float Base=G->Base(T.Campo);
+		if(Base>=T.Tope-KINDA_SMALL_NUMBER){ResultadoPrueba=EN?TEXT("Limit reached"):TEXT("Límite alcanzado");return;}
+		if(!BasesPrueba.Contains(Id)) BasesPrueba.Add(Id,Base);
+		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
+		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
+	}
+	if(Tipo!=ELab::Fauna || Id<0 || Id>8) return;
+	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
+	if(Id==8)
+	{
+		for(auto& E:FaunaPrueba) if(E.IsValid()) E->Destroy();
+		FaunaPrueba.Reset();
+		ResultadoPrueba=EN?TEXT("Test enemies cleared"):TEXT("Enemigos de prueba retirados");
+		return;
+	}
+	if(Id>=6)
+	{
+		NivelPrueba=FMath::Clamp(NivelPrueba+(Id==6?-1:1),1,50);
+		ResultadoPrueba=JE_FORMATO("Nivel de aparición   %d","Spawn level   %d",NivelPrueba);
+		return;
+	}
+	if(FaunaPrueba.Num()>=12){ResultadoPrueba=EN?TEXT("Clear test enemies first"):TEXT("Retira primero los enemigos de prueba");return;}
+	const FVector Origen=C->GetActorLocation();
+	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
+	const float Radio=Id==5?165.f:62.f;
+	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f})
+	{
+		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450);
+		FHitResult H;
+		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
+			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
+		const FVector Suelo=H.ImpactPoint;
+		const float Alto=Id==5?200.f:Id==2?155.f:100.f;
+		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
+		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40));
+		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass()};
+		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if(!E) continue;
+		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
+		E->FinishSpawning(T);
+		if(!IsValid(E)) continue;
+		E->EscalarNivel(NivelPrueba);
+		if(Mina && Mina->Pacifico()) E->PausarHostilidad(true);
+		FaunaPrueba.Add(E);
+		ResultadoPrueba=JE_FORMATO("Nivel %d    /    Enemigos de prueba %d de 12","Level %d    /    Test enemies %d of 12",NivelPrueba,FaunaPrueba.Num());
+		return;
+	}
+	ResultadoPrueba=EN?TEXT("Find more open ground"):TEXT("Busca un espacio más amplio");
+}
+
 FText UInterfazJE::Diagnostico() const
 {
 	const UKitFilo* K=Kit();
