@@ -1,4 +1,59 @@
 // Los pedidos individuales usan la mercancía real del perfil, sin duplicar existencias.
+void ANaveTiendaBlockout::ActualizarMorral(APawn* Peon)
+{
+	const FString Cmd=FCommandLine::Get();
+	const bool Ensayo=(Cmd.Contains(TEXT("-Prueba")) || Cmd.Contains(TEXT("-Fotos")) || Cmd.Contains(TEXT("-ValidarVeta"))) && !Cmd.Contains(TEXT("-MorralQA"));
+	if(Ensayo || !Base.IsValid() || GetNetMode()!=NM_Standalone || FParse::Param(*Cmd,TEXT("RedVeta"))) return;
+	// Al empezar en el puerto y en cada regreso la tienda abre sola, igual que en patrulla. E en la puerta la cierra.
+	if(const int32 Mundo=Base->MundoActual();Mundo!=MundoVisto)
+	{
+		MundoVisto=Mundo;
+		if(Mundo==ANaveBase::MundoPuerto && !bTiendaAbierta) AbrirCerrarTienda();
+	}
+	auto* K=Peon->FindComponentByClass<UKitFilo>();
+	if(!K || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta) return;
+	const bool EN=IdiomaJE::Ingles();
+	if(K->EstaMuerto())
+	{
+		if(!EnMorral()) return;
+		Morral=FIntVector::ZeroValue;
+		ResumenCiclo=EN?TEXT("Ingredients lost"):TEXT("Perdiste los ingredientes del morral");
+		HastaResumen=GetWorld()->GetTimeSeconds()+5;
+		GuardarEconomia();
+		return;
+	}
+	if(EnMorral()>=CupoMorral) return;
+	for(TActorIterator<AMuestraVendible> It(GetWorld());It;++It)
+	{
+		if(It->EstaCargada() || It->bEnJaula || It->bSoltadaAMano || It->GetAttachParentActor()) continue;
+		if(FVector::DistSquared(It->GetActorLocation(),Peon->GetActorLocation())>FMath::Square(190.)) continue;
+		const int I=It->Nombre==TEXT("Hongo brillante")?0:It->Nombre==TEXT("Huevo de bicho")?1:It->Nombre==TEXT("Brasa de fundidor")?2:-1;
+		if(I<0) continue;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(MorralVeta),false,Peon);
+		Q.AddIgnoredActor(*It);
+		if(GetWorld()->LineTraceTestByChannel(Peon->GetActorLocation()+FVector(0,0,35),It->GetActorLocation(),ECC_Visibility,Q)) continue;
+		++Morral[I];
+		ResumenCiclo=FString::Printf(TEXT("+1 %s"),*IdiomaJE::Tr(It->Nombre));
+		HastaResumen=GetWorld()->GetTimeSeconds()+3;
+		AudioJE::Local(Peon,TEXT("Objetos_Tomar"));
+		UE_LOG(LogTemp,Display,TEXT("MORRAL %d,%d,%d"),Morral.X,Morral.Y,Morral.Z);
+		It->Destroy();
+		GuardarEconomia();
+		return;
+	}
+}
+
+AMuestraVendible* ANaveTiendaBlockout::SacarDelMorral()
+{
+	const int I=Morral.X?0:Morral.Y?1:Morral.Z?2:-1;
+	auto* M=I<0?nullptr:GetWorld()->SpawnActor<AMuestraVendible>();
+	if(!M) return nullptr;
+	--Morral[I];
+	M->Configurar(I==0?TEXT("Hongo brillante"):I==1?TEXT("Huevo de bicho"):TEXT("Brasa de fundidor"),I==0?35:I==1?95:55,
+		MallaCubo.Get(),nullptr,FVector(.32,.32,.38),true);
+	return M;
+}
+
 bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 {
 	const bool EN=IdiomaJE::Ingles();
@@ -32,7 +87,16 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	if(!EnSala && !FaseSolo && !FilaSolo.X) return false;
 	if(!FilaSolo.X)
 	{
-		CartaSolo=EN?TEXT("Open the shop to take orders"):TEXT("Abre la tienda para recibir pedidos");
+		CartaSolo=bTiendaAbierta?CocinaJE::Estado(FilaSolo,PlatoSolo):EN?TEXT("Open the shop to take orders"):TEXT("Abre la tienda para recibir pedidos");
+		if(bTiendaAbierta) return false;
+		// La cocina no se queda muda con la tienda cerrada: se abre desde cualquier estación.
+		for(int I=1;I<=3;++I)
+			if(FVector::Dist(Peon->GetActorLocation(),PuestoPuerto(I))<237)
+			{
+				AyudaCarretilla=EN?TEXT("[E] Open the shop"):TEXT("[E] Abrir la tienda");
+				if(Usar) AbrirCerrarTienda();
+				return true;
+			}
 		return false;
 	}
 	int Puesto=0;
@@ -41,7 +105,8 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		const FVector D=GetActorTransform().InverseTransformVector(Peon->GetActorLocation()-PuestoPuerto(I));
 		if(D.Size()<237 && FMath::Abs(D.Y)<181) Puesto=I;
 	}
-	FIntPoint H(0,0),V(0,0),B(0,0);
+	FIntPoint H(Morral.X,0),V(Morral.Y,0),B(Morral.Z,0);
+	const int DelMorral=R.Hongo&&Morral.X?0:R.Huevo&&Morral.Y?1:R.Brasa&&Morral.Z?2:-1;
 	AMuestraVendible* Ingrediente=nullptr;
 	auto Contar=[&](AMuestraVendible* M)
 	{
@@ -50,7 +115,8 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		if(M->Nombre==TEXT("Huevo de bicho")) { ++V.X; if(R.Huevo && !Ingrediente) Ingrediente=M; }
 		if(M->Nombre==TEXT("Brasa de fundidor")) { ++B.X; if(R.Brasa && !Ingrediente) Ingrediente=M; }
 	};
-	if(!FaseSolo)
+	if(FaseSolo) H=V=B=FIntPoint::ZeroValue;
+	else
 	{
 		Contar(Cargada.Get());
 		for(int I=0;I<Base->NumGuardadas();++I) Contar(Base->GuardadaEnOrden(I));
@@ -86,7 +152,10 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	if(!FaseSolo && Puesto!=3)
 	{
 		const bool Aqui=Puesto==(R.Paso?1:2);
-		if(!Ingrediente) AyudaCarretilla=EN?TEXT("Bring ingredient in hand or locker"):TEXT("Trae el ingrediente en mano o en el casillero");
+		const bool Hay=Ingrediente || DelMorral>=0;
+		if(!Hay) AyudaCarretilla=R.Hongo?(EN?TEXT("Missing: Glowing mushroom · Hunt Moths in Veta-9"):TEXT("Falta: Hongo brillante · Lo deja la Polilla en Veta-9")):
+			R.Huevo?(EN?TEXT("Missing: Bug egg · Hunt Stalkers in Veta-9"):TEXT("Falta: Huevo de bicho · Lo deja el Acechador en Veta-9")):
+			(EN?TEXT("Missing: Smelter ember · Hunt Smelters in Veta-9"):TEXT("Falta: Brasa de fundidor · La deja el Fundidor en Veta-9"));
 		else if(!Aqui) AyudaCarretilla=R.Paso?(EN?TEXT("Prep first"):TEXT("Ve a Preparar")):(EN?TEXT("Use blender"):TEXT("Ve a Licuar"));
 		else AyudaCarretilla=R.Paso?(EN?TEXT("[E] Prepare"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
 		AyudaCarretilla+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
@@ -95,11 +164,13 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 			CocinaJE::Despachar(FilaSolo);
 			PlatoSolo=CocinaJE::Siguiente(PlatoSolo,Ciclo);
 		}
-		else if(Usar && Aqui && Ingrediente)
+		else if(Usar && Aqui && Hay)
 		{
-			if(Cargada.Get()==Ingrediente) Cargada.Reset();
+			// Primero lo que está en la mano, después el morral y por último el casillero.
+			if(Ingrediente && Cargada.Get()==Ingrediente) { Cargada.Reset(); Ingrediente->Destroy(); }
+			else if(DelMorral>=0) --Morral[DelMorral];
 			else if(!Base->RetirarIngrediente(Ingrediente)) return true;
-			Ingrediente->Destroy();
+			else Ingrediente->Destroy();
 			FaseSolo=R.Paso?1:2;
 			FinSolo=Ahora+3;
 		}

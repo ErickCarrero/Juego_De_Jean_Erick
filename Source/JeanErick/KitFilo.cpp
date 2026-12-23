@@ -3107,7 +3107,9 @@ void UKitFilo::PrepararVistas()
 			Camara->TargetArmLength = 470.f;
 			Camara->bUsePawnControlRotation = false;
 			Camara->SetUsingAbsoluteRotation(true);
-			Camara->SetWorldRotation(FRotator(-9.f,135.f,0.f));
+			float Lado=135.f;
+			FParse::Value(FCommandLine::Get(),TEXT("PosturaYaw="),Lado);
+			Camara->SetWorldRotation(FRotator(-9.f,Lado,0.f));
 		}
 		auto Ver = [this](const TCHAR* Nombre)
 		{
@@ -3617,7 +3619,8 @@ void UKitFilo::MoverManto(float Dt)
 	SesgoManto=FMath::FInterpTo(SesgoManto,FMath::Clamp(float(-V.Y/750.),-.85f,.85f),Dt,5.f);
 	const float K=FMath::Clamp(VueloManto,0.f,1.f);
 	auto* M=C->GetMesh();
-	M->SetMorphTarget(TEXT("Caida"),1.f-K);
+	// En reposo la tela cuelga pegada a la espalda. Los huesos con física añaden el vaivén.
+	M->SetMorphTarget(TEXT("Caida"),1.65f*(1.f-K));
 	M->SetMorphTarget(TEXT("Vuelo"),K);
 	M->SetMorphTarget(TEXT("Sesgo"),SesgoManto+.11f*FMath::Sin(2.8f*Reloj));
 	M->SetMorphTarget(TEXT("Onda"),(.18f+.64f*K)*FMath::Sin(4.1f*Reloj+2.f*K));

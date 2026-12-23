@@ -83,7 +83,7 @@ inline bool Compras(int Plato,int Ciclo,bool EnMarcha,const FIntVector& Tengo,FS
 	FIntVector Pide(0,0,0);
 	if(EnMarcha) Plato=Siguiente(Plato,Ciclo);
 	for(int I=0;I<3;++I,Plato=Siguiente(Plato,Ciclo)) Pide+=FIntVector(Menu[Plato].Hongo,Menu[Plato].Huevo,Menu[Plato].Brasa);
-	const TCHAR* Nombres[]={EN?TEXT("Mushroom"):TEXT("Hongo"),EN?TEXT("Egg"):TEXT("Huevo"),EN?TEXT("Ember"):TEXT("Brasa")};
+	const TCHAR* Nombres[]={EN?TEXT("Mushroom"):TEXT("Hongo"),EN?TEXT("Bug egg"):TEXT("Huevo de bicho"),EN?TEXT("Ember"):TEXT("Brasa")};
 	Texto=EN?TEXT("Next orders"):TEXT("Próximos pedidos");
 	bool Listo=true;
 	for(int I=0;I<3;++I)

@@ -437,6 +437,13 @@ private:
 	int32 PlatoSolo=0,FaseSolo=0,ServidosSolo=0;
 	float FinSolo=0;
 	bool AtenderPedido(APawn* Peon,bool Usar,bool Cambiar);
+	/** Ingredientes de cocina que se llevan encima (hongos, huevos, brasas). Se pierden al morir en la mina. PROVISIONAL. */
+	static constexpr int32 CupoMorral=6;
+	FIntVector Morral=FIntVector::ZeroValue;
+	int32 EnMorral() const { return Morral.X+Morral.Y+Morral.Z; }
+	void ActualizarMorral(APawn* Peon);
+	AMuestraVendible* SacarDelMorral();
+	int32 MundoVisto=-1;
 	double ConfirmarAbandonoHasta=-1;
 	bool bPidioUsar = false;
 

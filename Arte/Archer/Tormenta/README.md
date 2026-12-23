@@ -6,6 +6,14 @@ En el aire, mantener F suspende al arquero y permite apuntar con la cámara. Sol
 
 La capa de SKM_EclipseViento conserva el esqueleto de Eclipse. Las cuatro claves de forma afectan la tela y los lazos. Caida y Vuelo se combinan mediante un resorte amortiguado que responde a la velocidad vertical y horizontal. Sesgo añade arrastre lateral y Onda aporta movimiento residual. Es una aproximación visual de la gravedad, sin colisiones por vértice. La escena de Blender enseña extremos del movimiento en los cuadros 1 y 49.
 
+### Huesos de tela
+
+Capa.py abre Viento.blend sin modificarlo y añade cinco cadenas de cuatro huesos: `manto_der`, `manto_medio` y `manto_izq` en la espalda, y `lazo_a` y `lazo_b` en las cintas del cuello. ABP_Filo las mueve con AnimDynamics, igual que la bufanda de Filo, con esferas en el torso y las piernas para que la capa no las cruce. Las formas de viento siguen por debajo y las cintas dependen solo de la física. La malla de Filo no tiene esos huesos y los nodos se saltan.
+
+- `blender -b Arte/Archer/Tormenta/Viento.blend -P Arte/Archer/Tormenta/Capa.py` escribe Capa.blend y SKM_EclipseViento.fbx.
+- ImportarCapa.py importa la malla y guarda el esqueleto. Después, Tools/ConstruirAnimFilo.py rehace ABP_Filo.
+- Revisar con `-PruebaVistas -ArcherQA` y `-PruebaVistas -ArcherQA -PruebaPostura -PosturaYaw=20` (de espaldas).
+
 ![Caída](Viento1.png) ![Vuelo](Viento49.png)
 
 Generar siempre en directorios nuevos y comparar los resultados antes de reemplazar cualquier edición a mano.

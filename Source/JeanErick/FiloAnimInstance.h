@@ -93,6 +93,7 @@ public:
 	float ManosLibres = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	float CarreraKatana = 0.f;
+	float PesoNinja = 0.f;
 	/** Rotacion del hueso root en espacio de la malla: giro en el sitio + inclinacion en curvas y arranques. */
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	FRotator GiroRaiz = FRotator::ZeroRotator;

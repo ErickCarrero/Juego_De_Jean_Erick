@@ -97,15 +97,15 @@ AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector P
 	const int32 Valor=Aire ? 70 : Metal ? 45 : 95;
 	if(!bCaptura && (Aire || Metal))
 	{
-		// La caza abastece la cocina, salvo que el encargo activo pida el mineral de esa criatura.
+		// La caza abastece la cocina. Si el encargo activo pide el mineral de esa criatura, deja las dos cosas.
 		FString Pedido;
 		for(TActorIterator<ANaveTiendaBlockout> It(Animal->GetWorld());It;++It){Pedido=It->MaterialPedido();break;}
-		if(Pedido!=(Aire ? TEXT("Cristal raro") : TEXT("Chatarra")))
-		{
-			M->Configurar(Aire ? TEXT("Hongo brillante") : TEXT("Brasa de fundidor"),Aire ? 35 : 55,
+		const bool Mineral=Pedido==(Aire ? TEXT("Cristal raro") : TEXT("Chatarra"));
+		auto* Comida=Mineral ? Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos+Animal->GetActorRightVector()*55.f,FRotator::ZeroRotator,Params) : M;
+		if(Comida)
+			Comida->Configurar(Aire ? TEXT("Hongo brillante") : TEXT("Brasa de fundidor"),Aire ? 35 : 55,
 				LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.32,.32,.38),true);
-			return M;
-		}
+		if(!Mineral) return M;
 	}
 	M->Configurar(bCaptura ? FString(TEXT("Jaula · "))+Tipo : FString(Aire ? TEXT("Cristal raro") : Metal ? TEXT("Chatarra") : TEXT("Huevo de bicho")),
 		bCaptura ? Valor*3 : Valor, LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
@@ -335,6 +335,7 @@ bool AMuestraVendible::Soltar(const FVector& Donde)
 		if (GetWorld()->SweepTestByChannel(Origen,Destino,FQuat::Identity,ECC_PhysicsBody,Caja,Q)) continue;
 		SetActorTickEnabled(false);
 		bCargada = false;
+		bSoltadaAMano = true;
 		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 		AudioJE::Mundo(this,TEXT("Objetos_Soltar"),Destino);
 		SetActorLocation(Destino,false,nullptr,ETeleportType::TeleportPhysics);

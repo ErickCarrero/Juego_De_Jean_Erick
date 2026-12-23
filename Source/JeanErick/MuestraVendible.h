@@ -45,6 +45,7 @@ public:
 	/** Segundos que lleva madurando en una jaula. */
 	float TiempoEnJaula = 0.f;
 	bool bEnJaula = false;
+	bool bSoltadaAMano = false; // Lo que el jugador suelta no vuelve solo al morral.
 	bool GuardadaPorArcher = false; // Solo la autoridad de patrulla asigna la carga del vagón.
 	FVector EscalaBase = FVector(0.35f);
 

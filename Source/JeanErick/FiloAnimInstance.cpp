@@ -401,11 +401,14 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
 	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
 	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
-	bBusquedaSprint = bBusquedaActiva && Kit && Kit->EsArcher();
+	// Con la hoja fuera Filo corre rápido con la espada atrás. La postura ninja entera es solo con la katana guardada.
+	const auto* EquipoNinja = Kit && !Kit->EsArcher() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+	const bool bNinja = EquipoNinja && EquipoNinja->EstaEnvainada();
+	PesoNinja = FMath::Lerp(PesoNinja, bNinja ? 1.f : 0.f, 1.f-FMath::Exp(-9.f*Dt));
+	bBusquedaSprint = bBusquedaActiva && !bNinja;
 	const float Alerta = Kit && Kit->EnArmas() && bEnSuelo ? 1.f : 0.f;
-	// La carrera de Shift es la ninja completa: espalda baja y los dos brazos atrás con la katana.
-	// Las capas de torso solo valen para el trote. Archer conserva las suyas.
-	const float SinNinja = Kit && !Kit->EsArcher() ? 1.f-FMath::SmoothStep(.1f,.8f,IntensidadSprint) : 1.f;
+	// La postura ninja ocupa todo el cuerpo: las capas de torso se retiran mientras dura. Archer conserva las suyas.
+	const float SinNinja = 1.f-PesoNinja*FMath::SmoothStep(.1f,.8f,IntensidadSprint);
 	const float Carrera = FMath::SmoothStep(190.f, 730.f, Velocidad);
 	const float Tasa = Alerta > 0.f ? 17.f : 10.f;
 	PesoEnArmas = FMath::Lerp(PesoEnArmas, Alerta*(1.f-.78f*Carrera)*SinNinja,1.f-FMath::Exp(-Tasa*Dt));

@@ -673,9 +673,9 @@ namespace ConstructorFilo
 				FindFProperty<FObjectPropertyBase>(Campo->Struct,TEXT("Database"))->SetObjectPropertyValue_InContainer(Datos,Biblioteca);
 				FindFProperty<FFloatProperty>(Campo->Struct,TEXT("BlendTime"))->SetPropertyValue_InContainer(Datos,.135f);
 				FindFProperty<FFloatProperty>(Campo->Struct,TEXT("SearchThrottleTime"))->SetPropertyValue_InContainer(Datos,.033f);
-				*FindFProperty<FStructProperty>(Campo->Struct,TEXT("PlayRate"))->ContainerPtrToValuePtr<FFloatInterval>(Datos)=FFloatInterval(.84f,1.16f);
+				*FindFProperty<FStructProperty>(Campo->Struct,TEXT("PlayRate"))->ContainerPtrToValuePtr<FFloatInterval>(Datos)=FFloatInterval(.84f,b2D ? 1.16f : 1.42f);   // el trote de sprint acelera el paso para no patinar
 			});
-			// En sprint la búsqueda elegía el trote por parecido y tapaba la carrera ninja de Filo.
+			// En la ninja la búsqueda elegía el trote por parecido y tapaba la carrera de Filo.
 			Unir(Variable(G,b2D ? TEXT("bBusquedaActiva") : TEXT("bBusquedaSprint"),-1150,-270),Pin(Selector,TEXT("bActiveValue")));
 			Unir(Salida(Buscar),Pin(Selector,TEXT("BlendPose_0")));
 			Unir(Salida(Mez),Pin(Selector,TEXT("BlendPose_1")));
@@ -796,9 +796,16 @@ namespace ConstructorFilo
 			: FAnimationRuntime::GetComponentSpaceTransformRefPose(R, I).InverseTransformPosition(PuntoComponente);
 	}
 
-	UEdGraphNode* ArmarFisicaCadenas(UEdGraph* AG, const FReferenceSkeleton& R, UEdGraphNode* Ultimo, int32& X)
+	UEdGraphNode* ArmarFisicaCadenas(UEdGraph* AG, const FReferenceSkeleton& R, UEdGraphNode* Ultimo, int32& X, bool bManto = false)
 	{
-		const FCadenaFisica Cadenas[] = {
+		// Capa y cintas de Archer (huesos de Arte/Archer/Tormenta/Capa.py). En la malla de Filo no existen y el nodo se salta.
+		const TArray<FCadenaFisica> Cadenas = bManto ? TArray<FCadenaFisica>{
+			{ TEXT("manto_der"), 4, 1.1f, 11.f, 3.f },
+			{ TEXT("manto_medio"), 4, 1.1f, 11.f, 3.f },
+			{ TEXT("manto_izq"), 4, 1.1f, 11.f, 3.f },
+			{ TEXT("lazo_a"), 4, 0.8f, 30.f, 2.f },
+			{ TEXT("lazo_b"), 4, 1.0f, 30.f, 2.f },
+		} : TArray<FCadenaFisica>{
 			{ TEXT("bufanda_frente"), 4, 1.3f, 24.f, 2.5f },
 			{ TEXT("bufanda_atras"), 3, 0.75f, 27.f, 2.5f },
 			{ TEXT("cinta_a"), 2, 1.1f, 32.f, 1.5f },
@@ -809,12 +816,21 @@ namespace ConstructorFilo
 		};
 		// Esferas del cuerpo en el espacio del componente, en la pose de referencia (cm; +Y adelante, Z arriba).
 		struct FEsfera { const TCHAR* Hueso; FVector Centro; float Radio; };
-		const FEsfera Esferas[] = {
+		TArray<FEsfera> Esferas = {
 			{ TEXT("head"), FVector(0, 0, 165), 12.f },
 			{ TEXT("spine_05"), FVector(0, 0.5f, 129), 14.f },
 			{ TEXT("spine_02"), FVector(0, 0, 108), 12.f },
 			{ TEXT("pelvis"), FVector(0, 0, 98), 13.f },
 		};
+		if (bManto)
+		{
+			// Al correr, las piernas empujan la capa en vez de cruzarla.
+			Esferas.Append({
+				{ TEXT("thigh_l"), FVector(11, 0, 78), 11.f }, { TEXT("thigh_r"), FVector(-11, 0, 78), 11.f },
+				{ TEXT("calf_l"), FVector(12, 0, 48), 10.f }, { TEXT("calf_r"), FVector(-12, 0, 48), 10.f },
+				{ TEXT("calf_l"), FVector(12, 0, 30), 9.f }, { TEXT("calf_r"), FVector(-12, 0, 30), 9.f },
+			});
+		}
 		for (const FCadenaFisica& C : Cadenas)
 		{
 			TArray<int32> Indices;
@@ -876,6 +892,12 @@ namespace ConstructorFilo
 				A.ComponentLinearVelScale = FVector(1.2f, 1.2f, 0.2f);
 				A.ComponentLinearAccScale = FVector(0.4f, 0.4f, 0.25f);
 				A.ComponentAppliedLinearAccClamp = FVector(1100.f, 1100.f, 500.f);
+				if (FString(C.Nombre).StartsWith(TEXT("manto")))
+				{
+					// La capa es larga: en la embestida de la daga llegaba horizontal hasta la cámara.
+					A.ComponentLinearVelScale = FVector(0.8f, 0.8f, 0.2f);
+					A.ComponentAppliedLinearAccClamp = FVector(650.f, 650.f, 350.f);
+				}
 				// En los cortes el torso gira de golpe: sin amortiguar, la tela subia recta y cruzaba el sombrero.
 				A.bOverrideAngularDamping = true;
 				A.AngularDampingOverride = 0.95f;   // fraccion por segundo: con 1 o mas la simulacion se rompe
@@ -897,7 +919,7 @@ namespace ConstructorFilo
 					L.LimitRadius = E.Radio;
 					L.LimitType = ESphericalLimitType::Outer;
 				}
-				if (!FString(C.Nombre).StartsWith(TEXT("pelo")))
+				if (!bManto && !FString(C.Nombre).StartsWith(TEXT("pelo")))
 				{
 					// Plano bajo el ala del sombrero, mirando hacia abajo: la bufanda no lo cruza al agacharse en un corte.
 					A.bUsePlanarLimit = true;
@@ -1138,6 +1160,10 @@ namespace ConstructorFilo
 		X += 350;
 		// 8) Fisica de bufanda, cinta y pelo (sobre la pose final).
 		UEdGraphNode* Final = ArmarFisicaCadenas(AG, Malla->GetRefSkeleton(), Piernas, X);
+		if (USkeletalMesh* Eclipse = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento")))
+		{
+			Final = ArmarFisicaCadenas(AG, Eclipse->GetRefSkeleton(), Final, X, true);
+		}
 		Raiz->NodePosX = X + 50;
 		Unir(Salida(Final), Pin(Raiz, TEXT("Result")));
 		return ABP;

@@ -198,3 +198,11 @@ La cuota inicial es ajustable mediante `je.CuotaInicial`. El saldo y las ventas 
 - En el editor, añadir `-PerfilSinFotos` a la prueba de Archer para evitar que la escritura de capturas introduzca pausas en el perfil.
 - `-game -SinMenu -FotosViaje` comprueba salida y retorno. Las capturas se guardan en Saved/FotosViaje.
 - Consultar Docs/Bioprospectores.md para las limitaciones y comprobaciones manuales.
+
+## Tienda abierta, morral y cocina individual
+
+En solitario la tienda abre sola al empezar en Puerto Madera y en cada regreso, igual que en patrulla. E en la puerta la cierra, y con la tienda cerrada también se abre desde cualquier estación de la cocina. Cada estación dice qué ingrediente falta y qué criatura lo deja.
+
+Los ingredientes de cocina (hongos, huevos y brasas) van a un morral de seis plazas al pasar cerca. PROVISIONAL. Se gastan antes que los del casillero, se guardan con la economía y se pierden al morir en la mina. Lo que se suelta a mano no vuelve al morral. El casillero vacío permite sacarlos uno a uno. Con un encargo de mineral activo, la criatura deja el mineral y el ingrediente.
+
+Las pruebas `-Prueba*`, `-Fotos*` y `-ValidarVeta` conservan la tienda cerrada y no usan el morral. Para esto usar `-SinMenu -CocinaTeclasQA` (camina y pulsa E de verdad, TECLAS_FIN) y `-SinMenu -ValidarVeta -MorralQA` (MORRAL_QA), siempre con `-UserDir=` propio.

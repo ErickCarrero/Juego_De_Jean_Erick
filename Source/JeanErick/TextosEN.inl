@@ -141,6 +141,7 @@
 {TEXT("CARGA   ·   0,8 s"), TEXT("CHARGE   ·   0.8 s")},
 {TEXT("Carga un corte diagonal para aumentar su daño hasta un 60 %. El golpe empuja al rival y lo aturde durante 1,5 s."), TEXT("Charge a diagonal slash for up to 60% more damage. The blow knocks back the target and stuns it for 1.5 s.")},
 {TEXT("Casco"), TEXT("Helmet")},
+{TEXT("[E] Sacar un ingrediente del morral"), TEXT("[E] Take an ingredient out of the pouch")},
 {TEXT("Casillero vacio: guarda aqui lo que no quieras vender"), TEXT("Empty locker · store anything you want to keep")},
 {TEXT("Caza en la Sima · Nahra"), TEXT("Abyss hunt · Nahra")},
 {TEXT("Cénit"), TEXT("Zenith")},

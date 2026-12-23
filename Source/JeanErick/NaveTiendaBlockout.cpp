@@ -1632,6 +1632,7 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	UltimoInventario=InventarioSeguro();
 	GConfig->SetString(SeccionEconomia,TEXT("MercanciaV1"),*UltimoInventario,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
+	for(int I=0;I<3;++I) GConfig->SetInt(SeccionEconomia,*FString::Printf(TEXT("Morral%d"),I),Morral[I],GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("FasePedido"),FaseSolo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Servidos"),ServidosSolo,GGameUserSettingsIni);
 	for(int I=0;I<3;++I) GConfig->SetInt(SeccionEconomia,*FString::Printf(TEXT("Fila%d"),I),FilaSolo[I],GGameUserSettingsIni);
@@ -1680,6 +1681,12 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	LeerTablero();
 	RestaurarInventario(Peon);
 	GConfig->GetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
+	for(int I=0,Cupo=CupoMorral;I<3;++I)
+	{
+		GConfig->GetInt(SeccionEconomia,*FString::Printf(TEXT("Morral%d"),I),Morral[I],GGameUserSettingsIni);
+		Morral[I]=FMath::Clamp(Morral[I],0,Cupo);
+		Cupo-=Morral[I];
+	}
 	GConfig->GetInt(SeccionEconomia,TEXT("FasePedido"),FaseSolo,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Servidos"),ServidosSolo,GGameUserSettingsIni);
 	ServidosSolo=FMath::Clamp(ServidosSolo,0,10000000);
@@ -2030,6 +2037,54 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		if(Reloj>100) GEngine->Exec(World,TEXT("quit"));
 	}
 #endif
+#if !UE_BUILD_SHIPPING
+	// Juega la cocina como una persona: camina con el control del personaje y pulsa la tecla E de verdad.
+	if(FParse::Param(FCommandLine::Get(),TEXT("CocinaTeclasQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Base.IsValid() && World->GetTimeSeconds()>2)
+	{
+		static double Suelta=0,Proxima=0,Parado=0;
+		static int Fotos=0;
+		static FString Ultima;
+		const double T=World->GetTimeSeconds();
+		auto Tecla=[&](EInputEvent Ev)
+		{
+			PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::E,Ev,Ev==IE_Pressed?1.f:0.f,false,FPlatformTime::Cycles64()));
+		};
+		if(Suelta>0 && T>Suelta) { Tecla(IE_Released); Suelta=0; }
+		const FVector L=GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation());
+		const bool Caja=FaseSolo==3;
+		const FVector Fin=GetActorTransform().InverseTransformPosition(Caja?PosicionVentas():PuestoPuerto(PlatoSolo<4?2:FaseSolo?3:1)+FVector(-125,0,0));
+		const bool DentroCocina=L.Y<-960;
+		FVector Meta=Fin;
+		if(Caja==DentroCocina)
+		{
+			// Alinearse con la puerta antes de cruzarla.
+			const bool Alineado=FMath::Abs(L.X-585)<45;
+			Meta=FVector(585,Alineado?(DentroCocina?-820.:-1120.):(DentroCocina?-1120.:-820.),0);
+		}
+		else if(DentroCocina && L.Y>-1500 && L.X<760) Meta=FVector(585,-1560,0);
+		const FVector Falta=(Meta-L)*FVector(1,1,0);
+		const bool Llego=Caja!=DentroCocina && Falta.Size()<(Caja?110:45);
+		if(!Llego)
+		{
+			Jugador->AddMovementInput(GetActorTransform().TransformVectorNoScale(Falta.GetSafeNormal()));
+			Parado=Jugador->GetVelocity().Size2D()<20?Parado+DeltaSeconds:0;
+		}
+		else Parado=0;
+		if(AyudaCarretilla!=Ultima)
+		{
+			Ultima=AyudaCarretilla;
+			UE_LOG(LogTemp,Display,TEXT("TECLAS_AVISO t=%.1f abierta=%d plato=%d fase=%d local=%s aviso=%s"),T,bTiendaAbierta,PlatoSolo,FaseSolo,*L.ToCompactString(),*Ultima);
+			if(!Ultima.IsEmpty() && Fotos<9) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Teclas%d.png"),Fotos++),true,false);
+		}
+		if(Llego && T>Proxima && Suelta==0 && AyudaCarretilla.Contains(TEXT("[E]"))) { Tecla(IE_Pressed); Suelta=T+.1; Proxima=T+.7; }
+		const bool Listo=ServidosSolo>=5;
+		if(Listo || Parado>6 || T>150)
+		{
+			UE_LOG(LogTemp,Display,TEXT("TECLAS_FIN ok=%d servidos=%d saldo=%d morral=%d,%d,%d local=%s"),Listo,ServidosSolo,Creditos,Morral.X,Morral.Y,Morral.Z,*L.ToCompactString());
+			GEngine->Exec(World,TEXT("quit"));
+		}
+	}
+#endif
 	if(Libre && Planeta.IsValid() && PC->WasInputKeyJustPressed(EKeys::F6))
 	{
 		Planeta->FijarPacifico(!Planeta->Pacifico());
@@ -2048,6 +2103,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes);
 		MostrarFila(FilaSolo,PlatoSolo,Ciclo,DeltaSeconds);
 	}
+	ActualizarMorral(Jugador);
 	if(Libre && !Carro && RotuloMotor.IsValid())
 		Carro=AtenderPedido(Jugador,bUsar,PC->WasInputKeyJustPressed(EKeys::Y));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
@@ -2270,6 +2326,11 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 		{
 			M->Recoger(Jugador);
 			Cargada = M;
+		}
+		else if (AMuestraVendible* Suelta = SacarDelMorral())
+		{
+			Suelta->Recoger(Jugador);
+			Cargada = Suelta;
 		}
 		return;
 	}
@@ -2600,6 +2661,7 @@ FString ANaveTiendaBlockout::TextoHud() const
 	FString Texto = ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles");
 	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Texto+=TEXT("\n")+Planeta->Carretilla->EstadoCarga();
+	if(EnMorral()) Texto+=JE_FORMATO("\nMorral %d/%d","\nPouch %d/%d",EnMorral(),CupoMorral);
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
 	if (FilaCaja.Num() > 0)
 	{
@@ -2623,7 +2685,7 @@ FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Fil
 {
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoMinas || !Planeta.IsValid()) return {};
     Planeta->MisionesVeta(Filas);
-	FIntVector Tengo(0,0,0);
+	FIntVector Tengo=Morral;
 	auto Contar=[&Tengo](const AMuestraVendible* M)
 	{
 		if(!IsValid(M)) return;
@@ -2883,7 +2945,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = TEXT("Casillero vacio: guarda aqui lo que no quieras vender");
+				Texto = EnMorral() ? TEXT("[E] Sacar un ingrediente del morral") : TEXT("Casillero vacio: guarda aqui lo que no quieras vender");
 				Color = FColor(200, 200, 200);
 			}
 		}
@@ -3865,6 +3927,26 @@ void ANaveTiendaBlockout::BeginPlay()
             Despues(1.f,[this,P](){Planeta->ProbarHistoria(P);});
         }
 #if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("MorralQA")))
+		{
+			// Recoger sin parar, soltar a mano sin que vuelva solo, cupo y pérdida al morir.
+			Planeta->FijarPacifico(true);
+			auto* K=P->FindComponentByClass<UKitFilo>();
+			auto Poner=[this,P](const TCHAR* Nombre,int32 Precio)
+			{
+				if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation()+P->GetActorForwardVector()*95.f,FRotator::ZeroRotator))
+					M->Configurar(Nombre,Precio,MallaCubo.Get(),nullptr,FVector(.32,.32,.38),true);
+			};
+			Despues(1.f,[Ir](){Ir(FVector(-1950,280,0),0);});
+			Despues(2.f,[this](){UE_LOG(LogTemp,Display,TEXT("MORRAL_QA suelo ok=%d"),Morral.X==1); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Morral.png"),true,false);});
+			Despues(2.3f,[Poner](){for(int I=0;I<7;++I) Poner(I%2?TEXT("Huevo de bicho"):TEXT("Brasa de fundidor"),55);});
+			Despues(4.f,[this](){UE_LOG(LogTemp,Display,TEXT("MORRAL_QA cupo ok=%d total=%d"),EnMorral()==CupoMorral,EnMorral());});
+			Despues(4.2f,[K](){if(K) K->Morir();});
+			Despues(5.2f,[this,K](){
+				UE_LOG(LogTemp,Display,TEXT("MORRAL_QA muerte ok=%d muerto=%d"),EnMorral()==0,K && K->EstaMuerto());
+				GEngine->Exec(GetWorld(),TEXT("quit"));
+			});
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PicadaAnillosQA")))
 		{
 			Planeta->FijarPacifico(false);
