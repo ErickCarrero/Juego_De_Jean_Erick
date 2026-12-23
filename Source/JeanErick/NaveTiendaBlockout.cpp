@@ -969,7 +969,7 @@ void ANaveTiendaBlockout::ColocarEtiquetas()
 		// Pegada a la tablita de madera del frente del exhibidor, mirando a la entrada.
 		Etiqueta->SetRelativeLocation(LocalExhibidor(i) + FVector(-60.f, 0.f, 50.f));
 		Etiqueta->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
-		Etiqueta->SetText(FText::FromString(TEXT("Vacio")));
+		Etiqueta->SetText(IdiomaJE::Texto(TEXT("Vacío")));
 	}
 }
 
@@ -978,11 +978,11 @@ void ANaveTiendaBlockout::ActualizarEtiquetas()
 	for (int32 i = 0; i < NumExhibidores(); ++i)
 	{
 		const AMuestraVendible* Muestra = EnVenta[i].Get();
-		FString Texto = TEXT("Vacio");
+		FString Texto = IdiomaJE::Tr(TEXT("Vacío"));
 		FColor Color(180, 170, 150);
 		if (Muestra)
 		{
-			Texto = FString::Printf(TEXT("%s<br>%d cr"), *Muestra->Nombre, PrecioDe(Muestra));
+			Texto = FString::Printf(TEXT("%s<br>%d cr"), *IdiomaJE::Tr(Muestra->Nombre), PrecioDe(Muestra));
 			Color = FColor(255, 230, 170);
 		}
 		EtiquetasExhibidores[i]->SetText(FText::FromString(Texto));
@@ -1397,13 +1397,13 @@ void ANaveTiendaBlockout::ActualizarJaulas(float DeltaSeconds)
 		Etiqueta->SetWorldSize(bPanelesBodega ? (Muestra ? 19.f : 26.f) : 18.f);
 		if (!Muestra)
 		{
-			Etiqueta->SetText(FText::FromString(TEXT("Jaula vacía")));
+			Etiqueta->SetText(IdiomaJE::Texto(TEXT("Jaula vacía")));
 			Etiqueta->SetTextRenderColor(bPanelesBodega ? FColor::White : FColor(200, 200, 200));
 			continue;
 		}
 		if (!Muestra->bVivo)
 		{
-			Etiqueta->SetText(FText::FromString(FString::Printf(TEXT("%s<br>%d cr · No crece"), *Muestra->Nombre, Muestra->Valor)));
+			Etiqueta->SetText(FText::FromString(JE_FORMATO("%s<br>%d cr · No crece", "%s<br>%d cr · No growth", *IdiomaJE::Tr(Muestra->Nombre), Muestra->Valor)));
 			Etiqueta->SetTextRenderColor(bPanelesBodega ? FColor::White : FColor(220, 220, 220));
 			continue;
 		}
@@ -1415,8 +1415,8 @@ void ANaveTiendaBlockout::ActualizarJaulas(float DeltaSeconds)
 		Muestra->SetActorScale3D(Muestra->EscalaBase * (1.f + 0.5f * Avance));
 		const bool bListo = Factor >= Maximo;
 		Etiqueta->SetText(FText::FromString(bListo
-			? FString::Printf(TEXT("%s<br>LISTO: %d cr"), *Muestra->Nombre, Muestra->Valor)
-			: FString::Printf(TEXT("%s<br>Crece: %d / %d cr"), *Muestra->Nombre, Muestra->Valor, FMath::RoundToInt(Muestra->ValorBase * Maximo))));
+			? JE_FORMATO("%s<br>LISTO: %d cr", "%s<br>READY: %d cr", *IdiomaJE::Tr(Muestra->Nombre), Muestra->Valor)
+			: JE_FORMATO("%s<br>Crece: %d / %d cr", "%s<br>Growing: %d / %d cr", *IdiomaJE::Tr(Muestra->Nombre), Muestra->Valor, FMath::RoundToInt(Muestra->ValorBase * Maximo))));
 		Etiqueta->SetTextRenderColor(bListo ? FColor(255, 215, 90) : FColor(150, 255, 170));
 	}
 }
@@ -1427,7 +1427,7 @@ void ANaveTiendaBlockout::ColocarEtiquetasJaulas()
 	{
 		EtiquetasJaulas[i]->SetWorldLocation(PosicionJaula(i) + GetActorUpVector() * 175.f);
 		EtiquetasJaulas[i]->SetVisibility(bMostrarBodega && bDecoracion);
-		EtiquetasJaulas[i]->SetText(FText::FromString(TEXT("Jaula vacía")));
+		EtiquetasJaulas[i]->SetText(IdiomaJE::Texto(TEXT("Jaula vacía")));
 	}
 }
 
@@ -1906,7 +1906,11 @@ void ANaveTiendaBlockout::ActualizarRotulos()
 	CartelComputadora->SetText(IdiomaJE::Texto(TEXT("A LA NAVE")));
 	CartelEntrenamiento->SetText(IdiomaJE::Texto(TEXT("ENTRENAMIENTO")));
 	CartelBodega->SetText(IdiomaJE::Texto(TEXT("BODEGA")));
-	CartelEntrada->SetText(IdiomaJE::Texto(TEXT("BIENVENIDOS")));
+	// Cambiar de idioma no debe reemplazar el estado de la tienda por la bienvenida.
+	PintarCartelTienda();
+	ActualizarEtiquetas();
+	ActualizarJaulas(0.f);
+	ActualizarTablero();
 	SenalDojo->SetText(FText::FromString(FString(TEXT("<<  "))+IdiomaJE::Tr(TEXT("ENTRENAMIENTO"))));
 }
 
@@ -2657,8 +2661,10 @@ void ANaveTiendaBlockout::ActualizarTablero()
 		if (Contratos.IsValidIndex(i))
 		{
 			const FContratoNave& C = Contratos[i];
-			TextosHojas[i]->SetText(FText::FromString(FString::Printf(
-				TEXT("ENCARGO #%d<br>de %s<br><br>Traer %d<br>%s<br><br>Bono: %d cr"), i + 1, *C.Cliente, C.Cantidad, *C.Muestra, C.Bono)));
+			TextosHojas[i]->SetText(FText::FromString(JE_FORMATO(
+				"ENCARGO #%d<br>de %s<br><br>Traer %d<br>%s<br><br>Bono: %d cr",
+				"ORDER #%d<br>from %s<br><br>Bring %d<br>%s<br><br>Bonus: %d cr",
+				i + 1, *C.Cliente, C.Cantidad, *IdiomaJE::Tr(C.Muestra), C.Bono)));
 		}
 	}
 }
@@ -3361,6 +3367,8 @@ void ANaveTiendaBlockout::BeginPlay()
 	ActualizarRotulos();
 	if(PruebaRotulos)
 	{
+		UE_LOG(LogTemp,Display,TEXT("MERCADO_IDIOMA entrada=%s vitrina=%s jaula=%s"),
+			*CartelEntrada->Text.ToString(),*EtiquetasExhibidores[0]->Text.ToString(),*EtiquetasJaulas[0]->Text.ToString());
 		UE_LOG(LogTemp,Display,TEXT("ROTULOS_QA red=%d en=%d nave=%s dojo=%s"),PatrullaRed,bRotulosEnIngles,
 			*CartelComputadora->Text.ToString(),*SenalDojo->Text.ToString());
 	}
@@ -6390,7 +6398,7 @@ void ANaveTiendaBlockout::AbrirCerrarTienda()
 		TiempoProximoCliente = FMath::Min(TiempoProximoCliente, 3.f);
 	}
 	PintarCartelTienda();
-	MostrarAviso(bTiendaAbierta ? TEXT("Tienda abierta") : TEXT("Tienda cerrada"), PosicionPuertaTienda() + FVector(0.f, 0.f, 300.f),
+	MostrarAviso(IdiomaJE::Tr(bTiendaAbierta ? TEXT("Tienda abierta") : TEXT("Tienda cerrada")), PosicionPuertaTienda() + FVector(0.f, 0.f, 300.f),
 		bTiendaAbierta ? FColor(150, 255, 170) : FColor(255, 150, 120));
 }
 
@@ -6398,7 +6406,7 @@ void ANaveTiendaBlockout::PintarCartelTienda()
 {
 	if (CartelEntrada)
 	{
-		CartelEntrada->SetText(FText::FromString(bTiendaAbierta ? TEXT("ABIERTO") : TEXT("CERRADO")));
+		CartelEntrada->SetText(IdiomaJE::Texto(bTiendaAbierta ? TEXT("ABIERTO") : TEXT("CERRADO")));
 		CartelEntrada->SetTextRenderColor(bTiendaAbierta ? FColor(120, 255, 150) : FColor(255, 110, 90));
 	}
 }
