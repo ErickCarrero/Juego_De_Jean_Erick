@@ -26,6 +26,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "KitFilo.h"
+#include "IdiomaJE.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Sistema/EquipoJE.h"
 #include "MenuJuego.h"
 #include "Misc/CommandLine.h"
@@ -375,6 +377,14 @@ void UInterfazJE::Tick(float DeltaTime)
 	EsperaTecla = FMath::Max(0.f, EsperaTecla - DeltaTime);
 	const APlayerController* PC = Jugador();
 	// Con la terminal de la nave abierta, Esc es de la terminal.
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if (PC && EsperaTecla<=0.f && !KitActual->ControlBloqueado() && PC->WasInputKeyJustPressed(EKeys::F7))
+	{
+		AbrirMenu(false);
+		if(Menu.IsValid()) Menu->Mostrar(EPantallaMenu::Pruebas);
+		return;
+	}
+#endif
 	if (PC && EsperaTecla <= 0.f && !KitActual->ControlBloqueado() && (PC->WasInputKeyJustPressed(EKeys::Escape)
 		|| PC->WasInputKeyJustPressed(EKeys::P) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)))
 	{
@@ -552,6 +562,46 @@ void UInterfazJE::PrepararPrueba()
 		S.ProcessKeyUpEvent(E);
 	};
 	#if !UE_BUILD_SHIPPING
+	#if !UE_BUILD_TEST
+	if(HayParametro(TEXT("PruebaDebugJE")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		En(2.f,[this](){PedirJugar();});
+		En(3.f,[this](){AbrirMenu(false);});
+		En(3.5f,[Tecla](){Tecla(EKeys::F7);});
+		En(4.f,[Foto](){Foto(TEXT("debug"));});
+		En(5.f,[this,Kit](){
+			if(!Kit() || !Menu.IsValid() || Menu->PantallaActual()!=EPantallaMenu::Pruebas) return;
+			if(GetWorld()->GetNetMode()!=NM_Standalone)
+			{
+				const float Antes=Kit()->VidaActual();
+				Probar(EPrueba::Herir);
+				UE_LOG(LogTemp,Display,TEXT("DEBUG_JE redProtegida=%d"),Antes==Kit()->VidaActual());
+				return;
+			}
+			Probar(EPrueba::Herir);
+			const bool Baja=FMath::IsNearlyEqual(Kit()->VidaActual(),Kit()->VidaMaxima()*.25f);
+			Probar(EPrueba::Curar);
+			Kit()->CdPaso=4;
+			Probar(EPrueba::Recargar);
+			Probar(EPrueba::Marcar);
+			Probar(EPrueba::Inicio);
+			Probar(EPrueba::Volver);
+			for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
+			{
+				const bool Antes=It->Pacifico();
+				Probar(EPrueba::Pacifico);
+				const bool Alterna=Antes!=It->Pacifico();
+				Probar(EPrueba::Pacifico);
+				UE_LOG(LogTemp,Display,TEXT("DEBUG_JE pacifico=%d"),Alterna && Antes==It->Pacifico());
+				break;
+			}
+			UE_LOG(LogTemp,Display,TEXT("DEBUG_JE vida=%d recarga=%d marca=%d"),Baja && Kit()->VidaActual()==Kit()->VidaMaxima(),Kit()->CdPaso==0,MarcaPrueba.IsSet() && Kit()->Personaje()->GetActorLocation().Equals(MarcaPrueba->GetLocation(),1.f));
+		});
+		En(6.f,[Tecla](){Tecla(EKeys::F7);});
+		En(8.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
+		return;
+	}
+#endif
 	if(HayParametro(TEXT("RetornoRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		static int PasoRed=0;
@@ -1289,3 +1339,83 @@ void UInterfazJE::PrepararPrueba()
 	En(23.6f, [Anotar]() { Anotar(TEXT("P (abre pausa: 1, 1, 1)")); });
 	En(23.8f, [this]() { GVueltaPrueba = 1; PedirReiniciar(); });
 }
+
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+FText UInterfazJE::Diagnostico() const
+{
+	const UKitFilo* K=Kit();
+	if(!K || !Jugador() || !Jugador()->GetPawn()) return FText::GetEmpty();
+	const bool EN=IdiomaJE::Ingles();
+	const FVector P=Jugador()->GetPawn()->GetActorLocation();
+	const TCHAR* Lugar=TEXT("-");
+	if(K->Zona) switch(K->Zona())
+	{
+		case UKitFilo::EZona::Sala: Lugar=TEXT("Dojo"); break;
+		case UKitFilo::EZona::Nave: Lugar=EN?TEXT("Ship"):TEXT("Nave"); break;
+		case UKitFilo::EZona::Tienda: Lugar=EN?TEXT("Shop"):TEXT("Tienda"); break;
+		case UKitFilo::EZona::Veta: Lugar=TEXT("Veta-9"); break;
+	}
+	return FText::FromString(FString::Printf(TEXT("%s    /    %s    /    %.0f / %.0f HP       ·       X %.0f    Y %.0f    Z %.0f\n%s     ·     C  %.1fs      R  %.1fs      F  %.1fs"),
+		K->EsArcher()?TEXT("Archer"):TEXT("Filo"),Lugar,K->VidaActual(),K->VidaMaxima(),P.X,P.Y,P.Z,
+		EN?TEXT("Cooldowns"):TEXT("Recargas"),K->CdPaso,K->CdCirculo,K->CdPicada));
+}
+
+void UInterfazJE::Probar(EPrueba Accion)
+{
+	auto* PC=Jugador();
+	if(!PC || !PC->IsLocalController()) return;
+	if(Accion==EPrueba::FPS){PC->ConsoleCommand(TEXT("stat fps"));ResultadoPrueba.Reset();return;}
+	if(GetWorld()->GetNetMode()!=NM_Standalone) return;
+	auto* K=Kit();
+	auto* C=Cast<ACharacter>(PC->GetPawn());
+	const bool EN=IdiomaJE::Ingles();
+	ResultadoPrueba=EN?TEXT("Unavailable right now"):TEXT("No disponible en este momento");
+	if(!K || !C || K->EstaMuerto() || K->Personaje()!=C) return;
+	switch(Accion)
+	{
+	case EPrueba::Herir: K->FijarVida(K->VidaMaxima()*.25f);break;
+	case EPrueba::Curar: K->FijarVida(K->VidaMaxima());break;
+	case EPrueba::Recargar:
+		K->CdPaso=K->CdPicada=K->CdHumo=K->CdCirculo=K->CdEsquivar=0;
+		break;
+	case EPrueba::Pacifico:
+		for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
+		{
+			It->FijarPacifico(!It->Pacifico());
+			ResultadoPrueba=It->Pacifico()?(EN?TEXT("Peaceful mode on"):TEXT("Modo pacífico activo")):(EN?TEXT("Peaceful mode off"):TEXT("Modo pacífico desactivado"));
+			return;
+		}
+		ResultadoPrueba=EN?TEXT("Load Veta-9 first"):TEXT("Primero carga Veta-9");
+		return;
+	case EPrueba::Marcar:
+	case EPrueba::Inicio:
+	case EPrueba::Volver:
+	{
+		if(!K->Zona || K->bEmpujaCarga || K->VagonGuiado.IsValid() || C->GetAttachParentActor()) return;
+		const auto Zona=K->Zona();
+		if(Accion==EPrueba::Marcar)
+		{
+			if(!C->GetCharacterMovement()->IsMovingOnGround()){ResultadoPrueba=EN?TEXT("Stand on the ground"):TEXT("Pisa el suelo para marcar");return;}
+			MarcaPrueba=C->GetActorTransform();
+			ZonaPrueba=int32(Zona);
+			VistaPrueba=PC->GetControlRotation();
+			ResultadoPrueba=EN?TEXT("Position marked in this area"):TEXT("Posición marcada en esta zona");
+			return;
+		}
+		const bool Inicio=Accion==EPrueba::Inicio;
+		if(Inicio && !K->PuntoReaparicion) return;
+		if(!Inicio && (!MarcaPrueba.IsSet() || ZonaPrueba!=int32(Zona)))
+		{
+			ResultadoPrueba=EN?TEXT("Mark a position in this area first"):TEXT("Primero marca una posición en esta zona");
+			return;
+		}
+		const FTransform Meta=Inicio?K->PuntoReaparicion(Zona):MarcaPrueba.GetValue();
+		if(!C->TeleportTo(Meta.GetLocation(),Meta.Rotator())) return;
+		C->GetCharacterMovement()->StopMovementImmediately();
+		PC->SetControlRotation(Inicio?Meta.Rotator():VistaPrueba);
+		break;
+	}
+	}
+	ResultadoPrueba=EN?TEXT("Applied    /    F7 to resume"):TEXT("Aplicado    /    F7 para continuar");
+}
+#endif

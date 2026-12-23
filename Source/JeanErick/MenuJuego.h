@@ -23,7 +23,7 @@ enum class EPantallaMenu : uint8
 	ConfirmarSalir,
 	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
 	Estadisticas,
-	Arsenal, Red
+	Arsenal, Red, Pruebas
 };
 
 class JEANERICK_API SMenuJuego : public SCompoundWidget
@@ -61,6 +61,9 @@ private:
 	FString AvisoPersonaje;
 	int32 VistaPersonaje=INDEX_NONE;
 	TSharedRef<SWidget> CrearPausa();
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	TSharedRef<SWidget> CrearPruebas();
+#endif
 	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
 	TSharedRef<SWidget> CrearPestanas();
 	bool EnPestana() const;

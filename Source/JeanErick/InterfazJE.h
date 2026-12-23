@@ -68,6 +68,15 @@ public:
 	void AplicarOpciones();
 	void Sonar(const TCHAR* Nombre) const;
 
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	enum class EPrueba { Herir, Curar, Recargar, Pacifico, Marcar, Volver, Inicio, FPS };
+	void Probar(EPrueba Accion);
+	FText Diagnostico() const;
+	FString ResultadoPrueba;
+	TOptional<FTransform> MarcaPrueba;
+	FRotator VistaPrueba = FRotator::ZeroRotator;
+	int32 ZonaPrueba = INDEX_NONE;
+#endif
 	UKitFilo* Kit() const { return KitActual.Get(); }
 	APlayerController* Jugador() const;
 

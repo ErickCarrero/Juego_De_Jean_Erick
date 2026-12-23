@@ -229,6 +229,12 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	switch (Nueva)
 	{
 	case EPantallaMenu::Personajes: Contenido=CrearPersonajes(); break;
+	case EPantallaMenu::Pruebas:
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		Contenido=CrearPruebas(); break;
+#else
+		Contenido=CrearPausa(); break;
+#endif
 	case EPantallaMenu::Red: Contenido=CrearRed(); break;
 	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
@@ -368,6 +374,17 @@ FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent&
 {
 	const FKey K = Tecla.GetKey();
 	if (Editando!=INDEX_NONE) return Tecla.IsRepeat() ? FReply::Handled() : CapturarControl(K);
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if (!bPrincipal && K==EKeys::F7 && (Pantalla==EPantallaMenu::Pausa || Pantalla==EPantallaMenu::Pruebas))
+	{
+		if (!Tecla.IsRepeat() && Interfaz.IsValid())
+		{
+			if (Pantalla==EPantallaMenu::Pruebas) Interfaz->PedirReanudar();
+			else Mostrar(EPantallaMenu::Pruebas);
+		}
+		return FReply::Handled();
+	}
+#endif
 	const bool bTab = K == EKeys::Tab || K == EKeys::Gamepad_Special_Left;
 	const int32 Paso = K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder ? -1 : (K == EKeys::E || K == EKeys::Gamepad_RightShoulder ? 1 : 0);
 	if (!EnPestana() || (!bTab && Paso == 0))
@@ -737,6 +754,46 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 		];
 }
 
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+TSharedRef<SWidget> SMenuJuego::CrearPruebas()
+{
+	using A = UInterfazJE::EPrueba;
+	const auto I = Interfaz;
+	const bool EN = IdiomaJE::Ingles();
+	const bool Solo = I.IsValid() && I->GetWorld()->GetNetMode()==NM_Standalone;
+	auto Lista=SNew(SVerticalBox);
+	Lista->AddSlot().AutoHeight().Padding(0,0,0,14)[SNew(STextBlock).Font(EstiloUI::Titular(16))
+		.ColorAndOpacity(EstiloUI::Claro).Text_Lambda([I](){ return I.IsValid()?I->Diagnostico():FText::GetEmpty(); })];
+	auto Opcion=[this,I](const TCHAR* Nombre,A Accion)
+	{
+		return Boton(Nombre,[I,Accion](){ if(I.IsValid()) I->Probar(Accion); },!Primero.IsValid());
+	};
+	auto Par=[&](const TCHAR* Izq,A Uno,const TCHAR* Der,A Dos)
+	{
+		auto Fila=SNew(SHorizontalBox);
+		Fila->AddSlot().AutoWidth().Padding(0,0,16,0)[Opcion(Izq,Uno)];
+		Fila->AddSlot().AutoWidth()[Opcion(Der,Dos)];
+		Lista->AddSlot().AutoHeight()[Fila];
+	};
+	if(Solo)
+	{
+		Par(EN?TEXT("Set HP to 25%"):TEXT("Vida al 25%"),A::Herir,EN?TEXT("Full health"):TEXT("Recuperar vida"),A::Curar);
+		Par(EN?TEXT("Reset cooldowns"):TEXT("Recargar habilidades"),A::Recargar,EN?TEXT("Toggle peaceful mode"):TEXT("Alternar modo pacífico"),A::Pacifico);
+		Par(EN?TEXT("Mark position"):TEXT("Marcar posición"),A::Marcar,EN?TEXT("Return to mark"):TEXT("Volver a la marca"),A::Volver);
+		Par(EN?TEXT("Area entrance"):TEXT("Entrada de la zona"),A::Inicio,EN?TEXT("Toggle FPS"):TEXT("Mostrar / ocultar FPS"),A::FPS);
+	}
+	else
+	{
+		Lista->AddSlot().AutoHeight()[EstiloUI::Texto(EN?TEXT("Online   /   Local diagnostics only"):TEXT("En red   /   Solo diagnóstico local"),16,EstiloUI::Ambar)];
+		Lista->AddSlot().AutoHeight().HAlign(HAlign_Left)[Opcion(EN?TEXT("Toggle FPS"):TEXT("Mostrar / ocultar FPS"),A::FPS)];
+	}
+	Lista->AddSlot().AutoHeight().Padding(0,12,0,0)[SNew(STextBlock).Font(EstiloUI::Titular(15)).ColorAndOpacity(EstiloUI::Ambar)
+		.Text_Lambda([I,EN](){return FText::FromString(I.IsValid() && !I->ResultadoPrueba.IsEmpty()?I->ResultadoPrueba:
+			(EN?TEXT("F7   /   Return to game"):TEXT("F7   /   Volver al juego")));})];
+	return CrearPanel(EN?TEXT("DEBUG    /    FIELD TESTS"):TEXT("PRUEBAS    /    CAMPO"),960,Lista);
+}
+#endif
+
 TSharedRef<SWidget> SMenuJuego::CrearPausa()
 {
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
@@ -744,6 +801,9 @@ TSharedRef<SWidget> SMenuJuego::CrearPausa()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Debug    F7"):TEXT("Pruebas    F7"), [this](){ Mostrar(EPantallaMenu::Pruebas); }) ]
+#endif
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SBox).Visibility(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))?EVisibility::Collapsed:EVisibility::Visible)[Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); })] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [this]() { Mostrar(EPantallaMenu::ConfirmarMenu); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Salir del juego"), [this]() { Mostrar(EPantallaMenu::ConfirmarSalir); }) ]
