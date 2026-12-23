@@ -17,6 +17,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -3352,6 +3353,33 @@ void ANaveTiendaBlockout::BeginPlay()
 		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
 		if(Planeta.IsValid()) Planeta->MostrarNave(true);
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d"),Planeta.IsValid(),int(GetNetMode()));
+	}
+	// Acotar el ajuste al interior del mercado. El contorno global también se usa en Veta-9.
+	if(bEstiloDibujado && GetNetMode()!=NM_DedicatedServer)
+	{
+		auto* SalaMercado=NewObject<UBoxComponent>(this,TEXT("VolumenLuzMercado"));
+		SalaMercado->SetupAttachment(Raiz);
+		SalaMercado->InitBoxExtent(FVector(Largo,Ancho,AltoParedes)*.5);
+		SalaMercado->SetRelativeLocation(FVector(0,0,AltoParedes*.5));
+		SalaMercado->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SalaMercado->SetGenerateOverlapEvents(false);
+		SalaMercado->SetCanEverAffectNavigation(false);
+		SalaMercado->SetHiddenInGame(true);
+		SalaMercado->RegisterComponent();
+
+		auto* AjusteMercado=NewObject<UPostProcessComponent>(this,TEXT("LuzMercado"));
+		AjusteMercado->SetupAttachment(SalaMercado);
+		AjusteMercado->bUnbound=false;
+		AjusteMercado->Priority=Postproceso->Priority+1.f;
+		AjusteMercado->BlendRadius=220.f;
+		auto& LuzPuerto=AjusteMercado->Settings;
+		LuzPuerto.bOverride_AutoExposureBias=true;
+		LuzPuerto.AutoExposureBias=-.10f;
+		LuzPuerto.bOverride_ColorGainHighlights=true;
+		LuzPuerto.ColorGainHighlights=FVector4(1.f,.98f,.94f,.84f);
+		LuzPuerto.bOverride_BloomIntensity=true;
+		LuzPuerto.BloomIntensity=.24f;
+		AjusteMercado->RegisterComponent();
 	}
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
 	auto Pintura = [this](UInstancedStaticMeshComponent* M, FLinearColor Color)
