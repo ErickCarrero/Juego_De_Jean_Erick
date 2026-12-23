@@ -3353,7 +3353,17 @@ void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
 	const bool PatrullaRed=FParse::Param(FCommandLine::Get(),TEXT("RedVeta"));
+	// FotosNave omite la configuración personal. El idioma de prueba solo vive en este proceso.
+	const bool PruebaRotulos=FParse::Param(FCommandLine::Get(),TEXT("FotosDistrito")) ||
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+	if(PruebaRotulos && FParse::Param(FCommandLine::Get(),TEXT("RotulosEN")) &&
+		FString(FCommandLine::Get()).Contains(TEXT("-UserDir="))) FOpcionesJE::Get().bIngles=true;
 	ActualizarRotulos();
+	if(PruebaRotulos)
+	{
+		UE_LOG(LogTemp,Display,TEXT("ROTULOS_QA red=%d en=%d nave=%s dojo=%s"),PatrullaRed,bRotulosEnIngles,
+			*CartelComputadora->Text.ToString(),*SenalDojo->Text.ToString());
+	}
 	if(PatrullaRed)
 	{
 		SetActorTickEnabled(false);
@@ -3585,8 +3595,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		PiezaF9(TEXT("F9Letrero"),-2320,620,345,180,FVector(1,1.22,1));
 		SenalDojo->SetRelativeLocation(FVector(-2291,620,345));
 		SenalDojo->SetRelativeRotation(FRotator::ZeroRotator);
-		SenalDojo->SetWorldSize(43.f);
-		SenalDojo->SetTextRenderColor(FColor(166,255,237));
+		SenalDojo->SetWorldSize(47.f);
+		SenalDojo->SetTextRenderColor(FColor(218,255,245));
 		SenalDojo->SetVisibility(bMostrarCarteles);
 		CartelEntrenamiento->SetWorldSize(34.f);
 		CartelMisiones->SetRelativeLocation(FVector(0,1202,425));
