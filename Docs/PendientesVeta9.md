@@ -1,6 +1,11 @@
 # VETA-9 · Lista de trabajo y memoria del proyecto
 
-Actualizada el 20 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
+Actualizada el 23 de diciembre de 2026. Consolidación de la revisión del 17, los documentos de juego y las pruebas de Jean. Una casilla abierta puede ser una comprobación pendiente de algo ya implementado. Reproducir antes de cambiar. Conservar el avance en este archivo e indicar la prueba que permite repetir cada hallazgo.
+
+- [x] 23 dic · Pago cooperativo tardío. Prueba en dos instancias locales con -AporteTardioQA y reingreso según Docs/RedVeta.md. Saldos 20/10, cuota nueva 0/500. Se mantiene pendiente la prueba entre redes.
+- [x] 23 dic · Luz de Puerto Madera. Comparar el mostrador de Ventas.png en ambos procesos y 19_tienda.png al volver de Veta-9. El volumen afecta solo al mercado, con peso 0,62. Pruebas locales en DX11.
+- [ ] Revisar los perfiles de iluminación y la legibilidad de los letreros desde los accesos, en especial A LA NAVE desde la izquierda. Usar -SinMenu -FotosNave -FotosDistrito y comprobar D08_puerta y D14_entrenamiento.
+- [ ] Revisar el aviso de Unreal sobre la tabla de simetría MDT_Filo y comprobar si afecta a la locomoción antes de tocar recursos compartidos.
 
 - [ ] Probar con Fred la apertura simultánea desde dos equipos. Repetir la descarga simultánea con Fred por internet y comprobar el saldo al vender.
 
