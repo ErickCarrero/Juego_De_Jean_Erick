@@ -1571,12 +1571,12 @@ static const auto& TablaLab()
 {
 	using A=UAtributosJE;
 		struct FAjuste { FGameplayAttribute Campo; float Paso,Tope; };
-		static const FAjuste Tabla[]={
+		static const FAjuste AjustesDeLaboratorio[]={
 			{A::GetVidaMaxAttribute(),50,5000},{A::GetMultDanoAttribute(),.25f,20},{A::GetDefensaAttribute(),10,500},
 			{A::GetProbCriticoAttribute(),.1f,1},{A::GetVelocidadAtaqueAttribute(),.1f,A::TopeVelocidadAtaque},
 			{A::GetVelocidadMovAttribute(),.1f,A::TopeVelocidadMov},{A::GetMultSaltoAttribute(),.1f,A::TopeMultSalto},
 			{A::GetReduccionEnfriamientoAttribute(),.1f,A::TopeReduccionEnfriamiento},{A::GetRegeneracionAttribute(),2,100}};
-	return Tabla;
+	return AjustesDeLaboratorio;
 }
 
 float UInterfazJE::ValorLab(ELab Pag,int32 Id,bool Original) const
@@ -1674,15 +1674,15 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	}
 	if(Tipo==ELab::Atributos && G && Id>=0 && Id<=9)
 	{
-		const auto& Tabla=TablaLab();
-		if(Id==UE_ARRAY_COUNT(Tabla))
+		const auto& AjustesDeLaboratorio=TablaLab();
+		if(Id==UE_ARRAY_COUNT(AjustesDeLaboratorio))
 		{
-			for(const auto& Par:BasesPrueba) G->FijarBase(Tabla[Par.Key].Campo,Par.Value);
+			for(const auto& Par:BasesPrueba) G->FijarBase(AjustesDeLaboratorio[Par.Key].Campo,Par.Value);
 			BasesPrueba.Reset();
 			ResultadoPrueba=EN?TEXT("Base stats restored"):TEXT("Atributos base restaurados");
 			return;
 		}
-		const auto& T=Tabla[Id];
+		const auto& T=AjustesDeLaboratorio[Id];
 		const float Base=G->Base(T.Campo);
 		if(Base>=T.Tope-KINDA_SMALL_NUMBER){ResultadoPrueba=EN?TEXT("Limit reached"):TEXT("Límite alcanzado");return;}
 		if(!BasesPrueba.Contains(Id)) BasesPrueba.Add(Id,Base);
