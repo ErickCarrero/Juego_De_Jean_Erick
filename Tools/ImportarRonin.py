@@ -23,17 +23,16 @@ def load_file(f,d,op=None):
     u.log('RONIN_IMPORT '+str(paths))
     if not paths: raise RuntimeError(f)
     return u.load_asset(paths[0])
-for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL'),('Luz','COLOR')]):
+for key,srgb in (('Color',True),('Mascara',False),('Luz',False)):
     tx=load_file('T_Ronin_'+key+'.png',target)
-    if i in (1,2):
-        tx.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_MASKS if i==1 else u.TextureCompressionSettings.TC_NORMALMAP)
-        tx.set_editor_property('srgb',False)
-    if i==2:tx.set_editor_property('flip_green_channel',True)
+    tx.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7 if srgb else u.TextureCompressionSettings.TC_MASKS)
+    tx.set_editor_property('srgb',srgb)
     save(tx)
 import sys
 sys.path.insert(0,os.path.join(u.SystemLibrary.get_project_directory(),'Tools'))
-import MaterialPersonaje
-mat=MaterialPersonaje.ronin()
+sys.dont_write_bytecode=True
+import MaterialFilo
+mat,linea=MaterialFilo.crear()
 skeleton=u.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin')
 physics=u.load_asset('/Game/Characters/Mannequins/Rigs/PA_Mannequin')
 assert skeleton and physics
@@ -44,11 +43,27 @@ sk.set_editor_property('import_morph_targets',True)
 sk.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
 sk.set_editor_property('update_skeleton_reference_pose',False)
 sk.set_editor_property('use_t0_as_ref_pose',False)
+# Las normales vienen de Blender: mezclan la malla con el volumen del cuerpo para que la sombra sea limpia.
+sk.set_editor_property('normal_import_method',u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+def materiales(m):
+    """Filo dibuja y Linea entinta. Las ranuras se reconocen por nombre."""
+    ls=list(m.get_editor_property('materials'))
+    for l in ls:
+        l.set_editor_property('material_interface',linea if 'Linea' in str(l.get_editor_property('material_slot_name')) else mat)
+    m.set_editor_property('materials',ls)
+    u.log('RONIN_RANURAS '+str([str(l.get_editor_property('material_slot_name')) for l in ls]))
+    ed=u.get_editor_subsystem(u.SkeletalMeshEditorSubsystem)
+    b=ed.get_lod_build_settings(m,0)
+    if not b.get_editor_property('use_full_precision_u_vs'):
+        b.set_editor_property('use_full_precision_u_vs',True);ed.set_lod_build_settings(m,0,b)
+def guardado(ruta,morphs):
+    if not lib.does_asset_exist(ruta):return
+    g=u.load_asset(ruta).get_editor_property('asset_import_data')
+    g.set_editor_property('import_morph_targets',morphs)
+    g.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
+    g.set_editor_property('normal_import_method',u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
 # Al reimportar mandan los ajustes guardados en el asset, no los de la tarea.
-if lib.does_asset_exist(body+'/'+name):
-    guardado=u.load_asset(body+'/'+name).get_editor_property('asset_import_data')
-    guardado.set_editor_property('import_morph_targets',True)
-    guardado.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
+guardado(body+'/'+name,True)
 mesh=load_file(name+'.fbx',body,op)
 assert mesh.get_path_name()==body+'/'+name+'.'+name
 assert mesh.get_editor_property('skeleton')==skeleton
@@ -56,13 +71,7 @@ morphs=sorted(str(m) for m in mesh.get_all_morph_target_names())
 u.log('RONIN_MORPHS '+str(morphs))
 assert set(morphs)=={'Caida','Vuelo','Sesgo','Onda'}
 mesh.modify()
-# El reimportador de UE puede conservar el primer índice del cuerpo anterior.
-slots=list(mesh.get_editor_property('materials'))
-for slot in slots:
-    slot.set_editor_property('material_interface',mat)
-if len(slots)==1:
-    slots.append(u.SkeletalMaterial(material_interface=mat,material_slot_name='Ronin_Compat'))
-mesh.set_editor_property('materials',slots)
+materiales(mesh)
 mesh.set_editor_property('physics_asset',physics)
 b=mesh.get_bounds()
 u.log('RONIN_BOUNDS '+str(b.box_extent))
@@ -71,14 +80,11 @@ save(mesh)
 # Katana nueva con el mismo atlas. Conserva largo y punta: el juego mide el corte desde esta malla.
 arma='SKM_Arma_Katana'
 sk.set_editor_property('import_morph_targets',False)
-if lib.does_asset_exist(body+'/'+arma):
-    u.load_asset(body+'/'+arma).get_editor_property('asset_import_data').set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
+guardado(body+'/'+arma,False)
 hoja=load_file(arma+'.fbx',body,op)
 assert hoja.get_path_name()==body+'/'+arma+'.'+arma and hoja.get_editor_property('skeleton')==skeleton
-slots=list(hoja.get_editor_property('materials'))
-for slot in slots:slot.set_editor_property('material_interface',mat)
-hoja.set_editor_property('materials',slots)
+materiales(hoja)
 hoja.set_editor_property('physics_asset',physics)
 save(hoja)
-u.log('KATANA_BOUNDS '+str(hoja.get_bounds().box_extent)+' ranuras '+str(len(slots)))
+u.log('KATANA_BOUNDS '+str(hoja.get_bounds().box_extent))
 u.log('RONIN_OK')

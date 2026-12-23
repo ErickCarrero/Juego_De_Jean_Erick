@@ -1,578 +1,1126 @@
-import bpy,bmesh,math,os,random
-from math import sin,cos,pi
+"""Filo en Blender: cuerpo, pelo, ropa y katana con acabado de anime.
+
+    blender -b --factory-startup --python-exit-code 1 -P Arte/Ronin/ronin.py
+
+La ropa cae sobre un volumen comun del cuerpo (`cuerpo`), asi hombros, espalda y brazos son una sola prenda.
+Las normales se mezclan con las de ese volumen para que la sombra sea amplia y limpia. La linea de dibujo es una
+segunda piel volteada (material Linea). Los pliegues y el atlas comparten trazos.py.
+"""
+import bpy, bmesh, math, os, random, sys
+from math import sin, cos, pi, atan2, hypot, exp
 from mathutils import Vector as V
 from pathlib import Path
-D=Path(__file__).resolve().parent
+import numpy as np
+D = Path(__file__).resolve().parent
+sys.path.insert(0, str(D))
+sys.dont_write_bytecode = True
+from trazos import uv as sitio, TELAS, vueltas, cruce, canto, CARA_X, CARA_Z
 os.chdir(D)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-sc=bpy.context.scene
-sc.unit_settings.system='METRIC'
-sc.unit_settings.scale_length=.01
-base=D/'Base.fbx'
-if not base.exists():base=D.parent/'Filo/Equipo/SKM_Filo_Cuerpo.fbx'
-bpy.ops.import_scene.fbx(filepath=str(base),use_anim=False)
-A=next(o for o in sc.objects if o.type=='ARMATURE')
+sc = bpy.context.scene
+sc.unit_settings.system = 'METRIC'
+sc.unit_settings.scale_length = .01
+bpy.ops.import_scene.fbx(filepath=str(D.parent / 'Filo/Equipo/SKM_Filo_Cuerpo.fbx'), use_anim=False)
+A = next(o for o in sc.objects if o.type == 'ARMATURE')
 for o in list(sc.objects):
- if o!=A:bpy.data.objects.remove(o,do_unlink=True)
-A.scale=(1,1,1)
-A.show_in_front=True
-A.data.display_type='STICK'
-A.name='Armature'
-B=A.data.bones
-def pos(b):return B[b].head_local.copy()
-verts=[]; faces=[]; uv=[]; weights=[]; parts={}
-def blend(a,b,f):
- if f<=0:return a
- if f>=1:return b
- return {a:1-f,b:f}
+    if o != A:
+        bpy.data.objects.remove(o, do_unlink=True)
+A.scale = (1, 1, 1)
+A.show_in_front = True
+A.data.display_type = 'STICK'
+A.name = 'Armature'
+B = A.data.bones
+
+
+def pos(b):
+    return B[b].head_local.copy()
+
+
+def paso(a, b, x):
+    t = max(0., min(1., (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+# ------------------------------------------------------------------------------------------------ malla
+class Malla:
+    def __init__(s):
+        s.v, s.f, s.uv, s.w, s.n, s.dentro, s.linea, s.tag, s.partes = [], [], [], [], [], [], [], {}, {}
+
+    def vert(s, p, w, n=None, beta=.35, linea=1., dentro=0., tag=None):
+        """n: normal del volumen; beta: cuanto pesa la normal propia de la malla."""
+        i = len(s.v)
+        s.v.append(tuple(p))
+        k = w(V(p)) if callable(w) else w
+        s.w.append({k: 1.} if isinstance(k, str) else k)
+        s.n.append((tuple(n), beta) if n is not None else None)
+        s.linea.append(linea)
+        s.dentro.append(dentro)
+        if tag:
+            s.tag[i] = tag
+        s.partes.setdefault(parte, []).append(i)
+        return i
+
+    def cara(s, idx, coords, celda):
+        s.f.append(tuple(idx))
+        s.uv.extend([tuple(map(float, sitio(celda, *c))) for c in coords])
+
+
+M = Malla()
+parte = ''
+
+
+def mezcla(a, b, f):
+    """Pesos: de a hacia b."""
+    if f <= 0:
+        return a
+    if f >= 1:
+        return b
+    a = {a: 1.} if isinstance(a, str) else a
+    b = {b: 1.} if isinstance(b, str) else b
+    o = {k: v * (1 - f) for k, v in a.items()}
+    for k, v in b.items():
+        o[k] = o.get(k, 0) + v * f
+    return o
+
+
 def spine(p):
- z=p[2]
- for h,t,a,b in [(96,106,'pelvis','spine_02'),(106,118,'spine_02','spine_04'),(118,140,'spine_04','spine_05')]:
-  if z<t:return blend(a,b,(z-h)/(t-h))
- return 'spine_05'
-def celda(m,u,v):
- """Lugar en el atlas: 0 a 31 son celdas chicas y 100 a 107 lienzos grandes. v sube con las filas."""
- if m>=100:
-  k=m-100;return ((k%4+.006+.988*u)/4,1-(4+k//4*2+2*(.994-.988*v))/8)
- return ((m%8+.02+.96*u)/8,1-(m//8+.98-.96*v)/8)
-def azar(*k):return random.Random(repr(k)).random()
-def ruido1(x,s=0):
- i=math.floor(x);f=x-i;f=f*f*(3-2*f)
- return azar(i,s)*(1-f)+azar(i+1,s)*f
-def roto(u,s,n=9):
- """Borde rasgado: picos desiguales de 0 a 1 a lo ancho de la tela."""
- x=u*n;i=math.floor(x+.35*(ruido1(u*31,s)-.5));f=x-math.floor(x)
- pico=abs(2*f-1)**1.3
- return pico*(.35+.65*azar(i if f<.5 else i+1,s,'p'))+.22*ruido1(u*n*3.7,s+5)
-def mesh(rows,m,w,loop=True,caps=True,proy=None):
- n=len(rows[0]); L=len(rows); start=len(verts)
- def face(idx,coords):
-  faces.append(tuple(start+i for i in idx))
-  uv.extend([celda(m,*(proy(V(verts[start+i])) if proy else q)) for i,q in zip(idx,coords)])
- for j,row in enumerate(rows):
-  for i,p in enumerate(row):
-   verts.append(tuple(p)); k=w(p) if callable(w) else w
-   weights.append({k:1} if isinstance(k,str) else k)
-  if j:
-   N=n if loop else n-1
-   for i in range(N):
-    a=(j-1)*n+i;b=(j-1)*n+(i+1)%n
-    u=i/N;v=(j-1)/(L-1);t=(j)/(L-1)
-    face([a,b,b+n,a+n],[(u,v),((i+1)/N,v),((i+1)/N,t),(u,t)])
- if caps:
-  for j in ([L-1] if caps=='top' else [0,L-1]):
-   ids=list(range(n))
-   if not j:ids.reverse()
-   face([n*j+i for i in ids],[(.5+.25*cos(2*pi*i/n),.5+.25*sin(2*pi*i/n)) for i in ids])
- parts.setdefault(part,[]).extend(range(start,len(verts)))
-def lathe(m,w,levels,n=24,x=0,y=0,pleat=0,warp=None,caps=True,proy=None):
- rows=[]
- for j,l in enumerate(levels):
-  z,r,d,*q=l;row=[]
-  for i in range(n):
-   a=2*pi*i/n; f=1+pleat*(sin(8*a+z*.09)+.48*cos(13*a-z*.1))
-   p=V(((q[0] if q else x)+r*sin(a)*f,(q[1] if len(q)>1 else y)-d*cos(a)*f,z))
-   row.append(warp(p,a,j) if warp else p)
-  rows.append(row)
- mesh(rows,m,w,caps=caps,proy=proy)
-def tube(m,w,path,r,n=8,ref=(0,1,0),ratio=1):
- rows=[]; path=list(map(V,path))
- for i,p in enumerate(path):
-  t=(path[min(i+1,len(path)-1)]-path[max(0,i-1)]).normalized()
-  if abs(t.dot(V(ref)))>.97:ref=(1,0,0)
-  u=t.cross(V(ref)).normalized();v=t.cross(u)
-  rad=r[i] if isinstance(r,list) else r
-  rows.append([p+rad*(u*cos(j*2*pi/n)+v*ratio*sin(j*2*pi/n)) for j in range(n)])
- mesh(rows,m,w)
-def oval(m,w,c,r,n=16,k=8):
- x,y,z=c;a,b,d=r
- lathe(m,w,[(z+d*sin(t),a*cos(t),b*cos(t)) for t in [-1.49+2.98*j/k for j in range(k+1)]],n,x,y)
-def trim(m,w,z,x,y,r,d,h,n=24):
- lathe(m,w,[(z-h/2,r*.98,d*.98),(z-h*.33,r,d),(z+h*.33,r,d),(z+h/2,r*.98,d*.98)],n,x,y)
-def crest(c,normal,r,w,giro=0):
- """Emblema de seis petalos: disco oscuro, aro y flor de oro en relieve."""
- c=V(c);n=V(normal).normalized();a=n.cross(V((0,0,1))).normalized();b=a.cross(n);ini=len(verts)
- def disco(m,z0,z1,q,k=32):
-  mesh([[c+n*z+(a*cos(2*pi*i/k)+b*sin(2*pi*i/k))*q*f for i in range(k)] for z,f in [(z0,1.02),(z1-.06*r,1),(z1,.95)]],m,w)
- disco(5,-.9,.24*r,r);disco(1,.1,.28*r,r*.86)
- tube(11,w,[c+n*.27*r+(a*cos(2*pi*i/32)+b*sin(2*pi*i/32))*r*.9 for i in range(33)],.075*r,6,ref=n)
- for i in range(6):
-  t=giro+pi*i/3;d=a*sin(t)+b*cos(t);l=n.cross(d)
-  mesh([[c+d*r*q+l*r*an*x+n*r*(.29+.10*(1-abs(x))*bool(an>.03)) for x in (-1,-.5,0,.5,1)] for q,an in [(.13,.02),(.26,.12),(.44,.175),(.60,.13),(.76,.01)]],11,w,False,False)
-# --- telas sueltas: siguen las cadenas que simula ABP_Filo
-tela={}   # vertice: (avance 0..1, tipo) para los morphs
-def cadena(nombres,remate,antes='spine_05'):
- """Peso suave segun el avance por la cadena de huesos."""
- ps=[pos(b) for b in nombres]+[V(remate)]
- acum=[0]
- for a,b in zip(ps,ps[1:]):acum.append(acum[-1]+(b-a).length)
- def w(p):
-  mejor=(1e9,0)
-  for i,(a,b) in enumerate(zip(ps,ps[1:])):
-   f=(p-a).dot(b-a)/(b-a).length_squared
-   f=max(0 if i else -.5,f) if i==len(nombres)-1 else max(0 if i else -.5,min(1,f))
-   d=(p-a.lerp(b,f)).length
-   if d<mejor[0]:mejor=(d,acum[i]+f*(acum[i+1]-acum[i]))
-  s=mejor[1]
-  for i,b in enumerate(nombres):
-   r=4.5
-   if s<acum[i]+r:
-    return blend(antes if i==0 else nombres[i-1],b,(s-acum[i]+r)/(2*r))
-  return nombres[-1]
- return w
-def curva(ps,n):
- """Catmull-Rom con n puntos."""
- ps=list(map(V,ps));q=[2*ps[0]-ps[1]]+ps+[2*ps[-1]-ps[-2]];o=[]
- for k in range(n):
-  t=k/(n-1)*(len(ps)-1);i=min(int(t),len(ps)-2);t-=i;a,b,c,d=q[i:i+4]
-  o.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t))
- return o
-def cinta(m,w,centro,ancho,fuera,col=9,pliegue=.5,ondas=2.5,tipo=None,punta=0,rasga=0):
- """Banda de tela con pliegues. ancho y fuera admiten funcion del avance."""
- n=len(centro);filas=[]
- for j,p in enumerate(centro):
-  t=j/(n-1);tg=(centro[min(j+1,n-1)]-centro[max(j-1,0)]).normalized()
-  nm=V(fuera(t,p) if callable(fuera) else fuera);nm=(nm-tg*nm.dot(tg)).normalized();lado=tg.cross(nm)
-  a=ancho(t) if callable(ancho) else ancho
-  filas.append([p+lado*a*(k/(col-1)-.5)+nm*(pliegue*sin(ondas*2*pi*k/(col-1)+t*3.2)-abs(k/(col-1)-.5)**2*a*.35)+tg*punta*(1-abs(2*k/(col-1)-1))*(j==n-1)-tg*(rasga*roto(k/(col-1),ancho(1) if callable(ancho) else 1,3.3)*max(0,(t-.72)/.28) if rasga else 0) for k in range(col)])
- filas.reverse()
- ini=len(verts)
- mesh(filas,m,w,False,False)
- if tipo:
-  for j in range(n):
-   for k in range(col):tela[ini+j*col+k]=(1-j/(n-1),tipo)
-part='01 Hakama'
-for s,side in [(1,'_l'),(-1,'_r')]:
- th='thigh'+side;cal='calf'+side;ft='foot'+side
- def leg(p):
-  z=p.z
-  if z>83:return blend(th,'pelvis',(z-83)/14)
-  return blend(cal,th,(z-42)/17)
- lathe(0,leg,[(24,6,6,14*s,1),(28,7,7,14*s,1),(31,11,11,14*s,0),(35,13,13,14*s,0),(39,12,12,14*s,-1),(44,13,14,14*s,-1),(50,12,14,13*s,-2),(56,13,14,13*s,-2),(67,13,15,12*s,-2),(84,11.7,14,11*s,-2),(97,10,12,10*s,-2)],48,pleat=.095)
- lathe(23,cal,[(6,5,6),(13,5.6,6),(22,7,7),(29,7.5,8),(31,7,7)],20,14*s,1)
- for z,r in [(12,6.2),(16,6.6),(21,7.1),(26,7.7),(29,8)]:
-  if z in (12,26):trim(5,cal,z,14*s,1,r,r+.5,2.1,24)
-  else:trim(7,cal,z,14*s,1,r,r+.5,3.4,24)
- def shoe(p,a,j):
-  p.x-=s*p.y*.11
-  return p
- for m,ls in [(3,[(0,6.2,13),(1,6.9,13.6),(3,7,13.6)]),(10,[(2.7,7.1,13.7),(3.5,7.1,13.7)]),(7,[(3.4,6.8,13.3),(5.3,6.7,13),(7,6.1,11.8,14*s,-5),(9,5.7,9,14*s,-2),(14,5.1,5.6,14*s,1)])]:
-  lathe(m,ft,ls,28,14*s,-6,warp=shoe)
- for e in (-1,1):
-  tube(15,ft,[(14*s+e*6.5,-6,3),(14*s+e*5,-9,7.8),(15*s,-13,8),(16*s,-17,5)],1.0)
-part='02 Kosode'
-lathe(1,spine,[(88,18,13),(100,18,13),(110,16,12),(118,17,13),(126,20,14),(137,23,15),(144,23,13),(149,18,11),(153,9,9)],48,y=-1,pleat=.033)
-def pecho(x,z,sale=0):
- """Punto del frente del torso con holgura."""
- T=[(100,18,13),(110,16,12),(118,17,13),(126,20,14),(137,23,15),(144,23,13),(149,18,11),(153,11,9)]
- z=max(100,min(152.9,z))
- for (a,r,d),(b,q,e) in zip(T,T[1:]):
-  if z<=b:break
- f=(z-a)/(b-a);r+=(q-r)*f;d+=(e-d)*f
- return V((x,-1-(d+sale)*max(.05,1-(x/(r+sale))**2)**.5,z))
-for m,sale,ancho,corre in [(18,1.0,5.4,-2.6),(15,1.9,3.2,-.4),(1,2.6,6.2,2.5),(5,3.5,.6,5.6)]:
- for s in (1,-1):
-  # El lado izquierdo cierra encima del derecho.
-  capa=sale+(.35 if s>0 else 0)
-  k=[(11.5+corre*.35,149),(9.6+corre*.7,143),(5.6+corre,134),(.6+corre,124.5),(-4.6+corre,113.5),(-6.6+corre,108)]
-  eje=[V(((9.5+corre*.3)*s,5.5,152.5)),V(((11+corre*.3)*s,-1,152))]+[pecho(x*s,z,capa) for x,z in k]
-  cinta(m,spine,curva(eje,26),ancho,lambda t,p:(p.x*.045,-1,.25+max(0,.9-t*3)),7,.16,1)
-part='03 Haori'
-def skirt(p):
- f=max(0,min(1,(99-p.z)/44))
- s='thigh_l' if p.x>0 else 'thigh_r'
- return blend('pelvis',s,f*min(.88,abs(p.x)/11))
-PERFIL=[(41,39,24,.57),(45,38,24,.56),(54,36,23,.52),(63,33,22,.48),(75,29,20,.41),(86,25,18,.33),(96,21,16,.25),(106,18,14,.18)]
+    z = p[2]
+    for h, t, a, b in [(96, 106, 'pelvis', 'spine_02'), (106, 118, 'spine_02', 'spine_04'), (118, 140, 'spine_04', 'spine_05')]:
+        if z < t:
+            return mezcla(a, b, (z - h) / (t - h))
+    return 'spine_05'
+
+
+def rejilla(filas, celda, w, cerrada=True, tapas=False, coords=None, normales=None, beta=.35, linea=1., tag=None):
+    """Superficie de filas de puntos. coords(j, i) -> (u, v) dentro de la celda."""
+    n, L = len(filas[0]), len(filas)
+    ids = [[M.vert(p, w, normales[j][i] if normales else None, beta, linea(j / (L - 1)) if callable(linea) else linea, tag=tag(j, i) if tag else None) for i, p in enumerate(r)] for j, r in enumerate(filas)]
+    N = n if cerrada else n - 1
+    coords = coords or (lambda j, i: (i / N, 1 - j / (L - 1)))
+    for j in range(L - 1):
+        for i in range(N):
+            k = (i + 1) % n
+            M.cara([ids[j][i], ids[j][k], ids[j + 1][k], ids[j + 1][i]], [coords(j, i), coords(j, i + 1), coords(j + 1, i + 1), coords(j + 1, i)], celda)
+    if tapas:
+        for j in ([L - 1] if tapas == 'fin' else [0, L - 1]):
+            r = list(range(n))
+            M.cara([ids[j][i] for i in (r if j else r[::-1])], [(.5 + .3 * cos(2 * pi * i / n), .5 + .3 * sin(2 * pi * i / n)) for i in (r if j else r[::-1])], celda)
+    return ids
+
+
+def torno(celda, w, niveles, n=24, x=0, y=0, deforma=None, tapas=True, coords=None, **o):
+    filas = []
+    for j, l in enumerate(niveles):
+        z, r, d, *q = l
+        fila = []
+        for i in range(n):
+            a = 2 * pi * i / n
+            p = V(((q[0] if q else x) + r * sin(a), (q[1] if len(q) > 1 else y) - d * cos(a), z))
+            fila.append(deforma(p, a, j) if deforma else p)
+        filas.append(fila)
+    return rejilla(filas, celda, w, True, tapas, coords, **o)
+
+
+def tubo(celda, w, eje, r, n=8, ref=(0, 1, 0), razon=1, tapas=True, giro=1., **o):
+    filas = []
+    eje = list(map(V, eje))
+    ref = V(ref)
+    for i, p in enumerate(eje):
+        t = (eje[min(i + 1, len(eje) - 1)] - eje[max(0, i - 1)]).normalized()
+        if abs(t.dot(ref)) > .97:
+            ref = V((1, 0, 0))
+        u = t.cross(ref).normalized()
+        v = t.cross(u)
+        q = r[i] if isinstance(r, (list, tuple)) else r
+        filas.append([p + q * (u * cos(j * 2 * pi / n) + v * razon * sin(j * 2 * pi / n)) for j in range(n)])
+    return rejilla(filas, celda, w, True, tapas, **o)
+
+
+def curva(ps, n):
+    ps = list(map(V, ps))
+    q = [2 * ps[0] - ps[1]] + ps + [2 * ps[-1] - ps[-2]]
+    o = []
+    for k in range(n):
+        t = k / (n - 1) * (len(ps) - 1)
+        i = min(int(t), len(ps) - 2)
+        t -= i
+        a, b, c, d = q[i:i + 4]
+        o.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t))
+    return o
+
+
+def cadena(nombres, remate, antes='spine_05', r=4.5):
+    """Peso suave segun el avance por la cadena de huesos con fisica."""
+    ps = [pos(b) for b in nombres] + [V(remate)]
+    acum = [0]
+    for a, b in zip(ps, ps[1:]):
+        acum.append(acum[-1] + (b - a).length)
+
+    def w(p):
+        mejor = (1e9, 0)
+        for i, (a, b) in enumerate(zip(ps, ps[1:])):
+            f = (p - a).dot(b - a) / (b - a).length_squared
+            f = max(0 if i else -.5, f) if i == len(nombres) - 1 else max(0 if i else -.5, min(1, f))
+            d = (p - a.lerp(b, f)).length
+            if d < mejor[0]:
+                mejor = (d, acum[i] + f * (acum[i + 1] - acum[i]))
+        s = mejor[1]
+        for i, b in enumerate(nombres):
+            if s < acum[i] + r:
+                return mezcla(antes if i == 0 else nombres[i - 1], b, (s - acum[i] + r) / (2 * r))
+        return nombres[-1]
+    return w
+
+
+# ------------------------------------------------------------------------------------------------ volumen
+def capsula(p, a, b, ra, rb):
+    a, b = np.array(a, float), np.array(b, float)
+    d = b - a
+    t = np.clip(((p - a) @ d) / (d @ d), 0, 1)
+    return np.linalg.norm(p - a - t[..., None] * d, axis=-1) - (ra + (rb - ra) * t)
+
+
+def une(a, b, k):
+    h = np.clip(.5 + .5 * (b - a) / k, 0, 1)
+    return b * (1 - h) + a * h - k * h * (1 - h)
+
+
+PERFIL = [(39, 40, 27, .50), (45, 38, 26, .50), (54, 36, 24.5, .47), (63, 33, 23, .44), (75, 29, 21, .38), (86, 25, 18.5, .31), (96, 21, 16.2, .24), (106, 18, 14, .17)]
+_z = np.array([q[0] for q in PERFIL], float)
+
+
 def perfil(z):
- z=max(41,min(106,z))
- for a,b in zip(PERFIL,PERFIL[1:]):
-  if z<=b[0]:break
- f=(z-a[0])/(b[0]-a[0]);return [a[k]+(b[k]-a[k])*f for k in (1,2,3)]
-def falda(m,bajo,rasgo,sale,filas,semilla,n=160,abre=0,picos=9):
- """Falda abierta al frente. El bajo sube a picos; la caida sigue el mismo perfil que el morph Vuelo."""
- rows=[]
- for j in range(filas):
-  t=j/(filas-1);row=[]
-  for i in range(n+1):
-   u=i/n
-   zb=bajo(u)+rasgo*roto(u,semilla,picos)
-   z=zb+(106-zb)*t**.92
-   r,d,g=perfil(z);g+=abre
-   a=g+(2*pi-2*g)*u;k=(106-z)/65
-   f=1+(.03+.045*k)*(sin(12*a+z*.02)+.47*cos(19*a+.4))+.014*k*sin(31*a)
-   r+=sale;d+=sale
-   row.append(V((r*sin(a)*f,-d*cos(a)*f+(106-z)*.05,z+(106-z)*(.06*cos(a)+.018*sin(9*a)))))
-  rows.append(row)
- h=n//2
- for row in rows:row[h].x=0
- mesh([r[:h+1] for r in rows],m,skirt,False,False)
- for row in rows:row[h]=V((0,row[h].y,row[h].z))
- mesh([r[h:] for r in rows],m,skirt,False,False)
- for i in (0,-1):tube(15,skirt,[r[i] for r in rows],.36,6)
-falda(100,lambda u:39.5,9,0,12,3)
-falda(101,lambda u:66+7*cos(2*pi*u*1.5+.6),11,1.7,8,8,132,.34,7)
-tope_haori=len(verts)
-part='04 Obi'
-def ceñir(p,a,j):
- p.z+=1.5*sin(a+.8)
- return p
-lathe(26,spine,[(97.5,19,14.6),(98.6,21,16.4),(101,21.7,17),(103,20.9,16.3),(104.4,21.6,17),(107,21.9,17.2),(108.6,20.7,16.3),(110.2,21,16.4),(112.4,20.6,16),(113.8,18.4,14)],64,y=-1,pleat=.012,warp=ceñir,caps=False)
-for f,z in ((.2,101.5),(1.9,107.5)):
- tube(26,spine,[(21.6*sin(a),-1-17*cos(a),z+2.2*sin(a+f)) for a in [j*2*pi/64 for j in range(65)]],1.25,8,ref=(0,0,1))
-# Nudo en la cadera derecha (la katana envainada va a la izquierda) y puntas largas al viento.
-nudo=V((-14.5,-15.2,104.3))
-def lazo(ps,r,ratio=.62):
- eje=curva([nudo+V(p) for p in ps],22);tube(26,'pelvis',eje,[r*(.72+.28*sin(pi*k/21)) for k in range(22)],12,ref=(-.6,-.75,.1),ratio=ratio)
-lazo([(6.5,-.2,2.6),(2.6,-2.2,3.2),(-1.6,-3.4,.6),(-2.6,-2.0,-3.0),(-.8,.6,-4.6)],2.7)
-lazo([(-6.0,3.4,3.4),(-3.4,-.6,3.8),(.6,-3.6,1.2),(2.4,-2.6,-2.6),(1.2,.2,-4.8)],2.6)
-lazo([(-4.4,1.2,-1.2),(-1.4,-3.8,-.6),(2.0,-4.2,.8),(4.6,-1.2,1.0)],2.0,.8)
-def punta_obi(largo):
- def w(p):
-  f=max(0,min(1,(100-p.z)/50))
-  return blend('pelvis','thigh_r',f*.55)
- return w
-for ps,an,cual in [([(-16,-13.5,103),(-22,-14,97),(-27,-13,84),(-30.5,-10,69),(-36,-6,55),(-42,-3,42)],(6,16.5),'obi'),([(-15,-14.5,102),(-17.5,-18,93),(-18.5,-21.5,80),(-21,-23.5,66),(-22,-24,52)],(5.5,14),'obi'),([(-18,-11,104),(-25,-7,98),(-32,0,89),(-38,6,80),(-45,10,74)],(5,12),'obi')]:
- cinta(105,punta_obi(1),curva(ps,34),lambda t,an=an:an[0]+(an[1]-an[0])*min(1,t*1.8),(-.75,-.7,.12),17,.75,1.9,cual,4,rasga=7)
-part='05 Sode'
-for s,side in [(1,'_l'),(-1,'_r')]:
- u='upperarm'+side;l='lowerarm'+side;h='hand'+side
- a,b,c=map(pos,[u,l,h])
- def arm(p):
-  f=(p-a).dot(b-a)/(b-a).length_squared
-  if f<-.12:return blend('spine_05','clavicle'+side,(f+.62)/.5)
-  if f<.10:return blend('clavicle'+side,u,(f+.12)/.22)
-  return blend(u,l,(f-.82)/.39)
- def axial(m,w,a,b,levels,n=20):
-  tube(m,w,[a.lerp(b,t) for t,r in levels],[r for t,r in levels],n)
- axial(1,arm,a,b,[(-.24,4),(0,8),(.5,8.6),(.8,8.6),(1,8),(1.12,7)])
- axis=(a-b).normalized(); v=V((0,-1,0)); v=(v-axis*v.dot(axis)).normalized();q=axis.cross(v)
- def manto(m,niveles,rasgo,semilla,peso,gota,n=72,picos=7,pliegue=.05):
-  """Manga abierta en capas: cae por fuera y termina en picos."""
-  rows=[]
-  for j,(t,r) in enumerate(niveles):
-   row=[];pie=max(0,1-j/2.4)
-   for i in range(n):
-    f=2*pi*i/n;vec=v*cos(f)+q*sin(f)
-    g=vec.z*-1
-    tt=t-pie*rasgo*roto(i/n,semilla,picos)+pie*gota*max(0,.35+.65*(-cos(f)*.75+g*.5))
-    p=a.lerp(b,tt)+vec*r*(1+pliegue*(sin(7*f+j*.3)+.6*sin(12*f+1))*(1-.55*j/len(niveles)))
-    p.z-=max(0,-vec.z)*max(0,tt)*9
-    row.append(p)
-   rows.append(row)
-  mesh(rows,m,peso,True,'top' if m!=21 else False)
-  return rows
- manto(21,[(1.36,11.6),(1.28,11.6),(1.14,11),(1.0,9.8),(.86,8.6)],.13,21,arm,.02,picos=6,pliegue=.065)
- manto(21,[(1.18,14.2),(1.10,14.0),(.98,13.2),(.82,12),(.62,10.5)],.13,24,arm,.04,picos=7,pliegue=.06)
- manto(101,[(1.04,17.4),(.97,17.0),(.84,15.2),(.68,13.6),(.52,12.9),(.34,12.7),(.16,12.5),(0,11.6),(-.17,9.6),(-.31,6.2)],.20,31+s,arm,.30,96)
- crest(a.lerp(b,.30)+(V((s*.86,.10,.50)).normalized())*12.7,(s*.86,.10,.50),5.4,u)
- # antebrazo vendado y dos aros de oro junto a la muneca
- axial(23,l,b,c,[(-.02,8.0),(.10,8.1),(.3,7.7),(.55,6.6),(.8,5.5),(1,4.7)],24)
- for t,r in [(.70,6.55),(.87,5.75)]:
-  axial(5,l,b,c,[(t-.042,r-.35),(t-.034,r+.25),(t+.0,r+.05),(t+.034,r+.2),(t+.042,r-.4)],28)
-  axial(11,l,b,c,[(t-.040,r+.12),(t-.032,r+.42),(t-.022,r+.12)],28);axial(11,l,b,c,[(t+.022,r+.10),(t+.032,r+.38),(t+.040,r+.05)],28)
- fingers=[]
- for digit in ['index','middle','ring','pinky','thumb']:
-  names=[digit+'_0'+str(i)+side for i in range(1,4)]
-  ps=list(map(pos,names)); fingers.append(ps[0])
-  end=ps[2]+(ps[2]-ps[1])*.8
-  for j in range(3):
-   p=ps[j];e=(ps+[end])[j+1]
-   axial(25 if j==0 else 8,names[j],p,e,[(-.15,1.25 if not j else 1.0),(.56,1.18 if not j else .97),(1.13,.9 if j<2 else .62)],10)
- center=sum(fingers[:4],V())/4
- tube(25,h,[c.lerp(center,t) for t in [-.13,.28,.8,1.1]],[4.25,5.1,5.1,4.7],20,ref=(s,-.6,.5),ratio=.66)
-part='06 Cuello'
-lathe(24,'neck_01',[(147,9,9),(164,7,7)])
-def cuello(p,a,j):
- # Cae sobre el pecho y sube en la nuca.
- return V((p.x+.9*sin(3*a+j),p.y,p.z-5.2*max(0,cos(a))**2+2.6*max(0,-cos(a))+1.2*sin(2*a+j*1.3)+.5*sin(5*a+j)))
-def hombro(p):
- """Peso del embozo y la capa: la parte de afuera acompana a la clavicula."""
- f=max(0,min(1,(abs(p.x)-11)/13))*.75
- b=spine(p)
- k='clavicle_l' if p.x>0 else 'clavicle_r'
- if isinstance(b,str):return blend(b,k,f)
- return {**{x:w*(1-f) for x,w in b.items()},**({k:f} if f>0 else {})}
-for z,r,b in [(143.6,20.2,hombro),(148.4,17.2,'spine_05'),(152.8,14.4,'spine_05'),(156.4,12.0,'neck_01')]:
- lathe(20,b,[(z-3.4,r-2.6,r-4.4),(z-2.3,r+.5,r-1.6),(z-.4,r+1.9,r-.2),(z+1.2,r+1.2,r-.8),(z+2.6,r+1.5,r-.6),(z+4.6,r-1.4,r-3.2)],56,pleat=.035,warp=cuello,caps=False)
-# Capa de la espalda: de los hombros a la cintura, con una punta larga y el bajo rasgado.
-capa_v={}
-def espalda(m,bajo,rasgo,sale,filas,semilla,giro,n=96):
- rows=[];ini=len(verts)
- for j in range(filas):
-  t=j/(filas-1);row=[]
-  for i in range(n+1):
-   u=i/n;e=2*u-1
-   zb=bajo(e)+rasgo*roto(u,semilla,8)
-   z=zb+(150.5-1.5*e*e-zb)*t**.9
-   c=(150.5-z)/60
-   a=pi+e*giro*(1-.10*c)
-   r=(11.5+15.0*min(1,(1-t)*3.2)**.62)+2.5*c;d=9.5+8.0*min(1,(1-t)*3)**.7+3.5*c
-   f=1+(.02+.055*c)*(sin(13*a+c)+.5*cos(21*a))
-   row.append(V((r*sin(a)*f*1.0,-(d+sale)*cos(a)*f+.5,z)))
-  rows.append(row)
- def w(p):return hombro(p) if p.z>112 else spine(p)
- mesh(rows,m,w,False,False)
- for j in range(filas):
-  for i in range(n+1):capa_v[ini+j*(n+1)+i]=(1-j/(filas-1),1 if m==102 else .38)
-espalda(102,lambda e:90-15*math.exp(-((e-.45)/.42)**2)+9*abs(e)**3,8,0,13,51,1.42)
-espalda(101,lambda e:121-7*math.exp(-((e+.35)/.4)**2)+6*abs(e)**3,7,1.9,9,57,1.50)
-crest((0,18.7,134.5),(0,1,.06),5.2,'spine_04')
-atras=['bufanda_atras_0%d'%i for i in range(1,4)]
-fin=(-33,41,122)
-# Girones de la capa que vuelan con la fisica.
-for corre,largo,ancho,cual in [((0,0,0),1,12,'larga'),((7,1.8,-3.5),.74,9,'corta')]:
- d=V(corre)
- eje=[V((-4.4,13.4,147.5)),pos(atras[0])+V((-1.6,6.4,0))+d*.15,pos(atras[1])+V((-1,3.4,.6))+d*.5,pos(atras[2])+d,V((-33,40,121))+d*1.2,V((-38,46.5,110))+d*1.4,V((-41,51,97))+d*1.5,V((-42.5,54,83))+d*1.5]
- eje=curva(eje,44);eje=eje[:int(len(eje)*largo)]
- cinta(22,cadena(atras,fin),eje,lambda t:4.5+(ancho-4.5)*min(1,t*2.2),(-.62,.72,.55),17,.85,2.4,cual,2,rasga=9)
-part='07 Rostro'
-H='head'
-def cara(p):return (max(0,min(1,(p.x+10)/20)),max(0,min(1,(p.z-156)/22)))
-def craneo(p,a,j):
- k=max(0,cos(a))
- z=p.z
- p.x*=1-.10*max(0,(163-z)/8)*k                       # menton fino
- p.y-=.9*k**14*math.exp(-((z-163.8)/2.0)**2)           # nariz
- p.y+=.55*math.exp(-((abs(p.x)-4)/2.4)**2-((z-166.8)/1.5)**2)*(k>.2) # cuencas
- return p
-lathe(17,H,[(158,6.5,7),(162,8.6,9),(168,9.6,10),(174,8.8,9.6),(177,6,7),(178,3,4)],32,y=1.6)
-lathe(104,H,[(166.5+10.5*sin(t),9.0*cos(t)**.8,8.8*cos(t)**.8) for t in [-1.35+2.7*j/22 for j in range(23)]],64,y=-4.6,warp=craneo,proy=cara)
-for s in (1,-1):oval(8,H,(9.2*s,-1.6,166.2),(1.1,1.7,2.5),12,8)
-def mask(p,a,j):
- k=max(0,cos(a))
- p.y-=k**10*(3.0 if j>1 else 1.6)
- p.z+=k**7*j*.24-(1-k)*.25*j
- return p
-lathe(24,H,[(154.5,6,7.2),(157,8,9.8),(159.2,9.2,11.4),(161,9.55,11.0),(162.6,9.75,11.0),(163.6,9.8,10.7),(163.9,9.3,10.2)],48,y=-1.2,warp=mask,caps=False)
-tube(7,H,[mask(V((9.95*sin(a),-1.2-10.7*cos(a),163.7)),a,5) for a in [-1.75+3.5*j/36 for j in range(37)]],.26,6,ref=(0,0,1))
-# Pelo corto y revuelto: mechones planos que asoman bajo el ala.
-oval(17,H,(0,2.0,168.6),(10.0,9.8,9.2),32,16)
-pelo=['pelo_centro_01','pelo_centro_02']
-wn=cadena(pelo,(.4,18.6,122),H)
-wl={s:cadena(['pelo_%s_0%d'%(l,i) for i in (1,2)],(9.7*s,13.8,128),H) for s,l in [(1,'izq'),(-1,'der')]}
-def mecha(ps,ancho,w,plano=.42,fuera=None):
- eje=curva(ps,11);n=len(eje)
- rows=[]
- for i,p in enumerate(eje):
-  t=i/(n-1);tg=(eje[min(i+1,n-1)]-eje[max(i-1,0)]).normalized()
-  nm=V(fuera) if fuera else V((p.x,p.y-1.5,0));nm=(nm-tg*nm.dot(tg)).normalized();l=tg.cross(nm)
-  r=ancho*(.62+.55*sin(pi*min(1,.12+t*.75)))*(1-t**2.6)+.02
-  # seccion en cuna: arista viva al frente
-  rows.append([p+l*r*x+nm*r*plano*y for x,y in [(-1,0),(-.45,.75),(0,1.15),(.5,.7),(1,0),(0,-.45)]])
- mesh(rows,17,w)
-rr=random.Random(11)
-def anillo(g,z,extra=0):
- """g=0 al frente, crece hacia la izquierda."""
- return V(((10.0+extra)*sin(g),1.0-(14.7+extra*1.05)*cos(g) if cos(g)>0 else 1.0-(9.6+extra)*cos(g),z))
-# flequillo: (angulo, largo, deriva lateral, ancho)
-for g,z1,der,an in [(-.95,160.5,-.14,1.9),(-.78,163.0,-.06,1.7),(-.50,169.6,-.14,1.6),(-.30,169.9,.10,1.6),(-.07,165.4,.09,1.8),(.15,169.6,-.10,1.5),(.34,170.0,.12,1.6),(.55,169.3,.14,1.6),(.80,161.5,.10,1.9),(1.0,159.0,-.10,1.9)]:
- mecha([anillo(g*.72,175.5,-1.6),anillo(g*.9,172.2,.7),anillo(g+der*.4,(172+z1)/2,1.0),anillo(g+der,z1,1.2)],an,H)
-for s in (1,-1):
- for k in range(9):
-  g=s*(1.12+k*.15+rr.uniform(-.04,.04));z1=156.0-k*.4+rr.uniform(-4.4,4.4)
-  sale=rr.uniform(2.6,8.0)
-  mecha([anillo(g*.95,175,-1.2),anillo(g,169.5,.9),anillo(g+s*rr.uniform(-.06,.10),(168+z1)/2,1.4),anillo(g+s*rr.uniform(-.34,.38),z1,sale)],rr.uniform(1.9,2.9),wl[s] if k in(3,5,7) else H)
-for k in range(13):
- g=pi+(k-6)*.155+rr.uniform(-.05,.05);z1=153.5+rr.uniform(-6.0,6.0);sale=rr.uniform(4.0,10.0)
- mecha([anillo(g,176,-1.6),anillo(g,169.5,.9),anillo(g+rr.uniform(-.07,.07),161,1.9),anillo(g+rr.uniform(-.34,.34),z1,sale)],rr.uniform(2.2,3.2),wn if k%2 else H)
-for l,fin in [('a',(12.6,25.6,143)),('b',(7.3,24.6,136))]:
- b=['cinta_%s_01'%l,'cinta_%s_02'%l]
- cinta(4,cadena(b,fin,H),curva([(1.4,12.6,166.4),pos(b[0]),pos(b[1]),V(fin)],20),lambda t:1.8+1.3*t,(.25,1,.35),5,.22,1,'nudo',1.2)
-part='08 Kasa'
-# Banda interior. El ala queda hueca, sin el disco que cortaba la frente.
-lathe(7,H,[(177,9.2,10.6),(178.5,9.4,10.8),(180.5,8.6,9.8),(182.5,7,8)],48,caps=False)
-def hat(p,a,j):
- p.y-=2
- p.z+=p.y*.047+1.8*max(0,1-(p.x*p.x+(p.y+2)**2)**.5/36)
- return p
-def paja(p):
- x,y=p.x,p.y+2
- return (.5+.49*x/36.6,.5+.49*y/36.6)
-KASA=[(172,36.4),(173.2,34),(177.4,23.5),(182.3,12),(185.6,5.4),(188.2,.9)]
+    return [np.interp(z, _z, [q[k] for q in PERFIL]) for k in (1, 2, 3)]
+
+
+HOM, COD, MAN = (np.array(pos(b)) for b in ('upperarm_l', 'lowerarm_l', 'hand_l'))
+
+
+def cuerpo(p, faldon=False, k=7.):
+    """Distancia a un cuerpo de volumenes fundidos. p: (..., 3)."""
+    p = np.asarray(p, float)
+    q = p.copy()
+    q[..., 1] = (p[..., 1] + .5) / .66
+    d = capsula(q, (0, 0, 100), (0, 0, 134), 17.6, 21) * .74
+    s = p.copy()
+    s[..., 0] = np.abs(p[..., 0])
+    d = une(d, capsula(s, (0, 1.4, 144.5), (18.5, 2.4, 142.5), 7.6, 8.2), k)
+    brazo = capsula(s, HOM, COD, 8.6, 8.4)
+    brazo = une(brazo, capsula(s, COD, COD + (COD - HOM) * .45, 8.4, 8.8), 4)
+    d = une(d, brazo, k)
+    d = une(d, capsula(p, (0, 1, 146), (0, 0, 160), 7.6, 7.4), 5)
+    if faldon:
+        r, f, _ = perfil(p[..., 2])
+        c = (np.hypot(p[..., 0] / r, (p[..., 1] - (106 - p[..., 2]) * .05) / f) - 1) * np.minimum(r, f) * .9
+        d = une(d, np.maximum(c, p[..., 2] - 108), 8)
+    return d
+
+
+def grad(f, p, e=.25):
+    g = np.stack([f(p + np.eye(3)[i] * e) - f(p - np.eye(3)[i] * e) for i in range(3)], -1)
+    return g / (np.linalg.norm(g, axis=-1, keepdims=True) + 1e-9)
+
+
+class Caida:
+    """Tela que baja desde el cuello pegada al volumen. phi: 0 al frente, crece hacia la izquierda del personaje."""
+
+    def __init__(s, phi, largo, sdf, holgura, vuelo=.16, pasos=52, suave=5):
+        s.phi, s.largo = np.asarray(phi, float), np.asarray(largo, float)
+        rad = np.stack([np.sin(s.phi), -np.cos(s.phi), 0 * s.phi], -1)
+        p = np.stack([9.6 * np.sin(s.phi), 1.2 - 9.0 * np.cos(s.phi), 152 + 0 * s.phi], -1)
+        ds = (s.largo / pasos)[:, None]
+        pts = [p]
+        for j in range(pasos):
+            h = holgura(j / pasos)
+            d = rad * np.reshape(vuelo, (-1, 1)) + np.array([0, 0, -1.])
+            q = p + d / np.linalg.norm(d, axis=-1, keepdims=True) * ds
+            for _ in range(5):
+                for _ in range(2):
+                    q = q + grad(sdf, q) * np.maximum(0, h - sdf(q))[:, None]
+                v = q - p
+                q = p + v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9) * ds
+            q = q + grad(sdf, q) * np.maximum(0, h - sdf(q))[:, None]
+            pts.append(q)
+            p = q
+        G = np.stack(pts)                                    # pasos x phi x 3
+        for _ in range(suave):
+            G[2:, 1:-1] = .5 * G[2:, 1:-1] + .25 * (G[2:, 2:] + G[2:, :-2])
+            G[1:-1] = .5 * G[1:-1] + .25 * (G[2:] + G[:-2])
+        s.G = G
+        # u uniforme a lo largo del bajo
+        c = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G[int(pasos * .8)], axis=0), axis=-1))])
+        s.cu = c / c[-1]
+        du, dv = np.gradient(G, axis=1), np.gradient(G, axis=0)
+        n = np.cross(du, dv)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
+        s.N = -n if (n[pasos // 2] * rad).sum() < 0 else n
+
+    def __call__(s, u, t):
+        a = np.interp(u, s.cu, np.arange(len(s.phi)))
+        b = min(max(t, 0), 1) * (len(s.G) - 1)
+        i, j = min(int(a), len(s.phi) - 2), min(int(b), len(s.G) - 2)
+        a, b = a - i, b - j
+        f = lambda K: (K[j, i] * (1 - a) + K[j, i + 1] * a) * (1 - b) + (K[j + 1, i] * (1 - a) + K[j + 1, i + 1] * a) * b
+        return V(f(s.G)), V(f(s.N)).normalized(), float(np.interp(u, s.cu, s.phi))
+
+
+def tela(nombre, lugar, filas, amp, w, grosor=.5, beta=.40, desde=0., tag=None, linea=1., celda=None, vv=None, forro=True, uu=None):
+    """Prenda con pliegues de trazos.py, bajo roto y canto con grosor. lugar(u, t) -> punto, normal, extra."""
+    T = TELAS[nombre]
+    C = T.k * T.COL + (0 if T.cerrada else 1)
+    ini = len(M.v)
+    fuera, dentro, us = [], [], []
+    vv = vv or (lambda t: t)
+    borde = [float(T.borde(T.nodos[j])) for j in range(C)]
+    for a in range(filas):
+        r = a / (filas - 1)
+        r = desde + (1 - desde) * (r * .75 + .25 * (1 - (1 - r) ** 2))         # algo mas denso abajo
+        f1, f2, fu = [], [], []
+        for j in range(C):
+            t = r * borde[j]
+            u = float(T.u(j, t))
+            h, l, f, _ = T(min(u, 1 - 1e-9), t)
+            i, c = divmod(j, T.COL)
+            h = (0, .5, 1, 2 / 3, 1 / 3)[c] if i < T.k else 0                  # exacto en la columna
+            p, n, ex = lugar(u, t)
+            q = p + n * amp(t) * float(f) * (h - .55)
+            tg = tag(u, t, ex) if tag else None
+            f1.append(M.vert(q, w, n, beta, linea, tag=tg))
+            f2.append((q - n * grosor, n, tg))
+            fu.append((u, t))
+        fuera.append(f1)
+        us.append(fu)
+        dentro.append(f2)
+    N = C if T.cerrada else C - 1
+    uu = uu or (lambda u: u)
+    U = lambda a, i: (uu(us[a][i % C][0] if i < C else 1.), vv(us[a][i % C][1]))
+    cel = celda or nombre
+    for a in range(filas - 1):
+        for i in range(N):
+            k = (i + 1) % C
+            M.cara([fuera[a][i], fuera[a][k], fuera[a + 1][k], fuera[a + 1][i]], [U(a, i), U(a, i + 1), U(a + 1, i + 1), U(a + 1, i)], cel)
+    if not forro:
+        return fuera
+    d = [[M.vert(q, w, -n, beta, 0. if a < filas - 1 else linea * .6, 1., tag=tg) for q, n, tg in r] for a, r in enumerate(dentro)]
+    for a in range(filas - 1):
+        for i in range(N):
+            k = (i + 1) % C
+            M.cara([d[a][k], d[a][i], d[a + 1][i], d[a + 1][k]], [U(a, i + 1), U(a, i), U(a + 1, i), U(a + 1, i + 1)], cel)
+    for i in range(N):                                                          # canto del bajo
+        k = (i + 1) % C
+        M.cara([fuera[-1][i], fuera[-1][k], d[-1][k], d[-1][i]], [U(-1, i), U(-1, i + 1), U(-1, i + 1), U(-1, i)], cel)
+    if not T.cerrada:
+        for a in range(filas - 1):
+            M.cara([fuera[a][0], fuera[a + 1][0], d[a + 1][0], d[a][0]], [U(a, 0), U(a + 1, 0), U(a + 1, 0), U(a, 0)], cel)
+            M.cara([fuera[a + 1][-1], fuera[a][-1], d[a][-1], d[a + 1][-1]], [U(a + 1, C - 1), U(a, C - 1), U(a, C - 1), U(a + 1, C - 1)], cel)
+    return fuera
+
+
+# ------------------------------------------------------------------------------------------------ piernas
+parte = '01 Hakama'
+for s, lado in [(1, '_l'), (-1, '_r')]:
+    mu, pa, pi_ = 'thigh' + lado, 'calf' + lado, 'foot' + lado
+
+    def pierna(p):
+        if p.z > 83:
+            return mezcla(mu, 'pelvis', (p.z - 83) / 14)
+        return mezcla(pa, mu, (p.z - 42) / 17)
+    NIV = [(24, 6.4, 6.4, 14, 1), (27, 8.4, 8.6, 14, .8), (31, 11.6, 11.8, 14, .4), (36, 13, 13.4, 14, 0), (44, 13.2, 14, 13.8, -1), (56, 13, 14, 13, -2), (67, 13, 14.6, 12, -2), (84, 11.7, 14, 11, -2), (98, 10, 12, 10, -2)]
+    zs = [q[0] for q in NIV]
+
+    def lugar(u, t):
+        z = 98 - 74 * t
+        r, d, x, y = (np.interp(z, zs, [q[k] for q in NIV]) for k in (1, 2, 3, 4))
+        a = 2 * pi * u * s
+        return V((s * x + r * sin(a), y - d * cos(a), z)), V((sin(a), -cos(a), -.5 * max(0, 1 - (z - 24) / 9))).normalized(), a
+    tela('hakama', lugar, 15, lambda t: 3.0 * paso(0, .3, t) * (1 - .75 * paso(.88, 1, t)), pierna, forro=False)
+    torno('cuero', pa, [(6, 5.0, 6.0), (13, 5.5, 6.0), (22, 6.8, 7), (27, 7.4, 7.8), (31, 6.8, 7)], 20, 14 * s, 1)
+    for z, r in [(12, 5.9), (17, 6.4), (22, 7.0), (26.5, 7.7)]:
+        oro_ = z in (12, 26.5)
+        torno('oro' if oro_ else 'venda', pa, [(z - 1.5, r - .3, r + .1), (z - 1.0, r + .1, r + .5), (z + 1.0, r + .2, r + .6), (z + 1.5, r - .3, r + .1)], 20, 14 * s, 1, tapas=False, linea=.6)
+
+    def zapato(p, a, j):
+        p.x -= s * p.y * .11
+        return p
+    for m, ls in [('cuero', [(0, 6.0, 12.6), (.8, 6.7, 13.4), (2.6, 6.8, 13.4)]), ('oro', [(2.5, 6.9, 13.5), (3.2, 6.9, 13.5)]), ('cuero', [(3.1, 6.6, 13.1), (5.2, 6.5, 12.7), (7.4, 5.9, 11.0, 14 * s, -4.6), (10, 5.4, 8.0, 14 * s, -1.4), (14, 5.0, 5.8, 14 * s, 1)])]:
+        torno(m, pi_, ls, 28, 14 * s, -6, zapato)
+
+# ------------------------------------------------------------------------------------------------ torso
+parte = '02 Kosode'
+TOR = [(88, 12, 8.5), (97, 16, 11.2), (101, 17.6, 12.6), (110, 16, 11.6), (118, 17, 12.6), (126, 20, 13.8), (137, 22.4, 14.2), (144, 21, 12.4), (149, 15, 10), (153, 9, 9)]
+torno('kosode', spine, TOR, 48, y=-1, beta=.6)
+
+
+# ------------------------------------------------------------------------------------------------ faldones
+parte = '03 Haori'
+
+
+def peso_falda(p):
+    f = max(0, min(1, (99 - p.z) / 44))
+    return mezcla('pelvis', 'thigh_l' if p.x > 0 else 'thigh_r', f * min(.88, abs(p.x) / 11))
+
+
+def faldon(bajo, sale, abre):
+    def lugar(u, t):
+        zb = bajo(u)
+        z = 106.5 - (106.5 - zb) * t
+        r, d, g = perfil(z)
+        g += abre
+        a = g + (2 * pi - 2 * g) * u
+        r, d = r + sale, d + sale
+        p = V((r * sin(a), -d * cos(a) + (106 - z) * .05, z + (106 - z) * .06 * cos(a)))
+        return p, V((sin(a) / r, -cos(a) / d, .010)).normalized(), a
+    return lugar
+
+
+tela('falda', faldon(lambda u: 38.5, .2, 0), 16, lambda t: .9 + 6.0 * t ** 1.15, peso_falda)
+tela('falda2', faldon(lambda u: 68 + 7 * cos(3 * pi * u + .6), 2.3, .30), 11, lambda t: .7 + 4.8 * t, peso_falda)
+
+# ------------------------------------------------------------------------------------------------ faja
+parte = '04 Obi'
+filas, nor = [], []
+for j in range(25):
+    t = j / 24
+    f, g = [], []
+    for i in range(72):
+        a = 2 * pi * i / 72
+        h, _, _ = vueltas(np.array(i / 72), np.array(t), 3.0, 2, .74)
+        z = 115 - 18.5 * t + 1.6 * sin(a + .8)
+        e = 1 - .10 * abs(2 * t - 1) ** 3
+        n = V((sin(a) / 20, -cos(a) / 15.6, 0)).normalized()
+        f.append(V((20.4 * e * sin(a), -1 - 15.8 * e * cos(a), z)) + n * 1.7 * float(h))
+        g.append(n)
+    filas.append(f)
+    nor.append(g)
+rejilla(filas, 'obi', spine, True, False, lambda j, i: (i / 72, j / 24), nor, .45)
+nudo = V((-14.5, -15.6, 104.3))
+
+
+def fundir(piezas, voxel, suave, celda, w, cuv, reducir=1., beta=1., linea=1.):
+    """Une varios volumenes en una sola piel, para que no se vean piezas pegadas."""
+    global M
+    guarda, M = M, Malla()
+    for f in piezas:
+        f()
+    m = bpy.data.meshes.new('tmp')
+    m.from_pydata(M.v, [], M.f)
+    M = guarda
+    o = bpy.data.objects.new('tmp', m)
+    sc.collection.objects.link(o)
+    b = bmesh.new()
+    b.from_mesh(m)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+    b.to_mesh(m)
+    b.free()
+    r = o.modifiers.new('r', 'REMESH')
+    r.mode, r.voxel_size = 'VOXEL', voxel
+    q = o.modifiers.new('s', 'SMOOTH')
+    q.iterations, q.factor = suave, .5
+    if reducir < 1:
+        o.modifiers.new('d', 'DECIMATE').ratio = reducir
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    ids = [M.vert(v.co, w, None, beta, linea) for v in e.vertices]
+    for p in e.polygons:
+        c = e.vertices
+        cen = V(p.center)
+        M.cara([ids[i] for i in p.vertices], [cuv(V(c[i].co), cen) for i in p.vertices], celda(cen) if callable(celda) else celda)
+    bpy.data.objects.remove(o, do_unlink=True)
+
+
+def lazo(ps, r, razon=.62):
+    eje = curva([nudo + V(p) for p in ps], 22)
+    return lambda: tubo('obi', 'pelvis', eje, [r * (.72 + .28 * sin(pi * k / 21)) for k in range(22)], 12, (-.6, -.75, .1), razon)
+
+
+fundir([lazo([(6.5, -.2, 2.6), (2.6, -2.2, 3.2), (-1.6, -3.4, .6), (-2.6, -2.0, -3.0), (-.8, .6, -4.6)], 2.7),
+        lazo([(-6.0, 3.4, 3.4), (-3.4, -.6, 3.8), (.6, -3.6, 1.2), (2.4, -2.6, -2.6), (1.2, .2, -4.8)], 2.6),
+        lazo([(-4.4, 1.2, -1.2), (-1.4, -3.8, -.6), (2.0, -4.2, .8), (4.6, -1.2, 1.0)], 2.0, .8)],
+       .55, 3, 'obi', 'pelvis', lambda p, c: ((p.x - nudo.x) / 34 + .5, (p.z - nudo.z) / 40 + .42), .5)
+
+
+def punta_obi(p):
+    return mezcla('pelvis', 'thigh_r', max(0, min(1, (100 - p.z) / 50)) * .55)
+
+
+def tira(nombre, eje, ancho, fuera, filas, amp, w, tipo, comba=.35, celda=None, giro=0., uu=None):
+    """Punta de tela suelta sobre una curva."""
+    eje = curva(eje, 40)
+
+    def lugar(u, t):
+        k = min(max(t, 0), 1) * 39
+        i = min(int(k), 38)
+        p = eje[i].lerp(eje[i + 1], k - i)
+        tg = (eje[min(i + 2, 39)] - eje[max(i - 1, 0)]).normalized()
+        n = V(fuera)
+        n = (n - tg * n.dot(tg)).normalized()
+        ld = tg.cross(n)
+        g = giro * sin(3.2 * t + .5)
+        ld, n = ld * cos(g) + n * sin(g), n * cos(g) - ld * sin(g)
+        a = ancho(t)
+        return p + ld * a * (u - .5) - n * a * comba * (2 * abs(u - .5)) ** 2 * .5, n, t
+    return tela(nombre, lugar, filas, amp, w, .35, .45, tag=lambda u, t, e: ('tira', t, tipo), celda=celda, uu=uu)
+
+
+for ps, an in [([(-16, -14, 104), (-22, -15, 97), (-28, -14, 84), (-32, -11, 69), (-38, -6, 54), (-45, -2, 40)], (6, 19)),
+               ([(-15, -15.5, 103), (-17.5, -19, 93), (-19.5, -22, 80), (-22.5, -23.5, 66), (-24, -23, 50)], (5.5, 15)),
+               ([(-18, -12, 105), (-26, -8, 99), (-34, -1, 90), (-41, 5, 80), (-50, 9, 72)], (5, 14))]:
+    tira('faja', ps, lambda t, an=an: an[0] + (an[1] - an[0]) * min(1, t * 1.6), (-.75, -.7, .12), 17, lambda t: 3.2 * min(1, t * 2.4), punta_obi, 'obi', giro=.35)
+
+# ------------------------------------------------------------------------------------------------ brazos
+parte = '05 Sode'
+for s, lado in [(1, '_l'), (-1, '_r')]:
+    bu, bl, bh = 'upperarm' + lado, 'lowerarm' + lado, 'hand' + lado
+    a, b, c = map(pos, [bu, bl, bh])
+
+    def brazo(p, a=a, b=b, bu=bu, bl=bl, lado=lado):
+        f = (p - a).dot(b - a) / (b - a).length_squared
+        if f < .10:
+            return mezcla('clavicle' + lado, bu, (f + .12) / .22)
+        return mezcla(bu, bl, (f - .82) / .39)
+
+    def tramo(m, w, a, b, niveles, n=20, **o):
+        tubo(m, w, [a.lerp(b, t) for t, r in niveles], [r for t, r in niveles], n, **o)
+    tramo('negra', brazo, a, b, [(-.24, 4), (0, 7.6), (.5, 8.0), (.8, 7.8), (1, 7.4), (1.12, 6.6)])
+    ej = (b - a).normalized()
+    v = V((0, -1, 0))
+    v = (v - ej * v.dot(ej)).normalized()
+    q = ej.cross(v) * s
+
+    def manga(nombre, t0, t1, r0, r1, cae):
+        def lugar(u, t):
+            f = 2 * pi * u * s
+            vec = v * cos(f) + q * sin(f)
+            tt = t0 + (t1 - t0) * t + cae * t * max(0, .5 - .5 * vec.y * -1 + .3 * -vec.z)
+            p = a.lerp(b, tt) + vec * (r0 + (r1 - r0) * t ** .8)
+            p.z -= max(0, -vec.z) * t * 6
+            p -= ej * t * 3.2 * sin(f + .8)
+            return p, (vec - ej * .15).normalized(), f
+        tela(nombre, lugar, 9, lambda t: .4 + 2.4 * t, brazo, .4)
+    manga('manga2', .80, 1.56, 7.9, 10.4, .10)
+    manga('manga1', .62, 1.28, 8.3, 11.4, .12)
+    tramo('venda', bl, b, c, [(-.02, 7.6), (.10, 7.8), (.3, 7.4), (.55, 6.3), (.8, 5.2), (1, 4.5)], 24)
+    for t, r in [(.70, 6.0), (.88, 5.25)]:
+        tramo('oro', bl, b, c, [(t - .046, r - .2), (t - .040, r + .45), (t - .02, r + .62), (t + .02, r + .55), (t + .040, r + .35), (t + .046, r - .3)], 28, tapas=False, linea=.7)
+    # mano de una sola piel: palma y dedos fundidos
+    dedos, segs = [], []
+    for g in ['index', 'middle', 'ring', 'pinky', 'thumb']:
+        nom = [g + '_0' + str(i) + lado for i in range(1, 4)]
+        ps = list(map(pos, nom))
+        fin = ps[2] + (ps[2] - ps[1]) * .85
+        dedos.append((g, ps + [fin]))
+        segs += [(nom[k], (ps + [fin])[k], (ps + [fin])[k + 1]) for k in range(3)]
+    nud = sum((d[1][0] for d in dedos[:4]), V()) / 4
+    piezas = [lambda c=c, nud=nud, s=s: tubo('guante', bh, [c.lerp(nud, t) for t in [-.25, .10, .45, .80, 1.12]], [4.0, 4.5, 5.0, 5.2, 4.3], 20, (s, -.6, .5), .50)]
+    for g, ps in dedos:
+        e = curva(([c.lerp(ps[0], .35)] if g == 'thumb' else [c.lerp(ps[0], .7)]) + ps, 15)
+        gr = 1.12 if g == 'thumb' else (.92 if g == 'pinky' else 1.04)
+        piezas.append(lambda e=e, gr=gr: tubo('piel', bh, e, [gr * (1.12 - .34 * (k / 14) ** 1.5) * (1 if k < 14 else .55) for k in range(15)], 10))
+
+    def peso_mano(p, segs=segs, c=c, nud=nud):
+        m = sorted((((p - a_.lerp(b_, max(0, min(1, (p - a_).dot(b_ - a_) / (b_ - a_).length_squared)))).length, n, (p - a_).dot(b_ - a_) / (b_ - a_).length) for n, a_, b_ in segs))[0]
+        d, n, av = m
+        if (p - c).dot(nud - c) / (nud - c).length_squared < .72 and d > .9:
+            return bh
+        ant = {'1': bh, '2': n.replace('_02', '_01'), '3': n.replace('_03', '_02')}[n.split('_0')[1][0]]
+        return mezcla(ant, n, (av + .7) / 1.4)
+
+    def zona(cen, segs=segs):
+        k = min(segs, key=lambda q: (cen - q[1].lerp(q[2], max(0, min(1, (cen - q[1]).dot(q[2] - q[1]) / (q[2] - q[1]).length_squared)))).length)
+        i = int(k[0].split('_0')[1][0])
+        av = (cen - k[1]).dot(k[2] - k[1]) / (k[2] - k[1]).length_squared
+        return 'piel' if i > 1 or av > .72 else 'guante'
+    fundir(piezas, .40, 3, zona, peso_mano, lambda p, cen, c=c, z=zona: ((.12 + .02 * (p.y - c.y + 8), .5 + (p.z - c.z) / 60) if z(cen) == 'piel' else ((p.y - c.y) / 16 + .7, (p.z - c.z) / 16 + .7)), .42, linea=.6)
+    for g, ps in dedos:                                   # remate del guante en cada dedo
+        p, r = ps[0].lerp(ps[1], .72), (ps[1] - ps[0]).normalized()
+        gr = 1.26 if g == 'thumb' else (1.06 if g == 'pinky' else 1.18)
+        tubo('negra', g + '_01' + lado, [p - r * .32, p - r * .2, p + r * .2, p + r * .32], [gr * .9, gr, gr, gr * .9], 12, tapas=False, linea=.4)
+
+# ------------------------------------------------------------------------------------------------ capa
+parte = '06 Capa'
+
+
+def peso_capa(p):
+    """Hombros y brazos arrastran la capa poco a poco; el centro sigue a la columna."""
+    ax = abs(p.x)
+    b = paso(11, 27, ax + max(0, (p.z - 138)) * .15)
+    b *= 1 - .62 * paso(3, 17, HOM[2] - max(0, ax - HOM[0]) * 1.42 - p.z)          # lo que cuelga bajo el brazo se queda con el cuerpo
+    b *= 1 - .45 * paso(8, 16, abs(p.y - 2.3))
+    s = '_l' if p.x > 0 else '_r'
+    base = mezcla(spine(p), 'clavicle' + s, .55 * paso(6, 17, ax))
+    return mezcla(base, 'upperarm' + s, b)
+
+
+F0 = math.radians(5)
+phi = np.linspace(F0, 2 * pi - F0, 121)
+gr_ = np.degrees(phi)
+larg = np.interp(gr_, [5, 30, 55, 80, 105, 140, 180, 220, 255, 280, 305, 330, 355], [31, 30, 36, 44, 50, 52, 55, 58, 53, 46, 40, 38, 34])
+capa = Caida(phi, larg, lambda p: cuerpo(p), lambda t: 1.5 + 1.3 * t, .18 + .56 * np.abs(np.sin(phi)) ** 3)      # a los lados sigue la caida del brazo
+atras = lambda ex: max(0., -cos(ex))
+CAPA = len(M.f)
+tela('capa', capa, 19, lambda t: .5 + 4.4 * t ** 1.2, peso_capa, .5, .45, tag=lambda u, t, ex: ('capa', t, .42 * atras(ex)))
+CAPA_FIN = len(M.f)
+phi = np.linspace(math.radians(112), math.radians(248), 61)
+gr_ = np.degrees(phi)
+larga = Caida(phi, np.interp(gr_, [112, 135, 165, 200, 230, 248], [78, 86, 92, 101, 90, 80]), lambda p: cuerpo(p, True), lambda t: 1.0 + 2.6 * t, .20)
+tela('espalda', larga, 17, lambda t: .4 + 5.0 * t ** 1.2, lambda p: peso_capa(p) if p.z > 116 else spine(p), .5, .36, desde=.30, tag=lambda u, t, ex: ('capa', t, 1.), vv=lambda t: (t - .30) / .70)
+
+
+def emblema(centro, dir_, r):
+    """Disco que descansa sobre la capa: sigue sus pliegues a medias para verse bordado y no pegado."""
+    d0 = V(dir_).normalized()
+    a_ = d0.cross(V((0, 0, 1))).normalized()
+    b_ = a_.cross(d0)
+    puntos = [[V(centro) + (a_ * cos(2 * pi * i / 32) + b_ * sin(2 * pi * i / 32)) * r * (k / 5 + .001) for i in range(32)] for k in range(6)]
+    toca = [[ARBOL.ray_cast(q + d0 * 14, -d0)[0] or q for q in f] for f in puntos]
+    alto = [[(p - q).dot(d0) for p, q in zip(f, g)] for f, g in zip(toca, puntos)]
+    plano = max(max(f) for f in alto)
+    fil = [[q + d0 * (.55 * plano + .45 * h + .15) for q, h in zip(f, g)] for f, g in zip(puntos, alto)]
+    nor = [[V(grad(cuerpo, np.array(p)[None])[0]) for p in f] for f in fil]
+    rejilla(fil, 'emblema', peso_capa, True, False, lambda j, i: (.5 - .497 * j / 5 * cos(2 * pi * i / 32), .5 - .497 * j / 5 * sin(2 * pi * i / 32)), nor, .2, 0., tag=lambda j, i: ('capa', .55, .06))
+
+
+from mathutils.bvhtree import BVHTree
+ARBOL = BVHTree.FromPolygons(M.v, M.f[CAPA:CAPA_FIN])
+for s in (1, -1):                                     # en lo alto del brazo, mirando hacia fuera y un poco atras
+    emblema((s * 28.5, 4.5, 137.5), (s * .74, .42, .52), 5.2)
+
+# Embozo: una sola tela enrollada en espiral que cae al pecho y se amontona en la nuca, como capucha.
+T = TELAS['cuello']
+S_ = [(0, 161.4, 8.9, 9.4, .2), (.16, 159.4, 10.0, 10.6, .3), (.40, 156.0, 12.6, 13.2, .5), (.68, 151.6, 15.6, 16.4, .8), (1, 145.6, 18.6, 19.0, .9)]
+C = T.k * T.COL
+ORDEN = sorted((float(u) + .5) % 1 for u in T.nodos[:C])                # u del lienzo: 0 y 1 en la nuca, 0,5 en el pecho
+
+FR = min(range(C), key=lambda i: abs(ORDEN[i] - .5))                  # la columna que sigue el canto
+
+
+def embozo(u, t):
+    a = 2 * pi * u
+    z, r, d, y = (float(np.interp(t, [q[0] for q in S_], [q[k] for q in S_])) for k in (1, 2, 3, 4))
+    fr, at = max(0, cos(a)), max(0, -cos(a))
+    z += -10.5 * t * fr ** 1.6 + 4.0 * (1 - t) ** 1.5 * at + 2.0 * t * abs(sin(a)) ** 3 - 6.5 * t * at ** 1.6 + 2.2 * t * sin(a)
+    d += 3.6 * at * sin(pi * min(1, .12 + t)) + 1.2 * fr * t
+    p = V((r * sin(a), y - d * cos(a), z))
+    n = V((sin(a) / r, -cos(a) / d, .035)).normalized()
+    return p, n
+
+
+filas, nor, cel = [], [], []
+for j in range(34):
+    f, g, e = [], [], []
+    for i in range(C):
+        u0 = (ORDEN[i] + .5) % 1
+        t = j / 33 * float(T.borde(u0))
+        w0 = (u0 + .5) % 1 - .5                                         # las columnas siguen el canto que cruza
+        u0 = (u0 + (float(canto(t)) + .0006) * max(0, 1 - abs(w0) / .36)) % 1
+        p, n = embozo(u0, t)
+        h, x, k = cruce(np.array(u0), np.array(t))
+        p = p + n * (3.9 * float(h) - .9) * (.40 + .60 * paso(0, .45, t))
+        q = np.array(p)[None]
+        sdf = V(grad(cuerpo, q)[0])
+        falta = 1.6 + 3.4 * paso(.3, .8, t) - cuerpo(q)[0]
+        if falta > 0 and t > .3:
+            p = p + sdf * falta
+        n = n.lerp(sdf, .75 * paso(.15, .6, t)).normalized()
+        f.append(p)
+        g.append(n)
+        e.append(((u0 + .5) % 1, t))
+    # la capa de abajo entra justo por detras del canto que cruza, sin asomar por delante
+    t = j / 33
+    f[FR - 1] = f[FR].lerp(f[FR - 2], .15) - g[FR] * 2.4 * (.40 + .60 * paso(0, .45, t))
+    filas.append(f)
+    nor.append(g)
+    cel.append(e)
+
+
+def peso_embozo(p):
+    r = hypot(p.x, p.y)
+    if p.z > 152 and r < 15:
+        return mezcla('spine_05', 'neck_01', (p.z - 152) / 5)
+    return mezcla('spine_05', 'clavicle_l' if p.x > 0 else 'clavicle_r', .6 * paso(11, 22, abs(p.x)))
+
+
+ids = rejilla(filas, 'cuello', peso_embozo, True, False, lambda j, i: (cel[j][i][0] if i < C else 1., cel[j][i % C][1]), nor, .55)
+sub = [[M.vert(V(M.v[i]) - V(M.n[i][0]) * g + V((0, 0, z)), peso_embozo, -V(M.n[i][0]), .4, .5, 1.) for i in ids[-1]] for g, z in ((.6, 0), (3.2, 2.5))]
+for a_, b_ in ((ids[-1], sub[0]), (sub[0], sub[1])):
+    for i in range(C):
+        k = (i + 1) % C
+        M.cara([a_[i], a_[k], b_[k], b_[i]], [(.5, .5)] * 4, 'negra')
+
+# Girones de la capa que vuelan con la fisica: nacen bajo el embozo, de la misma tela.
+hue = ['bufanda_atras_0%d' % i for i in range(1, 4)]
+fin = (-33, 41, 122)
+for corre, largo, ancho in [((0, 0, 0), 1, 13), ((8, 1.8, -3.5), .78, 10)]:
+    d = V(corre)
+    eje = [V((-3.4, 15.4, 147)) + d * .3, pos(hue[0]) + V((-1.0, 9.6, 0)) + d * .3, pos(hue[1]) + V((-1, 4.4, .6)) + d * .6, pos(hue[2]) + d, V((-33, 40, 121)) + d * 1.2, V((-38, 46.5, 110)) + d * 1.4, V((-41, 51, 97)) + d * 1.5, V((-42.5, 54, 83)) + d * 1.5]
+    eje = curva(eje, 44)
+    eje = eje[:int(len(eje) * largo)]
+    tira('giron', eje, lambda t: 6 + (ancho - 6) * min(1, t * 1.8), (-.62, .72, .55), 19, lambda t: 2.2 * min(1, t * 3), cadena(hue, fin), 'larga' if largo == 1 else 'corta', celda='espalda', giro=.25, uu=(lambda u: .02 + .30 * u) if largo == 1 else (lambda u: .52 + .28 * u))
+
+# ------------------------------------------------------------------------------------------------ cabeza
+parte = '07 Rostro'
+H = 'head'
+_cz = [154.5, 156.2, 158.5, 161, 163.5, 166, 169, 172.5, 176, 179, 181]
+_cx = [2.0, 4.0, 6.3, 7.9, 8.8, 9.3, 9.55, 9.5, 8.7, 6.4, 3.0]          # medio ancho
+_cf = [8.0, 9.6, 10.2, 10.4, 10.35, 10.0, 10.15, 9.9, 8.6, 6.4, 3.0]     # frente
+_ca = [4.0, 5.0, 6.0, 7.4, 8.6, 9.6, 10.4, 10.7, 10.0, 7.6, 3.6]         # nuca
+
+
+def cabeza(a, z, sale=0., nariz=0.):
+    """Superficie de la cabeza. a=0 al frente. Mejillas planas y menton fino."""
+    w, f, b = (float(np.interp(z, _cz, q)) for q in (_cx, _cf, _ca))
+    c, s = cos(a), sin(a)
+    e = 2 / (2.35 if c > 0 else 2.0)
+    x = w * math.copysign(abs(s) ** e, s)
+    y = -.6 - (f if c > 0 else b) * math.copysign(abs(c) ** e, c)
+    k = max(0, c)
+    y -= (1.0 + nariz) * exp(-(x / (1.15 + 2.5 * nariz)) ** 2) * exp(-((z - 163.6) / (2.6 if z > 163.6 else 1.1)) ** 2) * (k > 0)
+    y += .42 * exp(-((abs(x) - 3.9) / 2.1) ** 2 - ((z - 167.0) / 1.5) ** 2) * (k > .2)
+    p = V((x, y, z))
+    n = V((x / w ** 2, (y + .6) / (f if c > 0 else b) ** 2, max(-.06, (z - 168) * .008))).normalized()
+    return p + n * sale, n
+
+
+def ovalo(p):
+    """Normal de un huevo: la cara se sombrea como un solo plano suave."""
+    return V((p.x / 100, (p.y + .6) / 128, (p.z - 166) / 260)).normalized()
+
+
+filas, nor = [], []
+NC = 72
+for z in np.linspace(155, 180.5, 34):
+    f = [cabeza(2 * pi * i / NC, z)[0] for i in range(NC)]
+    filas.append(f)
+    nor.append([ovalo(p) for p in f])
+ids0 = len(M.f)
+ln = lambda t: 0.
+cz = lambda p: ((p.x - CARA_X[0]) / (CARA_X[1] - CARA_X[0]), (CARA_Z[1] - p.z) / (CARA_Z[1] - CARA_Z[0]))
+rejilla(filas, 'cara', H, True, 'fin', lambda j, i: cz(filas[j][i % NC]) if filas[j][i % NC].y < 1 else (.02, .7), nor, .05, ln)
+
+# mascara cenida a la misma cara: sube a la nariz y corre recta hasta la oreja
+NM = 80
+filas, nor = [], []
+
+
+def tope(a):
+    q = abs(a)
+    return 164.9 - 1.25 * paso(.06, .34, q) + 1.5 * paso(.55, 1.5, q)
+
+
+for j in range(15):
+    t = j / 14
+    f, g = [], []
+    for i in range(NM):
+        a = -pi + 2 * pi * i / NM
+        zt = tope(a) if abs(a) < 1.9 else tope(1.9) - (abs(a) - 1.9) * 1.2
+        z = zt - (zt - 154.6) * max(0, t - .06) / .94
+        p, n = cabeza(a, z, .12 if j == 0 else .42, .22)
+        k = max(0, cos(a))
+        cu = 162.0 - 2.3 * paso(.85, 0, abs(a))                                 # doblez en pico
+        p -= V((0, 1, 0)) * .30 * k * exp(-((z - cu - .5) / .7) ** 2)
+        f.append(p)
+        g.append((ovalo(p) * .75 + n * .25).normalized())
+    filas.append(f)
+    nor.append(g)
+rejilla(filas, 'mascara', H, True, False, lambda j, i: (i / NM, j / 14), nor, .25, .8)
+torno('negra', lambda p: mezcla('neck_01', H, (p.z - 156) / 4), [(147, 8.6, 8.6), (153, 7.2, 7.6), (157, 7.2, 8.2), (161, 7.6, 8.6), (164, 7.4, 8.2)], 32, y=.2, tapas=False, linea=0.)
+# orejas
+for s in (1, -1):
+    c = V((9.35 * s, -.1, 166.4))
+    ej1, ej2 = V((.42 * s, .90, .10)).normalized(), V((.10 * s, .16, 1)).normalized()
+    nn = V((s * .9, -.42, 0)).normalized()
+    fil, nor = [], []
+    for r_ in (.02, .35, .62, .84, 1.0, 1.02):
+        f = []
+        for i in range(22):
+            t = 2 * pi * i / 22
+            x, y = 1.55 * cos(t), 2.75 * sin(t)
+            x *= 1.12 if y > 0 else .86
+            hondo = {.02: .15, .35: .1, .62: .25, .84: .75, 1.0: .55, 1.02: -.2}[r_]
+            f.append(c + ej1 * (x * r_ + 1.0) + ej2 * y * r_ + nn * hondo)
+        fil.append(f)
+        nor.append([nn] * 22)
+    rejilla(fil, 'piel', H, True, False, lambda j, i, fil=fil: (.5 + .5 * (.08 + .84 * (.5 + .44 * (.02, .35, .62, .84, 1., 1.)[j] * cos(2 * pi * i / 22))), .45 - .40 * (.02, .35, .62, .84, 1., 1.)[j] * sin(2 * pi * i / 22)), nor, .5, .5)
+
+# ------------------------------------------------------------------------------------------------ pelo
+CEN = V((0, -.4, 169))
+
+
+def huevo(p):
+    d = p - CEN
+    return V((d.x / 110, d.y / 118, max(-.02, d.z / 200))).normalized()
+
+
+filas = [[CEN + V((10.0 * cos(e) * sin(a), -10.6 * cos(e) * cos(a) + .6, 9.4 * sin(e))) for a in [2 * pi * i / 32 for i in range(32)]] for e in np.linspace(-.25, 1.5, 9)]
+# el casquete deja libre la frente
+for f in filas:
+    for p in f:
+        if p.y < -4 and p.z < 172.6:
+            p.y += 3.4
+rejilla(filas, 'pelo', H, True, 'fin', lambda j, i: (.14, .12), [[huevo(p) for p in f] for f in filas], .1, 0.)
+pelo = ['pelo_centro_01', 'pelo_centro_02']
+wn = cadena(pelo, (.4, 18.6, 122), H)
+wl = {s: cadena(['pelo_%s_0%d' % (l, i) for i in (1, 2)], (9.7 * s, 13.8, 128), H) for s, l in [(1, 'izq'), (-1, 'der')]}
+azar = random.Random(11)
+
+
+def anillo(g, z, extra=0.):
+    """Punto alrededor de la cabeza: g=0 al frente, crece hacia la izquierda."""
+    k = paso(150, 170, z) * paso(181, 176, z) if z > 176 else 1
+    r = 10.6 + extra
+    return V((r * sin(g), -.2 - (11.3 + extra if cos(g) > 0 else 10.6 + extra) * cos(g), z)) if k else V((8 * sin(g), -8 * cos(g), z))
+
+
+def mechon(ps, ancho, w=H, plano=.34, giro=0.):
+    """Mechon en hoja: ancho al centro, punta afilada y una arista que parte luz y sombra."""
+    eje = curva(ps, 12)
+    n = len(eje)
+    fil, nor = [], []
+    for i, p in enumerate(eje):
+        t = i / (n - 1)
+        tg = (eje[min(i + 1, n - 1)] - eje[max(i - 1, 0)]).normalized()
+        nm = V((p.x, p.y, 0)).normalized()
+        nm = (nm - tg * nm.dot(tg)).normalized()
+        l = tg.cross(nm)
+        g = giro * t
+        l, nm = l * cos(g) + nm * sin(g), nm * cos(g) - l * sin(g)
+        r = ancho * .5 * (.80 + .45 * sin(pi * min(1, t * 1.35))) * max(0, 1 - t ** 2.2) ** .85 + .012
+        fil.append([p + l * r * x + nm * r * plano * y for x, y in [(-1, 0), (-.5, .85), (.12, 1.35), (.55, .7), (1, 0), (.1, -.5)]])
+        nor.append([huevo(q) for q in fil[-1]])
+    c = azar.randrange(4)
+    us = [.02, .28, .56, .78, .98, .30]
+    rejilla(fil, 'pelo', w, True, False, lambda j, i: ((c + (us[i] if i < 6 else .02)) / 4, j / (n - 1)), nor, .28, lambda t: .75 * (1 - t) + .10)
+
+
+# flequillo abierto al centro, como en la portada
+for g0, g1, g2, z1, an, ex in [(.05, -.02, -.10, 169.4, 2.2, .3), (.20, .28, .33, 168.4, 3.2, .5), (-.20, -.28, -.36, 168.0, 3.2, .5),
+                               (.44, .62, .74, 161.6, 4.4, 1.4), (-.42, -.64, -.78, 160.4, 4.6, 1.5), (.36, .48, .50, 165.4, 2.6, .9), (-.36, -.48, -.50, 164.8, 2.6, .9),
+                               (.74, .92, 1.10, 157.6, 4.8, 2.4), (-.76, -.94, -1.12, 157.0, 4.8, 2.6), (.90, 1.10, 1.42, 161.6, 4.2, 5.2), (-.92, -1.12, -1.46, 161.0, 4.2, 5.4)]:
+    mechon([anillo(g0 * .9, 177.5, -2.2), anillo((g0 + g1) / 2, 174.0, .5), anillo(g1, (172 + z1) / 2, .9 + ex * .3), anillo(g2, z1, ex)], an, H, giro=.25 * math.copysign(1, g2))
+# tres pisos de puntas: arriba salen hacia los lados, abajo caen a la nuca
+for piso, (n, g0, g1, z0, za, zb, sa, sb, an) in enumerate([(7, 2.05, 4.23, 173, 152.5, 155.5, 2.6, 5.0, 6.4), (9, 1.72, 4.56, 175, 156.5, 160.0, 4.0, 7.4, 6.6), (11, 1.22, 5.06, 178, 161.5, 165.5, 5.6, 9.8, 6.8)]):
+    for k in range(n):
+        g = g0 + (g1 - g0) * (k + .5) / n + azar.uniform(-.05, .05)
+        z1, sale = azar.uniform(za, zb), azar.uniform(sa, sb)
+        lado_ = math.copysign(1, pi - g)
+        dv = azar.uniform(-.04, .26) * lado_ * -1
+        w = H
+        if piso == 0:
+            w = wn if k % 2 else H
+        elif piso == 1 and k in (1, 3, n - 2, n - 4):
+            w = wl[1 if g < pi else -1]
+        elif piso == 1 and abs(g - pi) < .45:
+            w = wn
+        mechon([anillo(g, z0 + 1.5, -2.4), anillo(g, z0 - 3.0, .6), anillo(g + dv * .3, (z0 + z1) / 2 - 1, 1.5), anillo(g + dv, z1, sale)], an * azar.uniform(.85, 1.15), w, giro=azar.uniform(-.3, .3))
+for l, fin_ in [('a', (12.6, 25.6, 143)), ('b', (7.3, 24.6, 136))]:          # cintas de la mascara
+    bn = ['cinta_%s_01' % l, 'cinta_%s_02' % l]
+    tira('cinta', [(1.4, 12.6, 166.4), pos(bn[0]), pos(bn[1]), V(fin_)], lambda t: 1.7 + 1.5 * t, (.25, 1, .35), 12, lambda t: .4, cadena(bn, fin_, H), 'nudo', celda='negra')
+
+# ------------------------------------------------------------------------------------------------ sombrero
+parte = '08 Kasa'
+KASA = [(172, 36.4), (173.2, 34), (177.4, 23.5), (182.3, 12), (185.6, 5.4), (188.2, .9)]
+
+
+def ala(p, a=0, j=0):
+    p = V(p)
+    p.y -= 2
+    p.z += p.y * .047 + 1.8 * max(0, 1 - (p.x * p.x + (p.y + 2) ** 2) ** .5 / 36)
+    p.z += 2.9 - .020 * p.y
+    return p
+
+
 def alero(r):
- for (z,a),(q,b) in zip(KASA,KASA[1:]):
-  if r>=b:return z+(q-z)*(a-r)/(a-b)
- return KASA[-1][0]
-def sube(p,a,j):
- p=hat(p,a,j);p.z+=3.1-.030*p.y
- return p
-lathe(103,H,[(171.4,36.2,36.2),(171.6,35.6,35.6),(175.6,23,23),(182.4,6,6),(186.4,1,1)],96,warp=sube,caps='top',proy=paja)
-lathe(103,H,[(z,r,r) for z,r in KASA],96,warp=sube,caps='top',proy=paja)
-oval(10,H,(0,-2,190.4),(1.7,1.7,1.0),24,10)
+    for (z, a), (q, b) in zip(KASA, KASA[1:]):
+        if r >= b:
+            return z + (q - z) * (a - r) / (a - b)
+    return KASA[-1][0]
+
+
+torno('negra', H, [(177, 9.2, 10.6), (178.5, 9.4, 10.8), (180.5, 8.6, 9.8), (182.5, 7, 8)], 40, tapas=False, linea=0.)
+RR = [36.3, 33, 28, 22, 16, 10, 5.4, 1.2]
+for bajo in (0, 1):
+    fil = [[ala((r * sin(a), -r * cos(a), alero(r) - (.7 + .5 * (r < 20)) * bajo)) for a in [2 * pi * i / 96 for i in range(96)]] for r in RR]
+    nor = [[V((sin(a) * .42, -cos(a) * .42, 1)).normalized() * (-1 if bajo else 1) for a in [2 * pi * i / 96 for i in range(96)]] for r in RR]
+    ini = len(M.v)
+    rejilla(fil, 'paja', H, True, 'fin', lambda j, i: (.5 + .4905 * RR[j] / 36.3 * sin(2 * pi * i / 96), .5 + .4905 * RR[j] / 36.3 * cos(2 * pi * i / 96)), nor, .15, 0. if bajo else (lambda t: 1.1 if t < .01 else 0.))
+    if bajo:
+        for i in range(ini, len(M.v)):
+            M.dentro[i] = .55
+tubo('bambu', H, [ala((36.3 * sin(a), -36.3 * cos(a), 171.7)) for a in [j * pi / 48 for j in range(97)]], .62, 8, (0, 0, 1), linea=.8)
 for j in range(24):
- a=pi*j/12
- tube(10,H,[sube(V((r*sin(a),-r*cos(a),alero(r)+.12)),a,0) for r in (36.4,30,23.5,17,12,8,5.4,1.2)],.34 if j%2 else .46,6,ref=(0,0,1))
-for k,d in [(1,.42),(2,.34),(3,.42),(4,.34),(5,.42),(6,.36),(7,.62)]:
- r=36.3*k/7
- tube(10,H,[sube(V((r*sin(a),-r*cos(a),alero(r)+.20)),a,0) for a in [j*pi/48 for j in range(97)]],d,6,ref=(0,0,1))
-tube(10,H,[sube(V((36.2*sin(a),-36.2*cos(a),171.2)),a,0) for a in [j*pi/48 for j in range(97)]],.5,6,ref=(0,0,1))
-me=bpy.data.meshes.new('Ronin')
-me.from_pydata(verts,[],faces)
-layer=me.uv_layers.new()
-layer.data.foreach_set('uv',[f for p in uv for f in p])
-bm=bmesh.new();bm.from_mesh(me)
-bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
-bm.to_mesh(me);bm.free()
-assert not me.validate()
-for p in me.polygons:p.use_smooth=len(p.vertices)==4
-ob=bpy.data.objects.new('SKM_Filo_Cuerpo',me);sc.collection.objects.link(ob)
-# Mismos morphs que el manto de Archer; UKitFilo::MoverManto los mueve con la velocidad.
-def morphs(p,i):
- x,y,z=p
- if i in haori and z<101:
-  f=min(1,(101-z)/58);g=f**1.45;at=max(0,min(1,(y+7)/22));a=math.atan2(x,-y)
-  aleta=1+.32*sin(7*a)
-  return {'Caida':V((-x*.055*g,-max(0,y)*.13*g,-1.2*g)),'Vuelo':V((x*.10*g*(1-at*.6),(38*at*aleta+2)*g,24*at*g*g*aleta)),'Sesgo':V((9*g,0,2.2*g*(1 if x>0 else -1)*g)),'Onda':V((x*.035*g,2.6*g*at*sin(5*a+z*.10),1.8*g*at*sin(6*a+1)))}
- if i in tela:
-  t,k=tela[i];g=t*t
-  if k in('larga','corta'):
-   q=1 if k=='larga' else -.8
-   return {'Caida':V((9*g,-13*g,-3*g)),'Vuelo':V((5*g,20*g,12*g)),'Sesgo':V((12*g,0,0)),'Onda':V((q*4*t*sin(7*t),2*t*cos(6*t),q*5.5*t*sin(6.5*t+.6)))}
-  if k=='obi':return {'Caida':V((5*g,2*g,-2*g)),'Vuelo':V((-3*g,46*g,20*g)),'Sesgo':V((9*g,0,0)),'Onda':V((3.2*t*sin(6*t),2.4*t*cos(5*t),2.6*t*sin(6*t+.8)))}
-  if k=='nudo':return {'Caida':V((0,-1*g,0)),'Vuelo':V((0,6*g,7*g)),'Sesgo':V((3*g,0,0)),'Onda':V((1.8*t*sin(8*t),0,1.5*t*cos(7*t)))}
-  if k=='frente':return {'Caida':V(),'Vuelo':V((2*g,-.5*g,1*g)),'Sesgo':V((3*g,0,0)),'Onda':V((1.3*t*sin(6*t),-.8*g,0))}
- if i in capa_v:
-  t,q=capa_v[i];g=t*t
-  return {'Caida':V((-x*.05*g,-1.0*g,0)),'Vuelo':V((x*.10*g*q,(21*q+1)*g*(1+.18*sin(x*.33)),4*q*g*t)),'Sesgo':V((7*g*q,0,0)),'Onda':V((0,(1+1.4*q)*g*sin(x*.22+z*.09),1.6*g*sin(x*.28+1)))}
- return None
-haori=set(parts['03 Haori'])
-ob.shape_key_add(name='Basis')
-movidos={i:m for i,p in enumerate(verts) if (m:=morphs(p,i))}
-for nombre in ('Caida','Vuelo','Sesgo','Onda'):
- k=ob.shape_key_add(name=nombre,from_mix=False);k.value=0
- for i,m in movidos.items():k.data[i].co=V(verts[i])+m[nombre]
-# Oclusion por vertice: R luz ambiental, G aristas vivas, B altura.
-sc.render.engine='CYCLES';sc.cycles.samples=96;sc.render.bake.target='VERTEX_COLORS'
-sc.world=bpy.data.worlds.new('Horno');sc.world.light_settings.distance=26
-ao=me.color_attributes.new('AO','FLOAT_COLOR','POINT');me.color_attributes.active_color=ao
-horno=bpy.data.materials.new('Horno');horno.use_nodes=True;me.materials.append(horno)
-bpy.ops.object.select_all(action='DESELECT');ob.select_set(True);bpy.context.view_layer.objects.active=ob
-bpy.ops.object.bake(type='AO')
-bm=bmesh.new();bm.from_mesh(me);bm.verts.ensure_lookup_table()
-luz=[d.color[0] for d in ao.data];viva=[]
-for v in bm.verts:
- c=[e.calc_face_angle_signed(0) for e in v.link_edges if len(e.link_faces)==2]
- viva.append(max(0,min(1,(max(c) if c else .5)/1.1)))
-for _ in range(2):
- luz=[.5*luz[v.index]+.5*sum(luz[e.other_vert(v).index] for e in v.link_edges)/max(1,len(v.link_edges)) for v in bm.verts]
-bm.free()
-for i,p in enumerate(verts):ao.data[i].color=(max(0,min(1,luz[i]))**.8,viva[i],max(0,min(1,p[2]/190)),1)
-print('AO',min(luz),sum(luz)/len(luz),max(luz),'aristas',sum(viva)/len(viva),flush=True)
-me.materials.clear()
-ob.parent=A
-for i,d in enumerate(weights):
- for b,w in d.items():
-  assert b in B,b
-  (ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)).add([i],w,'REPLACE')
-ob.modifiers.new('Filo','ARMATURE').object=A
-mat=bpy.data.materials.new('M_Ronin');mat.use_nodes=True
-me.materials.append(mat)
-nt=mat.node_tree;bs=nt.nodes.get('Principled BSDF')
-def node(t,x,y):
- o=nt.nodes.new('ShaderNode'+t);o.location=(x,y);return o
-def link(a,b):nt.links.new(a,b)
-def tex(name,y):
- o=node('TexImage',-880,y);o.image=bpy.data.images.load(str(D/('T_Ronin_'+name+'.png')))
- if name!='Color':o.image.colorspace_settings.name='Non-Color'
- o.image.pack()
- return o.outputs[0]
-mez=node('Mix',-300,400);mez.data_type='RGBA';mez.blend_type='MULTIPLY';mez.inputs[0].default_value=.8
-link(tex('Color',400),mez.inputs[6]);va=node('VertexColor',-880,700);va.layer_name='AO'
-se=node('SeparateColor',-600,700);link(va.outputs[0],se.inputs[0]);link(se.outputs[0],mez.inputs[7]);link(mez.outputs[2],bs.inputs[0])
-sep=node('SeparateColor',-490,30);link(tex('ORM',40),sep.inputs[0])
-link(sep.outputs[1],bs.inputs['Roughness']);link(sep.outputs[2],bs.inputs['Metallic'])
-nor=node('NormalMap',-490,-310);link(tex('Normal',-310),nor.inputs['Color']);link(nor.outputs[0],bs.inputs['Normal'])
-bpy.ops.object.select_all(action='DESELECT')
-for o in (ob,A):o.select_set(True)
-bpy.context.view_layer.objects.active=A
-print('GEOMETRY',len(B),len(verts),len(faces),len(me.loop_triangles),ob.dimensions,flush=True)
-bpy.ops.export_scene.fbx(filepath=str(D/'SKM_Filo_Cuerpo.fbx'),use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,mesh_smooth_type='FACE',use_mesh_modifiers=False,use_tspace=False,colors_type='LINEAR',prioritize_active_color=True)
-# --- katana: mismo eje, largo y punta que la anterior (el juego mide la hoja desde la malla)
-cuerpo_partes=parts;verts=[];faces=[];uv=[];weights=[];parts={};part='Katana';M='hand_r'
-K0=V((-45.95,-14.36,105.97));KE=V((-.3949,-.7145,-.5776)).normalized();KU=V((.9187,-.3071,-.2482));KW=V((0,-.6286,.7777))
-def k(t,u,w):return K0+KE*t+KU*u+KW*w
-def tramo(t,tabla):
- for (a,x),(b,y) in zip(tabla,tabla[1:]):
-  if t<=b:break
- return x+(y-x)*max(0,min(1,(t-a)/(b-a)))
-def eje_mango(t):return .8*t/25.5,-1.5+.3*t/25.5
-def aro(m,ls,n=32,forma=None):
- """ls: (t, radio u, radio w)."""
- rows=[]
- for t,ru,rw in ls:
-  cu,cw=eje_mango(t);rows.append([k(t,cu+ru*cos(2*pi*i/n)*(forma(i/n) if forma else 1),cw+rw*sin(2*pi*i/n)*(forma(i/n) if forma else 1)) for i in range(n)])
- mesh(rows,m,M)
-aro(29,[(1.4,1.95,1.45),(6,1.85,1.38),(12,1.75,1.30),(18,1.85,1.38),(24,2.05,1.55)],24)
-aro(5,[(-1.0,1.3,.9),(-.7,2.1,1.55),(.6,2.35,1.8),(2.0,2.3,1.75),(2.3,2.0,1.5)],24);aro(11,[(1.7,2.42,1.86),(2.0,2.56,2.0),(2.3,2.42,1.86)],24)
-aro(5,[(22.6,2.1,1.6),(22.9,2.45,1.95),(24.6,2.5,2.0),(25,2.4,1.9)],24)
-flor=lambda u:1+.035*cos(12*pi*u)
-aro(5,[(24.9,3.0,3.0),(25.0,5.0,5.0),(25.4,5.5,5.5),(26.2,5.5,5.5),(26.6,5.0,5.0),(26.7,3,3)],48,flor)
-for t in (25.1,26.5):aro(11,[(t-.22,5.15,5.15),(t,5.62,5.62),(t+.22,5.15,5.15)],48,flor)
-for lado,t in ((-1,24.95),(1,26.72)):
- for i in range(6):
-  a=pi*i/3;q=[]
-  for r,an in [(2.7,.1),(3.4,.55),(4.1,.75),(4.8,.1)]:
-   q.append([k(t+lado*(.05+.2*(x==0)),.8+r*cos(a)-x*an*sin(a),-1.2+r*sin(a)+x*an*cos(a)) for x in (-1,0,1)])
-  mesh(q,11,M,False,False)
-FILO=[(27,3.1),(51,3.15),(59,3.0),(69,2.7),(80,2.2),(92,1.4),(99,.75),(103,.25),(107.2,-.45)]
-LOMO=[(27,-1.45),(38,-1.28),(48,-1.13),(67,-1.4),(83,-1.8),(92,-2.05),(100,-2.0),(107.2,-.55)]
-ts=[27+72*j/30 for j in range(31)]+[100.5,102,103.5,105,106.3,107.2]
-def seccion(t,sg):
- a,b=tramo(t,LOMO),tramo(t,FILO);w0=-1.05+(t-27)*.0187;g=.62*min(1,(107.6-t)/9)**.6
- return [k(t,a+(b-a)*f,w0+sg*g*h) for f,h in [(0,.55),(.03,.72),(.42,1),(.72,.62),(1,0)]]
-for sg in (1,-1):
- ini=len(verts);rows=[seccion(t,sg) for t in ts];L=len(rows)
- for j,row in enumerate(rows):
-  for p in row:verts.append(tuple(p));weights.append({M:1})
-  if j:
-   for i in range(4):
-    a=ini+(j-1)*5+i;F=[0,.03,.42,.72,1]
-    faces.append((a,a+1,a+6,a+5));uv.extend([celda(28,F[x],(ts[y]-27)/80.2) for x,y in ((i,j-1),(i+1,j-1),(i+1,j),(i,j))])
-mesh([[k(ts[j],tramo(ts[j],LOMO),-1.05+(ts[j]-27)*.0187+sg*.62*.55*min(1,(107.6-ts[j])/9)**.6) for sg in (1,-1)] for j in range(len(ts))],28,M,False,False,proy=lambda p:(.03,.5))
-mesh([[k(t,.85+(2.75 if abs(cos(q))>.1 else 0)*cos(q)*1.0,-1.0+1.05*sin(q)) for q in [2*pi*i/20 for i in range(20)]] for t in (26.6,30.6)],5,M)
-mk=bpy.data.meshes.new('Katana');mk.from_pydata(verts,[],faces);ly=mk.uv_layers.new();ly.data.foreach_set('uv',[f for p in uv for f in p])
-bm=bmesh.new();bm.from_mesh(mk);bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.002);bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(mk);bm.free();mk.validate()
-for p in mk.polygons:p.use_smooth=len(p.vertices)==4
-ko=mk.color_attributes.new('AO','FLOAT_COLOR','POINT');mk.color_attributes.active_color=ko
-for d in ko.data:d.color=(.95,.35,.7,1)
-arma=bpy.data.objects.new('SKM_Arma_Katana',mk);sc.collection.objects.link(arma);arma.parent=A
-arma.vertex_groups.new(name=M).add(list(range(len(mk.vertices))),1,'REPLACE');arma.modifiers.new('Filo','ARMATURE').object=A;mk.materials.append(mat)
-bpy.ops.object.select_all(action='DESELECT')
-for o in (arma,A):o.select_set(True)
-bpy.context.view_layer.objects.active=A
-bpy.ops.export_scene.fbx(filepath=str(D/'SKM_Arma_Katana.fbx'),use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,mesh_smooth_type='FACE',use_mesh_modifiers=False,use_tspace=False,colors_type='LINEAR',prioritize_active_color=True)
-print('KATANA',len(mk.vertices),max((v.co-pos(M)).length for v in mk.vertices),flush=True)
-arma.select_set(False);parts=cuerpo_partes
-for name,ids in parts.items():ob.vertex_groups.new(name=name).add(ids,1,'REPLACE')
+    a = 2 * pi * (j / 24)
+    tubo('bambu', H, [ala((r * sin(a), -r * cos(a), alero(r) + .10)) for r in (36.2, 30, 23.5, 17, 12, 8, 5.4, 1.2)], .34, 5, (0, 0, 1), linea=0.)
+for k in range(1, 6):
+    r = 36.3 * k / 6
+    tubo('bambu', H, [ala((r * sin(a), -r * cos(a), alero(r) + .16)) for a in [j * pi / 40 for j in range(81)]], .32, 5, (0, 0, 1), linea=0.)
+torno('bambu', H, [(188.9, 2.6, 2.6), (189.6, 2.2, 2.2), (190.8, 1.3, 1.3), (191.3, .3, .3)], 16, y=-2.0, linea=.6)
+
+
+# ------------------------------------------------------------------------------------------------ armado
+def morphs(i, p):
+    """Caida, Vuelo, Sesgo y Onda: los mueve UKitFilo::MoverManto con la velocidad, igual que antes."""
+    x, y, z = p
+    t = M.tag.get(i)
+    if i in haori and z < 101:
+        f = min(1, (101 - z) / 58)
+        g = f ** 1.45
+        at = max(0, min(1, (y + 7) / 22))
+        a = atan2(x, -y)
+        al = 1 + .32 * sin(7 * a)
+        return [(-x * .055 * g, -max(0, y) * .13 * g, -1.2 * g), (x * .10 * g * (1 - at * .6), (38 * at * al + 2) * g, 24 * at * g * g * al), (9 * g, 0, 2.2 * g * (1 if x > 0 else -1) * g), (x * .035 * g, 2.6 * g * at * sin(5 * a + z * .10), 1.8 * g * at * sin(6 * a + 1))]
+    if not t:
+        return None
+    if t[0] == 'tira':
+        s, k = t[1], t[2]
+        g = s * s
+        if k in ('larga', 'corta'):
+            q = 1 if k == 'larga' else -.8
+            return [(9 * g, -13 * g, -3 * g), (5 * g, 20 * g, 12 * g), (12 * g, 0, 0), (q * 4 * s * sin(7 * s), 2 * s * cos(6 * s), q * 5.5 * s * sin(6.5 * s + .6))]
+        if k == 'obi':
+            return [(5 * g, 2 * g, -2 * g), (-3 * g, 46 * g, 20 * g), (9 * g, 0, 0), (3.2 * s * sin(6 * s), 2.4 * s * cos(5 * s), 2.6 * s * sin(6 * s + .8))]
+        return [(0, -1 * g, 0), (0, 6 * g, 7 * g), (3 * g, 0, 0), (1.8 * s * sin(8 * s), 0, 1.5 * s * cos(7 * s))]
+    s, q = t[1], t[2]
+    g = s * s
+    return [(-x * .05 * g * q, -1.0 * g * q, 0), (x * .10 * g * q, (21 * q + 1) * g * (1 + .18 * sin(x * .33)) * min(1, q * 2.4), 4 * q * g * s), (7 * g * q, 0, 0), (0, 2.4 * q * g * sin(x * .22 + z * .09), 1.6 * q * g * sin(x * .28 + 1))]
+
+
+haori = set(M.partes['03 Haori'])
+
+
+def hornear(me, ob):
+    """Oclusion por vertice."""
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 64
+    sc.render.bake.target = 'VERTEX_COLORS'
+    sc.world = bpy.data.worlds.new('Horno')
+    sc.world.light_settings.distance = 22
+    ao = me.color_attributes.new('AO', 'FLOAT_COLOR', 'POINT')
+    me.color_attributes.active_color = ao
+    h = bpy.data.materials.new('Horno')
+    h.use_nodes = True
+    me.materials.append(h)
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.bake(type='AO')
+    l = np.empty(len(me.vertices) * 4, np.float32)
+    ao.data.foreach_get('color', l)
+    l = l.reshape(-1, 4)[:, 0]
+    e = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get('vertices', e)
+    e = e.reshape(-1, 2)
+    for _ in range(2):
+        s, c = np.zeros_like(l), np.zeros_like(l)
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(s, e[:, a], l[e[:, b]])
+            np.add.at(c, e[:, a], 1)
+        l = .5 * l + .5 * s / np.maximum(c, 1)
+    return np.clip(l, 0, 1) ** .8
+
+
+def armar(nombre, M, con_ao=True, con_morphs=True):
+    me = bpy.data.meshes.new(nombre)
+    me.from_pydata(M.v, [], M.f)
+    ly = me.uv_layers.new()
+    ly.data.foreach_set('uv', np.array(M.uv, np.float32).ravel())
+    # orientacion: hacia la normal del volumen donde se conoce; el resto se calcula
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    sueltas = [f for f in bm.faces if M.n[f.verts[0].index] is None]
+    if sueltas:
+        bmesh.ops.recalc_face_normals(bm, faces=sueltas)
+    for f in bm.faces:
+        ns = [M.n[v.index] for v in f.verts]
+        if ns[0] is not None and f.normal.dot(sum((V(n[0]) for n in ns), V())) < 0:
+            f.normal_flip()
+    # En un escalon de la tela una cara queda del reves respecto a sus vecinas: ahi la segunda piel taparia el dibujo.
+    bm.faces.index_update()
+    raras = set()
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and not e.is_contiguous:
+            g = min((g for g in e.link_faces if M.n[g.verts[0].index]), key=lambda g: g.normal.dot(sum((V(M.n[v.index][0]) for v in g.verts), V())), default=None)
+            if g is not None:
+                raras.add(g.index)
+    print('CARAS SIN LINEA', nombre, len(raras), flush=True)
+    bm.to_mesh(me)
+    bm.free()
+    assert not me.validate(), nombre
+    ob = bpy.data.objects.new(nombre, me)
+    sc.collection.objects.link(ob)
+    N = len(M.v)
+    ao = hornear(me, ob) if con_ao else np.full(N, .95)
+    bpy.data.objects.remove(ob, do_unlink=True)
+    # normales finales
+    ng = np.empty(N * 3, np.float32)
+    me.vertices.foreach_get('normal', ng)
+    ng = ng.reshape(-1, 3)
+    nf = ng.copy()
+    for i, q in enumerate(M.n):
+        if q is not None:
+            nf[i] = np.array(q[0]) * (1 - q[1]) + ng[i] * q[1]
+    nf /= np.linalg.norm(nf, axis=1, keepdims=True) + 1e-9
+    caras = [tuple(p.vertices) for p in me.polygons]
+    uvs = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].data.foreach_get('uv', uvs)
+    uvs = uvs.reshape(-1, 2)
+    ini = [p.loop_start for p in me.polygons]
+    # segunda piel: solo donde hay linea
+    lin = np.array(M.linea)
+    din = np.array(M.dentro)
+    llevan = [k for k, c in enumerate(caras) if k not in raras and any(lin[i] > 0 for i in c)]
+    usa = sorted({i for k in llevan for i in caras[k]})
+    mapa = {i: N + j for j, i in enumerate(usa)}
+    v2 = M.v + [M.v[i] for i in usa]
+    f2 = caras + [tuple(mapa[i] for i in reversed(caras[k])) for k in llevan]
+    u2 = np.concatenate([uvs] + [uvs[ini[k]:ini[k] + len(caras[k])][::-1] for k in llevan])
+    bpy.data.meshes.remove(me)
+    me = bpy.data.meshes.new(nombre)
+    me.from_pydata(v2, [], f2)
+    me.uv_layers.new().data.foreach_set('uv', u2.astype(np.float32).ravel())
+    n2 = np.concatenate([nf, ng[usa]])
+    ob = bpy.data.objects.new(nombre, me)
+    sc.collection.objects.link(ob)
+    for m in ('Filo', 'Linea'):
+        mt = bpy.data.materials.get(m) or bpy.data.materials.new(m)
+        me.materials.append(mt)
+    me.polygons.foreach_set('material_index', np.array([0] * len(caras) + [1] * len(llevan), np.int32))
+    me.polygons.foreach_set('use_smooth', np.ones(len(f2), bool))
+    co = me.color_attributes.new('AO', 'FLOAT_COLOR', 'POINT')
+    me.color_attributes.active_color = co
+    c = np.ones((len(v2), 4), np.float32)
+    c[:, 0] = np.concatenate([ao, ao[usa]])
+    c[:, 1] = np.concatenate([lin, lin[usa]])
+    c[:, 2] = np.concatenate([din, din[usa]])
+    co.data.foreach_set('color', c.ravel())
+    if con_morphs:
+        ob.shape_key_add(name='Basis')
+        d = np.zeros((4, len(v2), 3), np.float32)
+        for i, p in enumerate(M.v):
+            m = morphs(i, p)
+            if m:
+                d[:, i] = m
+        for i in usa:
+            d[:, mapa[i]] = d[:, i]
+        base = np.array(v2, np.float32)
+        for k, q in enumerate(('Caida', 'Vuelo', 'Sesgo', 'Onda')):
+            s = ob.shape_key_add(name=q, from_mix=False)
+            s.value = 0
+            s.data.foreach_set('co', (base + d[k]).ravel())
+    ob.parent = A
+    grupos = {}
+    for i, w in enumerate(M.w):
+        w = dict(sorted(w.items(), key=lambda q: -q[1])[:4])
+        t = sum(w.values())
+        for b, q in w.items():
+            assert b in B, b
+            grupos.setdefault((b, round(q / t, 3)), []).extend([i] + ([mapa[i]] if i in mapa else []))
+    for (b, q), l in grupos.items():
+        (ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)).add(l, q, 'REPLACE')
+    ob.modifiers.new('Filo', 'ARMATURE').object = A
+    me.normals_split_custom_set_from_vertices(n2.tolist())
+    print('GEOMETRIA', nombre, len(M.v), 'vertices', sum(len(q) - 2 for q in caras), 'triangulos', sum(len(caras[k]) - 2 for k in llevan), 'de linea', [round(x, 1) for x in ob.dimensions], flush=True)
+    return ob
+
+
+def exporta(ob, f):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in (ob, A):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = A
+    bpy.ops.export_scene.fbx(filepath=str(D / f), use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False, mesh_smooth_type='FACE', use_mesh_modifiers=False, use_tspace=False, colors_type='LINEAR', prioritize_active_color=True)
+    ob.select_set(False)
+
+
+ob = armar('SKM_Filo_Cuerpo', M)
+exporta(ob, 'SKM_Filo_Cuerpo.fbx')
+cuerpo_partes = M.partes
+
+# ------------------------------------------------------------------------------------------------ katana
+# Mismo eje, largo y punta que la anterior: el juego mide la hoja desde la malla.
+M = Malla()
+parte = 'Katana'
+MA = 'hand_r'
+K0 = V((-45.95, -14.36, 105.97))
+KE = V((-.3949, -.7145, -.5776)).normalized()
+KU = V((.9187, -.3071, -.2482))
+KW = V((0, -.6286, .7777))
+
+
+def k(t, u, w):
+    return K0 + KE * t + KU * u + KW * w
+
+
+def eje_mango(t):
+    return .8 * t / 25.5, -1.5 + .3 * t / 25.5
+
+
+def aro(m, ls, n=32, linea=.7, tapas=True):
+    fil = []
+    for t, ru, rw in ls:
+        cu, cw = eje_mango(t)
+        fil.append([k(t, cu + ru * cos(2 * pi * i / n), cw + rw * sin(2 * pi * i / n)) for i in range(n)])
+    rejilla(fil, m, MA, True, tapas, linea=linea)
+
+
+aro('mango', [(1.4, 1.95, 1.45), (6, 1.85, 1.38), (12, 1.75, 1.30), (18, 1.85, 1.38), (24, 2.05, 1.55)], 24)
+aro('oro', [(-1.4, 1.3, .9), (-1.1, 2.2, 1.65), (.4, 2.5, 1.95), (2.4, 2.45, 1.9), (2.7, 2.0, 1.5)], 24)
+aro('oro', [(21.6, 2.1, 1.6), (21.9, 2.5, 2.0), (24.6, 2.55, 2.05), (25, 2.4, 1.9)], 24)
+aro('oro', [(24.8, 3.0, 3.0), (24.9, 5.3, 5.3), (25.3, 5.9, 5.9), (26.4, 5.9, 5.9), (26.8, 5.3, 5.3), (26.9, 3, 3)], 40)
+for lado, t in ((-1, 24.72), (1, 26.98)):                      # flor grabada en la guarda
+    fil = [[k(t, .8 + r * cos(2 * pi * i / 32), -1.2 + r * sin(2 * pi * i / 32)) for i in range(32)] for r in (2.2, 5.15)]
+    rejilla(fil, 'emblema', MA, True, False, lambda j, i: (.5 + (.18, .49)[j] * cos(2 * pi * i / 32), .5 + (.18, .49)[j] * sin(2 * pi * i / 32)), [[KE * lado] * 32] * 2, .2, 0.)
+FILO = [(27, 3.1), (51, 3.15), (59, 3.0), (69, 2.7), (80, 2.2), (92, 1.4), (99, .75), (103, .25), (107.2, -.45)]
+LOMO = [(27, -1.45), (38, -1.28), (48, -1.13), (67, -1.4), (83, -1.8), (92, -2.05), (100, -2.0), (107.2, -.55)]
+tr = lambda t, q: float(np.interp(t, [a for a, b in q], [b for a, b in q]))
+ts = [27 + 72 * j / 30 for j in range(31)] + [100.5, 102, 103.5, 105, 106.3, 107.2]
+FS = [0, .03, .42, .72, 1]
+for sg in (1, -1):
+    fil = []
+    for t in ts:
+        a, b = tr(t, LOMO), tr(t, FILO)
+        w0 = -1.05 + (t - 27) * .0187
+        g = .62 * min(1, (107.6 - t) / 9) ** .6
+        fil.append([k(t, a + (b - a) * f, w0 + sg * g * h) for f, h in zip(FS, (.55, .72, 1, .62, 0))])
+    rejilla(fil, 'hoja', MA, False, False, lambda j, i: (FS[i], (ts[j] - 27) / 80.2), [[KW * sg] * 5] * len(ts), .45, .6)
+rejilla([[k(t, tr(t, LOMO), -1.05 + (t - 27) * .0187 + sg * .62 * .55 * min(1, (107.6 - t) / 9) ** .6) for sg in (1, -1)] for t in ts], 'hoja', MA, False, False, lambda j, i: (.03, .5), linea=0.)
+rejilla([[k(t, .85 + 2.75 * cos(q), -1.0 + 1.05 * sin(q)) for q in [2 * pi * i / 20 for i in range(20)]] for t in (26.6, 30.6)], 'oro', MA, True, True, linea=.6)
+arma = armar('SKM_Arma_Katana', M, False, False)
+exporta(arma, 'SKM_Arma_Katana.fbx')
+print('KATANA', len(M.v), max((V(q) - pos(MA)).length for q in M.v), flush=True)
+
+# ------------------------------------------------------------------------------------------------ .blend para editar
+for nombre, ids in cuerpo_partes.items():
+    ob.vertex_groups.new(name=nombre).add(ids, 1, 'REPLACE')
+for nom, tinta in (('Filo', 1.), ('Linea', .16)):
+    m = bpy.data.materials[nom]
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    im = nt.nodes.new('ShaderNodeTexImage')
+    im.image = bpy.data.images.get('T_Ronin_Color.png') or bpy.data.images.load(str(D / 'T_Ronin_Color.png'))
+    mz = nt.nodes.new('ShaderNodeMix')
+    mz.data_type, mz.blend_type = 'RGBA', 'MULTIPLY'
+    mz.inputs[0].default_value, mz.inputs[7].default_value = 1, (tinta, tinta, tinta, 1)
+    em = nt.nodes.new('ShaderNodeEmission')
+    sa = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(im.outputs[0], mz.inputs[6])
+    nt.links.new(mz.outputs[2], em.inputs[0])
+    nt.links.new(em.outputs[0], sa.inputs[0])
+    m.use_backface_culling = nom == 'Linea'
+    if im.image.packed_file is None:
+        im.image.pack()
 A.hide_set(True)
-sc.world=bpy.data.worlds.new('Estudio')
-sc.world.color=(.24,.26,.33)
-sc.render.engine='CYCLES';sc.cycles.samples=12;sc.cycles.use_denoising=True
-sc.render.resolution_x=960;sc.render.resolution_y=1200;sc.render.resolution_percentage=100
-sc.view_settings.view_transform='AgX'
-sc.view_settings.look='AgX - Medium High Contrast'
-def aim(o,p):o.rotation_euler=(V(p)-o.location).to_track_quat('-Z','Y').to_euler()
-for loc,pow,col in [((-180,-250,330),2200000,(1,.79,.58)),((170,-240,200),1250000,(.63,.75,1)),((60,155,260),3300000,(1,.66,.39))]:
- bpy.ops.object.light_add(type='AREA',location=loc)
- o=bpy.context.object;o.data.energy=pow;o.data.color=col;o.data.shape='DISK';o.data.size=180;aim(o,(0,0,100));o.hide_set(True)
-bpy.ops.mesh.primitive_plane_add(size=50000,location=(0,0,-.2))
-o=bpy.context.object;o.name='Estudio';m=bpy.data.materials.new('Fondo');m.use_nodes=True;m.node_tree.nodes.get("Principled BSDF").inputs[0].default_value=(.012,.016,.022,1);m.diffuse_color=(.015,.018,.026,1);o.data.materials.append(m);o.hide_set(True)
-bpy.ops.object.camera_add(location=(185,-490,137))
-cam=bpy.context.object;sc.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=213;aim(cam,(0,0,94));cam.hide_set(True)
-for screen in bpy.data.screens:
- for area in screen.areas:
-  if area.type=='VIEW_3D':
-   sp=area.spaces.active;sp.region_3d.view_location=(0,0,94);sp.region_3d.view_distance=295;sp.region_3d.view_rotation=cam.rotation_euler.to_quaternion();sp.shading.color_type='TEXTURE';sp.overlay.show_overlays=False
-bpy.context.view_layer.objects.active=ob;ob.select_set(True)
-sc.render.filepath='//Ronin.png'
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(D/'Ronin.blend'))
-bpy.ops.render.render(write_still=True)
-for nombre,lugar in [('espalda',(-250,430,150)),('perfil',(-470,-120,130)),('busto',(120,-420,155)),('mano',(-330,-300,150))]:
- cam.location=lugar;foco=(0,0,94)
- if nombre=='busto':cam.data.ortho_scale=85;foco=(0,0,148)
- if nombre=='mano':cam.data.ortho_scale=110;foco=(-55,-40,88)
- aim(cam,foco)
- for k in me.shape_keys.key_blocks[1:]:k.value=1 if (k.name=='Vuelo' and nombre=='perfil') else 0
- sc.render.filepath=os.environ.get('RONIN_VISTAS',str(D))+'/Ronin_'+nombre+'.png'
- if 'RONIN_VISTAS' in os.environ:bpy.ops.render.render(write_still=True)
+sc.world = bpy.data.worlds.new('Estudio')
+sc.world.color = (.05, .055, .08)
+sc.view_settings.view_transform = 'Standard'
+sc.render.engine = 'BLENDER_EEVEE'
+sc.render.resolution_x, sc.render.resolution_y = 960, 1200
+bpy.ops.object.camera_add(location=(185, -490, 137))
+cam = bpy.context.object
+sc.camera = cam
+cam.data.type, cam.data.ortho_scale = 'ORTHO', 213
+cam.rotation_euler = (V((0, 0, 94)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+cam.hide_set(True)
+sc.render.filepath = '//Ronin.png'
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(D / 'Ronin.blend'))

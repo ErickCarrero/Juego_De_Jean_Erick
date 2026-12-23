@@ -131,14 +131,12 @@ def instancia(nombre, mapas, escalares=None, colores=None):
     return mi
 
 
-def ronin():
+def base():
+    """M_Personaje toma del Ronin los mapas por defecto. MI_Filo ya no cuelga de aqui: lo crea MaterialFilo.py."""
     R = "/Game/Personajes/Filo/Ronin/T_Ronin_"
-    t = [eal.load_asset(R + k) for k in ("Color", "ORM", "Normal", "Luz")]
+    t = [eal.load_asset(R + k) for k in ("Color", "ORM", "Normal")]
     assert all(t)
-    crear_base(t[:3] + [eal.load_asset("/Game/Personajes/Eclipse/T_Eclipse_Luz")])
-    return instancia("MI_Filo", dict(zip(("Color", "ORM", "Normal", "Luz"), t)),
-                     {"LuzFuerza": 1.1, "Claridad": 1.15, "Relleno": 0.16, "BordeFuerza": 1.0, "Cel": 0.55, "Desgaste": 0.6, "Saturacion": 1.0},
-                     {"BordeColor": (1.0, 0.56, 0.20), "CelColor": (1.0, 0.60, 0.27), "SombraColor": (0.40, 0.36, 0.56)})
+    crear_base(t + [eal.load_asset("/Game/Personajes/Eclipse/T_Eclipse_Luz")])
 
 
 def archer():
@@ -153,6 +151,6 @@ def archer():
 
 
 if __name__ == "__main__":
-    ronin()
+    base()
     archer()
     unreal.log("PERSONAJE_OK")
