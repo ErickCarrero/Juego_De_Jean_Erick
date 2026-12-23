@@ -433,7 +433,10 @@ private:
 	FIntVector FilaSolo=FIntVector::ZeroValue;
 	float FraccionFila=0;
 	TMap<int32,TWeakObjectPtr<AClienteNave>> Comensales;
-	void MostrarFila(const FIntVector& Edades,int Plato,int Ronda,float Dt);
+	TWeakObjectPtr<AClienteNave> Festeja;
+	TWeakObjectPtr<class ACocinaViva> Cocina;
+	int32 UltimoServidos=-1;
+	void MostrarFila(const FIntVector& Edades,int Plato,int Ronda,int Servidos,float Dt);
 	int32 PlatoSolo=0,FaseSolo=0,ServidosSolo=0;
 	float FinSolo=0;
 	bool AtenderPedido(APawn* Peon,bool Usar,bool Cambiar);
@@ -450,7 +453,7 @@ private:
 	// ---------- Ventas ----------
 	FVector PosicionVentas() const;
 	FVector PuestoPuerto(int32 I) const;
-	void RotularCocina(uint8 Fase,int Segundos,int Plato);
+	void RotularCocina(uint8 Fase,int Segundos,int Plato,class ACharacter* Cocinero=nullptr);
 	TWeakObjectPtr<class UTextRenderComponent> RotuloFogon;
 	TWeakObjectPtr<class UTextRenderComponent> RotuloMotor;
 	int EstadoMotor=-1;

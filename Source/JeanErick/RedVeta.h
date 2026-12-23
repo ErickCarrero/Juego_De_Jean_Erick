@@ -143,6 +143,8 @@ private:
 	float RestoFila=0;
 	UPROPERTY(Replicated) int32 Receta=0;
 	UPROPERTY(Replicated) int32 FaseCocina=0;
+	UPROPERTY(Replicated) bool bCocinaInvitado=false; // quién dio el último paso: sus manos se ven trabajando
+	ACharacter* CuerpoCocinero() const;
 	UPROPERTY(Replicated) int32 SegundosCocina=0;
 	float FinCocina=0;
 	bool PuertoDespejado=false;

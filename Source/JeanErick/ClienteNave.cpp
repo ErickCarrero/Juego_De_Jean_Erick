@@ -1,15 +1,38 @@
 #include "ClienteNave.h"
-#include "Distrito.h"
 
 #include "NaveTiendaBlockout.h"
 #include "MuestraVendible.h"
+#include "FaunaAnimInstance.h"
+#include "AudioJE.h"
+#include "IdiomaJE.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Materials/MaterialInterface.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	/** Los cuatro pueblos que visitan Puerto Madera. Zancada: cm por ciclo de paso, igual que en Arte/Clientes/animar.py. */
+	struct FModeloCliente { const TCHAR* Nombre; float Alto, Zancada; FVector2f Carga; const TCHAR* Mira; const TCHAR* Luz; };
+	constexpr float CicloPaso=.8f;
+	const FModeloCliente Modelos[]={
+		{TEXT("Lumbrea"),205,190,FVector2f(37,112),TEXT("Cabeza"),TEXT("M_Velo")},
+		{TEXT("Bruk"),180,150,FVector2f(64,108),TEXT("Cabeza"),nullptr},
+		{TEXT("Vexi"),212,140,FVector2f(36,113),TEXT("Cabeza"),nullptr},
+		{TEXT("Glorp"),156,112,FVector2f(46,84),TEXT("Pez"),TEXT("M_Pecera")}};
+	struct FTraje { const TCHAR* Quien; int32 Modelo; bool bOtro; };
+	const FTraje Trajes[]={
+		{TEXT("Lía"),0,false},{TEXT("Sol"),0,true},{TEXT("Taro"),1,false},{TEXT("Uma"),1,true},{TEXT("Bruk"),1,false},
+		{TEXT("Nela"),2,false},{TEXT("Vexi"),2,false},{TEXT("Empleado"),2,true},{TEXT("Kai"),3,false},{TEXT("Glorp"),3,true}};
+	template<class T> T* DePuerto(const FString& N) { return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Puerto/%s.%s"),*N,*N)); }
+	UMaterialInterface* Tela(const TCHAR* N) { return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Comun/%s.%s"),N,N)); }
+}
 
 AClienteNave::AClienteNave()
 {
@@ -18,36 +41,16 @@ AClienteNave::AClienteNave()
 	Raiz = CreateDefaultSubobject<USceneComponent>(TEXT("Raiz"));
 	SetRootComponent(Raiz);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cil(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Esf(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Blanco(TEXT("/Game/Nave/Materiales/MI_Nave_Papel.MI_Nave_Papel"));
-
-	auto Pieza = [this](const TCHAR* Nombre, UStaticMesh* Malla, const FVector& Pos, const FVector& Escala)
-	{
-		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nombre);
-		C->SetupAttachment(Raiz);
-		C->SetStaticMesh(Malla);
-		C->SetRelativeLocation(Pos);
-		C->SetRelativeScale3D(Escala);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(true);
-		return C;
-	};
-
-	// Cuerpo de bicho regordete, cabeza grande y dos ojos que brillan.
-	Cuerpo = Pieza(TEXT("Cuerpo"), Cil.Object, FVector(0.f, 0.f, 50.f), FVector(0.6f, 0.6f, 1.0f));
-	Cabeza = Pieza(TEXT("Cabeza"), Esf.Object, FVector(0.f, 0.f, 128.f), FVector(0.75f, 0.75f, 0.65f));
-	OjoIzq = Pieza(TEXT("OjoIzq"), Esf.Object, FVector(30.f, -13.f, 135.f), FVector(0.16f));
-	OjoDer = Pieza(TEXT("OjoDer"), Esf.Object, FVector(30.f, 13.f, 135.f), FVector(0.16f));
-	if (Blanco.Succeeded())
-	{
-		OjoIzq->SetMaterial(0, Blanco.Object);
-		OjoDer->SetMaterial(0, Blanco.Object);
-	}
+	Malla = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Malla"));
+	Malla->SetupAttachment(Raiz);
+	Malla->SetRelativeRotation(FRotator(0.f,-90.f,0.f));
+	Malla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Malla->SetCanEverAffectNavigation(false);
+	Malla->SetAnimInstanceClass(UFaunaAnimInstance::StaticClass());
 
 	Globo = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Globo"));
 	Globo->SetupAttachment(Raiz);
-	Globo->SetRelativeLocation(FVector(0.f, 0.f, 200.f));
+	Globo->SetRelativeLocation(FVector(0.f, 0.f, 230.f));
 	Globo->SetHorizontalAlignment(EHTA_Center);
 	Globo->SetVerticalAlignment(EVRTA_TextCenter);
 	Globo->SetWorldSize(20.f);
@@ -56,61 +59,156 @@ AClienteNave::AClienteNave()
 	Globo->SetVisibility(false);
 }
 
-namespace
+void AClienteNave::Vestir(const FString& Nombre)
 {
-	void VestirCliente(AClienteNave* Actor,UStaticMeshComponent* Torso,UStaticMeshComponent* Rostro)
+	bool bOtro=false;
+	for(const auto& T:Trajes) if(Nombre==T.Quien) { Modelo=T.Modelo; bOtro=T.bOtro; }
+	const auto& D=Modelos[Modelo];
+	auto* Cuerpo=DePuerto<USkeletalMesh>(FString(TEXT("SKM_Cli_"))+D.Nombre);
+	if(!Cuerpo) return;
+	Malla->SetSkeletalMeshAsset(Cuerpo);
+	if(bOtro)
 	{
-		if(auto* Abrigo=Distrito::Buscar(TEXT("Abrigo")))
+		if(const int32 I=Malla->GetMaterialIndex(TEXT("M_Puerto"));I>=0) Malla->SetMaterial(I,Tela(TEXT("MI_Puerto_B")));
+		if(const int32 I=Malla->GetMaterialIndex(TEXT("M_Velo"));I>=0) Malla->SetMaterial(I,Tela(TEXT("MI_Puerto_VeloB")));
+	}
+	if(D.Luz)
+		if(const int32 I=Malla->GetMaterialIndex(FName(D.Luz));I>=0) Brillo=Malla->CreateDynamicMaterialInstance(I);
+	Globo->SetRelativeLocation(FVector(0,0,D.Alto+28));
+	Anim=Cast<UFaunaAnimInstance>(Malla->GetAnimInstance());
+	Previa=GetActorLocation();
+	ClipActual=NAME_None;
+	Tocar(TEXT("Reposo"));
+	// Que dos del mismo pueblo no respiren a la vez.
+	if(Anim.IsValid() && !Anim->Capas.IsEmpty()) Anim->Capas.Last().T=FMath::FRandRange(0.f,3.9f);
+}
+
+void AClienteNave::Tocar(const TCHAR* Clip,bool Bucle,float Entrada)
+{
+	if(ClipActual==FName(Clip) || !Anim.IsValid()) return;
+	ClipActual=FName(Clip);
+	Anim->Tocar(DePuerto<UAnimSequence>(FString::Printf(TEXT("AN_Cli_%s_%s"),Modelos[Modelo].Nombre,Clip)),Bucle,Entrada);
+}
+
+int32 AClienteNave::Humor() const
+{
+	// En la cocina, los tramos de la propina: 45 s de calma, 30 de impaciencia y 45 de enojo.
+	if(EdadPedido>0) return EdadPedido<150+450?0:EdadPedido<150+750?1:2;
+	return Estado==EEstado::Esperando ? (EnFila<25?0:EnFila<60?1:2) : 0;
+}
+
+void AClienteNave::Animar(float Dt)
+{
+	const auto& D=Modelos[Modelo];
+	const FVector Aqui=GetActorLocation();
+	const float V=Dt>0?FMath::Min(700.f,float(FVector::Dist2D(Aqui,Previa))/Dt):0;
+	Previa=Aqui;
+	Rapidez=FMath::FInterpTo(Rapidez,V,Dt,14.f);
+	const int32 H=Humor();
+	EnFila=Estado==EEstado::Esperando?EnFila+Dt:0;
+	if(H>HumorSonado) AudioJE::Mundo(this,H==1?TEXT("Cliente_Impaciente"):TEXT("Cliente_Enojo"),Aqui+FVector(0,0,D.Alto*.8),.5f);
+	HumorSonado=H;
+
+	const bool bPaso=Rapidez>(ClipActual==TEXT("Caminar") || ClipActual==TEXT("Llevar")?22.f:42.f);
+	const bool bCarga=Plato || Compra.IsValid();
+	if(Fiesta>0.f) Tocar(TEXT("Feliz"),false,.1f);
+	else if(bPaso) Tocar(bCarga?TEXT("Llevar"):TEXT("Caminar"),true,.18f);
+	else if(H==2) Tocar(TEXT("Enojo"),true,.25f);
+	else if(H==1) Tocar(TEXT("Impaciente"),true,.35f);
+	else Tocar(TEXT("Reposo"),true,.28f);
+	if(!Anim.IsValid()) return;
+	if(ClipActual==TEXT("Caminar") || ClipActual==TEXT("Llevar")) Anim->Velocidad(FMath::Clamp(Rapidez*CicloPaso/D.Zancada,.35f,3.2f));
+
+	// Sigue con la mirada a quien tenga cerca y delante.
+	FVector2f Objetivo(0,0);
+	const APawn* Cerca=nullptr;
+	double Mejor=FMath::Square(620.);
+	for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
+		if(const APawn* P=It->IsValid()?(*It)->GetPawn():nullptr)
+			if(const double L=FVector::DistSquared(P->GetActorLocation(),Aqui);L<Mejor) { Mejor=L; Cerca=P; }
+	if(Cerca && Fiesta<=0.f)
+	{
+		const FVector Ojos=Aqui+FVector(0,0,D.Alto*.82);
+		const FRotator R=(GetActorRotation().Quaternion().Inverse()*(Cerca->GetActorLocation()+FVector(0,0,60)-Ojos).ToOrientationQuat()).Rotator();
+		if(FMath::Abs(R.Yaw)<105) Objetivo=FVector2f(FMath::Clamp(float(R.Yaw),-58.f,58.f),FMath::Clamp(float(R.Pitch),-22.f,20.f))*(bPaso?.5f:.9f);
+	}
+	Mirada+=(Objetivo-Mirada)*(1.f-FMath::Exp(-5.f*Dt));
+	Anim->Giros.Reset();
+	if(!Mirada.IsNearlyZero(.05f))
+		Anim->Giros.Emplace(FName(D.Mira),FQuat(FVector::UpVector,FMath::DegreesToRadians(Mirada.X))*FQuat(FVector::ForwardVector,FMath::DegreesToRadians(Mirada.Y)));
+
+	// La luz de la medusa y el agua del pez dicen de lejos cómo van de paciencia.
+	Tinta=FMath::FInterpTo(Tinta,Fiesta>0.f?0.f:float(H),Dt,2.6f);
+	if(Brillo)
+	{
+		const bool bVelo=Modelo==0;
+		const FLinearColor C[]={bVelo?FLinearColor(1,1,1):FLinearColor(.16f,.55f,.62f),bVelo?FLinearColor(3.1f,.92f,.36f):FLinearColor(.62f,.46f,.12f),bVelo?FLinearColor(3.4f,.34f,.36f):FLinearColor(.80f,.12f,.07f)};
+		const int32 I=FMath::Min(1,int32(Tinta));
+		FLinearColor F=FMath::Lerp(C[I],C[I+1],Tinta-I);
+		if(Tinta>1.4f) F*=1.f+.22f*FMath::Sin(GetWorld()->GetTimeSeconds()*7.f);
+		F.A=1;
+		Brillo->SetVectorParameterValue(bVelo?TEXT("Tinte"):TEXT("Color"),F);
+	}
+
+	if(Fiesta>0.f)
+	{
+		// El plato viaja de la mano de quien cocina a las suyas durante el salto.
+		const float T=1.4f-(Fiesta-=Dt);
+		if(Plato)
 		{
-			Torso->SetStaticMesh(Abrigo);
-			Torso->SetMaterial(0,Abrigo->GetMaterial(0));
+			const FVector Mano=Malla->GetSocketLocation(TEXT("Carga"));
+			const float K=FMath::SmoothStep(.12f,.86f,T);
+			Plato->SetWorldLocation(FMath::Lerp(OrigenPlato,Mano,K)+FVector(0,0,46*FMath::Sin(PI*K)));
+			Plato->SetWorldRotation(FRotator(0,GetActorRotation().Yaw+360*(1-K),0));
 		}
-		if(auto* Forma=Distrito::Buscar(TEXT("Tocado")))
-		{
-			auto* Sombrero=NewObject<UStaticMeshComponent>(Actor);
-			Sombrero->SetupAttachment(Rostro);
-			Sombrero->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Sombrero->SetCanEverAffectNavigation(false);
-			Sombrero->SetStaticMesh(Forma);
-			Sombrero->RegisterComponent();
-		}
+		if(Fiesta<=0.f) { EdadPedido=0; SalirDeCocina(); }
+	}
+	else if(Plato)
+	{
+		Plato->SetWorldLocation(Malla->GetSocketLocation(TEXT("Carga")));
+		Plato->SetWorldRotation(FRotator(0,GetActorRotation().Yaw,0));
 	}
 }
 
-void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, UMaterialInterface* Piel, bool bInEncargo)
+void AClienteNave::Festejar(UStaticMesh* Comida,const FVector& Desde)
+{
+	Fiesta=1.4f;
+	Estado=EEstado::Quieto;
+	Globo->SetVisibility(false);
+	OrigenPlato=Desde;
+	if(Comida)
+	{
+		Plato=NewObject<UStaticMeshComponent>(this);
+		Plato->SetupAttachment(Raiz);
+		Plato->SetUsingAbsoluteLocation(true);
+		Plato->SetUsingAbsoluteRotation(true);
+		Plato->SetStaticMesh(Comida);
+		Plato->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Plato->SetWorldLocation(Desde);
+		Plato->RegisterComponent();
+	}
+	AudioJE::Mundo(this,TEXT("Cliente_Contento"),GetActorLocation()+FVector(0,0,150),.6f);
+}
+
+void AClienteNave::Iniciar(ANaveTiendaBlockout* InNave, const FString& Especie, const FString& InPrefiere, bool bInEncargo)
 {
 	Nave = InNave;
 	bEncargo = bInEncargo;
 	NombreEspecie = Especie;
 	Prefiere = InPrefiere;
-	Fase = FMath::FRandRange(0.f, 6.f);
 	Velocidad = FMath::FRandRange(170.f, 220.f);
-	if (Piel)
-	{
-		Cuerpo->SetMaterial(0, Piel);
-		Cabeza->SetMaterial(0, Piel);
-	}
-	VestirCliente(this,Cuerpo,Cabeza);
+	Vestir(Especie);
 	Ruta = InNave->RutaEntrada();
 	Paso = 0;
 	Meta = EMeta::Entrar;
 	Estado = EEstado::Caminando;
 }
 
-void AClienteNave::IniciarEmpleado(ANaveTiendaBlockout* InNave, UMaterialInterface* Uniforme)
+void AClienteNave::IniciarEmpleado(ANaveTiendaBlockout* InNave)
 {
 	Nave = InNave;
 	NombreEspecie = TEXT("Empleado");
-	Fase = 0.f;
-	if (Uniforme)
-	{
-		Cuerpo->SetMaterial(0, Uniforme);
-	}
-	if (UMaterialInterface* Piel = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_Hojas.MI_Nave_Hojas")))
-	{
-		Cabeza->SetMaterial(0, Piel);
-	}
-	VestirCliente(this,Cuerpo,Cabeza);
+	Vestir(NombreEspecie);
 	Ruta.Reset();
 	Estado = EEstado::Quieto;
 }
@@ -167,10 +265,6 @@ void AClienteNave::Tick(float DeltaSeconds)
 		Destino = N->PuestoEnFila(this);
 		bMoverse = FVector::Dist2D(Destino, GetActorLocation()) > 10.f;
 	}
-	else if (Estado == EEstado::Quieto)
-	{
-		Fase += DeltaSeconds * 2.f;
-	}
 	else if (Estado == EEstado::Mirando)
 	{
 		Espera -= DeltaSeconds;
@@ -180,8 +274,7 @@ void AClienteNave::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Caminar: en linea recta al siguiente punto, girando hacia donde va y con un rebote.
-	float Rebote = 0.f;
+	// Caminar: en linea recta al siguiente punto, girando hacia donde va.
 	if (bMoverse)
 	{
 		FVector Hacia = Destino - GetActorLocation();
@@ -195,8 +288,6 @@ void AClienteNave::Tick(float DeltaSeconds)
 			const FRotator Giro = FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 8.f);
 			SetActorRotation(FRotator(0.f, Giro.Yaw, 0.f));
 		}
-		Fase += DeltaSeconds * 11.f;
-		Rebote = FMath::Abs(FMath::Sin(Fase)) * 7.f;
 		if (Estado == EEstado::Caminando && Dist - Avance < 5.f)
 		{
 			++Paso;
@@ -206,26 +297,20 @@ void AClienteNave::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (Estado == EEstado::Quieto)
-	{
-		Rebote = FMath::Sin(Fase) * 2.5f; // respira
-	}
-	Cuerpo->SetRelativeLocation(FVector(0.f, 0.f, 50.f + Rebote));
-	Cabeza->SetRelativeLocation(FVector(0.f, 0.f, 128.f + Rebote * 1.3f));
-	OjoIzq->SetRelativeLocation(FVector(30.f, -13.f, 135.f + Rebote * 1.3f));
-	OjoDer->SetRelativeLocation(FVector(30.f, 13.f, 135.f + Rebote * 1.3f));
+	Animar(DeltaSeconds);
 }
 
 void AClienteNave::SeguirPedido(FVector Destino,int Puesto,int Edad,const TCHAR* Producto,float Dt)
 {
 	Estado=EEstado::Quieto;
+	EdadPedido=Edad;
 	if(Edad<27 && Nave.IsValid()) Nave->PasoClientes=.6f;
 	const FVector Antes=GetActorLocation();
-	const FVector P=FMath::VInterpConstantTo(Antes,Destino,Dt,375.f);
+	// La edad avanza por décimas: frenar al acercarse quita el tironeo.
+	const FVector P=FMath::VInterpConstantTo(Antes,Destino,Dt,FMath::Clamp(30.f+8.5f*float(FVector::Dist2D(Antes,Destino)),30.f,375.f));
 	SetActorLocation(P);
 	if((P-Antes).SizeSquared2D()>.001)
 	{
-		Fase+=Dt*9.f;
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(),(P-Antes).Rotation(),Dt,10.f));
 	}
 	const int Orden=Edad<15?-1:Puesto;
@@ -233,7 +318,7 @@ void AClienteNave::SeguirPedido(FVector Destino,int Puesto,int Edad,const TCHAR*
 	{
 		UltimoPuesto=Orden;
 		if(Orden<0) return;
-		Globo->SetRelativeLocation(FVector(0,0,210+Puesto*35));
+		Globo->SetRelativeLocation(FVector(0,0,Modelos[Modelo].Alto+30+Puesto*24));
 		Globo->SetTextRenderColor(Puesto?FColor(146,235,255):FColor(255,211,103));
 		Decir(FString::Printf(TEXT("%d · %s\n%s"),Puesto+1,*NombreEspecie,Producto),0.f);
 	}
@@ -243,7 +328,10 @@ void AClienteNave::SalirDeCocina()
 {
 	auto* N=Nave.Get();
 	if(!N){ Destroy(); return; }
-	Globo->SetVisibility(false);
+	// Sin plato se va porque se cansó de esperar.
+	if(!Plato && EdadPedido>=150+1150) Decir(IdiomaJE::Ingles()?TEXT("I'm leaving!"):TEXT("¡Me voy!"),3.f);
+	else Globo->SetVisibility(false);
+	EdadPedido=0;
 	const FVector Local=N->GetActorTransform().InverseTransformPosition(GetActorLocation());
 	Ruta.Reset();
 	if(Local.X>650)
@@ -310,7 +398,7 @@ void AClienteNave::Llegar()
 			const int32 OrigenCompra=Exhibidor;
 			Exhibidor = INDEX_NONE; // ya no lo tiene reservado
 			Precio = N->PrecioDe(Muestra);
-			Muestra->Encerrar(Raiz, GetActorLocation() + GetActorForwardVector() * 40.f + FVector(0.f, 0.f, 80.f));
+			Muestra->Encerrar(Raiz, GetActorLocation() + GetActorForwardVector() * Modelos[Modelo].Carga.X + FVector(0.f, 0.f, Modelos[Modelo].Carga.Y));
 			Decir(Muestra->Nombre == Prefiere ? TEXT("Justo lo que buscaba!") : TEXT("Me lo llevo"));
 			Ruta = N->RutaAlMostrador(OrigenCompra);
 			Paso = 0;

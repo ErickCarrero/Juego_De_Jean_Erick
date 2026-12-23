@@ -78,7 +78,7 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 			GuardarEconomia();
 		}
 	}
-	RotularCocina(FaseSolo,Segundos,PlatoSolo);
+	RotularCocina(FaseSolo,Segundos,PlatoSolo,Cast<ACharacter>(Peon));
 	CartaSolo.Reset();
 	const FVector Local=GetActorTransform().InverseTransformPosition(Peon->GetActorLocation());
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoPuerto || Local.SizeSquared()>FMath::Square(3200.)) return false;

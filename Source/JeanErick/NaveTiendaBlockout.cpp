@@ -35,6 +35,9 @@
 #include "EngineUtils.h"
 #include "MuestraVendible.h"
 #include "ClienteNave.h"
+#include "CocinaViva.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
 #include "PlanetaMinas.h"
@@ -912,14 +915,13 @@ namespace
 	struct FEspecie
 	{
 		const TCHAR* Nombre;
-		const TCHAR* Material;
 		const TCHAR* Prefiere;
 	};
 
 	const FEspecie Especies[] = {
-		{ TEXT("Glorp"), TEXT("MI_Nave_Hojas"),        TEXT("Hongo brillante") },
-		{ TEXT("Vexi"),  TEXT("MI_Nave_FrascoMorado"), TEXT("Cristal raro") },
-		{ TEXT("Bruk"),  TEXT("MI_Nave_Maceta"),       TEXT("Huevo de bicho") },
+		{ TEXT("Glorp"), TEXT("Hongo brillante") },
+		{ TEXT("Vexi"),  TEXT("Cristal raro") },
+		{ TEXT("Bruk"),  TEXT("Huevo de bicho") },
 	};
 }
 
@@ -1205,9 +1207,7 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 			[](const FContratoNave& C){ return !C.bCumplido; });
 		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f
 			&& (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
-		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere,
-			LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"), Especies[E].Material, Especies[E].Material)),
-			bEncargo);
+		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere, bEncargo);
 		Clientes.Add(Cliente);
 	}
 }
@@ -1227,7 +1227,7 @@ void ANaveTiendaBlockout::CrearEmpleado()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* E = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Pos, Giro, Params))
 	{
-		E->IniciarEmpleado(this, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Nave/Materiales/MI_Nave_MostradorMisiones.MI_Nave_MostradorMisiones")));
+		E->IniciarEmpleado(this);
 		Empleado = E;
 	}
 }
@@ -1845,8 +1845,12 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 	return Carro->Cantidad()>0 || Cargada.IsValid();
 }
 
-void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ronda,float Dt)
+void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ronda,int Servidos,float Dt)
 {
+	const bool Servido=UltimoServidos>=0 && Servidos>UltimoServidos;
+	UltimoServidos=Servidos;
+	// Mientras uno celebra en la caja, los demás esperan un puesto más atrás.
+	const int Hueco=Festeja.IsValid() && Festeja->Festejando()?1:0;
 	// Cada receta aparece una vez por ronda. El local reconstruye la misma ruta incluso al entrar tarde.
 	TArray<int32,TInlineAllocator<3>> Presentes;
 	for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::Siguiente(Plato,Ronda))
@@ -1855,7 +1859,7 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 		const auto& R=CocinaJE::Menu[Plato];
 		const int Nombre=Plato==2?0:Plato>2?Plato-1:Plato;
 		const float Tramo=FMath::Min(1.f,Edades[I]/float(CocinaJE::EnCaja));
-		const float X=FMath::Min(1940.f-175*I,FMath::Lerp(-2680.f,1940.f,Tramo));
+		const float X=FMath::Min(1940.f-175*(I+(I||Edades[I]>=CocinaJE::EnCaja-12?Hueco:0)),FMath::Lerp(-2680.f,1940.f,Tramo));
 		const float Y=-225.f*FMath::Clamp((X+2120)/960.f,0.f,1.f);
 		const FVector Meta=PuntoLocal(FVector(X,Y,3));
 		auto& Ref=Comensales.FindOrAdd(Plato);
@@ -1864,9 +1868,7 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 			auto* C=GetWorld()->SpawnActor<AClienteNave>(Meta,GetActorRotation());
 			if(!C) continue;
 			Ref=C;
-			const auto& Tipo=Especies[Nombre%UE_ARRAY_COUNT(Especies)];
-			C->Iniciar(this,CocinaJE::Clientes[Nombre],TEXT(""),LoadObject<UMaterialInterface>(nullptr,
-				*FString::Printf(TEXT("/Game/Nave/Materiales/%s.%s"),Tipo.Material,Tipo.Material)));
+			C->Iniciar(this,CocinaJE::Clientes[Nombre],TEXT(""));
 			C->Globo->SetWorldSize(17);
 			C->Globo->SetCullDistance(1150);
 		}
@@ -1875,7 +1877,15 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 	for(auto It=Comensales.CreateIterator();It;++It)
 		if(!Presentes.Contains(It.Key()))
 		{
-			if(It.Value().IsValid()) It.Value()->SalirDeCocina();
+			if(auto* C=It.Value().Get())
+			{
+				if(Servido && !Hueco && Cocina.IsValid())
+				{
+					C->Festejar(ACocinaViva::Comida(It.Key()),Cocina->LugarPlato());
+					Festeja=C;
+				}
+				else C->SalirDeCocina();
+			}
 			It.RemoveCurrent();
 		}
 }
@@ -1974,6 +1984,36 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		static int Inicio=0;
 		static bool Foto=false;
 		const double Reloj=World->GetTimeSeconds();
+		// Tira de fotos de la cocina: -CocinaFotos desde un lado, con -CamaraJugador desde quien juega.
+		if(FParse::Param(FCommandLine::Get(),TEXT("CocinaFotos")) && (FaseSolo || FilaSolo.X>0))
+		{
+			static double Otra=0;
+			static int Num=0;
+			static TWeakObjectPtr<ACameraActor> Mirador;
+			if(!FParse::Param(FCommandLine::Get(),TEXT("CamaraJugador")))
+			{
+				if(!Mirador.IsValid()) { Mirador=World->SpawnActor<ACameraActor>(); Mirador->GetCameraComponent()->SetConstraintAspectRatio(false); }
+				PC->SetViewTarget(Mirador.Get());
+				const FVector A=Jugador->GetActorLocation();
+				const FVector L=GetActorTransform().InverseTransformPosition(A);
+				if(FParse::Param(FCommandLine::Get(),TEXT("ClientesFotos")))
+				{
+					// Fila vista desde el mostrador, a la altura de la cara de los clientes.
+					const FVector D=GetActorTransform().TransformPosition(FVector(1690,185,172)), M=GetActorTransform().TransformPosition(FVector(1800,-225,112));
+					Mirador->SetActorLocationAndRotation(D,(M-D).Rotation());
+				}
+				else {
+				const FVector Mira=GetActorTransform().TransformPosition(L.Y<-960?FVector(1175,L.Y+20,128):L+FVector(60,-60,45));
+				const FVector Desde=GetActorTransform().TransformPosition(L.Y<-960?FVector(1085,L.Y+215,205):L+FVector(-210,-250,95));
+				Mirador->SetActorLocationAndRotation(Desde,(Mira-Desde).Rotation());
+				}
+			}
+			if(Reloj>Otra && Num<400)
+			{
+				Otra=Reloj+.28;
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Tira")/FString::Printf(TEXT("T%03d_p%d_f%d.png"),Num++,PlatoSolo,FaseSolo),false,false);
+			}
+		}
 		if(Reloj>Proximo)
 		{
 			Proximo=Reloj+.55;
@@ -2013,7 +2053,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			else if(Anterior!=FaseSolo)
 			{
 				const FVector ObjetivoQA=FaseSolo==3?PosicionVentas()+FVector(0,0,100):PuestoPuerto(PlatoSolo<4?2:FaseSolo?3:1);
-				Jugador->TeleportTo(ObjetivoQA+FVector(-150,0,0),FRotator::ZeroRotator);
+				// Entre pasos de la misma estación nadie se teletransporta: así se ve el gesto completo.
+				if(FVector::Dist2D(Jugador->GetActorLocation(),ObjetivoQA)>190) Jugador->TeleportTo(ObjetivoQA+FVector(-125,0,0),FRotator::ZeroRotator);
 				PC->SetControlRotation(FRotator(-12,FaseSolo==3?-110:0,0));
 				Anterior=FaseSolo;
 			}
@@ -2101,7 +2142,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	if(RotuloMotor.IsValid() && bEnTienda && !UInterfazJE::HayMenu(this))
 	{
 		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes);
-		MostrarFila(FilaSolo,PlatoSolo,Ciclo,DeltaSeconds);
+		MostrarFila(FilaSolo,PlatoSolo,Ciclo,ServidosSolo,DeltaSeconds);
 	}
 	ActualizarMorral(Jugador);
 	if(Libre && !Carro && RotuloMotor.IsValid())
@@ -3136,8 +3177,9 @@ FVector ANaveTiendaBlockout::PuestoPuerto(int32 I) const
 	return GetActorTransform().TransformPosition(FVector(1230,I==1?-1570:I==2?-2350:-1960,100));
 }
 
-void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos,int Plato)
+void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos,int Plato,ACharacter* Cocinero)
 {
+	if(Cocina.IsValid()) Cocina->Mostrar(Fase,Plato,Cocinero);
 	const bool EN=IdiomaJE::Ingles();
 	const bool Caliente=Plato>=4;
 	const int Estado=Fase*10+Segundos+(EN?100:0)+Plato*200;
@@ -3185,13 +3227,15 @@ void ANaveTiendaBlockout::MontarCocina()
 	Orbital::FLote Placa(this,TEXT("Papel"),FLinearColor(.75f,.84f,.82f));
 	Orbital::FLote LuzBar(this,TEXT("Papel"),FLinearColor(.025f,.82f,.74f),1.3f);
 	Orbital::FLote Fruta(this,TEXT("Papel"),FLinearColor(.7f,.15f,.68f),.32f);
+	// Encimera de piedra clara: el blanco puro se comía la forma de la comida.
+	Orbital::FLote Piedra(this,TEXT("Papel"),FLinearColor(.17f,.20f,.21f));
 	for(int I=1;I<=2;++I)
 	{
 		const FVector P=GetActorTransform().InverseTransformPosition(PuestoPuerto(I))-FVector(0,0,100);
 		Forja::Limite(this,P+FVector(0,0,50),FVector(112,235,100));
 		Acero.Pieza(P+FVector(0,0,48),FVector(102,222,94));
 		Borde.Pieza(P+FVector(0,0,92),FVector(112,234,7));
-		Placa.Pieza(P+FVector(0,0,99),FVector(110,232,7));
+		Piedra.Pieza(P+FVector(0,0,99),FVector(110,232,7));
 		LuzBar.Pieza(P+FVector(-52,0,78),FVector(3,201,3));
 		for(int S:{-1,1})
 		{
@@ -3213,57 +3257,39 @@ void ANaveTiendaBlockout::MontarCocina()
 		Texto->RegisterComponent();
 		if(I==1)
 		{
-			Borde.Pieza(P+FVector(-8,0,105),FVector(66,91,5));
 			for(int S:{-1,1})
 			{
 				Acero.Pieza(P+FVector(0,S*78,110),FVector(76,45,16));
-				for(int N=-1;N<=1;++N)
-				{
-					Placa.Pieza(P+FVector(N*22,S*78,126),FVector(12,13,20));
-					if(S<0) LuzBar.Pieza(P+FVector(N*22,S*78,137),FVector(19,22,7));
-				}
 			}
-			Placa.Pieza(P+FVector(-12,-8,111),FVector(12,39,3),FRotator(0,23,0));
-			Acero.Pieza(P+FVector(-24,19,111),FVector(7,21,5),FRotator(0,23,0));
 		}
 		else
 		{
 			Acero.Pieza(P+FVector(0,0,117),FVector(69,76,30));
 			LuzBar.Pieza(P+FVector(-35,0,119),FVector(3,34,9));
-			for(int N=0;N<8;++N)
-			{
-				const float A=45*N;
-				const FRotator Giro(0,A,0);
-				Fruta.Pieza(P+Giro.RotateVector(FVector(16,0,153)),FVector(10,18,42),Giro);
-				Acero.Pieza(P+Giro.RotateVector(FVector(24,0,186)),FVector(10,23,9),Giro);
-				LuzBar.Pieza(P+Giro.RotateVector(FVector(21,0,176)),FVector(4,18,6),Giro);
-			}
-			for(int S:{-1,1}) for(int N=-1;N<=1;++N)
-				Placa.Pieza(P+FVector(24*N,S*77,117),FVector(17,17,29));
 		}
 	}
 	const FVector Fogon(1230,-1960,0);
-	auto* Cocina=NewObject<UStaticMeshComponent>(this);
-	Cocina->SetupAttachment(GetRootComponent());
-	Cocina->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Cocina/SM_Fogon.SM_Fogon")));
-	Cocina->SetRelativeLocation(Fogon);
-	Cocina->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	auto* FogonMalla=NewObject<UStaticMeshComponent>(this);
+	FogonMalla->SetupAttachment(GetRootComponent());
+	FogonMalla->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Cocina/SM_Fogon.SM_Fogon")));
+	FogonMalla->SetRelativeLocation(Fogon);
+	FogonMalla->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	auto Acabado=[&](const TCHAR* Slot,Orbital::FLote& Lote)
 	{
-		const int N=Cocina->GetMaterialIndex(FName(Slot));
-		if(N>=0) Cocina->SetMaterial(N,Lote.M->GetMaterial(0));
+		const int N=FogonMalla->GetMaterialIndex(FName(Slot));
+		if(N>=0) FogonMalla->SetMaterial(N,Lote.M->GetMaterial(0));
 	};
 	Acabado(TEXT("Azul"),Acero); Acabado(TEXT("Vidrio"),Acero);
 	Acabado(TEXT("Cobre"),Borde); Acabado(TEXT("Acero"),Placa);
 	Acabado(TEXT("Luz"),LuzBar); Acabado(TEXT("Fuego"),Borde);
-	Cocina->RegisterComponent();
+	FogonMalla->RegisterComponent();
 	Forja::Limite(this,Fogon+FVector(0,0,54),FVector(126,269,108));
-	Forja::Luz(this,Fogon+FVector(-105,0,172),FLinearColor(1,.45f,.15f),16,163);
+	Forja::Luz(this,Fogon+FVector(-105,0,172),FLinearColor(1,.62f,.34f),5,163);
 	for(int S:{-1,1})
 	{
 		// Encimera continua, cajoneras y marcos del acceso.
 		Acero.Pieza(Fogon+FVector(0,S*207,48),FVector(104,157,94));
-		Placa.Pieza(Fogon+FVector(0,S*207,99),FVector(111,152,7));
+		Piedra.Pieza(Fogon+FVector(0,S*207,99),FVector(111,152,7));
 		Forja::Limite(this,Fogon+FVector(0,S*207,50),FVector(105,155,100));
 		for(int Z:{21,49,77}) Borde.Pieza(Fogon+FVector(-54,S*207,Z),FVector(6,82,5));
 		Acero.Pieza(FVector(585+S*186,-1315,210),FVector(44,123,420));
@@ -3305,7 +3331,12 @@ void ANaveTiendaBlockout::MontarCocina()
 			Acero.Pieza(P-FVector(8,0,0),FVector(2,11,7));
 		}
 	}
-	Acero.Terminar(); Borde.Terminar(); Placa.Terminar(); LuzBar.Terminar(); Fruta.Terminar();
+	Acero.Terminar(); Borde.Terminar(); Placa.Terminar(); LuzBar.Terminar(); Fruta.Terminar(); Piedra.Terminar();
+	// Utensilios, fuego, manos y platos: la parte viva de la cocina.
+	FActorSpawnParameters Params;
+	Params.Owner=this;
+	Cocina=GetWorld()->SpawnActor<ACocinaViva>(ACocinaViva::StaticClass(),GetActorTransform(),Params);
+	if(Cocina.IsValid()) Cocina->AttachToActor(this,FAttachmentTransformRules::KeepWorldTransform);
 }
 
 void ANaveTiendaBlockout::BeginPlay()

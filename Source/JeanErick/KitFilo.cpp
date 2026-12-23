@@ -869,7 +869,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	{
 		const bool bUsa = (Combate && Combate->Atacando()) || bGuardia || TiempoCirculo > 0.f;
 		SinUsarKatana = bUsa ? 0.f : SinUsarKatana + DeltaTime;
-		Equipo->Envainar(Manos==2 || !EnArmas());
+		Equipo->Envainar(Manos==2 || !EnArmas() || (Trabajo.bActivo && !bUsa));
 	}
 	bIzq = bIzqAhora;
 	bDer = DerPulsada;
@@ -3747,7 +3747,7 @@ void UKitFilo::ColocarArco()
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
-	const bool GuardarArco=bPasajero || bEmpujaCarga || Daga || ManosOcupadas()>0 || GestoActual.IsValid() || RuedaSocial.IsValid();
+	const bool GuardarArco=bPasajero || bEmpujaCarga || Daga || ManosOcupadas()>0 || Trabajo.bActivo || GestoActual.IsValid() || RuedaSocial.IsValid();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);

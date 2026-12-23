@@ -311,6 +311,12 @@ void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
 	ForceNetUpdate();
 	UE_LOG(LogTemp,Display,TEXT("PUERTO_PASO archer=%d desde=%d zona=%d"),Arquero,Desde,Nueva);
 }
+ACharacter* AExploradorVeta::CuerpoCocinero() const
+{
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->EsInvitado==bCocinaInvitado && IsValid(It->Cuerpo)) return It->Cuerpo;
+	return nullptr;
+}
+
 void AExploradorVeta::Ruta(float Hora)
 {
 	if(!Puerto.IsValid()) for(TActorIterator<ANaveTiendaBlockout> It(GetWorld());It;++It)
@@ -359,9 +365,9 @@ void AExploradorVeta::Ruta(float Hora)
 				else if(TramoPrevio!=CocinaJE::Porcentaje(FilaPedidos.X)) GuardarCuentas();
 			}
 		}
-		Puerto->MostrarFila(FilaPedidos,Receta,CicloRed(),DeltaFila);
+		Puerto->MostrarFila(FilaPedidos,Receta,CicloRed(),Servidos,DeltaFila);
 	}
-	Puerto->RotularCocina(FaseCocina,SegundosCocina,Receta);
+	Puerto->RotularCocina(FaseCocina,SegundosCocina,Receta,CuerpoCocinero());
 	if(HasAuthority() && SegundosViaje)
 	{
 		SegundosViaje=FMath::Max(0,FMath::CeilToInt(Llegada-Hora));
@@ -900,6 +906,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Brasas);
 	DOREPLIFETIME(AExploradorVeta,TurnoCocina);
 	DOREPLIFETIME(AExploradorVeta,Servidos);
+	DOREPLIFETIME(AExploradorVeta,bCocinaInvitado);
 	DOREPLIFETIME(AExploradorVeta,FilaPedidos);
 	DOREPLIFETIME(AExploradorVeta,Receta);
 	DOREPLIFETIME(AExploradorVeta,FaseCocina);

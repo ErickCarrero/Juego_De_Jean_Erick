@@ -104,6 +104,7 @@ void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 		J->Receta=CocinaJE::Siguiente(J->Receta,J->CicloRed());
 	}
 	else return;
+	if(Paso) J->bCocinaInvitado=EsInvitado;
 	++J->TurnoCocina;
 	J->GuardarCuentas();
 	J->ForceNetUpdate();

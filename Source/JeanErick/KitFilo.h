@@ -186,6 +186,16 @@ public:
 	TWeakObjectPtr<class ACarretillaJE> VagonGuiado;
 	void TomarCarga(class AMuestraVendible* Objeto);
 	int32 ManosOcupadas() const;
+	/** Manos en la faena de la cocina: [0] izquierda, [1] derecha. Solo es postura, no bloquea pasos ni teclas. */
+	struct FTrabajoManos
+	{
+		FVector Punto[2]={FVector::ZeroVector,FVector::ZeroVector};
+		FVector Dedos[2]={FVector::ForwardVector,FVector::ForwardVector};
+		float Peso[2]={0.f,0.f};
+		bool bLocal[2]={false,false};   // punto en el espacio de la malla (la bandeja) o del mundo (un utensilio)
+		bool bActivo=false, bPlato=false;
+	};
+	FTrabajoManos Trabajo;
 	float AlturaRecogida() const;
 	void CaerAlVacio();
 	TWeakObjectPtr<class AMuestraVendible> CargaManual;

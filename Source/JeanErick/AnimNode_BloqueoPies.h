@@ -93,5 +93,9 @@ private:
 	float Ajuste=0;
 	float PesoDer=0;
 	float PesoCarga=0;
+	// Cocina: punto y dirección de los dedos de cada mano.
+	FVector PuntoFaena[2]={FVector::ZeroVector,FVector::ZeroVector}, DedosFaena[2]={FVector::ForwardVector,FVector::ForwardVector};
+	float PesoFaena[2]={0,0};
+	bool bFaenaLocal[2]={false,false};
 	float Dt = 0.f;
 };

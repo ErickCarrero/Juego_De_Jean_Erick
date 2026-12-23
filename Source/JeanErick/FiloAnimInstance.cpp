@@ -403,7 +403,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
 	// Con la hoja fuera Filo corre rápido con la espada atrás. La postura ninja entera es solo con la katana guardada.
 	const auto* EquipoNinja = Kit && !Kit->EsArcher() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
-	const bool bNinja = EquipoNinja && EquipoNinja->EstaEnvainada();
+	const bool bNinja = EquipoNinja && EquipoNinja->EstaEnvainada() && !Kit->Trabajo.bPlato;
 	PesoNinja = FMath::Lerp(PesoNinja, bNinja ? 1.f : 0.f, 1.f-FMath::Exp(-9.f*Dt));
 	bBusquedaSprint = bBusquedaActiva && !bNinja;
 	const float Alerta = Kit && Kit->EnArmas() && bEnSuelo ? 1.f : 0.f;

@@ -14,6 +14,14 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && !Kit->EsArcher();
+	for(int32 I=0;I<2;++I)
+	{
+		PesoFaena[I]=Kit && !bCarga && (!Manos || (I==0 && Kit->Trabajo.bPlato && Manos!=2)) ? FMath::SmoothStep(0.f,1.f,Kit->Trabajo.Peso[I]) : 0.f;
+		if(!Kit) continue;
+		PuntoFaena[I]=Kit->Trabajo.Punto[I];
+		DedosFaena[I]=Kit->Trabajo.Dedos[I];
+		bFaenaLocal[I]=Kit->Trabajo.bLocal[I];
+	}
 	const UFiloAnimInstance* Anim = Cast<UFiloAnimInstance>(Instancia);
 	bPasoBajo = Anim && Anim->bEnSuelo && !Anim->GetRootMotionMontageInstance() &&
 		(Anim->bQuiereMoverse ? Anim->Velocidad<430.f : !Anim->IsAnyMontagePlaying());
@@ -82,7 +90,9 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		FTransform M = Output.Pose.GetComponentSpaceTransform(I);
 		// IK de dos segmentos en espacio de malla para el manillar de Forja.
 		const auto& HombroCarga=bIzquierda ? Hombro : HombroDer;
-		const float PesoMano=bIzquierda ? PesoCarga : PesoDer;
+		const int32 Lado=bIzquierda ? 0 : 1;
+		const bool bFaena=PesoFaena[Lado]>.001f && PesoFaena[Lado]>=(bIzquierda ? PesoCarga : PesoDer);
+		const float PesoMano=bFaena ? PesoFaena[Lado] : bIzquierda ? PesoCarga : PesoDer;
 		if(PesoMano>.001f && HombroCarga.IsValidToEvaluate(Huesos))
 		{
 			const auto IH=HombroCarga.GetCompactPoseIndex(Huesos);
@@ -94,7 +104,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			const double A=U.Size(), B=V.Size(), Signo=bIzquierda ? 1. : -1.;
 			if(A>1 && B>1)
 			{
-				const FVector Destino=Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
+				const FVector Destino=bFaena ? (bFaenaLocal[Lado] ? PuntoFaena[Lado] : Componente.InverseTransformPosition(PuntoFaena[Lado])) : Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
 					// Mango a 49 cm del eje del conductor. El nudillo sobresale 9 cm de la muñeca.
 					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*26,40,101);
 				const FVector Objetivo=Destino-Origen;
@@ -112,13 +122,27 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 				C.SetLocation(Origen+Q1.RotateVector(U));
 				C.SetRotation(Q2*C.GetRotation());
 				M.SetLocation(C.GetLocation()+Q2.RotateVector(V));
-				if(Manos && (bIzquierda || Manos==2))
+				if(bFaena || (Manos && (bIzquierda || Manos==2)))
 				{
 					// Apoyar el cristal por debajo o abrazar los laterales de la jaula.
 					const FVector Dedos=Output.Pose.GetComponentSpaceTransform(Punta.GetCompactPoseIndex(Huesos)).GetLocation()
 						-Output.Pose.GetComponentSpaceTransform(I).GetLocation();
-					const FVector Apoyo=Manos==1 ? FVector(-.44,1,.16) : FVector(-Signo*.24,1,.03);
-					if(!Dedos.IsNearlyZero()) M.SetRotation(Girar(Dedos,Apoyo)*M.GetRotation());
+					const FVector Apoyo=bFaena ? (bFaenaLocal[Lado] ? DedosFaena[Lado] : Componente.InverseTransformVectorNoScale(DedosFaena[Lado])) : Manos==1 ? FVector(-.44,1,.16) : FVector(-Signo*.24,1,.03);
+					if(!Dedos.IsNearlyZero())
+					{
+						const FQuat Llevar=Girar(Dedos,Apoyo);
+						FQuat Palma=FQuat::Identity;
+						if(bFaena && bFaenaLocal[Lado] && bIzquierda && Pulgar.IsValidToEvaluate(Huesos))
+						{
+							// Bandeja: con los dedos al frente, el pulgar hacia fuera deja la palma hacia arriba.
+							const FVector Eje=Apoyo.GetSafeNormal();
+							const FVector P=FVector::VectorPlaneProject(Llevar.RotateVector(Output.Pose.GetComponentSpaceTransform(Pulgar.GetCompactPoseIndex(Huesos)).GetLocation()
+								-Output.Pose.GetComponentSpaceTransform(I).GetLocation()),Eje).GetSafeNormal();
+							const FVector Fuera=FVector::VectorPlaneProject(FVector(1,0,.12),Eje).GetSafeNormal();
+							if(!P.IsNearlyZero()) Palma=FQuat(Eje,FMath::Atan2((P^Fuera)|Eje,P|Fuera)*PesoMano);
+						}
+						M.SetRotation(Palma*Llevar*M.GetRotation());
+					}
 				}
 				else M.SetRotation(FQuat::Slerp(M.GetRotation(),C.GetRotation()*Huesos.GetRefPoseTransform(I).GetRotation(),PesoMano));
 				OutBoneTransforms.Emplace(IH,S);
@@ -193,7 +217,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		}
 	};
 	AlinearMano(Codo,Mano,Dedo,true);
-	if (CarreraLibre > .001f || PesoCarga>.001f)
+	if (CarreraLibre > .001f || PesoCarga>.001f || PesoFaena[1]>.001f)
 		AlinearMano(CodoDer,ManoDer,DedoDer,false);
 	// El arco nace de los dedos. Girar toda la cadena mantiene el anclaje
 	// de la cuerda aun cuando la camara esta desplazada sobre el hombro.

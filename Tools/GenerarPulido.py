@@ -16,6 +16,8 @@ EVENTOS = {
     'Objetos': 'Tomar Soltar Colocar Premio Llave Cofre',
     'Mercado': 'Abrir Cerrar Cliente Venta Contrato Cumplido Fondos',
     'Cabina': 'Puerta Despegue Viaje Aterrizar Instalar',
+    'Cocina': 'Cortar Licuar Hervir Freir Encender Remover Voltear Sellar Emplatar Listo',
+    'Cliente': 'Contento Impaciente Enojo',
     'UI': 'Mover Confirmar Volver Error',
     'Pies': ' '.join(m+s for m in ('Andar','Correr','Sprint') for s in ('Metal','Madera','Roca','Gruta')),
 }
@@ -83,8 +85,80 @@ def sintetizar(grupo, evento, toma):
         ring(s,1120,v*.48,.57,(1,1.34,2.19,3.09))
         ring(s+.043,1680,v*.31,.42)
         chips(s,.14,8,v*.31,3400)
+    def sosten(s,d,v,f,w,mod=0,hondo=.4):
+        # Banda sostenida con entrada y salida suaves: fritura, hervor y motor.
+        n=round(d*FS); i=round(s*FS); t=np.arange(n)/FS
+        fr=np.fft.rfftfreq(n,1/FS)
+        x=np.fft.irfft(np.fft.rfft(rng.normal(size=n))*np.exp(-.5*((fr-f*pitch)/w)**2)*np.minimum(fr/85,1),n)
+        env=np.minimum(1,t/.09)*np.minimum(1,(d-t)/.16)
+        if mod: env=env*(1-hondo+hondo*np.sin(2*np.pi*mod*t+rand(0,6)))
+        buf[i:i+n]+=x/(x.std()+1e-8)*.5*v*env
+    def voz(s,d,a,b,v,vocal=(620,1250),tiembla=6.):
+        # Garganta inventada: armonicos con dos formantes que se deslizan.
+        n=round(d*FS); i=round(s*FS); t=np.arange(n)/FS; u=t/d
+        f=(a+(b-a)*u)*pitch*(1+.025*np.sin(2*np.pi*tiembla*t))
+        fase=2*np.pi*np.cumsum(f)/FS; x=np.zeros(n)
+        for k in range(1,18):
+            h=k*f
+            x+=np.sin(k*fase)*(np.exp(-((h-vocal[0]*(1+.35*u))/190)**2)+.6*np.exp(-((h-vocal[1]*(1-.18*u))/260)**2)+.10/k)*(h<6500)
+        buf[i:i+n]+=x*v*np.minimum(1,t/.018)*np.minimum(1,(d-t)/.05)*(.75+.25*np.sin(np.pi*u))
     gain=.105
-    if g=='Pies':
+    if g=='Cocina':
+        if e=='Cortar':
+            hit(.004,190,.8); ring(.005,318,.34,.09,(1,2.1,3.4)); air(0,.05,.5,3300,1500,.004); chips(.006,.05,7,.4,2100)
+            gain=.085
+        elif e=='Licuar':
+            for f,v in ((118,.5),(236,.42),(355,.25),(710,.16)):
+                n=round(2.45*FS); t=np.arange(n)/FS; sube=1-.42*np.exp(-t*5)
+                buf[:n]+=np.sin(2*np.pi*np.cumsum(f*pitch*sube*(1+.012*np.sin(2*np.pi*9*t)))/FS)*v*np.minimum(1,t/.05)*np.minimum(1,(2.45-t)/.3)
+            sosten(0,2.45,.55,1500,800,23,.3); sosten(.05,2.3,.5,320,190,7,.35)
+            for k in range(16): hit(.06+.045*k+rand(0,.03),rand(150,280),.34*(1-k/17))
+            gain=.082
+        elif e=='Hervir':
+            sosten(0,2.75,.34,420,260,3.1,.25)
+            for k in range(46):
+                q=rand(0,2.55); f=rand(210,620); layer(q,rand(.035,.09),rand(.2,.6),.006,f,f*rand(1.5,2.3))
+            gain=.05
+        elif e=='Freir':
+            sosten(0,2.75,.62,4300,1900,11,.16); sosten(0,2.7,.3,1500,700)
+            for k in range(70): q=rand(0,2.6); air(q,rand(.008,.026),rand(.3,1.2),rand(2600,6400),1300,.001)
+            gain=.046
+        elif e=='Encender':
+            for q in (0,.085): ring(q,2300,.4,.05); air(q,.022,.8,4200,1500,.001)
+            air(.15,.62,1.25,230,150,.045); air(.16,.5,.6,900,520,.05); hit(.15,74,.5)
+            gain=.095
+        elif e=='Remover':
+            for k in range(5):
+                q=.02+k*.27; air(q,.26,.6,640+90*(k%2),380,.09); air(q+.05,.17,.35,1900,800,.06); ring(q+.13,410,.16,.12,(1,2.2,3.7))
+            gain=.06
+        elif e=='Voltear':
+            air(0,.34,.95,700,460,.15); air(.02,.28,.5,2300,1100,.12); ring(.01,520,.24,.2); ring(.02,1310,.12,.16)
+            gain=.085
+        elif e=='Sellar':
+            air(0,.8,1.2,3600,2100,.02); sosten(0,2.7,.7,4600,1900,13,.2); sosten(0,2.5,.5,260,150,5,.3); hit(0,88,.8)
+            for k in range(80): q=rand(0,2.4); air(q,rand(.008,.03),rand(.4,1.5),rand(2200,6400),1300,.001)
+            gain=.085
+        elif e=='Emplatar':
+            ring(.002,1480,.5,.24,(1,1.52,2.41,3.6)); hit(0,210,.5); ring(.12,1930,.28,.22,(1,1.5,2.4)); air(.02,.12,.3,1200,600)
+            gain=.075
+        else:
+            ring(0,1318,.6,.6,(1,2,3.01)); ring(.11,1760,.55,.75,(1,2,3.01))
+            gain=.062
+    elif g=='Cliente':
+        # Tres gargantas: aguda, honda y burbujeante. Silabas sin idioma.
+        base=(330,128,235)[toma%3]; oo=((700,1500),(430,950),(560,1900))[toma%3]
+        if e=='Contento':
+            for k,(q,d,a,b) in enumerate(((0,.13,1,1.35),(.16,.12,1.3,1.6),(.31,.34,1.45,2.05))): voz(q,d,base*a,base*b,.9,oo)
+            gain=.085
+        elif e=='Impaciente':
+            for q,d,a,b in ((0,.34,1.15,.92),(.42,.16,.95,1.02),(.62,.40,1.05,.78)): voz(q,d,base*a,base*b,.8,(oo[0]*.75,oo[1]*.8),3.5)
+            air(.02,.5,.18,800,500,.1); gain=.07
+        else:
+            for k,(q,d,a,b) in enumerate(((0,.15,1.2,1.5),(.17,.13,1.45,1.2),(.32,.16,1.3,1.75),(.51,.52,1.75,1.05))): voz(q,d,base*a,base*b,1,(oo[0]*1.25,oo[1]*1.1),19)
+            air(0,.9,.3,1500,900,.05,17); gain=.10
+        if toma%3==2:
+            for k in range(14): q=rand(0,.9); f=rand(320,800); layer(q,.05,.35,.004,f,f*2)
+    elif g=='Pies':
         k=0 if e.startswith('Andar') else 1 if e.startswith('Correr') else 2
         gain=[.058,.074,.083][k]
         heel=rand(.038,.066)-k*.008
@@ -303,7 +377,7 @@ def sintetizar(grupo, evento, toma):
             i=int(delay*FS)
             buf[i:]+=dry[:-i]*a
     # Cola difusa corta con reflexiones irregulares, sin eco rítmico.
-    if g not in ('UI','Mercado','Fondo'):
+    if g not in ('UI','Mercado','Fondo','Cocina'):
         length=.67 if e in ('Estallido','Fase','Cofre','Cristal_Aviso') or e.endswith('Gruta') else .32
         a=np.arange(round(FS*length))/FS
         ir=rng.standard_normal(len(a))*np.exp(-6*a/length)*np.minimum(1,a/.014)
@@ -324,6 +398,8 @@ if __name__=='__main__':
     niveles = []
     import sys
     for grupo,eventos in EVENTOS.items():
+        if '--cocina' in sys.argv and grupo not in ('Cocina','Cliente'):
+            continue
         if '--nido' in sys.argv and grupo not in ('Nido','Mina'):
             continue
         carpeta = ROOT/grupo

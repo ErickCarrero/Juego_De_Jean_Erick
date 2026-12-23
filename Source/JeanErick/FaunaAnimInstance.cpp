@@ -12,6 +12,7 @@ struct FProxyFauna : public FAnimInstanceProxy
 	using FAnimInstanceProxy::FAnimInstanceProxy;
 	TArray<UFaunaAnimInstance::FCapa> Capas;
 	TArray<UFaunaAnimInstance::FPata> Patas;
+	TArray<TPair<FName,FQuat>> Giros;
 
 	virtual void PreUpdate(UAnimInstance* Dueno,float Dt) override
 	{
@@ -19,6 +20,7 @@ struct FProxyFauna : public FAnimInstanceProxy
 		const auto* F=CastChecked<UFaunaAnimInstance>(Dueno);
 		Capas=F->Capas;
 		Patas=F->Patas;
+		Giros=F->Giros;
 	}
 
 	virtual bool Evaluate(FPoseContext& Salida) override
@@ -42,7 +44,7 @@ struct FProxyFauna : public FAnimInstanceProxy
 			C.Clip->GetAnimationPose(B,Punto);
 			FAnimationRuntime::BlendTwoPosesTogether(A,B,1.f-C.Alfa*C.Alfa*(3-2*C.Alfa),R);
 		}
-		if(Patas.IsEmpty()) return true;
+		if(Patas.IsEmpty() && Giros.IsEmpty()) return true;
 
 		const FBoneContainer& Huesos=Salida.Pose.GetBoneContainer();
 		auto Indice=[&Huesos](FName N)
@@ -59,6 +61,14 @@ struct FProxyFauna : public FAnimInstanceProxy
 		FCSPose<FCompactPose> Malla;
 		Malla.InitPose(Salida.Pose);
 		TArray<FBoneTransform> Cambios;
+		for(const auto& G:Giros)
+		{
+			const auto I=Indice(G.Key);
+			if(!I.IsValid()) continue;
+			FTransform T=Malla.GetComponentSpaceTransform(I);
+			T.SetRotation(G.Value*T.GetRotation());
+			Cambios.Add(FBoneTransform(I,T));
+		}
 		for(const auto& P:Patas)
 		{
 			if(P.Peso<=.001f) continue;

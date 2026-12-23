@@ -26,6 +26,8 @@ public:
 	};
 	TArray<FCapa> Capas;
 	TArray<FPata> Patas;
+	/** Giros añadidos tras los clips, en el espacio de la malla: seguir a alguien con la mirada. */
+	TArray<TPair<FName,FQuat>> Giros;
 
 	void Tocar(UAnimSequence* Clip,bool bBucle,float Entrada);
 	/** Coloca el clip actual en un punto concreto, para los avisos de ataque. */
