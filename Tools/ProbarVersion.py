@@ -69,7 +69,7 @@ def main():
         problems = []
         if not args.revisar:
             cmd = [str(editor), str(ROOT / "JeanErick.uproject"), "/Game/ThirdPerson/Lvl_ThirdPerson",
-                   "-game", "-DisablePlugins=ModelContextProtocol", *CASES[name][0].split(), "-dx11", "-RenderOffscreen", "-NoSound",
+                   "-game", "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False", *CASES[name][0].split(), "-dx11", "-RenderOffscreen", "-NoSound",
                    "-windowed", "-ResX=1280", "-ResY=720", "-unattended", "-NoSplash", "-nop4",
                    f"-UserDir={out / name}/", f"-abslog={log}"]
             try:
