@@ -79,6 +79,8 @@ public:
 	void FinVueloLab();
 	void TickLab();
 	void HerramientaLab(ELab Tipo,int32 Id);
+	float ValorLab(ELab Pag,int32 Id,bool Original=false) const;
+	void AjustarLab(ELab Pag,int32 Id,float Valor);
 	void ProbarCatalogo(ELab Tipo,int32 Id,class UDatosObjetoJE* Objeto=nullptr);
 	TMap<int32,float> BasesPrueba;
 	TArray<TWeakObjectPtr<AEnemigoJE>> FaunaPrueba;

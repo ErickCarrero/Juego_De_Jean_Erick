@@ -65,6 +65,8 @@ private:
 	TSharedRef<SWidget> CrearPruebas();
 	friend class UInterfazJE;
 	int32 PaginaPrueba=0;
+	FSpinBoxStyle EstiloNumeroLab;
+	TWeakPtr<SWidget> EntradaLab;
 #endif
 	/** Pestanas de la pausa: PAUSA, ITEMS, OPCIONES, CONTROLES. */
 	TSharedRef<SWidget> CrearPestanas();

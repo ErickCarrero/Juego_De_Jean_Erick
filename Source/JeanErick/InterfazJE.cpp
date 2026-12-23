@@ -608,13 +608,30 @@ void UInterfazJE::PrepararPrueba()
 		{
 			for(int32 J=1;J<=7;++J)
 			{
-				En(5.f+2*J,[this,J](){if(Menu.IsValid()){ResultadoPrueba.Reset();Menu->PaginaPrueba=J;Menu->Mostrar(EPantallaMenu::Pruebas);}});
+				En(5.f+2*J,[this,J](){if(Menu.IsValid()){ResultadoPrueba.Reset();
+					if(J==5) AjustarLab(ELab::Fauna,0,12.f);
+					Menu->PaginaPrueba=J;Menu->Mostrar(EPantallaMenu::Pruebas);}});
 				En(6.f+2*J,[Foto,J](){Foto(*FString::Printf(TEXT("lab%d"),J));});
 			}
+			En(17.2f,[this](){
+				if(Menu.IsValid() && Menu->EntradaLab.IsValid()) FSlateApplication::Get().SetKeyboardFocus(Menu->EntradaLab.Pin(),EFocusCause::SetDirectly);
+			});
+			En(17.45f,[Tecla](){
+				auto& Slate=FSlateApplication::Get();
+				for(TCHAR Ch:FString(TEXT("2.35"))) Slate.ProcessKeyCharEvent(FCharacterEvent(Ch,FModifierKeysState(),Slate.GetUserIndexForKeyboard(),false));
+				Tecla(EKeys::Enter);
+			});
 			En(21.f,[this,Kit](){
 				auto* K=Kit();
 				if(!K || !K->DatosProgresion() || !K->DatosPartida()) return;
 				auto* G=K->DatosProgresion();
+				AjustarLab(ELab::Fauna,0,1);
+				const bool Vel=FMath::IsNearlyEqual(ValorLab(ELab::Viaje,0),2.35f);
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE keyboard=%.2f"),ValorLab(ELab::Viaje,0));
+				AjustarLab(ELab::Viaje,0,ValorLab(ELab::Viaje,0,true));
+				AjustarLab(ELab::Atributos,1,2.1f);
+				AjustarLab(ELab::Atributos,1,ValorLab(ELab::Atributos,1,true));
+				UE_LOG(LogTemp,Display,TEXT("LAB_UI speed=%d reset=%d"),Vel,ValorLab(ELab::Viaje,0)==1 && BasesPrueba.IsEmpty());
 				const float Base=K->VidaMaxima();
 				for(int32 J=0;J<9;++J) ProbarCatalogo(ELab::Atributos,J);
 				const bool Sube=K->VidaMaxima()>Base;
@@ -651,7 +668,7 @@ void UInterfazJE::PrepararPrueba()
 		{
 			En(23.f,[this](){
 				ProbarCatalogo(ELab::Viaje,0);
-				ProbarCatalogo(ELab::Viaje,4);
+				AjustarLab(ELab::Viaje,0,2.35f);
 				ProbarCatalogo(ELab::Monitor,0);
 				ProbarCatalogo(ELab::Monitor,1);
 				const float HP=KitActual->VidaActual();
@@ -671,7 +688,7 @@ void UInterfazJE::PrepararPrueba()
 			});
 			En(24.2f,[this](){
 				ProbarCatalogo(ELab::Viaje,1);
-				ProbarCatalogo(ELab::Monitor,2);
+				AjustarLab(ELab::Monitor,0,.28f);
 				const bool Lento=UGameplayStatics::GetGlobalTimeDilation(this)<.3f;
 				ProbarCatalogo(ELab::Monitor,9);
 				UE_LOG(LogTemp,Display,TEXT("LAB_JE return=%d reset=%d"),Jugador()->GetPawn()->GetActorLocation().Equals(DespegueLab.GetLocation(),2),
@@ -1550,6 +1567,83 @@ void UInterfazJE::HerramientaLab(ELab Tipo,int32 Id)
 	ResultadoPrueba=EN?TEXT("Landed"):TEXT("En tierra");
 }
 
+static const auto& TablaLab()
+{
+	using A=UAtributosJE;
+		struct FAjuste { FGameplayAttribute Campo; float Paso,Tope; };
+		static const FAjuste Tabla[]={
+			{A::GetVidaMaxAttribute(),50,5000},{A::GetMultDanoAttribute(),.25f,20},{A::GetDefensaAttribute(),10,500},
+			{A::GetProbCriticoAttribute(),.1f,1},{A::GetVelocidadAtaqueAttribute(),.1f,A::TopeVelocidadAtaque},
+			{A::GetVelocidadMovAttribute(),.1f,A::TopeVelocidadMov},{A::GetMultSaltoAttribute(),.1f,A::TopeMultSalto},
+			{A::GetReduccionEnfriamientoAttribute(),.1f,A::TopeReduccionEnfriamiento},{A::GetRegeneracionAttribute(),2,100}};
+	return Tabla;
+}
+
+float UInterfazJE::ValorLab(ELab Pag,int32 Id,bool Original) const
+{
+	auto* K=Kit();
+	if(!K || GetWorld()->GetNetMode()!=NM_Standalone) return 0;
+	switch(Pag)
+	{
+	case ELab::Viaje: return Original?1.f:K->RapidezLab;
+	case ELab::Monitor: return Original?1.f:UGameplayStatics::GetGlobalTimeDilation(this);
+	case ELab::Fauna: return Original?1.f:NivelPrueba;
+	case ELab::Campo: return Original?100.f:100.f*K->VidaActual()/FMath::Max(1.f,K->VidaMaxima());
+	case ELab::Llaves:
+		if(!Original && Id>=0 && Id<3)
+			for(TActorIterator<APlanetaMinas> M(GetWorld());M;++M) return M->LlavesPrueba[Id];
+		break;
+	case ELab::Atributos:
+		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
+		{
+			if(Original && BasesPrueba.Contains(Id)) return BasesPrueba[Id];
+			return G->Base(TablaLab()[Id].Campo);
+		}
+		break;
+	default: break;
+	}
+	return 0;
+}
+
+void UInterfazJE::AjustarLab(ELab Pag,int32 Id,float Valor)
+{
+	auto* K=Kit();
+	auto* PC=Jugador();
+	if(!FMath::IsFinite(Valor) || GetWorld()->GetNetMode()!=NM_Standalone || !PC || !PC->IsLocalController() ||
+		!K || K->EstaMuerto() || !K->Personaje() || K->Personaje()!=PC->GetPawn()) return;
+	ResultadoPrueba.Reset();
+	switch(Pag)
+	{
+	case ELab::Viaje: K->RapidezLab=FMath::Clamp(Valor,.5f,8.f);break;
+	case ELab::Fauna: NivelPrueba=FMath::RoundToInt(FMath::Clamp(Valor,1.f,50.f));break;
+	case ELab::Monitor:
+		if(!TiempoOriginalLab) TiempoOriginalLab=UGameplayStatics::GetGlobalTimeDilation(this);
+		UGameplayStatics::SetGlobalTimeDilation(this,FMath::Clamp(Valor,.25f,2.f));break;
+	case ELab::Campo: K->FijarVida(FMath::Clamp(Valor,1.f,100.f)*.01f*K->VidaMaxima());break;
+	case ELab::Llaves:
+		if(Id>=0 && Id<3) for(TActorIterator<APlanetaMinas> M(GetWorld());M;++M)
+		{
+			M->LlavesPrueba[Id]=FMath::RoundToInt(FMath::Clamp(Valor,0.f,999.f));
+			return;
+		}
+		ResultadoPrueba=IdiomaJE::Ingles()?TEXT("Load Veta-9 first"):TEXT("Primero carga Veta-9");
+		break;
+	case ELab::Atributos:
+		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
+		{
+			const auto& T=TablaLab()[Id];
+			const float Base=ValorLab(Pag,Id,true);
+			const float Min=Id==0?1.f:(Id==1 || (Id>=4 && Id<=6))?.1f:0.f;
+			const float V=FMath::Clamp(Valor,FMath::Min(Min,Base),FMath::Max(T.Tope,Base));
+			if(!BasesPrueba.Contains(Id)) BasesPrueba.Add(Id,Base);
+			G->FijarBase(T.Campo,V);
+			if(FMath::IsNearlyEqual(V,Base)) BasesPrueba.Remove(Id);
+		}
+		break;
+	default: break;
+	}
+}
+
 void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 {
 	auto* K=Kit();
@@ -1580,13 +1674,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	}
 	if(Tipo==ELab::Atributos && G && Id>=0 && Id<=9)
 	{
-		using A=UAtributosJE;
-		struct FAjuste { FGameplayAttribute Campo; float Paso,Tope; };
-		const FAjuste Tabla[]={
-			{A::GetVidaMaxAttribute(),50,5000},{A::GetMultDanoAttribute(),.25f,20},{A::GetDefensaAttribute(),10,500},
-			{A::GetProbCriticoAttribute(),.1f,1},{A::GetVelocidadAtaqueAttribute(),.1f,A::TopeVelocidadAtaque},
-			{A::GetVelocidadMovAttribute(),.1f,A::TopeVelocidadMov},{A::GetMultSaltoAttribute(),.1f,A::TopeMultSalto},
-			{A::GetReduccionEnfriamientoAttribute(),.1f,A::TopeReduccionEnfriamiento},{A::GetRegeneracionAttribute(),2,100}};
+		const auto& Tabla=TablaLab();
 		if(Id==UE_ARRAY_COUNT(Tabla))
 		{
 			for(const auto& Par:BasesPrueba) G->FijarBase(Tabla[Par.Key].Campo,Par.Value);
@@ -1660,7 +1748,7 @@ FText UInterfazJE::Diagnostico() const
 		case UKitFilo::EZona::Tienda: Lugar=EN?TEXT("Shop"):TEXT("Tienda"); break;
 		case UKitFilo::EZona::Veta: Lugar=TEXT("Veta-9"); break;
 	}
-	const FString Estado=GetWorld()->GetNetMode()==NM_Standalone?JE_FORMATO("\n%s x%.1f    /    Daño recibido %s    /    Recargas %s    /    Tiempo x%.2f","\n%s x%.1f    /    Damage taken %s    /    Cooldowns %s    /    Time x%.2f",
+	const FString Estado=GetWorld()->GetNetMode()==NM_Standalone?JE_FORMATO("\n%s x%.2f    /    Daño recibido %s    /    Recargas %s    /    Tiempo x%.2f","\n%s x%.2f    /    Damage taken %s    /    Cooldowns %s    /    Time x%.2f",
 		K->VueloLab?(EN?TEXT("Flight"):TEXT("Vuelo")):(EN?TEXT("Ground"):TEXT("Suelo")),K->RapidezLab,K->InmortalLab?TEXT("OFF"):TEXT("ON"),K->SinRecargaLab?TEXT("OFF"):TEXT("ON"),UGameplayStatics::GetGlobalTimeDilation(this)):FString();
 	return FText::FromString(FString::Printf(TEXT("%s    /    %s    /    %.0f / %.0f HP       ·       X %.0f    Y %.0f    Z %.0f\n%s     ·     C  %.1fs      R  %.1fs      F  %.1fs"),
 		K->EsArcher()?TEXT("Archer"):TEXT("Filo"),Lugar,K->VidaActual(),K->VidaMaxima(),P.X,P.Y,P.Z,
