@@ -402,6 +402,7 @@ void AExploradorVeta::CelebrarCuota_Implementation(int32 NuevaMeta)
 void AExploradorVeta::CerrarCiclo()
 {
 	UE_LOG(LogTemp,Display,TEXT("CUOTA_CERRADA meta=%d aportes=%d,%d"),MetaCuota,Aportes.X,Aportes.Y);
+	++RondaAporte;
 	MetaCuota=CocinaJE::MetaDeCiclo(300,CicloRed()+1);
 	Aportes=FIntPoint::ZeroValue;
 	// Nueva ronda de clientes. El pedido que ya está en la cocina se respeta.
@@ -450,7 +451,11 @@ void AExploradorVeta::Liquidar(AExploradorVeta& Equipo,uint8 Accion)
 	Equipo.ForceNetUpdate();
 	UE_LOG(LogTemp,Display,TEXT("ECONOMIA_RED archer=%d saldo=%d aporte=%d cuota=%d/%d"),Arquero,Saldo,Aporte,Equipo.Aportes.X+Equipo.Aportes.Y,Equipo.MetaCuota);
 }
-void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetivo)
+void AExploradorVeta::SolicitarAporte(uint8 Accion)
+{
+	if(const auto* Equipo=Capitan()) Operar(Accion,nullptr,Equipo->RondaAporte);
+}
+void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetivo,int32 RondaVista)
 {
 	using namespace Patrulla;
 	const float Ahora=GetWorld()->GetTimeSeconds();
@@ -465,7 +470,16 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	{
 		if(!EnCaja() && (Accion==Vender || Accion==VenderTodo || ZonaRed!=0 || FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390)) return;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
-			if(!It->EsInvitado){Liquidar(**It,Accion);break;}
+			if(!It->EsInvitado)
+			{
+				if(Accion>=Diez && Accion<=Completar && RondaVista!=It->RondaAporte)
+				{
+					UE_LOG(LogTemp,Display,TEXT("APORTE_CADUCADO visto=%d actual=%d"),RondaVista,It->RondaAporte);
+					return;
+				}
+				Liquidar(**It,Accion);
+				break;
+			}
 		return;
 	}
 	if(ZonaRed!=0) return;
@@ -622,9 +636,9 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	EnRampa=Rampa;
 	if(Rampa || EnCaja())
 	{
-		if(PC->WasInputKeyJustPressed(EKeys::U)){Operar(Diez,nullptr);return;}
-		if(PC->WasInputKeyJustPressed(EKeys::I)){Operar(Cincuenta,nullptr);return;}
-		if(PC->WasInputKeyJustPressed(EKeys::O)){Operar(Completar,nullptr);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::U)){SolicitarAporte(Diez);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::I)){SolicitarAporte(Cincuenta);return;}
+		if(PC->WasInputKeyJustPressed(EKeys::O)){SolicitarAporte(Completar);return;}
 	}
 	EnMostrador=EnCaja();
 	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
@@ -918,6 +932,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,FaseCocina);
 	DOREPLIFETIME(AExploradorVeta,SegundosCocina);
 	DOREPLIFETIME(AExploradorVeta,MetaCuota);
+	DOREPLIFETIME(AExploradorVeta,RondaAporte);
 	DOREPLIFETIME(AExploradorVeta,Bodega);
 	DOREPLIFETIME(AExploradorVeta,ValorBodega);
 	DOREPLIFETIME(AExploradorVeta,EnCarro);
@@ -1305,10 +1320,13 @@ void AExploradorVeta::ProbarRuta(float Hora)
 			Operar(VenderTodo,nullptr);
 		}
 		break;
-	case 9: if(Arquero) Operar(Cincuenta,nullptr);break;
-	case 10: if(Arquero) Operar(Diez,nullptr);break;
-	case 11: if(!Arquero) Operar(Completar,nullptr);break;
-	case 12: FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventas.png"),true,false); EsperaQA=1.6f;break;
+	case 9: if(Arquero) SolicitarAporte(Cincuenta);break;
+	case 10: if(Arquero) SolicitarAporte(Diez);break;
+	case 11: if(!Arquero) SolicitarAporte(Completar);break;
+	case 12:
+		// Simula en el invitado un pago enviado antes de cerrar la primera cuota.
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("AporteTardioQA"))) Operar(Completar,nullptr,0);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventas.png"),true,false); EsperaQA=1.6f;break;
 	case 13:
 		if(FParse::Param(FCommandLine::Get(),TEXT("ReingresoPuertoQA")))
 		{

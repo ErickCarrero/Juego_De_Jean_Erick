@@ -1234,7 +1234,15 @@ void SHudFilo::RefrescarObjetivos()
 				if(Venta>Cocina) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta-Cocina),false});
 				if(Cocina) Lista.Add({JE_FORMATO("[Y] Vender también ingredientes · %d cr", "[Y] Sell ingredients too · %d cr",Venta),false});
 			}
-			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida) Lista.Add({FString(TEXT("Aportar  [U] 10  [I] 50  [O] resto")),false});
+			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida)
+			{
+				const int32 Maximo=FMath::Min(Saldo,Equipo->MetaCuota-Pagado);
+				FString Opciones=IdiomaJE::Ingles()?TEXT("Pay"):TEXT("Aportar");
+				if(Maximo>10) Opciones+=TEXT("  [U] 10");
+				if(Maximo>50) Opciones+=TEXT("  [I] 50");
+				Opciones+=FString::Printf(TEXT("  [O] %d cr"),Maximo);
+				Lista.Add({Opciones,false,0});
+			}
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)
 			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Veta-9")):FString(TEXT("Destino · Puerto Madera")),false});

@@ -124,6 +124,8 @@ private:
 	UPROPERTY(Replicated) FIntPoint PorVender=FIntPoint::ZeroValue;
 	FIntPoint Existencias=FIntPoint::ZeroValue;
 	UPROPERTY(Replicated) int32 MetaCuota=300;
+	// Identifica la ronda dentro de esta sesión incluso cuando la meta alcanza el máximo.
+	UPROPERTY(Replicated) int32 RondaAporte=0;
 	TWeakObjectPtr<class ANaveTiendaBlockout> Puerto;
 	UPROPERTY(Replicated) uint8 ZonaRed=0; // 0 mina, 1 nave, 2 puerto
 	UPROPERTY(Replicated) bool EnPuerto=false;
@@ -183,7 +185,8 @@ private:
 	UPROPERTY(Replicated) int32 EnCarro=0;
 	UPROPERTY(Replicated) FIntVector Maquinas=FIntVector(0,0,-1);
 	FIntVector Visto=FIntVector(0,0,-1);
-	UFUNCTION(Server,Reliable) void Operar(uint8 Accion,ACargaPatrulla* Objetivo);
+	UFUNCTION(Server,Reliable) void Operar(uint8 Accion,ACargaPatrulla* Objetivo,int32 RondaVista=-1);
+	void SolicitarAporte(uint8 Accion);
 	void Interacciones(float Hora,UKitFilo* K,APlayerController* PC);
 	TWeakObjectPtr<ACargaPatrulla> EnMano;
 	float UltimaOperacion=-2;
