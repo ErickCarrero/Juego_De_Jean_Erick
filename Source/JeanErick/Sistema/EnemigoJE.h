@@ -290,6 +290,9 @@ public:
 	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const override;
 
 	void Aturdir(float Segundos);
+	/** Lo que se ve, se oye y se siente de un golpe. El anfitrión lo muestra directo y los invitados lo reciben por red. */
+	void MostrarImpacto(AActor* Autor, uint8 Marca, float Hecho, const FVector& Donde);
+	UFUNCTION(NetMulticast, Unreliable) void VerImpacto(AActor* Autor, uint8 Marca, float Hecho, FVector_NetQuantize Donde, FVector_NetQuantizeNormal Rumbo);
 	bool TieneCoraza() const { return UsaProyectilVeta() && !EsVoladorVeta(); }
 	void EmitirVoz(FName Evento, float Ganancia=.56f) const;
 	float EsperaVoz = 1.f;
@@ -423,6 +426,10 @@ private:
 	UPROPERTY(Replicated) int32 Elegido = INDEX_NONE;
 	UPROPERTY(Replicated) float TelegrafoTotal = 1.f;
 	float VidaVista = -1.f;
+	/** Borde de luz sobre el cuerpo durante una décima tras el golpe. */
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Encendido;
+	bool bEncendido = false;
+	void ActualizarEncendido();
 	TArray<float> ListoEn;
 	TWeakObjectPtr<APawn> Objetivo;
 	FVector InicioEmbestida = FVector::ZeroVector;

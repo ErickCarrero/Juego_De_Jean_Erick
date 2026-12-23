@@ -47,6 +47,7 @@
 #include "InterfazEstilo.h"
 #include "InterfazJE.h"
 #include "KitFilo.h"
+#include "HudFilo.h"
 #include "Sistema/PartidaJE.h"
 #include "Sistema/DatosJE.h"
 #include "MonstruoPrueba.h"
@@ -2690,10 +2691,10 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 	}
 }
 
-FString ANaveTiendaBlockout::EconomiaHud() const
+FString ANaveTiendaBlockout::EconomiaHud(bool ConCocina) const
 {
 	FString SaldoHud=JE_FORMATO("Créditos %d   ·   Cuota %d/%d", "Credits %d   ·   Quota %d/%d",Creditos,VentasCiclo,MetaCiclo());
-	if(!CartaSolo.IsEmpty()) SaldoHud+=TEXT("\n")+CartaSolo;
+	if(ConCocina && !CartaSolo.IsEmpty()) SaldoHud+=TEXT("\n")+CartaSolo;
 	return SaldoHud;
 }
 
@@ -2704,7 +2705,7 @@ FString ANaveTiendaBlockout::TextoHud() const
 		Texto+=TEXT("\n")+Planeta->Carretilla->EstadoCarga();
 	if(EnMorral()) Texto+=JE_FORMATO("\nMorral %d/%d","\nPouch %d/%d",EnMorral(),CupoMorral);
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
-	if (FilaCaja.Num() > 0)
+	if (FilaCaja.Num() > 0 && !(Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas))
 	{
 		Texto += JE_FORMATO("\nClientes esperando en caja: %d", "\nCustomers waiting at checkout: %d", FilaCaja.Num());
 	}

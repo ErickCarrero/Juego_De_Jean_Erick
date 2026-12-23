@@ -241,6 +241,10 @@ public:
 	float ProgresoFoco() const;
 	float PulsoContacto() const { return FMath::Clamp((FinContacto-Reloj)/.155f,0.f,1.f); }
 	bool ContactoFuerte() const { return bContactoFuerte; }
+	/** El golpe que dio este jugador, en su propia pantalla: vibra el mando y, en el invitado, también sacude la cámara. */
+	void SentirGolpe(uint8 Marca, float Hecho);
+	/** Vibración del mando, solo si se está jugando con él. Grave = motor grande, Agudo = motor chico (0 a 1). */
+	void Vibrar(float Grave, float Agudo, float Segundos);
 	bool EnCirculo() const { return TiempoCirculo > 0.f; }
 	FString MensajeVisible() const { return MensajeRestante > 0.f ? TextoMensaje : FString(); }
 	FLinearColor MensajeColor() const { return ColorMensaje; }
@@ -503,6 +507,8 @@ private:
 	float EsquivaHasta = -1.f;
 	float FinContacto = -1.f;
 	bool bContactoFuerte = false;
+	float HastaVibrar = 0.f;
+	bool bVibroFuerte = false;
 	bool bPremioEsquiva = false;
 	bool bVentanaEsquiva = false;
 	float YawHerida=0,FinRumboHerida=0;

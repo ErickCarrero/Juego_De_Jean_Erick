@@ -30,6 +30,8 @@ struct JEANERICK_API FOpcionesJE
 	float CampoVision = 95.f;
 	/** 0 = sin sacudida de camara, 1 = la normal. */
 	float Sacudida = 1.f;
+	/** 0 = mando quieto, 1 = vibración completa. */
+	float Vibracion = 1.f;
 	bool MostrarDano = true;
 	bool bSangre = true;
 	int32 PerfilLuz = 1;

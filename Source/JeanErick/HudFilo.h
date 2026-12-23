@@ -118,6 +118,9 @@ private:
 	TWeakObjectPtr<class APlanetaMinas> MinaHud;
 	TSharedPtr<SVerticalBox> ListaObjetivos;
 	FString ClaveObjetivos;
+	/** Momento en que cada objetivo apareció cumplido: se queda unos segundos con su marca y sale. */
+	TMap<FString,double> CumplidosHud;
+	TSharedPtr<class STextBlock> PieObjetivos;
 	bool AvisoMina=false;
 	float RefrescoEfectos = 0.f;
 	/** Registro de la izquierda: "Conseguiste Botas (2)". */

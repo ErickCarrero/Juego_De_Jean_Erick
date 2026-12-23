@@ -11,6 +11,8 @@
 #include "AudioJE.h"
 #include "SubsistemaCombateJE.h"
 #include "SangreJE.h"
+#include "GolpeJE.h"
+#include "Components/MeshComponent.h"
 #include "AtributosJE.h"
 #include "EtiquetasJE.h"
 #include "KitFilo.h"
@@ -38,6 +40,8 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 AEnemigoJE::AEnemigoJE()
 {
@@ -222,7 +226,8 @@ void AEnemigoJE::ActualizarBarra()
 {
 // El HUD de Slate proyecta los indicadores en pantalla.
 	Barra->SetVisibility(false);
-	if(Vida>=VidaMaxima()) HoraImpacto=-100.;
+	// El aviso del golpe puede adelantarse a la vida replicada.
+	if(Vida>=VidaMaxima() && (HasAuthority() || GetWorld()->GetTimeSeconds()-HoraImpacto>.7)) HoraImpacto=-100.;
 }
 
 float AEnemigoJE::ProgresoTelegrafo() const
@@ -490,6 +495,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		return;
 	}
 	Tiempo += DeltaSeconds;
+	ActualizarEncendido();
 	if(!HasAuthority())
 	{
 		// Entre dos envíos el reloj sigue corriendo y una bajada de vida estremece el cuerpo.
@@ -499,7 +505,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		{
 			GolpeadoTotal = Golpeado = .18f;
 			PesoGolpe = FMath::Clamp((VidaVista-Vida)/70.f,.35f,1.f);
-			DirGolpe = -GetActorForwardVector();
+			if(GetWorld()->GetTimeSeconds()-HoraImpacto>.3) DirGolpe = -GetActorForwardVector();
 		}
 		VidaVista = Vida;
 		ActualizarCuerpo(DeltaSeconds);
@@ -1058,6 +1064,20 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		const float Salpica = Vida <= 0.f ? 3.8f : 0.5f + PesoGolpe + (Info.bCritico ? 0.6f : 0.f);
 		ASangreJE::Crear(this, Herida, DirGolpe, Salpica, DatosEnUso->ColorSangre);
 	}
+	{
+		const auto* Peon=Cast<APawn>(Info.Causante);
+		const bool Pesado=Info.Tipo==EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo==EtiquetasJE::Ataque_Aereo.GetTag() || Info.Empuje>=400.f;
+		uint8 Marca=0;
+		if(Info.bCritico) Marca|=MarcaGolpe::Critico;
+		if(Vida<=0.f) Marca|=MarcaGolpe::Mata;
+		if(Pesado) Marca|=MarcaGolpe::Pesado;
+		if(TieneCoraza() || Tipo()!=ETipoEnemigoJE::Normal) Marca|=MarcaGolpe::Coraza;
+		// La quemadura y el veneno dañan sin que nadie golpee: ni vibran ni sueltan chispas.
+		if(Peon && Info.Tipo.IsValid() && Hecho>=3.f) Marca|=MarcaGolpe::Directo;
+		const FVector Punto=GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.6f)-DirGolpe*30.f;
+		MostrarImpacto(Info.Causante,Marca,Hecho,Punto);
+		if(GetNetMode()!=NM_Standalone) VerImpacto(Info.Causante,Marca,UltimoImpacto,Punto,DirGolpe);
+	}
 	static const bool bRegistrar = FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate"));
 	if (bRegistrar)
 	{
@@ -1090,6 +1110,70 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		Aturdir(Info.Aturdir);
 	}
 	return Hecho;
+}
+
+void AEnemigoJE::MostrarImpacto(AActor* Autor, uint8 Marca, float Hecho, const FVector& Donde)
+{
+	if(!(Marca&MarcaGolpe::Directo)) return;
+	const auto* Kit=Autor ? Autor->FindComponentByClass<UKitFilo>() : nullptr;
+	const bool Fuerte=(Marca&(MarcaGolpe::Pesado|MarcaGolpe::Mata|MarcaGolpe::Critico))!=0;
+	// Metal en la coraza, dorado en el crítico y, si no, el color de quien golpea.
+	const FLinearColor Color=(Marca&MarcaGolpe::Critico) ? FLinearColor(5.2f,2.9f,.62f) : (Marca&MarcaGolpe::Coraza) ? FLinearColor(4.4f,2.6f,1.15f) :
+		Kit && Kit->EsArcher() ? FLinearColor(2.1f,.85f,4.6f) : FLinearColor(1.3f,4.f,3.3f);
+	const int32 Cuantas=((Marca&MarcaGolpe::Coraza) ? 17 : 9)+(Fuerte ? 9 : 0);
+	AChispasJE::Crear(GetWorld(),Donde,DirGolpe,Color,Cuantas,Fuerte ? 2.f : 1.f);
+	if(auto* Mio=const_cast<UKitFilo*>(Kit)) Mio->SentirGolpe(Marca,Hecho);
+}
+
+void AEnemigoJE::VerImpacto_Implementation(AActor* Autor, uint8 Marca, float Hecho, FVector_NetQuantize Donde, FVector_NetQuantizeNormal Rumbo)
+{
+	if(HasAuthority() || !DatosEnUso) return;
+	UltimoImpacto=Hecho;
+	HoraImpacto=GetWorld()->GetTimeSeconds();
+	CriticoReciente=(Marca&MarcaGolpe::Critico)!=0;
+	DirGolpe=Rumbo;
+	if(DatosEnUso->bSangra)
+		ASangreJE::Crear(this,Donde,DirGolpe,(Marca&MarcaGolpe::Mata) ? 3.8f : (Marca&(MarcaGolpe::Pesado|MarcaGolpe::Critico)) ? 1.7f : 1.f,DatosEnUso->ColorSangre);
+	static const bool Prueba=FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+	if(Prueba) UE_LOG(LogTemp,Display,TEXT("IMPACTO_VISTO %s autor=%s marca=%d dano=%.1f"),*GetName(),*GetNameSafe(Autor),Marca,Hecho);
+	MostrarImpacto(Autor,Marca,Hecho,Donde);
+	if(!(Marca&MarcaGolpe::Directo)) return;
+	const auto* Kit=Autor ? Autor->FindComponentByClass<UKitFilo>() : nullptr;
+	const bool Coraza=(Marca&MarcaGolpe::Coraza)!=0;
+	AudioJE::Mundo(this,Kit && Kit->EsArcher() ? (Coraza ? TEXT("Archer_Coraza") : TEXT("Archer_Carne")) :
+		Coraza ? TEXT("Filo_Coraza") : (Marca&MarcaGolpe::Pesado) ? TEXT("Filo_Martillo") : TEXT("Filo_Corte"),Donde,.66f);
+	if(CriticoReciente) AudioJE::Mundo(this,TEXT("Filo_Critico"),Donde,.39f);
+}
+
+void AEnemigoJE::ActualizarEncendido()
+{
+	// La hora del mundo no se frena con la pausa de golpe del enemigo.
+	const float T=float(GetWorld()->GetTimeSeconds()-HoraImpacto);
+	const bool Si=T>=0.f && T<.12f;
+#if !UE_BUILD_SHIPPING
+	// -PruebaCombate -GolpesFotos -benchmark -fps=60: un cuadro de cada dos tras el golpe.
+	static const bool Fotos=FParse::Param(FCommandLine::Get(),TEXT("GolpesFotos"));
+	static int32 Foto=0;
+	if(Fotos && T>=0.f && T<.21f && Foto<160 && GFrameCounter%2==0)
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Golpes/g%03d_%03d.png"),Foto++,int32(T*1000)),false,false);
+#endif
+	if(!Si && !bEncendido) return;
+	if(!Encendido)
+	{
+		auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Golpes/M_Destello.M_Destello"));
+		if(!Base) return;
+		Encendido=UMaterialInstanceDynamic::Create(Base,this);
+	}
+	if(Si)
+	{
+		Encendido->SetVectorParameterValue(TEXT("Color"),CriticoReciente ? FLinearColor(1.f,.52f,.13f) : FLinearColor(.44f,.42f,.36f));
+		// Los daños pequeños y repetidos (quemadura, veneno) apenas lo tiñen.
+		Encendido->SetScalarParameterValue(TEXT("Fuerza"),FMath::Clamp(UltimoImpacto/16.f,.16f,1.f)*(1.f-FMath::SmoothStep(.02f,.09f,T)));
+	}
+	if(Si==bEncendido) return;
+	bEncendido=Si;
+	TInlineComponentArray<UMeshComponent*> Mallas(this);
+	for(auto* M : Mallas) if(!M->IsA<UTextRenderComponent>()) M->SetOverlayMaterial(Si ? Encendido.Get() : nullptr);
 }
 
 void AEnemigoJE::Stagger()

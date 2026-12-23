@@ -459,6 +459,7 @@
 {TEXT("RUMBO FIJADO"), TEXT("COURSE SET")},
 {TEXT("Ruptura"), TEXT("Rupture")},
 {TEXT("Sacudida de cámara"), TEXT("Camera shake")},
+{TEXT("Vibración del mando"), TEXT("Controller vibration")},
 {TEXT("Salir"), TEXT("Quit")},
 {TEXT("Salir a la mina"), TEXT("Exit to mine")},
 {TEXT("Salir del juego"), TEXT("Quit game")},

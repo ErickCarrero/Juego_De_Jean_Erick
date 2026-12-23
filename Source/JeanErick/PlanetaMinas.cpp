@@ -2001,6 +2001,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 #include "Sima.inl"
 #include "HistoriaVeta.inl"
 #include "RepartoVeta.inl"
+#include "Guia.inl"
 void APlanetaMinas::SincronizarMaquinas(FIntVector D)
 {
 	if(!PisoElevador || !BrocaMovil) return;
@@ -2039,6 +2040,7 @@ void APlanetaMinas::ConstruirEncuentros()
 	MontarSondeo();
 	MontarSima();
 	MontarHistoria();
+	MontarGuia();
 	EncuentrosListos=true;
 	if(GConfig && PerfilLlaves())
 		for(int32 I=0;I<3;++I)

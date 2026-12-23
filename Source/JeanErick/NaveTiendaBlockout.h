@@ -64,7 +64,8 @@ public:
 
 	/** Contrato aceptado, para los objetivos del HUD: "Traer 3 x Babosa", entregadas y pedidas. false si no hay. */
 	FString ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const;
-	FString EconomiaHud() const;
+	/** ConCocina: agrega la fila de clientes y la propina. Solo interesan dentro de la tienda. */
+	FString EconomiaHud(bool ConCocina=true) const;
 	FString GuiaTablero() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
 

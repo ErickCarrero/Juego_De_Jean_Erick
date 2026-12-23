@@ -212,6 +212,14 @@ private:
     bool bNahraVencida=false;
     int32 Historia=0;
     void MontarHistoria();
+	void MontarGuia();
+	void ColocarTachas(int32 Intentos);
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Tachas;
+	bool MetaGuia(const FVector& Local,FVector& Meta) const;
+	void ActualizarGuia(const FVector& Local);
+	static constexpr double AltoHaz=1100.;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> HazGuia;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> LuzGuia;
     TArray<UInstancedStaticMeshComponent*> BalizasHistoria;
 	TWeakObjectPtr<class AAracnidoVeta> Matriarca;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Garganta;

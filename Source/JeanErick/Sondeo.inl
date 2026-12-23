@@ -176,6 +176,7 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 	if(!P) return;
 	const FVector Local=GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 	ActualizarSima(P,Local);
+	ActualizarGuia(Local);
 	if(GetNetMode()==NM_ListenServer && SegundosSondeo>=61.4f)
 		for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
 			if(APawn* Otro=It->IsValid()?It->Get()->GetPawn():nullptr; Otro && Otro!=P)

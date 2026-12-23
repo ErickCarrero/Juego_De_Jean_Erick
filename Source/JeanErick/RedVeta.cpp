@@ -34,6 +34,10 @@
 #include "Net/UnrealNetwork.h"
 #include "Sistema/EnemigoJE.h"
 #include "UnrealClient.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
+#include "UObject/UObjectArray.h"
+#include "Sistema/AtributosJE.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Engine.h"
 
@@ -121,6 +125,7 @@ namespace Patrulla
 	enum : uint8 { Mecanismo, Tomar, Dejar, Guardar, Retirar, Extraer, VestirNahra, Vender, Diez, Cincuenta, Completar, VenderTodo };
 }
 #include "CocinaJE.inl"
+#include "RendimientoQA.inl"
 // Dos generaciones independientes. Solo se sustituye la más antigua.
 namespace
 {
@@ -1375,6 +1380,7 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	K->Destello=1.f;
 	K->SinDano=0.f;
 	++K->GolpesRecibidos;
+	K->Vibrar(Umbral ? .95f : .65f,.5f,Umbral ? .28f : .19f);
 	AudioJE::Local(Cuerpo,TEXT("Jugador_Herida"));
 	if(Umbral) AudioJE::Local(Cuerpo,TEXT("Jugador_Pulso"));
 #if !UE_BUILD_SHIPPING
@@ -1408,6 +1414,14 @@ void AExploradorVeta::Tick(float Dt)
 	if(!IsValid(Cuerpo) || (PC && PC->GetPawn()!=Cuerpo)) return;
 	Ruta(GetWorld()->GetTimeSeconds());
 	const bool Local=Cuerpo->IsLocallyControlled();
+#if !UE_BUILD_SHIPPING
+	static const bool RecorreQA=FParse::Param(FCommandLine::Get(),TEXT("RendimientoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+	if(RecorreQA && HasAuthority() && Iniciado)
+	{
+		RendimientoVeta::Recorrer(Cuerpo,Mina.Get(),EsInvitado,GetWorld()->GetTimeSeconds());
+		if(auto* KQ=Cuerpo->FindComponentByClass<UKitFilo>()) if(KQ->VidaActual()<KQ->VidaMaxima()*.5f) KQ->FijarVida(KQ->VidaMaxima());
+	}
+#endif
 	if(!HasAuthority() && EsInvitado && !Local) return;
 	const auto T=Mina->GetActorTransform();
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
@@ -2267,6 +2281,37 @@ void AExploradorVeta::Tick(float Dt)
 				}
 			}
 			if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1 && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA"))) M|=1;
+			static const bool MideQA=FParse::Param(FCommandLine::Get(),TEXT("RendimientoQA"));
+			if(MideQA)
+			{
+				RendimientoVeta::Medir(GetWorld(),HasAuthority()?TEXT("ANFITRION"):TEXT("INVITADO"),Hora);
+				if(FMath::Fmod(Hora,.5f)<.14f) M|=1;
+			}
+			// -GolpesFotos en patrulla: un acechador entre los dos, Filo lo corta y Archer le dispara.
+			if(!Arquero && HasAuthority() && Hora>7 && GetWorld()->GetNumPlayerControllers()==2 && FParse::Param(FCommandLine::Get(),TEXT("GolpesFotos")))
+			{
+				static TWeakObjectPtr<AMonstruoPrueba> Rival;
+				static float Vuelta=0;
+				ACharacter* Otro=nullptr;
+				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->Arquero && IsValid(It->Cuerpo)) Otro=It->Cuerpo;
+				if(Otro && (!Rival.IsValid() || !Rival->EstaVivo() || Hora>Vuelta))
+				{
+					Vuelta=Hora+3;
+					if(!Rival.IsValid() || !Rival->EstaVivo())
+						for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It) if(It->EstaVivo() && !It->IsHidden()){ Rival=*It; break; }
+					if(Rival.IsValid())
+					{
+						const FVector P=Otro->GetActorLocation()+Otro->GetActorForwardVector().GetSafeNormal2D()*380;
+						Rival->SetActorLocation(P-FVector(0,0,Otro->GetDefaultHalfHeight()));
+						Cuerpo->TeleportTo(P+Otro->GetActorRightVector()*150,FRotator::ZeroRotator,false,true);
+					}
+				}
+				if(Rival.IsValid())
+				{
+					PC->SetControlRotation(FRotator(-14,(Rival->GetActorLocation()-Cuerpo->GetActorLocation()).Rotation().Yaw,0));
+					if(FMath::Fmod(Hora,.4f)<.12f) M|=1;
+				}
+			}
 			if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedTempestadQA")))
 			{
 				// Simular el estado elegido y las mismas máscaras enviadas por el cliente.
@@ -2300,8 +2345,9 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			// El invitado cierra a los 96 s de su propio reloj. Contar desde su llegada.
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
-			if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(MideQA) { if(Hora>(EsInvitado?980:990)) GEngine->Exec(GetWorld(),TEXT("quit")); }
+			else if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!MideQA && EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			}
 		}
 #endif

@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/Actor.h"
 
 // Agrupa por malla durante el montaje. Los soportes físicos permanecen en los actores originales.
@@ -49,6 +50,9 @@ struct FKit
 			C->SetCanEverAffectNavigation(false);
 			C->SetStaticMesh(Par.Key);
 			const FString NombreMalla=Par.Key->GetName();
+			// El piso comparte atlas con las paredes, pero más oscuro: bajo las luces frías se veía casi blanco.
+			if(NombreMalla.EndsWith(TEXT("Plancha")))
+				if(auto* Piso=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Distrito/Forja/M_ForjaPiso.M_ForjaPiso"))) C->SetMaterial(0,Piso);
 			const bool Exterior=NombreMalla.EndsWith(TEXT("Firmamento")) || NombreMalla.EndsWith(TEXT("Deriva")) || NombreMalla.EndsWith(TEXT("Aurea")) || NombreMalla.EndsWith(TEXT("Viaducto"));
 			C->SetCastShadow(!Exterior && !NombreMalla.EndsWith(TEXT("Plancha")) && !NombreMalla.EndsWith(TEXT("Techo")) && Par.Key->GetName()!=TEXT("SM_D_Artesonado") && Par.Key->GetName()!=TEXT("SM_D_Parquet"));
 			C->AddInstances(Par.Value,false,false);

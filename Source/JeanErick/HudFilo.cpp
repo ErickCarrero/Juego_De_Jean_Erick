@@ -1112,7 +1112,7 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 6.f))[ EstiloUI::Texto(TEXT("OBJETIVOS"), 14, EstiloUI::Claro) ]
 					+ SVerticalBox::Slot().AutoHeight()[ SAssignNew(ListaObjetivos, SVerticalBox) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 8.f, 0.f, 0.f))[ EstiloUI::Texto(TEXT("TAB  Inventario"), 11, EstiloUI::Suave, false) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 8.f, 0.f, 0.f))[ SAssignNew(PieObjetivos,STextBlock).Font(EstiloUI::Letra(12,false)).ColorAndOpacity(EstiloUI::Suave).Text(IdiomaJE::Texto(TEXT("TAB  Inventario"))) ]
 				]
 			]
 		];
@@ -1120,7 +1120,8 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 
 void SHudFilo::RefrescarObjetivos()
 {
-	struct FObjetivo { FString Texto; bool bHecho; };
+	// Prioridad 0: una acción disponible aquí y ahora. Después, lo que guía el viaje. Lo demás se lee con TAB.
+	struct FObjetivo { FString Texto; bool bHecho; int32 Prioridad=2; };
 	TArray<FObjetivo> Lista;
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
@@ -1134,12 +1135,14 @@ void SHudFilo::RefrescarObjetivos()
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
-			Cuenta=It->EconomiaHud();
+			Cuenta=It->EconomiaHud(Zona==UKitFilo::EZona::Tienda || bPanelAbierto);
 			TArray<TPair<FString,bool>> Misiones;
             ObjetivoVeta=It->ObjetivoExpedicion(Misiones);
             if(!Misiones.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
             {
-                for(const auto& M:Misiones) Lista.Add({M.Key,M.Value});
+                // La historia va primero y la compra para los próximos pedidos, segunda.
+                for(int32 I=0;I<Misiones.Num();++I)
+                    Lista.Add({Misiones[I].Key,Misiones[I].Value,I==0 || I==Misiones.Num()-1 ? 1 : 2});
 
             }
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
@@ -1198,12 +1201,12 @@ void SHudFilo::RefrescarObjetivos()
 				Cuenta+=TEXT("\n");
 				Cuenta+=IdiomaJE::Tr(Yo->EsInvitado?TEXT("Modo pacífico activado"):TEXT("Pacífico · F6"));
 			}
-			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*(IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"))+JE_FORMATO(" · Ciclo %d"," · Cycle %d",Equipo->CicloRed())),Pagado,Equipo->MetaCuota),Cumplida});
+			Lista.Add({FString::Printf(TEXT("%s %d/%d cr"),*(IdiomaJE::Tr(Cumplida?TEXT("Cuota cumplida"):TEXT("Cuota común"))+JE_FORMATO(" · Ciclo %d"," · Cycle %d",Equipo->CicloRed())),Pagado,Equipo->MetaCuota),Cumplida,1});
 			if(!Yo->ZonaRed)
 			{
 				FString Compra;
 				const bool Listo=Equipo->ComprasRed(Compra);
-				Lista.Add({Compra,Listo});
+				Lista.Add({Compra,Listo,1});
 			}
 			if(!Yo->ZonaRed && Yo->CofresTotales>0)
 				Lista.Add({JE_FORMATO("Rescate · Cofres %d/%d · %d cr","Recovery · Chests %d/%d · %d cr",
@@ -1239,7 +1242,9 @@ void SHudFilo::RefrescarObjetivos()
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
 	}
 	if(AvisoMina) ObjetivoVeta=IdiomaJE::Tr(TEXT("¡Mina! Sal del círculo"));
-	if(!ObjetivoVeta.IsEmpty()) Cuenta+=TEXT("\n")+ObjetivoVeta;
+	// El recuento de guardianes repite dos objetivos de la lista: solo con TAB.
+	const bool Recuento=!AvisoMina && !bPanelAbierto && (ObjetivoVeta.Contains(TEXT("Guardianes ")) || ObjetivoVeta.Contains(TEXT("Guardians ")));
+	if(!ObjetivoVeta.IsEmpty() && !Recuento) Cuenta+=TEXT("\n")+ObjetivoVeta;
 	if (bContrato)
 	{
 		Lista.Add({ FString::Printf(TEXT("%s  (%d/%d)"), *Texto, Hechas, Pedidas), Hechas >= Pedidas });
@@ -1256,7 +1261,23 @@ void SHudFilo::RefrescarObjetivos()
             Lista.Add({JE_FORMATO("Llega al nivel %d", "Reach level %d",Nivel+1),false});
         }
 
-	FString Clave=Mapa+Cuenta+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
+	for(auto& O:Lista) if(O.Texto.Contains(TEXT("[E]")) || O.Texto.Contains(TEXT("[Y]")) || O.Texto.Contains(TEXT("[U]")) || O.Texto.Contains(TEXT("[D-pad")) || O.Texto.Contains(TEXT("[Cruceta"))) O.Prioridad=0;
+	// Tres a la vista: primero lo pendiente que más importa. Un objetivo recién cumplido se queda cinco segundos.
+	int32 Ocultos=0;
+	const double Hora=FPlatformTime::Seconds();
+	const bool Estreno=ClaveObjetivos.IsEmpty();
+	for(const auto& O:Lista) if(O.bHecho && !CumplidosHud.Contains(O.Texto)) CumplidosHud.Add(O.Texto,Estreno ? -100. : Hora);
+	if(!bPanelAbierto)
+	{
+		const int32 Todos=Lista.Num();
+		Lista.RemoveAll([&](const FObjetivo& O){ return O.bHecho && Hora-CumplidosHud[O.Texto]>5.; });
+		Lista.StableSort([](const FObjetivo& A,const FObjetivo& B){ return A.Prioridad<B.Prioridad; });
+		if(Lista.Num()>3) Lista.SetNum(3);
+		Ocultos=Todos-Lista.Num();
+	}
+	const FString Pie=Ocultos ? JE_FORMATO("TAB  Inventario y %d más", "TAB  Inventory and %d more",Ocultos) : IdiomaJE::Tr(TEXT("TAB  Inventario"));
+
+	FString Clave=Mapa+Cuenta+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
 	for (const FObjetivo& O : Lista)
 	{
 		Clave += O.Texto + (O.bHecho ? TEXT("1|") : TEXT("0|"));
@@ -1267,6 +1288,7 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	ClaveObjetivos = Clave;
 	ListaObjetivos->ClearChildren();
+	if(PieObjetivos.IsValid()) PieObjetivos->SetText(FText::FromString(Pie));
 	ListaObjetivos->AddSlot().AutoHeight()[EstiloUI::Texto(Mapa,12,EstiloUI::Cian,true)];
 	// Reservar altura por línea incluso al cambiar entre dos y tres filas en red.
 	TArray<FString> LineasCuenta;
@@ -1296,7 +1318,7 @@ void SHudFilo::RefrescarObjetivos()
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
-				SNew(STextBlock).Text(IdiomaJE::Texto(O.Texto)).Font(EstiloUI::Letra(12, false)).WrapTextAt(244.f)
+				SNew(STextBlock).Text(IdiomaJE::Texto(O.Texto)).Font(EstiloUI::Letra(bPanelAbierto ? 12 : 14, false)).WrapTextAt(244.f)
 				.ColorAndOpacity(O.bHecho ? EstiloUI::Suave : EstiloUI::Claro)
 			]
 		];
@@ -1727,6 +1749,7 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	if (bPide != bPanelAbierto)
 	{
 		bPanelAbierto = bPide;
+		RefrescoEfectos = 0.f;
 		EntradaPanel=0.f;
 		if (bPide)
 		{

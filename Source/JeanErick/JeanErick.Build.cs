@@ -30,7 +30,7 @@ public class JeanErick : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystem" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystem", "RenderCore", "RHI" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"JeanErick",

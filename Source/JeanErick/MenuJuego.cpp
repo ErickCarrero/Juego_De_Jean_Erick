@@ -847,6 +847,9 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 	Fila(TEXT("Sacudida de cámara"), [Porc]() { return Porc(FOpcionesJE::Get().Sacudida); },
 		[Listo](int32 D) { float& V = FOpcionesJE::Get().Sacudida; V = Pasar(V, D, 0.25f, 0.f, 1.f); Listo(); },
 		[]() { return FOpcionesJE::Get().Sacudida; });
+	Fila(TEXT("Vibración del mando"), [Porc]() { return Porc(FOpcionesJE::Get().Vibracion); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().Vibracion; V = Pasar(V, D, 0.25f, 0.f, 1.f); Listo(); },
+		[]() { return FOpcionesJE::Get().Vibracion; });
 	Fila(TEXT("Sangre"), [SiNo]() { return SiNo(FOpcionesJE::Get().bSangre); },
 		[Listo](int32) { bool& b = FOpcionesJE::Get().bSangre; b = !b; Listo(); }, nullptr);
 

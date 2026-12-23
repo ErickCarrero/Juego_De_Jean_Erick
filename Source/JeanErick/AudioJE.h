@@ -8,6 +8,7 @@ class USoundClass;
 namespace AudioJE
 {
 	UAudioComponent* Tensar(AActor* Actor);
+	void Precargar();
 	void Mezclar(const UObject* Contexto);
 	USoundAttenuation* Espacio();
 	USoundClass* Clase(const TCHAR* Canal);

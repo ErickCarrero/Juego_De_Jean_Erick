@@ -96,6 +96,8 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetFloat(SeccionOpciones, TEXT("CampoVision"), O.CampoVision, GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("MostrarDano"),O.MostrarDano,GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones, TEXT("Sacudida"), O.Sacudida, GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones, TEXT("Vibracion"), O.Vibracion, GGameUserSettingsIni);
+			O.Vibracion = FMath::Clamp(O.Vibracion, 0.f, 1.f);
 			GConfig->GetBool(SeccionOpciones, TEXT("Sangre"), O.bSangre, GGameUserSettingsIni);
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
@@ -126,6 +128,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetFloat(SeccionOpciones, TEXT("CampoVision"), CampoVision, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("MostrarDano"),MostrarDano,GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones, TEXT("Sacudida"), Sacudida, GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones, TEXT("Vibracion"), Vibracion, GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones, TEXT("Sangre"), bSangre, GGameUserSettingsIni);
 	GConfig->SetInt(SeccionOpciones,TEXT("PerfilLuz"),PerfilLuz,GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("Pasos"),bPasos,GGameUserSettingsIni);

@@ -1,4 +1,22 @@
 #if !UE_BUILD_SHIPPING
+// -ValidarVeta -FotosGuia: los mismos encuadres con y sin -GuiaOriginal.
+if(FParse::Param(FCommandLine::Get(),TEXT("FotosGuia")) && !DirectorioVeta.IsEmpty())
+{
+	Planeta->FijarPacifico(true);
+	auto Espiral=[](double I){ const double A=I*UE_DOUBLE_PI/12.; return FVector(8450-4500*FMath::Cos(A),-4500*FMath::Sin(A),-300*FMath::Clamp(I-1.,0.,10.)); };
+	struct FToma { FVector Pie; float Yaw; int32 Historia; };
+	const TArray<FToma> Tomas={{{-3000,-600,0},100,0},{{-160,568,0},0,1},{{2400,0,0},0,1},{{3750,0,0},30,1},{Espiral(2),-70,1},{Espiral(4),-40,1},{Espiral(7),20,1},{Espiral(9.5),55,1},{Espiral(12),0,1},{{15300,0,-3150},0,1},{{4300,900,0},25,2}};
+	for(int32 I=0;I<Tomas.Num();++I)
+	{
+		const FToma T=Tomas[I];
+		Despues(1.f+I*2.f,[this,Ir,PCV,T](){ Planeta->FijarHistoria(T.Historia); Ir(T.Pie,T.Yaw); PCV->SetControlRotation(FRotator(-9,T.Yaw,0)); });
+		Despues(2.7f+I*2.f,[this,I](){ FotoViaje(FString::Printf(TEXT("Guia%02d"),I)); });
+	}
+	Despues(1.f+Tomas.Num()*2.f,[P](){ if(auto* K=P->FindComponentByClass<UKitFilo>()) if(K->Hud.IsValid()) K->Hud->bForzarPanel=true; });
+	Despues(2.2f+Tomas.Num()*2.f,[this](){ FotoViaje(TEXT("Guia99")); });
+	Despues(3.f+Tomas.Num()*2.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
+	return;
+}
 if(FParse::Param(FCommandLine::Get(),TEXT("CazaVias")) && !DirectorioVeta.IsEmpty())
 {
 	Planeta->FijarPacifico(true);

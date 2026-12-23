@@ -8,6 +8,9 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundConcurrency.h"
 #include "UObject/StrongObjectPtr.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 namespace AudioJE
 {
@@ -20,6 +23,24 @@ namespace AudioJE
 		T* Valor = FPackageName::DoesPackageExist(Ruta) ? LoadObject<T>(nullptr,*(Ruta+TEXT(".")+Nombre)) : nullptr;
 		Banco.Add(Nombre,TStrongObjectPtr<T>(Valor));
 		return Valor;
+	}
+
+	// El banco entero entra en segundo plano al empezar. Antes cada sonido se leía del disco en su primer golpe.
+	void Precargar()
+	{
+		static TSharedPtr<FStreamableHandle> Banco;
+		if(Banco.IsValid()) return;
+		TArray<FAssetData> Hay;
+		auto& Registro=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		// En -game el registro todavía puede estar leyendo el disco cuando aparece el personaje.
+		Registro.ScanPathsSynchronous({TEXT("/Game/Audio/Pulido")});
+		Registro.GetAssetsByPath(TEXT("/Game/Audio/Pulido"),Hay,true);
+		TArray<FSoftObjectPath> Rutas;
+		for(const auto& A:Hay) Rutas.Add(A.GetSoftObjectPath());
+		if(Rutas.IsEmpty()){ UE_LOG(LogTemp,Warning,TEXT("AUDIO_PRECARGA vacia")); return; }
+		const int32 N=Rutas.Num();
+		Banco=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Rutas),
+			FStreamableDelegate::CreateLambda([N](){ UE_LOG(LogTemp,Display,TEXT("AUDIO_PRECARGA sonidos=%d"),N); }));
 	}
 
 	USoundClass* Clase(const TCHAR* Canal)

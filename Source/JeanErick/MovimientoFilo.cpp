@@ -315,6 +315,12 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		const bool bPieIzq = PieToca(C, 0, DeltaTime);
 		const bool bPieDer = PieToca(C, 1, DeltaTime);
 		if (Caida>320.f) AudioJE::Local(C,TEXT("Jugador_Caer"));
+		if (Caida>620.f)
+			if (auto* Kit=C->FindComponentByClass<UKitFilo>())
+			{
+				const float P=FMath::SmoothStep(500.f,1500.f,Caida);
+				Kit->Vibrar(.2f+.6f*P,.15f,.08f+.12f*P);
+			}
 		bool bPaso = Caida > 320.f;
 		if (bPaso)
 		{

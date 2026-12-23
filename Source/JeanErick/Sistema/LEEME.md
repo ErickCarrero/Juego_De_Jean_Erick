@@ -206,3 +206,11 @@ En solitario la tienda abre sola al empezar en Puerto Madera y en cada regreso, 
 Los ingredientes de cocina (hongos, huevos y brasas) van a un morral de seis plazas al pasar cerca. PROVISIONAL. Se gastan antes que los del casillero, se guardan con la economía y se pierden al morir en la mina. Lo que se suelta a mano no vuelve al morral. El casillero vacío permite sacarlos uno a uno. Con un encargo de mineral activo, la criatura deja el mineral y el ingrediente.
 
 Las pruebas `-Prueba*`, `-Fotos*` y `-ValidarVeta` conservan la tienda cerrada y no usan el morral. Para esto usar `-SinMenu -CocinaTeclasQA` (camina y pulsa E de verdad, TECLAS_FIN) y `-SinMenu -ValidarVeta -MorralQA` (MORRAL_QA), siempre con `-UserDir=` propio.
+
+## Golpes, guía de la mina, objetivos y rendimiento
+
+- **Golpes:** `AEnemigoJE::VerImpacto` reparte a los dos PC sangre, números, chispas (`GolpeJE`) y destello. `UKitFilo::Vibrar` solo actúa si el último aparato usado fue un mando y respeta la opción Vibración del mando. Materiales: `Tools/CrearGolpes.py`. Fotos: `-PruebaCombate -GolpesFotos -benchmark -fps=60`, con `-Monstruo=Fundidor|Polilla`.
+- **Guía:** `Guia.inl` coloca tachas ámbar en los bordes del camino, sin luces dinámicas, y un haz turquesa sobre la próxima estación de la historia o el mando del ascensor que lleva a su nivel. En patrulla no hay historia y solo salen las tachas. Comparar con `-ValidarVeta -FotosGuia` y `-GuiaOriginal`. Material del haz: `Tools/CrearGuia.py`. Piso de la tienda: `Tools/CrearPiso.py`.
+- **Objetivos:** `FObjetivo.Prioridad` ordena la lista. Se ven tres pendientes y el resto con TAB. Fila y propina solo salen en la tienda.
+- **Rendimiento:** en patrulla, `-RedQA -RendimientoQA` recorre la mina unos 16 minutos y escribe `RENDIMIENTO` cada 20 s en cada PC. El primer registro incluye la captura automática de la prueba.
+- **Cocina en solitario:** `-CocinaSoloQA` necesita `-dpcvars=je.CuotaInicial=100000`. Sin eso se cumple la cuota y cambian los pedidos.

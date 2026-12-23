@@ -61,6 +61,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Animation/AnimSequence.h"
 #include "SangreJE.h"
+#include "GolpeJE.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
@@ -308,6 +310,7 @@ void UKitFilo::BeginPlay()
 {
 	Super::BeginPlay();
 	GKits.Add(this);
+	AudioJE::Precargar();
 	Vida = VidaMax;
 	// Atributos de GAS: los valores de siempre de Filo (vida 100, sin regeneración pasiva) quedan como base y
 	// las reliquias, cartas y pasivas suman encima.
@@ -970,7 +973,10 @@ void UKitFilo::PrepararPruebaCombate()
 	}
 	const FVector Pies = Centro + FVector(0.f, 0.f, 50.f);
 	C->TeleportTo(Pies + FVector(-200.f, 0.f, C->GetSimpleCollisionHalfHeight() + 5.f), FRotator::ZeroRotator);
-	TWeakObjectPtr<AEnemigoJE> Monstruo = GetWorld()->SpawnActor<AMonstruoPrueba>(Pies + FVector(250.f, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), Params);
+	FString Especie;
+	FParse::Value(FCommandLine::Get(), TEXT("Monstruo="), Especie);
+	UClass* ClaseRival = Especie == TEXT("Fundidor") ? AFundidorVeta::StaticClass() : Especie == TEXT("Polilla") ? APolillaVeta::StaticClass() : AMonstruoPrueba::StaticClass();
+	TWeakObjectPtr<AEnemigoJE> Monstruo = GetWorld()->SpawnActor<AEnemigoJE>(ClaseRival, Pies + FVector(250.f, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), Params);
 
 	// Antes de cada golpe Filo se pone a 1.7 m del monstruo, mirandolo (asi la prueba no depende de por donde
 	// lo empujo el golpe anterior).
@@ -1853,6 +1859,7 @@ void UKitFilo::PrepararCombate(ACharacter* C)
 		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, 60.f), 70.f, ColorDorado, 0.22f, false, 9.f);
 		AEfectoTajo::Crear(K->GetWorld(), Hoja, FRotator(0.f, Yaw, -60.f), 70.f, ColorDorado, 0.22f, true, 9.f);
 		K->Combate->Sacudir(1.f, 0.1f);
+		K->Vibrar(0.f,.5f,.09f);
 	};
 }
 
@@ -2508,6 +2515,7 @@ void UKitFilo::TerminarCirculo()
 		if (Combate)
 		{
 			Combate->Sacudir(5.f, 0.22f);
+			Vibrar(.8f,.5f,.22f);
 		}
 	});
 	Ocupado = 0.6f;
@@ -2559,8 +2567,43 @@ void UKitFilo::MarcarHerida(float Rumbo)
 	FinRumboHerida=Reloj+.72f;
 }
 
+void UKitFilo::Vibrar(float Grave, float Agudo, float Segundos)
+{
+	auto* C=Personaje();
+	auto* PC=C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr;
+	const float F=FOpcionesJE::Get().Vibracion;
+	if(!PC || F<=0.f || Segundos<=0.f) return;
+	static const bool Prueba=FCString::Stristr(FCommandLine::Get(),TEXT("-Prueba")) || FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+	if(Prueba) UE_LOG(LogTemp,Display,TEXT("FEEDBACK vibracion=%.2f/%.2f %.2fs"),Grave*F,Agudo*F,Segundos);
+	// Con teclado y ratón, un mando conectado sobre la mesa no debe temblar.
+	if(const auto* Disp=UInputDeviceSubsystem::Get())
+		if(Disp->GetMostRecentlyUsedHardwareDevice(PC->GetPlatformUserId()).PrimaryDeviceType!=EHardwareDevicePrimaryType::Gamepad) return;
+	if(Grave>0.f) PC->PlayDynamicForceFeedback(FMath::Min(1.f,Grave*F),Segundos,true,false,true,false);
+	if(Agudo>0.f) PC->PlayDynamicForceFeedback(FMath::Min(1.f,Agudo*F),Segundos*.8f,false,true,false,true);
+}
+
+void UKitFilo::SentirGolpe(uint8 Marca, float Hecho)
+{
+	auto* C=Personaje();
+	if(!C || !C->IsLocallyControlled()) return;
+	using namespace MarcaGolpe;
+	// Varios enemigos en un mismo barrido son un solo golpe en la mano.
+	const bool Fuerte=(Marca&(Pesado|Mata|Critico))!=0;
+	if(Reloj<HastaVibrar && !(Fuerte && !bVibroFuerte)) return;
+	HastaVibrar=Reloj+.07f;
+	bVibroFuerte=Fuerte;
+	float Grave=(Marca&Pesado) ? .62f : .16f, Agudo=(Marca&Coraza) ? .62f : .42f, T=(Marca&Pesado) ? .15f : .075f;
+	if(Marca&Critico){ Grave+=.18f; Agudo+=.2f; T+=.03f; }
+	if(Marca&Mata){ Grave+=.26f; T+=.06f; }
+	Vibrar(Grave,Agudo,T);
+	// En el anfitrión y en solitario la sacudida ya la pone el componente de combate.
+	if(!C->HasAuthority() && Combate && !EsArcher()) Combate->Sacudir((Marca&Pesado) ? 3.6f : 1.6f,(Marca&Pesado) ? .16f : .12f);
+}
+
 void UKitFilo::ChispasGuardia(FVector Choque)
 {
+	AChispasJE::Crear(GetWorld(),Choque,Personaje()->GetActorForwardVector()*-.35f+FVector::UpVector,FLinearColor(5.f,3.f,1.f),18,1.6f);
+	Vibrar(.28f,.75f,.11f);
 	const float YawC = Personaje()->GetActorRotation().Yaw;
 	AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, 60.f), 55.f, ColorDorado, 0.18f, false, 9.f);
 	AEfectoTajo::Crear(GetWorld(), Choque, FRotator(FMath::FRandRange(-20.f, 20.f), YawC + 180.f, -60.f), 55.f, ColorTajoClaro, 0.2f, true, 7.f);
@@ -2631,6 +2674,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 			GolpeCombo = 1;
 			CorteRespuesta(Monstruo->GetActorLocation()+FVector(0,0,100),Hacia.Rotation().Yaw);
 			Mensaje(TEXT("PARRY!"), FLinearColor(1.f, 0.8f, 0.3f), 1.f);
+			Vibrar(.85f,.9f,.2f);
 			if (Combate)
 			{
 				Combate->Interrumpir();
@@ -2685,6 +2729,10 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	++GolpesRecibidos;
 	SinDano = 0.f;
 	Destello = 1.f;
+	{
+		const float Peso=FMath::Clamp((AnteriorVida-VidaActual())/FMath::Max(1.f,VidaMaxima()*.3f),.25f,1.f);
+		Vibrar(.4f+.6f*Peso,.3f+.4f*Peso,.14f+.16f*Peso);
+	}
 	ASangreJE::Crear(C, C->GetActorLocation() + FVector(0.f, 0.f, 25.f), -Hacia, VidaActual() <= 0.f ? 2.5f : 0.9f, FLinearColor(0.32f, 0.004f, 0.006f));
 	Avisar(EtiquetasJE::Evento_RecibirDano);
 	if (VidaActual() <= 0.f)
@@ -2729,6 +2777,7 @@ void UKitFilo::Morir()
 		return;
 	}
 	AudioJE::Local(C,TEXT("Jugador_Morir"),.65f);
+	Vibrar(1.f,.55f,.55f);
 	Muerto = DuracionMuerte;
 	ZonaMuerte = Zona ? Zona() : EZona::Tienda;
 	for(TActorIterator<APlanetaMinas> Mina(GetWorld());Mina;++Mina) Mina->PerderLlaves();

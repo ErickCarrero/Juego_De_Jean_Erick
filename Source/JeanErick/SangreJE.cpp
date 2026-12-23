@@ -69,9 +69,8 @@ ASangreJE* ASangreJE::Crear(const AActor* Herido, const FVector& Donde, const FV
 	}
 	GSalpicaduras.Add(S);
 	S->Dueno = Herido;
-	const bool Fauna=Herido && Herido->IsA<AMonstruoPrueba>();
-	UStaticMesh* Particula=Fauna?Distrito::Fauna<UStaticMesh>(Herido->IsA<APolillaVeta>() ? TEXT("SM_Polvo") :
-		Herido->IsA<AFundidorVeta>() ? TEXT("SM_Chispas") : TEXT("SM_Savia")):nullptr;
+	// Acechador y Fundidor salpican gotas redondas: sus astillas amarillas planas no parecían un líquido.
+	UStaticMesh* Particula=Herido && Herido->IsA<APolillaVeta>() ? Distrito::Fauna<UStaticMesh>(TEXT("SM_Polvo")) : nullptr;
 	S->Malla->SetStaticMesh(Particula?Particula:Esfera);
 
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Material, S);

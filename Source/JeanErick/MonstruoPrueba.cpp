@@ -366,7 +366,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		Dd->BancoAudio=Aire ? TEXT("Polilla") : TEXT("Fundidor");
 		Dd->Nombre=FText::FromString(Aire ? TEXT("Polilla de geoda") : TEXT("Fundidor de veta"));
 		Dd->VidaMax=Aire ? 115 : 215;
-		Dd->ColorSangre=Aire ? FLinearColor(.3f,.72f,1.f) : FLinearColor(1.f,.22f,.01f);
+		Dd->ColorSangre=Aire ? FLinearColor(.3f,.72f,1.f) : FLinearColor(.95f,.12f,.012f);
 		Dd->Velocidad=Aire ? 362.f : 265.f;
 		Dd->RadioCuerpo=Aire ? 37.f : 53.f;
 		Dd->AltoCuerpo=Aire ? 92.f : 117.f;
