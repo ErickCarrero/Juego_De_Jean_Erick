@@ -23,9 +23,9 @@ def load_file(f,d,op=None):
     u.log('RONIN_IMPORT '+str(paths))
     if not paths: raise RuntimeError(f)
     return u.load_asset(paths[0])
-for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL')]):
+for i,(key,kind) in enumerate([('Color','COLOR'),('ORM','MASKS'),('Normal','NORMAL'),('Luz','COLOR')]):
     tx=load_file('T_Ronin_'+key+'.png',target)
-    if i:
+    if i in (1,2):
         tx.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_MASKS if i==1 else u.TextureCompressionSettings.TC_NORMALMAP)
         tx.set_editor_property('srgb',False)
     if i==2:tx.set_editor_property('flip_green_channel',True)
@@ -68,4 +68,17 @@ b=mesh.get_bounds()
 u.log('RONIN_BOUNDS '+str(b.box_extent))
 assert 90<b.box_extent.z<100 and 50<b.box_extent.x<60
 save(mesh)
+# Katana nueva con el mismo atlas. Conserva largo y punta: el juego mide el corte desde esta malla.
+arma='SKM_Arma_Katana'
+sk.set_editor_property('import_morph_targets',False)
+if lib.does_asset_exist(body+'/'+arma):
+    u.load_asset(body+'/'+arma).get_editor_property('asset_import_data').set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
+hoja=load_file(arma+'.fbx',body,op)
+assert hoja.get_path_name()==body+'/'+arma+'.'+arma and hoja.get_editor_property('skeleton')==skeleton
+slots=list(hoja.get_editor_property('materials'))
+for slot in slots:slot.set_editor_property('material_interface',mat)
+hoja.set_editor_property('materials',slots)
+hoja.set_editor_property('physics_asset',physics)
+save(hoja)
+u.log('KATANA_BOUNDS '+str(hoja.get_bounds().box_extent)+' ranuras '+str(len(slots)))
 u.log('RONIN_OK')
