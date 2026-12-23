@@ -396,7 +396,7 @@ void AExploradorVeta::Ruta(float Hora)
 void AExploradorVeta::CelebrarCuota_Implementation(int32 NuevaMeta)
 {
 	if(Cuerpo) AudioJE::Local(Cuerpo,TEXT("Mercado_Cumplido"));
-	Aviso=JE_FORMATO("Cuota cumplida · Nueva meta %d cr","Quota met · New goal %d cr",NuevaMeta);
+	Aviso=JE_FORMATO("¡Cumplida! Meta %d cr","Paid! Goal %d cr",NuevaMeta);
 	Hasta=GetWorld()->GetTimeSeconds()+5;
 }
 void AExploradorVeta::CerrarCiclo()
