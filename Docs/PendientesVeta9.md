@@ -4,7 +4,7 @@ Actualizada el 23 de diciembre de 2026. Consolidación de la revisión del 17, l
 
 - [x] 23 dic · Pago cooperativo tardío. Prueba en dos instancias locales con -AporteTardioQA y reingreso según Docs/RedVeta.md. Saldos 20/10, cuota nueva 0/500. Se mantiene pendiente la prueba entre redes.
 - [x] 23 dic · Luz de Puerto Madera. Comparar el mostrador de Ventas.png en ambos procesos y 19_tienda.png al volver de Veta-9. El volumen afecta solo al mercado, con peso 0,62. Pruebas locales en DX11.
-- [x] 23 dic · Accesos de Puerto Madera. A LA NAVE cabe en el marco. La columna oculta parte del cartel de la puerta del dojo desde los estantes y una placa lateral indica el giro. Usar -SinMenu -FotosNave -FotosDistrito con perfil aislado (-UserDir=...) y repetir con -RotulosEN. Comparar D08_puerta, D14_entrenamiento y D15_entrenamiento. En -RedQA, añadir -RotulosEN solo al invitado y comparar ROTULOS_QA en ambos registros.
+- [x] 23 dic · Accesos de Puerto Madera. A LA NAVE cabe en el marco. Se conserva el cartel original del dojo sobre la puerta sin placa lateral, por decisión de Jean. La columna lo tapa parcialmente desde los estantes. Usar -SinMenu -FotosNave -FotosDistrito con perfil aislado (-UserDir=...) y repetir con -RotulosEN. Comparar D08_puerta, D14_entrenamiento y D15_entrenamiento. En -RedQA, añadir -RotulosEN solo al invitado y comparar ROTULOS_QA en ambos registros.
 - [ ] Comparar legibilidad y exposición de Puerto Madera en los tres perfiles de iluminación. Las capturas del 23 se hicieron con DX11 en el perfil predeterminado.
 - [ ] Revisar el aviso de Unreal sobre la tabla de simetría MDT_Filo y comprobar si afecta a la locomoción antes de tocar recursos compartidos.
 

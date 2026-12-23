@@ -323,8 +323,6 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelEntrada = CrearCartel(TEXT("CartelEntrada"), TEXT("Entrada de clientes"));
 	CartelBodega = CrearCartel(TEXT("CartelBodega"), TEXT("Bodega / rampa (por definir)"));
 	CartelEntrenamiento = CrearCartel(TEXT("CartelEntrenamiento"), TEXT("Entrenamiento"));
-	SenalDojo = CrearCartel(TEXT("SenalDojo"), TEXT(""));
-	SenalDojo->SetVisibility(false);
 
 	// Puerta corrediza de la entrada: por cada lado, la hoja de madera, dos flejes y la jaladera.
 	for (int32 i = 0; i < 8; ++i)
@@ -1911,7 +1909,6 @@ void ANaveTiendaBlockout::ActualizarRotulos()
 	ActualizarEtiquetas();
 	ActualizarJaulas(0.f);
 	ActualizarTablero();
-	SenalDojo->SetText(FText::FromString(FString(TEXT("<<  "))+IdiomaJE::Tr(TEXT("ENTRENAMIENTO"))));
 }
 
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
@@ -3370,7 +3367,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		UE_LOG(LogTemp,Display,TEXT("MERCADO_IDIOMA entrada=%s vitrina=%s jaula=%s"),
 			*CartelEntrada->Text.ToString(),*EtiquetasExhibidores[0]->Text.ToString(),*EtiquetasJaulas[0]->Text.ToString());
 		UE_LOG(LogTemp,Display,TEXT("ROTULOS_QA red=%d en=%d nave=%s dojo=%s"),PatrullaRed,bRotulosEnIngles,
-			*CartelComputadora->Text.ToString(),*SenalDojo->Text.ToString());
+			*CartelComputadora->Text.ToString(),*CartelEntrenamiento->Text.ToString());
 	}
 	if(PatrullaRed)
 	{
@@ -3598,14 +3595,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		CartelVentas->SetRelativeLocation(FVector(2041,0,417));
 		CartelComputadora->SetRelativeLocation(FVector(2302,-1100,345));
 		CartelComputadora->SetWorldSize(57.f);
-		CartelEntrenamiento->SetRelativeLocation(FVector(-2302,1140,345));
-		// Placa física en el paño contiguo. La columna tapa la esclusa desde los estantes.
-		PiezaF9(TEXT("F9Letrero"),-2320,620,345,180,FVector(1,1.22,1));
-		SenalDojo->SetRelativeLocation(FVector(-2291,620,345));
-		SenalDojo->SetRelativeRotation(FRotator::ZeroRotator);
-		SenalDojo->SetWorldSize(47.f);
-		SenalDojo->SetTextRenderColor(FColor(218,255,245));
-		SenalDojo->SetVisibility(bMostrarCarteles);
+		CartelEntrenamiento->SetRelativeLocation(FVector(-2302,1120,345));
 		CartelEntrenamiento->SetWorldSize(34.f);
 		CartelMisiones->SetRelativeLocation(FVector(0,1202,425));
 		CartelTablero->SetRelativeLocation(FVector(0,-1227,430));

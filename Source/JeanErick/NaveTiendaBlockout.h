@@ -288,8 +288,6 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
 	TObjectPtr<UTextRenderComponent> CartelEntrenamiento;
-	UPROPERTY(VisibleAnywhere, Category = "Nave|Carteles")
-	TObjectPtr<UTextRenderComponent> SenalDojo;
 	bool bRotulosEnIngles = false;
 	void ActualizarRotulos();
 
