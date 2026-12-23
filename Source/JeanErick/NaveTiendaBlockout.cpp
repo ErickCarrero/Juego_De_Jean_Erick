@@ -323,6 +323,8 @@ ANaveTiendaBlockout::ANaveTiendaBlockout()
 	CartelEntrada = CrearCartel(TEXT("CartelEntrada"), TEXT("Entrada de clientes"));
 	CartelBodega = CrearCartel(TEXT("CartelBodega"), TEXT("Bodega / rampa (por definir)"));
 	CartelEntrenamiento = CrearCartel(TEXT("CartelEntrenamiento"), TEXT("Entrenamiento"));
+	SenalDojo = CrearCartel(TEXT("SenalDojo"), TEXT(""));
+	SenalDojo->SetVisibility(false);
 
 	// Puerta corrediza de la entrada: por cada lado, la hoja de madera, dos flejes y la jaladera.
 	for (int32 i = 0; i < 8; ++i)
@@ -1895,18 +1897,23 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 
 #include "CocinaIndividual.inl"
 
+void ANaveTiendaBlockout::ActualizarRotulos()
+{
+	bRotulosEnIngles=IdiomaJE::Ingles();
+	CartelVentas->SetText(IdiomaJE::Texto(TEXT("VENTAS")));
+	CartelTablero->SetText(IdiomaJE::Texto(TEXT("CONTRATOS")));
+	CartelMisiones->SetText(IdiomaJE::Texto(TEXT("MISIONES")));
+	CartelComputadora->SetText(IdiomaJE::Texto(TEXT("A LA NAVE")));
+	CartelEntrenamiento->SetText(IdiomaJE::Texto(TEXT("ENTRENAMIENTO")));
+	CartelBodega->SetText(IdiomaJE::Texto(TEXT("BODEGA")));
+	CartelEntrada->SetText(IdiomaJE::Texto(TEXT("BIENVENIDOS")));
+	SenalDojo->SetText(FText::FromString(FString(TEXT("<<  "))+IdiomaJE::Tr(TEXT("ENTRENAMIENTO"))));
+}
+
 void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if(bRotulosEnIngles!=IdiomaJE::Ingles())
-	{
-		bRotulosEnIngles=IdiomaJE::Ingles();
-		CartelVentas->SetText(IdiomaJE::Texto(TEXT("VENTAS")));
-		CartelTablero->SetText(IdiomaJE::Texto(TEXT("CONTRATOS")));
-		CartelMisiones->SetText(IdiomaJE::Texto(TEXT("MISIONES")));
-		CartelComputadora->SetText(IdiomaJE::Texto(TEXT("A LA NAVE")));
-		CartelEntrenamiento->SetText(IdiomaJE::Texto(TEXT("ENTRENAMIENTO")));
-	}
+	if(bRotulosEnIngles!=IdiomaJE::Ingles()) ActualizarRotulos();
 	// El contorno de la cabina delineaba cada particula del salto, incluso en el fundido.
 	const bool EnTunel=Viaje.IsValid() && Viaje->EnTunel();
 	if (Postproceso && EnTunel!=bSinContornoSalto)
@@ -3346,9 +3353,16 @@ void ANaveTiendaBlockout::BeginPlay()
 {
 	Super::BeginPlay();
 	const bool PatrullaRed=FParse::Param(FCommandLine::Get(),TEXT("RedVeta"));
+	ActualizarRotulos();
 	if(PatrullaRed)
 	{
 		SetActorTickEnabled(false);
+		// La tienda en red no ejecuta Tick. Cada equipo usa su propio idioma.
+		FTimerHandle RelojRotulos;
+		GetWorldTimerManager().SetTimer(RelojRotulos,FTimerDelegate::CreateWeakLambda(this,[this]()
+		{
+			if(bRotulosEnIngles!=IdiomaJE::Ingles()) ActualizarRotulos();
+		}),.4f,true);
 		const FVector LugarRed=GetActorTransform().TransformPosition(FVector(-6000.f,-(Ancho+30000.f),4000.f));
 		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
 		if(Planeta.IsValid()) Planeta->MostrarNave(true);
@@ -3565,7 +3579,15 @@ void ANaveTiendaBlockout::BeginPlay()
 		PiezaF9(TEXT("F9Letrero"),0,-1255,430,-90,FVector(1,1.19,1));
 		CartelVentas->SetRelativeLocation(FVector(2041,0,417));
 		CartelComputadora->SetRelativeLocation(FVector(2302,-1100,345));
-		CartelEntrenamiento->SetRelativeLocation(FVector(-2302,1120,345));
+		CartelComputadora->SetWorldSize(57.f);
+		CartelEntrenamiento->SetRelativeLocation(FVector(-2302,1140,345));
+		// Placa física en el paño contiguo. La columna tapa la esclusa desde los estantes.
+		PiezaF9(TEXT("F9Letrero"),-2320,620,345,180,FVector(1,1.22,1));
+		SenalDojo->SetRelativeLocation(FVector(-2291,620,345));
+		SenalDojo->SetRelativeRotation(FRotator::ZeroRotator);
+		SenalDojo->SetWorldSize(43.f);
+		SenalDojo->SetTextRenderColor(FColor(166,255,237));
+		SenalDojo->SetVisibility(bMostrarCarteles);
 		CartelEntrenamiento->SetWorldSize(34.f);
 		CartelMisiones->SetRelativeLocation(FVector(0,1202,425));
 		CartelTablero->SetRelativeLocation(FVector(0,-1227,430));
