@@ -154,7 +154,12 @@ public:
 	TFunction<FTransform(EZona)> PuntoReaparicion;
 	EZona ZonaMuerte = EZona::Tienda;
 	FText DestinoMuerte() const;
-	bool EnGracia() const { return EstaMuerto() || Gracia > 0.f || EsperandoSalida(); }
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	bool VueloLab=false, InmortalLab=false, SinRecargaLab=false;
+	float RapidezLab=1.f;
+#endif
+	bool EnGracia() const {
+		return EstaMuerto() || Gracia > 0.f || EsperandoSalida(); }
 	bool EsperandoSalida() const;
 	bool EligiendoGesto() const { return RuedaSocial.IsValid(); }
 	bool EnPatrulla() const { return Explorador.IsValid(); }

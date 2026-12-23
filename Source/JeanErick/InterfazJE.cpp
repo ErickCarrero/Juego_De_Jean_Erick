@@ -26,6 +26,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "KitFilo.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "Components/CapsuleComponent.h"
 #include "IdiomaJE.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Sistema/EquipoJE.h"
@@ -382,6 +384,7 @@ void UInterfazJE::Tick(float DeltaTime)
 	const APlayerController* PC = Jugador();
 	// Con la terminal de la nave abierta, Esc es de la terminal.
 	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(PC && GetWorld()->GetNetMode()==NM_Standalone) TickLab();
 	if (PC && EsperaTecla<=0.f && !KitActual->ControlBloqueado() && PC->WasInputKeyJustPressed(EKeys::F7))
 	{
 		AbrirMenu(false);
@@ -603,12 +606,12 @@ void UInterfazJE::PrepararPrueba()
 		});
 		if(GetWorld()->GetNetMode()==NM_Standalone)
 		{
-			for(int32 J=1;J<=5;++J)
+			for(int32 J=1;J<=7;++J)
 			{
 				En(5.f+2*J,[this,J](){if(Menu.IsValid()){ResultadoPrueba.Reset();Menu->PaginaPrueba=J;Menu->Mostrar(EPantallaMenu::Pruebas);}});
 				En(6.f+2*J,[Foto,J](){Foto(*FString::Printf(TEXT("lab%d"),J));});
 			}
-			En(17.f,[this,Kit](){
+			En(21.f,[this,Kit](){
 				auto* K=Kit();
 				if(!K || !K->DatosProgresion() || !K->DatosPartida()) return;
 				auto* G=K->DatosProgresion();
@@ -643,8 +646,39 @@ void UInterfazJE::PrepararPrueba()
 				}
 			});
 		}
-		En(19.f,[Tecla](){Tecla(EKeys::F7);});
-		En(21.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
+		En(22.f,[Tecla](){Tecla(EKeys::F7);});
+		if(GetWorld()->GetNetMode()==NM_Standalone)
+		{
+			En(23.f,[this](){
+				ProbarCatalogo(ELab::Viaje,0);
+				ProbarCatalogo(ELab::Viaje,4);
+				ProbarCatalogo(ELab::Monitor,0);
+				ProbarCatalogo(ELab::Monitor,1);
+				const float HP=KitActual->VidaActual();
+				KitActual->RecibirVeneno(8);
+				KitActual->RecibirGolpe(nullptr,12,true);
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE god=%d"),KitActual->VidaActual()==HP);
+				KitActual->CdPaso=5.f;
+				Jugador()->SetControlRotation(FRotator(40,0,0));
+			});
+			for(int32 J=0;J<35;++J) En(23.1f+J*.016f,[this](){
+				if(APawn* C=Jugador()->GetPawn()) C->AddMovementInput(FVector::ForwardVector,1.f,true);
+			});
+			En(23.8f,[this,Foto](){
+				const FVector Delta=Jugador()->GetPawn()->GetActorLocation()-DespegueLab.GetLocation();
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE flight=%d dz=%.1f dx=%.1f cd=%.1f"),KitActual->VueloLab,Delta.Z,Delta.X,KitActual->CdPaso);
+				Foto(TEXT("vuelo"));
+			});
+			En(24.2f,[this](){
+				ProbarCatalogo(ELab::Viaje,1);
+				ProbarCatalogo(ELab::Monitor,2);
+				const bool Lento=UGameplayStatics::GetGlobalTimeDilation(this)<.3f;
+				ProbarCatalogo(ELab::Monitor,9);
+				UE_LOG(LogTemp,Display,TEXT("LAB_JE return=%d reset=%d"),Jugador()->GetPawn()->GetActorLocation().Equals(DespegueLab.GetLocation(),2),
+					Lento && !KitActual->VueloLab && !KitActual->InmortalLab && !KitActual->SinRecargaLab && KitActual->RapidezLab==1 && UGameplayStatics::GetGlobalTimeDilation(this)==1);
+			});
+		}
+		En(26.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
 		return;
 	}
 #endif
@@ -1387,6 +1421,135 @@ void UInterfazJE::PrepararPrueba()
 }
 
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+void UInterfazJE::FinVueloLab()
+{
+	auto* K=Kit();
+	if(!K || !K->VueloLab) return;
+	K->VueloLab=false;
+	if(auto* C=K->Personaje())
+	{
+		auto* M=C->GetCharacterMovement();
+		M->MaxFlySpeed=VelOriginalLab;
+		M->StopMovementImmediately();
+		if(M->IsFlying()) M->SetMovementMode(MOVE_Falling);
+	}
+}
+
+void UInterfazJE::TickLab()
+{
+	auto* K=Kit();
+	auto* PC=Jugador();
+	auto* C=K->Personaje();
+	if(!C || PC->GetPawn()!=C) return;
+	if(K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
+	if(K->ControlBloqueado() || K->EstaMuerto()) return;
+	const bool F9=PC->WasInputKeyJustPressed(EKeys::F9);
+	const bool F10=PC->WasInputKeyJustPressed(EKeys::F10);
+	if(F9) ProbarCatalogo(ELab::Viaje,0);
+	if(F10) ProbarCatalogo(ELab::Viaje,K->RapidezLab<1?3:K->RapidezLab<2?4:K->RapidezLab<4?5:K->RapidezLab<8?6:2);
+	if(GEngine && (F9 || F10)) GEngine->AddOnScreenDebugMessage(741927,2.f,FColor::Cyan,ResultadoPrueba);
+	if(TelemetriaLab && GEngine)
+	{
+		const FVector X=C->GetActorLocation();
+		GEngine->AddOnScreenDebugMessage(741928,.08f,FColor::Cyan,FString::Printf(TEXT("LAB   X %.0f   Y %.0f   Z %.0f   |   %.1f m/s   |   %.0f HP   |   x%.2f"),
+			X.X,X.Y,X.Z,C->GetVelocity().Size()/100.,K->VidaActual(),UGameplayStatics::GetGlobalTimeDilation(this)));
+	}
+}
+
+void UInterfazJE::HerramientaLab(ELab Tipo,int32 Id)
+{
+	auto* PC=Jugador();
+	auto* K=Kit();
+	auto* C=K->Personaje();
+	auto* M=C->GetCharacterMovement();
+	const bool EN=IdiomaJE::Ingles();
+	if(Tipo==ELab::Monitor)
+	{
+		if(Id==0) K->InmortalLab=!K->InmortalLab;
+		if(Id==1) K->SinRecargaLab=!K->SinRecargaLab;
+		if(Id>=2 && Id<=5)
+		{
+			if(!TiempoOriginalLab) TiempoOriginalLab=UGameplayStatics::GetGlobalTimeDilation(this);
+			const float Tasas[]={.25f,.5f,1.f,2.f};
+			UGameplayStatics::SetGlobalTimeDilation(this,Tasas[Id-2]);
+		}
+		if(Id==6) TelemetriaLab=!TelemetriaLab;
+		if(Id==7)
+		{
+			const FString Reporte=GetWorld()->GetMapName()+TEXT(" | ")+Diagnostico().ToString()+TEXT(" | ")+PC->GetControlRotation().ToString();
+			FPlatformApplicationMisc::ClipboardCopy(*Reporte);
+			ResultadoPrueba=EN?TEXT("Location and camera copied"):TEXT("Ubicación y cámara copiadas");
+			return;
+		}
+		if(Id==8 || (Id==9 && ColisionLab))
+		{
+			PC->ConsoleCommand(TEXT("show collision"));
+			ColisionLab=!ColisionLab;
+		}
+		if(Id==9)
+		{
+			if(TiempoOriginalLab>0) UGameplayStatics::SetGlobalTimeDilation(this,TiempoOriginalLab);
+			TiempoOriginalLab=0;
+			K->InmortalLab=K->SinRecargaLab=TelemetriaLab=false;
+			K->RapidezLab=1;
+			if(K->VueloLab) HerramientaLab(ELab::Viaje,0);
+			if(K->VueloLab) return;
+		}
+		ResultadoPrueba=JE_FORMATO("Tiempo x%.2f    /    Telemetría %s    /    Colisiones %s","Time x%.2f    /    Telemetry %s    /    Collisions %s",
+			UGameplayStatics::GetGlobalTimeDilation(this),TelemetriaLab?TEXT("ON"):TEXT("OFF"),ColisionLab?TEXT("ON"):TEXT("OFF"));
+		return;
+	}
+	if(Id>=2 && Id<=6)
+	{
+		K->RapidezLab=.5f*(1<<(Id-2));
+		ResultadoPrueba=JE_FORMATO("Velocidad x%.1f","Speed x%.1f",K->RapidezLab);
+		return;
+	}
+	if(!K->Zona || K->bPasajero || K->bEmpujaCarga || C->GetAttachParentActor() || K->CargaManual.IsValid() || K->VagonGuiado.IsValid()) return;
+	const int32 Zona=int32(K->Zona());
+	if(Id==8 || Id==9){Probar(Id==8?EPrueba::Marcar:EPrueba::Volver);return;}
+	if(Id==0 && !K->VueloLab)
+	{
+		if(!M->IsMovingOnGround()){ResultadoPrueba=EN?TEXT("Take off from solid ground"):TEXT("Despega desde suelo firme");return;}
+		DespegueLab=C->GetActorTransform();
+		ZonaDespegue=Zona;
+		VelOriginalLab=M->MaxFlySpeed;
+		M->StopMovementImmediately();
+		M->SetMovementMode(MOVE_Flying);
+		K->VueloLab=true;
+		ResultadoPrueba=EN?TEXT("Flight   /   WASD + PgUp / PgDn"):TEXT("Vuelo   /   WASD + Re Pág / Av Pág");
+		return;
+	}
+	FVector Punto;
+	if(Id==1)
+	{
+		if(Zona!=ZonaDespegue){ResultadoPrueba=EN?TEXT("No takeoff here"):TEXT("No hay despegue en esta zona");return;}
+		Punto=DespegueLab.GetLocation();
+	}
+	else
+	{
+		FVector Desde=C->GetActorLocation(),Hasta=Desde-FVector(0,0,50000);
+		if(Id==7)
+		{
+			FRotator Vista;
+			PC->GetPlayerViewPoint(Desde,Vista);
+			Hasta=Desde+Vista.Vector()*30000;
+		}
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(SueloLab),false,C);
+		FHitResult H;
+		if(!GetWorld()->LineTraceSingleByChannel(H,Desde,Hasta,ECC_Visibility,Q) || !M->IsWalkable(H))
+		{
+			ResultadoPrueba=EN?TEXT("No floor. Use return to takeoff."):TEXT("Sin suelo. Usa Regresar al despegue.");
+			return;
+		}
+		Punto=H.ImpactPoint+FVector(0,0,C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+3);
+	}
+	if(!C->TeleportTo(Punto,C->GetActorRotation())) return;
+	FinVueloLab();
+	M->StopMovementImmediately();
+	ResultadoPrueba=EN?TEXT("Landed"):TEXT("En tierra");
+}
+
 void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 {
 	auto* K=Kit();
@@ -1396,6 +1559,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	ResultadoPrueba=EN?TEXT("Unavailable right now"):TEXT("No disponible ahora");
 	auto* C=K->Personaje();
 	if(!C || C!=PC->GetPawn() || K->EstaMuerto()) return;
+	if(Tipo==ELab::Viaje || Tipo==ELab::Monitor){HerramientaLab(Tipo,Id);return;}
 	auto* P=K->DatosPartida();
 	auto* G=K->DatosProgresion();
 	TActorIterator<APlanetaMinas> Mina(GetWorld());
@@ -1496,9 +1660,11 @@ FText UInterfazJE::Diagnostico() const
 		case UKitFilo::EZona::Tienda: Lugar=EN?TEXT("Shop"):TEXT("Tienda"); break;
 		case UKitFilo::EZona::Veta: Lugar=TEXT("Veta-9"); break;
 	}
+	const FString Estado=GetWorld()->GetNetMode()==NM_Standalone?JE_FORMATO("\n%s x%.1f    /    Daño recibido %s    /    Recargas %s    /    Tiempo x%.2f","\n%s x%.1f    /    Damage taken %s    /    Cooldowns %s    /    Time x%.2f",
+		K->VueloLab?(EN?TEXT("Flight"):TEXT("Vuelo")):(EN?TEXT("Ground"):TEXT("Suelo")),K->RapidezLab,K->InmortalLab?TEXT("OFF"):TEXT("ON"),K->SinRecargaLab?TEXT("OFF"):TEXT("ON"),UGameplayStatics::GetGlobalTimeDilation(this)):FString();
 	return FText::FromString(FString::Printf(TEXT("%s    /    %s    /    %.0f / %.0f HP       ·       X %.0f    Y %.0f    Z %.0f\n%s     ·     C  %.1fs      R  %.1fs      F  %.1fs"),
 		K->EsArcher()?TEXT("Archer"):TEXT("Filo"),Lugar,K->VidaActual(),K->VidaMaxima(),P.X,P.Y,P.Z,
-		EN?TEXT("Cooldowns"):TEXT("Recargas"),K->CdPaso,K->CdCirculo,K->CdPicada));
+		EN?TEXT("Cooldowns"):TEXT("Recargas"),K->CdPaso,K->CdCirculo,K->CdPicada)+Estado);
 }
 
 void UInterfazJE::Probar(EPrueba Accion)
@@ -1552,6 +1718,7 @@ void UInterfazJE::Probar(EPrueba Accion)
 		}
 		const FTransform Meta=Inicio?K->PuntoReaparicion(Zona):MarcaPrueba.GetValue();
 		if(!C->TeleportTo(Meta.GetLocation(),Meta.Rotator())) return;
+		FinVueloLab();
 		C->GetCharacterMovement()->StopMovementImmediately();
 		PC->SetControlRotation(Inicio?Meta.Rotator():VistaPrueba);
 		break;

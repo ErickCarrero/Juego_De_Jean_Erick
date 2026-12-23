@@ -574,6 +574,9 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		}
 	}
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(SinRecargaLab) CdCirculo=CdPicada=CdHumo=CdPaso=CdEsquivar=0;
+#endif
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
 	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
@@ -1885,6 +1888,9 @@ void UKitFilo::TomarCarga(AMuestraVendible* Objeto)
 
 void UKitFilo::CaerAlVacio()
 {
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(InmortalLab) return;
+#endif
 	if(EstaMuerto()) return;
 	FijarVida(VidaActual()-VidaMaxima()*.25f);
 	SinDano=0; Destello=1.f; ++GolpesRecibidos;
@@ -2538,6 +2544,9 @@ void UKitFilo::RecibirVeneno(float Dano)
 {
 	// Una dosis no causa retroceso ni abre otra ventana de parry.
 	if(Equipo && Equipo->Lleva(UComponenteEquipoJE::CorazaNahra)) Dano*=.4f;
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(InmortalLab) return;
+#endif
 	if(EnGracia() || Invulnerable>0 || TiempoCirculo>0 || Dano<=0) return;
 	const float Defensa=Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	const float Antes=VidaActual();
@@ -2625,7 +2634,11 @@ void UKitFilo::CorteRespuesta(FVector Sobre,float Rumbo)
 void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, TOptional<FVector> Epicentro)
 {
 	ACharacter* C = Personaje();
-	if (!C || (!Monstruo && !bImparable) || EnGracia())
+	if (!C || (!Monstruo && !bImparable)
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		|| InmortalLab
+#endif
+		|| EnGracia())
 	{
 		return;
 	}

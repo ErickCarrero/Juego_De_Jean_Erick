@@ -787,18 +787,18 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	};
 	using L=UInterfazJE::ELab;
 	const L Pag=static_cast<L>(PaginaPrueba);
-	const TCHAR* ES[] = {TEXT("Campo"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos")};
-	const TCHAR* US[] = {TEXT("Field"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies")};
+	const TCHAR* ES[] = {TEXT("Campo"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos"),TEXT("Vuelo"),TEXT("Control")};
+	const TCHAR* US[] = {TEXT("Field"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies"),TEXT("Flight"),TEXT("Control")};
 	if(Solo)
 	{
 		auto Tabs=SNew(SHorizontalBox);
-		for(int32 J=0;J<6;++J)
+		for(int32 J=0;J<UE_ARRAY_COUNT(ES);++J)
 		{
 			Tabs->AddSlot().FillWidth(1).Padding(0,0,5,0)[SNew(SButton)
 				.ButtonColorAndOpacity(J==PaginaPrueba?EstiloUI::Ambar:FLinearColor(.06f,.12f,.18f))
 				.HAlign(HAlign_Center).ContentPadding(FMargin(2,8))
 				.OnClicked_Lambda([this,J](){PaginaPrueba=J; if(Interfaz.IsValid()) Interfaz->ResultadoPrueba.Reset(); Mostrar(EPantallaMenu::Pruebas);return FReply::Handled();})
-				[EstiloUI::Texto(EN?US[J]:ES[J],15,J==PaginaPrueba?EstiloUI::Ambar:EstiloUI::Claro)]];
+				[EstiloUI::Texto(EN?US[J]:ES[J],13,J==PaginaPrueba?EstiloUI::Ambar:EstiloUI::Claro)]];
 		}
 		Lista->AddSlot().AutoHeight().Padding(0,0,0,8)[Tabs];
 	}
@@ -843,6 +843,31 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 			Add(EN?TEXT("Attack speed +10%"):TEXT("Vel. ataque +10%"),4);Add(EN?TEXT("Movement +10%"):TEXT("Movimiento +10%"),5);
 			Add(EN?TEXT("Jump +10%"):TEXT("Salto +10%"),6);Add(EN?TEXT("Cooldown -10%"):TEXT("Recarga -10%"),7);
 			Add(EN?TEXT("Regen +2 HP/s"):TEXT("Regeneración +2 HP/s"),8);Add(EN?TEXT("Restore stats"):TEXT("Restaurar atributos"),9);
+		}
+		if(Pag==L::Viaje)
+		{
+			Nota=EN?TEXT("WASD + look   /   PgUp & PgDn: altitude   /   F9: flight   F10: speed"):TEXT("WASD + mira   /   Re Pág y Av Pág para subir y bajar   /   F9 vuelo   F10 velocidad");
+			Add(EN?TEXT("Fly / land    F9"):TEXT("Volar / aterrizar    F9"),0);
+			Add(EN?TEXT("Return to takeoff"):TEXT("Regresar al despegue"),1);
+			const TCHAR* V[]={TEXT("0.5"),TEXT("1"),TEXT("2"),TEXT("4"),TEXT("8")};
+			for(int32 J=0;J<5;++J) Add(FString(EN?TEXT("Speed   x"):TEXT("Velocidad   x"))+V[J],J+2);
+			Add(EN?TEXT("Warp to crosshair"):TEXT("Ir a la mira"),7);
+			Add(EN?TEXT("Mark ground"):TEXT("Marcar suelo"),8);
+			Add(EN?TEXT("Return to mark"):TEXT("Volver a la marca"),9);
+		}
+		if(Pag==L::Monitor)
+		{
+			Nota=EN?TEXT("Solo only   /   Changes take effect when you resume"):TEXT("Solo en solitario   /   Reanuda para probar los cambios");
+			Add(EN?TEXT("Invulnerability"):TEXT("Invulnerabilidad"),0);
+			Add(EN?TEXT("Instant cooldowns"):TEXT("Sin recargas"),1);
+			Add(EN?TEXT("Time   x0.25"):TEXT("Tiempo   x0.25"),2);
+			Add(EN?TEXT("Time   x0.5"):TEXT("Tiempo   x0.5"),3);
+			Add(EN?TEXT("Normal time"):TEXT("Tiempo normal"),4);
+			Add(EN?TEXT("Time   x2"):TEXT("Tiempo   x2"),5);
+			Add(EN?TEXT("Live telemetry"):TEXT("Telemetría en vivo"),6);
+			Add(EN?TEXT("Copy location"):TEXT("Copiar ubicación"),7);
+			Add(EN?TEXT("Show collisions"):TEXT("Ver colisiones"),8);
+			Add(EN?TEXT("Reset controls"):TEXT("Restablecer controles"),9);
 		}
 		if(Pag==L::Fauna)
 		{

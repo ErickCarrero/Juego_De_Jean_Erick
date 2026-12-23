@@ -446,6 +446,22 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	Mov->MaxWalkSpeed = Empujando ? FMath::Min(210.f,VelMaxActual*MultVel)*(EnVia?3.f:1.f) : VelMaxActual * MultVel;
 	Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
+	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	if(KitCarga && !Empujando && !KitCarga->bPasajero && C->GetNetMode()==NM_Standalone)
+	{
+		Mov->MaxWalkSpeed*=KitCarga->RapidezLab;
+		if(KitCarga->VueloLab && Mov->IsFlying())
+		{
+			const auto* PC=Cast<APlayerController>(C->GetController());
+			const FRotator R=C->GetControlRotation();
+			const FVector Local=FRotator(0,R.Yaw,0).UnrotateVector(Acc);
+			FVector Dir=R.Vector()*Local.X+FRotator(0,R.Yaw,0).RotateVector(FVector(0,Local.Y,0));
+			if(PC) Dir.Z+=int32(PC->IsInputKeyDown(EKeys::PageUp))-int32(PC->IsInputKeyDown(EKeys::PageDown));
+			Mov->MaxFlySpeed=950.f*KitCarga->RapidezLab;
+			Mov->Velocity=Dir.GetClampedToMaxSize(1.)*Mov->MaxFlySpeed;
+		}
+	}
+#endif
 	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);
 	const float Oposicion = -FVector::DotProduct(Acc.GetSafeNormal2D(),Mov->Velocity.GetSafeNormal2D());
 	const float Pivote = Mov->IsMovingOnGround() && !C->IsPlayingRootMotion()
