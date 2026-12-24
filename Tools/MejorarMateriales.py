@@ -217,7 +217,7 @@ def todo():
     D, M = "/Game/Distrito/", "/Game/Minas/"
     # Puerto Madera y nave: desgaste corto. El motor apaga el reflejo planar entre 0,2 y 0,3
     # de rugosidad: el piso (0,78 medido en el juego) baja a 0,28 de media, un reflejo a medias.
-    # Con .27 parecia mojado. Juzgalo en interfaz_11 de -PruebaInterfaz: en la 04, sin mover la camara, no sale.
+    # Con .27 parecia mojado. Juzgalo en interfaz_04 e interfaz_11 de -PruebaInterfaz.
     detalle(D + "Forja/M_Forja", "local", relieve=.22, manchas=.09)
     detalle(D + "Forja/M_ForjaPiso", "mundo", tam=170, relieve=.10, manchas=.14, varia=.05, escala=.36)
     detalle(D + "M_Distrito", "local", relieve=.22, manchas=.09)

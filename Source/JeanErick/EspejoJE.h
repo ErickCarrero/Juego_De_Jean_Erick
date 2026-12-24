@@ -27,4 +27,5 @@ private:
 	float AltoZona=0.f;
 	bool bActivo=false;
 	void Activar(bool Si);
+	void QuitarPlanos();
 };

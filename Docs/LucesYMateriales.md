@@ -21,9 +21,20 @@ Rendimiento apaga el reflejo planar y las sombras suaves. Equilibrado y Cinemát
 
 `-FotosNave` y `-FotosViaje` no aplican las opciones del jugador: muestran materiales y reflejo planar, pero no las sombras suaves, la oclusión ni el resplandor de `InterfazJE.cpp`. Para eso usa `-ValidarVeta -FotosNacar`, `-FotosLegado` o `-PruebaInterfaz`. La primera ejecución compila shaders y puede enseñar la cuadrícula gris; repítela.
 
-El 24 de diciembre de 2026, a 1080p sin límite en una RTX 5070 Ti, la mediana de cuadro pasó de 3,7 a 6,3 ms en la gruta y de 4,2 a 6,8 ms en la tienda (4,4 ms con `-SinEspejos`).
+Medición del 24 de diciembre de 2026, a 1080p sin límite en una RTX 5070 Ti, Equilibrado, mediana en ms por cuadro:
 
-Pendiente: al entrar en la tienda, el piso no refleja hasta el primer giro o paso de la cámara. Se ve en `interfaz_04_hud` y ya no en `interfaz_11_despues_de_morir`. La causa no está encontrada.
+| Zona | Antes de los efectos | Con todo | Con `-SinEspejos` | Costo del reflejo |
+|---|---|---|---|---|
+| Tienda | 4,2 | 5,5 | 4,3 | 1,2 |
+| Gruta | 3,7 | 4,8 | 3,7 | 1,1 |
+
+El límite parece ser el procesador, que prepara la segunda pasada: bajar la resolución del reflejo de 40 a 25 % no ahorra nada. Las sombras de esa pasada cuestan entre 0,4 y 1 ms y solo están en Cinemático (unos 2 ms en total). La atmósfera costaba 0,5 ms sin verse y está apagada en los dos perfiles.
+
+## Detalles que conviene conservar
+
+- El plano del espejo va 0,5 cm por encima de la superficie. El motor recorta la segunda pasada justo en ese plano: a ras del piso, el redondeo dejaba entrar el propio piso en unas inclinaciones de cámara y en otras no, y tapaba el reflejo. Era el fallo del piso que no reflejaba al entrar en la tienda.
+- Lo que no sobresale 6 cm del plano queda fuera del reflejo.
+- El sol del nivel llega a la colonia de Veta-9 solo como relleno: el contorno de las sombras que se ven allí viene de las luces propias del planeta. La penumbra suave se distingue en las franjas del piso de la tienda.
 
 ## Regenerar
 
