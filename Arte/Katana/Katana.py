@@ -13,6 +13,8 @@ args = sys.argv[sys.argv.index('--') + 1:]
 salida = Path(args[0]).resolve()
 pedidos = [a for a in args[1:] if not a.startswith('--')]
 guardar = '--blend' in args
+sys.path.insert(0, str(base))
+import Brazos
 src = base.parent / 'Filo' / 'anim.py'
 sys.argv = ['blender', '--', str(salida), 'combate', 'carrera_katana']
 txt = src.read_text(encoding='utf-8-sig')
@@ -429,6 +431,8 @@ for nombre, c in CLIPS.items():
     if filas: print('   raiz(adelante,derecha)|punta(derecha,adelante,alto)', ' '.join(lineas))
     scn.timeline_markers.new(nombre, frame=inicio)
     inicio = (inicio + n) // 100 * 100 + 200
+# Codos sin saltos, y cuello y hombros que acompanan. Las manos y la hoja quedan donde dicen las tablas.
+Brazos.corregir_todo(A, ANIMS)
 scn.frame_set(0)
 exec(final[final.index('for nombre, (ini, fin, loop) in ANIMS.items():', final.index('# ---------------------------------------------------------------- exportar')):final.index('if not COMBATE')])
 scn.frame_start = 0; scn.frame_end = inicio

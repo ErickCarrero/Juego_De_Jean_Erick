@@ -26,6 +26,13 @@ blender -b --python-exit-code 1 -P Arte/Katana/Katana.py -- Arte/Katana --blend
 ```
 Después, con Unreal cerrado, `UnrealEditor-Cmd.exe` con el .uproject y `-run=pythonscript -script="<ruta completa>/Arte/Katana/ImportarKatana.py" -SoloBusquedaFilo -AllowCommandletRendering -RenderOffscreen -unattended -nop4`. Comprobar `KATANA_IMPORT_OK 19`. Rehace los montajes, ABP_Filo y DA_Katana_Filo, y pisa los ajustes hechos a mano en ellos. Con `-SoloClipsKatana` solo entran los clips.
 
+## Codos, cuello y hombros
+`Brazos.py` vuelve a resolver los brazos de cada clip terminado. El codo ya no salta al otro lado del brazo entre dos cuadros, la clavícula sigue a la mano y el cuello reparte el giro de la cabeza. Las manos, la hoja, los pies y el avance no cambian. `Katana.py` lo ejecuta solo. Los clips de `Arte/Ritmo/Filo` también lo llevan (menos `Filo_CarreraKatana`): al regenerarlos, repetirlo después de `Agarre.py`, una sola vez:
+```powershell
+blender -b --python-exit-code 1 -P Arte/Katana/Brazos.py -- Arte/Ritmo/Filo/Filo.blend carpeta_nueva --blend Filo.blend
+```
+`Largos.json` guarda la duración de cada clip. En esos `.blend` los brazos quedan horneados y el IK apagado. Para importar los de Ritmo, `ImportarRitmo.py` con `-SoloFiloRitmo`.
+
 ## Pruebas
 - `-game -PruebaVistas -PruebaTablas`: las líneas `TABLA` dan los centímetros y el giro de cada dash, golpe y vuelta. Con `-UseFixedTimeStep -FPS=60` salen exactos.
 - `-game -PruebaVistas -PruebaAtaques`: combo quieto y corriendo. Añadir `-SinFotos -benchmark -fps=30 -dumpmovie` para grabarlo.

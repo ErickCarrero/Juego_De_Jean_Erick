@@ -11,6 +11,7 @@ total=0
 for f in sorted(src.glob('*/*.fbx')):
     if f.parent.name=='Aura':continue  # Malla estática con importador propio
     if '-SoloGestosRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Gestos':continue
+    if '-SoloFiloRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Filo':continue
     if '-SoloArcherRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Archer':continue
     n=f.stem
     if '-SoloCarreraKatana' in u.SystemLibrary.get_command_line().split() and n!='Filo_CarreraKatana':continue
