@@ -696,7 +696,20 @@ namespace ConstructorFilo
 			Unir(Salida(L), S->GetPoseSinkPinInsideState());
 		};
 
-		Simple(TEXT("Quieto"), TEXT("Filo_Idle"), true, 0, 0);
+		{
+			// Filo y Archer comparten el grafo: cada uno espera con su propio reposo.
+			UAnimStateNode* S = M.Estado(TEXT("Quieto"), 0, 0);
+			UAnimSequence* Archer = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Personajes/Siro/Siro_Reposo.Siro_Reposo"));
+			if (!Archer)
+			{
+				Fallo(TEXT("falta la animacion Siro_Reposo (Arte/Ritmo/ImportarRitmo.py -SoloReposos)"));
+			}
+			auto* Dos = Nodo<UAnimGraphNode_TwoWayBlend>(S->BoundGraph, -300, 0);
+			Unir(Salida(Secuencia(S->BoundGraph, Archer, true, -650, -100)), Pin(Dos, TEXT("A")));
+			Unir(Salida(Secuencia(S->BoundGraph, AnimFilo(TEXT("Filo_Idle")), true, -650, 100)), Pin(Dos, TEXT("B")));
+			Unir(Variable(S->BoundGraph, TEXT("PesoDosManos"), -650, 300), Pin(Dos, TEXT("Alpha")));
+			Unir(Salida(Dos), S->GetPoseSinkPinInsideState());
+		}
 		Simple(TEXT("ArrancarCorrer"), TEXT("Filo_ArrancarCorrer"), false, 350, -250, 1.f, GrupoPasos, TEXT("RitmoArranque"));
 		Simple(TEXT("ArrancarCaminar"), TEXT("Filo_ArrancarCaminar"), false, 350, 250, 1.f, GrupoPasos, TEXT("RitmoArranque"));
 		ConBrazo(TEXT("Mover"), BSMover, true, 700, 0);

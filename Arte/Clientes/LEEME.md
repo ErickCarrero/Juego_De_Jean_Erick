@@ -8,3 +8,5 @@ Cuatro especies originales: **Lumbrea** (medusa farol), **Bruk** (bruto de piedr
 4. `Tools/ImportarPuerto.py` desde el editor (`PUERTO=clientes` o `PUERTO=cocina` importa solo una parte). Termina en `PUERTO_OK`.
 
 En el juego, `ClienteNave` elige la especie y el humor. Prueba: `-SinMenu -CocinaSoloQA -CocinaFotos -ClientesFotos` con un `-UserDir` nuevo; las fotos quedan en `Saved/Tira`.
+
+Bruk y Vexi tienen andar propio (`marcha_bruk` y `marcha_vexi` en `animar.py`): Bruk cae sobre cada pie y balancea el cuerpo; Vexi pisa casi en línea con el torso alto. Lumbrea y Glorp comparten `marcha`. La zancada y los 24 cuadros no cambian, así que `ClienteNave.cpp` sigue igual.

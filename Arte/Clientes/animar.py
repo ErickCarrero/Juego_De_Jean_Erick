@@ -132,7 +132,44 @@ class Cliente:
         if s.n == 'Lumbrea': s.brazo(p, 'D', (15, -13, 112 + sin(w * 2)), (.8, .6, -.5), (-.5, -.5, .5))
         if s.n == 'Bruk': p.gira('Mandibula', x=1.5 + 1.5 * sin(w * 2)); p.gira('Cabeza', y=4 * sin(w))
         rostro(p, .86, 0, .8, 0, parpadeo(t, .16, .5, .54, .9)); colgantes(p, w, 1, 0, 1); s.agua(p, w, .12)
+    def paso(s, p, t, apoyo, alto, ancho, talon, punta, rodilla):
+        """Pisada de talon a punta. ancho acerca (-) o separa (+) los pies; en el apoyo el pie va a la velocidad de ZANCADA."""
+        am = ZANCADA[s.n] * apoyo / 2; pie = []
+        for f0, l in ((0, 1), (.5, -1)):
+            u = (t + f0) % 1
+            if u < apoyo:
+                k = u / apoyo; y = -am + 2 * am * k; z = 0; g = -talon * (1 - s01(k * 5)) + punta * s01((k - .68) / .32)
+            else:
+                k = (u - apoyo) / (1 - apoyo); y = am - 2 * am * s01(k); z = alto * sin(PI * k ** .8) ** 1.3
+                g = (punta + rodilla * sin(PI * min(1, k * 1.8))) * (1 - s01(k * 1.35)) - talon * s01(k * 1.6 - .6)
+            pie.append(((ancho * l, y, z), g))
+        s.pies(p, pie[1][0], pie[0][0], pie[0][1], pie[1][1])
+    def marcha_bruk(s, p, t, lleva):
+        """Mole: cae sobre cada pie, el peso pasa de lado a lado y los brazos llegan tarde."""
+        w = t * TAU; c, l = cos(w), sin(w - .15); f = (2 * t) % 1
+        golpe = s01(f / .16) * (1 - s01((f - .16) / .62))   # hundida corta tras cada pisada
+        s.paso(p, t, .56, 9, 3.5, 11, 20, 14)
+        p.mueve('Cadera', 6.5 * l, 1.2 * golpe, -9 - 5.5 * golpe); p.gira('Cadera', z=-8 * c, y=5.5 * l, x=5)
+        p.gira('Torso', z=5 * c, y=-3 * sin(w - .5), x=2 + 2.5 * golpe); p.gira('Pecho', z=9 * cos(w - .35), y=-1.5 * sin(w - .7), x=3 + 2 * golpe)
+        p.gira('Cuello', z=-6 * cos(w - .3), x=-4); p.gira('Cabeza', y=-3.5 * sin(w - 1.), x=-4 + 4.5 * pulso((f - .1) % 1, 0, .3, .2)); p.gira('Mandibula', x=1.5 + 5 * golpe)
+        if lleva: s.lleva(p)
+        else:
+            for m, q in (('I', 1), ('D', -1)): a = cos(w - .45) * q; s.cuelga(p, m, 6, a * 25 - 6, abs(a) * 5 - 2.5 * golpe)
+    def marcha_vexi(s, p, t, lleva):
+        """Pasarela: pisa casi en linea, cadera marcada, torso alto y cabeza quieta."""
+        w = t * TAU; c, l = cos(w), sin(w - .1)
+        s.paso(p, t, .52, 13, -5.5, 8, 30, 20)
+        p.mueve('Cadera', 2.6 * l, 0, -6.5 - 1.3 * cos(2 * w - .5)); p.gira('Cadera', z=-11 * c, y=-6 * l, x=1)
+        p.gira('Torso', z=9 * c, y=6.5 * l, x=-2); p.gira('Pecho', z=8 * cos(w - .25), y=2 * l, x=-1 + 1. * cos(2 * w)); p.gira('Cuello', z=-5 * c, y=-1.5 * l, x=1); p.gira('Cabeza', z=-1.5 * c, y=-2.5 * sin(w - .5), x=-1 - 1. * cos(2 * w + .6))
+        for m, q in (('I', 1), ('D', -1)):
+            a = cos(w - .3) * q
+            if lleva: s.cuelga(p, m, 0, 9 * a, 0, True)
+            else: s.cuelga(p, m, 5, a * 16 - 1, abs(a) * 3.5); s.brazo(p, m, (4 + q, -20, 112 + q + .8 * cos(2 * w)), (1, .1, -.6), (-1, -.15, -.1), True)
+        if lleva: s.lleva(p)
     def marcha(s, p, t, lleva=False):
+        if s.n in ('Bruk', 'Vexi'):
+            w = t * TAU; (s.marcha_bruk if s.n == 'Bruk' else s.marcha_vexi)(p, t, lleva)
+            rostro(p, .82 if s.n == 'Bruk' else .74, 0, 1 if lleva else .7); colgantes(p, w, 1.5, 16, 1); s.agua(p, w, .2); return
         w = t * TAU; L = ZANCADA[s.n]; apoyo = .44; am = L * apoyo / 2; alto = {'Lumbrea': 17, 'Bruk': 12, 'Vexi': 15, 'Glorp': 14}[s.n]; pie = []
         for f0 in (0, .5):
             u = (t + f0) % 1

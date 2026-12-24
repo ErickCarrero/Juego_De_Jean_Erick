@@ -14,6 +14,7 @@ for f in sorted(src.glob('*/*.fbx')):
     if '-SoloFiloRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Filo':continue
     if '-SoloArcherRitmo' in u.SystemLibrary.get_command_line().split() and f.parent.name!='Archer':continue
     n=f.stem
+    if '-SoloReposos' in u.SystemLibrary.get_command_line().split() and n not in ('Filo_Idle','Siro_Reposo','Gesto_Saludo'):continue
     if '-SoloCarreraKatana' in u.SystemLibrary.get_command_line().split() and n!='Filo_CarreraKatana':continue
     if '-KitArcher' in u.SystemLibrary.get_command_line().split() and n not in ('Siro_Tensar','Siro_Soltar','Siro_Cenit','Siro_Repliegue','Siro_Cielo','AN_Humo'):continue
     if '-SoloAgarre' in u.SystemLibrary.get_command_line().split() and n not in ('Filo_Corte1','Filo_Corte2','Filo_Corte3','Filo_CorteFuerte','Filo_CirculoFinal','Filo_Paso'):continue
@@ -22,7 +23,7 @@ for f in sorted(src.glob('*/*.fbx')):
     target='/Game/'+folder
     path=target+'/'+n
     old=u.load_asset(path) if lib.does_asset_exist(path) else None
-    if not old:assert n in ('Filo_CarreraKatana','Siro_Daga','Siro_Soltar','Siro_Cenit','Siro_Cielo','Siro_Repliegue'),path
+    if not old:assert n in ('Filo_CarreraKatana','Siro_Daga','Siro_Soltar','Siro_Cenit','Siro_Cielo','Siro_Repliegue','Siro_Reposo'),path
     sk=old.get_editor_property('skeleton') if old else u.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin')
     props={}
     if old:
@@ -45,7 +46,7 @@ for f in sorted(src.glob('*/*.fbx')):
     for k,v in props.items():seq.set_editor_property(k,v)
     length=seq.get_play_length()
     if old:
-        if abs(length-L)>.001:
+        if abs(length-L)>.001 and n!='Filo_Idle':  # El reposo pasa de 2 a 6 s
             u.log_warning(f'RITMO_OMITIR {n} tiempo {L} {length}')
             continue
         if folder!='Fauna':

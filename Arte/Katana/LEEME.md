@@ -31,7 +31,7 @@ Después, con Unreal cerrado, `UnrealEditor-Cmd.exe` con el .uproject y `-run=py
 ```powershell
 blender -b --python-exit-code 1 -P Arte/Katana/Brazos.py -- Arte/Ritmo/Filo/Filo.blend carpeta_nueva --blend Filo.blend
 ```
-`Largos.json` guarda la duración de cada clip. En esos `.blend` los brazos quedan horneados y el IK apagado. Para importar los de Ritmo, `ImportarRitmo.py` con `-SoloFiloRitmo`.
+`Filo_EnGuardia` y `Filo_Idle` llevan además la capa de [Reposos](../Reposos/LEEME.md): si se regeneran, ejecutarla al final. `Largos.json` guarda la duración de cada clip. En esos `.blend` los brazos quedan horneados y el IK apagado. Para importar los de Ritmo, `ImportarRitmo.py` con `-SoloFiloRitmo`.
 
 ## Pruebas
 - `-game -PruebaVistas -PruebaTablas`: las líneas `TABLA` dan los centímetros y el giro de cada dash, golpe y vuelta. Con `-UseFixedTimeStep -FPS=60` salen exactos.
