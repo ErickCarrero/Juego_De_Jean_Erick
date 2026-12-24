@@ -44,7 +44,7 @@ Normales = normalize(float3(0, 0, 1) - inclina);
 // La espuma clara de la textura es mate; el resto refleja casi como un espejo.
 float espuma = smoothstep(0.25, 0.65, dot(Base, float3(0.3, 0.59, 0.11)));
 Rug = lerp(0.07, 0.55, espuma);
-Brillo = Base * lerp(0.26, 0.62, espuma);
+Brillo = Base * lerp(0.42, 0.62, espuma);
 return Base * lerp(0.55, 1.0, espuma);
 """
 
@@ -97,7 +97,8 @@ def ruido(mat, posicion, tam, y, niveles=3):
     """Ruido del motor sobre una textura 3D: tres octavas cuestan tres lecturas."""
     n = crear(mat, unreal.MaterialExpressionNoise, -1100, y, noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX3D,
               scale=1.0 / tam, levels=niveles, level_scale=2.7, turbulence=False, output_min=-1.0, output_max=1.0)
-    unir(posicion[0], posicion[1], n, "Position")
+    # El nombre de ese pin depende del origen elegido; sin nombre se usa la primera entrada, que es la posicion.
+    unir(posicion[0], posicion[1], n, "")
     return n
 
 
@@ -214,9 +215,11 @@ def clientes():
 
 def todo():
     D, M = "/Game/Distrito/", "/Game/Minas/"
-    # Puerto Madera y nave: desgaste corto. El piso queda pulido para que se lea el reflejo.
+    # Puerto Madera y nave: desgaste corto. El motor apaga el reflejo planar entre 0,2 y 0,3
+    # de rugosidad: el piso (0,78 medido en el juego) baja a 0,28 de media, un reflejo a medias.
+    # Con .27 parecia mojado. Juzgalo en interfaz_11 de -PruebaInterfaz: en la 04, sin mover la camara, no sale.
     detalle(D + "Forja/M_Forja", "local", relieve=.22, manchas=.09)
-    detalle(D + "Forja/M_ForjaPiso", "mundo", tam=170, relieve=.10, manchas=.14, varia=.16, escala=.55)
+    detalle(D + "Forja/M_ForjaPiso", "mundo", tam=170, relieve=.10, manchas=.14, varia=.05, escala=.36)
     detalle(D + "M_Distrito", "local", relieve=.22, manchas=.09)
     for n in ("BJ_Bitacora", "BJ_Calafate", "BJ_Ceramica", "AL_Carenado", "AL_Darsena", "RM_Patina"):
         detalle(D + "M_" + n, "local", relieve=.20, manchas=.10)

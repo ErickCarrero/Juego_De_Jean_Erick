@@ -10,8 +10,8 @@
 
 namespace
 {
-	// Lado del plano del motor con escala 1.
-	constexpr double LadoBase=512.;
+	// Lado del plano con escala 1: FPlanarReflectionSceneProxy usa 2000 cm a cada lado.
+	constexpr double LadoBase=4000.;
 }
 
 AEspejoJE::AEspejoJE()
