@@ -65,6 +65,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_SalirSprint = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarIzq = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GirarDer = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_Girar180Izq = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_Girar180Der = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GiroQuieto = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_GiroMover = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Reglas") bool bR_Saltar = false;
@@ -93,7 +95,13 @@ public:
 	float ManosLibres = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	float CarreraKatana = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	float PesoNinja = 0.f;
+	/** 1 = Filo (guardia media a dos manos), 0 = Archer. */
+	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
+	float PesoDosManos = 0.f;
+	/** Un montaje esta moviendo al personaje con su raiz. */
+	bool bRaizMontaje = false;
 	/** Rotacion del hueso root en espacio de la malla: giro en el sitio + inclinacion en curvas y arranques. */
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|Capas")
 	FRotator GiroRaiz = FRotator::ZeroRotator;

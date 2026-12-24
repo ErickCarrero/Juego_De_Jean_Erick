@@ -1,0 +1,32 @@
+# Filo · Combate de katana por tablas
+
+Clips hechos con las tablas de cuadros de Fred (23 de diciembre de 2026). `Katana.py` los genera en Blender sobre el rig de Filo, a 60 fps, con los cuadros de la tabla a 30 fps y empezando en 1. `Katana.blend` queda editable, con marcadores por tabla. No usa animaciones de otros juegos.
+
+| Clip | Cuadros | Avance | Contacto o ventana |
+|---|---|---|---|
+| Filo_Ataque1, 2 y 3 | 24, 26 y 34 | 75, 95 y 145 cm | 8, 9 y 13 |
+| Filo_Desvio | 18 | en el sitio | 1 a 5 |
+| Filo_Dash Frente, Atras, Izq y Der | 20 | 250 cm | invulnerable hasta el 9, ataca desde el 10 |
+| Filo_Herida Frente, Atras, Izq y Der | 18 | 40 cm | se corta desde la mitad |
+| Filo_SprintKatana | ciclo de 14 | en el sitio | pasos en 1 y 8 |
+| Filo_Giro90 y Giro180, Izq y Der | 16 y 22 | en el sitio | |
+| Filo_EnGuardia y Filo_GuardiaAlta | ciclos | en el sitio | |
+
+## En el juego
+- `AM_Katana_Combo` (Attack1, Attack2, Attack3), `AM_Filo_Dash` y `AM_Filo_Herida` usan root motion. Las secciones no están enlazadas: `ComponenteCombateJE` guarda la pulsación y salta a la siguiente, así que no hacen falta notifies de Blueprint.
+- El combo se reproduce a 1,5 veces la tabla para conservar el daño por segundo. Se cambia en `Pisar`, dentro de `UKitFilo::LlenarKatana`.
+- Con un enemigo delante, Motion Warping (`Objetivo`) ajusta el avance hasta `PasoMaximo`. Corriendo sin objetivo o en el aire se ignora la raíz y solo ataca el torso (`UComponenteCombateJE::PisaConRaiz`).
+- El dash elige una de las cuatro direcciones y Filo no da la espalda. Siempre lleva la katana en la mano.
+- La carrera con la katana en la mano usa `BS_Filo_SprintKatana`. La carrera ninja sigue con la katana envainada.
+- Los clips anteriores se conservan. El corte atrás, la picada, el Círculo de filos y Archer los siguen usando.
+
+## Regenerar
+```powershell
+blender -b --python-exit-code 1 -P Arte/Katana/Katana.py -- Arte/Katana --blend
+```
+Después, con Unreal cerrado, `UnrealEditor-Cmd.exe` con el .uproject y `-run=pythonscript -script="<ruta completa>/Arte/Katana/ImportarKatana.py" -SoloBusquedaFilo -AllowCommandletRendering -RenderOffscreen -unattended -nop4`. Comprobar `KATANA_IMPORT_OK 19`. Rehace los montajes, ABP_Filo y DA_Katana_Filo, y pisa los ajustes hechos a mano en ellos. Con `-SoloClipsKatana` solo entran los clips.
+
+## Pruebas
+- `-game -PruebaVistas -PruebaTablas`: las líneas `TABLA` dan los centímetros y el giro de cada dash, golpe y vuelta. Con `-UseFixedTimeStep -FPS=60` salen exactos.
+- `-game -PruebaVistas -PruebaAtaques`: combo quieto y corriendo. Añadir `-SinFotos -benchmark -fps=30 -dumpmovie` para grabarlo.
+- En red, `-RedVeta -RedQA -RedInvitadoQA` con `-RedComboQA` o `-RedPasoQA`: `INVITADO_RED` mide el recorrido de Filo visto desde el invitado.

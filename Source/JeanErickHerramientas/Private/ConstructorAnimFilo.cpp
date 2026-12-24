@@ -402,11 +402,11 @@ namespace ConstructorFilo
 		return BS;
 	}
 
-	UBlendSpace1D* CrearSprint(USkeleton* Esq)
+	UBlendSpace1D* CrearSprint(USkeleton* Esq, const TCHAR* Nombre = TEXT("BS_Filo_Sprint"), const TCHAR* Carrera = TEXT("Filo_SprintNinja"))
 	{
 		UBlendSpaceFactory1D* F = NewObject<UBlendSpaceFactory1D>();
 		F->TargetSkeleton = Esq;
-		UBlendSpace1D* BS = CrearOReusar<UBlendSpace1D>(TEXT("BS_Filo_Sprint"), CarpetaAnimacion, UBlendSpace1D::StaticClass(), F);
+		UBlendSpace1D* BS = CrearOReusar<UBlendSpace1D>(Nombre, CarpetaAnimacion, UBlendSpace1D::StaticClass(), F);
 		if (!BS)
 		{
 			return nullptr;
@@ -426,8 +426,8 @@ namespace ConstructorFilo
 		// marcadores R/L en los apoyos, asi la mezcla sincroniza los pies; cada una avanza a la velocidad de su
 		// muestra, asi a cualquier velocidad intermedia la zancada va con el avance real.
 		Muestras += C->AddAnimationSample(AnimManiqui(TEXT("Unarmed/Jog"), TEXT("MF_Unarmed_Jog_Fwd")), FVector(600.f, 0.f, 0.f), false) != INDEX_NONE;
-		Muestras += C->AddAnimationSample(AnimFilo(TEXT("Filo_SprintNinja")), FVector(800.f, 0.f, 0.f), false) != INDEX_NONE;
-		Anotar(FString::Printf(TEXT("BS_Filo_Sprint: %d muestras (de 2)"), Muestras));
+		Muestras += C->AddAnimationSample(AnimFilo(Carrera), FVector(800.f, 0.f, 0.f), false) != INDEX_NONE;
+		Anotar(FString::Printf(TEXT("%s: %d muestras (de 2)"), Nombre, Muestras));
 		if (Muestras != 2)
 		{
 			Fallo(TEXT("BS_Filo_Sprint no acepto todas las muestras"));
@@ -495,7 +495,7 @@ namespace ConstructorFilo
 		return M;
 	}
 
-	void PonerWarping(UAnimMontage* M, float Desde, float Hasta)
+	void PonerWarping(UAnimMontage* M, float Desde, float Hasta, bool bGirar = true)
 	{
 		if (!M)
 		{
@@ -510,7 +510,7 @@ namespace ConstructorFilo
 		Warp->WarpTargetName = TEXT("Objetivo");
 		Warp->bWarpTranslation = true;
 		Warp->bIgnoreZAxis = true;
-		Warp->bWarpRotation = true;
+		Warp->bWarpRotation = bGirar;
 		Aviso->RootMotionModifier = Warp;
 		FAnimNotifyEvent& Ev = M->Notifies.AddDefaulted_GetRef();
 		Ev.NotifyName = TEXT("MotionWarping");
@@ -627,7 +627,7 @@ namespace ConstructorFilo
 
 	// ------------------------------------------------------------------------------------ Animation Blueprint
 
-	void ArmarEstados(FMaquina& M, UBlendSpace* BSMover, UBlendSpace1D* BSSprint, UMirrorDataTable* Espejo, UPoseSearchDatabase* Biblioteca)
+	void ArmarEstados(FMaquina& M, UBlendSpace* BSMover, UBlendSpace1D* BSSprint, UBlendSpace1D* BSKatana, UMirrorDataTable* Espejo, UPoseSearchDatabase* Biblioteca)
 	{
 		UAnimSequence* Brazo = AnimFilo(TEXT("Filo_BrazoKatana"));
 
@@ -658,6 +658,18 @@ namespace ConstructorFilo
 			{
 				Unir(Variable(G, TEXT("Velocidad"), -1450, -100), Pin(Mez, TEXT("X")));
 			}
+			UEdGraphNode* Reserva = Mez;
+			if (!b2D)
+			{
+				// Katana en la mano o en la vaina: dos zancadas con las mismas marcas de pisada.
+				UAnimGraphNode_BlendSpacePlayer* Armada = Mezcla(G, BSKatana, -1150, 150, GrupoPasos);
+				Unir(Variable(G, TEXT("Velocidad"), -1450, 150), Pin(Armada, TEXT("X")));
+				auto* Dos = Nodo<UAnimGraphNode_TwoWayBlend>(G, -900, 0);
+				Unir(Salida(Armada), Pin(Dos, TEXT("A")));
+				Unir(Salida(Mez), Pin(Dos, TEXT("B")));
+				Unir(Variable(G, TEXT("PesoNinja"), -1150, 330), Pin(Dos, TEXT("Alpha")));
+				Reserva = Dos;
+			}
 			UAnimGraphNode_SequencePlayer* PBrazo = Secuencia(G, Brazo, true, -700, 150);
 			UAnimGraphNode_LayeredBoneBlend* L = Capa(G, TEXT("clavicle_r"), 0.9f, false, -340, 0);
 			if (VarPesoBrazo)
@@ -678,7 +690,7 @@ namespace ConstructorFilo
 			// En la ninja la búsqueda elegía el trote por parecido y tapaba la carrera de Filo.
 			Unir(Variable(G,b2D ? TEXT("bBusquedaActiva") : TEXT("bBusquedaSprint"),-1150,-270),Pin(Selector,TEXT("bActiveValue")));
 			Unir(Salida(Buscar),Pin(Selector,TEXT("BlendPose_0")));
-			Unir(Salida(Mez),Pin(Selector,TEXT("BlendPose_1")));
+			Unir(Salida(Reserva),Pin(Selector,TEXT("BlendPose_1")));
 			Unir(Salida(Selector), Pin(L, TEXT("BasePose")));
 			Unir(Salida(PBrazo), Pin(L, TEXT("BlendPoses_0")));
 			Unir(Salida(L), S->GetPoseSinkPinInsideState());
@@ -708,8 +720,10 @@ namespace ConstructorFilo
 			Unir(Variable(S->BoundGraph, TEXT("bFrenarEspejo"), -300, 150), Pin(Esp, TEXT("bMirror")));
 			Unir(Salida(Esp), S->GetPoseSinkPinInsideState());
 		}
-		Simple(TEXT("GirarIzq"), TEXT("Filo_GirarIzq90"), false, -300, -300);
-		Simple(TEXT("GirarDer"), TEXT("Filo_GirarDer90"), false, -300, 300);
+		Simple(TEXT("GirarIzq"), TEXT("Filo_Giro90Izq"), false, -300, -300);
+		Simple(TEXT("GirarDer"), TEXT("Filo_Giro90Der"), false, -300, 300);
+		Simple(TEXT("Girar180Izq"), TEXT("Filo_Giro180Izq"), false, -600, -300);
+		Simple(TEXT("Girar180Der"), TEXT("Filo_Giro180Der"), false, -600, 300);
 		Simple(TEXT("SaltoInicio"), TEXT("Filo_Saltar"), false, 350, -700);
 		Simple(TEXT("SaltoBucle"), TEXT("Filo_SaltoBucle"), true, 700, -700);
 		Simple(TEXT("Caida"), TEXT("Filo_Caer"), true, 1050, -700);
@@ -730,10 +744,12 @@ namespace ConstructorFilo
 		// Transiciones (prioridad: el numero mas bajo gana si hay varias a la vez).
 		M.Transicion(TEXT("Quieto"), TEXT("GirarIzq"), TEXT("bR_GirarIzq"), 0.f, 1);
 		M.Transicion(TEXT("Quieto"), TEXT("GirarDer"), TEXT("bR_GirarDer"), 0.f, 1);
+		M.Transicion(TEXT("Quieto"), TEXT("Girar180Izq"), TEXT("bR_Girar180Izq"), 0.f, 1);
+		M.Transicion(TEXT("Quieto"), TEXT("Girar180Der"), TEXT("bR_Girar180Der"), 0.f, 1);
 		M.Transicion(TEXT("Quieto"), TEXT("ArrancarCorrer"), TEXT("bR_ArrancarCorrer"), 0.1f, 2);
 		M.Transicion(TEXT("Quieto"), TEXT("ArrancarCaminar"), TEXT("bR_ArrancarCaminar"), 0.12f, 2);
 		M.Transicion(TEXT("Quieto"), TEXT("Mover"), TEXT("bR_QuietoMover"), 0.2f, 3);
-		for (const TCHAR* G : { TEXT("GirarIzq"), TEXT("GirarDer") })
+		for (const TCHAR* G : { TEXT("GirarIzq"), TEXT("GirarDer"), TEXT("Girar180Izq"), TEXT("Girar180Der") })
 		{
 			M.Transicion(G, TEXT("Mover"), TEXT("bR_GiroMover"), 0.2f, 2);
 			M.Transicion(G, TEXT("Quieto"), TEXT("bR_GiroQuieto"), 0.15f, 3);
@@ -751,7 +767,7 @@ namespace ConstructorFilo
 
 		// Saltar y caer desde cualquier estado en el piso.
 		for (const TCHAR* G : { TEXT("Quieto"), TEXT("ArrancarCorrer"), TEXT("ArrancarCaminar"), TEXT("Mover"), TEXT("Sprint"), TEXT("Frenar"),
-				 TEXT("GirarIzq"), TEXT("GirarDer"), TEXT("Aterrizar") })
+				 TEXT("GirarIzq"), TEXT("GirarDer"), TEXT("Girar180Izq"), TEXT("Girar180Der"), TEXT("Aterrizar") })
 		{
 			M.Transicion(G, TEXT("SaltoInicio"), TEXT("bR_Saltar"), 0.08f, 0);
 			M.Transicion(G, TEXT("Caida"), TEXT("bR_Caer"), 0.2f, 0);
@@ -938,7 +954,7 @@ namespace ConstructorFilo
 		return Ultimo;
 	}
 
-	UAnimBlueprint* CrearABP(USkeleton* Esq, USkeletalMesh* Malla, UBlendSpace* BSMover, UBlendSpace1D* BSSprint)
+	UAnimBlueprint* CrearABP(USkeleton* Esq, USkeletalMesh* Malla, UBlendSpace* BSMover, UBlendSpace1D* BSSprint, UBlendSpace1D* BSKatana)
 	{
 		UAnimBlueprintFactory* F = NewObject<UAnimBlueprintFactory>();
 		F->TargetSkeleton = Esq;
@@ -1011,7 +1027,7 @@ namespace ConstructorFilo
 			return ABP;
 		}
 		auto* Biblioteca = ConstruirBusqueda(Esq);
-		ArmarEstados(Maquina, BSMover, BSSprint, CrearEspejo(Esq),Biblioteca);
+		ArmarEstados(Maquina, BSMover, BSSprint, BSKatana, CrearEspejo(Esq),Biblioteca);
 		auto* Historial = Nodo<UAnimGraphNode_PoseSearchHistoryCollector>(AG,-620,-500,[](UAnimGraphNode_PoseSearchHistoryCollector* N)
 		{
 			auto* Campo = FindFProperty<FStructProperty>(N->GetClass(),TEXT("Node"));
@@ -1030,7 +1046,13 @@ namespace ConstructorFilo
 		// En reposo baja la cadera. En movimiento la locomoción conserva las piernas.
 		auto* Alerta = Secuencia(AG, AnimFilo(TEXT("Filo_EnArmas")), true, -620, -1060);
 		auto* CacheAlerta = Nodo<UAnimGraphNode_SaveCachedPose>(AG,-300,-1060,[](UAnimGraphNode_SaveCachedPose* N){ N->CacheName=TEXT("EnArmas"); });
-		Unir(Salida(Alerta),Pin(CacheAlerta,TEXT("Pose")));
+		// Filo espera con la guardia media a dos manos. Archer conserva su postura.
+		auto* Media = Secuencia(AG, AnimFilo(TEXT("Filo_EnGuardia")), true, -900, -1200);
+		auto* Postura = Nodo<UAnimGraphNode_TwoWayBlend>(AG,-460,-1060);
+		Unir(Salida(Alerta),Pin(Postura,TEXT("A")));
+		Unir(Salida(Media),Pin(Postura,TEXT("B")));
+		Unir(Variable(AG,TEXT("PesoDosManos"),-900,-1300),Pin(Postura,TEXT("Alpha")));
+		Unir(Salida(Postura),Pin(CacheAlerta,TEXT("Pose")));
 
 		auto Usar = [&](UAnimGraphNode_SaveCachedPose* Guardado, int32 X, int32 Y)
 		{
@@ -1213,7 +1235,28 @@ FString UConstructorAnimFilo::ConstruirAnimacionFilo()
 	const bool SoloGrafo = FParse::Param(FCommandLine::Get(),TEXT("SoloBusquedaFilo"));
 	UBlendSpace* BSMover = SoloGrafo ? LoadObject<UBlendSpace>(nullptr,TEXT("/Game/Personajes/Filo/Animacion/BS_Filo_Mover.BS_Filo_Mover")) : CrearMover(Esq);
 	UBlendSpace1D* BSSprint = SoloGrafo ? LoadObject<UBlendSpace1D>(nullptr,TEXT("/Game/Personajes/Filo/Animacion/BS_Filo_Sprint.BS_Filo_Sprint")) : CrearSprint(Esq);
-	if (!BSMover || !BSSprint) Fallo(TEXT("Faltan las mezclas de locomocion"));
+	UBlendSpace1D* BSKatana = CrearSprint(Esq, TEXT("BS_Filo_SprintKatana"), TEXT("Filo_SprintKatana"));
+	{
+		// Tablas de Arte/Katana. Una pulsacion toca una seccion; ComponenteCombateJE salta a la siguiente.
+		UAnimMontage* Katana = CrearMontaje(TEXT("AM_Katana_Combo"), Esq, Malla, { AnimFilo(TEXT("Filo_Ataque1")), AnimFilo(TEXT("Filo_Ataque2")), AnimFilo(TEXT("Filo_Ataque3")) },
+			{ TEXT("Attack1"), TEXT("Attack2"), TEXT("Attack3") }, SlotNormal, .05f, .22f, true);
+		if (Katana && Katana->CompositeSections.Num() == 3)
+		{
+			// El tramo de avance de cada corte, hasta el contacto (cuadros 8, 9 y 13).
+			const float Tramo[3][2] = { { 4.f, 7.f }, { 3.f, 8.f }, { 5.f, 12.f } };
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float Inicio = Katana->CompositeSections[i].GetTime();
+				PonerWarping(Katana, Inicio + Tramo[i][0]/30.f, Inicio + Tramo[i][1]/30.f, false);
+			}
+		}
+		const TArray<FName> Rumbos = { TEXT("Frente"), TEXT("Atras"), TEXT("Izq"), TEXT("Der") };
+		CrearMontaje(TEXT("AM_Filo_Dash"), Esq, Malla, { AnimFilo(TEXT("Filo_DashFrente")), AnimFilo(TEXT("Filo_DashAtras")), AnimFilo(TEXT("Filo_DashIzq")), AnimFilo(TEXT("Filo_DashDer")) },
+			Rumbos, SlotCuerpo, .035f, .18f, true);
+		CrearMontaje(TEXT("AM_Filo_Herida"), Esq, Malla, { AnimFilo(TEXT("Filo_HeridaFrente")), AnimFilo(TEXT("Filo_HeridaAtras")), AnimFilo(TEXT("Filo_HeridaIzq")), AnimFilo(TEXT("Filo_HeridaDer")) },
+			Rumbos, SlotCuerpo, .035f, .18f, true);
+	}
+	if (!BSKatana || !BSMover || !BSSprint) Fallo(TEXT("Faltan las mezclas de locomocion"));
 	if (!SoloGrafo)
 	{
 		CrearControles();
@@ -1228,9 +1271,9 @@ FString UConstructorAnimFilo::ConstruirAnimacionFilo()
 		CrearMontaje(TEXT("AM_Filo_Muerte"), Esq, Malla, { AnimManiqui(TEXT("Death"), TEXT("MM_Death_Front_01")) }, { TEXT("Muerte") }, SlotCuerpo, 0.1f, 0.3f, false);
 
 	}
-	if (BSMover && BSSprint)
+	if (BSMover && BSSprint && BSKatana)
 	{
-		if (UAnimBlueprint* ABP = CrearABP(Esq, Malla, BSMover, BSSprint))
+		if (UAnimBlueprint* ABP = CrearABP(Esq, Malla, BSMover, BSSprint, BSKatana))
 		{
 			FCompilerResultsLog Log;
 			FKismetEditorUtilities::CompileBlueprint(ABP, EBlueprintCompileOptions::None, &Log);

@@ -169,7 +169,7 @@ public:
 	float EsperaEsquivar = 0.6f;
 	float DuracionCirculo = 3.f;
 	float RadioCirculo = 450.f;
-	float VentanaParry = 0.3f;
+	float VentanaParry = 5.f / 30.f;   // cuadros 1 a 5 de Filo_Desvio
 
 	// ---------- Para la interfaz (HudFilo, MenuJuego, InterfazJE): solo lectura ----------
 	// Vida: vive en los atributos de GAS (asi reliquias y cartas pueden cambiar la vida maxima, la defensa, etc.).
@@ -538,6 +538,18 @@ private:
 	TObjectPtr<UAnimMontage> AMEsquivar;
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> AMGolpe;
+	/** Filo: dash y reaccion al dano con secciones Frente, Atras, Izq y Der (Arte/Katana). Archer usa los dos de arriba. */
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMDash;
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> AMHerida;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AnimDesvio;
+	/** Seccion segun hacia donde queda Rumbo respecto del frente. */
+	static FName SeccionRumbo(float Frente, float Rumbo);
+	void Herirse(const FVector& Hacia, bool bConRaiz);
+	/** Pasado el apoyo, moverse suelta la cola del dash o de la herida. */
+	void SoltarReaccion();
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> AMMuerte;
 	UPROPERTY()

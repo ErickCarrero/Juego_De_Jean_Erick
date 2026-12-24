@@ -54,6 +54,7 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
   pone un monstruo delante, da los objetos de la build, hace una ronda fija de 14 s (combo, fuerte, Paso, Circulo,
   combos) y anota `BUILD_RESUMEN` (dano por tipo, criticos, bajas), `ENEMIGO_GOLPE`, `FEEDBACK`; cierra sola.
 - `Tools/ActualizarKatana.py` vuelve a llenar `DA_Katana_Filo` con `LlenarKatana` (pisa ajustes manuales).
+- El combo ligero, el dash, el desvío y la reacción al daño de Filo salen de [las tablas de Arte/Katana](../../../Arte/Katana/LEEME.md). `bAvanceRaiz` en el paso de ataque cambia el avance por código por root motion.
 
 ## Enemigos (`EnemigoJE`)
 

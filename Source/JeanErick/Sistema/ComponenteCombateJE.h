@@ -148,6 +148,8 @@ private:
 	UAnimInstance* Animacion() const;
 	const TArray<FPasoAtaqueJE>* Lista(ESerieAtaqueJE S) const;
 	const FPasoAtaqueJE* PasoEnCurso() const;
+	/** Si este ataque avanza con la raiz del montaje (quieto, o yendo hacia el enemigo elegido). */
+	bool PisaConRaiz(const ACharacter* C) const;
 	bool Empezar(ESerieAtaqueJE S, int32 i);
 	/** Fin del ataque. bSoltar: la animacion se suelta ya (con la mezcla del paso) aunque no haya llegado al final. */
 	void Terminar(bool bSoltar = false);

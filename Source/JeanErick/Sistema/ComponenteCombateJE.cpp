@@ -259,6 +259,28 @@ void UComponenteCombateJE::Interrumpir()
 	MontajeEnCurso = nullptr;
 }
 
+bool UComponenteCombateJE::PisaConRaiz(const ACharacter* C) const
+{
+	const UCharacterMovementComponent* Mov = C ? C->GetCharacterMovement() : nullptr;
+	if (!Mov || !Mov->IsMovingOnGround())
+	{
+		return false;
+	}
+	// El servidor no ve el control de un jugador remoto: usa la aceleracion que llega con su movimiento.
+	FVector Pedido = DireccionPedida ? DireccionPedida() : FVector::ZeroVector;
+	if (Pedido.IsNearlyZero() && !C->IsLocallyControlled())
+	{
+		Pedido = Mov->GetCurrentAcceleration().GetSafeNormal2D();
+	}
+	if (Pedido.IsNearlyZero())
+	{
+		return true;
+	}
+	const AActor* Obj = ObjetivoAtaque.Get();
+	const FVector Hacia = Obj ? Obj->GetActorLocation() - C->GetActorLocation() : FVector::ZeroVector;
+	return Obj && Hacia.SizeSquared2D() < FMath::Square(420.f) && FVector::DotProduct(Pedido, Hacia.GetSafeNormal2D()) > .5f;
+}
+
 bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 {
 	const TArray<FPasoAtaqueJE>* L = Lista(S);
@@ -308,6 +330,7 @@ bool UComponenteCombateJE::Empezar(ESerieAtaqueJE S, int32 i)
 	MontajeEnCurso = nullptr;
 	if (UAnimInstance* Anim = Animacion())
 	{
+		Anim->SetRootMotionMode(!P.bAvanceRaiz || PisaConRaiz(C) ? ERootMotionMode::RootMotionFromMontagesOnly : ERootMotionMode::IgnoreRootMotion);
 		FAlphaBlendArgs Mezcla;
 		Mezcla.BlendOption=EAlphaBlendOption::Cubic;
 		Mezcla.BlendTime=FMath::Clamp(.092f/RitmoBase,.035f,.085f);
@@ -557,7 +580,7 @@ void UComponenteCombateJE::TickComponent(float DeltaTime, ELevelTick TickType, F
 	const float TAntes = T;
 	T += Avanza;
 
-	if (P->PasoAdelante > 0.f || P->PasoMaximo > 0.f)
+	if (!P->bAvanceRaiz && (P->PasoAdelante > 0.f || P->PasoMaximo > 0.f))
 	{
 		TickPaso(C, *P, TAntes);
 	}

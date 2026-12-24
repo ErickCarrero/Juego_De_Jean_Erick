@@ -975,7 +975,9 @@ void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlan
 	if(HasAuthority() || Salud<=0) return;
 	if(Esquiva)
 	{
-		K->TocarMontaje(K->AMEsquivar,1.2f);
+		// El invitado ya empezó su propio dash al pulsar. Repetirlo al llegar el aviso lo reiniciaba a mitad de camino.
+		if(!Cuerpo->IsLocallyControlled())
+			K->TocarMontaje(K->AMDash,1.f,UKitFilo::SeccionRumbo(Cuerpo->GetActorRotation().Yaw,(Fin-Inicio).Rotation().Yaw));
 		AudioJE::Mundo(Cuerpo,TEXT("Jugador_Esquiva"),Inicio,.58f);
 		AEfectoNiebla::Crear(GetWorld(),Inicio-FVector(0,0,75),.5f,.5f,6);
 		return;
@@ -1377,6 +1379,11 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	}
 #endif
 	if(ConRumbo) K->MarcarHerida(Rumbo);
+	if(ConRumbo && !Arquero && !K->EnCirculo() && !K->bPasajero)
+	{
+		if(K->Combate) K->Combate->Interrumpir();
+		K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
+	}
 	K->Destello=1.f;
 	K->SinDano=0.f;
 	++K->GolpesRecibidos;
@@ -2018,6 +2025,27 @@ void AExploradorVeta::Tick(float Dt)
 			const bool GuardiaQA=ParryQA || FParse::Param(FCommandLine::Get(),TEXT("RedGuardiaQA"));
 			const bool PasoRedQA=FParse::Param(FCommandLine::Get(),TEXT("RedPasoQA"));
 			const bool CirculoQA=PasoRedQA || GuardiaQA || FuerteQA || ComboQA || FParse::Param(FCommandLine::Get(),TEXT("RedCirculoQA"));
+			// -RedInvitadoQA: recorrido de Filo tal como lo ve el invitado, sea su personaje o el del compañero.
+			if(!HasAuthority() && FParse::Param(FCommandLine::Get(),TEXT("RedInvitadoQA")))
+			{
+				auto* Suyo=Arquero ? (Capitan() ? Capitan()->Cuerpo.Get() : nullptr) : Cuerpo.Get();
+				static FVector Previa=FVector::ZeroVector;
+				static float Suma=0,Vuelta=0;
+				static int32 Lapso=0;
+				if(Suyo)
+				{
+					const FVector Raiz=Suyo->GetMesh()->GetComponentLocation();
+					const float Avance=Previa.IsZero() ? 0.f : float((Raiz-Previa)|Suyo->GetActorForwardVector());
+					if(FMath::Abs(Avance)<600){ Suma+=Avance; if(Avance<0) Vuelta-=Avance; }
+					Previa=Raiz;
+				}
+				if(const int32 Ahora=int32(Hora*2); Ahora!=Lapso)
+				{
+					if(FMath::Abs(Suma)+Vuelta>1) UE_LOG(LogTemp,Display,TEXT("INVITADO_RED t=%.1f avance=%.1f retroceso=%.1f"),Ahora*.5f,Suma,Vuelta);
+					Suma=Vuelta=0;
+					Lapso=Ahora;
+				}
+			}
 			if(FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")))
 			{
 				if(!InicioQA && (Arquero || GetWorld()->GetNumPlayerControllers()==2)) InicioQA=Hora;
@@ -2049,13 +2077,13 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			else if(CirculoQA)
 			{
-				if(!Arquero && GetWorld()->GetNumPlayerControllers()==2)
+				if(!Arquero && (GetWorld()->GetNumPlayerControllers()==2 || (!HasAuthority() && FParse::Param(FCommandLine::Get(),TEXT("RedInvitadoQA")))))
 				{
 					if(!InicioQA) InicioQA=Hora;
 					const float Toma=Hora-InicioQA;
 					if(Toma>2 && PasoQA==0)
 					{
-						Cuerpo->TeleportTo(T.TransformPosition(FVector(-3660,120,104)),FRotator(0,155,0));
+						if(HasAuthority()) Cuerpo->TeleportTo(T.TransformPosition(FVector(-3660,120,104)),FRotator(0,155,0));
 						PC->SetControlRotation(FRotator(-16,155,0));
 						PasoQA=1;
 					}
@@ -2063,7 +2091,7 @@ void AExploradorVeta::Tick(float Dt)
 					{
 						if((Toma>3 && Toma<3.08f) || (Toma>3.22f && Toma<3.3f)) M|=32;
 						if((Toma>5 && Toma<5.12f) || (Toma>6 && Toma<6.12f)) M|=8;
-						if(Toma>9 && PasoQA==1)
+						if(HasAuthority() && Toma>9 && PasoQA==1)
 						{
 							const bool Gruta=FParse::Param(FCommandLine::Get(),TEXT("PasoGrutaQA"));
 							const FVector BasePaso=Mina->DesfaseGruta()+FVector(5250,0,-700);
@@ -2601,7 +2629,13 @@ void AExploradorVeta::Tick(float Dt)
 					const auto& Paso=K->Combate->Arma->ComboLigero[Indice];
 					const float Ritmo=((ComboRed>>8)&127)*.04f;
 					const bool Nuevo=(ComboVisto&255)!=(ComboRed&255) || ((ComboVisto&0x8000) && !(ComboRed&0x8000));
-					if(Nuevo) K->TocarMontaje(Paso.Montaje,Ritmo,Paso.Seccion);
+					if(Nuevo)
+					{
+						K->TocarMontaje(Paso.Montaje,Ritmo,Paso.Seccion);
+						// El avance del compañero llega por red: la raíz del clip no debe sumarlo otra vez.
+						if(auto* Anim=Cuerpo->GetMesh()->GetAnimInstance(); Anim && Paso.bAvanceRaiz)
+							Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
+					}
 					if((ComboRed&0x8000) && (Nuevo || !(ComboVisto&0x8000)))
 					{
 						K->TajoDelCombo(FMath::Clamp(Paso.Visual,0,2));

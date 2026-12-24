@@ -211,3 +211,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Veta-9 · Remache
 
 [Remache](Arte/Minas/Remache/LEEME.md) contiene el carro de expedición y las tolvas en Blender. Revisa `-ValidarVeta -FotosRemache` con un perfil de prueba, `-RemacheArcher` para Archer y `-RemacheOriginal` para comparar. Los cuatro depósitos siguen en las posiciones de Ferrocarril. Verifica `Posiciones.py --verificar` y las pruebas de tren, manillar, carga y regreso antes de reimportar los paquetes propios de Remache.
+
+## Filo · Katana por tablas
+
+[Katana](Arte/Katana/LEEME.md) contiene el combo de tres cortes, el dash en cuatro direcciones, el desvío, la reacción al daño, la carrera armada y los giros, con las tablas de cuadros de Fred. Revisa `-PruebaVistas -PruebaTablas` y `-PruebaVistas -PruebaAtaques`. Los clips anteriores siguen en uso en el corte atrás, la picada, el Círculo y Archer.
