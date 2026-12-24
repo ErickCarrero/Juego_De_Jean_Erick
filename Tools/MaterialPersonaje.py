@@ -112,6 +112,8 @@ def crear_base(texturas):
     P = unreal.MaterialProperty
     for o, s, p in [(base, "", P.MP_BASE_COLOR), (luz, "", P.MP_EMISSIVE_COLOR), (rug, "", P.MP_ROUGHNESS), (mapas["ORM"], "B", P.MP_METALLIC), (mapas["Normal"], "RGB", P.MP_NORMAL)]:
         assert mel.connect_material_property(o, s, p), str(p)
+    import MejorarMateriales
+    MejorarMateriales.piel_personajes(mat)
     mel.recompile_material(mat)
     assert eal.save_loaded_asset(mat, only_if_is_dirty=False)
     return mat

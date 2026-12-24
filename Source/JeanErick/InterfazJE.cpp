@@ -1,4 +1,7 @@
 #include "InterfazJE.h"
+#include "HAL/IConsoleManager.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
 #include "InternetVeta.h"
 #include "AudioJE.h"
 #include "MovimientoFilo.h"
@@ -136,6 +139,24 @@ void FOpcionesJE::Guardar() const
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
+// Sol del nivel con penumbra: nítida junto al objeto y más blanda al alejarse.
+static void SombrasSuaves(UWorld* Mundo,bool bSuaves)
+{
+	if(auto* Filtro=IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.FilterMethod")))
+		Filtro->Set(bSuaves?1:0,ECVF_SetByGameSetting);
+	int32 Soles=0;
+	for(TActorIterator<ADirectionalLight> It(Mundo);It;++It)
+	{
+		auto* Sol=Cast<UDirectionalLightComponent>(It->GetLightComponent());
+		if(!Sol) continue;
+		Sol->SetLightSourceAngle(bSuaves?2.4f:.5357f);
+		Sol->ContactShadowLength=bSuaves?.03f:0.f;
+		Sol->MarkRenderStateDirty();
+		++Soles;
+	}
+	UE_LOG(LogTemp,Display,TEXT("SOMBRAS_SUAVES activas=%d soles=%d"),bSuaves,Soles);
+}
+
 void UInterfazJE::AplicarOpciones()
 {
 	const FOpcionesJE& O = FOpcionesJE::Get();
@@ -165,11 +186,14 @@ void UInterfazJE::AplicarOpciones()
 			P.bOverride_ScreenSpaceReflectionQuality=true; P.ScreenSpaceReflectionQuality=Alto?80.f:44.f;
 			P.bOverride_ScreenSpaceReflectionIntensity=true; P.ScreenSpaceReflectionIntensity=Alto?74.f:48.f;
 			P.bOverride_ScreenSpaceReflectionMaxRoughness=true; P.ScreenSpaceReflectionMaxRoughness=Alto?.68f:.44f;
-			P.bOverride_AmbientOcclusionIntensity=true; P.AmbientOcclusionIntensity=Rapido?.28f:.78f;
-			P.bOverride_AmbientOcclusionRadius=true; P.AmbientOcclusionRadius=58.f;
+			P.bOverride_AmbientOcclusionIntensity=true; P.AmbientOcclusionIntensity=Rapido?.4f:.9f;
+			P.bOverride_AmbientOcclusionRadius=true; P.AmbientOcclusionRadius=72.f;
 			P.bOverride_AmbientOcclusionRadiusInWS=true; P.AmbientOcclusionRadiusInWS=true;
 			P.bOverride_AmbientOcclusionQuality=true; P.AmbientOcclusionQuality=Rapido?20.f:(Alto?85.f:52.f);
-			P.bOverride_BloomIntensity=true; P.BloomIntensity=Rapido?.18f:(Alto?.61f:.44f);
+			// El umbral deja el halo a lámparas, cristales y hologramas, sin velar las paredes claras.
+			P.bOverride_BloomIntensity=true; P.BloomIntensity=Rapido?.24f:(Alto?.88f:.68f);
+			P.bOverride_BloomThreshold=true; P.BloomThreshold=.9f;
+			P.bOverride_BloomSizeScale=true; P.BloomSizeScale=Alto?5.f:4.4f;
 			P.bOverride_FilmGrainIntensity=true; P.FilmGrainIntensity=Alto?.055f:0.f;
 			P.bOverride_WhiteTemp=true; P.WhiteTemp=6250.f;
 			P.bOverride_FilmSlope=true; P.FilmSlope=.86f;
@@ -179,6 +203,7 @@ void UInterfazJE::AplicarOpciones()
 			P.bOverride_AutoExposureSpeedDown=true; P.AutoExposureSpeedDown=1.65f;
 			P.bOverride_LensFlareIntensity=true; P.LensFlareIntensity=Alto?.13f:0.f;
 			UE_LOG(LogTemp,Display,TEXT("ORBITAL perfil=%d GI=%d reflejos=%d"),O.PerfilLuz,int32(P.DynamicGlobalIlluminationMethod),int32(P.ReflectionMethod));
+			SombrasSuaves(GetWorld(),!Rapido);
 		}
 	}
 }

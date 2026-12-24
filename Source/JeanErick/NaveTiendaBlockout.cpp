@@ -8,6 +8,7 @@
 #include "Sistema/DanoJE.h"
 #include "AudioJE.h"
 #include "Forja.h"
+#include "EspejoJE.h"
 #include "ArteOrbital.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ComponenteProgresionJE.h"
@@ -3600,6 +3601,9 @@ void ANaveTiendaBlockout::BeginPlay()
 			Aplique->RegisterComponent();
 		}
 		KitInterior.Montar();
+		// Piso pulido. El plano va a ras de la cara superior de las planchas.
+		if(auto* Plancha=Distrito::Buscar(TEXT("F9Plancha")))
+			AEspejoJE::Crear(this,FVector(0,0,1.12+Plancha->GetBoundingBox().Max.Z),FVector2D(4800,2700),528.f,5200.f,60.f);
 	}
 	else
 	{
