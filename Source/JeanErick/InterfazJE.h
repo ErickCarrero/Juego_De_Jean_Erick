@@ -69,6 +69,17 @@ public:
 	void Sonar(const TCHAR* Nombre) const;
 
 	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	// Panel de pruebas (F7): queda a la vista mientras se juega. F7 alterna entre jugar y ajustar con el raton.
+	void AbrirLab();
+	void CerrarLab();
+	void CursorLab(bool Si);
+	void CongelarLab();
+	void PedirLab();
+	void PedirCerrarLab();
+	bool LabConCursor() const { return bLabCursor; }
+	bool VerPercepcion=false;
+	FName EnemigoLab=TEXT("Acechador");
+	TMap<FString,bool> GruposLab;
 	enum class EPrueba { Herir, Curar, Recargar, Pacifico, Marcar, Volver, Inicio, FPS };
 	void Probar(EPrueba Accion);
 	enum class ELab { Campo, Equipo, Reliquias, Llaves, Atributos, Fauna, Viaje, Monitor };
@@ -79,6 +90,7 @@ public:
 	void FinVueloLab();
 	void TickLab();
 	void HerramientaLab(ELab Tipo,int32 Id);
+	int32 PaginaLab=int32(ELab::Fauna);
 	float ValorLab(ELab Pag,int32 Id,bool Original=false) const;
 	void AjustarLab(ELab Pag,int32 Id,float Valor);
 	void ProbarCatalogo(ELab Tipo,int32 Id,class UDatosObjetoJE* Objeto=nullptr);
@@ -114,6 +126,9 @@ private:
 	float EsperaMusica=0, ColaCombate=0;
 	TSharedPtr<SMenuJuego> Menu;
 	TSharedPtr<SWidget> MenuEnPantalla;
+	TSharedPtr<SMenuJuego> PanelLab;
+	TSharedPtr<SWidget> PanelLabEnPantalla;
+	bool bLabCursor = false;
 	TFunction<void()> Pendiente;
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camara;

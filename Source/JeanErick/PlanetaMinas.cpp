@@ -1843,13 +1843,6 @@ void APlanetaMinas::CrearTrampa(FVector P)
 	FTrampaVeta& T=Trampas.AddDefaulted_GetRef();
 	T.Pos=P;
 	T.Modelo=PiezaBotin(this,TEXT("Mina"),P,-1);
-	T.Pulso=NewObject<UStaticMeshComponent>(this);
-	T.Pulso->SetupAttachment(Raiz);
-	T.Pulso->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Botin/SM_Bio_Cerco.SM_Bio_Cerco")));
-	T.Pulso->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	T.Pulso->SetCastShadow(false);
-	T.Pulso->SetVisibility(false);
-	T.Pulso->RegisterComponent();
 }
 
 void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
@@ -1873,7 +1866,6 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 	for(auto& T:Trampas)
 	{
 		if(T.Modelo.IsValid()) T.Modelo->DestroyComponent();
-		if(T.Pulso.IsValid()) T.Pulso->DestroyComponent();
 	}
 	for(auto& L:Sueltas)
 	{
@@ -2456,8 +2448,7 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 			for(auto& T:Trampas)
 			{
 				if(T.Modelo.IsValid()) T.Modelo->DestroyComponent();
-				if(T.Pulso.IsValid()) T.Pulso->DestroyComponent();
-			}
+					}
 			Trampas.Reset();
 			for(const FVector4& Estado:*Replica)
 			{
@@ -2498,15 +2489,10 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 		else if(Estado<0) T.Reloj=.78f;
 		else T.Reloj=FMath::Min(.77f,FMath::Max(float(Estado),T.Reloj+Dt));
 		const float Frac=FMath::Min(T.Reloj/.78f,1.f);
-		T.Pulso->SetVisibility(true);
-		T.Pulso->SetRelativeScale3D(FVector(1.82,1.82,2+2*Frac));
-		T.Pulso->SetRelativeRotation(FRotator(0,Frac*Frac*95,0));
-		T.Pulso->SetRelativeLocation(T.Pos+FVector(0,0,8));
 		T.Modelo->SetRelativeLocation(T.Pos+FVector(0,0,8*Frac));
 		if(Frac>=1)
 		{
 			T.Reloj=-1;
-			T.Pulso->SetVisibility(false);
 			T.Modelo->SetVisibility(false);
 			for(APawn* Afectado : Alcanzados)
 			{
@@ -2704,15 +2690,6 @@ void APlanetaMinas::MisionesVeta(TArray<TPair<FString,bool>>& Filas) const
     if(!bPacifico) Filas.Emplace(TEXT("Caza en la Sima · Nahra"),bNahraVencida);
 }
 
-bool APlanetaMinas::EnRadioDeMina(const AActor* Jugador) const
-{
-	if(!Jugador || Trampas.IsEmpty()) return false;
-	const FVector Pie=GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation()-FVector(0,0,Jugador->GetSimpleCollisionHalfHeight()));
-	for(const auto& T:Trampas)
-		if(T.Reloj>0 && FMath::Abs(Pie.Z-T.Pos.Z)<106 && FVector::DistSquared2D(Pie,T.Pos)<=182*182) return true;
-	return false;
-}
-
 FString APlanetaMinas::ObjetivoMina(bool Resumen) const
 {
 	if(auto* P=UGameplayStatics::GetPlayerPawn(this,0))
@@ -2809,11 +2786,11 @@ void APlanetaMinas::MedirMinaQA(APawn* P)
 	auto Alerta=MakeShared<bool>(false);
 	FTimerHandle A,B;
 	GetWorldTimerManager().SetTimer(A,FTimerDelegate::CreateWeakLambda(this,[this,I,Alerta](){
-		*Alerta=Trampas.IsValidIndex(I) && Trampas[I].Reloj>0 && Trampas[I].Pulso.IsValid() && Trampas[I].Pulso->IsVisible();
+		*Alerta=Trampas.IsValidIndex(I) && Trampas[I].Reloj>0;
 	}),.33f,false);
 	GetWorldTimerManager().SetTimer(B,FTimerDelegate::CreateWeakLambda(this,[this,I,K,Alerta,Antes](){
 		if(!IsValid(K) || !Trampas.IsValidIndex(I) || !Trampas[I].Modelo.IsValid()) return;
-		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa aviso=%d vida %.1f -> %.1f consumida=%d"),*Alerta,Antes,K->VidaActual(),Trampas[I].Reloj<0 && !Trampas[I].Modelo->IsVisible());
+		UE_LOG(LogTemp,Display,TEXT("VETA_QA trampa mecha=%d vida %.1f -> %.1f consumida=%d"),*Alerta,Antes,K->VidaActual(),Trampas[I].Reloj<0 && !Trampas[I].Modelo->IsVisible());
 	}),.94f,false);
 }
 

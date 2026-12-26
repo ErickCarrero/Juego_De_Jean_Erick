@@ -1,4 +1,6 @@
 #include "EnemigoJE.h"
+#include "AjustesEnemigoJE.h"
+#include "DrawDebugHelpers.h"
 #include "../IdiomaJE.h"
 #include "EfectosFab.h"
 #include "MovimientoFilo.h"
@@ -147,6 +149,12 @@ void AEnemigoJE::BeginPlay()
 		DatosEnUso = NewObject<UDatosEnemigoJE>(this, TEXT("DatosPorDefecto"));
 		LlenarDatosPorDefecto(DatosEnUso);
 	}
+	if (const FName Clave = ClaveAjustes(); !Clave.IsNone())
+	{
+		// Copia propia: los ajustes no deben tocar el Data Asset.
+		if (Datos) DatosEnUso = DuplicateObject<UDatosEnemigoJE>(Datos, this);
+		AjustesEnemigoJE::Aplicar(Clave, *DatosEnUso);
+	}
 	if (UStaticMesh* M = DatosEnUso->Malla.LoadSynchronous())
 	{
 		Malla->SetStaticMesh(M);
@@ -171,7 +179,7 @@ void AEnemigoJE::BeginPlay()
 		if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
 	}
 	Casa = GetActorLocation();
-	bFaunaLocal = Cast<APlanetaMinas>(GetOwner()) && Tipo()!=ETipoEnemigoJE::MiniJefe;
+	bFaunaLocal = bNavegaSiempre || Cast<APlanetaMinas>(GetOwner());
 	DestinoRonda = ControlAvance = Casa;
 	if(HasAuthority()) Vida = DatosEnUso->VidaMax;
 	AguanteActual = DatosEnUso->Aguante;
@@ -323,8 +331,13 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && (Kit->EnGracia() || Kit->EnHumo())) continue;
 		const FVector Dif = P->GetActorLocation()-GetActorLocation();
 		const float Dd = Dif.SizeSquared2D();
-		const float Radio = P == Objetivo.Get() ? DatosEnUso->RadioOlvido : DatosEnUso->RadioDeteccion;
-		if (Dd < MejorDist && Dd <= FMath::Square(Radio) && DentroDelTerritorio(P) && FMath::Abs(Dif.Z-85.) <= 320. && VistaLibre(P))
+		const bool Alerta = P == Objetivo.Get() || Tiempo < HastaRastro;
+		const float Radio = Alerta || Tiempo < HastaProvocado ? FMath::Max(DatosEnUso->RadioOlvido,DatosEnUso->RadioDeteccion) : DatosEnUso->RadioDeteccion;
+		if (Dd >= MejorDist || Dd > FMath::Square(Radio) || FMath::Abs(Dif.Z-85.) > DatosEnUso->AlturaVision) continue;
+		// Tranquilo solo ve lo que tiene delante. A menos de cuatro metros se da cuenta igual.
+		if (!Alerta && Dd > FMath::Square(400.f) && DatosEnUso->AnguloVision < 359.f &&
+			FVector::DotProduct(GetActorForwardVector(),Dif.GetSafeNormal2D()) < FMath::Cos(FMath::DegreesToRadians(DatosEnUso->AnguloVision*.5f))) continue;
+		if (DentroDelTerritorio(P) && VistaLibre(P))
 		{
 			MejorDist = Dd;
 			Mejor = P;
@@ -385,8 +398,8 @@ void AEnemigoJE::EmitirVoz(FName Evento,float Ganancia) const
 
 bool AEnemigoJE::DentroDelTerritorio(const APawn* P) const
 {
-	if (!bFaunaLocal || Tipo()==ETipoEnemigoJE::Jefe) return true;
-	const float Radio = EsVoladorVeta() ? 2450.f : UsaProyectilVeta() ? 1460.f : 2650.f;
+	const float Radio = DatosEnUso->Territorio;
+	if (!bFaunaLocal || Radio <= 0.f || Tiempo < HastaProvocado) return true;
 	return FVector::DistSquared2D(P->GetActorLocation(),Casa) <= FMath::Square(Radio);
 }
 
@@ -394,9 +407,9 @@ bool AEnemigoJE::DentroDelTerritorio(const APawn* P) const
 // queda como objetivo hasta que la comprobacion visual habitual lo encuentre.
 void AEnemigoJE::InvestigarCarrera()
 {
-	if(Tiempo<ProximaEscucha || Tiempo<HastaRastro || Golpeado>0) return;
+	if(DatosEnUso->RadioOido<=0 || Tiempo<ProximaEscucha || Tiempo<HastaRastro || Golpeado>0) return;
 	ProximaEscucha=Tiempo+.35f;
-	double Mejor=FMath::Square(1910.);
+	double Mejor=FMath::Square(double(DatosEnUso->RadioOido));
 	APawn* Fuente=nullptr;
 	for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
 	{
@@ -411,15 +424,75 @@ void AEnemigoJE::InvestigarCarrera()
 		Fuente=P;
 	}
 	if(!Fuente) return;
-	UltimaVista=Fuente->GetActorLocation();
-	HastaRastro=Tiempo+2.35f;
-	ProximaEscucha=Tiempo+4.4f;
-	ControlAvance=GetActorLocation();
-	RevisarAvance=Tiempo+.7f;
-	DestinoRonda=Casa;
-	SiguienteRonda=HastaRastro+1;
+	SeguirPista(Fuente->GetActorLocation(),FMath::Max(2.35f,DatosEnUso->Memoria*.5f));
+	ProximaEscucha=Tiempo+1.2f;
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
 		UE_LOG(LogTemp,Display,TEXT("SIMA ruido %.0f"),FMath::Sqrt(Mejor));
+}
+
+void AEnemigoJE::SeguirPista(const FVector& Donde, float Segundos)
+{
+	UltimaVista=Donde;
+	bRevisoRastro=false;
+	HastaRastro=FMath::Max(HastaRastro,Tiempo+Segundos);
+	ControlAvance=GetActorLocation();
+	RevisarAvance=Tiempo+.9f;
+	DestinoRonda=Casa;
+	SiguienteRonda=HastaRastro+.6f;
+}
+
+// Quien descubre a un jugador se lo cuenta a los de cerca: van a mirar, pero lo tienen que ver ellos mismos.
+void AEnemigoJE::Alertar(APawn* P)
+{
+	if(!P || DatosEnUso->RadioAlerta<=0) return;
+	for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+	{
+		AEnemigoJE* Otro=*It;
+		if(Otro==this || !Otro->bFaunaLocal || !Otro->EstaVivo() || !Otro->DatosEnUso || Otro->Objetivo.IsValid() || Otro->Tiempo<Otro->HastaRastro) continue;
+		if(FVector::DistSquared(Otro->GetActorLocation(),GetActorLocation())>FMath::Square(double(DatosEnUso->RadioAlerta)) || !Otro->DentroDelTerritorio(P)) continue;
+		Otro->SeguirPista(P->GetActorLocation(),Otro->DatosEnUso->Memoria*.7f);
+	}
+}
+
+void AEnemigoJE::Reajustar(const FParametroEnemigoJE& P, float V)
+{
+	if(!DatosEnUso) return;
+	const float Fraccion=Vida/FMath::Max(1.f,VidaMaxima());
+	P.Escribir(*DatosEnUso,V);
+	if(!HasAuthority()) return;
+	if(Estado!=EEstadoEnemigoJE::Muerto) Vida=FMath::Max(.01f,Fraccion*VidaMaxima());
+	AguanteActual=FMath::Min(AguanteActual,DatosEnUso->Aguante);
+	ProximaPercepcion=0.f;
+}
+
+AEnemigoJE::EMente AEnemigoJE::Mente() const
+{
+	if(!EstaVivo()) return EMente::Fuera;
+	if(Estado==EEstadoEnemigoJE::Telegrafiando || Estado==EEstadoEnemigoJE::Atacando) return EMente::Ataca;
+	if(Objetivo.IsValid()) return EMente::Persigue;
+	if(Tiempo<HastaRastro) return EMente::Busca;
+	return bFaunaLocal && Tipo()!=ETipoEnemigoJE::Jefe && FVector::Dist2D(GetActorLocation(),Casa)>450. ? EMente::Vuelve : EMente::Tranquilo;
+}
+
+void AEnemigoJE::DibujarPercepcion() const
+{
+#if ENABLE_DRAW_DEBUG
+	if(!EstaVivo() || !DatosEnUso) return;
+	const FVector P=GetActorLocation()+FVector(0,0,14);
+	auto Aro=[this](const FVector& C,float R,const FColor& Color){
+		if(R>1.f) DrawDebugCircle(GetWorld(),C,R,72,Color,false,-1.f,0,5.f,FVector::ForwardVector,FVector::RightVector,false);
+	};
+	const EMente M=Mente();
+	const FColor Tono=M==EMente::Ataca ? FColor::Red : M==EMente::Persigue ? FColor::Orange : M==EMente::Busca ? FColor::Yellow : FColor(60,235,190);
+	Aro(P,DatosEnUso->RadioDeteccion,Tono);
+	Aro(P,DatosEnUso->RadioOido,FColor(110,150,255));
+	if(bFaunaLocal) Aro(Casa+FVector(0,0,14),DatosEnUso->Territorio,FColor(130,130,130));
+	if(DatosEnUso->AnguloVision<359.f)
+		for(float S:{-.5f,.5f})
+			DrawDebugLine(GetWorld(),P,P+GetActorForwardVector().RotateAngleAxis(DatosEnUso->AnguloVision*S,FVector::UpVector)*DatosEnUso->RadioDeteccion,Tono,false,-1.f,0,5.f);
+	if(const APawn* O=Objetivo.Get()) DrawDebugLine(GetWorld(),P+FVector(0,0,80),O->GetActorLocation(),Tono,false,-1.f,0,3.f);
+	else if(M==EMente::Busca) DrawDebugLine(GetWorld(),P+FVector(0,0,60),bRevisoRastro ? PuntoBusqueda : UltimaVista,Tono,false,-1.f,0,3.f);
+#endif
 }
 
 void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
@@ -442,16 +515,30 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 		RevisarAvance = Tiempo+.7f;
 		ControlAvance = Aqui;
 	}
-	const FVector Meta = Rastro ? UltimaVista : Volver ? Casa : DestinoRonda;
+	// Ya llego a donde lo vio: revisar los alrededores en vez de quedarse parado.
+	if (Rastro && !bRevisoRastro && FVector::DistSquared2D(Aqui,UltimaVista)<FMath::Square(Guardia ? 160. : 90.))
+	{
+		bRevisoRastro = true;
+		PuntoBusqueda = Aqui;
+	}
+	if (Rastro && bRevisoRastro && (FVector::DistSquared2D(Aqui,PuntoBusqueda)<FMath::Square(80.) || Tiempo>=SiguienteRonda))
+	{
+		const float Angulo = FMath::FRandRange(-PI,PI);
+		PuntoBusqueda = UltimaVista + FVector(FMath::Cos(Angulo),FMath::Sin(Angulo),0)*FMath::FRandRange(220.f,620.f);
+		SiguienteRonda = Tiempo+2.6f;
+		RevisarAvance = Tiempo+.9f;
+		ControlAvance = Aqui;
+	}
+	const FVector Meta = Rastro ? (bRevisoRastro ? PuntoBusqueda : UltimaVista) : Volver ? Casa : DestinoRonda;
 	const FVector Delta = Meta-Aqui;
 	const float Distancia = Delta.Size2D();
-	const float Margen = Rastro ? (Guardia ? 425.f : 65.f) : 15.f;
+	const float Margen = Rastro ? 60.f : 15.f;
 	if (Distancia > 1.f && Distancia <= Margen)
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(),Delta.GetSafeNormal2D().Rotation(),Dt,5.f));
 	FVector Paso = FVector::ZeroVector;
 	if (Distancia > Margen)
 	{
-		const float Ritmo = Rastro ? .84f : Volver ? .68f : Aire ? .51f : .41f;
+		const float Ritmo = Rastro ? (Tiempo<HastaRastreo ? 1.f : DatosEnUso->RitmoBusqueda) : Volver ? .68f : Aire ? .51f : .41f;
 		const FVector Directo=Delta.GetSafeNormal2D();
 		FVector Rumbo=RumboVeta(Meta,Directo);
 		// Una puerta puede cerrar la proyección larga de la ruta. Durante la
@@ -469,13 +556,18 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 			// Si una pared corta la ruta, interrumpir la búsqueda en vez de empujarla.
 			if (FVector::DistSquared2D(Aqui,ControlAvance)<144.)
 			{
-				HastaRastro = -1.f;
 				DestinoRonda = Aqui;
-				SiguienteRonda = Tiempo + 1.2f;
 				Paso = FVector::ZeroVector;
+				if (Rastro)
+				{
+					// Probar por otro lado hasta que se acabe la memoria.
+					bRevisoRastro = true;
+					SiguienteRonda = Tiempo;
+				}
+				else SiguienteRonda = Tiempo + 1.2f;
 			}
 			ControlAvance = Aqui;
-			RevisarAvance = Tiempo+.7f;
+			RevisarAvance = Tiempo+.9f;
 		}
 	}
 	if (Aire)
@@ -594,6 +686,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if(Kit && (Kit->EnHumo() || Kit->EnGracia()))
 		{
 			Objetivo.Reset();
+			Rastreado.Reset();
+			HastaRastreo=HastaProvocado=-1.f;
 			if(AcechaEnSima()) { HastaRastro=-1.f; FinAcecho=0.f; }
 			ProximaPercepcion=Tiempo;
 		}
@@ -615,7 +709,10 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			if(bFaunaLocal)
 			{
 				UltimaVista=Objetivo->GetActorLocation();
-				HastaRastro=Tiempo+(EsVoladorVeta()?2.6f:1.6f);
+				bRevisoRastro=false;
+				Rastreado=Objetivo;
+				HastaRastreo=Tiempo+DatosEnUso->Rastreo;
+				HastaRastro=HastaRastreo+DatosEnUso->Memoria;
 			}
 		}
 	}
@@ -624,10 +721,11 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 		const bool NuevoContacto=!Objetivo.IsValid() && Tiempo>=HastaRastro;
 		Objetivo = BuscarObjetivo();
-		if(bFaunaLocal && AcechaEnSima())
+		if(bFaunaLocal)
 		{
 			if(!Objetivo.IsValid()) InvestigarCarrera();
-			else if(NuevoContacto && Estado==EEstadoEnemigoJE::Quieto)
+			else if(NuevoContacto) Alertar(Objetivo.Get());
+			if(AcechaEnSima() && Objetivo.IsValid() && NuevoContacto && Estado==EEstadoEnemigoJE::Quieto)
 			{
 				FinAcecho=Tiempo+1.35f;
 				if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
@@ -638,13 +736,26 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		{
 			if (Objetivo.IsValid())
 			{
-				// No actualizar esta posición mientras la presa esté tras cobertura.
 				UltimaVista = Objetivo->GetActorLocation();
-				HastaRastro = Tiempo + (EsVoladorVeta() ? 2.6f : UsaProyectilVeta() ? 1.6f : 3.4f);
+				bRevisoRastro = false;
+				Rastreado = Objetivo;
+				HastaRastreo = Tiempo + DatosEnUso->Rastreo;
+				HastaRastro = HastaRastreo + DatosEnUso->Memoria;
 				ControlAvance = GetActorLocation();
 				RevisarAvance = Tiempo + .65f;
 				DestinoRonda = Casa;
 				SiguienteRonda = HastaRastro + .6f;
+			}
+			else if (APawn* Pista = Rastreado.Get())
+			{
+				// Un momento despues de perderlo todavia sabe por donde va. Luego solo queda el ultimo lugar.
+				const auto* K = Pista->FindComponentByClass<UKitFilo>();
+				if (Tiempo >= HastaRastreo || (K && (K->EstaMuerto() || K->EnHumo() || K->EnGracia())) || !DentroDelTerritorio(Pista)) Rastreado.Reset();
+				else
+				{
+					UltimaVista = Pista->GetActorLocation();
+					bRevisoRastro = false;
+				}
 			}
 			bZonaActiva = Objetivo.IsValid() || HastaRastro > Tiempo;
 			for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator(); It && !bZonaActiva; ++It)
@@ -655,8 +766,14 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		ProximaPercepcion = Tiempo + (Objetivo.IsValid() ? .09f : .22f) + .004f*(GetUniqueID()%9);
 		Separacion = FVector::ZeroVector;
+		bRodea = false;
 		if (Objetivo.IsValid())
 		{
+			// Con otro ya encima del mismo jugador, entrar por el costado en vez de hacer fila.
+			if (!UsaProyectilVeta())
+				for (TActorIterator<AEnemigoJE> It(GetWorld()); It && !bRodea; ++It)
+					bRodea = *It!=this && It->Objetivo==Objetivo && It->EstaVivo() && !It->UsaProyectilVeta()
+						&& It->GetSquaredDistanceTo(Objetivo.Get()) < GetSquaredDistanceTo(Objetivo.Get());
 			if (const USubsistemaCombateJE* Sub = USubsistemaCombateJE::De(this))
 			{
 				for (const AActor* Otro : Sub->EnArco(GetActorLocation(),GetActorForwardVector(),135.f,-1.f,this))
@@ -699,7 +816,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 	case EEstadoEnemigoJE::Quieto:
 		if (!Jugador && bFaunaLocal && Golpeado<=0.f) Explorar(DeltaSeconds,Desplazar);
-		if (Jugador && Dist < DatosEnUso->RadioDeteccion)
+		if (Jugador)
 		{
 			Estado = EEstadoEnemigoJE::Persiguiendo;
 			if (DatosEnUso->Tipo == ETipoEnemigoJE::MiniJefe || DatosEnUso->Tipo == ETipoEnemigoJE::Jefe)
@@ -711,7 +828,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 
 	case EEstadoEnemigoJE::Persiguiendo:
 	{
-		if (!Jugador || Dist > DatosEnUso->RadioOlvido)
+		if (!Jugador)
 		{
 			QuitarBarraJefe();
 			Estado = EEstadoEnemigoJE::Quieto;
@@ -721,7 +838,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		{
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
 		}
-		float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*.82f : DistanciaDeseada(Dist);
+		float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*DatosEnUso->DistanciaTirador : DistanciaDeseada(Dist);
 		// Aunque esté a distancia de carga, buscar el puente si falta suelo entre ambos.
 		FVector FinCarga;
 		const bool CargaCortada=bFaunaLocal && !UsaProyectilVeta() && Dist<=Deseada && Dist>155.f
@@ -746,7 +863,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			// Cortar el paso a quien corre de lado sin abandonar el camino transitable.
 			const FVector Adelanto=UsaProyectilVeta() ? FVector::ZeroVector :
 				Jugador->GetVelocity().GetClampedToMaxSize2D(560.)*FMath::Clamp((Dist-Deseada)/1250.f,0.f,.32f);
-			const FVector Directo = ((Hacia+Adelanto).GetSafeNormal2D()+Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
+			const FVector Costado=bRodea ? FVector(-Hacia.Y,Hacia.X,0).GetSafeNormal2D()*(GetUniqueID()%2 ? .6 : -.6)*FMath::SmoothStep(260.f,700.f,Dist) : FVector::ZeroVector;
+			const FVector Directo = ((Hacia+Adelanto).GetSafeNormal2D()+Costado+Separacion.GetClampedToMaxSize(.85)).GetSafeNormal2D();
 			const FVector Rumbo = RumboVeta(Jugador->GetActorLocation(),Directo);
 			if (bFaunaLocal && !Rumbo.IsNearlyZero() && FVector::DotProduct(Directo,Rumbo)<.99)
 				SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),DeltaSeconds,16.f));
@@ -1091,6 +1209,16 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return Hecho;
 	}
 	RevisarFase();
+	// Un golpe delata a quien lo dio, aunque este lejos o a la espalda.
+	if (APawn* Agresor = Cast<APawn>(Info.Causante); Agresor && bFaunaLocal && !Objetivo.IsValid())
+	{
+		HastaProvocado = Tiempo + DatosEnUso->Rastreo + DatosEnUso->Memoria;
+		Rastreado = Agresor;
+		HastaRastreo = Tiempo + DatosEnUso->Rastreo;
+		SeguirPista(Agresor->GetActorLocation(), DatosEnUso->Rastreo + DatosEnUso->Memoria);
+		Alertar(Agresor);
+		ProximaPercepcion = 0.f;
+	}
 	if (Estado == EEstadoEnemigoJE::Quieto)
 	{
 		Estado = EEstadoEnemigoJE::Persiguiendo;

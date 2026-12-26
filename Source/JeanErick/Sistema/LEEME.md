@@ -70,6 +70,22 @@ Las carpetas que se escanean están en `Config/DefaultGame.ini` (`/Game/Datos`).
 - Enemigo solo con datos: pon un `EnemigoJE` en el nivel y asígnale el Data Asset. Con cuerpo propio: clase hija
   que reescribe `ActualizarCuerpo` y los `Al...` (ver `AMonstruoPrueba`).
 
+### Percepción, persecución y ajustes (`AjustesEnemigoJE`)
+
+Cada enemigo tiene su propia vista (radio, ángulo, altura), oído, aviso a los demás, memoria, velocidad, ataques y territorio
+en `UDatosEnemigoJE`. Si pierde de vista al jugador le sigue un momento, revisa el último lugar donde lo vio y después vuelve a casa.
+Oye correr, avisa a sus vecinos y persigue a quien lo golpea. Valores PROVISIONALES.
+
+Panel de pruebas: **F7** lo abre a la derecha sin detener el juego. F7 alterna entre jugar y ajustar, Esc lo cierra. En *Enemigos*:
+
+1. Elige el enemigo y cambia un número con la rueda (Mayús ×10, Ctrl fino) o escribiéndolo. Vale al instante para los que ya están vivos.
+2. *Ver sus radios en el mundo* dibuja lo que ve y oye.
+3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
+   Para que le llegue al equipo hay que subir ese archivo con Git.
+
+Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
+Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.
+
 ## Mejoras de la nave (Fase 5)
 
 - `MejorasNaveJE.h`: catalogo de mejoras. Las 5 de siempre (botas 120, resortes 100, linterna 80,

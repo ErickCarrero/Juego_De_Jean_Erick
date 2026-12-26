@@ -55,8 +55,16 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->RadioCuerpo=Jefa?145:42;
 	Perfil->AltoCuerpo=Jefa?316:91;
 	Perfil->AlturaBarra=Jefa?352:113;
-	Perfil->RadioDeteccion=Jefa?2640:1320;
-	Perfil->RadioOlvido=Jefa?3650:1980;
+	// PROVISIONAL: percepcion y persecucion. Se ajustan en vivo con F7 > Enemigos.
+	Perfil->RadioDeteccion=Jefa?2640:Toxica?1500:1700;
+	Perfil->RadioOlvido=Jefa?3650:Toxica?2400:2700;
+	Perfil->AlturaVision=420;
+	Perfil->RadioOido=Jefa?0:1910;
+	Perfil->RadioAlerta=Jefa?0:Toxica?900:1500;
+	Perfil->Rastreo=Jefa?3.f:Toxica?2.f:2.8f;
+	Perfil->Memoria=Jefa?10.f:Toxica?6.f:8.f;
+	Perfil->RitmoBusqueda=.95f;
+	Perfil->Territorio=Jefa?0:Toxica?4500:5500;
 	Perfil->Aguante=Jefa?480:54;
 	Perfil->ResistenciaEmpuje=Jefa?.94f:.32f;
 	Perfil->PausaEntreAtaques=FVector2D(.37,.72);

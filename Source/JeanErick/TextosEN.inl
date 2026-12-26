@@ -3,7 +3,6 @@
 {TEXT("   ·   ¡Defiende la carga!"), TEXT("   ·   Defend your cargo!")},
 {TEXT(" · Ya en arsenal"), TEXT(" · Already owned")},
 {TEXT(" (PRUEBA)"), TEXT(" (TEST)")},
-{TEXT("¡Mina! Sal del círculo"), TEXT("Mine! Leave the circle")},
 {TEXT("¿Reiniciar?"), TEXT("Restart?")},
 {TEXT("¿Salir del juego?"), TEXT("Quit the game?")},
 {TEXT("¿Volver al menú principal?"), TEXT("Return to the main menu?")},

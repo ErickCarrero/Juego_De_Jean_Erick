@@ -121,7 +121,6 @@ private:
 	/** Momento en que cada objetivo apareció cumplido: se queda unos segundos con su marca y sale. */
 	TMap<FString,double> CumplidosHud;
 	TSharedPtr<class STextBlock> PieObjetivos;
-	bool AvisoMina=false;
 	float RefrescoEfectos = 0.f;
 	/** Registro de la izquierda: "Conseguiste Botas (2)". */
 	TSharedPtr<SVerticalBox> Registro;
