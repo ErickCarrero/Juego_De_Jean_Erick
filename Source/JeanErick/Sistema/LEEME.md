@@ -79,7 +79,7 @@ Oye correr, avisa a sus vecinos y persigue a quien lo golpea. Valores PROVISIONA
 Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el jugador sigue moviéndose y *Congelar enemigos* los suelta. F7 alterna entre jugar y ajustar, Esc lo cierra. Los que saca el panel no reaparecen. En *Enemigos*:
 
 1. Elige el enemigo y cambia un número con la rueda (Mayús ×10, Ctrl fino) o escribiéndolo. Vale al instante para los que ya están vivos.
-2. *Ver sus radios en el mundo* dibuja lo que ve y oye.
+2. *Ver los radios de todos los enemigos* dibuja lo que ven y oyen. *Quitar todos del mapa* los borra sin premio y corta las oleadas hasta la siguiente expedición (o hasta encender *Llegan enemigos nuevos a la mina*).
 3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
    Para que le llegue al equipo hay que subir ese archivo con Git.
 

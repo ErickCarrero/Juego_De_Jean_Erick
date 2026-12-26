@@ -976,8 +976,14 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 			const TCHAR* U[]={TEXT("calm"),TEXT("going home"),TEXT("searching"),TEXT("chasing"),TEXT("attacking"),TEXT("-")};
 			return FText::FromString(JE_FORMATO("%d en el mapa · %d persiguen · %d buscan · el más cercano a %.0f m: %s","%d on the map · %d chasing · %d searching · nearest at %.0f m: %s",
 				Total,Van,Buscan,Cerca/100.f,(EN?U:E)[int32(Mente)]));})];
-		Par(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar),T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8));
-		Interruptor(T(TEXT("Ver sus radios en el mundo"),TEXT("Show its ranges in the world")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
+		Donde->AddSlot().AutoHeight().Padding(0,2)[BotT(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar))];
+		Par(T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8),T(TEXT("Quitar todos del mapa"),TEXT("Clear all enemies")),Act(11));
+		Interruptor(T(TEXT("Llegan enemigos nuevos a la mina"),TEXT("New enemies arrive in the mine")),[I](){
+			for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) M->bSinNuevos=!M->bSinNuevos;
+		},[I](){
+			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return !M->bSinNuevos;
+			return false;});
+		Interruptor(T(TEXT("Ver los radios de todos los enemigos"),TEXT("Show every enemy's ranges")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
 		Numero(T(TEXT("Nivel al aparecer"),TEXT("Spawn level")),0,1,50,1);
 		FString Grupo;
 		int32 NumGrupo=0;

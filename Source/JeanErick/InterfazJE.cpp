@@ -860,8 +860,19 @@ void UInterfazJE::PrepararPrueba()
 			int32 Quedan=0;
 			for(const auto& E:*Vivos) Quedan+=E.IsValid();
 			UE_LOG(LogTemp,Display,TEXT("LAB_TODOS total=%d vuelven=%d"),Vivos->Num(),Quedan);
-			PedirSalir();
+			auto Contar=[this](){int32 N=0;for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) ++N;return N;};
+			ProbarCatalogo(ELab::Fauna,0);
+			const int32 Antes=Contar();
+			ProbarCatalogo(ELab::Fauna,11);
+			TActorIterator<APlanetaMinas> M(GetWorld());
+			UE_LOG(LogTemp,Display,TEXT("LAB_VACIAR antes=%d despues=%d sinNuevos=%d"),Antes,Contar(),M && M->bSinNuevos);
+			ProbarCatalogo(ELab::Fauna,1);
+			ProbarCatalogo(ELab::Fauna,2);
+			EnemigoLab=TEXT("Nahra");
+			VerPercepcion=true;
 		});
+		En(61.5f,[Foto](){Foto(TEXT("radios_todos"));});
+		En(62.5f,[this](){PedirSalir();});
 		return;
 	}
 #endif
@@ -1694,7 +1705,7 @@ void UInterfazJE::TickLab()
 	if(!C || PC->GetPawn()!=C) return;
 	if(VerPercepcion)
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
-			if(It->ClaveAjustes()==EnemigoLab && It->GetSquaredDistanceTo(C)<FMath::Square(9000.f)) It->DibujarPercepcion();
+			It->DibujarPercepcion();
 	if(K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
 	if(K->ControlBloqueado() || K->EstaMuerto()) return;
 	const bool F9=PC->WasInputKeyJustPressed(EKeys::F9);
@@ -1926,9 +1937,19 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
-	if(Tipo!=ELab::Fauna || Id<0 || Id>10) return;
-	const bool Coloso=Id>=9; // 9 Centinela, 10 Iria
+	if(Tipo!=ELab::Fauna || Id<0 || Id>11) return;
+	const bool Coloso=Id==9 || Id==10; // 9 Centinela, 10 Iria
 	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
+	if(Id==11)
+	{
+		// Se quitan sin premio. Las oleadas se cortan para que el mapa siga vacio.
+		int32 N=0;
+		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) { It->Destroy(); ++N; }
+		FaunaPrueba.Reset();
+		if(Mina) Mina->bSinNuevos=true;
+		ResultadoPrueba=JE_FORMATO("%d enemigos quitados del mapa","%d enemies cleared from the map",N);
+		return;
+	}
 	if(Id==8)
 	{
 		for(auto& E:FaunaPrueba) if(E.IsValid()) E->Destroy();
@@ -1946,7 +1967,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	const FVector Origen=C->GetActorLocation();
 	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
-	const float Radio=Id==5?165.f:Coloso?80.f:62.f;
+	const float Radio=Id==5?165.f:Id==10?105.f:Coloso?88.f:62.f;
 	// Primero lejos y delante; si no cabe, mas cerca y luego hacia atras.
 	for(float Lejos:{1.f,.72f,.5f})
 	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f,-135.f,135.f,180.f})
@@ -1956,9 +1977,9 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
 			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
 		const FVector Suelo=H.ImpactPoint;
-		const float Alto=Id==5?200.f:Id==2?155.f:Coloso?112.f:100.f;
+		const float Alto=Id==5?200.f:Id==10?165.f:Id==2?155.f:Coloso?145.f:100.f;
 		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
-		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40));
+		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40),FVector(Id==10?1.85f:Id==9?1.45f:1.f)); // los guardianes miden lo mismo que en la mina
 		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass()};
 		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;

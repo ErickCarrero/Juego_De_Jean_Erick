@@ -329,6 +329,7 @@ void APlanetaMinas::PrepararExpedicion()
 	}
 	if(bPozo && !EncuentrosListos) ConstruirEncuentros();
 	RearmarSondeo();
+	bSinNuevos=false;
 	for(auto M:Aranas) if(M.IsValid()) M->Destroy();
 	Aranas.Reset();
 	bNidoPoblado=false;
@@ -2313,6 +2314,7 @@ void APlanetaMinas::Reforzar(float Dt,APawn* P,FVector Pie,int32 Jugadores)
 		NivelActual=Nivel;
 		for(auto M:Monstruos) if(M.IsValid()) M->EscalarNivel(Nivel);
 	}
+	if(bSinNuevos) return;
 	ProximaOla-=Dt;
 	if(ProximaOla>0 || AnclasFauna.IsEmpty()) return;
 	ProximaOla=FMath::Max(12.f,23.f-Nivel)+AzarFauna.FRandRange(0.f,4.f);

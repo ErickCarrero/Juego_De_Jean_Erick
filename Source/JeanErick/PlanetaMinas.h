@@ -47,6 +47,8 @@ public:
 	bool UsarElevador(APawn* P,bool Usar,FString& Ayuda);
 	FString EstadoElevador(const APawn* P) const;
 	bool Pacifico() const { return bPacifico; }
+	/** Panel de pruebas: sin oleadas ni nido nuevos hasta la siguiente expedicion. */
+	bool bSinNuevos=false;
 	void ValidarIrisQA(APawn* P);
 	FVector ArenaQA() const { return ArenaIria; }
 	static constexpr int32 PagoRescate=90;
