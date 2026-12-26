@@ -931,6 +931,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Par(EN?TEXT("Stalker"):TEXT("Acechador"),Act(0),EN?TEXT("Smelter"):TEXT("Fundidor"),Act(1));
 		Par(EN?TEXT("Moth"):TEXT("Polilla"),Act(2),TEXT("Huso"),Act(3));
 		Par(EN?TEXT("Widow"):TEXT("Viuda"),Act(4),TEXT("Nahra"),Act(5));
+		Lista->AddSlot().AutoHeight().Padding(0,3)[Bot(EN?TEXT("Sentinel (mini-boss)"):TEXT("Centinela (mini jefe)"),Act(9))];
 		Lista->AddSlot().AutoHeight().Padding(0,10)[Bot(EN?TEXT("Clear spawns"):TEXT("Retirar invocados"),Act(8))];
 	}
 	else

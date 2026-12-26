@@ -8,6 +8,10 @@
 // Agrupa por malla durante el montaje. Los soportes físicos permanecen en los actores originales.
 namespace Distrito
 {
+template<class T> inline T* Bestia(const FString& Nombre)
+{
+	return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Fauna/Bestias/%s.%s"),*Nombre,*Nombre));
+}
 template<class T> inline T* Fauna(const FString& Nombre)
 {
 	return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Fauna/%s.%s"),*Nombre,*Nombre));

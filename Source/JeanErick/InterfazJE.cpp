@@ -655,7 +655,7 @@ void UInterfazJE::PrepararPrueba()
 				}
 				ProbarCatalogo(ELab::Equipo,0,UComponenteEquipoJE::PiezaVeta(0));
 				UE_LOG(LogTemp,Display,TEXT("LAB_JE veta=%s"),*ResultadoPrueba);
-				for(int32 J=0;J<=5;++J)
+				for(int32 J:{0,1,2,3,4,5,9})
 				{
 					ProbarCatalogo(ELab::Fauna,J);
 					UE_LOG(LogTemp,Display,TEXT("LAB_JE tipo=%d cantidad=%d"),J,FaunaPrueba.Num());
@@ -1689,7 +1689,8 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
-	if(Tipo!=ELab::Fauna || Id<0 || Id>8) return;
+	if(Tipo!=ELab::Fauna || Id<0 || Id>9) return;
+	const bool Coloso=Id==9;
 	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
 	if(Id==8)
 	{
@@ -1698,7 +1699,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		ResultadoPrueba=EN?TEXT("Test enemies cleared"):TEXT("Enemigos de prueba retirados");
 		return;
 	}
-	if(Id>=6)
+	if(Id==6 || Id==7)
 	{
 		NivelPrueba=FMath::Clamp(NivelPrueba+(Id==6?-1:1),1,50);
 		ResultadoPrueba=JE_FORMATO("Nivel de aparición   %d","Spawn level   %d",NivelPrueba);
@@ -1708,7 +1709,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	const FVector Origen=C->GetActorLocation();
 	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
-	const float Radio=Id==5?165.f:62.f;
+	const float Radio=Id==5?165.f:Coloso?80.f:62.f;
 	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f})
 	{
 		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450);
@@ -1716,13 +1717,14 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
 			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
 		const FVector Suelo=H.ImpactPoint;
-		const float Alto=Id==5?200.f:Id==2?155.f:100.f;
+		const float Alto=Id==5?200.f:Id==2?155.f:Coloso?112.f:100.f;
 		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
 		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40));
 		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass()};
-		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;
 		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
+		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::MiniJefe;
 		E->FinishSpawning(T);
 		if(!IsValid(E)) continue;
 		E->EscalarNivel(NivelPrueba);

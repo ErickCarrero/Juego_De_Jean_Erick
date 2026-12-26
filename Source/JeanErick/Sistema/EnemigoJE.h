@@ -323,6 +323,7 @@ protected:
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
 	APawn* PresaVeta() const { return Objetivo.Get(); }
+	int32 AtaqueElegido() const { return Elegido; }
 	void ImpactarCristal(APawn* P,const FAtaqueEnemigoJE& A) { GolpearA(P,A); }
 	void ImpactarVeta(APawn* P) { if (D() && !D()->Ataques.IsEmpty()) AplicarImpacto(P,D()->Ataques[0]); }
 

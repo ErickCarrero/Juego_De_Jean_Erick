@@ -65,6 +65,13 @@ protected:
 
 private:
 	void VestirFauna();
+	/** Modelos de Arte/Bestias: clips propios por ataque, sin patas procedurales. Iria conserva el cuerpo anterior. */
+	bool VestirBestia(const FString& Tipo);
+	void MostrarBestia(float Dt);
+	bool bBestia=false;
+	float InclinaBestia=0.f, BrilloBestia=1.f;
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> TintaBestia;
 	void MostrarFauna(float Dt);
 	/** Movimiento de todo el cuerpo que los clips no tienen: salto, embestida, caída y hundimiento. */
 	FTransform ImpulsoFauna(float Dt);

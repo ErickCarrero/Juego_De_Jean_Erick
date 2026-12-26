@@ -15,6 +15,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 AMonstruoPrueba::AMonstruoPrueba()
@@ -52,9 +53,120 @@ AMonstruoPrueba::AMonstruoPrueba()
 	}
 }
 
+namespace Bestia
+{
+	// Orden de ClipsFauna para los modelos de Arte/Bestias. Carga y Ataque tienen un clip por ataque del enemigo.
+	enum { Reposo, Paso, Marcha, Golpe, Aturdido, Muerte, Carga, Ataque=Carga+4, Total=Ataque+4 };
+}
+
+bool AMonstruoPrueba::VestirBestia(const FString& Tipo)
+{
+	auto* Modelo=Distrito::Bestia<USkeletalMesh>(TEXT("SKM_")+Tipo);
+	if(!Modelo) return false;
+	const int32 Ataques=Tipo==TEXT("Centinela") ? 4 : Tipo==TEXT("Acechador") ? 2 : 1;
+	TArray<TObjectPtr<UAnimSequence>> Clips;
+	Clips.SetNum(Bestia::Total);
+	auto Cargar=[&Clips,&Tipo](int32 I,const FString& Nombre)
+	{
+		Clips[I]=Distrito::Bestia<UAnimSequence>(TEXT("AN_")+Tipo+TEXT("_")+Nombre);
+		return Clips[I]!=nullptr;
+	};
+	if(!Cargar(Bestia::Reposo,TEXT("Reposo")) || !Cargar(Bestia::Marcha,TEXT("Marcha")) || !Cargar(Bestia::Golpe,TEXT("Golpe"))
+		|| !Cargar(Bestia::Aturdido,TEXT("Aturdido")) || !Cargar(Bestia::Muerte,TEXT("Muerte"))) return false;
+	if(EsVoladorVeta() || !Cargar(Bestia::Paso,TEXT("Paso"))) Clips[Bestia::Paso]=Clips[Bestia::Marcha];
+	for(int32 I=0;I<4;++I)
+	{
+		const int32 N=I<Ataques ? I : 0;
+		if(!Cargar(Bestia::Carga+I,FString::Printf(TEXT("Carga%d"),N)) || !Cargar(Bestia::Ataque+I,FString::Printf(TEXT("Ataque%d"),N))) return false;
+	}
+	ClipsFauna=Clips;
+	bBestia=true;
+	PielFauna=NewObject<USkeletalMeshComponent>(this);
+	PielFauna->SetupAttachment(Raiz);
+	PielFauna->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PielFauna->SetGenerateOverlapEvents(false);
+	PielFauna->SetCanEverAffectNavigation(false);
+	PielFauna->SetSkeletalMeshAsset(Modelo);
+	PielFauna->SetRelativeRotation(FRotator(0,-90,0));
+	PielFauna->SetAnimInstanceClass(UFaunaAnimInstance::StaticClass());
+	// El salto y la guadaña salen de la caja de la pose de reposo.
+	PielFauna->SetBoundsScale(1.6f);
+	PielFauna->RegisterComponent();
+	MenteFauna=Cast<UFaunaAnimInstance>(PielFauna->GetAnimInstance());
+	TintaBestia=PielFauna->CreateDynamicMaterialInstance(0);
+	return true;
+}
+
+void AMonstruoPrueba::MostrarBestia(float Dt)
+{
+	using E=EEstadoEnemigoJE;
+	const bool Aire=EsVoladorVeta(), Tira=UsaProyectilVeta(), Guardian=RangoVeta!=ETipoEnemigoJE::Normal;
+	Pasos.Medir(GetActorLocation(),Dt);
+	const float V=float(Pasos.Ritmo.Size());
+	const int32 A=FMath::Clamp(AtaqueElegido(),0,3);
+	// Por encima de esta velocidad el paso se vuelve galope. Los límites se cruzan con holgura para no parpadear.
+	const float Corte=(Aire ? 120.f : Tira ? 125.f : 205.f)*(PoseFauna==Bestia::Marcha ? .8f : 1.f);
+	const int32 I=!EstaVivo() ? int32(Bestia::Muerte) : EstaAturdido() || Estado==E::Stagger ? int32(Bestia::Aturdido) :
+		Estado==E::Telegrafiando ? Bestia::Carga+A :
+		(Estado==E::Atacando || Estado==E::Recuperando) ? Bestia::Ataque+A :
+		FuerzaGolpeado()>.14f ? int32(Bestia::Golpe) : V>Corte ? int32(Bestia::Marcha) : V>22.f && !Aire ? int32(Bestia::Paso) : int32(Bestia::Reposo);
+	if(I!=PoseFauna)
+	{
+		const float Entrada=I>=Bestia::Ataque ? .04f : I>=Bestia::Carga ? .1f : I==Bestia::Golpe ? .04f : I==Bestia::Muerte ? .07f : I==Bestia::Aturdido ? .12f : .18f;
+		PoseFauna=I;
+		MenteFauna->Tocar(ClipsFauna[I],I<=Bestia::Marcha || I==Bestia::Aturdido,Entrada);
+	}
+	if(I>=Bestia::Carga && I<Bestia::Ataque) MenteFauna->Situar(ProgresoTelegrafo());
+	// Velocidad del suelo a la que cada ciclo apoya sin patinar (Arte/Bestias/animar.py).
+	if(I==Bestia::Paso) MenteFauna->Velocidad(FMath::Clamp(V/(Tira ? 51.f : Guardian ? 94.f : 84.f),.5f,2.4f));
+	else if(I==Bestia::Marcha) MenteFauna->Velocidad(Aire ? FMath::Clamp(V/330.f,.8f,1.3f) : FMath::Clamp(V/(Tira ? 211.f : Guardian ? 415.f : 467.f),.55f,1.7f));
+
+	// En rampas el cuerpo sigue la pendiente.
+	float Meta=0.f;
+	if(!Aire && EstaVivo() && PielFauna->WasRecentlyRendered(.4f))
+	{
+		const FVector F=GetActorForwardVector(), O=GetActorLocation();
+		auto Piso=[this,O](const FVector& P)
+		{
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(PisoBestia),false,this);
+			return GetWorld()->LineTraceSingleByChannel(H,P+FVector(0,0,62),P-FVector(0,0,62),ECC_Visibility,Q) && !H.bStartPenetrating
+				&& H.ImpactNormal.Z>.6f ? float(H.ImpactPoint.Z) : float(O.Z);
+		};
+		Meta=FMath::RadiansToDegrees(FMath::Atan2(Piso(O+F*52)-Piso(O-F*52),104.f));
+	}
+	InclinaBestia=FMath::Lerp(InclinaBestia,FMath::Clamp(Meta,-30.f,30.f),1.f-FMath::Exp(-9.f*Dt));
+
+	const float Escala=Aire ? .78f : Tira ? .92f : 1.f;
+	FVector Lugar=Aire ? Cuerpo->GetRelativeLocation()-FVector(0,0,62) : DesplazamientoGolpe();
+	FRotator Giro(InclinaBestia,0,0);
+	if(!EstaVivo())
+	{
+		const float R=(1.f-RestanteMuerte())*5.f;
+		if(Aire) Giro.Roll+=74.f*FMath::SmoothStep(.1f,.55f,R);
+		Lugar.Z-=(Guardian ? 150.f : 110.f)*FMath::Square(FMath::Clamp((R-2.f)/1.1f,0.f,1.f));
+	}
+	else if(Aire)
+	{
+		// Se ladea hacia donde se desplaza.
+		const FVector L=GetActorRotation().UnrotateVector(Pasos.Ritmo);
+		Giro.Roll+=FMath::Clamp(float(L.Y)*.05f,-18.f,18.f);
+	}
+	PielFauna->SetRelativeTransform(FTransform(FRotator(0,-90,0),FVector::ZeroVector,FVector(Escala))*FTransform(Giro,Lugar));
+
+	// La luz propia sube con el aviso del ataque y se apaga al morir.
+	const float Brillo=!EstaVivo() ? .12f : Estado==E::Telegrafiando ? 1.f+2.2f*ProgresoTelegrafo() : 1.f+.14f*FaseJefe;
+	BrilloBestia=FMath::Lerp(BrilloBestia,Brillo,1.f-FMath::Exp(-(EstaVivo() ? 16.f : 2.2f)*Dt));
+	if(TintaBestia) TintaBestia->SetScalarParameterValue(TEXT("Brillo"),BrilloBestia);
+}
+
 void AMonstruoPrueba::VestirFauna()
 {
 	const FString Tipo=EsVoladorVeta()?TEXT("Polilla"):UsaProyectilVeta()?TEXT("Fundidor"):TEXT("Acechador");
+	const bool Nueva=RangoVeta!=ETipoEnemigoJE::Jefe && !FParse::Param(FCommandLine::Get(),TEXT("FaunaOriginal"))
+		&& VestirBestia(RangoVeta==ETipoEnemigoJE::MiniJefe ? FString(TEXT("Centinela")) : Tipo);
+	if(!Nueva)
+	{
 	auto* Modelo=Distrito::Fauna<USkeletalMesh>(TEXT("SKM_")+Tipo);
 	if(!Modelo) return;
 	for(const TCHAR* Nombre : {TEXT("Reposo"),TEXT("Marcha"),TEXT("Carga"),TEXT("Ataque"),TEXT("Golpe"),TEXT("Aturdido"),TEXT("Muerte")})
@@ -93,6 +205,14 @@ void AMonstruoPrueba::VestirFauna()
 				for(int32 J:{-1,0,1})
 					Pata(FString::Printf(TEXT("Muslo%d_%d"),S,J),FString::Printf(TEXT("Tibia%d_%d"),S,J),
 						FVector(S*(J==0?98.6:78.5),J<0?-87.6:J==0?-9.:69.6,1));
+	}
+	}
+	else if(RangoVeta==ETipoEnemigoJE::MiniJefe)
+	{
+		// El Centinela nuevo trae su corona de ámbar en la malla. La pieza antigua sigue viva porque guarda la salva.
+		TArray<USceneComponent*> Piezas=Cabeza->GetAttachChildren();
+		Piezas.Append(Cuerpo->GetAttachChildren());
+		for(auto* C:Piezas) C->SetVisibility(false);
 	}
 	// Conservar los anclajes del equipo de élite y las trayectorias originales.
 	for(auto* C : {Cuerpo.Get(),Cabeza.Get(),CuernoIzq.Get(),CuernoDer.Get(),OjoIzq.Get(),OjoDer.Get()})
@@ -235,6 +355,7 @@ void AMonstruoPrueba::ApoyarFauna(float Dt,const FTransform& Quieta)
 void AMonstruoPrueba::MostrarFauna(float Dt)
 {
 	if(!PielFauna || !MenteFauna) return;
+	if(bBestia) { MostrarBestia(Dt); return; }
 	using E=EEstadoEnemigoJE;
 	Pasos.Medir(GetActorLocation(),Dt);
 	const float V=float(Pasos.Ritmo.Size());
@@ -417,6 +538,8 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->RadioOlvido=Reina ? 4700 : 2150;
 	Dd->Velocidad=Reina ? 395 : 340;
 	Dd->Giro=14;
+	// El coloso mide más de dos metros: la zona que recibe golpes llega hasta los hombros.
+	if(!Reina) { Dd->RadioCuerpo=58.f; Dd->AltoCuerpo=196.f; Dd->AlturaBarra=236.f; }
 	Dd->PausaEntreAtaques=FVector2D(.09f,.21f);
 	Dd->Ataques[0].Nombre=TEXT("Tijera de obsidiana");
 	Dd->Ataques[0].Telegrafo=.49f;
@@ -505,7 +628,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			Dardo->SetVisibility(Vuelo[I]>0);
 		}
 	}
-	MostrarAturdimiento(UsaProyectilVeta() ? 134.f:190.f);
+	MostrarAturdimiento(UsaProyectilVeta() ? 134.f:bBestia && RangoVeta==ETipoEnemigoJE::MiniJefe ? 236.f:190.f);
 	if(UsaProyectilVeta())
 	{
 		const float T=ProgresoTelegrafo();
