@@ -6,6 +6,7 @@
 #include "MovimientoFilo.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "EquipoJE.h"
 #include "CarretillaJE.h"
@@ -586,6 +587,16 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	// Los que mueren siguen su curso, asi se puede pegar a uno quieto.
+	if(const bool Quieto=bTodosQuietos && Estado!=EEstadoEnemigoJE::Muerto; Quieto || bQuieto)
+	{
+		if(Quieto!=bQuieto)
+		{
+			bQuieto=Quieto;
+			ForEachComponent<USkeletalMeshComponent>(false,[Quieto](USkeletalMeshComponent* M){M->bPauseAnims=Quieto;});
+		}
+		if(Quieto) { ActualizarBarra(); return; }
+	}
 	Tiempo += DeltaSeconds;
 	ActualizarEncendido();
 	if(!HasAuthority())
@@ -987,7 +998,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	case EEstadoEnemigoJE::Muerto:
 		if (Reloj <= 0.f)
 		{
-			if (DatosEnUso->bReaparece)
+			if (DatosEnUso->bReaparece && !bUnaVida)
 			{
 				Reaparecer();
 			}

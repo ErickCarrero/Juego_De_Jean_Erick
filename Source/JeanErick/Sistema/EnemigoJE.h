@@ -343,6 +343,8 @@ public:
 	virtual bool EnVuelo() const { return false; }
 	virtual void CancelarProyectil() {}
 	void PausarHostilidad(bool Si);
+	/** Panel de pruebas: los enemigos se quedan clavados y el jugador sigue. */
+	static inline bool bTodosQuietos=false;
 	bool EstaVivo() const { return !bEnPausa && Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
@@ -365,6 +367,8 @@ public:
 	void Reajustar(const struct FParametroEnemigoJE& P, float V);
 	/** Busca camino, oye y registra la zona aunque no sea de la fauna de la mina (invocados del panel). */
 	bool bNavegaSiempre = false;
+	/** Los que saca el panel de pruebas mueren de verdad; los de entrenamiento vuelven. */
+	bool bUnaVida = false;
 	/** Que esta haciendo, para el panel de pruebas. */
 	enum class EMente : uint8 { Tranquilo, Vuelve, Busca, Persigue, Ataca, Fuera };
 	EMente Mente() const;
@@ -439,6 +443,7 @@ private:
 	bool VistaLibre(const APawn* Jugador) const;
 	float ProximaPercepcion = 0.f;
 	bool bEnPausa=false;
+	bool bQuieto=false;
 	bool bFaunaLocal = false;
 	bool bZonaActiva = false;
 	float HastaRastro = -1.f;

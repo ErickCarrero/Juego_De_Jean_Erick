@@ -393,10 +393,7 @@ FReply SMenuJuego::OnPreviewMouseButtonDown(const FGeometry&,const FPointerEvent
 
 FReply SMenuJuego::OnMouseButtonDown(const FGeometry&, const FPointerEvent&)
 {
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-	// Clic en el mundo con el panel abierto: volver a jugar.
-	if (bLab && Interfaz.IsValid()) Interfaz->CursorLab(false);
-#endif
+	// Con el panel de pruebas, un clic fuera no quita el raton: para jugar esta F7.
 	return FReply::Handled();
 }
 
@@ -1122,7 +1119,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 			+SHorizontalBox::Slot().AutoWidth()[BotT(T(TEXT("Esc  Cerrar"),TEXT("Esc  Close")),[I](){I->PedirCerrarLab();})]]
 		+SVerticalBox::Slot().AutoHeight().Padding(0,10,0,0)[Pestanas]
 		+SVerticalBox::Slot().AutoHeight().Padding(0,8,0,8)[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[BotT(T(TEXT("Congelar el juego"),TEXT("Freeze the game")),[I](){I->CongelarLab();},[I](){return I.IsValid() && I->GetWorld()->IsPaused();})]
+			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[Bot(TAttribute<FText>::CreateLambda([EN](){return FText::FromString(AEnemigoJE::bTodosQuietos?(EN?TEXT("Enemies frozen"):TEXT("Enemigos congelados")):(EN?TEXT("Freeze enemies"):TEXT("Congelar enemigos")));}),[I](){I->CongelarLab();},[](){return AEnemigoJE::bTodosQuietos;})]
 			+SHorizontalBox::Slot().FillWidth(1).Padding(3,0,0,0)[BotT(T(TEXT("Invulnerable"),TEXT("Invulnerable")),[I](){I->ProbarCatalogo(L::Monitor,0);},[I](){return I.IsValid() && I->Kit() && I->Kit()->InmortalLab;})]]
 		+SVerticalBox::Slot().FillHeight(1)[SAssignNew(ListaLab,SScrollBox).ScrollBarThickness(FVector2D(5,5))+SScrollBox::Slot().Padding(0,0,8,0)[Lista]]
 		+SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)[Fijo]

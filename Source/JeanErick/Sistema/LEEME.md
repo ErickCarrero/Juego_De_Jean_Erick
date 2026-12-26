@@ -76,7 +76,7 @@ Cada enemigo tiene su propia vista (radio, ángulo, altura), oído, aviso a los 
 en `UDatosEnemigoJE`. Si pierde de vista al jugador le sigue un momento, revisa el último lugar donde lo vio y después vuelve a casa.
 Oye correr, avisa a sus vecinos y persigue a quien lo golpea. Valores PROVISIONALES.
 
-Panel de pruebas: **F7** lo abre a la derecha sin detener el juego. F7 alterna entre jugar y ajustar, Esc lo cierra. En *Enemigos*:
+Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el jugador sigue moviéndose y *Congelar enemigos* los suelta. F7 alterna entre jugar y ajustar, Esc lo cierra. Los que saca el panel no reaparecen. En *Enemigos*:
 
 1. Elige el enemigo y cambia un número con la rueda (Mayús ×10, Ctrl fino) o escribiéndolo. Vale al instante para los que ya están vivos.
 2. *Ver sus radios en el mundo* dibuja lo que ve y oye.
