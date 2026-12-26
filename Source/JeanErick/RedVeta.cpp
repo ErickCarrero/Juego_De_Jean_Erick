@@ -1738,7 +1738,7 @@ void AExploradorVeta::Tick(float Dt)
 		if(Doble && !HasAuthority() && !PasoQA)
 		{
 			const auto& Gastada=Mina->Trampas[0];
-			UE_LOG(LogTemp,Display,TEXT("MINA_TARDE agotada=%d oculta=%d sinPulso=%d"),Gastada.Reloj<0,!Gastada.Modelo->IsVisible(),!Gastada.Pulso->IsVisible());
+			UE_LOG(LogTemp,Display,TEXT("MINA_TARDE agotada=%d oculta=%d"),Gastada.Reloj<0,!Gastada.Modelo->IsVisible());
 			PasoQA=1;
 		}
 		if(HasAuthority() && GetWorld()->GetNumPlayerControllers()==2)

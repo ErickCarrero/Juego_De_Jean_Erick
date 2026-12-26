@@ -97,6 +97,10 @@ struct JEANERICK_API FAtaqueEnemigoJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
 	float Enfriamiento = 0.f;
 
+	/** Ataques a distancia: rapidez del proyectil (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "1"))
+	float VelocidadProyectil = 1100.f;
+
 	/** Que tan seguido lo elige entre los que puede usar. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque", meta = (ClampMin = "0"))
 	float Peso = 1.f;
@@ -206,6 +210,42 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
 	float RadioOlvido = 2200.f;
 
+	/** Cono de vision en grados. 360 = ve todo alrededor. De cerca, o si ya esta alerta, no hace falta mirar de frente. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Percepcion", meta = (ClampMin = "0", ClampMax = "360"))
+	float AnguloVision = 360.f;
+
+	/** Cuanto mas arriba o mas abajo puede estar el jugador (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Percepcion", meta = (ClampMin = "0"))
+	float AlturaVision = 320.f;
+
+	/** Oye correr a esta distancia, aunque haya paredes (cm). 0 = sordo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Percepcion", meta = (ClampMin = "0"))
+	float RadioOido = 0.f;
+
+	/** Al descubrir a un jugador, avisa a los enemigos que esten a esta distancia (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Percepcion", meta = (ClampMin = "0"))
+	float RadioAlerta = 0.f;
+
+	/** Segundos que sigue de cerca al jugador despues de perderlo de vista (dobla la esquina detras de el). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0"))
+	float Rastreo = 1.5f;
+
+	/** Segundos que busca por donde lo vio por ultima vez antes de volver a su lugar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0"))
+	float Memoria = 6.f;
+
+	/** Parte de su velocidad que usa mientras busca. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0"))
+	float RitmoBusqueda = .9f;
+
+	/** Hasta donde se aleja de su lugar para perseguir (cm). 0 = sin limite. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0"))
+	float Territorio = 0.f;
+
+	/** Los que disparan se acercan hasta esta parte de su alcance. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float DistanciaTirador = .82f;
+
 	/** Pausa (al azar entre min y max) despues de cada ataque antes de elegir el siguiente. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
 	FVector2D PausaEntreAtaques = FVector2D(0.4f, 1.0f);
@@ -303,6 +343,8 @@ public:
 	virtual bool EnVuelo() const { return false; }
 	virtual void CancelarProyectil() {}
 	void PausarHostilidad(bool Si);
+	/** Panel de pruebas: los enemigos se quedan clavados y el jugador sigue. */
+	static inline bool bTodosQuietos=false;
 	bool EstaVivo() const { return !bEnPausa && Estado != EEstadoEnemigoJE::Muerto; }
 	bool EstaAturdido() const { return Estado == EEstadoEnemigoJE::Aturdido || Estado == EEstadoEnemigoJE::Stagger; }
 	bool EstaPreparando() const { return Estado == EEstadoEnemigoJE::Telegrafiando; }
@@ -315,6 +357,23 @@ public:
 	FString ResumenQA() const { return FString::Printf(TEXT("estado=%d ataque=%d T=%.2f reloj=%.2f"),int32(Estado),Elegido,ProgresoTelegrafo(),Reloj); }
 	float VidaMaxima() const;
 	void EscalarNivel(int32 Nuevo);
+
+	// ---------- Ajustes (AjustesEnemigoJE y panel de pruebas) ----------
+	/** Nombre con el que se guardan sus ajustes. Vacio = no se ajusta. */
+	virtual FName ClaveAjustes() const { return NAME_None; }
+	const UDatosEnemigoJE* DatosVivos() const { return DatosEnUso; }
+	void DatosDeFabrica(UDatosEnemigoJE* Dd) const { LlenarDatosPorDefecto(Dd); }
+	/** Cambia un valor con el enemigo ya vivo. */
+	void Reajustar(const struct FParametroEnemigoJE& P, float V);
+	/** Busca camino, oye y registra la zona aunque no sea de la fauna de la mina (invocados del panel). */
+	bool bNavegaSiempre = false;
+	/** Los que saca el panel de pruebas mueren de verdad; los de entrenamiento vuelven. */
+	bool bUnaVida = false;
+	/** Que esta haciendo, para el panel de pruebas. */
+	enum class EMente : uint8 { Tranquilo, Vuelve, Busca, Persigue, Ataca, Fuera };
+	EMente Mente() const;
+	/** Dibuja sus radios en el mundo durante un cuadro (solo desarrollo). */
+	void DibujarPercepcion() const;
 	FText NombreVisible() const;
 	ETipoEnemigoJE Tipo() const;
 
@@ -384,11 +443,23 @@ private:
 	bool VistaLibre(const APawn* Jugador) const;
 	float ProximaPercepcion = 0.f;
 	bool bEnPausa=false;
+	bool bQuieto=false;
 	bool bFaunaLocal = false;
 	bool bZonaActiva = false;
 	float HastaRastro = -1.f;
 	float ProximaEscucha=0.f, FinAcecho=0.f;
 	void InvestigarCarrera();
+	/** Jugador al que sigue de cerca un rato aunque ya no lo vea. */
+	TWeakObjectPtr<APawn> Rastreado;
+	float HastaRastreo = -1.f;
+	/** Tras un golpe o un aviso busca mas lejos que su vista normal. */
+	float HastaProvocado = -1.f;
+	bool bRevisoRastro = false;
+	FVector PuntoBusqueda = FVector::ZeroVector;
+	bool bRodea = false;
+	/** Empieza a buscar por ahi. */
+	void SeguirPista(const FVector& Donde, float Segundos);
+	void Alertar(APawn* P);
 	float SiguienteRonda = 0.f;
 	float RevisarAvance = 0.f;
 	FVector UltimaVista = FVector::ZeroVector;

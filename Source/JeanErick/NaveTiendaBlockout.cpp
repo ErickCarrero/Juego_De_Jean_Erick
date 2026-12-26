@@ -5537,7 +5537,8 @@ void ANaveTiendaBlockout::BeginPlay()
 							UE_LOG(LogTemp,Display,TEXT("FAUNA_RASTRO %s ok=%d ve=%d avance=%.1f"),*Grupo[I]->GetName(),Busca,Grupo[I]->ApuntaA(P),DeltaRastro.X);
 							if(Busca) ++Buscan;
 						}
-						Despues(8.f,[Grupo,Inicio,P,Patrullas,Vistos,Buscan](){
+						// Rastreo + memoria del mas insistente y el camino de vuelta.
+						Despues(19.f,[Grupo,Inicio,P,Patrullas,Vistos,Buscan](){
 							int32 Regresos=0;
 							for(int32 I=0;I<3;++I)
 								if(!Grupo[I]->ApuntaA(P) && FVector::Dist2D(Grupo[I]->GetActorLocation(),Inicio[I])<315.) ++Regresos;
@@ -5548,7 +5549,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				});
 			});
 		});
-		Despues(15.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		Despues(26.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBio")))
 	{

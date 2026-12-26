@@ -116,7 +116,7 @@ void APlanetaMinas::MontarSima()
 
 void APlanetaMinas::PoblarSima()
 {
-	if(bPacifico || JugadoresNido>=MaxJugadores) return;
+	if(bPacifico || bSinNuevos || JugadoresNido>=MaxJugadores) return;
 	using ECasta=AAracnidoVeta::ECasta;
 	auto Crear=[this](FVector Punto,ECasta Casta)
 	{

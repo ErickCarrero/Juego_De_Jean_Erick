@@ -39,6 +39,7 @@
 #include "Sistema/AtributosJE.h"
 #include "AracnidoVeta.h"
 #include "MenuJuego.h"
+#include "Sistema/AjustesEnemigoJE.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
@@ -238,6 +239,13 @@ void UInterfazJE::Deinitialize()
 	}
 	MenuEnPantalla.Reset();
 	Menu.Reset();
+	if (PanelLabEnPantalla.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(PanelLabEnPantalla.ToSharedRef());
+	}
+	PanelLabEnPantalla.Reset();
+	PanelLab.Reset();
+	AEnemigoJE::bTodosQuietos=false;
 	// En el editor el volumen no debe quedar cambiado al parar de jugar.
 	if (GIsEditor && GetWorld())
 	{
@@ -410,10 +418,22 @@ void UInterfazJE::Tick(float DeltaTime)
 	// Con la terminal de la nave abierta, Esc es de la terminal.
 	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	if(PC && GetWorld()->GetNetMode()==NM_Standalone) TickLab();
+	// La terminal y otras pantallas ponen su propio modo de entrada: el panel se aparta.
+	if(PanelLab.IsValid() && KitActual->ControlBloqueado())
+	{
+		bLabCursor=false;
+		CerrarLab();
+	}
 	if (PC && EsperaTecla<=0.f && !KitActual->ControlBloqueado() && PC->WasInputKeyJustPressed(EKeys::F7))
 	{
-		AbrirMenu(false);
-		if(Menu.IsValid()) Menu->Mostrar(EPantallaMenu::Pruebas);
+		if(PanelLab.IsValid()) CursorLab(!bLabCursor);
+		else AbrirLab();
+		return;
+	}
+	// Con el panel a la vista, Esc lo cierra tambien mientras se juega. La pausa queda para el siguiente Esc.
+	if (PC && PanelLab.IsValid() && PC->WasInputKeyJustPressed(EKeys::Escape))
+	{
+		CerrarLab();
 		return;
 	}
 #endif
@@ -452,6 +472,9 @@ void UInterfazJE::AbrirMenu(bool bEsPrincipal)
 	{
 		return;
 	}
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	bLabCursor = false;
+#endif
 	bPrincipal = bEsPrincipal;
 	SAssignNew(Menu, SMenuJuego, this, bPrincipal);
 	MenuEnPantalla = SNew(SWeakWidget).PossiblyNullContent(Menu);
@@ -602,7 +625,8 @@ void UInterfazJE::PrepararPrueba()
 		En(3.5f,[Tecla](){Tecla(EKeys::F7);});
 		En(4.f,[Foto](){Foto(TEXT("debug"));});
 		En(5.f,[this,Kit](){
-			if(!Kit() || !Menu.IsValid() || Menu->PantallaActual()!=EPantallaMenu::Pruebas) return;
+			if(!Kit() || !PanelLab.IsValid()) return;
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO cursor=%d pausado=%d menu=%d"),bLabCursor,GetWorld()->IsPaused(),HayMenu(this));
 			if(GetWorld()->GetNetMode()!=NM_Standalone)
 			{
 				const float Antes=Kit()->VidaActual();
@@ -633,13 +657,16 @@ void UInterfazJE::PrepararPrueba()
 		{
 			for(int32 J=1;J<=7;++J)
 			{
-				En(5.f+2*J,[this,J](){if(Menu.IsValid()){ResultadoPrueba.Reset();
+				En(5.f+2*J,[this,J](){if(PanelLab.IsValid()){ResultadoPrueba.Reset();
 					if(J==5) AjustarLab(ELab::Fauna,0,12.f);
-					Menu->PaginaPrueba=J;Menu->Mostrar(EPantallaMenu::Pruebas);}});
+					if(J==5) ProbarCatalogo(ELab::Fauna,0);
+					if(J==6) ProbarCatalogo(ELab::Fauna,8);
+					VerPercepcion=J==5;
+					PaginaLab=J;PanelLab->Mostrar(EPantallaMenu::Pruebas);}});
 				En(6.f+2*J,[Foto,J](){Foto(*FString::Printf(TEXT("lab%d"),J));});
 			}
 			En(17.2f,[this](){
-				if(Menu.IsValid() && Menu->EntradaLab.IsValid()) FSlateApplication::Get().SetKeyboardFocus(Menu->EntradaLab.Pin(),EFocusCause::SetDirectly);
+				if(PanelLab.IsValid() && PanelLab->EntradaLab.IsValid()) FSlateApplication::Get().SetKeyboardFocus(PanelLab->EntradaLab.Pin(),EFocusCause::SetDirectly);
 			});
 			En(17.45f,[Tecla](){
 				auto& Slate=FSlateApplication::Get();
@@ -680,12 +707,36 @@ void UInterfazJE::PrepararPrueba()
 				}
 				ProbarCatalogo(ELab::Equipo,0,UComponenteEquipoJE::PiezaVeta(0));
 				UE_LOG(LogTemp,Display,TEXT("LAB_JE veta=%s"),*ResultadoPrueba);
-				for(int32 J:{0,1,2,3,4,5,9})
+				for(int32 J:{0,1,2,3,4,5,9,10})
 				{
 					ProbarCatalogo(ELab::Fauna,J);
 					UE_LOG(LogTemp,Display,TEXT("LAB_JE tipo=%d cantidad=%d"),J,FaunaPrueba.Num());
 					ProbarCatalogo(ELab::Fauna,8);
 				}
+				// Un ajuste llega al enemigo vivo y al siguiente que aparece; deshacer lo devuelve.
+				namespace Aj=AjustesEnemigoJE;
+				int32 Bien=0,Total=0;
+				for(const auto& T:Aj::Tipos()) for(const auto& P:Aj::Parametros(T.Clave))
+				{
+					++Total;
+					const float F=Aj::Fabrica(T.Clave,P);
+					Bien+=F>=P.Min-.001f && F<=P.Max+.001f;
+				}
+				UE_LOG(LogTemp,Display,TEXT("AJUSTES rangos=%d/%d"),Bien,Total);
+				const auto& Vel2=*Aj::Parametros(TEXT("Acechador")).FindByPredicate([](const auto& P){return P.Clave==TEXT("Velocidad");});
+				ProbarCatalogo(ELab::Fauna,0);
+				if(!FaunaPrueba.IsEmpty() && FaunaPrueba[0].IsValid() && FString(FCommandLine::Get()).Contains(TEXT("-AjustesEnemigos=")))
+				{
+					const float Antes=Aj::Fabrica(TEXT("Acechador"),Vel2);
+					Aj::Fijar(GetWorld(),TEXT("Acechador"),Vel2,Antes+100);
+					const bool Vivo=Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes+100;
+					const bool Guarda=Aj::SinGuardar()>0 && Aj::Guardar() && Aj::SinGuardar()==0;
+					Aj::Restaurar(GetWorld(),TEXT("Acechador"));
+					const bool Vuelve=Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes;
+					Aj::Descartar(GetWorld());
+					UE_LOG(LogTemp,Display,TEXT("AJUSTES vivo=%d guarda=%d restaura=%d descarta=%d"),Vivo,Guarda,Vuelve,Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes+100);
+				}
+				ProbarCatalogo(ELab::Fauna,8);
 			});
 		}
 		En(22.f,[Tecla](){Tecla(EKeys::F7);});
@@ -720,7 +771,108 @@ void UInterfazJE::PrepararPrueba()
 					Lento && !KitActual->VueloLab && !KitActual->InmortalLab && !KitActual->SinRecargaLab && KitActual->RapidezLab==1 && UGameplayStatics::GetGlobalTimeDilation(this)==1);
 			});
 		}
-		En(26.f,[this](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid()); PedirSalir();});
+		En(22.5f,[this](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO jugando=%d"),PanelLab.IsValid() && !bLabCursor && !GetWorld()->IsPaused());});
+		En(25.f,[Tecla](){Tecla(EKeys::F7);});
+		En(25.2f,[this](){
+			if(GetWorld()->GetNetMode()!=NM_Standalone) return;
+			VerPercepcion=true;
+			Jugador()->SetControlRotation(FRotator(-28,Jugador()->GetControlRotation().Yaw,0));
+			ProbarCatalogo(ELab::Fauna,0);
+			ProbarCatalogo(ELab::Monitor,6);
+			ProbarCatalogo(ELab::Monitor,8);
+		});
+		En(25.4f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO vuelve=%d"),bLabCursor);Tecla(EKeys::Escape);});
+		En(25.6f,[Foto](){Foto(TEXT("visual_cerrado"));});
+		En(25.95f,[this](){
+			if(GetWorld()->GetNetMode()!=NM_Standalone) return;
+			UE_LOG(LogTemp,Display,TEXT("LAB_VISUAL cerrado=%d radios=%d telemetria=%d colisiones=%d"),!PanelLab.IsValid(),VerPercepcion,TelemetriaLab,ColisionLab);
+			VerPercepcion=false;
+			ProbarCatalogo(ELab::Monitor,6);
+			ProbarCatalogo(ELab::Monitor,8);
+			ProbarCatalogo(ELab::Fauna,8);
+		});
+		En(26.f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid() && !PanelLab.IsValid());Tecla(EKeys::F7);});
+		// Jugando con el panel a la vista: Esc lo cierra sin abrir la pausa.
+		En(26.5f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO reabre=%d"),bLabCursor);Tecla(EKeys::F7);});
+		En(27.f,[Tecla](){Tecla(EKeys::Escape);});
+		En(27.5f,[this,Tecla](){
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO escJugando=%d"),!PanelLab.IsValid() && !Menu.IsValid());
+			Tecla(EKeys::F7);});
+		// Pausa con el panel a la vista y volver a pedirlo desde ahi.
+		En(28.f,[Tecla](){Tecla(EKeys::F7);});
+		En(28.5f,[this](){AbrirMenu(false);});
+		En(29.f,[Tecla](){Tecla(EKeys::F7);});
+		auto Donde=MakeShared<FVector>();
+		auto Yo=MakeShared<FVector>();
+		En(29.5f,[this,Donde](){
+			const auto Raton=FSlateApplication::Get().GetUser(0);
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO desdePausa=%d raton=%d"),bLabCursor && PanelLab.IsValid() && !Menu.IsValid(),Raton.IsValid() && !Raton->HasAnyCapture());
+			ProbarCatalogo(ELab::Fauna,0);
+			if(!FaunaPrueba.IsEmpty() && FaunaPrueba.Last().IsValid()) FaunaPrueba.Last()->SetActorLocation(FaunaPrueba.Last()->GetActorLocation()+Jugador()->GetPawn()->GetActorForwardVector()*500);
+		});
+		// Quietos con el jugador andando; al soltarlos persiguen.
+		En(30.f,[this,Donde,Yo](){if(!FaunaPrueba.IsEmpty() && FaunaPrueba.Last().IsValid()) *Donde=FaunaPrueba.Last()->GetActorLocation();*Yo=Jugador()->GetPawn()->GetActorLocation();});
+		auto Mantener=[](bool Baja){
+			FSlateApplication& S=FSlateApplication::Get();
+			const FKeyEvent E(EKeys::S,FModifierKeysState(),S.GetUserIndexForKeyboard(),false,0,0);
+			if(Baja) S.ProcessKeyDownEvent(E); else S.ProcessKeyUpEvent(E);
+		};
+		En(30.05f,[Mantener](){Mantener(true);});
+		En(31.f,[Mantener](){Mantener(false);});
+		En(31.5f,[this,Donde,Yo](){
+			const bool Hay=!FaunaPrueba.IsEmpty() && FaunaPrueba.Last().IsValid();
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO quietos=%d jugadorAnduvo=%.0f"),Hay && FVector::Dist(*Donde,FaunaPrueba.Last()->GetActorLocation())<1,FVector::Dist(*Yo,Jugador()->GetPawn()->GetActorLocation()));
+			CongelarLab();
+		});
+		En(34.f,[this,Donde](){
+			const bool Hay=!FaunaPrueba.IsEmpty() && FaunaPrueba.Last().IsValid();
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO sueltos=%.0f"),Hay?FVector::Dist(*Donde,FaunaPrueba.Last()->GetActorLocation()):-1.f);
+			// Al morir no vuelven, tampoco con los enemigos congelados.
+			FInfoDanoJE G;
+			G.Cantidad=99999;
+			if(Hay) FaunaPrueba.Last()->RecibirDanoJE(G);
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO muere=%d"),Hay && !FaunaPrueba.Last()->EstaVivo());
+			CongelarLab();
+		});
+		En(41.f,[this](){
+			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO noVuelve=%d"),!FaunaPrueba.IsEmpty() && !FaunaPrueba.Last().IsValid());
+			ProbarCatalogo(ELab::Monitor,0);
+			CongelarLab();
+		});
+		// Todos los del panel aparecen, van a por el jugador y mueren de verdad.
+		auto Vivos=MakeShared<TArray<TWeakObjectPtr<AEnemigoJE>>>();
+		const auto& Todos=AjustesEnemigoJE::Tipos();
+		for(int32 J=0;J<Todos.Num();++J)
+		{
+			const auto T=Todos[J];
+			En(41.5f+J*1.6f,[this,T](){ProbarCatalogo(ELab::Fauna,T.Invocar);});
+			En(42.9f+J*1.6f,[this,T,Vivos](){
+				AEnemigoJE* E=FaunaPrueba.IsEmpty()?nullptr:FaunaPrueba.Last().Get();
+				const bool Bien=E && E->ClaveAjustes()==T.Clave && E->EstaVivo();
+				const bool Va=Bien && (E->Mente()==AEnemigoJE::EMente::Persigue || E->Mente()==AEnemigoJE::EMente::Ataca);
+				FInfoDanoJE G;
+				G.Cantidad=9999999;
+				if(Bien) { E->RecibirDanoJE(G); Vivos->Add(E); }
+				UE_LOG(LogTemp,Display,TEXT("LAB_TODOS %s aparece=%d persigue=%d muere=%d %s"),*T.Clave.ToString(),Bien,Va,Bien && !E->EstaVivo(),*ResultadoPrueba);
+			});
+		}
+		En(61.f,[this,Vivos](){
+			int32 Quedan=0;
+			for(const auto& E:*Vivos) Quedan+=E.IsValid();
+			UE_LOG(LogTemp,Display,TEXT("LAB_TODOS total=%d vuelven=%d"),Vivos->Num(),Quedan);
+			auto Contar=[this](){int32 N=0;for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) ++N;return N;};
+			ProbarCatalogo(ELab::Fauna,0);
+			const int32 Antes=Contar();
+			ProbarCatalogo(ELab::Fauna,11);
+			TActorIterator<APlanetaMinas> M(GetWorld());
+			UE_LOG(LogTemp,Display,TEXT("LAB_VACIAR antes=%d despues=%d sinNuevos=%d"),Antes,Contar(),M && M->bSinNuevos);
+			ProbarCatalogo(ELab::Fauna,1);
+			ProbarCatalogo(ELab::Fauna,2);
+			EnemigoLab=TEXT("Nahra");
+			VerPercepcion=true;
+		});
+		En(61.5f,[Foto](){Foto(TEXT("radios_todos"));});
+		En(62.5f,[this](){PedirSalir();});
 		return;
 	}
 #endif
@@ -1463,6 +1615,74 @@ void UInterfazJE::PrepararPrueba()
 }
 
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+void UInterfazJE::PedirLab()       { Pendiente = [this]() { CerrarMenu(); AbrirLab(); }; }
+void UInterfazJE::PedirCerrarLab() { Pendiente = [this]() { CerrarLab(); }; }
+
+void UInterfazJE::AbrirLab()
+{
+	if(PanelLab.IsValid() && !Menu.IsValid())
+	{
+		// Ya estaba a la vista, jugando: devolverle el raton.
+		CursorLab(true);
+		return;
+	}
+	if(Menu.IsValid() || !Jugador() || !GEngine || !GEngine->GameViewport) return;
+	ResultadoPrueba.Reset();
+	SAssignNew(PanelLab,SMenuJuego,this,false).Lab(true);
+	TWeakObjectPtr<UInterfazJE> Yo(this);
+	// Jugando se ve pero no estorba al raton. Con un menu encima se esconde.
+	PanelLab->SetVisibility(TAttribute<EVisibility>::CreateLambda([Yo](){
+		return !Yo.IsValid() || Yo->Menu.IsValid() ? EVisibility::Collapsed : Yo->bLabCursor ? EVisibility::Visible : EVisibility::HitTestInvisible;}));
+	PanelLabEnPantalla=SNew(SWeakWidget).PossiblyNullContent(PanelLab);
+	GEngine->GameViewport->AddViewportWidgetContent(PanelLabEnPantalla.ToSharedRef(),90);
+	Sonar(TEXT("S_Nave_Abrir"));
+	CursorLab(true);
+	AEnemigoJE::bTodosQuietos=GetWorld()->GetNetMode()==NM_Standalone;
+	UE_LOG(LogTemp,Display,TEXT("LAB abierto pausado=%d"),GetWorld()->IsPaused());
+}
+
+void UInterfazJE::CursorLab(bool Si)
+{
+	auto* PC=Jugador();
+	if(!PC || !PanelLab.IsValid() || Menu.IsValid()) return;
+	bLabCursor=Si;
+	PC->FlushPressedKeys();
+	PC->SetShowMouseCursor(Si);
+	if(Si)
+	{
+		// Juego e interfaz a la vez: las teclas que el panel no usa siguen moviendo al personaje.
+		FInputModeGameAndUI Modo;
+		Modo.SetWidgetToFocus(PanelLab);
+		Modo.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Modo.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Modo);
+	}
+	else
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+	EsperaTecla=.12f;
+}
+
+void UInterfazJE::CongelarLab()
+{
+	if(GetWorld()->GetNetMode()==NM_Standalone) AEnemigoJE::bTodosQuietos=!AEnemigoJE::bTodosQuietos;
+}
+
+void UInterfazJE::CerrarLab()
+{
+	if(!PanelLab.IsValid()) return;
+	if(bLabCursor) CursorLab(false);
+	if(PanelLabEnPantalla.IsValid() && GEngine && GEngine->GameViewport)
+		GEngine->GameViewport->RemoveViewportWidgetContent(PanelLabEnPantalla.ToSharedRef());
+	PanelLabEnPantalla.Reset();
+	PanelLab.Reset();
+	bLabCursor=false;
+	AEnemigoJE::bTodosQuietos=false;
+	// Lo visual (radios, telemetria, colisiones, FPS) se queda como lo dejo el jugador.
+	EsperaTecla=.2f;
+}
+
 void UInterfazJE::FinVueloLab()
 {
 	auto* K=Kit();
@@ -1483,6 +1703,9 @@ void UInterfazJE::TickLab()
 	auto* PC=Jugador();
 	auto* C=K->Personaje();
 	if(!C || PC->GetPawn()!=C) return;
+	if(VerPercepcion)
+		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+			It->DibujarPercepcion();
 	if(K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
 	if(K->ControlBloqueado() || K->EstaMuerto()) return;
 	const bool F9=PC->WasInputKeyJustPressed(EKeys::F9);
@@ -1714,9 +1937,19 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
-	if(Tipo!=ELab::Fauna || Id<0 || Id>9) return;
-	const bool Coloso=Id==9;
+	if(Tipo!=ELab::Fauna || Id<0 || Id>11) return;
+	const bool Coloso=Id==9 || Id==10; // 9 Centinela, 10 Iria
 	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
+	if(Id==11)
+	{
+		// Se quitan sin premio. Las oleadas se cortan para que el mapa siga vacio.
+		int32 N=0;
+		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) { It->Destroy(); ++N; }
+		FaunaPrueba.Reset();
+		if(Mina) Mina->bSinNuevos=true;
+		ResultadoPrueba=JE_FORMATO("%d enemigos quitados del mapa","%d enemies cleared from the map",N);
+		return;
+	}
 	if(Id==8)
 	{
 		for(auto& E:FaunaPrueba) if(E.IsValid()) E->Destroy();
@@ -1734,22 +1967,26 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	const FVector Origen=C->GetActorLocation();
 	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
-	const float Radio=Id==5?165.f:Coloso?80.f:62.f;
-	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f})
+	const float Radio=Id==5?165.f:Id==10?105.f:Coloso?88.f:62.f;
+	// Primero lejos y delante; si no cabe, mas cerca y luego hacia atras.
+	for(float Lejos:{1.f,.72f,.5f})
+	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f,-135.f,135.f,180.f})
 	{
-		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450);
+		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450)*Lejos;
 		FHitResult H;
 		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
 			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
 		const FVector Suelo=H.ImpactPoint;
-		const float Alto=Id==5?200.f:Id==2?155.f:Coloso?112.f:100.f;
+		const float Alto=Id==5?200.f:Id==10?165.f:Id==2?155.f:Coloso?145.f:100.f;
 		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
-		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40));
+		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40),FVector(Id==10?1.85f:Id==9?1.45f:1.f)); // los guardianes miden lo mismo que en la mina
 		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass()};
 		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;
 		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
-		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::MiniJefe;
+		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=Id==10?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::MiniJefe;
+		E->bNavegaSiempre=true; // que se comporten igual que los de la mina
+		E->bUnaVida=true;
 		E->FinishSpawning(T);
 		if(!IsValid(E)) continue;
 		E->EscalarNivel(NivelPrueba);

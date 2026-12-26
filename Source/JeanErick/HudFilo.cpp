@@ -1256,9 +1256,8 @@ void SHudFilo::RefrescarObjetivos()
 		if(Guia.IsEmpty() && Recibo.IsEmpty()) Recibo=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
 	}
-	if(AvisoMina) ObjetivoVeta=IdiomaJE::Tr(TEXT("¡Mina! Sal del círculo"));
 	// El recuento de guardianes repite dos objetivos de la lista: solo con TAB.
-	const bool Recuento=!AvisoMina && !bPanelAbierto && (ObjetivoVeta.Contains(TEXT("Guardianes ")) || ObjetivoVeta.Contains(TEXT("Guardians ")));
+	const bool Recuento=!bPanelAbierto && (ObjetivoVeta.Contains(TEXT("Guardianes ")) || ObjetivoVeta.Contains(TEXT("Guardians ")));
 	if(!ObjetivoVeta.IsEmpty() && !Recuento) Cuenta+=TEXT("\n")+ObjetivoVeta;
 	if (bContrato)
 	{
@@ -1311,7 +1310,7 @@ void SHudFilo::RefrescarObjetivos()
 	for(int32 I=0;I<LineasCuenta.Num();++I)
 	{
 		const bool Ultima=I==LineasCuenta.Num()-1;
-		const auto Color=Ultima && AvisoMina?FLinearColor(1.f,.38f,.14f):EstiloUI::Ambar;
+		const auto Color=EstiloUI::Ambar;
 		ListaObjetivos->AddSlot().AutoHeight().Padding(0,I==0?3.f:1.f,0,Ultima?6.f:0.f)
 			[EstiloUI::Texto(LineasCuenta[I],12,Color,true)];
 	}
@@ -1761,13 +1760,6 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	if (bObjetosSucios || RefrescoEfectos<=Dt)
 	{
 		RefrescarObjetos();
-	}
-	// El peligro dura menos de un segundo. Refrescar al entrar, salir o detonar.
-	const bool Peligro=MinaHud.IsValid() && Kit.IsValid() && !Kit->EstaMuerto() && MinaHud->EnRadioDeMina(Kit->GetOwner());
-	if(AvisoMina!=Peligro)
-	{
-		AvisoMina=Peligro;
-		RefrescoEfectos=0.f;
 	}
 	RefrescoEfectos -= Dt;
 	if (RefrescoEfectos <= 0.f)

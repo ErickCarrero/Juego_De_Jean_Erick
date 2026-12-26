@@ -29,7 +29,9 @@ enum class EPantallaMenu : uint8
 class JEANERICK_API SMenuJuego : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SMenuJuego) {}
+	SLATE_BEGIN_ARGS(SMenuJuego) : _Lab(false) {}
+		/** Panel de pruebas acoplado a la derecha: no tapa ni detiene el juego. */
+		SLATE_ARGUMENT(bool, Lab)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bool bInPrincipal);
@@ -40,7 +42,7 @@ public:
 	/** Antes que los botones: Tab y las teclas de cambiar de pestana. */
 	virtual FReply OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla) override;
-	virtual FReply OnMouseButtonDown(const FGeometry& Geometria, const FPointerEvent& Raton) override { return FReply::Handled(); }
+	virtual FReply OnMouseButtonDown(const FGeometry& Geometria, const FPointerEvent& Raton) override;
 	virtual FNavigationReply OnNavigation(const FGeometry& Geometria, const FNavigationEvent& Evento) override { return FNavigationReply::Stop(); }
 
 virtual FReply OnPreviewMouseButtonDown(const FGeometry&,const FPointerEvent& Evento) override;
@@ -64,7 +66,7 @@ private:
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	TSharedRef<SWidget> CrearPruebas();
 	friend class UInterfazJE;
-	int32 PaginaPrueba=0;
+	TSharedPtr<class SScrollBox> ListaLab;
 	FSpinBoxStyle EstiloNumeroLab;
 	TWeakPtr<SWidget> EntradaLab;
 #endif
@@ -83,6 +85,7 @@ private:
 
 	TWeakObjectPtr<UInterfazJE> Interfaz;
 	bool bPrincipal = true;
+	bool bLab = false;
 	EPantallaMenu Pantalla = EPantallaMenu::Principal;
 	TSharedPtr<SBox> Lugar;
 	/** Lo que recibe el foco al abrir la pantalla. */

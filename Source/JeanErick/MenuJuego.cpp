@@ -3,6 +3,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "PlanetaMinas.h"
+#include "Sistema/AjustesEnemigoJE.h"
+#include "Sistema/EnemigoJE.h"
+#include "Widgets/Layout/SWrapBox.h"
 #include "EngineUtils.h"
 #include "InternetVeta.h"
 #include "ModeloSelectorJE.h"
@@ -185,6 +188,7 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 {
 	Interfaz = InInterfaz;
 	bPrincipal = bInPrincipal;
+	bLab = InArgs._Lab;
 	EstiloLimpio = FButtonStyle()
 		.SetNormal(FSlateNoResource())
 		.SetHovered(FSlateNoResource())
@@ -193,6 +197,12 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 		.SetNormalPadding(FMargin(0.f))
 		.SetPressedPadding(FMargin(0.f));
 
+	if (bLab)
+	{
+		ChildSlot[ SAssignNew(Lugar, SBox) ];
+		Mostrar(EPantallaMenu::Pruebas);
+		return;
+	}
 	ChildSlot
 	[
 		SNew(SOverlay)
@@ -226,6 +236,15 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 
 void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 {
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	// En el panel solo cambia el contenido; el foco se queda donde esta.
+	if (bLab)
+	{
+		Pantalla = EPantallaMenu::Pruebas;
+		Lugar->SetContent(CrearPruebas());
+		return;
+	}
+#endif
 	Editando=INDEX_NONE;
 	MensajeControl.Reset();
 	if(Nueva!=EPantallaMenu::Personajes) { VistaPersonaje=INDEX_NONE; AvisoPersonaje.Reset(); }
@@ -236,12 +255,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	switch (Nueva)
 	{
 	case EPantallaMenu::Personajes: Contenido=CrearPersonajes(); break;
-	case EPantallaMenu::Pruebas:
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-		Contenido=CrearPruebas(); break;
-#else
-		Contenido=CrearPausa(); break;
-#endif
+	case EPantallaMenu::Pruebas: Contenido=CrearPausa(); break; // vive en su propio panel (UInterfazJE::AbrirLab)
 	case EPantallaMenu::Red: Contenido=CrearRed(); break;
 	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
@@ -377,18 +391,30 @@ FReply SMenuJuego::OnPreviewMouseButtonDown(const FGeometry&,const FPointerEvent
 	return Editando==INDEX_NONE ? FReply::Unhandled() : CapturarControl(Evento.GetEffectingButton());
 }
 
+FReply SMenuJuego::OnMouseButtonDown(const FGeometry&, const FPointerEvent&)
+{
+	// Con el panel de pruebas, un clic fuera no quita el raton: para jugar esta F7.
+	return FReply::Handled();
+}
+
 FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 {
 	const FKey K = Tecla.GetKey();
 	if (Editando!=INDEX_NONE) return Tecla.IsRepeat() ? FReply::Handled() : CapturarControl(K);
 	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-	if (!bPrincipal && K==EKeys::F7 && (Pantalla==EPantallaMenu::Pausa || Pantalla==EPantallaMenu::Pruebas))
+	if (bLab)
 	{
+		if (K!=EKeys::F7 && K!=EKeys::Escape) return FReply::Unhandled();
 		if (!Tecla.IsRepeat() && Interfaz.IsValid())
 		{
-			if (Pantalla==EPantallaMenu::Pruebas) Interfaz->PedirReanudar();
-			else Mostrar(EPantallaMenu::Pruebas);
+			if (K==EKeys::F7) Interfaz->CursorLab(false);
+			else Interfaz->PedirCerrarLab();
 		}
+		return FReply::Handled();
+	}
+	if (!bPrincipal && K==EKeys::F7 && Pantalla==EPantallaMenu::Pausa)
+	{
+		if (!Tecla.IsRepeat() && Interfaz.IsValid()) Interfaz->PedirLab();
 		return FReply::Handled();
 	}
 #endif
@@ -425,14 +451,6 @@ void SMenuJuego::EnfocarPrimero()
 void SMenuJuego::Volver()
 {
 	const EPantallaMenu Raiz = bPrincipal ? EPantallaMenu::Principal : EPantallaMenu::Pausa;
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-	if(Pantalla==EPantallaMenu::Pruebas && PaginaPrueba!=0)
-	{
-		PaginaPrueba=0;
-		Mostrar(Pantalla);
-		return;
-	}
-#endif
 	if (Pantalla != Raiz)
 	{
 		Mostrar(Raiz);
@@ -446,6 +464,7 @@ void SMenuJuego::Volver()
 FReply SMenuJuego::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 {
 	const FKey K = Tecla.GetKey();
+	if (bLab) return FReply::Unhandled(); // que llegue al juego
 	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right)
 	{
 		if (!Tecla.IsRepeat())
@@ -770,6 +789,57 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 }
 
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+namespace
+{
+	/** Numero del panel: rueda para subir y bajar, arrastrar, o clic para escribir. */
+	class SNumeroLab : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SNumeroLab) : _Estilo(nullptr), _Min(0), _Max(1), _Paso(1) {}
+			SLATE_ARGUMENT(const FSpinBoxStyle*, Estilo)
+			SLATE_ARGUMENT(TFunction<float()>, Valor)
+			SLATE_ARGUMENT(TFunction<void(float)>, Aplicar)
+			SLATE_ARGUMENT(float, Min)
+			SLATE_ARGUMENT(float, Max)
+			SLATE_ARGUMENT(float, Paso)
+		SLATE_END_ARGS()
+
+		TSharedPtr<SSpinBox<float>> Caja;
+
+		void Construct(const FArguments& A)
+		{
+			Valor = A._Valor; Aplicar = A._Aplicar; Paso = A._Paso; Min = A._Min; Max = A._Max;
+			ChildSlot
+			[
+				SAssignNew(Caja, SSpinBox<float>).Style(A._Estilo).Font(EstiloUI::Letra(15)).MinValue(Min).MaxValue(Max)
+				.MinFractionalDigits(0).MaxFractionalDigits(Paso >= 1 ? 0 : Paso >= .05f ? 2 : 3).Delta(Paso).EnableWheel(false)
+				.Value_Lambda([this]() { return Valor(); })
+				.OnValueChanged_Lambda([this](float V) { Aplicar(V); })
+				.OnValueCommitted_Lambda([this](float V, ETextCommit::Type Como)
+				{
+					// Salir del campo sin tocar nada no debe redondear el valor.
+					if (Como != ETextCommit::OnCleared && !FMath::IsNearlyEqual(V, Valor(), Paso >= 1 ? .5f : .0006f)) Aplicar(V);
+				})
+			];
+		}
+
+		virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override
+		{
+			// Lo que se estaba escribiendo se confirma antes de sumar.
+			if (HasFocusedDescendants()) FSlateApplication::Get().SetKeyboardFocus(FSlateApplication::Get().GetUser(0) ? GetParentWidget() : nullptr, EFocusCause::SetDirectly);
+			float Salto = Paso * (E.IsShiftDown() ? 10.f : E.IsControlDown() ? .1f : 1.f);
+			if (Paso >= 1) Salto = FMath::Max(1.f, Salto);
+			Aplicar(FMath::Clamp(Valor() + (E.GetWheelDelta() > 0 ? Salto : -Salto), Min, Max));
+			return FReply::Handled();
+		}
+
+	private:
+		TFunction<float()> Valor;
+		TFunction<void(float)> Aplicar;
+		float Paso = 1, Min = 0, Max = 1;
+	};
+}
+
 TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 {
 	using namespace EstiloUI;
@@ -778,209 +848,295 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	const auto I=Interfaz;
 	const bool EN=IdiomaJE::Ingles();
 	const bool Solo=I.IsValid() && I->GetWorld()->GetNetMode()==NM_Standalone;
-	const L Pag=Solo?static_cast<L>(PaginaPrueba):L::Campo;
-	const FLinearColor Fondo(.008f,.016f,.029f,.985f), Panel(.016f,.032f,.052f), Fila(.029f,.055f,.082f),
-		Seleccion(.027f,.16f,.172f), Luz(.055f,.103f,.146f);
+	const L Pag=Solo?static_cast<L>(I->PaginaLab):L::Campo;
+	const FLinearColor Fondo(.008f,.016f,.029f,.975f), Panel(.016f,.032f,.052f), Fila(.029f,.055f,.082f,.96f),
+		Seleccion(.027f,.16f,.172f), Luz(.055f,.103f,.146f), Hueco(.006f,.012f,.022f);
 	EstiloNumeroLab=FSpinBoxStyle()
-		.SetBackgroundBrush(FSlateRoundedBoxBrush(Fondo,6.f)).SetHoveredBackgroundBrush(FSlateRoundedBoxBrush(Luz,6.f))
-		.SetActiveBackgroundBrush(FSlateRoundedBoxBrush(Fondo,6.f))
-		.SetInactiveFillBrush(FSlateRoundedBoxBrush(Seleccion,6.f)).SetHoveredFillBrush(FSlateRoundedBoxBrush(Seleccion,6.f))
-		.SetActiveFillBrush(FSlateRoundedBoxBrush(Seleccion,6.f)).SetArrowsImage(FSlateNoResource())
-		.SetForegroundColor(Claro).SetTextPadding(FMargin(12,4));
-	auto Navega=SNew(SVerticalBox);
+		.SetBackgroundBrush(FSlateRoundedBoxBrush(Hueco,4.f)).SetHoveredBackgroundBrush(FSlateRoundedBoxBrush(Luz,4.f))
+		.SetActiveBackgroundBrush(FSlateRoundedBoxBrush(Hueco,4.f))
+		.SetInactiveFillBrush(FSlateRoundedBoxBrush(Seleccion,4.f)).SetHoveredFillBrush(FSlateRoundedBoxBrush(Seleccion,4.f))
+		.SetActiveFillBrush(FSlateRoundedBoxBrush(Seleccion,4.f)).SetArrowsImage(FSlateNoResource())
+		.SetForegroundColor(Claro).SetTextPadding(FMargin(9,2));
+	auto T=[EN](const TCHAR* ES,const TCHAR* US){return FString(EN?US:ES);};
 	auto Lista=SNew(SVerticalBox);
+	TSharedRef<SVerticalBox> Donde=Lista;
 	const TCHAR* ES[]={TEXT("Resumen"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos"),TEXT("Vuelo"),TEXT("Control")};
 	const TCHAR* US[]={TEXT("Overview"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies"),TEXT("Flight"),TEXT("Control")};
-	auto Bot=[&](FString Nombre,TFunction<void()> Fn,bool Activo=false,bool Nav=false)
+
+	// Los botones no toman el foco: WASD sigue moviendo al personaje con el panel abierto.
+	auto Bot=[&](TAttribute<FText> Nombre,TFunction<void()> Fn,TFunction<bool()> Activo=nullptr,int32 Letras=13,FMargin Aire=FMargin(12,7))
 	{
-		auto B=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0)
+		auto B=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0).IsFocusable(false).HAlign(HAlign_Fill)
 			.OnClicked_Lambda([I,Fn](){if(I.IsValid()){I->Sonar(TEXT("Confirmar"));Fn();}return FReply::Handled();});
 		TWeakPtr<SButton> W=B;
-		B->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(FMargin(15,10))
+		B->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(Aire).HAlign(HAlign_Center)
 			.BorderBackgroundColor_Lambda([=](){
 				auto P=W.Pin();
-				if(P && (P->IsHovered() || P->HasKeyboardFocus())) return Activo?Seleccion:Luz;
-				return Activo?Seleccion:Nav?Panel:Fila;
-			})[Texto(Nombre,16,Activo?Cian:Nav?Suave:Claro)]);
-		if(!Primero.IsValid() && (Activo || !Nav)) Primero=B;
+				if(Activo && Activo()) return Seleccion;
+				return P && P->IsEnabled() && P->IsHovered()?Luz:Fila;
+			})[SNew(STextBlock).Font(Letra(Letras)).Text(Nombre).ColorAndOpacity_Lambda([=](){
+				auto P=W.Pin();
+				return FSlateColor(P && !P->IsEnabled()?Alfa(Suave,.4f):Activo && Activo()?Cian:Claro);})]);
 		return B;
 	};
-	auto Seccion=[&](FString T){
-		Lista->AddSlot().AutoHeight().Padding(0,14,0,8)[SNew(STextBlock).Font(Titular(12,125)).ColorAndOpacity(Suave).Text(FText::FromString(T.ToUpper()))];
+	auto BotT=[&](FString Nombre,TFunction<void()> Fn,TFunction<bool()> Activo=nullptr){return Bot(FText::FromString(Nombre),Fn,Activo);};
+	auto Seccion=[&](FString Titulo){
+		Donde=Lista;
+		Lista->AddSlot().AutoHeight().Padding(2,12,0,6)[SNew(STextBlock).Font(Titular(11,125)).ColorAndOpacity(Suave).Text(FText::FromString(Titulo.ToUpper()))];
+	};
+	auto Nota=[&](FString Aviso){
+		Donde->AddSlot().AutoHeight().Padding(2,2,0,8)[SNew(STextBlock).Font(Letra(12,false)).ColorAndOpacity(Suave).AutoWrapText(true).Text(FText::FromString(Aviso))];
 	};
 	auto Par=[&](FString A1,TFunction<void()> F1,FString A2,TFunction<void()> F2){
-		Lista->AddSlot().AutoHeight().Padding(0,3)[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0)[Bot(A1,F1)]
-			+SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0)[Bot(A2,F2)]];
+		Donde->AddSlot().AutoHeight().Padding(0,2)[SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[BotT(A1,F1)]
+			+SHorizontalBox::Slot().FillWidth(1).Padding(3,0,0,0)[BotT(A2,F2)]];
 	};
 	auto Act=[I,Pag](int32 Id){return [I,Pag,Id](){I->ProbarCatalogo(Pag,Id);};};
 	auto Bas=[I](A Id){return [I,Id](){I->Probar(Id);};};
 	auto Interruptor=[&](FString Nombre,TFunction<void()> Fn,TFunction<bool()> Estado){
-		auto B=Bot(Nombre,Fn);
-		B->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(FMargin(15,10))
-			.BorderBackgroundColor_Lambda([W=TWeakPtr<SButton>(B),Fila,Luz](){auto P=W.Pin();return P && (P->IsHovered() || P->HasKeyboardFocus())?Luz:Fila;})
+		auto B=BotT(Nombre,Fn);
+		B->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(FMargin(12,6))
+			.BorderBackgroundColor_Lambda([W=TWeakPtr<SButton>(B),Fila,Luz](){auto P=W.Pin();return P && P->IsHovered()?Luz:Fila;})
 			[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Texto(Nombre,16,Claro)]
-			+SHorizontalBox::Slot().AutoWidth()[SNew(SBorder).BorderImage(Redondo()).Padding(FMargin(14,3))
-				.BorderBackgroundColor_Lambda([=](){return Estado()?Seleccion:Fondo;})
-				[SNew(STextBlock).Font(Titular(13)).ColorAndOpacity_Lambda([=](){return FSlateColor(Estado()?Cian:Suave);})
+			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Texto(Nombre,13,Claro)]
+			+SHorizontalBox::Slot().AutoWidth()[SNew(SBorder).BorderImage(Redondo()).Padding(FMargin(12,2))
+				.BorderBackgroundColor_Lambda([=](){return Estado()?Seleccion:Hueco;})
+				[SNew(STextBlock).Font(Titular(11)).ColorAndOpacity_Lambda([=](){return FSlateColor(Estado()?Cian:Suave);})
 				.Text_Lambda([=](){return FText::FromString(Estado()?TEXT("ON"):TEXT("OFF"));})]]]);
-		Lista->AddSlot().AutoHeight().Padding(0,3)[B];
+		Donde->AddSlot().AutoHeight().Padding(0,2)[B];
+	};
+	// Fila de un valor: nombre y original a la izquierda; numero, unidad y restaurar a la derecha.
+	auto Ajuste=[&](FString Nombre,float Min,float Max,float Paso,FString Unidad,TFunction<float()> Valor,TFunction<float()> Base,TFunction<void(float)> Aplicar){
+		auto Cambio=[=](){return !FMath::IsNearlyEqual(Valor(),Base(),.0006f);};
+		TSharedPtr<SNumeroLab> Caja;
+		auto Reset=Bot(FText::FromString(TEXT("×")),[=](){Aplicar(Base());},nullptr,14,FMargin(7,2));
+		Reset->SetToolTipText(FText::FromString(T(TEXT("Volver al original"),TEXT("Back to original"))));
+		Reset->SetVisibility(TAttribute<EVisibility>::CreateLambda([=](){return Cambio()?EVisibility::Visible:EVisibility::Hidden;}));
+		Donde->AddSlot().AutoHeight().Padding(0,1)[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(Fila).Padding(FMargin(12,5,6,5))
+			[SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(Letra(13)).Text(FText::FromString(Nombre))
+				.ColorAndOpacity_Lambda([=](){return FSlateColor(Cambio()?Ambar:Claro);})]
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6,0,10,0)[SNew(STextBlock).Font(Letra(11,false)).ColorAndOpacity(Suave)
+				.Text_Lambda([=](){return Cambio()?FText::FromString(T(TEXT("original "),TEXT("was "))+FString::SanitizeFloat(FMath::RoundToFloat(Base()*1000)/1000,0)):FText::GetEmpty();})]
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(112).HeightOverride(28)
+				[SAssignNew(Caja,SNumeroLab).Estilo(&EstiloNumeroLab).Valor(Valor).Aplicar(Aplicar).Min(Min).Max(Max).Paso(Paso)]]
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6,0,2,0)[SNew(SBox).WidthOverride(34)[SNew(STextBlock).Font(Letra(11,false)).ColorAndOpacity(Suave).Text(FText::FromString(Unidad))]]
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Reset]]];
+		return Caja;
 	};
 	auto Numero=[&](FString Nombre,int32 Id,float Min,float Max,float Paso,FString Unidad=FString()){
-		auto Valor=[I,Pag,Id](){return I.IsValid()?I->ValorLab(Pag,Id):0.f;};
-		auto Base=[I,Pag,Id](){return I.IsValid()?I->ValorLab(Pag,Id,true):0.f;};
-		auto Cambio=[=](){return !FMath::IsNearlyEqual(Valor(),Base(),.0001f);};
-		auto Aplicar=[I,Pag,Id,Paso](float V){if(I.IsValid()) I->AjustarLab(Pag,Id,Paso>=1?FMath::RoundToFloat(V):V);};
-		auto Caja=SNew(SSpinBox<float>).Style(&EstiloNumeroLab).Font(Letra(19)).MinValue(Min).MaxValue(Max)
-			.MinFractionalDigits(0).MaxFractionalDigits(Paso>=1?0:2).Delta(Paso).Value_Lambda(Valor)
-			.OnValueChanged_Lambda(Aplicar).OnValueCommitted_Lambda([Aplicar](float V,ETextCommit::Type){Aplicar(V);});
-		Caja->SetToolTipText(FText::FromString(FString::SanitizeFloat(Min,0)+TEXT(" – ")+FString::SanitizeFloat(Max,0)+Unidad));
-		if(Pag==L::Viaje) EntradaLab=Caja;
-		auto Reset=Bot(EN?TEXT("Reset"):TEXT("Restaurar"),[=](){Aplicar(Base());});
-		Reset->SetEnabled(TAttribute<bool>::CreateLambda(Cambio));
-		Lista->AddSlot().AutoHeight().Padding(0,3)[SNew(SBorder).BorderImage(Redondo()).BorderBackgroundColor(Fila).Padding(FMargin(15,14))
-			[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(SVerticalBox)
-				+SVerticalBox::Slot().AutoHeight()[Texto(Nombre,17,Claro)]
-				+SVerticalBox::Slot().AutoHeight().Padding(0,3,0,0)[SNew(STextBlock).Font(Letra(13,false)).ColorAndOpacity(Suave)
-				.Text_Lambda([=](){return FText::FromString(FString(EN?TEXT("Default  "):TEXT("Predeterminado  "))+FString::SanitizeFloat(Base(),0)+Unidad);})]]
-			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,16,0)[SNew(STextBlock).Font(Titular(12))
-				.ColorAndOpacity_Lambda([=](){return FSlateColor(Cambio()?Ambar:Suave);})
-				.Text_Lambda([=](){return FText::FromString(Cambio()?(EN?TEXT("MODIFIED"):TEXT("MODIFICADO")):TEXT("BASE"));})]
-			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(145).HeightOverride(43)[Caja]]
-			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(7,0)[SNew(SBox).WidthOverride(24)[Texto(Unidad,16,Cian)]]
-			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Reset]]];
+		auto Caja=Ajuste(Nombre,Min,Max,Paso,Unidad,
+			[I,Pag,Id](){return I.IsValid()?I->ValorLab(Pag,Id):0.f;},
+			[I,Pag,Id](){return I.IsValid()?I->ValorLab(Pag,Id,true):0.f;},
+			[I,Pag,Id,Paso](float V){if(I.IsValid()) I->AjustarLab(Pag,Id,Paso>=1?FMath::RoundToFloat(V):V);});
+		if(Pag==L::Viaje) EntradaLab=Caja->Caja;
 	};
-	Navega->AddSlot().AutoHeight().Padding(14,0,0,22)[SNew(STextBlock).Font(Titular(18,160)).ColorAndOpacity(Cian).Text(FText::FromString(TEXT("VETA   /   LAB")))];
-	for(int32 J:{0,6,7,5,4,1,2,3})
-	{
-		if(!Solo && J) continue;
-		if(J==0 || J==5 || J==1) Navega->AddSlot().AutoHeight().Padding(14,9,0,5)[Texto(J==0?(EN?TEXT("SESSION"):TEXT("SESIÓN")):J==5?(EN?TEXT("COMBAT"):TEXT("COMBATE")):(EN?TEXT("INVENTORY"):TEXT("INVENTARIO")),12,Suave)];
-		Navega->AddSlot().AutoHeight().Padding(0,1)[Bot(EN?US[J]:ES[J],[this,J](){
-			PaginaPrueba=J;Interfaz->ResultadoPrueba.Reset();Mostrar(EPantallaMenu::Pruebas);
-		},J==int32(Pag),true)];
-	}
-	Navega->AddSlot().FillHeight(1)[SNew(SSpacer)];
-	Navega->AddSlot().AutoHeight()[Bot(EN?TEXT("Esc    Back"):TEXT("Esc    Volver"),[this](){Volver();},false,true)];
-	const FString Editar=EN?TEXT("Click to type or drag to adjust"):TEXT("Haz clic para escribir o arrastra para ajustar");
+
+	auto Fijo=SNew(SVerticalBox); // debajo de la lista, siempre a la vista
 	if(!Solo)
 	{
-		Seccion(EN?TEXT("Online · Local diagnostics only"):TEXT("En red · Solo diagnóstico local"));
-		Lista->AddSlot().AutoHeight()[Bot(EN?TEXT("Toggle FPS"):TEXT("Mostrar / ocultar FPS"),Bas(A::FPS))];
-	}
-	else if(Pag==L::Campo)
-	{
-		Seccion(Editar);
-		Numero(EN?TEXT("Health"):TEXT("Vida"),0,1,100,1,TEXT("%"));
-		Seccion(EN?TEXT("Quick actions"):TEXT("Acciones rápidas"));
-		Interruptor(EN?TEXT("Peaceful mode"):TEXT("Modo pacífico"),Bas(A::Pacifico),[I](){
-			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return M->Pacifico();
-			return false;});
-		Par(EN?TEXT("Reset cooldowns"):TEXT("Recargar habilidades"),Bas(A::Recargar),EN?TEXT("Toggle FPS"):TEXT("Mostrar / ocultar FPS"),Bas(A::FPS));
-		Par(EN?TEXT("Mark position"):TEXT("Marcar posición"),Bas(A::Marcar),EN?TEXT("Return to mark"):TEXT("Volver a la marca"),Bas(A::Volver));
-		Lista->AddSlot().AutoHeight().Padding(0,3)[Bot(EN?TEXT("Area entrance"):TEXT("Entrada de la zona"),Bas(A::Inicio))];
-	}
-	else if(Pag==L::Viaje)
-	{
-		Seccion(Editar);
-		Numero(EN?TEXT("Travel speed"):TEXT("Velocidad de movimiento"),0,.5f,8.f,.05f,TEXT("×"));
-		Interruptor(EN?TEXT("Flight    /    F9"):TEXT("Vuelo    /    F9"),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
-		Lista->AddSlot().AutoHeight().Padding(4,7)[Texto(EN?TEXT("WASD   Move     PgUp / PgDn   Altitude     F10   Speed"):TEXT("WASD   Mover     Re Pág / Av Pág   Altura     F10   Velocidad"),14,Suave,false)];
-		Seccion(EN?TEXT("Navigation"):TEXT("Navegación"));
-		Par(EN?TEXT("Return to takeoff"):TEXT("Regresar al despegue"),Act(1),EN?TEXT("Warp to crosshair"):TEXT("Ir a la mira"),Act(7));
-		Par(EN?TEXT("Mark ground"):TEXT("Marcar suelo"),Act(8),EN?TEXT("Return to mark"):TEXT("Volver a la marca"),Act(9));
-	}
-	else if(Pag==L::Monitor)
-	{
-		Seccion(Editar);
-		Numero(EN?TEXT("World speed"):TEXT("Velocidad del tiempo"),0,.25f,2.f,.05f,TEXT("×"));
-		Interruptor(EN?TEXT("Invulnerability"):TEXT("Invulnerabilidad"),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->InmortalLab;});
-		Interruptor(EN?TEXT("Instant cooldowns"):TEXT("Sin recargas"),Act(1),[I](){return I.IsValid() && I->Kit() && I->Kit()->SinRecargaLab;});
-		Interruptor(EN?TEXT("Telemetry"):TEXT("Telemetría"),Act(6),[I](){return I.IsValid() && I->TelemetriaLab;});
-		Interruptor(EN?TEXT("Collision view"):TEXT("Ver colisiones"),Act(8),[I](){return I.IsValid() && I->ColisionLab;});
-		Par(EN?TEXT("Copy location"):TEXT("Copiar ubicación"),Act(7),EN?TEXT("Reset controls"):TEXT("Restablecer controles"),Act(9));
-	}
-	else if(Pag==L::Llaves)
-	{
-		Seccion(EN?TEXT("Temporary keys · used first"):TEXT("Llaves temporales · se consumen primero"));
-		Numero(EN?TEXT("Common"):TEXT("Común"),0,0,999,1);
-		Numero(EN?TEXT("Rare"):TEXT("Rara"),1,0,999,1);
-		Numero(EN?TEXT("Epic"):TEXT("Épica"),2,0,999,1);
-		Par(EN?TEXT("All +5"):TEXT("Todas +5"),Act(3),EN?TEXT("Clear temporary keys"):TEXT("Retirar temporales"),Act(4));
-	}
-	else if(Pag==L::Atributos)
-	{
-		Seccion(EN?TEXT("Base values · gear bonuses stay active"):TEXT("Valores base · se conservan las bonificaciones de equipo"));
-		Numero(EN?TEXT("Max health"):TEXT("Vida máxima"),0,1,5000,1);
-		Numero(EN?TEXT("Damage"):TEXT("Daño"),1,.1f,20,.01f,TEXT("×"));
-		Numero(EN?TEXT("Defense"):TEXT("Defensa"),2,0,500,1);
-		Numero(EN?TEXT("Critical chance"):TEXT("Prob. crítica"),3,0,1,.01f);
-		Numero(EN?TEXT("Attack speed"):TEXT("Velocidad de ataque"),4,.1f,1.8f,.01f,TEXT("×"));
-		Numero(EN?TEXT("Movement"):TEXT("Movimiento"),5,.1f,1.6f,.01f,TEXT("×"));
-		Numero(EN?TEXT("Jump"):TEXT("Salto"),6,.1f,1.8f,.01f,TEXT("×"));
-		Numero(EN?TEXT("Cooldown reduction"):TEXT("Reducción de recarga"),7,0,.5f,.01f);
-		Numero(EN?TEXT("Regen / s"):TEXT("Regeneración / s"),8,0,100,.1f);
-		Lista->AddSlot().AutoHeight()[Bot(EN?TEXT("Restore all stats"):TEXT("Restaurar todos los atributos"),Act(9))];
+		Seccion(T(TEXT("En red · Solo diagnóstico local"),TEXT("Online · Local diagnostics only")));
+		Donde->AddSlot().AutoHeight()[BotT(T(TEXT("Mostrar / ocultar FPS"),TEXT("Toggle FPS")),Bas(A::FPS))];
 	}
 	else if(Pag==L::Fauna)
 	{
-		Seccion(Editar);
-		Numero(EN?TEXT("Spawn level"):TEXT("Nivel de aparición"),0,1,50,1);
-		Seccion(EN?TEXT("Face open ground · up to 12"):TEXT("Mira hacia terreno libre · máximo 12"));
-		Par(EN?TEXT("Stalker"):TEXT("Acechador"),Act(0),EN?TEXT("Smelter"):TEXT("Fundidor"),Act(1));
-		Par(EN?TEXT("Moth"):TEXT("Polilla"),Act(2),TEXT("Huso"),Act(3));
-		Par(EN?TEXT("Widow"):TEXT("Viuda"),Act(4),TEXT("Nahra"),Act(5));
-		Lista->AddSlot().AutoHeight().Padding(0,3)[Bot(EN?TEXT("Sentinel (mini-boss)"):TEXT("Centinela (mini jefe)"),Act(9))];
-		Lista->AddSlot().AutoHeight().Padding(0,10)[Bot(EN?TEXT("Clear spawns"):TEXT("Retirar invocados"),Act(8))];
+		namespace Aj=AjustesEnemigoJE;
+		if(!Aj::Tipos().ContainsByPredicate([&](const auto& X){return X.Clave==I->EnemigoLab;})) I->EnemigoLab=Aj::Tipos()[0].Clave;
+		const Aj::FTipo Tipo=*Aj::Tipos().FindByPredicate([&](const auto& X){return X.Clave==I->EnemigoLab;});
+		const FName Clave=Tipo.Clave;
+		auto Quienes=SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4,4));
+		for(const auto& X:Aj::Tipos())
+		{
+			const FName Este=X.Clave;
+			const FString Nombre=EN?X.EN:X.ES;
+			Quienes->AddSlot()[Bot(TAttribute<FText>::CreateLambda([Este,Nombre](){
+				const int32 N=AjustesEnemigoJE::Cambiados(Este);
+				return FText::FromString(N?FString::Printf(TEXT("%s  •%d"),*Nombre,N):Nombre);}),
+				[this,I,Este](){I->EnemigoLab=Este;I->ResultadoPrueba.Reset();Mostrar(EPantallaMenu::Pruebas);},
+				[I,Este](){return I.IsValid() && I->EnemigoLab==Este;})];
+		}
+		Lista->AddSlot().AutoHeight().Padding(0,2,0,6)[Quienes];
+		Lista->AddSlot().AutoHeight().Padding(2,2,0,6)[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Cian).Text_Lambda([I,Clave,EN](){
+			int32 Total=0,Van=0,Buscan=0;
+			float Cerca=TNumericLimits<float>::Max();
+			AEnemigoJE::EMente Mente=AEnemigoJE::EMente::Tranquilo;
+			const APawn* P=I.IsValid() && I->Jugador()?I->Jugador()->GetPawn():nullptr;
+			if(P) for(TActorIterator<AEnemigoJE> It(P->GetWorld());It;++It)
+			{
+				if(It->ClaveAjustes()!=Clave || !It->EstaVivo()) continue;
+				const auto M=It->Mente();
+				++Total;
+				Van+=M==AEnemigoJE::EMente::Persigue || M==AEnemigoJE::EMente::Ataca;
+				Buscan+=M==AEnemigoJE::EMente::Busca;
+				if(const float D=It->GetDistanceTo(P);D<Cerca){Cerca=D;Mente=M;}
+			}
+			if(!Total) return FText::FromString(EN?TEXT("None on the map"):TEXT("Ninguno en el mapa"));
+			const TCHAR* E[]={TEXT("tranquilo"),TEXT("vuelve a su lugar"),TEXT("te busca"),TEXT("te persigue"),TEXT("ataca"),TEXT("-")};
+			const TCHAR* U[]={TEXT("calm"),TEXT("going home"),TEXT("searching"),TEXT("chasing"),TEXT("attacking"),TEXT("-")};
+			return FText::FromString(JE_FORMATO("%d en el mapa · %d persiguen · %d buscan · el más cercano a %.0f m: %s","%d on the map · %d chasing · %d searching · nearest at %.0f m: %s",
+				Total,Van,Buscan,Cerca/100.f,(EN?U:E)[int32(Mente)]));})];
+		Donde->AddSlot().AutoHeight().Padding(0,2)[BotT(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar))];
+		Par(T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8),T(TEXT("Quitar todos del mapa"),TEXT("Clear all enemies")),Act(11));
+		Interruptor(T(TEXT("Llegan enemigos nuevos a la mina"),TEXT("New enemies arrive in the mine")),[I](){
+			for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) M->bSinNuevos=!M->bSinNuevos;
+		},[I](){
+			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return !M->bSinNuevos;
+			return false;});
+		Interruptor(T(TEXT("Ver los radios de todos los enemigos"),TEXT("Show every enemy's ranges")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
+		Numero(T(TEXT("Nivel al aparecer"),TEXT("Spawn level")),0,1,50,1);
+		FString Grupo;
+		int32 NumGrupo=0;
+		for(const FParametroEnemigoJE& P:Aj::Parametros(Clave))
+		{
+			if(P.GrupoEN!=Grupo)
+			{
+				Grupo=P.GrupoEN;
+				const FString Id=Grupo;
+				const bool Inicial=NumGrupo++<2;
+				auto Abierto=[I,Id,Inicial](){const bool* V=I.IsValid()?I->GruposLab.Find(Id):nullptr;return V?*V:Inicial;};
+				auto Dentro=SNew(SVerticalBox);
+				Dentro->SetVisibility(TAttribute<EVisibility>::CreateLambda([Abierto](){return Abierto()?EVisibility::Visible:EVisibility::Collapsed;}));
+				auto Cabeza=BotT(Id,[I,Id,Abierto](){const bool Era=Abierto();I->GruposLab.Add(Id,!Era);});
+				Cabeza->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(FMargin(10,7))
+					.BorderBackgroundColor_Lambda([W=TWeakPtr<SButton>(Cabeza),Panel,Luz](){auto X=W.Pin();return X && X->IsHovered()?Luz:Panel;})
+					[SNew(SHorizontalBox)
+					+SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(20)[SNew(STextBlock).Font(Letra(13)).ColorAndOpacity(Cian)
+						.Text_Lambda([Abierto](){return FText::FromString(Abierto()?TEXT("–"):TEXT("+"));})]]
+					+SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Font(Titular(12,60)).ColorAndOpacity(Claro).Text(FText::FromString((EN?P.GrupoEN:P.GrupoES).ToUpper()))]
+					+SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(Letra(11)).ColorAndOpacity(Ambar).Text_Lambda([Clave,Id,EN](){
+						int32 N=0;
+						for(const auto& X:AjustesEnemigoJE::Parametros(Clave))
+							if(X.GrupoEN==Id && !FMath::IsNearlyEqual(AjustesEnemigoJE::Valor(Clave,X),AjustesEnemigoJE::Fabrica(Clave,X),.0006f)) ++N;
+						return N?FText::FromString(FString::Printf(TEXT("%d %s"),N,EN?TEXT("changed"):TEXT("cambiados"))):FText::GetEmpty();})]]);
+				Lista->AddSlot().AutoHeight().Padding(0,8,0,2)[Cabeza];
+				Lista->AddSlot().AutoHeight()[Dentro];
+				Donde=Dentro;
+			}
+			const FParametroEnemigoJE* Este=&P; // la lista de cada tipo vive toda la partida
+			Ajuste(EN?P.EN:P.ES,P.Min,P.Max,P.Paso,P.Unidad,
+				[Clave,Este](){return AjustesEnemigoJE::Valor(Clave,*Este);},
+				[Clave,Este](){return AjustesEnemigoJE::Fabrica(Clave,*Este);},
+				[I,Clave,Este](float V){if(I.IsValid()) AjustesEnemigoJE::Fijar(I->GetWorld(),Clave,*Este,V);});
+		}
+		auto Pendientes=[](){return AjustesEnemigoJE::SinGuardar();};
+		auto Guardar=Bot(TAttribute<FText>::CreateLambda([Pendientes,EN](){
+				const int32 N=Pendientes();
+				return FText::FromString(N?JE_FORMATO("Guardar en el juego (%d)","Save to the game (%d)",N):FString(EN?TEXT("All saved"):TEXT("Todo guardado")));}),
+			[I,EN](){I->ResultadoPrueba=AjustesEnemigoJE::Guardar()
+				?(EN?TEXT("Saved. Commit and push Config/DefaultEnemigos.ini so the team gets it."):TEXT("Guardado. Sube Config/DefaultEnemigos.ini con Git para que lo tenga el equipo."))
+				:(EN?TEXT("Could not write Config/DefaultEnemigos.ini"):TEXT("No se pudo escribir Config/DefaultEnemigos.ini"));},[Pendientes](){return Pendientes()>0;});
+		auto Deshacer=BotT(T(TEXT("Deshacer sin guardar"),TEXT("Undo unsaved")),[I](){AjustesEnemigoJE::Descartar(I->GetWorld());});
+		Guardar->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
+		Deshacer->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
+		auto Original=BotT(T(TEXT("Todo original"),TEXT("Reset enemy")),[I,Clave](){AjustesEnemigoJE::Restaurar(I->GetWorld(),Clave);});
+		Original->SetEnabled(TAttribute<bool>::CreateLambda([Clave](){return AjustesEnemigoJE::Cambiados(Clave)>0;}));
+		Fijo->AddSlot().AutoHeight()[SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().FillWidth(1.25f).Padding(0,0,3,0)[Guardar]
+			+SHorizontalBox::Slot().FillWidth(1.1f).Padding(3,0)[Deshacer]
+			+SHorizontalBox::Slot().FillWidth(.85f).Padding(3,0,0,0)[Original]];
+	}
+	else if(Pag==L::Campo)
+	{
+		Donde->AddSlot().AutoHeight().Padding(2,4,0,6)[SNew(STextBlock).Font(Letra(12,false)).ColorAndOpacity(Suave).AutoWrapText(true)
+			.Text_Lambda([I](){return I.IsValid()?I->Diagnostico():FText::GetEmpty();})];
+		Numero(T(TEXT("Vida"),TEXT("Health")),0,1,100,1,TEXT("%"));
+		Seccion(T(TEXT("Acciones rápidas"),TEXT("Quick actions")));
+		Interruptor(T(TEXT("Modo pacífico"),TEXT("Peaceful mode")),Bas(A::Pacifico),[I](){
+			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return M->Pacifico();
+			return false;});
+		Par(T(TEXT("Recargar habilidades"),TEXT("Reset cooldowns")),Bas(A::Recargar),T(TEXT("Mostrar / ocultar FPS"),TEXT("Toggle FPS")),Bas(A::FPS));
+		Par(T(TEXT("Marcar posición"),TEXT("Mark position")),Bas(A::Marcar),T(TEXT("Volver a la marca"),TEXT("Return to mark")),Bas(A::Volver));
+		Donde->AddSlot().AutoHeight().Padding(0,2)[BotT(T(TEXT("Entrada de la zona"),TEXT("Area entrance")),Bas(A::Inicio))];
+	}
+	else if(Pag==L::Viaje)
+	{
+		Numero(T(TEXT("Velocidad de movimiento"),TEXT("Travel speed")),0,.5f,8.f,.05f,TEXT("×"));
+		Interruptor(T(TEXT("Vuelo    /    F9"),TEXT("Flight    /    F9")),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
+		Nota(T(TEXT("WASD   Mover     Re Pág / Av Pág   Altura     F10   Velocidad"),TEXT("WASD   Move     PgUp / PgDn   Altitude     F10   Speed")));
+		Seccion(T(TEXT("Navegación"),TEXT("Navigation")));
+		Par(T(TEXT("Regresar al despegue"),TEXT("Return to takeoff")),Act(1),T(TEXT("Ir a la mira"),TEXT("Warp to crosshair")),Act(7));
+		Par(T(TEXT("Marcar suelo"),TEXT("Mark ground")),Act(8),T(TEXT("Volver a la marca"),TEXT("Return to mark")),Act(9));
+	}
+	else if(Pag==L::Monitor)
+	{
+		Numero(T(TEXT("Velocidad del tiempo"),TEXT("World speed")),0,.25f,2.f,.05f,TEXT("×"));
+		Interruptor(T(TEXT("Sin recargas"),TEXT("Instant cooldowns")),Act(1),[I](){return I.IsValid() && I->Kit() && I->Kit()->SinRecargaLab;});
+		Interruptor(T(TEXT("Telemetría"),TEXT("Telemetry")),Act(6),[I](){return I.IsValid() && I->TelemetriaLab;});
+		Interruptor(T(TEXT("Ver colisiones"),TEXT("Collision view")),Act(8),[I](){return I.IsValid() && I->ColisionLab;});
+		Par(T(TEXT("Copiar ubicación"),TEXT("Copy location")),Act(7),T(TEXT("Restablecer controles"),TEXT("Reset controls")),Act(9));
+	}
+	else if(Pag==L::Llaves)
+	{
+		Seccion(T(TEXT("Llaves temporales · se consumen primero"),TEXT("Temporary keys · used first")));
+		Numero(T(TEXT("Común"),TEXT("Common")),0,0,999,1);
+		Numero(T(TEXT("Rara"),TEXT("Rare")),1,0,999,1);
+		Numero(T(TEXT("Épica"),TEXT("Epic")),2,0,999,1);
+		Par(T(TEXT("Todas +5"),TEXT("All +5")),Act(3),T(TEXT("Retirar temporales"),TEXT("Clear temporary keys")),Act(4));
+	}
+	else if(Pag==L::Atributos)
+	{
+		Seccion(T(TEXT("Valores base · se conservan las bonificaciones de equipo"),TEXT("Base values · gear bonuses stay active")));
+		Numero(T(TEXT("Vida máxima"),TEXT("Max health")),0,1,5000,5);
+		Numero(T(TEXT("Daño"),TEXT("Damage")),1,.1f,20,.05f,TEXT("×"));
+		Numero(T(TEXT("Defensa"),TEXT("Defense")),2,0,500,5);
+		Numero(T(TEXT("Prob. crítica"),TEXT("Critical chance")),3,0,1,.01f);
+		Numero(T(TEXT("Velocidad de ataque"),TEXT("Attack speed")),4,.1f,1.8f,.02f,TEXT("×"));
+		Numero(T(TEXT("Movimiento"),TEXT("Movement")),5,.1f,1.6f,.02f,TEXT("×"));
+		Numero(T(TEXT("Salto"),TEXT("Jump")),6,.1f,1.8f,.02f,TEXT("×"));
+		Numero(T(TEXT("Reducción de recarga"),TEXT("Cooldown reduction")),7,0,.5f,.01f);
+		Numero(T(TEXT("Regeneración / s"),TEXT("Regen / s")),8,0,100,.1f);
+		Donde->AddSlot().AutoHeight().Padding(0,6)[BotT(T(TEXT("Restaurar todos los atributos"),TEXT("Restore all stats")),Act(9))];
 	}
 	else
 	{
-		Seccion(Pag==L::Equipo?(EN?TEXT("Equip in slot"):TEXT("Equipar en la ranura")):(EN?TEXT("Add a copy"):TEXT("Añadir una copia")));
-		auto Add=[&](FString Nombre,int32 Id,UDatosObjetoJE* D){
-			TStrongObjectPtr<UDatosObjetoJE> Ob(D);
-			auto B=Bot(Nombre,[I,Pag,Id,Ob](){I->ProbarCatalogo(Pag,Id,Ob.Get());});
-			B->SetToolTipText(D->Descripcion);
-			Lista->AddSlot().AutoHeight().Padding(0,3)[B];
-		};
+		Seccion(Pag==L::Equipo?T(TEXT("Equipar en la ranura"),TEXT("Equip in slot")):T(TEXT("Añadir una copia"),TEXT("Add a copy")));
 		auto Objetos=ULibreriaPartidaJE::ObjetosDePartida();
-			if(Pag==L::Equipo)
-				for(int32 J=0;J<UComponenteEquipoJE::TotalVeta;++J)
-					if(auto* Pieza=UComponenteEquipoJE::PiezaVeta(J)) Objetos.AddUnique(Pieza);
-			Objetos.Remove(nullptr);
-			Objetos.Sort([](const UDatosObjetoJE& X,const UDatosObjetoJE& Y){return X.Nombre.ToString()<Y.Nombre.ToString();});
-			for(auto* D:Objetos) if(D && D->IsA<UDatosEquipoJE>()==(Pag==L::Equipo)) Add(IdiomaJE::Tr(D->Nombre.ToString()),0,D);
+		if(Pag==L::Equipo)
+			for(int32 J=0;J<UComponenteEquipoJE::TotalVeta;++J)
+				if(auto* Pieza=UComponenteEquipoJE::PiezaVeta(J)) Objetos.AddUnique(Pieza);
+		Objetos.Remove(nullptr);
+		Objetos.Sort([](const UDatosObjetoJE& X,const UDatosObjetoJE& Y){return X.Nombre.ToString()<Y.Nombre.ToString();});
+		for(auto* D:Objetos)
+		{
+			if(!D || D->IsA<UDatosEquipoJE>()!=(Pag==L::Equipo)) continue;
+			TStrongObjectPtr<UDatosObjetoJE> Ob(D);
+			auto B=BotT(IdiomaJE::Tr(D->Nombre.ToString()),[I,Pag,Ob](){I->ProbarCatalogo(Pag,0,Ob.Get());});
+			B->SetToolTipText(D->Descripcion);
+			Donde->AddSlot().AutoHeight().Padding(0,2)[B];
 		}
-	auto Datos=SNew(SHorizontalBox);
-	auto Dato=[&](const TCHAR* Etiqueta,TFunction<FString()> Leer,FLinearColor Tinta)
+	}
+
+	auto Pestanas=SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4,4));
+	for(int32 J:{5,0,4,7,6,1,2,3})
 	{
-		Datos->AddSlot().FillWidth(1).Padding(0,0,6,0)[SNew(SBorder).BorderImage(Redondo()).BorderBackgroundColor(Panel).Padding(FMargin(16,12))
-			[SNew(SVerticalBox)
-			+SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Titular(11,130)).ColorAndOpacity(Suave).Text(FText::FromString(Etiqueta))]
-			+SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)[SNew(STextBlock).Font(Letra(17)).ColorAndOpacity(Tinta)
-			.Text_Lambda([I,Leer](){return I.IsValid() && I->Kit()?FText::FromString(Leer()):FText::GetEmpty();})]]];
-	};
-	Dato(EN?TEXT("CHARACTER"):TEXT("PERSONAJE"),[I](){return FString(I->Kit()->EsArcher()?TEXT("Archer"):TEXT("Filo"));},Claro);
-	Dato(EN?TEXT("HEALTH"):TEXT("VIDA"),[I](){return FString::Printf(TEXT("%.0f / %.0f"),I->Kit()->VidaActual(),I->Kit()->VidaMaxima());},Cian);
-	Dato(EN?TEXT("SPEED"):TEXT("VELOCIDAD"),[I](){return FString::SanitizeFloat(I->Kit()->RapidezLab,0)+TEXT("×");},Claro);
-	Dato(EN?TEXT("TIME"):TEXT("TIEMPO"),[I](){return FString::SanitizeFloat(UGameplayStatics::GetGlobalTimeDilation(I.Get()),0)+TEXT("×");},Claro);
+		if(!Solo && J) continue;
+		Pestanas->AddSlot()[BotT(EN?US[J]:ES[J],[this,I,J](){I->PaginaLab=J;I->ResultadoPrueba.Reset();Mostrar(EPantallaMenu::Pruebas);},
+			[Pag,J](){return J==int32(Pag);})];
+	}
+	auto Cursor=[I](){return I.IsValid() && I->LabConCursor();};
 	auto Contenido=SNew(SVerticalBox)
 		+SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1)[Texto(EN?US[int32(Pag)]:ES[int32(Pag)],28,Claro)]
-			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Bot(EN?TEXT("Resume    F7"):TEXT("Continuar    F7"),[I](){I->PedirReanudar();},true)]]
-		 +SVerticalBox::Slot().AutoHeight().Padding(0,18,0,5)[Datos]
-		+SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Letra(13,false)).ColorAndOpacity(Suave)
-			.Visibility(Pag==L::Campo?EVisibility::Visible:EVisibility::Collapsed)
-			.Text_Lambda([I](){return I.IsValid()?I->Diagnostico():FText::GetEmpty();})]
-		+SVerticalBox::Slot().FillHeight(1)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)+SScrollBox::Slot()[Lista]]
-		+SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)[SNew(STextBlock).Font(Letra(14)).ColorAndOpacity(Cian)
+			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(Titular(15,130)).ColorAndOpacity(Cian).Text(FText::FromString(TEXT("VETA / LAB")))]
+			+SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[Bot(TAttribute<FText>::CreateLambda([Cursor,EN](){return FText::FromString(
+				Cursor()?(EN?TEXT("F7  Play"):TEXT("F7  Jugar")):(EN?TEXT("PLAYING  ·  F7  Adjust"):TEXT("JUGANDO  ·  F7  Ajustar")));}),
+				[I](){I->CursorLab(false);},[Cursor](){return !Cursor();})]
+			+SHorizontalBox::Slot().AutoWidth()[BotT(T(TEXT("Esc  Cerrar"),TEXT("Esc  Close")),[I](){I->PedirCerrarLab();})]]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,10,0,0)[Pestanas]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,8,0,8)[SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[Bot(TAttribute<FText>::CreateLambda([EN](){return FText::FromString(AEnemigoJE::bTodosQuietos?(EN?TEXT("Enemies frozen"):TEXT("Enemigos congelados")):(EN?TEXT("Freeze enemies"):TEXT("Congelar enemigos")));}),[I](){I->CongelarLab();},[](){return AEnemigoJE::bTodosQuietos;})]
+			+SHorizontalBox::Slot().FillWidth(1).Padding(3,0,0,0)[BotT(T(TEXT("Invulnerable"),TEXT("Invulnerable")),[I](){I->ProbarCatalogo(L::Monitor,0);},[I](){return I.IsValid() && I->Kit() && I->Kit()->InmortalLab;})]]
+		+SVerticalBox::Slot().FillHeight(1)[SAssignNew(ListaLab,SScrollBox).ScrollBarThickness(FVector2D(5,5))+SScrollBox::Slot().Padding(0,0,8,0)[Lista]]
+		+SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)[Fijo]
+		+SVerticalBox::Slot().AutoHeight().Padding(2,8,0,0)[SNew(STextBlock).Font(Letra(12,false)).AutoWrapText(true)
+			.ColorAndOpacity_Lambda([I](){return FSlateColor(I.IsValid() && !I->ResultadoPrueba.IsEmpty()?Cian:Suave);})
 			.Text_Lambda([I,EN](){return FText::FromString(I.IsValid() && !I->ResultadoPrueba.IsEmpty()?I->ResultadoPrueba:
-				(EN?TEXT("VETA-9     /     DEVELOPMENT"):TEXT("VETA-9     /     DESARROLLO")));})];
-	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(1110).HeightOverride(705)
-		[SNew(SBorder).Padding(0).BorderImage(Redondo()).BorderBackgroundColor(Fondo)
-			[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(245)[SNew(SBorder).BorderImage(Redondo()).BorderBackgroundColor(Panel).Padding(FMargin(20,24))[Navega]]]
-			+SHorizontalBox::Slot().FillWidth(1).Padding(32,26)[Contenido]]]];
+				(EN?TEXT("Wheel over a number to adjust · Shift ×10 · Ctrl fine · click to type"):TEXT("Rueda sobre un número para ajustar · Mayús ×10 · Ctrl fino · clic para escribir")));})];
+	return SNew(SBox).HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(0,18,18,18)[SNew(SBox).WidthOverride(585)
+		[SNew(SBorder).Padding(FMargin(18,16)).BorderImage(Redondo()).BorderBackgroundColor(Fondo)
+			.ColorAndOpacity_Lambda([Cursor](){return FLinearColor(1,1,1,Cursor()?1.f:.8f);})
+			.OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})
+			[Contenido]]];
 }
 #endif
 
@@ -992,7 +1148,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPausa()
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Debug    F7"):TEXT("Pruebas    F7"), [this](){ Mostrar(EPantallaMenu::Pruebas); }) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Debug    F7"):TEXT("Pruebas    F7"), [I](){ if (I.IsValid()) { I->PedirLab(); } }) ]
 #endif
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SBox).Visibility(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))?EVisibility::Collapsed:EVisibility::Visible)[Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); })] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [this]() { Mostrar(EPantallaMenu::ConfirmarMenu); }) ]

@@ -22,6 +22,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(Replicated) ETipoEnemigoJE RangoVeta=ETipoEnemigoJE::Normal;
 	virtual void BeginPlay() override;
+	virtual FName ClaveAjustes() const override;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
 	float VidaMax = 300.f;
