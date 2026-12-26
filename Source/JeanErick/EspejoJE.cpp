@@ -18,7 +18,7 @@ namespace
 	// piso en unas poses de cámara y no en otras: tapaba todo el reflejo.
 	constexpr double Despegue=.5;
 	// Lo que no sobresale de aquí (piso, rayas pintadas) no se refleja.
-	constexpr double Grosor=6.;
+	constexpr double GrosorEspejo=6.;
 }
 
 AEspejoJE::AEspejoJE()
@@ -71,7 +71,7 @@ AEspejoJE* AEspejoJE::Crear(AActor* Dueno,FVector Centro,FVector2D Medida,float 
 void AEspejoJE::QuitarPlanos()
 {
 	Reflejo->HiddenComponents.Reset();
-	const double Techo=GetActorLocation().Z+Grosor;
+	const double Techo=GetActorLocation().Z+GrosorEspejo;
 	for(TObjectIterator<UStaticMeshComponent> It;It;++It)
 		if(It->GetWorld()==GetWorld() && It->IsRegistered() && It->Bounds.GetBox().Max.Z<Techo)
 			Reflejo->HiddenComponents.Add(*It);
