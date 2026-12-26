@@ -773,7 +773,24 @@ void UInterfazJE::PrepararPrueba()
 		}
 		En(22.5f,[this](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO jugando=%d"),PanelLab.IsValid() && !bLabCursor && !GetWorld()->IsPaused());});
 		En(25.f,[Tecla](){Tecla(EKeys::F7);});
+		En(25.2f,[this](){
+			if(GetWorld()->GetNetMode()!=NM_Standalone) return;
+			VerPercepcion=true;
+			Jugador()->SetControlRotation(FRotator(-28,Jugador()->GetControlRotation().Yaw,0));
+			ProbarCatalogo(ELab::Fauna,0);
+			ProbarCatalogo(ELab::Monitor,6);
+			ProbarCatalogo(ELab::Monitor,8);
+		});
 		En(25.4f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO vuelve=%d"),bLabCursor);Tecla(EKeys::Escape);});
+		En(25.6f,[Foto](){Foto(TEXT("visual_cerrado"));});
+		En(25.95f,[this](){
+			if(GetWorld()->GetNetMode()!=NM_Standalone) return;
+			UE_LOG(LogTemp,Display,TEXT("LAB_VISUAL cerrado=%d radios=%d telemetria=%d colisiones=%d"),!PanelLab.IsValid(),VerPercepcion,TelemetriaLab,ColisionLab);
+			VerPercepcion=false;
+			ProbarCatalogo(ELab::Monitor,6);
+			ProbarCatalogo(ELab::Monitor,8);
+			ProbarCatalogo(ELab::Fauna,8);
+		});
 		En(26.f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("DEBUG_JE cerrado=%d"),!Menu.IsValid() && !PanelLab.IsValid());Tecla(EKeys::F7);});
 		// Jugando con el panel a la vista: Esc lo cierra sin abrir la pausa.
 		En(26.5f,[this,Tecla](){UE_LOG(LogTemp,Display,TEXT("LAB_VIVO reabre=%d"),bLabCursor);Tecla(EKeys::F7);});
@@ -1651,7 +1668,7 @@ void UInterfazJE::CerrarLab()
 	PanelLab.Reset();
 	bLabCursor=false;
 	AEnemigoJE::bTodosQuietos=false;
-	VerPercepcion=false;
+	// Lo visual (radios, telemetria, colisiones, FPS) se queda como lo dejo el jugador.
 	EsperaTecla=.2f;
 }
 
@@ -1675,7 +1692,7 @@ void UInterfazJE::TickLab()
 	auto* PC=Jugador();
 	auto* C=K->Personaje();
 	if(!C || PC->GetPawn()!=C) return;
-	if(VerPercepcion && PanelLab.IsValid())
+	if(VerPercepcion)
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 			if(It->ClaveAjustes()==EnemigoLab && It->GetSquaredDistanceTo(C)<FMath::Square(9000.f)) It->DibujarPercepcion();
 	if(K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
