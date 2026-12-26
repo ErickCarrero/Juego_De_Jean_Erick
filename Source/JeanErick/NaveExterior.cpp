@@ -1,5 +1,6 @@
 #include "NaveExterior.h"
 #include "Distrito.h"
+#include "RestauranteJE.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -288,6 +289,8 @@ void ANaveExterior::Armar()
 	LuzRampa->SetCastShadows(false);
 	LuzRampa->RegisterComponent();
 	// Los mecanismos mantienen su pivote original. Solo se sustituyen sus superficies visibles.
+	// Primera nave: reparto oxidado (Arte/Restaurante). Alisio queda guardada como el nivel siguiente.
+	if (ARestauranteJE::NivelNave() == 0 && !FParse::Param(FCommandLine::Get(), TEXT("AlisioOriginal")) && !FParse::Param(FCommandLine::Get(), TEXT("AlisioArcher")) && ArmarReparto()) return;
 	Distrito::FKit Alisio(this);
 	if (!FParse::Param(FCommandLine::Get(),TEXT("AlisioOriginal")) &&
 		Alisio.Preparar({TEXT("ALFuselaje"),TEXT("ALRadar"),TEXT("ALPuente"),TEXT("ALVisor"),
@@ -351,6 +354,42 @@ void ANaveExterior::Armar()
 		}
 	}
 	(void)Esfera;
+}
+
+bool ANaveExterior::ArmarReparto()
+{
+	struct FParte { const TCHAR* Nombre; USceneComponent* Eje; };
+	const FParte Partes[] = { { TEXT("Reparto"), Cuerpo.Get() }, { TEXT("RepartoPorton"), Bisagra.Get() }, { TEXT("RepartoPatas"), Patas.Get() } };
+	UStaticMesh* Mallas[UE_ARRAY_COUNT(Partes)];
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Partes); ++i)
+	{
+		Mallas[i] = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Restaurante/Mallas/SM_L_%s.SM_L_%s"), Partes[i].Nombre, Partes[i].Nombre));
+		if (!Mallas[i]) return false;
+	}
+	for (UInstancedStaticMeshComponent* L : Lotes)
+	{
+		if (!L || L == Llamas) continue;
+		L->SetVisibility(false);
+		L->SetCastShadow(false);
+	}
+	if (UStaticMesh* Jet = Distrito::Buscar(TEXT("ALJet")))
+	{
+		Llamas->SetStaticMesh(Jet);
+		Llamas->SetMaterial(0, Jet->GetMaterial(0));
+	}
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Partes); ++i)
+	{
+		auto* C = NewObject<UStaticMeshComponent>(this, FName(Partes[i].Nombre));
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetupAttachment(Partes[i].Eje);
+		C->SetStaticMesh(Mallas[i]);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->RegisterComponent();
+	}
+	UE_LOG(LogTemp, Display, TEXT("REPARTO_NAVE piezas=%d"), int32(UE_ARRAY_COUNT(Partes)));
+	return true;
 }
 
 void ANaveExterior::Tick(float DeltaSeconds)

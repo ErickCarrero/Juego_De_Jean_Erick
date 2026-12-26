@@ -189,6 +189,8 @@ public:
 	void LiberarExhibidor(int32 i);
 	int32 PrecioDe(const AMuestraVendible* Muestra) const;
 	TArray<FVector> RutaEntrada() const;
+	/** Desde la puerta hasta el estacionamiento. */
+	TArray<FVector> RutaHastaVehiculo() const;
 	TArray<FVector> RutaAExhibidor(int32 i) const;
 	TArray<FVector> RutaAlMostrador(int32 i) const;
 	TArray<FVector> RutaSalida(const FVector& Desde) const;
@@ -429,6 +431,8 @@ private:
 	double HastaResumen = 0;
 	bool bGAnterior = false;
 	TWeakObjectPtr<UStaticMeshComponent> HojasAcceso[2];
+	/** Exterior y plataforma. Sin él (editor o -TiendaSinPlataforma) la puerta a la nave sigue adentro. */
+	TWeakObjectPtr<class ARestauranteJE> Restaurante;
 	bool ManejarCarretilla(APawn* Peon,bool Usar,float Dt);
 	FString AyudaCarretilla;
 	FString CartaSolo;
@@ -524,6 +528,10 @@ private:
 
 	// ---------- Capturas automaticas de la nave (-FotosNave) ----------
 	void PrepararFotosNave();
+#if !UE_BUILD_SHIPPING
+	bool PrepararFotosPunto(APlayerController* PC);
+	bool PrepararRestauranteQA(APlayerController* PC);
+#endif
 	void FotoNave(const FString& Nombre);
 	void Despues(float Segundos, TFunction<void()> Que);
 
@@ -551,6 +559,9 @@ private:
 	// ---------- Nave (base del jugador, aparte de la tienda) ----------
 	TWeakObjectPtr<ANaveBase> Base;
 	FVector PosicionPuertaNave() const;
+	/** Donde queda el jugador al bajar de la nave en el puerto. */
+	FTransform LlegadaDesdeNave() const;
+	void MontarComedor();
 	void Viajar(APlayerController* PC, APawn* Jugador, bool bANave);
 	bool CercaDe(const APawn* Jugador, const FVector& Punto, float Dist = 170.f) const;
 	void CrearEmpleado();

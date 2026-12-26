@@ -45,6 +45,8 @@ private:
 	UInstancedStaticMeshComponent* Lote(const TCHAR* Nombre, UStaticMesh* Malla, USceneComponent* Padre, const FLinearColor& Color,
 		float Brillo, float Metal, float Rugosidad, const TCHAR* Material = TEXT("MI_Nave_Grafito"));
 	void Armar();
+	/** Aspecto de la primera nave. false si faltan sus modelos. */
+	bool ArmarReparto();
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> Raiz;

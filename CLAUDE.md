@@ -219,3 +219,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Filo · Katana por tablas
 
 [Katana](Arte/Katana/LEEME.md) contiene el combo de tres cortes, el dash en cuatro direcciones, el desvío, la reacción al daño, la carrera armada y los giros, con las tablas de cuadros de Fred. Revisa `-PruebaVistas -PruebaTablas` y `-PruebaVistas -PruebaAtaques`. Los clips anteriores siguen en uso en el corte atrás, la picada, el Círculo y Archer.
+
+## Restaurante · Plataforma y nave de reparto
+
+[Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior queda guardado como nivel 1 (`je.NivelLocal`, `je.NivelNave`). Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`.

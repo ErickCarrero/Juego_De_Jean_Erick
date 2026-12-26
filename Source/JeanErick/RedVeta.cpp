@@ -296,9 +296,9 @@ void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
 	{
 		if(FVector::Dist(P,Base->PosicionEscotilla())>315) return;
 		Nueva=Jefe->EnPuerto?2:0;
-		Destino=Nueva==2?Puerto->PosicionPuertaNave()+Puerto->GetActorRotation().RotateVector(FVector(-365,215,105)):
+		Destino=Nueva==2?Puerto->LlegadaDesdeNave().GetLocation():
 			Mina->PosicionRampa()+FVector(155,-125,115);
-		Giro=Nueva==2?FRotator(-6,Puerto->GetActorRotation().Yaw+154,0):Mina->GiroLlegada();
+		Giro=Nueva==2?Puerto->LlegadaDesdeNave().Rotator():Mina->GiroLlegada();
 	}
 	else
 	{
@@ -1336,7 +1336,7 @@ void AExploradorVeta::ProbarRuta(float Hora)
 			Etapa=20; // El anfitrión permanece en la tienda hasta que vuelva el invitado.
 			return;
 		}
-		Situar(Puerto->PosicionPuertaNave()+FVector(-212,85,0),0);
+		Situar(Puerto->LlegadaDesdeNave().GetLocation()-FVector(0,0,100),0);
 		break;
 	case 14: Cruzar(2,false);break;
 	case 15: Situar(Base->PosicionConsolaCentral()+FVector(-210,0,0),0);break;

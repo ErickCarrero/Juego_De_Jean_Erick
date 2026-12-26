@@ -1,0 +1,247 @@
+{
+ "SM_L_Auto": {
+  "ranuras": [
+   "Carroceria",
+   "Negro",
+   "Cristal",
+   "Metal",
+   "LuzCalida",
+   "NeonRojo",
+   "LuzFria",
+   "TelaClara",
+   "Rojo"
+  ],
+  "tris": 7820
+ },
+ "SM_L_Autoservicio": {
+  "ranuras": [
+   "Mostaza",
+   "Metal",
+   "Oxido",
+   "Teal",
+   "Gris",
+   "LuzCalida",
+   "Negro",
+   "Rotulo",
+   "Cristal",
+   "TelaClara",
+   "Madera",
+   "Rojo",
+   "Tela",
+   "NeonCian",
+   "Cubierta",
+   "Interior",
+   "NeonRojo"
+  ],
+  "tris": 24680
+ },
+ "SM_L_Bajos": {
+  "ranuras": [
+   "Gris",
+   "Metal",
+   "Oxido",
+   "LuzFria",
+   "Mostaza",
+   "Negro",
+   "TelaClara",
+   "Teal",
+   "NeonRojo"
+  ],
+  "tris": 39776
+ },
+ "SM_L_Baranda": {
+  "ranuras": [
+   "Negro",
+   "Mostaza",
+   "Metal",
+   "TelaClara",
+   "Crema",
+   "Teal",
+   "Oxido",
+   "Rojo"
+  ],
+  "tris": 61184
+ },
+ "SM_L_Cubierta": {
+  "ranuras": [
+   "Cubierta",
+   "Diamante",
+   "Madera",
+   "Negro",
+   "Mostaza",
+   "PinturaBlanca",
+   "Pintura",
+   "Metal",
+   "Gris",
+   "Oxido",
+   "LuzCalida"
+  ],
+  "tris": 33964
+ },
+ "SM_L_Edificio": {
+  "ranuras": [
+   "Negro",
+   "Teal",
+   "Crema",
+   "Metal",
+   "Rojo",
+   "NeonRojo",
+   "Gris",
+   "Oxido",
+   "Mostaza",
+   "NeonCian",
+   "LuzCalida",
+   "Diamante",
+   "Interior",
+   "Madera",
+   "Vinilo",
+   "Cristal",
+   "TelaClara",
+   "Tela",
+   "Cubierta"
+  ],
+  "tris": 77478
+ },
+ "SM_L_Farola": {
+  "ranuras": [
+   "Negro",
+   "Teal",
+   "Metal",
+   "Rojo",
+   "Crema",
+   "LuzCalida",
+   "Gris",
+   "NeonCian"
+  ],
+  "tris": 2730
+ },
+ "SM_L_Furgon": {
+  "ranuras": [
+   "Carroceria",
+   "Negro",
+   "Cristal",
+   "Metal",
+   "LuzCalida",
+   "NeonRojo",
+   "LuzFria",
+   "TelaClara",
+   "Oxido"
+  ],
+  "tris": 9432
+ },
+ "SM_L_Guirnalda": {
+  "ranuras": [
+   "Oxido",
+   "Metal",
+   "Mostaza",
+   "Teal",
+   "Negro",
+   "LuzCalida"
+  ],
+  "tris": 14592
+ },
+ "SM_L_Letrero": {
+  "ranuras": [
+   "Negro",
+   "Rojo",
+   "Metal",
+   "LuzCalida",
+   "Rotulo",
+   "NeonRojo",
+   "Gris",
+   "Diamante",
+   "Crema",
+   "Mostaza",
+   "Teal",
+   "TelaClara"
+  ],
+  "tris": 39338
+ },
+ "SM_L_MesaPatio": {
+  "ranuras": [
+   "Metal",
+   "Crema",
+   "TelaClara",
+   "Tela",
+   "Rojo",
+   "Vinilo",
+   "Mostaza",
+   "Teal"
+  ],
+  "tris": 9294
+ },
+ "SM_L_Reparto": {
+  "ranuras": [
+   "Negro",
+   "Mostaza",
+   "Metal",
+   "Crema",
+   "Oxido",
+   "Teal",
+   "Rojo",
+   "TelaClara",
+   "Diamante",
+   "Gris",
+   "LuzCalida",
+   "Madera",
+   "NeonRojo",
+   "Cristal",
+   "LuzFria"
+  ],
+  "tris": 153674
+ },
+ "SM_L_RepartoPatas": {
+  "ranuras": [
+   "Metal",
+   "Mostaza",
+   "Oxido",
+   "Negro",
+   "Gris"
+  ],
+  "tris": 7232
+ },
+ "SM_L_RepartoPorton": {
+  "ranuras": [
+   "Teal",
+   "Diamante",
+   "Mostaza",
+   "LuzCalida",
+   "Metal",
+   "Negro",
+   "Oxido"
+  ],
+  "tris": 4064
+ },
+ "SM_L_Reservado": {
+  "ranuras": [
+   "Negro",
+   "Teal",
+   "Vinilo",
+   "Metal",
+   "TelaClara",
+   "Crema",
+   "Rojo",
+   "Mostaza"
+  ],
+  "tris": 6482
+ },
+ "SM_L_Taburete": {
+  "ranuras": [
+   "Metal",
+   "Vinilo"
+  ],
+  "tris": 1268
+ },
+ "SM_L_Trastos": {
+  "ranuras": [
+   "Teal",
+   "Negro",
+   "Goma",
+   "Metal",
+   "Oxido",
+   "Mostaza",
+   "Madera"
+  ],
+  "tris": 10744
+ }
+}

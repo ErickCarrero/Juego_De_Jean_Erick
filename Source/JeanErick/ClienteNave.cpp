@@ -280,7 +280,9 @@ void AClienteNave::Tick(float DeltaSeconds)
 		FVector Hacia = Destino - GetActorLocation();
 		Hacia.Z = 0.f;
 		const float Dist = Hacia.Size();
-		const float Avance = FMath::Min(Dist, Velocidad * DeltaSeconds);
+		// Afuera aprietan el paso: el estacionamiento no debe frenar el ritmo de la tienda.
+		const bool Afuera = Nave.IsValid() && Nave->GetActorTransform().InverseTransformPosition(GetActorLocation()).X < -2450.f;
+		const float Avance = FMath::Min(Dist, Velocidad * (Afuera ? 1.75f : 1.f) * DeltaSeconds);
 		if (Dist > 1.f)
 		{
 			const FVector Dir = Hacia / Dist;
@@ -341,7 +343,7 @@ void AClienteNave::SalirDeCocina()
 	}
 	else if(Local.X>-1200) Ruta.Add(N->PuntoLocal(FVector(-1200,-225,3)));
 	Ruta.Add(N->PuntoLocal(FVector(-2120,65,3)));
-	Ruta.Add(N->PuntoLocal(FVector(-2760,65,3)));
+	Ruta.Append(N->RutaHastaVehiculo());
 	Velocidad=335;
 	Paso=0;
 	Meta=EMeta::Salir;

@@ -8,6 +8,9 @@
 #include "Sistema/DanoJE.h"
 #include "AudioJE.h"
 #include "Forja.h"
+#include "RestauranteJE.h"
+#include "NaveExterior.h"
+#include "Misc/FileHelper.h"
 #include "EspejoJE.h"
 #include "ArteOrbital.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -1091,7 +1094,19 @@ FVector ANaveTiendaBlockout::PuntoLocal(const FVector& Local) const
 TArray<FVector> ANaveTiendaBlockout::RutaEntrada() const
 {
 	const float L = Largo * 0.5f;
-	return { PuntoLocal(FVector(-L + 300.f, 0.f, 0.f)), PuntoLocal(FVector(-700.f, 0.f, 0.f)) };
+	TArray<FVector> Ruta;
+	if (Restaurante.IsValid()) for (const FVector& P : ARestauranteJE::CaminoCliente()) Ruta.Add(PuntoLocal(P));
+	Ruta.Append({ PuntoLocal(FVector(-L + 300.f, 0.f, 0.f)), PuntoLocal(FVector(-700.f, 0.f, 0.f)) });
+	return Ruta;
+}
+
+TArray<FVector> ANaveTiendaBlockout::RutaHastaVehiculo() const
+{
+	TArray<FVector> Ruta;
+	if (!Restaurante.IsValid()) return { PuntoLocal(FVector(-2760, 65, 3)) };
+	const TArray<FVector> Camino = ARestauranteJE::CaminoCliente();
+	for (int32 i = Camino.Num() - 1; i >= 0; --i) Ruta.Add(PuntoLocal(Camino[i] + FVector(0, 0, 3)));
+	return Ruta;
 }
 
 TArray<FVector> ANaveTiendaBlockout::RutaAExhibidor(int32 i) const
@@ -1121,7 +1136,12 @@ TArray<FVector> ANaveTiendaBlockout::RutaSalida(const FVector& Desde) const
 		Ruta.Add(PuntoLocal(FVector(-700.f, YPasillo, 0.f)));
 	}
 	Ruta.Add(PuntoLocal(FVector(-L + 300.f, 0.f, 0.f)));
-	Ruta.Add(PuntoLocal(FVector(-L - 400.f, 0.f, 0.f)));
+	if (Restaurante.IsValid())
+	{
+		const TArray<FVector> Camino = ARestauranteJE::CaminoCliente();
+		for (int32 i = Camino.Num() - 1; i >= 0; --i) Ruta.Add(PuntoLocal(Camino[i]));
+	}
+	else Ruta.Add(PuntoLocal(FVector(-L - 400.f, 0.f, 0.f)));
 	return Ruta;
 }
 
@@ -1198,7 +1218,7 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 	TiempoProximoCliente = FMath::FRandRange(IntervaloClientes * 0.7f, IntervaloClientes * 1.3f);
 
 	const int32 E = FMath::RandRange(0, UE_ARRAY_COUNT(Especies) - 1);
-	const FVector Inicio = PuntoLocal(FVector(-Largo * 0.5f - 400.f, 0.f, 0.f));
+	const FVector Inicio = PuntoLocal(Restaurante.IsValid() ? ARestauranteJE::Aparcado : FVector(-Largo * 0.5f - 400.f, 0.f, 0.f));
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
@@ -1438,6 +1458,7 @@ FVector ANaveTiendaBlockout::PosicionTerminal() const
 
 FVector ANaveTiendaBlockout::PosicionPuertaNave() const
 {
+	if (Restaurante.IsValid()) return PuntoLocal(ARestauranteJE::PieDeRampa);
 	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 150.f, -Ancho * 0.5f + 250.f, 0.f));
 }
 
@@ -1461,9 +1482,10 @@ void ANaveTiendaBlockout::Viajar(APlayerController* PC, APawn* Jugador, bool bAN
 	}
 	else
 	{
-		// Sales por la puerta del fondo de la tienda, mirando hacia adentro.
-		Destino = GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 595.f, -Ancho * 0.5f + 475.f, 100.f));
-		Giro = FRotator(-6.f, GetActorRotation().Yaw + 154.f, 0.f);
+		// Bajas por la rampa, mirando al restaurante (o por la puerta del fondo si no hay plataforma).
+		const FTransform Llegada = LlegadaDesdeNave();
+		Destino = Llegada.GetLocation();
+		Giro = Llegada.Rotator();
 	}
 	if(!Jugador->TeleportTo(Destino, FRotator(0.f,Giro.Yaw,0.f))) return;
 	if(Viaje.IsValid()) Viaje->OcultarLlegada();
@@ -1895,6 +1917,7 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 }
 
 #include "CocinaIndividual.inl"
+#include "Comedor.inl"
 
 void ANaveTiendaBlockout::ActualizarRotulos()
 {
@@ -1942,6 +1965,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 
 	ActualizarDuo(DeltaSeconds,PC,Jugador);
+	if(Restaurante.IsValid()) Restaurante->FijarAbierto(bTiendaAbierta && bClientes && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto);
 	if(bMedirCuadros && !UInterfazJE::HayMenu(this) && DeltaSeconds>0.f)
 	{
 		MuestraCuadros.Add(DeltaSeconds*1000.f);
@@ -3414,6 +3438,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		LuzPuerto.SceneColorTint=FLinearColor(.96f,.92f,.88f);
 		AjusteMercado->RegisterComponent();
 	}
+	// El restaurante es un lugar aparte de la nave: plataforma, estacionamiento, autoservicio y muelle.
+	if(bDecoracion && FMath::IsNearlyEqual(Largo,4800.f) && FMath::IsNearlyEqual(Ancho,2700.f)) Restaurante=ARestauranteJE::Crear(this);
 	// Mercado de Puerto Madera. Acabados compartidos por la versión biselada y la recta.
 	auto Pintura = [this](UInstancedStaticMeshComponent* M, FLinearColor Color)
 	{
@@ -3476,10 +3502,13 @@ void ANaveTiendaBlockout::BeginPlay()
 		{
 			KitInterior.Poner(Id,FVector(X,Y,Z),Giro,Esc);
 		};
+		if(!Restaurante.IsValid())
+		{
 		Forja::Orbita(KitInterior,this,false);
 		TransporteF9=Forja::Movil(this,TEXT("F9Remolque"),FVector(3250,-1300,340));
 		PlanetaF9=Forja::Movil(this,TEXT("F9Aurea"),FVector(4100,1200,620));
 		SondaF9=Forja::Movil(this,TEXT("F9Sonda"),FVector::ZeroVector,.75f);
+		}
 		for(int32 I=0;I<10;++I)
 		{
 			const float X=-2160+480*I;
@@ -3502,11 +3531,16 @@ void ANaveTiendaBlockout::BeginPlay()
 			for(int I=-1;I<=1;++I)
 			{
 				const float X=585+I*500;
-				PiezaF9(TEXT("F9Mamparo"),X,-2710,0,-90);
+				// El tramo del centro es la ventanilla del autoservicio.
+				const bool Ventanilla=!I && Restaurante.IsValid();
+				if(!Ventanilla) PiezaF9(TEXT("F9Mamparo"),X,-2710,0,-90);
 				for(int J=0;J<3;++J) PiezaF9(TEXT("F9Plancha"),X,-1545-450*J,1.12,0,FVector(1,.902,1));
 				PiezaF9(TEXT("F9Techo"),X,-2000,0,0,FVector(1,.515,1));
-				PiezaF9(I?TEXT("F9Stock"):TEXT("F9Reserva"),X,-2640,0,-90,FVector(1,1.31,.92));
-				Forja::Limite(this,FVector(X,-2590,238),FVector(423,115,476));
+				if(!Ventanilla)
+				{
+					PiezaF9(I?TEXT("F9Stock"):TEXT("F9Reserva"),X,-2640,0,-90,FVector(1,1.31,.92));
+					Forja::Limite(this,FVector(X,-2590,238),FVector(423,115,476));
+				}
 				Forja::Luz(this,FVector(I==1?1290:X,-1970,353),I?FLinearColor(.55f,.78f,1):FLinearColor(1,.65f,.32f),128,730);
 			}
 			Forja::Limite(this,FVector(585,-2680,264),FVector(1500,36,528));
@@ -3584,7 +3618,14 @@ void ANaveTiendaBlockout::BeginPlay()
 		// Se retira también el bloqueo de las cajas antiguas.
 		Bodega->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		if(auto** PlanoBodega=MapaRectos.Find(Bodega.Get())) (*PlanoBodega)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		PiezaF9(TEXT("F9Esclusa"),2359,-1100);
+		if(Restaurante.IsValid())
+		{
+			// La nave está afuera, en el muelle: aquí queda la pared.
+			PiezaF9(TEXT("F9Mamparo"),2365,-1100,0,0,FVector(1,.92,1));
+			CartelComputadora->SetVisibility(false);
+			MontarComedor();
+		}
+		else PiezaF9(TEXT("F9Esclusa"),2359,-1100);
 		PiezaF9(TEXT("F9Esclusa"),-2359,1140,0,180);
 		PiezaF9(TEXT("F9Mamparo"),2365,0,0,0,FVector(1,1.13,1));
 		PiezaF9(TEXT("F9Caja"),2150,0);
@@ -3878,12 +3919,19 @@ void ANaveTiendaBlockout::BeginPlay()
 		DespejarCocina();
 		MontarCocina();
 	}
+	// Primera versión: todo gastado. El aspecto cuidado de siempre es el nivel 1.
+	if(ARestauranteJE::NivelLocal()==0 && Restaurante.IsValid()) ARestauranteJE::Envejecer(this,.25f,.45f);
+	if(ARestauranteJE::NivelNave()==0 && Restaurante.IsValid()) ARestauranteJE::Envejecer(Base.Get(),.32f,.6f);
 	if(PatrullaRed)
 	{
 		if(Decor.IsValidIndex(DCriatura)) Decor[DCriatura]->SetVisibility(false);
+		// En red la tienda no ejecuta Tick: la puerta queda abierta porque la nave está afuera.
+		if(Restaurante.IsValid()) AperturaPuerta=1.f;
 		ColocarPuertaTienda();
 		PintarCartelTienda();
-		for(AActor* ZonaRed : {static_cast<AActor*>(this),static_cast<AActor*>(Base.Get())})
+		AActor* Afuera=Restaurante.Get();
+		AActor* Reparto=Afuera ? Restaurante->NaveDelMuelle() : nullptr;
+		for(AActor* ZonaRed : {static_cast<AActor*>(this),static_cast<AActor*>(Base.Get()),Afuera,Reparto})
 		{
 			if(!ZonaRed) continue;
 			ZonaRed->SetNetAddressable();
@@ -5181,14 +5229,14 @@ void ANaveTiendaBlockout::BeginPlay()
 				if (!bTiendaAbierta) AbrirCerrarTienda();
 				TiempoProximoCliente=0;
 				const bool Esperando=GuiaTablero().StartsWith(TEXT("Espera"));
-				Despues(36.f,[this,Cerrada,Esperando](){
+				Despues(Restaurante.IsValid()?46.f:36.f,[this,Cerrada,Esperando](){
 					const bool Oferta=GuiaTablero().StartsWith(TEXT("Acepta"));
 					const bool Bien=Cerrada && Esperando && Oferta && AceptarContrato(INDEX_NONE);
 					UE_LOG(LogTemp,Display,TEXT("PRIMER_ENCARGO ok=%d cerrado=%d espera=%d oferta=%d"),int(Bien),int(Cerrada),int(Esperando),int(Oferta));
 				});
 			});
-			Despues(38.f,[this](){FotoViaje(TEXT("ContratoQA"));});
-			Despues(39.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			Despues(Restaurante.IsValid()?48.f:38.f,[this](){FotoViaje(TEXT("ContratoQA"));});
+			Despues(Restaurante.IsValid()?49.f:39.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 		}
 		else if(FParse::Param(FCommandLine::Get(),TEXT("FinContrato")))
 		{
@@ -5266,7 +5314,8 @@ void ANaveTiendaBlockout::BeginPlay()
 				TiempoProximoCliente=0;
 				if(!bTiendaAbierta) AbrirCerrarTienda();
 			});
-			Despues(46.f,[this](){
+			// El estacionamiento queda más lejos que la puerta de antes.
+			Despues(Restaurante.IsValid()?58.f:46.f,[this](){
 				UE_LOG(LogTemp,Error,TEXT("MERCADO_TIMEOUT"));
 				GEngine->Exec(GetWorld(),TEXT("quit"));
 			});
@@ -5597,6 +5646,8 @@ void ANaveTiendaBlockout::FotoNave(const FString& Nombre)
 	UE_LOG(LogTemp, Display, TEXT("FOTO_NAVE %s"), *Nombre);
 }
 
+#include "FotosPunto.inl"
+
 void ANaveTiendaBlockout::PrepararFotosNave()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -5606,6 +5657,7 @@ void ANaveTiendaBlockout::PrepararFotosNave()
 		return;
 	}
 #if !UE_BUILD_SHIPPING
+	if(PrepararFotosPunto(PC) || PrepararRestauranteQA(PC)) return;
 	// Prueba aislada con el peón y su propia cámara, antes de crear la cámara de producto.
 	if(FParse::Param(FCommandLine::Get(),TEXT("FotosBrujula")))
 	{
@@ -6407,7 +6459,10 @@ void ANaveTiendaBlockout::PintarCartelTienda()
 
 void ANaveTiendaBlockout::ActualizarPuertaTienda(float DeltaSeconds)
 {
-	const float Meta = (bTiendaAbierta || PasoClientes>0.f) ? 1.f : 0.f;
+	// Con la plataforma, la puerta también es el camino a la nave: se abre sola al acercarse.
+	const APawn* Cerca=Restaurante.IsValid() ? UGameplayStatics::GetPlayerPawn(this,0) : nullptr;
+	const bool AlPaso=Cerca && FVector::Dist2D(Cerca->GetActorLocation(),PosicionPuertaTienda())<430.f && FMath::Abs(Cerca->GetActorLocation().Z-GetActorLocation().Z)<400.f;
+	const float Meta = (bTiendaAbierta || PasoClientes>0.f || AlPaso) ? 1.f : 0.f;
 	PasoClientes=FMath::Max(0.f,PasoClientes-DeltaSeconds);
 	if (FMath::IsNearlyEqual(AperturaPuerta, Meta, 0.001f))
 	{

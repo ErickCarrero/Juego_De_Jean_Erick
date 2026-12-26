@@ -122,6 +122,33 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		for(int I=0;I<Base->NumGuardadas();++I) Contar(Base->GuardadaEnOrden(I));
 	}
 	CartaSolo=CocinaJE::Estado(FilaSolo,PlatoSolo);
+	// Autoservicio (PRUEBA): acepta cualquier plato terminado. El cliente de la caja sigue esperando el suyo.
+	if(Restaurante.IsValid() && Restaurante->EsperaPedido())
+	{
+		CartaSolo+=EN?TEXT("\nDrive-thru: car waiting"):TEXT("\nAutoservicio: auto esperando");
+		if(Restaurante->EnVentanilla(Local) && !Cargada.IsValid() && !PrimeroEnFila())
+		{
+			if(FaseSolo!=3)
+			{
+				AyudaCarretilla=EN?TEXT("Cook any dish and bring it here"):TEXT("Cocina cualquier plato y tráelo aquí");
+				return true;
+			}
+			AyudaCarretilla=EN?TEXT("[E] Hand over to-go order"):TEXT("[E] Entregar para llevar");
+			if(Usar)
+			{
+				const int Extra=(R.Precio*Restaurante->Entregar()+50)/100;
+				FaseSolo=0;
+				Creditos+=R.Precio+Extra;
+				RegistrarVenta(R.Precio+Extra);
+				MostrarGanancia(FString::Printf(TEXT("+%d cr · %s +%d"),R.Precio,EN?TEXT("Tip"):TEXT("Propina"),Extra));
+				UE_LOG(LogTemp,Display,TEXT("AUTOSERVICIO_VENTA base=%d propina=%d plato=%d"),R.Precio,Extra,PlatoSolo);
+				AudioJE::Local(Peon,TEXT("Mercado_Venta"));
+				ActualizarTablero();
+				GuardarEconomia();
+			}
+			return true;
+		}
+	}
 	if(FilaSolo.X<15) return false;
 	CartaSolo+=TEXT("\n")+CocinaJE::Carta(PlatoSolo,ServidosSolo,FaseSolo,Segundos,H,V,B);
 	if(Caja && FaseSolo==3 && !Cargada.IsValid())
