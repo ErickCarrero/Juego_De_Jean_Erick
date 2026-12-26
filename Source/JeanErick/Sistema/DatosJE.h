@@ -448,6 +448,11 @@ struct JEANERICK_API FPasoAtaqueJE
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
 	float FinPaso = 0.25f;
 
+	/** El avance sale de la raiz del montaje (root motion) y Motion Warping lo ajusta al objetivo, como mucho hasta
+	 *  PasoMaximo. Corriendo sin un enemigo delante o en el aire la raiz se ignora y solo ataca el torso. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento")
+	bool bAvanceRaiz = false;
+
 	/** Impulso hacia atras al empezar (ataques en retirada), cm/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movimiento", meta = (ClampMin = "0"))
 	float Retroceso = 0.f;

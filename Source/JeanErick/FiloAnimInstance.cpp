@@ -18,6 +18,8 @@ namespace
 	const FName EstFrenar(TEXT("Frenar"));
 	const FName EstGirarIzq(TEXT("GirarIzq"));
 	const FName EstGirarDer(TEXT("GirarDer"));
+	const FName EstGirar180Izq(TEXT("Girar180Izq"));
+	const FName EstGirar180Der(TEXT("Girar180Der"));
 	const FName EstSprint(TEXT("Sprint"));
 	const FName MaquinaLocomocion(TEXT("Locomocion"));
 
@@ -333,7 +335,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	}
 	const float DeltaYaw = FMath::FindDeltaAngleDegrees(YawPrevio, Yaw);
 	YawPrevio = Yaw;
-	const bool bEnGiro = Estado == EstGirarIzq || Estado == EstGirarDer;
+	const bool bMediaVuelta = Estado == EstGirar180Izq || Estado == EstGirar180Der;
+	const bool bEnGiro = bMediaVuelta || Estado == EstGirarIzq || Estado == EstGirarDer;
 	const bool bQuietoEnSitio = bEnSuelo && !bQuiereMoverse && Velocidad < 20.f && !bMontaje && (Estado == EstQuieto || bEnGiro);
 	if (bQuietoEnSitio)
 	{
@@ -347,24 +350,39 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	{
 		OffsetRaiz = FMath::FInterpTo(OffsetRaiz, 0.f, Dt, bMontaje ? 18.f : 9.f);
 	}
-	OffsetRaiz = FMath::Clamp(OffsetRaiz, -130.f, 130.f);
+	OffsetRaiz = FMath::Clamp(OffsetRaiz, -178.f, 178.f);
 	bR_GirarIzq = false;
 	bR_GirarDer = false;
+	bR_Girar180Izq = false;
+	bR_Girar180Der = false;
 	if (Estado == EstQuieto && bQuietoEnSitio && TiempoEstado > 0.1f)
 	{
 		// La animacion de giro empieza con el cuerpo girado 90 grados: el offset se corre lo mismo en este cuadro.
-		if (OffsetRaiz < -70.f)
+		// Mientras la camara sigue girando rapido se espera: puede terminar en media vuelta.
+		const bool bSigueGirando = FMath::Abs(DeltaYaw) > 240.f * Dt;
+		if (OffsetRaiz < -140.f)
+		{
+			OffsetRaiz += 180.f;
+			bR_Girar180Der = true;
+		}
+		else if (OffsetRaiz > 140.f)
+		{
+			OffsetRaiz -= 180.f;
+			bR_Girar180Izq = true;
+		}
+		else if (OffsetRaiz < -70.f && !bSigueGirando)
 		{
 			OffsetRaiz += 90.f;
 			bR_GirarDer = true;
 		}
-		else if (OffsetRaiz > 70.f)
+		else if (OffsetRaiz > 70.f && !bSigueGirando)
 		{
 			OffsetRaiz -= 90.f;
 			bR_GirarIzq = true;
 		}
 	}
-	bR_GiroQuieto = TiempoEstado > 0.48f;
+	// 16 cuadros el de 90 y 22 el de 180, menos la mezcla de salida.
+	bR_GiroQuieto = TiempoEstado > (bMediaVuelta ? .58f : .38f);
 	bR_GiroMover = bQuiereMoverse;
 
 	// ---------------------------------------------------------------- inclinacion (curvas, arranques y frenadas)
@@ -399,20 +417,23 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 
 	// ---------------------------------------------------------------- capa de ataques
 	// Moviendose o en el aire, los ataques solo usan el torso; quieto (o con un ataque con root motion) todo el cuerpo.
-	const bool bRaizMontaje = GetRootMotionMontageInstance() != nullptr;
+	bRaizMontaje = RootMotionMode == ERootMotionMode::RootMotionFromMontagesOnly && GetRootMotionMontageInstance() != nullptr;
 	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
 	// Con la hoja fuera Filo corre rápido con la espada atrás. La postura ninja entera es solo con la katana guardada.
 	const auto* EquipoNinja = Kit && !Kit->EsArcher() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
 	const bool bNinja = EquipoNinja && EquipoNinja->EstaEnvainada() && !Kit->Trabajo.bPlato;
 	PesoNinja = FMath::Lerp(PesoNinja, bNinja ? 1.f : 0.f, 1.f-FMath::Exp(-9.f*Dt));
-	bBusquedaSprint = bBusquedaActiva && !bNinja;
+	const bool bFilo = Kit && !Kit->EsArcher();
+	// Filo corre con sus dos carreras completas (ninja o katana en la mano). Archer conserva la busqueda.
+	bBusquedaSprint = bBusquedaActiva && !bFilo;
+	PesoDosManos = bFilo ? 1.f : 0.f;
 	const float Alerta = Kit && Kit->EnArmas() && bEnSuelo ? 1.f : 0.f;
 	// La postura ninja ocupa todo el cuerpo: las capas de torso se retiran mientras dura. Archer conserva las suyas.
-	const float SinNinja = 1.f-PesoNinja*FMath::SmoothStep(.1f,.8f,IntensidadSprint);
+	const float SinNinja = 1.f-(bFilo && !Kit->Trabajo.bPlato && !Kit->ManosOcupadas() ? 1.f : PesoNinja)*FMath::SmoothStep(.1f,.8f,IntensidadSprint);
 	const float Carrera = FMath::SmoothStep(190.f, 730.f, Velocidad);
 	const float Tasa = Alerta > 0.f ? 17.f : 10.f;
 	PesoEnArmas = FMath::Lerp(PesoEnArmas, Alerta*(1.f-.78f*Carrera)*SinNinja,1.f-FMath::Exp(-Tasa*Dt));
-	const float Plantado = (bQuiereMoverse || !bEnSuelo) ? 0.f : 1.f-FMath::SmoothStep(10.f,85.f,Velocidad);
+	const float Plantado = (bQuiereMoverse || !bEnSuelo || (bFilo && bEnGiro)) ? 0.f : 1.f-FMath::SmoothStep(10.f,85.f,Velocidad);
 	PesoBaseCombate = FMath::Lerp(PesoBaseCombate,Alerta*Plantado,1.f-FMath::Exp(-(Plantado>0.f?12.f:28.f)*Dt));
 	const float Vaina = Kit ? Kit->GestoVaina() : 0.f;
 	// Base del torso antes de los slots. Los montajes entran y salen sobre
@@ -480,11 +501,13 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		ManoPrevia = ManoArma;
 		const UAnimMontage* Golpe = GetCurrentActiveMontage();
 		const bool bCorte = bEnSuelo && Golpe && Kit && Kit->EnArmas() && (!Kit->EsArcher() || Golpe->GetName().Contains(TEXT("Daga")));
-		const float MetaGolpe = bCorte ? FMath::SmoothStep(260.f,1050.f,VelMano)*(1.f-.5f*FMath::SmoothStep(60.f,300.f,Velocidad)) : 0.f;
+		// Los clips de Arte/Katana ya traen la cadera baja en el contacto.
+		const float MetaGolpe = bCorte && !bRaizMontaje ? FMath::SmoothStep(260.f,1050.f,VelMano)*(1.f-.5f*FMath::SmoothStep(60.f,300.f,Velocidad)) : 0.f;
 		PesoGolpe = FMath::Lerp(PesoGolpe,MetaGolpe,1.f-FMath::Exp(-(MetaGolpe>PesoGolpe ? 24.f : 5.5f)*Dt));
 		PelvisIK = FVector(0.f, 8.f*PesoGolpe, PelvisZ - 5.f*Amortiguacion - 10.f*PesoGolpe);
 	}
 	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? 22.f : 15.f)*Dt));
-	bBloquearPies = bEnSuelo && (!bRaizMontaje || (GetCurrentActiveMontage() && GetCurrentActiveMontage()->GetFName()==TEXT("AM_Filo_Fuerte")));
+	const FName Activo = GetCurrentActiveMontage() ? GetCurrentActiveMontage()->GetFName() : NAME_None;
+	bBloquearPies = bEnSuelo && (!bRaizMontaje || Activo==TEXT("AM_Filo_Fuerte") || Activo==TEXT("AM_Katana_Combo") || Activo==TEXT("AM_Filo_Herida"));
 	bAjustarApoyos = bQuietoEnSitio && !bEnGiro && TiempoEstado>.03f && FMath::Abs(DeltaYaw)<1.f;
 }

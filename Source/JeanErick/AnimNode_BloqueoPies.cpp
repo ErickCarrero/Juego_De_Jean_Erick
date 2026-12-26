@@ -23,7 +23,7 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 		bFaenaLocal[I]=Kit->Trabajo.bLocal[I];
 	}
 	const UFiloAnimInstance* Anim = Cast<UFiloAnimInstance>(Instancia);
-	bPasoBajo = Anim && Anim->bEnSuelo && !Anim->GetRootMotionMontageInstance() &&
+	bPasoBajo = Anim && Anim->bEnSuelo && !Anim->bRaizMontaje &&
 		(Anim->bQuiereMoverse ? Anim->Velocidad<430.f : !Anim->IsAnyMontagePlaying());
 	if (Anim)
 	{

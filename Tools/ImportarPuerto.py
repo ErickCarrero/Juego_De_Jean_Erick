@@ -83,8 +83,8 @@ def vapor():
 
 def materiales(t):
     def mi(n, c, esc=None, col=None):
-        return MP.instancia(n, dict(Color=t["Color" + c], ORM=t["ORM"], Normal=t["Normal"], Luz=t["Luz"]), dict({"LuzFuerza": 1.6, "Relleno": .13, "BordeFuerza": .5, "Claridad": 1.05}, **(esc or {})), col)
-    velo = {"Relleno": .62, "LuzFuerza": .5, "BordeFuerza": .8}
+        return MP.instancia(n, dict(Color=t["Color" + c], ORM=t["ORM"], Normal=t["Normal"], Luz=t["Luz"]), dict({"LuzFuerza": 1.6, "Relleno": .13, "BordeFuerza": .5, "Claridad": 1.05, "Piel": .55}, **(esc or {})), col)
+    velo = {"Relleno": .62, "LuzFuerza": .5, "BordeFuerza": .8, "Piel": .9}
     return dict(A=mi("MI_Puerto_A", "A"), B=mi("MI_Puerto_B", "B"), VA=mi("MI_Puerto_VeloA", "A", velo), VB=mi("MI_Puerto_VeloB", "B", velo), Pecera=vidrio())
 
 

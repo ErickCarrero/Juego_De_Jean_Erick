@@ -188,6 +188,10 @@ Consultar [el estado de integración](Docs/Bioprospectores.md) y [las pruebas](S
 
 Consultar [la guía V0](Arte/Guia-arte.md) y [las pruebas](Arte/V0/LEEME.md) antes de sustituir componentes. Revisar las rutas activas de Forja y Minas y conservar las colisiones ocultas. V1 usa [fauna orgánica](Arte/Enemigos/LEEME.md), 21 secuencias a 60 fps y recursos en Content/Fauna. Mantener el abdomen del Fundidor biológico y los enganches de élite independientes. Archer emplea [Bomba de humo](Arte/Humo/LEEME.md) en M2, con lanzamiento en Blender y silueta local tramada. No reutilizar la parada anterior. Para captura y tiempos usar corridas independientes. FotosViaje se guarda en Saved/FotosViaje.
 
+## Luces y materiales
+
+[Luces y materiales](Docs/LucesYMateriales.md) resume el ruido procedural, el relieve, los reflejos planares, las sombras suaves y la luz bajo la piel. Tras cualquier importador que rehaga un material ejecuta `Tools/MejorarMateriales.py`. Compara los reflejos con `-SinEspejos`.
+
 ## Veta-9 · Colonia y pozo
 
 La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de Blender. La colisión permanece en las originales de Minas. Para comparar desde el jugador, usar `-ValidarVeta -FotosLegado` con un directorio de pruebas y añadir `-VetaOriginal` para ver la base.
@@ -211,3 +215,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Veta-9 · Remache
 
 [Remache](Arte/Minas/Remache/LEEME.md) contiene el carro de expedición y las tolvas en Blender. Revisa `-ValidarVeta -FotosRemache` con un perfil de prueba, `-RemacheArcher` para Archer y `-RemacheOriginal` para comparar. Los cuatro depósitos siguen en las posiciones de Ferrocarril. Verifica `Posiciones.py --verificar` y las pruebas de tren, manillar, carga y regreso antes de reimportar los paquetes propios de Remache.
+
+## Filo · Katana por tablas
+
+[Katana](Arte/Katana/LEEME.md) contiene el combo de tres cortes, el dash en cuatro direcciones, el desvío, la reacción al daño, la carrera armada y los giros, con las tablas de cuadros de Fred. Revisa `-PruebaVistas -PruebaTablas` y `-PruebaVistas -PruebaAtaques`. Los clips anteriores siguen en uso en el corte atrás, la picada, el Círculo y Archer.

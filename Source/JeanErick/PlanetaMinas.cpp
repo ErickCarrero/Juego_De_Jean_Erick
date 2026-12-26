@@ -2,6 +2,7 @@
 #include "IdiomaJE.h"
 #include "EfectosFab.h"
 #include "Distrito.h"
+#include "EspejoJE.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -173,6 +174,7 @@ UPointLightComponent* APlanetaMinas::Luz(const FVector& Donde, const FLinearColo
 	L->SetAttenuationRadius(Radio);
 	L->SetSourceRadius(30.f);
 	L->SetCastShadows(bSombra);
+	if(bSombra) L->ContactShadowLength=.025f;
 	L->RegisterComponent();
 	return L;
 }
@@ -416,6 +418,8 @@ void APlanetaMinas::Armar()
 	if (bMallas3D)
 	{
 		PonerMallas3D();
+		// Lámina baja de la gruta. Los saltos de agua usan solo el brillo y el reflejo de pantalla.
+		if(bPozo) AEspejoJE::Crear(this,DesfaseGruta()+FVector(7695,570,-720),FVector2D(7810,5800),2600.f,6500.f,140.f);
 	}
 
 	// Ambiente de la cueva: mas oscuro, frio y con vineta (solo adentro de esta caja).

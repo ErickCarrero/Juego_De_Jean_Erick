@@ -56,7 +56,9 @@ public:
 		auto* Malla=LoadObject<USkeletalMesh>(nullptr,Archer ?
 			TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 			TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
-		auto* Pose=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Idle.Filo_Idle"));
+		auto* Pose=LoadObject<UAnimSequence>(nullptr,Archer ?
+			TEXT("/Game/Personajes/Siro/Siro_Reposo.Siro_Reposo") :
+			TEXT("/Game/Personajes/Filo/Anims/Filo_Idle.Filo_Idle"));
 		if(!Malla || !Pose) return;
 		// Solo existe mientras el panel de personajes está visible.
 		Estudio=MakeUnique<FPreviewScene>(FPreviewScene::ConstructionValues()
