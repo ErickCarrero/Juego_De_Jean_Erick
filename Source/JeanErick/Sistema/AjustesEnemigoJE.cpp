@@ -210,7 +210,7 @@ const TArray<AjustesEnemigoJE::FTipo>& AjustesEnemigoJE::Tipos()
 		{ TEXT("Huso"), TEXT("Huso"), TEXT("Huso"), 3 },
 		{ TEXT("Viuda"), TEXT("Viuda"), TEXT("Widow"), 4 },
 		{ TEXT("Centinela"), TEXT("Centinela"), TEXT("Sentinel"), 9 },
-		{ TEXT("Iria"), TEXT("Iria"), TEXT("Iria"), -1 },
+		{ TEXT("Iria"), TEXT("Iria"), TEXT("Iria"), 10 },
 		{ TEXT("Nahra"), TEXT("Nahra"), TEXT("Nahra"), 5 } };
 	return T;
 }

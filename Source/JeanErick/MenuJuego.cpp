@@ -976,8 +976,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 			const TCHAR* U[]={TEXT("calm"),TEXT("going home"),TEXT("searching"),TEXT("chasing"),TEXT("attacking"),TEXT("-")};
 			return FText::FromString(JE_FORMATO("%d en el mapa · %d persiguen · %d buscan · el más cercano a %.0f m: %s","%d on the map · %d chasing · %d searching · nearest at %.0f m: %s",
 				Total,Van,Buscan,Cerca/100.f,(EN?U:E)[int32(Mente)]));})];
-		if(Tipo.Invocar>=0) Par(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar),T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8));
-		else Nota(T(TEXT("Este jefe solo aparece en su arena."),TEXT("This boss only appears in its arena.")));
+		Par(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar),T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8));
 		Interruptor(T(TEXT("Ver sus radios en el mundo"),TEXT("Show its ranges in the world")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
 		Numero(T(TEXT("Nivel al aparecer"),TEXT("Spawn level")),0,1,50,1);
 		FString Grupo;

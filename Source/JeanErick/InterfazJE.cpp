@@ -707,7 +707,7 @@ void UInterfazJE::PrepararPrueba()
 				}
 				ProbarCatalogo(ELab::Equipo,0,UComponenteEquipoJE::PiezaVeta(0));
 				UE_LOG(LogTemp,Display,TEXT("LAB_JE veta=%s"),*ResultadoPrueba);
-				for(int32 J:{0,1,2,3,4,5,9})
+				for(int32 J:{0,1,2,3,4,5,9,10})
 				{
 					ProbarCatalogo(ELab::Fauna,J);
 					UE_LOG(LogTemp,Display,TEXT("LAB_JE tipo=%d cantidad=%d"),J,FaunaPrueba.Num());
@@ -819,6 +819,30 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(41.f,[this](){
 			UE_LOG(LogTemp,Display,TEXT("LAB_VIVO noVuelve=%d"),!FaunaPrueba.IsEmpty() && !FaunaPrueba.Last().IsValid());
+			ProbarCatalogo(ELab::Monitor,0);
+			CongelarLab();
+		});
+		// Todos los del panel aparecen, van a por el jugador y mueren de verdad.
+		auto Vivos=MakeShared<TArray<TWeakObjectPtr<AEnemigoJE>>>();
+		const auto& Todos=AjustesEnemigoJE::Tipos();
+		for(int32 J=0;J<Todos.Num();++J)
+		{
+			const auto T=Todos[J];
+			En(41.5f+J*1.6f,[this,T](){ProbarCatalogo(ELab::Fauna,T.Invocar);});
+			En(42.9f+J*1.6f,[this,T,Vivos](){
+				AEnemigoJE* E=FaunaPrueba.IsEmpty()?nullptr:FaunaPrueba.Last().Get();
+				const bool Bien=E && E->ClaveAjustes()==T.Clave && E->EstaVivo();
+				const bool Va=Bien && (E->Mente()==AEnemigoJE::EMente::Persigue || E->Mente()==AEnemigoJE::EMente::Ataca);
+				FInfoDanoJE G;
+				G.Cantidad=9999999;
+				if(Bien) { E->RecibirDanoJE(G); Vivos->Add(E); }
+				UE_LOG(LogTemp,Display,TEXT("LAB_TODOS %s aparece=%d persigue=%d muere=%d %s"),*T.Clave.ToString(),Bien,Va,Bien && !E->EstaVivo(),*ResultadoPrueba);
+			});
+		}
+		En(61.f,[this,Vivos](){
+			int32 Quedan=0;
+			for(const auto& E:*Vivos) Quedan+=E.IsValid();
+			UE_LOG(LogTemp,Display,TEXT("LAB_TODOS total=%d vuelven=%d"),Vivos->Num(),Quedan);
 			PedirSalir();
 		});
 		return;
@@ -1885,8 +1909,8 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
-	if(Tipo!=ELab::Fauna || Id<0 || Id>9) return;
-	const bool Coloso=Id==9;
+	if(Tipo!=ELab::Fauna || Id<0 || Id>10) return;
+	const bool Coloso=Id>=9; // 9 Centinela, 10 Iria
 	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
 	if(Id==8)
 	{
@@ -1906,9 +1930,11 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
 	const float Radio=Id==5?165.f:Coloso?80.f:62.f;
-	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f})
+	// Primero lejos y delante; si no cabe, mas cerca y luego hacia atras.
+	for(float Lejos:{1.f,.72f,.5f})
+	for(float Angulo:{0.f,-30.f,30.f,-60.f,60.f,-90.f,90.f,-135.f,135.f,180.f})
 	{
-		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450);
+		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450)*Lejos;
 		FHitResult H;
 		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
 			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
@@ -1920,7 +1946,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;
 		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
-		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::MiniJefe;
+		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=Id==10?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::MiniJefe;
 		E->bNavegaSiempre=true; // que se comporten igual que los de la mina
 		E->bUnaVida=true;
 		E->FinishSpawning(T);
