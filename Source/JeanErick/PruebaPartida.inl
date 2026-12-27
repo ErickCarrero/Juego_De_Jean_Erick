@@ -44,7 +44,7 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 		{
 			if(E->Punto>=Ruta.Num()){ Caminar(false); return true; }
 			const FVector D=Ruta[E->Punto]-Pos;
-			if(D.Size2D()<(E->Punto==Ruta.Num()-1?Cerca:70.f)){ ++E->Punto; return false; }
+			if(D.Size2D()<(E->Punto==Ruta.Num()-1?Cerca:70.f)){ ++E->Punto; if(E->Punto==Ruta.Num()) Caminar(false); return false; }
 			PC->SetControlRotation(FRotator(-10,D.Rotation().Yaw,0));
 			Caminar(true);
 			E->Quieto=FVector::DistSquared(Pos,E->Antes)<.05 ? E->Quieto+1 : 0;
@@ -97,7 +97,17 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 				UE_LOG(LogTemp,Display,TEXT("PARTIDA_MUESTRA distancia=%.0f"),Mejor);
 				break;
 			}
-			if(Ir({E->Meta->GetActorLocation()},110)) Usar();
+			// Frenar y volver a medir: la inercia o un golpe pueden apartarnos del hongo.
+			if(FVector::Dist(Pos,E->Meta->GetActorLocation())<145.)
+			{
+				Caminar(false);
+				Usar();
+			}
+			else
+			{
+				E->Punto=0;
+				Ir({E->Meta->GetActorLocation()},85);
+			}
 			break;
 		case 5: Rampa(T->Planeta->Nave(),{T->Planeta->Nave()->PieRampa()},TEXT("abordar_en_veta")); break;
 		case 6: Mandos(ANaveBase::MundoPuerto,TEXT("regresar")); break;

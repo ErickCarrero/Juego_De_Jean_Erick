@@ -209,6 +209,13 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 					return FVector::DistSquared(Lugar,FMath::ClosestPointOnSegment(Lugar,T.A,T.B))<155*155;})) continue;
 				FVector Pos,Frente,Inicio;
 				if(!Acceso(Sector,Sitio,Pos,Frente,Inicio)) continue;
+				// E atiende primero al cofre. Separar su alcance abierto (257 cm)
+				// del de una muestra (200 cm), incluso en el frente de acceso.
+				const FVector CentroCofre=Mundo.TransformPosition(Pos);
+				if(RecursosVeta.ContainsByPredicate([&](const auto& R){
+					return R.IsValid() && !R->EstaCargada() && !R->bEnJaula
+						&& FVector::DistSquared(CentroCofre,R->GetActorLocation())<465.*465.;
+				})) continue;
 				const int32 Turno=Cofres.Num()%UE_ARRAY_COUNT(Premios);
 				if(Turno==0) for(int32 I=UE_ARRAY_COUNT(Premios)-1;I>0;--I) Swap(Premios[I],Premios[AzarFauna.RandRange(0,I)]);
 				FCofreVeta& C=Cofres.AddDefaulted_GetRef();
@@ -433,6 +440,16 @@ void APlanetaMinas::RevisarRepartos()
 		for(const auto& C:Cofres)
 		{
 			Sectores.Add(C.Sector);
+			for(const auto& R:RecursosVeta)
+			{
+				if(!R.IsValid() || R->EstaCargada() || R->bEnJaula) continue;
+				const double D=FVector::Dist(Mundo.TransformPosition(C.Pos),R->GetActorLocation());
+				if(D<=457.)
+				{
+					++Inseguras;
+					UE_LOG(LogTemp,Display,TEXT("COFRE_MUESTRA_QA semilla=%d distancia=%.1f"),Semilla,D);
+				}
+			}
 			const double Error=Hueco(C.Pos,C.Tope.Get());
 			if(Error>MaxHueco) UE_LOG(LogTemp,Display,TEXT("PATAS_QA semilla=%d zona=%s cm=%.2f pos=%s"),Semilla,RV::Nombres[C.Sector],Error,*C.Pos.ToString());
 			MaxHueco=FMath::Max(MaxHueco,Error);
