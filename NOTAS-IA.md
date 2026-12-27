@@ -72,7 +72,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:05 (UTC-4) · `main` está en `9569e7c`_
+_Actualizado: 27-dic-2026, 16:10 (UTC-4) · `main` está en `29baa2e`_
 
 ## En curso o esperando a Jean
 
@@ -80,19 +80,16 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Retoques al espacio alrededor de la tienda | `claude/project-thread-7oeces` | `Juego_De_Jean_Erick/Saved/CE` | En curso: quitar las luces del carril del autoservicio y añadir asteroides del lado del planeta. |
 | Dar vida al restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | En curso: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
-| Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. No lleva todavía los retoques del espacio ni las galerías nuevas de Astra (`9569e7c`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
-| El espacio alrededor de la tienda | `EspacioJE.*`, `RestauranteJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
 | Vida del restaurante, archivos nuevos | `VisitasJE.*`, `Arte/Visitantes`, `Content/Personajes/Visitantes`, `Content/Visitantes` |
-| Vida del restaurante, archivos que cambia | `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
+| Vida del restaurante, archivos que cambia | `RestauranteJE.*`, `EspacioJE.*`, `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
 | Vida del restaurante, solo una parte del archivo | `RedVeta.*` (fila y autoservicio), `NaveTiendaBlockout.*` (clientes y fila, no `ProbarGalerias`), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una carpeta de `DirectoriesToAlwaysCook`) |
-| Vida del restaurante, más adelante | `RestauranteJE.*` y la curva del carril en `EspacioJE.*`, cuando los retoques del espacio estén en `main` |
 | Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE` y `Saved/VI`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -118,7 +115,8 @@ Lo demás está libre por nuestra parte. Anota lo que tomes.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril. La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC y pantalla dividida | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
+| 27-dic | Retoques al espacio de la tienda: sin las luces flotantes del carril y con más asteroides del lado del planeta. Unido con las galerías de Astra. Probado: vuelta completa y prueba de la tienda | `29baa2e` | `EspacioJE.*`, `Arte/Espacio` |
+| 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril (retiradas después). La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC y pantalla dividida | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
 | 27-dic | Nombres nuevos y traducción completa al inglés. Las invitaciones empiezan por `SG-` en vez de `V9-`: los dos jugadores necesitan la misma versión. Probado en el commit final: partida completa en inglés. Probado justo antes de unir las galerías de Astra: partida completa en español, menús, restaurante, finales y dos jugadores en una PC. Sin probar: invitación en línea entre dos PC | `32608f1` | `CLAUDE.md`, "Nombres" |
 | 27-dic | Iria vuela de verdad desde la segunda fase. Probado: partida completa, Blink, peleas con Archer y patrulla de dos. Falta la opinión de Jean sobre la pelea, sobre todo con Filo | `8d3c26c` | `Arte/Bestias/LEEME.md` |
 | 27-dic | Archer usa Blink en el aire (dos usos, hasta 5,25 m) y el techo de la nave es sólido | `87d4085`, `471d755`, `8c4c1aa` | `Docs/Archer.md` |
