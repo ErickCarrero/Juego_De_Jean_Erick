@@ -222,6 +222,10 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 
 [Katana](Arte/Katana/LEEME.md) contiene el combo de tres cortes, el dash en cuatro direcciones, el desvío, la reacción al daño, la carrera armada y los giros, con las tablas de cuadros de Fred. Revisa `-PruebaVistas -PruebaTablas` y `-PruebaVistas -PruebaAtaques`. Los clips anteriores siguen en uso en el corte atrás, la picada, el Círculo y Archer.
 
+## Archer · Trazo
+
+[Trazo](Arte/Archer/Trazo/LEEME.md) es el modelo activo de Archer, con el mismo acabado dibujado que Filo. Conserva el nombre SKM_EclipseViento y los huesos. Revisa `-PruebaVistas -PruebaModelo -ArcherQA` y `-PruebaVistas -PruebaCarrera -ArcherQA`. No vuelvas a importar la malla de Arte/Archer/Tormenta: pisaría este modelo.
+
 ## Restaurante · Plataforma y nave de reparto
 
 [Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior es el nivel 1 y se compra (precios PROVISIONALES en `je.PrecioRestaurante` y `je.PrecioNave`); `je.NivelLocal` y `je.NivelNave` lo fuerzan. El autoservicio funciona también en patrulla. Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`.

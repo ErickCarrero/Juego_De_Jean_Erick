@@ -1473,6 +1473,8 @@ void UInterfazJE::PrepararPrueba()
 		En(15.97f,[Foto](){Foto(TEXT("CenitImpacto"));});
 		En(8.96f,[Foto](){Foto(TEXT("Repliegue"));});
 		En(6.78f,[Foto](){Foto(TEXT("Invocacion"));});
+		// La ronda anterior termina con Filo: el humo es de Archer.
+		En(16.45f,[Kit](){if(auto* K=Kit()) K->ElegirArcher(true);});
 		En(16.8f,[Entrada](){Entrada(EKeys::RightMouseButton,true);});
 		auto VerHumo=[Kit](bool Activo)
 		{
