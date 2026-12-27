@@ -142,6 +142,106 @@ bool UKitFilo::PideRetroceso() const
 	return FVector::DotProduct(D,Frente)<-.3;
 }
 
+// Blink, el salto de Destiny (Bungie, notas de la 6.2.0): se pulsa saltar en el aire y sustituye al doble salto.
+// Hasta 5,25 m en la dirección de marcha, o hacia arriba sin dirección. La mira sube o baja la llegada hasta 2,5 m.
+// Lleva dos usos y ambos vuelven a la vez 2,2 s después del último. Corta la caída y se detiene ante un obstáculo.
+bool UKitFilo::BlinkRecobrado() const
+{
+	// El servidor recibe los pasos con un poco de adelanto o de retraso respecto al dueño.
+	const auto* C=Personaje();
+	const float Margen=C && C->HasAuthority() && !C->IsLocallyControlled() ? .25f : 0.f;
+	return Reloj-UltimoBlink>=Tempestad::BlinkRecarga-Margen;
+}
+
+bool UKitFilo::PuedeBlink() const
+{
+	const auto* C=Personaje();
+	return C && bArcher && !EstaMuerto() && !bPasajero && !bEmpujaCarga && FinCenit<=0 && C->GetCharacterMovement()->IsFalling()
+		&& Reloj-UltimoBlink>=.12f && (BlinkCargas>0 || BlinkRecobrado());
+}
+
+bool UKitFilo::Blink()
+{
+	if(!PuedeBlink()) return false;
+	auto* C=Personaje();
+	auto* Mov=C->GetCharacterMovement();
+	const FVector Inicio=C->GetActorLocation();
+	FVector Recorrido=FVector::UpVector*Tempestad::BlinkAlto;
+	if(const FVector D=Mov->GetCurrentAcceleration().GetSafeNormal2D(); !D.IsNearlyZero())
+	{
+		// La cámara en tercera persona mira un poco hacia abajo: entre -20 y 5 grados el Blink sale recto.
+		const float Mira=FRotator::NormalizeAxis(C->GetControlRotation().Pitch);
+		const float Alto=Mira>5 ? FMath::Min(1.f,(Mira-5)/40) : Mira<-20 ? -FMath::Min(1.f,(-20-Mira)/40) : 0.f;
+		Recorrido=D*Tempestad::BlinkLargo+FVector::UpVector*Tempestad::BlinkAlto*Alto;
+	}
+	const auto* Capsula=C->GetCapsuleComponent();
+	const auto Forma=Capsula->GetCollisionShape();
+	const auto Canal=Capsula->GetCollisionObjectType();
+	const FCollisionResponseParams Respuesta(Capsula->GetCollisionResponseToChannels());
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(BlinkArcher),false,C);
+	auto Llegada=[&](const FVector& Tramo)
+	{
+		FHitResult H;
+		if(!GetWorld()->SweepSingleByChannel(H,Inicio,Inicio+Tramo,FQuat::Identity,Canal,Forma,Q,Respuesta)) return Inicio+Tramo;
+		return Inicio+Tramo.GetSafeNormal()*FMath::Max(0.,H.Distance-3.);
+	};
+	FVector Fin=Llegada(Recorrido);
+	// Mirar al suelo no debe comerse el viaje: si la bajada choca antes, sale recto.
+	if(Recorrido.Z<0)
+		if(const FVector Recto=Llegada(FVector(Recorrido.X,Recorrido.Y,0)); FVector::Dist2D(Inicio,Recto)>FVector::Dist2D(Inicio,Fin)) Fin=Recto;
+	if(FVector::Dist(Inicio,Fin)<40 || !C->SetActorLocation(Fin,false,nullptr,ETeleportType::TeleportPhysics)) return false;
+	Mov->Velocity.Z=0;
+	if(BlinkRecobrado()) BlinkCargas=2;
+	BlinkCargas=FMath::Max(0,BlinkCargas-1);
+	UltimoBlink=Reloj;
+	if(Movimiento) Movimiento->TrasBlink(Inicio-Fin);
+	EfectosBlink(Inicio,Fin);
+	if(Explorador.IsValid() && C->HasAuthority()) Explorador->VerBlink(Inicio,Fin);
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaBlink")) || FParse::Param(FCommandLine::Get(),TEXT("RedQA")))
+		UE_LOG(LogTemp,Display,TEXT("BLINK autoridad=%d largo=%.0f alto=%.0f cargas=%d"),C->HasAuthority(),FVector::Dist2D(Inicio,Fin),Fin.Z-Inicio.Z,BlinkCargas);
+	return true;
+}
+
+void UKitFilo::EfectosBlink(FVector Inicio,FVector Fin)
+{
+	auto* C=Personaje();
+	const FVector D=(Fin-Inicio).GetSafeNormal();
+	// Desaparece en humo oscuro, el aire se cierra tras él y vuelve a salir al otro lado.
+	OcultarBlink(true);
+	FTimerHandle Volver;
+	GetWorld()->GetTimerManager().SetTimer(Volver,FTimerDelegate::CreateWeakLambda(this,[this](){OcultarBlink(false);}),.075f,false);
+	Orla(Inicio,D,92,.17f,true);
+	Orla(Fin,D,54,.17f,false,-1);
+	AEfectoNiebla::Crear(GetWorld(),Inicio,.95f,.46f,9,true);
+	AEfectoNiebla::Crear(GetWorld(),Fin,.62f,.30f,7,true);
+	const int32 N=FMath::CeilToInt32(FVector::Dist(Inicio,Fin)/110.);
+	for(int32 I=1;I<N;++I)
+		AEfectoNiebla::Crear(GetWorld(),FMath::Lerp(Inicio,Fin,double(I)/N)+FVector(0,0,FMath::FRandRange(-34.f,34.f)),.42f,.20f+.02f*I,3,true);
+	if(C->IsLocallyControlled())
+	{
+		AudioJE::Local(C,TEXT("Archer_Blink"),.72f);
+		Vibrar(.28f,.2f,.09f);
+	}
+	else AudioJE::Mundo(C,TEXT("Archer_Blink"),Fin,.7f);
+}
+
+void UKitFilo::OcultarBlink(bool Fuera)
+{
+	// Solo vuelve lo que se escondió aquí: el cuerpo de Filo sigue oculto mientras se juega con Archer.
+	if(!Fuera)
+	{
+		for(auto Parte:OcultasBlink) if(Parte.IsValid()) Parte->SetHiddenInGame(false);
+		OcultasBlink.Reset();
+		return;
+	}
+	auto* C=Personaje();
+	if(!C || !OcultasBlink.IsEmpty()) return;
+	TInlineComponentArray<USkeletalMeshComponent*> Partes(C);
+	for(auto* M:Partes) if(!M->bHiddenInGame) OcultasBlink.Add(M);
+	for(auto Arma:ArmasArcher) if(Arma && !Arma->bHiddenInGame) OcultasBlink.Add(Arma);
+	for(auto Parte:OcultasBlink) Parte->SetHiddenInGame(true);
+}
+
 bool UKitFilo::SaltarUmbral(FVector D)
 {
 	auto* C=Personaje();

@@ -12,9 +12,18 @@ En **Personajes**, elige una pestaña y pasa el cursor o pulsa una habilidad par
 | C | Avanza hasta 5 m o mantén retroceso para ir hacia atrás. Desde el punto de partida lanzas una daga por 48 de daño y 1,5 s de aturdimiento. Recarga de 5 s. |
 | R | Cielo roto invoca doce dagas de 26 de daño que provocan sangrado. Seis siguen al objetivo hasta su lanzamiento. Recarga de 5 s. |
 | F en el aire | Cénit permite apuntar hasta 5 s. Explota al impactar, con un máximo de 125 de daño en un radio de 3,2 m. Recarga de 6 s. |
+| Saltar en el aire | Blink, en lugar del doble salto. Dos usos que vuelven a la vez 2,2 s después del último. |
 | Clic derecho | El humo te oculta durante 2 s tras detonar. Recarga base de 8 s. |
 
 El sangrado hace seis pulsos de 6. Tanto el fuego como el sangrado duran 3 s, con pulsos cada 0,5 s. Pueden coexistir. Repetir el mismo efecto renueva su duración por atacante y víctima. El primer pulso pendiente conserva su horario.
+
+## Blink
+
+Sigue las cifras publicadas por Bungie para Destiny 2 en la [actualización 6.2.0](https://destiny.bungie.org/patchnotes/203): 5,25 m de recorrido, hasta 2,5 m arriba o abajo según la mira, dos usos y recarga conjunta de 2,2 s con aviso. Corta la velocidad vertical, conserva la horizontal y se detiene ante un obstáculo. Las constantes están en `Tempestad.h`. El humo, los aros y los sonidos son propios (`Arte/Archer/Tormenta/SonarBlink.py`).
+
+Decisiones PROVISIONALES para la tercera persona: sale recto con la cámara entre -20° y 5°, y sin dirección de marcha sube 2,5 m. Filo conserva el doble salto. El salto umbral de la C no cambia.
+
+El Blink se ejecuta dentro de `AJeanErickCharacter::CheckJumpInput`, así que el dueño lo predice y el servidor lo repite con sus propias cargas.
 
 ## Comprobaciones
 
@@ -24,3 +33,5 @@ Ejecutar con el editor de desarrollo en modo `-game` y un directorio `-UserDir=`
 - `-PruebaInterfaz -PruebaArcher` guarda las vistas de selección, pausa, combate y humo en Saved/Vistas. Revisar la visibilidad de las dagas en el dojo. Confirmar que cada línea PRUEBA_HUMO tenga ok=1.
 - `-SinMenu -PruebaCombate` y `-SinMenu -PruebaFilo` se ejecutan por separado. Ver también [pruebas de fauna y rutas](FaunaVeta9.md).
 - En patrulla, comprobar con dos perfiles que la flecha siga usando el elemento seleccionado al disparar y que el invitado vea los proyectiles enemigos. El servidor decide el daño. Para simular el cambio de elemento, la lluvia y el salto en los dos procesos locales de desarrollo, usar `-RedQA -RedTempestadQA` sin otros modos de prueba de red. Buscar `SAETA_RED autoridad=1` en el registro del anfitrión. El bit 32 de la entrada transmite el elemento actual de Archer o la esquiva de Filo. El 128 indica retroceso.
+- `-PruebaVistas -PruebaBlink -ArcherQA` comprueba dos Blink, el tercero sin usos, la recarga, la subida y un muro. Buscar seis líneas `BLINK_PRUEBA` con ok=1. Sin `-ArcherQA` comprueba el doble salto de Filo.
+- En patrulla, `-RedQA -RedBlinkQA -Pacifico` en los dos procesos. El anfitrión y el invitado deben registrar los mismos cuatro `BLINK`. Añadir `-PktLag=80` para simular retraso.

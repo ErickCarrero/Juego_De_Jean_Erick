@@ -25,6 +25,8 @@ class JEANERICK_API UMovimientoFilo : public UActorComponent
 
 public:
 	UMovimientoFilo();
+	/** Tras un Blink la caída vuelve a empezar y la cámara cruza el hueco en una décima. */
+	void TrasBlink(const FVector& Desfase) { Caida = 0.f; DesfaseBlink = Desfase; TiempoBlink = 0.f; }
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -129,6 +131,9 @@ private:
 	float GiroRestante = 0.f;
 	float Recorrido = 0.f;
 	float Caida = 0.f;
+	/** Lo que la cámara todavía debe recorrer tras un Blink. */
+	FVector DesfaseBlink = FVector::ZeroVector;
+	float TiempoBlink = 1.f;
 	int32 PasoActual = 0;
 	// Pasos por contacto real del pie (bola del pie que baja al piso), con histeresis para no repetir.
 	bool bPieArriba[2] = { false, false };

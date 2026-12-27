@@ -50,6 +50,7 @@
 #include "Misc/Paths.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "JeanErickCharacter.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -583,6 +584,15 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
 	CdPicada = FMath::Max(0.f, CdPicada - DeltaTime);
 	Invulnerable = FMath::Max(0.f, Invulnerable - DeltaTime);
+	if(BlinkCargas<2 && Reloj-UltimoBlink>=Tempestad::BlinkRecarga)
+	{
+		BlinkCargas=2;
+		if(bArcher && !EstaMuerto() && C->IsLocallyControlled())
+		{
+			FinAvisoBlink=Reloj+.35f;
+			AudioJE::Local(C,TEXT("Archer_BlinkListo"),.42f);
+		}
+	}
 	MensajeRestante = FMath::Max(0.f, MensajeRestante - DeltaTime);
 	PulsoVeneno=FMath::Max(0.f,PulsoVeneno-DeltaTime);
 	SinDano += DeltaTime;
@@ -3282,6 +3292,62 @@ void UKitFilo::PrepararVistas()
 		Serie(TEXT("f_movil"),10.f,.05f,30);
 		Despues(12.2f,[this](){PruebaMover=FVector::ZeroVector;});
 		Despues(13.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+	// -PruebaVistas -PruebaBlink -ArcherQA: carrera y dos Blink, un tercero sin cargas, uno tras recuperar, hacia arriba y contra un muro.
+	// Sin -ArcherQA comprueba que Filo conserva el doble salto.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaBlink")))
+	{
+		YawVista = 0.f;
+		Movimiento->bPruebaOrientar = false;
+		float Lado = -90.f;
+		FParse::Value(FCommandLine::Get(),TEXT("CarreraYaw="),Lado);
+		if (auto* Camara = C->FindComponentByClass<USpringArmComponent>())
+		{
+			Camara->TargetArmLength = Lado==0.f ? 420.f : 900.f;
+			Camara->bUsePawnControlRotation = false;
+			Camara->SetUsingAbsoluteRotation(true);
+			Camara->SetWorldRotation(FRotator(-6.f,Lado,0.f));
+			Camara->bEnableCameraLag = Lado==0.f;
+		}
+		auto Tocar = [this](){
+			if (auto* J=Cast<AJeanErickCharacter>(Personaje())) { J->DoJumpStart(); Despues(.05f,[J](){J->DoJumpEnd();}); }
+		};
+		auto Anotar = [this](const TCHAR* Que,bool Ok){ UE_LOG(LogTemp,Display,TEXT("BLINK_PRUEBA %s ok=%d"),Que,int32(Ok)); };
+		auto Antes = MakeShared<FVector>();
+		auto Medir = [this,Antes,Tocar,Anotar](float T,const TCHAR* Que,TFunction<bool(FVector)> Bien){
+			Despues(T,[this,Antes,Tocar](){*Antes=Personaje()->GetActorLocation();Tocar();});
+			Despues(T+.035f,[this,Antes,Anotar,Que,Bien](){Anotar(Que,Bien(Personaje()->GetActorLocation()-*Antes));});
+		};
+		if (!bArcher)
+		{
+			Despues(1.f,Tocar);
+			Despues(1.4f,Tocar);
+			Despues(1.5f,[this,Anotar](){Anotar(TEXT("filo_doble_salto"),Personaje()->JumpCurrentCount==2 && Personaje()->GetVelocity().Z>500);});
+			Despues(3.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+		Despues(.8f,[this](){PruebaMover=FVector::ForwardVector;});
+		Despues(1.6f,Tocar);
+		Serie(TEXT("blink"),1.9f,.034f,24);
+		Medir(2.f,TEXT("adelante"),[](FVector D){return D.X>500 && FMath::Abs(D.Z)<25;});
+		Medir(2.35f,TEXT("segundo"),[](FVector D){return D.X>500;});
+		Medir(2.6f,TEXT("sin_cargas"),[this](FVector D){return D.X<80 && BlinkCargas==0;});
+		Despues(4.7f,[this,Anotar](){Anotar(TEXT("recuperadas"),BlinkCargas==2);PruebaMover=FVector::ZeroVector;});
+		Despues(5.5f,Tocar);
+		Serie(TEXT("arriba"),5.8f,.034f,8);
+		Medir(5.9f,TEXT("arriba"),[](FVector D){return D.Z>230 && D.Size2D()<20;});
+		Despues(8.4f,[this](){
+			auto* Muro=GetWorld()->SpawnActor<AStaticMeshActor>(Personaje()->GetActorLocation()+FVector(300,0,250),FRotator::ZeroRotator);
+			Muro->SetMobility(EComponentMobility::Movable);
+			Muro->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Muro->SetActorScale3D(FVector(.5,8,10));
+		});
+		Despues(8.6f,Tocar);
+		Despues(8.85f,[this](){PruebaMover=FVector::ForwardVector;});
+		Medir(8.95f,TEXT("muro"),[](FVector D){return D.X>100 && D.X<250;});
+		Serie(TEXT("muro"),8.9f,.034f,6);
+		Despues(9.8f,[this](){UE_LOG(LogTemp,Display,TEXT("BLINK_PRUEBA_FIN"));GEngine->Exec(GetWorld(),TEXT("quit"));});
 		return;
 	}
 	// -PruebaVistas -PruebaCarrera (con -ArcherQA para Archer): atacar y salir corriendo, un cuadro cada 0,05 s.

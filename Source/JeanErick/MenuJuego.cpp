@@ -1431,7 +1431,7 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 		DeFilas(Direcciones[D],Teclas,TArray<int32>(),TEXT("Palanca izquierda"));
 	}
 	Fila(TEXT("Cámara"), TEXT("Ratón"), TEXT("Palanca derecha"), false);
-	DeAccion(TEXT("Saltar (dos veces: doble salto)"), UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")));
+	DeAccion(TEXT("Saltar (en el aire: doble salto o Blink)"), UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")));
 	DeAccion(TEXT("Correr"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Sprint")));
 	DeAccion(TEXT("Caminar"), UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Caminar")));
 	if (const UKitFilo* K = Interfaz.IsValid() ? Interfaz->Kit() : nullptr)

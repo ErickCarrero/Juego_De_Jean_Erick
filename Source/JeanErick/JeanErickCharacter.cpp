@@ -129,7 +129,10 @@ void AJeanErickCharacter::DoLook(float Yaw, float Pitch)
 void AJeanErickCharacter::DoJumpStart()
 {
 	// Un toque antes del aterrizaje se consume una sola vez si se agotó el doble salto.
-	if (GetCharacterMovement()->IsFalling() && JumpCurrentCount>=JumpMaxCount)
+	// Archer cambia el doble salto por el Blink: sin cargas, el toque también se guarda para el aterrizaje.
+	const auto* Kit=FindComponentByClass<UKitFilo>();
+	const bool SinAire=Kit && Kit->EsArcher() ? !Kit->PuedeBlink() && !CanJumpWhileFalling() : JumpCurrentCount>=JumpMaxCount;
+	if (GetCharacterMovement()->IsFalling() && SinAire)
 	{
 		SaltoPendienteHasta = GetWorld()->GetTimeSeconds()+0.12;
 		return;
@@ -171,5 +174,13 @@ void AJeanErickCharacter::CheckJumpInput(float Dt)
 		if (GetWorld()->GetTimeSeconds()<=SaltoPendienteHasta && !UInterfazJE::HayMenu(this)) Jump();
 		SaltoPendienteHasta=-1;
 	}
+	if (bPressedJump && GetCharacterMovement()->IsFalling())
+		if (auto* Kit=FindComponentByClass<UKitFilo>(); Kit && Kit->EsArcher() &&
+			!(JumpCurrentCount==0 && GetWorld()->GetTimeSeconds()<=GraciaHasta))
+		{
+			// Al repetir pasos por una corrección de red el Blink ya está en la posición del servidor.
+			if (!bClientUpdating) Kit->Blink();
+			return;
+		}
 	Super::CheckJumpInput(Dt);
 }

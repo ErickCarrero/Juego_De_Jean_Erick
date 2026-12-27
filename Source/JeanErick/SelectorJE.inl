@@ -44,7 +44,11 @@ namespace
 			{TEXT("U_Picada"),TEXT("Cénit"),TEXT("En el aire · dispara al soltar."),TEXT("6 s"),
 			 TEXT("125 máx.   /   52 m"),TEXT("EXPLOSIÓN   ·   3,2 m"),
 			 TEXT("Quedas suspendido hasta 5 s. Suelta para disparar o espera al límite. El daño disminuye hacia el borde de la explosión y la cobertura lo bloquea."),
-			 TEXT("Apunta a los pies del grupo. Esta flecha explosiva es independiente del elemento de tu carcaj.")}
+			 TEXT("Apunta a los pies del grupo. Esta flecha explosiva es independiente del elemento de tu carcaj.")},
+			{TEXT("U_Paso"),TEXT("Blink"),TEXT("En el aire · salta otra vez."),TEXT("2,2 s"),
+			 TEXT("2 usos   /   5,25 m"),TEXT("SUSTITUYE AL DOBLE SALTO"),
+			 TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira sube o baja la llegada hasta 2,5 m. Corta la caída."),
+			 TEXT("Los dos usos vuelven a la vez 2,2 s después del último. Un obstáculo te detiene antes.")}
 		};
 		return {
 			{TEXT("Corte"),TEXT("Cortes de katana"),TEXT("Encadena tres tajos."),TEXT("Libre"),
@@ -135,7 +139,12 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		int32 Separador=0;
 		if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
 		if(Tecla.IsEmpty()) Tecla=TEXT("—");
-		if(I==6) Tecla=IdiomaJE::Tr(TEXT("Aire  "))+Tecla;
+		if(I==7)
+		{
+			Tecla=TeclasDeAccionJE(PC,UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")),false);
+			if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
+		}
+		if(I>=6) Tecla=IdiomaJE::Tr(TEXT("Aire  "))+Tecla;
 		auto Inspeccionar=[I,F,Detalle,Actual,Tinta,Fondo](){
 			if(*Actual==I) return;
 			*Actual=I;
@@ -167,10 +176,10 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 				auto W=Debil.Pin();
 				return W && W->HasKeyboardFocus() ? EstiloUI::Ambar : *Actual==I ? Tinta : FLinearColor(.009f,.015f,.032f,.36f);
 			})
-			[SNew(SBorder).BorderImage(EstiloUI::Redondo()).Padding(9,9)
+			[SNew(SBorder).BorderImage(EstiloUI::Redondo()).Padding(9,Datos.Num()>7 ? 5 : 9)
 				.BorderBackgroundColor_Lambda([I,Actual,Fondo,Reposo](){return *Actual==I ? Fondo : Reposo;})
 				[SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(53).HeightOverride(53)[SNew(SEmblemaJE,F.Icono)]]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(Datos.Num()>7 ? 47 : 53).HeightOverride(Datos.Num()>7 ? 47 : 53)[SNew(SEmblemaJE,F.Icono)]]
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(13,0,4,0)[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[EstiloUI::Texto(F.Nombre,16,Tinta)]
