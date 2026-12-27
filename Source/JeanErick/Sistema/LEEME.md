@@ -107,6 +107,10 @@ Prueba: `-PruebaInterfaz -PruebaDificultad -UserDir=<perfil>` y buscar `DIFICULT
 
 Medirla: `-SinMenu -PruebaPelea [-PeleaArcher] [-PeleaTorpe] [-PeleaNivel=N] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>`
 hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar. No usar `-nullrhi`: sin animación los golpes de Filo no cuadran.
+Contra Iria (`-PeleaParte=3`) Filo usa también la guardia y el Paso fantasma, y sale del pulso si vio el aviso; `-PeleaBasica` vuelve al jugador que solo corta y esquiva. `-PeleaDefensa=N` prueba otra defensa.
+
+**Filo contra Iria (27-dic, PROVISIONAL).** Con sus tres números del panel intactos, Filo ganaba 1 de 8 peleas y Archer 7 de 8. Ahora Filo gana 5 de 8. Dos cambios en Filo:
+0,3 s sin recibir golpes en el Paso fantasma (Archer ya los tenía en su salto) y 20 de defensa propia (`UKitFilo::DefensaFilo`, un 17 % menos por golpe, contra todos los enemigos). Al medir daños exactos sobre Filo, contar esa defensa.
 
 Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
 Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.

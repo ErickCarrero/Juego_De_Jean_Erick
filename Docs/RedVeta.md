@@ -99,3 +99,7 @@ Para probar la entrada tardía, añadir `-MinaDobleQA` a `-RedQA -RedMinaQA` sin
 
 ### Reingreso en puerto
 En loopback y con perfiles aislados nuevos, usar en los tres procesos -RedQA -Pacifico -ReingresoPuertoQA -RanuraVeta=0. Añadir -RedCargaQA -RedEconomiaQA al servidor y al primer invitado. Tras pagar la cuota el invitado sale y el anfitrión espera en el mostrador. Conectar al mismo servidor con el mismo código y otro perfil añadiendo solo -ReanudarQA a los argumentos comunes. Comprobar CUOTA_CERRADA meta=300 aportes=240,60 y CICLO_RED ciclo=2 meta=500 en el servidor. El invitado debe recuperar el ciclo 2 con los aportes a cero y saldos de 20 y 10. Esperar REINGRESO_QA cabina=1 cuenta=1 zona=1 y revisar Sale.png, Vuelve.png y Reingreso.png. El servidor de prueba se cierra a los 90 s. Esta prueba comprueba los saldos de los dos puestos en una sesión viva. Añade -AporteTardioQA al primer invitado para enviar otro pago de la ronda anterior después del cierre. Comprueba APORTE_CADUCADO visto=0 actual=1 en el servidor y los mismos saldos al volver.
+
+## Mando
+
+En patrulla la cruceta hace lo mismo que las teclas: arriba es E, derecha es Y (vender ingredientes, renovar el local, equipar) e izquierda es O (aportar todo lo que falta) o U en la terminal (nave nueva). La ayuda muestra el botón cuando se juega con mando. Si el jugador asigna ese botón a una habilidad, manda la habilidad. Prueba en dos procesos: `-RedQA -CocinaQA -AutoservicioQA -CrucetaQA -Pacifico`; al final `ASPECTO_QA mejoras=3`.

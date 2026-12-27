@@ -323,6 +323,7 @@ void UKitFilo::BeginPlay()
 		Progresion->FijarBase(UAtributosJE::GetVidaMaxAttribute(), VidaMax);
 		Progresion->FijarBase(UAtributosJE::GetVidaAttribute(), VidaMax);
 		Progresion->FijarBase(UAtributosJE::GetRegeneracionAttribute(), 0.f);
+		Progresion->FijarBase(UAtributosJE::GetDefensaAttribute(), DefensaFilo);
 	}
 	// Partida: los objetos ganados suman a los atributos; al morir se pierden y Filo vuelve a su base.
 	Partida = UComponentePartidaJE::Asegurar(GetOwner());
@@ -2195,6 +2196,9 @@ void UKitFilo::PasoLibre(ACharacter* C)
 	}
 	if(C->HasAuthority() && Explorador.IsValid())
 		Explorador->VerDesplazamiento(false,false,C->GetActorLocation(),C->GetActorLocation());
+	// En la niebla no se le puede golpear, igual que Archer en su salto umbral.
+	Invulnerable=FMath::Max(Invulnerable,.3f);
+	bVentanaEsquiva=false;
 	TocarAnim(AnimPaso,1.38f,.055f,.14f);
 	AudioJE::Local(C,TEXT("Filo_Salida"),.6f);
 	AEfectoNiebla::Crear(GetWorld(),C->GetActorLocation(),.78f,.38f,6);
@@ -2315,6 +2319,9 @@ void UKitFilo::PasoFantasma()
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, 40.f), 130.f, ColorTajoClaro, 0.22f, false, 6.f);
 		AEfectoTajo::Crear(GetWorld(), Sobre, FRotator(0.f, Dir.Rotation().Yaw + 180.f, -40.f), 130.f, ColorTajo, 0.26f, true, 6.f);
 	});
+	// Aparece pegado al rival: sin esto, el golpe que ya venía lo alcanzaba al llegar.
+	Invulnerable = FMath::Max(Invulnerable, .3f);
+	bVentanaEsquiva = false;
 	CdPaso = Enfriamiento(EsperaPaso);
 	Ocupado = 0.26f;
 	Avisar(EtiquetasJE::Evento_UsarHabilidad);
@@ -3825,6 +3832,7 @@ bool UKitFilo::ElegirArcher(bool Nuevo)
 	Clavadas.Reset();
 	SiguienteClavada=0;
 	bArcher=Nuevo;
+	if(Progresion) Progresion->FijarBase(UAtributosJE::GetDefensaAttribute(),bArcher ? 0.f : DefensaFilo);
 	if(Progresion) Progresion->EtiquetaPersonaje=Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
 	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>()) Brazo->SocketOffset.Y=Nuevo ? -43.f : 0.f;
 	C->GetMesh()->ClearMorphTargets();
