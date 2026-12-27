@@ -83,7 +83,7 @@ Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el ju
 3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
    Para que le llegue al equipo hay que subir ese archivo con Git.
    En la versión de doble clic se guarda en esa PC, en `Saved/Enemigos.ini` de la carpeta del jugador.
-4. **Envío automático** (`[JeanErick.Equipo] EnviarAjustes=True` en `DefaultGame.ini`; apagado hasta que Erick y Jean estén de acuerdo):
+4. **Envío automático** (`[JeanErick.Equipo] EnviarAjustes=True` en `DefaultGame.ini`; encendido el 27-dic-2026 con el acuerdo de Erick y Jean):
    Guardar también manda esos números, y nada más, a `RamaAjustes` con `Tools/EnviarAjustes.ps1`. No toca la carpeta de trabajo ni fuerza nada.
    El panel dice si llegaron. Si otra persona cambió el mismo número se conserva el suyo y se avisa; sin conexión se reintenta al abrir el panel
    (`Saved/AjustesPorEnviar.txt`). La versión de doble clic usa la carpeta del proyecto apuntada en `%USERPROFILE%\.jeanerick-proyecto`, que
