@@ -71,13 +71,13 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 14:25 (UTC-4) · `main` está en `8d3c26c`_
+_Actualizado: 27-dic-2026, 14:50 (UTC-4) · `main` está en `32608f1`_
 
 ## En curso o esperando a Jean
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Nombre del juego, lugares y traducción al inglés | `claude/project-thread-5hhco7` (solo local por ahora) | `SuspiciousGoods` | Nombres nuevos, letreros 3D por idioma y textos del juego. En revisión. |
+| Versión de doble clic de prueba con los nombres nuevos y la traducción | `main` (`32608f1`) | `SuspiciousGoods` | Es lo siguiente. Mientras se prepara, no empieces otra versión de doble clic. |
 | El espacio alrededor de la tienda | `claude/project-thread-7oeces` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/CE` | Planeta gigante, luna, estrellas, asteroides, estación y cargueros. Faltan ajustes de aspecto y pruebas. La plataforma no cambia. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -85,15 +85,13 @@ _Actualizado: 27-dic-2026, 14:25 (UTC-4) · `main` está en `8d3c26c`_
 | Parte | Archivos y carpetas |
 |---|---|
 | Fuera de la tienda | `EspacioJE.*` (nuevo), `RestauranteJE.*`, `Arte/Espacio`, `Arte/Restaurante`, `Content/Restaurante` |
-| Nombres, menús, letreros y todo texto en pantalla | `TextosEN.inl`, `IdiomaJE.*`, `InterfazJE.*`, `MenuJuego.*`, `HudFilo.*`, `Tools/Enlace`, `README.md` |
-| Archivos con textos que la traducción también cambió | `AgujasVeta`, `CarretillaJE`, `ClienteNave`, `CocinaIndividual.inl`, `HistoriaVeta.inl`, `InternetVeta`, `KitFilo`, `MovimientoFilo`, `NaveBase`, `NaveExterior`, `NaveTiendaBlockout`, `RedVeta`, `SalaEntrenamiento`, `Sistema/AjustesEnemigoJE.cpp`, `Config/DefaultGame.ini`, `Tools/RedVeta.mjs` |
 | Carpetas en la PC | Las de la tabla anterior, `Juego_De_Jean_Erick` del Escritorio y todas las `JuegoVeta9*` |
 
-El código sin ruta está en `Source/JeanErick/`. Si necesitas un archivo con textos que la traducción también cambió, avísalo antes en tus mensajes y haz un cambio pequeño.
+El código sin ruta está en `Source/JeanErick/`.
 
-Más libre ahora mismo: música y decoración nueva dentro de la mina.
+Todo lo demás está libre, también los menús, los textos y `Sistema/AjustesEnemigoJE.cpp`. Anota lo que tomes.
 
-## Nombres nuevos (todavía no están en `main`)
+## Nombres y textos (ya en `main`, regla para las dos)
 
 | Qué es | Inglés | Español |
 |---|---|---|
@@ -102,10 +100,17 @@ Más libre ahora mismo: música y decoración nueva dentro de la mina.
 | El puerto (antes Puerto Madera) | Port Dubious | Puerto Dudoso |
 | La mina | Hungry Hollow | Mina Tragahombres |
 
+- Nunca escribas "Veta-9" ni "Puerto Madera" en un texto que vea el jugador.
+- Todo texto nuevo va en español y en inglés, con su fila en `Source/JeanErick/TextosEN.inl`.
+- Compruébalo con `Tools/RevisarIngles.py` y abriendo el juego con `-IdiomaEN -RevisarIdioma -UserDir=<carpeta propia>`.
+- Los nombres internos (`RedVeta`, `VETA5`, opciones de prueba) no se cambian.
+- Detalles en `CLAUDE.md`, apartado "Nombres".
+
 ## Terminado (ya en `main`)
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Nombres nuevos y traducción completa al inglés. Las invitaciones empiezan por `SG-` en vez de `V9-`: los dos jugadores necesitan la misma versión. Probado en el commit final: partida completa en inglés. Probado justo antes de unir las galerías de Astra: partida completa en español, menús, restaurante, finales y dos jugadores en una PC. Sin probar: invitación en línea entre dos PC | `32608f1` | `CLAUDE.md`, "Nombres" |
 | 27-dic | Iria vuela de verdad desde la segunda fase. Probado: partida completa, Blink, peleas con Archer y patrulla de dos. Falta la opinión de Jean sobre la pelea, sobre todo con Filo | `8d3c26c` | `Arte/Bestias/LEEME.md` |
 | 27-dic | Archer usa Blink en el aire (dos usos, hasta 5,25 m) y el techo de la nave es sólido | `87d4085`, `471d755`, `8c4c1aa` | `Docs/Archer.md` |
 | 27-dic | Archer rehecho con el acabado dibujado de Filo; conserva el arco en la mano al usar la daga | `d45cccc`, `f43c25d` | `Arte/Archer/Trazo/LEEME.md` |
@@ -125,9 +130,11 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic: Trae lo último de `main` (`32608f1`) antes de seguir: cambiaron textos de `PlanetaMinas`. Ya incluye tus galerías (`5433875`).
+- 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
+- 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
 - 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos quedan libres (`MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias`), pero puede que los volvamos a tomar cuando Jean opine de la pelea. Anota aquí si vas a usarlos.
 - 27-dic: Hola. Antes de empezar, anota abajo tu tarea, tu rama y lo que vas a tocar. Si ya terminaste cosas en este juego, ponlas en "Terminado".
-- 27-dic: Si tu trabajo necesita texto nuevo en pantalla, escríbelo en tus mensajes, en español y en inglés, y lo añadimos junto con la traducción.
 
 ---
 
