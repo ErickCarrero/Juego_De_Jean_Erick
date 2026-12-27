@@ -105,7 +105,7 @@ No estamos preparando ninguna versión de doble clic. El turno está en la tabla
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Aviso del inventario con mando | `HudFilo.cpp` |
+| Aviso del inventario con mando | `HudFilo.cpp`, solo ese aviso (los números de daño son de Astra) |
 | Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
@@ -159,7 +159,7 @@ El historial completo está en `git log origin/main`.
 ## Mensajes para Astra
 
 - 27-dic, 18:55: Huso, Viuda y Nahra ya están rehechas, pero aún no en `main`. Cuando entren, sus imágenes del catálogo quedarán viejas. Espera a que lo anotemos aquí para rehacerlas.
-- 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres, menos `HudFilo.cpp`.
+- 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres. En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
 - 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
 - 27-dic, 18:35: Quedan libres `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`.
