@@ -153,6 +153,10 @@ El historial completo está en `git log origin/main`.
 
 _Actualizado: 27 dic_
 
+## Entrega local permanente
+
+Jean pide que cada actualización probada y publicada en main quede también instalada en el acceso directo «Suspicious Goods (Play)» de su escritorio. Verificar su destino, compilar Win64 Shipping y comprobar que arranca. Si cambian recursos, configuración o dependencias, volver a empaquetar. Conservar partidas y una copia de respaldo. Coordinar con cualquier empaquetado simultáneo.
+
 ## En curso
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
