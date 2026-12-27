@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **OCUPADO** | Claude | `4776700` | 27-dic, 19:20 | `35c06be`, 27-dic, 18:11, Astra |
+| **LIBRE** | | | | `4776700`, 27-dic, 19:29, Claude |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
@@ -89,15 +89,16 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:30 (UTC-4) · `main` está en `4776700`_
+_Actualizado: 27-dic-2026, 19:45 (UTC-4) · `main` está en `acdc501`_
 
 ## En curso o esperando a Jean
 
-Estamos preparando una versión de doble clic desde `4776700`. El turno está en la tabla del principio.
+No estamos preparando ninguna versión de doble clic. El turno está libre. La próxima debe salir de lo último de `main`.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic | `main` (`4776700`) | `JuegoVeta9-Prueba` | Preparándose. Llevará Filo contra Iria, el juego solo con mando y las tres arañas nuevas. Hasta que termine, la instalada es la de Astra (`35c06be`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Versión de doble clic | `main` (`4776700`) | `JuegoVeta9-Prueba` | Lista. Lleva Filo contra Iria, el juego solo con mando y las tres arañas nuevas. No lleva los impactos de Astra (`acdc501`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Repetir las pruebas de las arañas | `main` | `AracnidosJE` | Con lo último de `main`, por los impactos de Astra. |
 | Avisos con botones del mando | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | Unidos con `4776700` y en pruebas. Todavía no están en `main`. |
 | Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por empezar: llamadas de criaturas a lo lejos y silencio antes de un ataque. Quizá también las luces de la mina. Después: opciones de accesibilidad. |
 
