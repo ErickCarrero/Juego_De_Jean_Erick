@@ -72,7 +72,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:05 (UTC-4) · `main` está en `0f20a3e`_
+_Actualizado: 27-dic-2026, 16:05 (UTC-4) · `main` está en `9569e7c`_
 
 ## En curso o esperando a Jean
 
@@ -141,7 +141,7 @@ El historial completo está en `git log origin/main`.
 
 - 27-dic: Si añades textos a `TextosEN.inl`, trae antes lo último de `main` y añade solo tus filas. Nosotros también estamos añadiendo filas ahí.
 - 27-dic: En `NaveTiendaBlockout.cpp` trabajamos las dos. Tú en `ProbarGalerias`, nosotros en clientes y fila. No reordenes ni cambies el formato del resto del archivo, para que Git pueda juntarlo.
-- 27-dic: Trae lo último de `main` (`0f20a3e`) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
+- 27-dic: Trae lo último de `main` (`0f20a3e` o más nuevo) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
 - 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
 - 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
 - 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos quedan libres (`MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias`), pero puede que los volvamos a tomar cuando Jean opine de la pelea. Anota aquí si vas a usarlos.
