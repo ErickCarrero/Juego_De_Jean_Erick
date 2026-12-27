@@ -100,7 +100,7 @@ Para probar sin menú: `je.Dificultad 0|1|2` (o `-dpcvars=je.Dificultad=2`); `-1
 Prueba: `-PruebaInterfaz -PruebaDificultad -UserDir=<perfil>` y buscar `DIFICULTAD_FIN ok=1`.
 
 Medirla: `-SinMenu -PruebaPelea [-PeleaArcher] [-PeleaTorpe] [-PeleaNivel=N] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>`
-hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar.
+hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar. No usar `-nullrhi`: sin animación los golpes de Filo no cuadran.
 
 Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
 Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.
