@@ -422,17 +422,6 @@ FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent&
 		return FReply::Handled();
 	}
 #endif
-	if(Pantalla==EPantallaMenu::Catalogo)
-	{
-		const int32 PasoLista=K==EKeys::Up || K==EKeys::Gamepad_DPad_Up ? -1 :
-			K==EKeys::Down || K==EKeys::Gamepad_DPad_Down ? 1 : 0;
-		if(PasoLista)
-			if(auto L=ListaCatalogo.Pin())
-			{
-				L->SetScrollOffset(FMath::Clamp(L->GetScrollOffset()+PasoLista*76.f,0.f,L->GetScrollOffsetOfEnd()));
-				return FReply::Handled();
-			}
-	}
 	const bool bTab = K == EKeys::Tab || K == EKeys::Gamepad_Special_Left;
 	const int32 Paso = K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder ? -1 : (K == EKeys::E || K == EKeys::Gamepad_RightShoulder ? 1 : 0);
 	if (!EnPestana() || (!bTab && Paso == 0))

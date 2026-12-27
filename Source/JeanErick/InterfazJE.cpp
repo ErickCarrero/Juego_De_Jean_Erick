@@ -651,7 +651,12 @@ void UInterfazJE::PrepararPrueba()
 			En(3.5f+G,[this,G](){if(Menu.IsValid()) Menu->VerCatalogoQA(G);});
 			En(4.f+G,[Foto,G](){Foto(*FString::Printf(TEXT("Catalogo%d"),G));});
 		}
-		En(10.6f,[this](){PedirSalir();});
+		En(10.6f,[this](){if(Menu.IsValid()) Menu->VerCatalogoQA(0);});
+		En(11.f,[Tecla](){Tecla(EKeys::Right);});
+		En(11.4f,[Tecla](){Tecla(EKeys::Down);});
+		En(11.8f,[Tecla](){Tecla(EKeys::Enter);});
+		En(12.3f,[Foto](){Foto(TEXT("Seleccion"));});
+		En(13.f,[this](){PedirSalir();});
 		return;
 	}
 	// -PruebaInterfaz -PruebaEnvio -UserDir=<perfil> -AjustesEnemigos=<ini> -RepoAjustes=<carpeta con un remoto DE PRACTICA>

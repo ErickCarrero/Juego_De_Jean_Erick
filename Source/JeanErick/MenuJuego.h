@@ -88,7 +88,6 @@ private:
 	TSharedRef<SWidget> CrearArsenal();
 	TSharedRef<SWidget> CrearCatalogo();
 	int32 GrupoCatalogo=0;
-	TWeakPtr<class SScrollBox> ListaCatalogo;
 	TSharedRef<SWidget> CrearEstadisticas();
 	TSharedRef<SWidget> CrearCierre();
 	TSharedRef<SWidget> CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion);
