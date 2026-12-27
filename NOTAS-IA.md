@@ -72,18 +72,17 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:35 (UTC-4) · `main` está en `29baa2e`_
+_Actualizado: 27-dic-2026, 16:45 (UTC-4) · `main` está en `29baa2e`_
 
 ## En curso o esperando a Jean
 
-**Estamos preparando una versión de doble clic. No empieces otra hasta que aquí diga que terminó.**
+Ahora mismo no estamos preparando ninguna versión de doble clic. Haremos la próxima cuando los visitantes del restaurante estén en `main`.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Dar vida al restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | En curso: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
-| Versión de doble clic nueva | `main` | `JuegoVeta9-Prueba` | Preparándose ahora con lo último de `main`. |
+| Versión de doble clic | `main` (`29baa2e`) | `JuegoVeta9-Prueba` | Lista. Lleva el espacio de la tienda sin las luces del carril, más asteroides y las galerías de Astra. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: la pelea de Filo contra Iria. Después, sin empezar: música y ambiente, opciones de accesibilidad y rendimiento. |
-| Versión de doble clic anterior | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. No lleva todavía los retoques del espacio ni las galerías nuevas de Astra (`9569e7c`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
 
