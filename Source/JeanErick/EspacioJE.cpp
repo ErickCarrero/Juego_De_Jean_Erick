@@ -13,7 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 // Medidas en coordenadas de la plataforma: la puerta de la tienda mira hacia -X. 1 km = 100000.
-namespace
+namespace EspacioPriv
 {
 	constexpr double Km = 100000.;
 	const FVector Centro(-1900, -500, 0);
@@ -59,13 +59,13 @@ UMaterialInstanceDynamic* AEspacioJE::Pintura(const TCHAR* Nombre)
 	// El cielo trabaja en el marco de la plataforma y los objetos en el del mundo.
 	const bool bCielo = FCString::Strcmp(Nombre, TEXT("M_E_Boveda")) == 0;
 	auto Dir = [&](const TCHAR* Cual, const FVector& V) { D->SetVectorParameterValue(Cual, FLinearColor(bCielo ? V : GetActorTransform().TransformVectorNoScale(V))); };
-	Dir(TEXT("Sol"), Sol); Dir(TEXT("Planeta"), Planeta);
-	if (bCielo) Dir(TEXT("Luna"), Luna);
-	D->SetScalarParameterValue(TEXT("Brillo"), CVarBrillo.GetValueOnGameThread());
+	Dir(TEXT("Sol"), EspacioPriv::Sol); Dir(TEXT("Planeta"), EspacioPriv::Planeta);
+	if (bCielo) Dir(TEXT("Luna"), EspacioPriv::Luna);
+	D->SetScalarParameterValue(TEXT("Brillo"), EspacioPriv::CVarBrillo.GetValueOnGameThread());
 	return D;
 }
 
-static void Alistar(UStaticMeshComponent* C, UStaticMesh* Malla, UMaterialInterface* M)
+static void AlistarEspacio(UStaticMeshComponent* C, UStaticMesh* Malla, UMaterialInterface* M)
 {
 	C->SetMobility(EComponentMobility::Movable);
 	C->SetStaticMesh(Malla);
@@ -90,7 +90,7 @@ UStaticMeshComponent* AEspacioJE::Poner(const TCHAR* Nombre, const FVector& Dond
 	if (!Malla) return nullptr;
 	auto* C = NewObject<UStaticMeshComponent>(this);
 	C->SetupAttachment(RootComponent);
-	Alistar(C, Malla, Material);
+	AlistarEspacio(C, Malla, Material);
 	C->SetRelativeLocationAndRotation(Donde, Giro);
 	C->SetRelativeScale3D(FVector(Escala));
 	C->RegisterComponent();
@@ -109,11 +109,11 @@ void AEspacioJE::Armar()
 	if (Cerca) Cerca->SetScalarParameterValue(TEXT("Grano"), .00035f);
 
 	// La esfera solo da píxeles donde pintar: todo se calcula con la dirección de la mirada.
-	Poner(TEXT("Boveda"), Centro, FRotator::ZeroRotator, 600 * Km / 100, Cielo);
+	Poner(TEXT("Boveda"), EspacioPriv::Centro, FRotator::ZeroRotator, 600 * EspacioPriv::Km / 100, Cielo);
 
 	// Estación de 3 km a 7,5 km, delante del planeta.
 	EstacionBase = FRotator(-24, 40, 17).Quaternion();
-	Estacion = Poner(TEXT("Estacion"), Hacia(217, 13) * 7.5 * Km, EstacionBase.Rotator(), 1, Lejos);
+	Estacion = Poner(TEXT("Estacion"), EspacioPriv::Hacia(217, 13) * 7.5 * EspacioPriv::Km, EstacionBase.Rotator(), 1, Lejos);
 
 	// Cinturón de asteroides: de 2 a 34 km, inclinado, detrás y a la derecha de la tienda.
 	FRandomStream Az(9127);
@@ -123,16 +123,16 @@ void AEspacioJE::Armar()
 		if (!Malla) continue;
 		auto* L = NewObject<UInstancedStaticMeshComponent>(this);
 		L->SetupAttachment(RootComponent);
-		Alistar(L, Malla, Piedra);
+		AlistarEspacio(L, Malla, Piedra);
 		TArray<FTransform> Sitios;
 		for (int32 I = 0; I < 210; ++I)
 		{
-			const double R = FMath::Lerp(2.2, 34., FMath::Pow(Az.FRand(), .8f)) * Km;
+			const double R = FMath::Lerp(2.2, 34., FMath::Pow(Az.FRand(), .8f)) * EspacioPriv::Km;
 			const double Rumbo = Az.FRandRange(-62.f, 152.f);
 			const double Banda = 7 + 11 * FMath::Sin(FMath::DegreesToRadians(Rumbo - 20)) + (Az.FRand() + Az.FRand() + Az.FRand() - 1.5) * 9;
 			// Muchas chicas y pocas enormes. La malla mide unos 3 m.
 			const float Metros = 26.f * FMath::Pow(1.f - Az.FRand() * .985f, -.8f);
-			Sitios.Emplace(FRotator(Az.FRandRange(-180, 180), Az.FRandRange(-180, 180), Az.FRandRange(-180, 180)), Hacia(Rumbo, Banda) * R, FVector(FMath::Min(Metros, 620.f) / 3.f));
+			Sitios.Emplace(FRotator(Az.FRandRange(-180, 180), Az.FRandRange(-180, 180), Az.FRandRange(-180, 180)), EspacioPriv::Hacia(Rumbo, Banda) * R, FVector(FMath::Min(Metros, 620.f) / 3.f));
 		}
 		L->AddInstances(Sitios, false);
 		L->RegisterComponent();
@@ -145,7 +145,7 @@ void AEspacioJE::Armar()
 	for (const FCerca& R : Cercanas)
 	{
 		const FRotator G(Az.FRandRange(-180, 180), Az.FRandRange(-180, 180), 0);
-		if (auto* C = Poner(*FString::Printf(TEXT("Roca%d"), N++ % 3), Centro + Hacia(R.Rumbo, R.Altura) * R.Metros * 100, G, float(R.Tam / 3), Cerca))
+		if (auto* C = Poner(*FString::Printf(TEXT("Roca%d"), N++ % 3), EspacioPriv::Centro + EspacioPriv::Hacia(R.Rumbo, R.Altura) * R.Metros * 100, G, float(R.Tam / 3), Cerca))
 			Rocas.Add({ C, Az.GetUnitVector(), float(Az.FRandRange(.6f, 2.4f)), G.Quaternion() });
 	}
 
@@ -154,20 +154,20 @@ void AEspacioJE::Armar()
 	{
 		if (auto* C = Poner(TEXT("Carguero"), A, (B - A).Rotation(), 1, Lejos)) Cargueros.Add({ C, A, B, Dura, Fase });
 	};
-	const FVector Puerto = Hacia(217, 13) * 7.5 * Km;
-	Nave(FVector(9, 6, 1.9) * Km, FVector(-11, -3.4, 1.0) * Km, 230, .36f);
-	Nave(Puerto + FVector(.6, .4, .3) * Km, FVector(-6, 14, 5) * Km, 260, .3f);
-	Nave(FVector(-17, 9, -1) * Km, Puerto + FVector(-.3, .7, -.4) * Km, 300, .55f);
-	Nave(FVector(3, -12, 4) * Km, FVector(16, 7, 3) * Km, 340, .45f);
-	Nave(FVector(-3.4, -9, .1) * Km, FVector(-3.0, 9, 1.3) * Km, 210, .62f);
-	Nave(FVector(12, 12, 6) * Km, FVector(4, -15, 2.5) * Km, 320, .8f);
+	const FVector Puerto = EspacioPriv::Hacia(217, 13) * 7.5 * EspacioPriv::Km;
+	Nave(FVector(9, 6, 1.9) * EspacioPriv::Km, FVector(-11, -3.4, 1.0) * EspacioPriv::Km, 230, .36f);
+	Nave(Puerto + FVector(.6, .4, .3) * EspacioPriv::Km, FVector(-6, 14, 5) * EspacioPriv::Km, 260, .3f);
+	Nave(FVector(-17, 9, -1) * EspacioPriv::Km, Puerto + FVector(-.3, .7, -.4) * EspacioPriv::Km, 300, .55f);
+	Nave(FVector(3, -12, 4) * EspacioPriv::Km, FVector(16, 7, 3) * EspacioPriv::Km, 340, .45f);
+	Nave(FVector(-3.4, -9, .1) * EspacioPriv::Km, FVector(-3.0, 9, 1.3) * EspacioPriv::Km, 210, .62f);
+	Nave(FVector(12, 12, 6) * EspacioPriv::Km, FVector(4, -15, 2.5) * EspacioPriv::Km, 320, .8f);
 
 	// Balizas del carril: dos hileras que se pierden en la distancia.
 	if (auto* Malla = MallaEspacio(TEXT("Baliza")))
 	{
 		auto* L = NewObject<UInstancedStaticMeshComponent>(this);
 		L->SetupAttachment(RootComponent);
-		Alistar(L, Malla, Balizas);
+		AlistarEspacio(L, Malla, Balizas);
 		TArray<FTransform> Sitios;
 		for (double S : { 1., -1. })
 			for (double D = S > 0 ? 5200 : 7600; D < 330000; D += FMath::Clamp(D * .16, 2600., 9000.))
@@ -219,7 +219,7 @@ void AEspacioJE::TaparLoAjeno(bool bSi)
 		{
 			AActor* A = *It;
 			if (A == this || A == GetOwner() || A->IsA<ANaveTiendaBlockout>() || !A->GetRootComponent()) continue;
-			if (FVector::DistSquared(GetActorTransform().InverseTransformPosition(A->GetActorLocation()), Centro) > FMath::Square(9800.)) Nuevos.Add(A);
+			if (FVector::DistSquared(GetActorTransform().InverseTransformPosition(A->GetActorLocation()), EspacioPriv::Centro) > FMath::Square(9800.)) Nuevos.Add(A);
 		}
 	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{

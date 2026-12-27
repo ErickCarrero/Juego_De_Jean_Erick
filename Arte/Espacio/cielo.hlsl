@@ -25,7 +25,7 @@ float3 gal=0;
 if(abs(lat)<.663) gal=Galaxia.SampleLevel(GalaxiaSampler,float2(lon/6.2831853+.5,.5+lat/1.326),0).rgb;
 float cerca=exp(-lat*lat*9);
 float3 e=FE::Estrellas(d,px,22,.93,13,.9)+FE::Estrellas(d,px,64,.95-.12*cerca,2.2,.66)+FE::Estrellas(d.yzx,px,170,.93-.38*cerca,.42,.55);
-float3 fondo=float3(.0011,.0016,.0032)+gal*gal*.12+gal*.012+e*.42;
+float3 fondo=float3(.0011,.0016,.0032)+gal*gal*.12+gal*.012+e*.42*pow(min(1,.0017/px),1.7);   // con pocos píxeles cada estrella es más grande: se apaga para no parecer nieve
 
 // ---- sol ----
 float cs=dot(d,S), as=acos(clamp(cs,-1,1));

@@ -303,7 +303,7 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 		Luz(FVector(-3700, -1860, 330), FLinearColor(1, .6f, .3f), 40, 800);
 
 		// ---------- Cielo y todo lo lejano ----------
-		Espacio = AEspacioJE::Crear(this);
+		if (!FParse::Param(FCommandLine::Get(), TEXT("SinEspacio"))) Espacio = AEspacioJE::Crear(this);
 	}
 	UE_LOG(LogTemp, Display, TEXT("RESTAURANTE_LISTO local=%d nave=%d mapa_oculto=%d"), NivelLocal(), NivelNave(), Quitados);
 }

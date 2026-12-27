@@ -18,4 +18,4 @@ La tienda flota en órbita. La plataforma y el restaurante no cambian: esto es s
 3. `Importar.py` con `UnrealEditor-Cmd -ExecutePythonScript=<ruta absoluta> -RenderOffscreen -dx11`. Debe terminar en
    `ESPACIO_IMPORT_OK`. `ESP_SOLO=materiales` rehace solo los materiales.
 
-`je.BrilloEspacio` cambia el brillo al empezar. En el registro aparecen `ESPACIO_LISTO` y `ESPACIO_AIRE`.
+`-SinEspacio` lo quita para comparar la velocidad. `je.BrilloEspacio` cambia el brillo al empezar. En el registro aparecen `ESPACIO_LISTO` y `ESPACIO_AIRE`.
