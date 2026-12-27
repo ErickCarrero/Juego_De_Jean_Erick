@@ -255,3 +255,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Cierre de la partida y versión para jugar
 
 La cuota fallida y el final de Veta-9 muestran un resumen. Detalles y `-PruebaCierre` en [Sistema](Source/JeanErick/Sistema/LEEME.md). Si el código carga recursos con `LoadObject` desde una carpeta nueva de Content, añádela a `DirectoriesToAlwaysCook` en Config/DefaultGame.ini: sin eso el juego empaquetado sale sin ellos aunque en el editor se vean.
+
+## Arañas · Aracnidas
+
+[Aracnidas](Arte/Aracnidas/LEEME.md) es el modelo activo de Huso, Viuda y Nahra. El movimiento es procedural en `AracnidoVeta.cpp`; si cambias las medidas `PLANO` de Blender, cambia también `LeerPlano`. Revisa `-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0|1|2` y compara con `-AracnidoOriginal`.
