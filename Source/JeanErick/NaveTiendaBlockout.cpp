@@ -4891,6 +4891,10 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(42.f,[this](){FotoViaje(TEXT("Mirador"));});
 			Despues(44.f,[Ir,PCV](){Ir(FVector(8330,-1550,3620),-90);PCV->SetControlRotation(FRotator(8,-90,0));});
 			Despues(54.f,[this](){FotoViaje(TEXT("FinalCiclo"));});
+			// Mantener la vista del monitor hasta que termine la descarga.
+			Despues(62.2f,[this](){FotoViaje(TEXT("Descargas"));});
+			Despues(63.26f,[this](){FotoViaje(TEXT("Fractura"));});
+			Despues(63.83f,[this](){FotoViaje(TEXT("Esquirlas"));});
 			Despues(66.f,Pulsar);
 			Despues(67.f,[this](){FotoViaje(TEXT("Roto"));});
 			Despues(68.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
@@ -5075,6 +5079,24 @@ void ANaveTiendaBlockout::BeginPlay()
 			return;
 		}
 #endif
+		if(FParse::Param(FCommandLine::Get(),TEXT("FotosGaleriasVivas")))
+		{
+			Planeta->FijarPacifico(true);
+			int J=0;
+			for(int I : {5,8,10}) for(int Paso : {0,1,2})
+			{
+				const float Yaw=180+15*I+FMath::RadiansToDegrees(.035f);
+				const FVector Sitio=FVector(8450,0,-300*(I-1))+FRotator(0,Yaw,0).Vector()*(5270+(Paso==0 ? 375 : Paso==1 ? 1390 : I==10 ? 1690 : 2090));
+				const float Hora=2.f+J++*2.f;
+				Despues(Hora,[Ir,Sitio,Yaw,Paso,PCV](){
+					Ir(Sitio,Yaw);
+					PCV->SetControlRotation(FRotator(Paso==0?0:14,Yaw,0));
+				});
+				Despues(Hora+1.6f,[this,I,Paso](){FotoViaje(FString::Printf(TEXT("GV%d_%d"),I,Paso));});
+			}
+			Despues(21.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("ProbarGalerias")))
 		{
 			auto Foto=[this,Ir,PCV,P](float T,FVector Pie,float Giro,FString Nombre){
@@ -5091,9 +5113,9 @@ void ANaveTiendaBlockout::BeginPlay()
 			Foto(4.3f,FVector(12042,-5750,-2100),-58,TEXT("Pozo4"));
 			Foto(5.6f,FVector(14261,-3076,-2700),-28,TEXT("Pozo5"));
 			Foto(6.9f,FVector(5673,-2131,-7943),-52,TEXT("Pozo6"));
-			Despues(7.f,[this,P](){ Planeta->MedirMinaQA(P); });
-			Despues(8.2f,[this,P](){ Planeta->PruebaExpedicion(P); });
-			Despues(9.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
+			Despues(8.1f,[this,P](){ Planeta->MedirMinaQA(P); });
+			Despues(9.3f,[this,P](){ Planeta->PruebaExpedicion(P); });
+			Despues(10.1f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
 			return;
 		}
 		Despues(.4f,[this,Ir](){

@@ -8,7 +8,7 @@ void APlanetaMinas::MontarTurno()
 	auto* Rack=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Turno/SM_Turno_Rescate.SM_Turno_Rescate"));
 	auto* Puente=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/Turno/SM_Turno_Valvula.SM_Turno_Valvula"));
 	if (!Rack || !Puente) return;
-	auto Montar=[this](UStaticMesh* M,int I,FVector P,double Giro)
+	auto Montar=[this](UStaticMesh* M,int I,FVector P,double Giro,FVector Escala=FVector::OneVector)
 	{
 		auto* C=NewObject<UStaticMeshComponent>(this);
 		C->SetupAttachment(Raiz);
@@ -19,7 +19,8 @@ void APlanetaMinas::MontarTurno()
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
 		C->SetCastShadow(false);
-		C->SetCullDistance(3800.f);
+		C->SetRelativeScale3D(Escala);
+		C->SetCullDistance(6700.f);
 		C->RegisterComponent();
 		Piezas3D.Add(C);
 	};
@@ -31,6 +32,32 @@ void APlanetaMinas::MontarTurno()
 	}
 	Montar(Puente,5,EnGaleria(5,2580,0,355),-90.);
 	Luz(EnGaleria(5,2395,0,395),FLinearColor(1,.47f,.16f),9,471);
+#if !UE_BUILD_SHIPPING
+	if(!FParse::Param(FCommandLine::Get(),TEXT("SinGaleriasVivas")))
+#endif
+	{
+		auto Cargar=[](FString Nombre)
+		{
+			return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/GaleriasVivas/SM_GV_%s.SM_GV_%s"),*Nombre,*Nombre));
+		};
+		auto* Acceso=Cargar(TEXT("Acceso"));
+		auto* Casco=Cargar(TEXT("Casco"));
+		for(int I : {5,8,10})
+		{
+			auto* Equipo=Cargar(FString::FromInt(I));
+			if(!ensure(Equipo && Acceso && Casco)) continue;
+			const FVector Origen=EnGaleria(I,0,0,0);
+			const FVector Centro=I==10 ? EnGaleria(I,660,0,0) : Origen;
+			const FVector Escala=I==10 ? FVector(.45,.8,.8) : FVector::OneVector;
+			Montar(Acceso,I,Origen,0);
+			Montar(Casco,I,Centro,0,Escala);
+			Montar(Equipo,I,Centro,0,Escala);
+			const FLinearColor Color=I==5 ? FLinearColor(1,.41f,.09f) : I==8 ? FLinearColor(.08f,.82f,1) : FLinearColor(.53f,.28f,1);
+			Luz(EnGaleria(I,1870,0,730),Color,23,873);
+			Luz(EnGaleria(I,3490,0,901),Color,14,658);
+			UE_LOG(LogTemp,Display,TEXT("GALERIA_VIVA %d"),I);
+		}
+	}
 	bSonidoTurno=true;
 	UE_LOG(LogTemp,Display,TEXT("TURNO_MINA puestos=2 valvula=1"));
 }
