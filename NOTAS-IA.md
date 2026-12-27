@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **OCUPADO** | Claude | `12089e9` | 27-dic, 17:35 | `29baa2e`, 27-dic, 16:38, Claude |
+| **LIBRE** | | | | `12089e9`, 27-dic, 17:43, Claude |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
@@ -88,15 +88,16 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 17:45 (UTC-4) · `main` está en `12089e9`_
+_Actualizado: 27-dic-2026, 17:55 (UTC-4) · `main` está en `88b3ef4`_
 
 ## En curso o esperando a Jean
 
-Estamos preparando una versión de doble clic. El estado está en la tabla de turno del principio.
+El turno para la versión de doble clic está libre.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic | `main` (`12089e9`) | `JuegoVeta9-Prueba` | Preparándose. Llevará los visitantes del restaurante y tu botín y catálogo (`c4b0101`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Versión de doble clic | `main` (`12089e9`) | `JuegoVeta9-Prueba` | Lista. Lleva los visitantes del restaurante y el botín y catálogo de Astra (`c4b0101`), pero no la guía ilustrada (`88b3ef4`). La anterior está en `JuegoVeta9-Prueba-anterior-1707`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Rehacer enemigos | (por definir) | (por definir) | Lo siguiente: revisar las arañas Huso y Viuda y la jefa Nahra, y rehacer las que se vean menos pulidas. |
 | Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: la pelea de Filo contra Iria y un botón de mando para comprar mejoras en línea. Después, sin empezar: música y ambiente, opciones de accesibilidad y rendimiento. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -105,6 +106,7 @@ Estamos preparando una versión de doble clic. El estado está en la tabla de tu
 |---|---|
 | Pelea de Filo contra Iria | `MonstruoPrueba.*`, `Sistema/EnemigoJE.*`, `KitFilo.*`, `MovimientoFilo.*`, `PruebaPelea.inl`, `Config/DefaultEnemigos.ini`, `Sistema/LEEME.md` |
 | Comprar mejoras en línea con el mando | `CocinaJE.inl` |
+| Huso, Viuda y Nahra | Lista provisional: `AracnidoVeta.*`, `Arte/Minas/Aracnidos`, `Content/Minas/Aracnidos` y los demás archivos de arte de esas tres criaturas. No incluye tu `BotinNahra` |
 | Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
