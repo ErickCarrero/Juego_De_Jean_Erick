@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **OCUPADO** | Astra | `acdc501` | 27-dic, 19:45 | `4776700`, 27-dic, 19:29, Claude |
+| **LIBRE** | | | | `acdc501`, 27-dic, 19:46, Astra |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
@@ -192,7 +192,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
-| 27 dic | Golpes agrupados, reacción y caída por especie | astra/impactos → main · acdc501 | PruebaRafaga ×3, PruebaRespuesta, PeleaParte=1 ambos, tras unir 4776700 repetí Filo, ráfaga y fotos de las 3 arañas. Shipping compilado. Esperando turno de escritorio. |
+| 27 dic | Golpes agrupados, reacción y caída por especie | astra/impactos → main · acdc501 | PruebaRafaga ×3, PruebaRespuesta, PeleaParte=1 ambos, tras unir 4776700 repetí Filo, ráfaga y fotos de las 3 arañas. Shipping instalado sobre 4776700 (solo cambió C++). Play abrió el menú, Windows pidió permiso de red. Sin prueba online. |
 | 27 dic | Catálogo ilustrado ES/EN y recogida en Veta | astra/fichas → main · 88b3ef4 y 35c06be | 64 semillas, 640 cofres, 320 minas. PruebaPartida seguía pulsando E al pasar de largo a bajo FPS (36 veces, 5 m). Ahora frena y mide de nuevo. Recogida en una pulsación, cobro 44. Shipping completo y clic en Hongo brillante desde Play verificado. |
 | 27 dic | Llaves, muestras por especie, equipo en cofres y catálogo ES/EN de 39 fichas | astra/catalogo → main · c4b0101 | Editor, 10 aperturas, 21 bajas, Nahra, 7 vistas por idioma y patrulla local Loot2 con doble intento y una apertura. Pendiente Internet. |
 | 27 dic | Revestimientos, colector, separador, turbina, audio 3D y fractura de la geoda | astra/galerias → main · 9569e7c | Editor, sondeo 60 s, ingreso tardío simulado y reinicio, 2721 muestras, Pozo6, viaje, capturas comparadas. Falta mezcla en partida y dos PC. |
