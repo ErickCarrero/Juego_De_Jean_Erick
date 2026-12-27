@@ -70,7 +70,7 @@ def planeta():
     for cx, cy, r, giro in ((.27, .31, .13, 5.2), (.71, .62, .17, -4.4), (.55, .12, .08, 5.6), (.12, .78, .1, -5.), (.9, .2, .07, 4.5), (.42, .86, .07, 4.8)):
         dx, dy = (X / N - cx + .5) % 1 - .5, (Y / N - cy + .5) % 1 - .5
         d = np.hypot(dx, dy) / r
-        a = giro * np.exp(-d * 1.7)
+        a = giro * np.exp(-d * 1.7) * (1 - paso(.3, .48, d * r))     # se apaga antes del borde: sin costura
         s, co = np.sin(a), np.cos(a)
         ux += (dx * co - dy * s - dx) * N; uy += (dx * s + dy * co - dy) * N
     vx, vy = campo(N, N, 2.0, 2, 300, 11) * 150 * k, campo(N, N, 2.0, 2, 300, 12) * 95 * k
