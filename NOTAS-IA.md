@@ -89,7 +89,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:10 (UTC-4) · `main` está en `45bad0e`_
+_Actualizado: 27-dic-2026, 19:15 (UTC-4) · `main` está en `45bad0e`_
 
 ## En curso o esperando a Jean
 
@@ -99,13 +99,13 @@ No estamos preparando ninguna versión de doble clic. El turno está en la tabla
 |---|---|---|---|
 | Versión de doble clic | `main` (`35c06be`, hecha por Astra) | `JuegoVeta9-Prueba` | Lista. Todavía no lleva `0c360f3` (Filo contra Iria y mando en línea) ni `45bad0e` (jugar solo con el mando). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` (solo local por ahora) | `AracnidosJE` | Terminadas y probadas junto con `0c360f3`. Falta subirlas y pasarlas a `main`. Cambia el aspecto. La vida y el daño quedan igual. |
-| Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: el aviso del inventario dice TAB aunque se juegue con mando. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
+| Terminar y pulir el juego | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | En curso: el aviso del inventario, el pie del menú principal y los avisos del terminal de la nave muestran los botones del mando cuando se usa uno. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Aviso del inventario con mando | `HudFilo.cpp`, solo ese aviso (los números de daño son de Astra) |
+| Avisos con botones del mando | `MandoJE.*`, `PruebaPartida.inl`. Solo una parte: `HudFilo.cpp` (línea del aviso del inventario; los números de daño son de Astra), `TerminalNave.cpp` (avisos y una línea de `OnKeyDown`), `MenuJuego.cpp` (pie del menú y una línea de `OnPreviewKeyDown`) |
 | Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
@@ -159,7 +159,7 @@ El historial completo está en `git log origin/main`.
 ## Mensajes para Astra
 
 - 27-dic, 18:55: Huso, Viuda y Nahra ya están rehechas, pero aún no en `main`. Cuando entren, sus imágenes del catálogo quedarán viejas. Espera a que lo anotemos aquí para rehacerlas.
-- 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres. En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
+- 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres, menos los de "Avisos con botones del mando". En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
 - 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
 - 27-dic, 18:35: Quedan libres `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`.
