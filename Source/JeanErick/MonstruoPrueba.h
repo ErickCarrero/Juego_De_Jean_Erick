@@ -57,7 +57,7 @@ protected:
 	virtual bool EnAire() const override { return EsVoladorVeta() || Altura>30.f; }
 	virtual bool EnVuelo() const override { for(float V:Vuelo) if(V>0.f) return true; return VidaProyectil>0.f; }
 	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const override;
-	virtual bool Firme() const override { return Despegando(); }
+	virtual bool Firme() const override { return Despegando() || Tiempo<HastaFirme; }
 	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
 	UFUNCTION(NetMulticast, Unreliable)
@@ -98,9 +98,25 @@ private:
 	bool EsReina() const { return RangoVeta==ETipoEnemigoJE::Jefe; }
 	/** Abre los élitros y despliega las alas. Vale igual en el invitado: sale de lo replicado. */
 	bool Despegando() const { return EsReina() && FaseJefe>0 && DatosVivos() && DatosVivos()->AlturaVuelo>0.f && Estado==EEstadoEnemigoJE::Recuperando && AtaqueElegido()==INDEX_NONE; }
-	/** El actor sigue pisando el suelo (caminos, golpes y red no cambian); suben la malla y la cápsula. */
+	/** Altura del cuerpo sobre el actor: suben la malla y la cápsula. */
 	void Volar(float Dt);
 	void EfectoFase();
+	// Vuelo libre (solo decide el anfitrión): el actor marca el nivel sobre el que vuela, que puede quedar por encima del suelo.
+	virtual bool VueloLibre() const override;
+	virtual void MoverEnVuelo(float Dt, APawn* Presa) override;
+	virtual void DesplazarVuelo(const FVector& Delta) override;
+	/** Suelo bajo un punto a la altura de vuelo; falso si no hay a menos de nueve metros. */
+	bool SueloBajo(const FVector& P,float& Z) const;
+	FVector VelAire=FVector::ZeroVector;
+	float SueloAire=0.f, CambioPasada=0.f, RadioPasada=480.f, LadoPasada=1.f, Trabada=0.f, HastaRodeo=0.f;
+	bool bEnAlto=false;
+	/** Tras una caída remonta y no la vuelven a derribar por un rato: si no, se queda clavada en el sitio. */
+	float HastaFirme=0.f;
+	bool bDerribada=false;
+	/** Pasada lejana: vuela más alto. Replicada para que el invitado la vea y le apunte donde está. */
+	UPROPERTY(Replicated) bool bPasadaAlta=false;
+	FVector LadeoVuelo=FVector::ZeroVector, LugarRed=FVector::ZeroVector;
+	float GiroRed=0.f;
 	void LlamarCrias();
 	float Altura=0.f, Techo=0.f, ProximoTecho=0.f;
 	int32 FaseVista=0;

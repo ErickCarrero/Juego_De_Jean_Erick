@@ -380,7 +380,8 @@ int32 AEnemigoJE::ElegirAtaque(float Distancia) const
 	for (int32 i = 0; i < DatosEnUso->Ataques.Num(); ++i)
 	{
 		const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
-		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && Distancia <= A.DistanciaParaUsar + 1.f && PuedeUsar(A))
+		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && PuedeUsar(A)
+			&& Distancia <= A.DistanciaParaUsar * (A.Forma == EFormaAtaqueEnemigoJE::Embestida && VueloLibre() ? 1.4f : 1.f) + 1.f)
 		{
 			Validos.Add(i);
 			Total += A.Peso;
@@ -672,6 +673,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	auto Desplazar = [this](const FVector& Delta)
 	{
 		if (Delta.IsNearlyZero()) return;
+		if (VueloLibre()) { DesplazarVuelo(Delta); return; }
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(DesplazamientoJE),false,this);
 		// El piso modular también puede ser WorldDynamic. Visibility incluye obstáculos y omite las cápsulas de enemigos.
 		const float R=CapsulaCuerpo->GetScaledCapsuleRadius();
@@ -856,6 +858,8 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		UltimoApoyo=GetActorLocation();
 		EsperaVoz=.39f;
 	}
+	const bool Libre = VueloLibre();
+	if (Libre) MoverEnVuelo(DeltaSeconds, Jugador);
 	FVector Hacia = Jugador ? Jugador->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
 	if(EsVoladorVeta() && Jugador && Estado==EEstadoEnemigoJE::Persiguiendo)
 	{
@@ -888,14 +892,14 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			Estado = EEstadoEnemigoJE::Quieto;
 			break;
 		}
-		if (Dist > 1.f)
+		if (!Libre && Dist > 1.f)
 		{
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
 		}
 		float Deseada = UsaProyectilVeta() ? DatosEnUso->Ataques[0].DistanciaParaUsar*DatosEnUso->DistanciaTirador : DistanciaDeseada(Dist);
 		// Aunque esté a distancia de carga, buscar el puente si falta suelo entre ambos.
 		FVector FinCarga;
-		const bool CargaCortada=bFaunaLocal && !UsaProyectilVeta() && Dist<=Deseada && Dist>155.f
+		const bool CargaCortada=bFaunaLocal && !Libre && !UsaProyectilVeta() && Dist<=Deseada && Dist>155.f
 			&& !TramoVeta(GetActorLocation(),Jugador->GetActorLocation(),FinCarga);
 		if(CargaCortada) Deseada=110.f;
 		if(UsaProyectilVeta() && Dist>1.f && Dist<=Deseada)
@@ -910,9 +914,9 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const FVector Paso=FVector(-Frente.Y,Frente.X,0)*Lateral-Frente*Retroceso+Separacion*.55;
 			Desplazar(Paso.GetClampedToMaxSize(1.)*Vel*DeltaSeconds);
 		}
-		if(Tipo()!=ETipoEnemigoJE::Normal && Dist>1 && Dist<CapsulaCuerpo->GetScaledCapsuleRadius()+66)
+		if(!Libre && Tipo()!=ETipoEnemigoJE::Normal && Dist>1 && Dist<CapsulaCuerpo->GetScaledCapsuleRadius()+66)
 			Desplazar(-Hacia.GetSafeNormal2D()*FMath::Min(175.f*DeltaSeconds,CapsulaCuerpo->GetScaledCapsuleRadius()+66-Dist));
-		if (Dist > Deseada)
+		if (!Libre && Dist > Deseada)
 		{
 			// Cortar el paso a quien corre de lado sin abandonar el camino transitable.
 			const FVector Adelanto=UsaProyectilVeta() ? FVector::ZeroVector :
@@ -932,7 +936,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const int32 i = ElegirAtaque(Dist);
 			FVector Apoyo;
 			if (i != INDEX_NONE && VistaLibre(Jugador) && TurnoLibre(Jugador)
-				&& (!bFaunaLocal || DatosEnUso->Ataques[i].Forma!=EFormaAtaqueEnemigoJE::Embestida ||
+				&& (!bFaunaLocal || Libre || DatosEnUso->Ataques[i].Forma!=EFormaAtaqueEnemigoJE::Embestida ||
 					(!CargaCortada && TramoVeta(GetActorLocation(),GetActorLocation()+GetActorForwardVector()*FMath::Min(Dist,DatosEnUso->Ataques[i].DistanciaEmbestida),Apoyo))) && (UsaProyectilVeta() ?
 				!GetWorld()->LineTraceTestByChannel(CapsulaCuerpo->GetComponentLocation(),Jugador->GetActorLocation(),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))
 				: AlNivelJE(this,Jugador))
@@ -955,7 +959,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 				InicioEmbestida = GetActorLocation();
 				AvanceEmbestida = 0.f;
 				GolpeadosEmbestida.Reset();
-				Reloj = 0.35f;
+				Reloj = Libre ? .55f : .35f;
 				EmitirVoz(A->SonidoAtaque);
 				AlGolpear(*A);
 			}
@@ -978,12 +982,14 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			break;
 		}
 		const FVector Desde = GetActorLocation();
-		float Paso = FMath::Min(A->DistanciaEmbestida - AvanceEmbestida, A->DistanciaEmbestida * DeltaSeconds / 0.35f);
+		// En vuelo es una pasada: mas larga, y atraviesa al jugador en vez de frenar contra el.
+		const float Largo = A->DistanciaEmbestida * (Libre ? 1.6f : 1.f);
+		float Paso = FMath::Min(Largo - AvanceEmbestida, Largo * DeltaSeconds / (Libre ? .55f : .35f));
 		// Primer contacto del corredor con una cápsula. Evita atravesarla a FPS bajos.
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			APawn* PeonEnRuta = It->Get() ? It->Get()->GetPawn() : nullptr;
-			if (!PeonEnRuta) continue;
+			if (!PeonEnRuta || Libre) continue;
 			const FVector V = PeonEnRuta->GetActorLocation() - Desde;
 			const float Frente = FVector::DotProduct(V,GetActorForwardVector());
 			const float Lado = FVector::DotProduct(V,GetActorRightVector());
@@ -1014,7 +1020,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			}
 		}
 		if (Estado != EEstadoEnemigoJE::Atacando) break;
-		if (!GolpeadosEmbestida.IsEmpty() || Bloqueada || Reloj <= 0.f || AvanceEmbestida >= A->DistanciaEmbestida)
+		if ((!Libre && !GolpeadosEmbestida.IsEmpty()) || Bloqueada || Reloj <= 0.f || AvanceEmbestida >= Largo)
 		{
 			TerminarAtaque();
 		}
@@ -1025,7 +1031,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if (Reloj <= 0.f)
 		{
 			Estado = EEstadoEnemigoJE::Persiguiendo;
-			Reloj = FMath::FRandRange(DatosEnUso->PausaEntreAtaques.X, DatosEnUso->PausaEntreAtaques.Y) * DificultadJE::Actual().Pausa;
+			Reloj = FMath::FRandRange(DatosEnUso->PausaEntreAtaques.X, DatosEnUso->PausaEntreAtaques.Y) * DificultadJE::Actual().Pausa * (Libre ? 2.3f : 1.f);
 		}
 		break;
 
@@ -1137,7 +1143,8 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 	Estado = EEstadoEnemigoJE::Telegrafiando;
 	TelegrafoTotal = A.Telegrafo * MultFase(2) * DificultadJE::Actual().Aviso;
 	Reloj = TelegrafoTotal;
-	ListoEn[i] = Tiempo + TelegrafoTotal + A.Enfriamiento;
+	// En vuelo la embestida alcanza desde lejos: sin mas espera saldria una tras otra.
+	ListoEn[i] = Tiempo + TelegrafoTotal + A.Enfriamiento * (A.Forma == EFormaAtaqueEnemigoJE::Embestida && VueloLibre() ? 2.f : 1.f);
 	AlEmpezarAtaque(A);
 }
 
@@ -1215,7 +1222,8 @@ void AEnemigoJE::TerminarAtaque()
 {
 	const FAtaqueEnemigoJE* A = AtaqueActual();
 	Estado = EEstadoEnemigoJE::Recuperando;
-	Reloj = A ? A->Recuperacion : 1.f;
+	// Quien vuela y se clava en el suelo tarda mas en volver a subir: es el momento de pegarle.
+	Reloj = A ? A->Recuperacion * (VueloLibre() && A->Forma == EFormaAtaqueEnemigoJE::Area && !A->bLlama ? 1.6f : 1.f) : 1.f;
 }
 
 // =====================================================================
