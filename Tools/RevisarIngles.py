@@ -1,5 +1,6 @@
 """Lista los textos en español del código que no tienen inglés.
 Uso: python Tools/RevisarIngles.py   (sin argumentos; no necesita Unreal)
+     python Tools/RevisarIngles.py --registro <JeanErick.log>...   (partida con -IdiomaEN -RevisarIdioma: qué se vio en español)
 Un texto cuenta como traducido si está en TextosEN.inl, si va en JE_FORMATO o si va en una elección EN?…:… .
 Lo que queda en la lista hay que mirarlo a mano: también salen nombres internos."""
 import re, sys
@@ -27,7 +28,24 @@ def sentencia(t, a, b):
     j = t.find(';', b)
     return t[i + 1:j if j > 0 else len(t)]
 
+def registro(rutas):
+    """Palabras que solo salen en la columna española = español. Con una basta para avisar."""
+    t = (RAIZ / "TextosEN.inl").read_text(encoding="utf-8")
+    filas = re.findall(r'\{TEXT\("((?:[^"\\]|\\.)*)"\),\s*TEXT\("((?:[^"\\]|\\.)*)"\)\}', t)
+    palabras = lambda s: set(re.findall(r'[a-záéíóúñü]{3,}', re.sub(r'\\n', ' ', s).lower()))
+    es = set().union(*(palabras(a) for a, _ in filas)) - set().union(*(palabras(b) for _, b in filas))
+    vistos = {}
+    for r in rutas:
+        for m in re.finditer(r'IDIOMA_VISTO en=1 (.*)', Path(r).read_text(encoding="utf-8", errors="replace")):
+            vistos.setdefault(m[1].strip(), Path(r).name)
+    malos = [(r, s) for s, r in vistos.items() if palabras(s) & es or re.search('[áéíóúñ¡¿]', s.lower())]
+    for r, s in malos:
+        print(f'{r}\t{s}')
+    print(f'{len(vistos)} textos vistos, {len(malos)} con español', file=sys.stderr)
+
 def main():
+    if "--registro" in sys.argv:
+        return registro(sys.argv[sys.argv.index("--registro") + 1:])
     ya = claves(); vistos = {}; total = 0
     for f in sorted(RAIZ.rglob("*")):
         if f.suffix not in (".cpp", ".h", ".inl") or "Variant_" in str(f) or f.name == "TextosEN.inl" or f.name.startswith("Prueba"):
