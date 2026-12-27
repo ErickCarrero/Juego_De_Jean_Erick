@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "RestauranteJE.generated.h"
 
+class AEspacioJE;
 class ANaveExterior;
 class ANaveTiendaBlockout;
 class UMaterialInstanceDynamic;
@@ -88,7 +89,7 @@ private:
 	TWeakObjectPtr<ANaveTiendaBlockout> Local;
 	TWeakObjectPtr<UPointLightComponent> LuzLetrero;
 	UPROPERTY() TObjectPtr<ANaveExterior> Nave;
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Paisaje;
+	UPROPERTY() TObjectPtr<AEspacioJE> Espacio;
 	float ProximoAuto = 9.f;
 	float Reloj = 0.f;
 	int32 Turno = 0;

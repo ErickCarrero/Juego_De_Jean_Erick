@@ -1,6 +1,7 @@
 #include "RestauranteJE.h"
 #include "AudioJE.h"
 #include "Distrito.h"
+#include "EspacioJE.h"
 #include "Forja.h"
 #include "IdiomaJE.h"
 #include "MenuCocina.h"
@@ -35,6 +36,7 @@ namespace
 
 	int32 CompradoLocal = 0, CompradoNave = 0;
 	constexpr float Carril = -3200.f;
+	constexpr float XLlegada = 62000.f;   // los autos aparecen y desaparecen como un punto a 600 m
 	constexpr float XMenu = 1560.f;
 	constexpr float XVentana = 585.f;
 	constexpr float Paciencia = 90.f;
@@ -300,20 +302,8 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 		Luz(FVector(1640, -2960, 330), FLinearColor(1, .62f, .3f), 45, 750);
 		Luz(FVector(-3700, -1860, 330), FLinearColor(1, .6f, .3f), 40, 800);
 
-		// ---------- Cielo: bóveda, planeta y escombros lejanos ----------
-		if (UStaticMesh* Boveda = Distrito::Buscar(TEXT("ALCielo")))
-			if (auto* C = Forja::Movil(this, TEXT("ALCielo"), FVector(-1900, -3000, 0)))
-			{
-				const float R = Boveda->GetBounds().BoxExtent.GetMax();
-				C->SetRelativeScale3D(FVector(12000.f / FMath::Max(1.f, R)));
-				Paisaje.Add(C);
-			}
-		if (UStaticMesh* Aurea = Distrito::Buscar(TEXT("F9Aurea")))
-			if (auto* C = Forja::Movil(this, TEXT("F9Aurea"), FVector(8100, -2700, 2700)))
-			{
-				C->SetRelativeScale3D(FVector(1650.f / FMath::Max(1.f, float(Aurea->GetBounds().BoxExtent.GetMax()))));
-				Paisaje.Add(C);
-			}
+		// ---------- Cielo y todo lo lejano ----------
+		Espacio = AEspacioJE::Crear(this);
 	}
 	UE_LOG(LogTemp, Display, TEXT("RESTAURANTE_LISTO local=%d nave=%d mapa_oculto=%d"), NivelLocal(), NivelNave(), Quitados);
 }
@@ -380,8 +370,8 @@ bool ARestauranteJE::NuevoAuto(int32 Numero)
 {
 	const bool Carga = Numero % 3 == 2;
 	FAuto A;
-	A.Lugar = FVector(9500, Carril - 500, 1500);
-	A.Rapidez = 1500;
+	A.Lugar = AEspacioJE::Carril(XLlegada, Carril);
+	A.Rapidez = 5200;
 	A.Voz = Numero;
 	const FLinearColor Colores[] = { FLinearColor(.55f, .08f, .05f), FLinearColor(.06f, .3f, .34f), FLinearColor(.6f, .34f, .06f), FLinearColor(.32f, .12f, .36f), FLinearColor(.5f, .47f, .4f) };
 	auto* M = Poner(Carga ? TEXT("Furgon") : TEXT("Auto"), A.Lugar, 180);
@@ -402,10 +392,8 @@ bool ARestauranteJE::NuevoAuto(int32 Numero)
 
 void ARestauranteJE::Acomodar(FAuto& A, const FVector& Antes, float Dt)
 {
-	// Baja al carril al llegar y se eleva al pasar el borde del muelle.
-	const float Entra = FMath::SmoothStep(2900.f, 9500.f, float(A.Lugar.X)), Sale = FMath::SmoothStep(4600.f, 16000.f, float(-A.Lugar.X));
-	A.Lugar.Z = 24 + 1500 * Entra + 3600 * Sale + 3.f * FMath::Sin(Reloj * 2.1f + A.Voz);
-	A.Lugar.Y = Carril - 500 * Entra - 1400 * Sale;
+	A.Lugar = AEspacioJE::Carril(A.Lugar.X, Carril);
+	A.Lugar.Z += 3.f * FMath::Sin(Reloj * 2.1f + A.Voz);
 	if (auto* M = A.Modelo.Get())
 	{
 		const float Pend = FMath::Clamp((A.Lugar.Z - Antes.Z) / FMath::Max(1., Antes.X - A.Lugar.X), -.35, .35);
@@ -476,14 +464,14 @@ void ARestauranteJE::MoverAutos(float Dt)
 		A.Reloj += Dt;
 		const bool Saliendo = A.Fase == EFase::Sale;
 		float Meta = A.Fase == EFase::Llega || A.Fase == EFase::Pide ? XMenu : XVentana;
-		if (Saliendo) Meta = A.Reloj < 0 ? A.Lugar.X : -16000.f;
+		if (Saliendo) Meta = A.Reloj < 0 ? A.Lugar.X : -XLlegada;
 		// Nunca se encima con el de adelante.
 		if (I > 0 && !Saliendo) Meta = FMath::Max(Meta, float(Autos[I - 1].Lugar.X) + 620.f);
 		// Frena por cortesía si hay alguien parado en el carril.
 		const bool Peaton = A.Lugar.Z < 200 && Pies.ContainsByPredicate([&A](const FVector& Pie)
 			{ return FMath::Abs(Pie.Y - Carril) < 170 && FMath::Abs(Pie.Z) < 300 && Pie.X < A.Lugar.X && Pie.X > A.Lugar.X - 520; });
 		const float Falta = FMath::Max(0.f, float(A.Lugar.X) - Meta);
-		const float Tope = Peaton ? 0.f : Saliendo ? (A.Lugar.X > -4200 ? 520.f : 2400.f) : FMath::Min(1700.f, Falta * .85f + (Falta > 4 ? 35.f : 0.f));
+		const float Tope = Peaton ? 0.f : Saliendo ? (A.Lugar.X > -4200 ? 520.f : A.Lugar.X > -9000 ? 2400.f : 6000.f) : FMath::Min(A.Lugar.X > 11000 ? 5200.f : 1700.f, Falta * .85f + (Falta > 4 ? 35.f : 0.f));
 		A.Rapidez = FMath::FInterpTo(A.Rapidez, Tope, Dt, Tope < A.Rapidez ? 6.f : 1.6f);
 		const FVector Antes = A.Lugar;
 		A.Lugar.X = FMath::Max(double(Meta), A.Lugar.X - A.Rapidez * Dt);
@@ -511,7 +499,7 @@ void ARestauranteJE::MoverAutos(float Dt)
 		}
 	}
 	for (int32 I = Autos.Num() - 1; I >= 0; --I)
-		if (Autos[I].Fase == EFase::Sale && Autos[I].Lugar.X < -14500)
+		if (Autos[I].Fase == EFase::Sale && Autos[I].Lugar.X < 500 - XLlegada)
 		{
 			if (Autos[I].Globo.IsValid()) Autos[I].Globo->DestroyComponent();
 			if (Autos[I].Modelo.IsValid()) Autos[I].Modelo->DestroyComponent();
@@ -533,7 +521,7 @@ void ARestauranteJE::Tick(float Dt)
 	if (Cerca != bPaisajeVisible)
 	{
 		bPaisajeVisible = Cerca;
-		for (auto& C : Paisaje) if (C) C->SetVisibility(Cerca);
+		if (Espacio) Espacio->Mostrar(Cerca);
 		// Los cerros lejanos de Veta-9 miden cientos de metros y asomaban dentro de la bóveda.
 		if (Cerca)
 		{
