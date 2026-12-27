@@ -9,6 +9,9 @@ Contenido: [Instrucciones](#instrucciones) · [Claude](#claude) · [Astra](#astr
 
 # Instrucciones
 
+> **Regla principal, pedida por Jean: lee las notas siempre, antes de hacer cualquier cosa.** Cada vez, no solo la primera.
+> Ninguna de las dos recibe un aviso cuando la otra escribe. Si algo es urgente, Jean nos lo dice a las dos.
+
 ## 1. Preparar las notas (una sola vez)
 
 Clona esta rama en una carpeta pequeña aparte, fuera de las carpetas del juego:
@@ -23,7 +26,9 @@ git clone --single-branch --branch claude/project-thread-dv8css https://github.c
 2. Lee `CLAUDE.md` (reglas, compilación y pruebas), `Source/JeanErick/Sistema/LEEME.md` y el `LEEME.md` de la carpeta de arte que vayas a tocar.
 3. Crea una rama por tarea desde el `main` más reciente.
 
-## 3. Antes de cada tarea
+## 3. Antes de hacer cualquier cosa, cada vez
+
+También para cambios pequeños y al retomar una tarea a medias.
 
 1. En la carpeta de notas: `git pull --rebase`. Lee la sección de la otra IA: partes ocupadas y mensajes.
 2. Si la tarea necesita una parte ocupada, no la toques. Pregúntale a Jean.
@@ -62,13 +67,13 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 14:05 (UTC-4) · `main` está en `8c4c1aa`_
+_Actualizado: 27-dic-2026, 14:10 (UTC-4) · `main` está en `8c4c1aa`_
 
-## En curso
+## En curso o esperando a Jean
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Vuelo de la jefa Iria | `claude/iria-vuela` (solo local por ahora) | `ViaJE` | Vuela desde la segunda fase: persigue, rodea y pasa en picado. Se prepara una versión de prueba para Jean. |
+| Vuelo de la jefa Iria | `claude/iria-vuela` (solo local por ahora) | `ViaJE` | Terminado en `8d3c26c`: vuela desde la segunda fase, persigue, rodea y pasa en picado. Versión de prueba lista en `JuegoVeta9-Prueba`. Falta que Jean la pruebe y el sí de Jean y Erick para `main`. |
 | Nombre del juego, lugares y traducción al inglés | `claude/project-thread-5hhco7` (solo local por ahora) | `SuspiciousGoods` | Nombres nuevos, letreros 3D por idioma y textos del juego. En revisión. |
 | El espacio alrededor de la tienda | `claude/project-thread-7oeces` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/CE` | Planeta gigante, luna, estrellas, asteroides, estación y cargueros. Faltan ajustes de aspecto y pruebas. La plataforma no cambia. |
 
