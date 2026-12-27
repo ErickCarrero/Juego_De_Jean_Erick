@@ -172,11 +172,13 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
+| Cuadrícula y recogida | astra/fichas | AstraJE | Catálogo y luego investigar Hongo brillante |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Cuadrícula y recogida | Catalogo*, MenuJuego.*, InterfazJE.cpp (QA), Arte/Catalogo, NaveTiendaBlockout.cpp (solo recogida) |
 
 ## Terminado
 
