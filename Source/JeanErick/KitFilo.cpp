@@ -53,6 +53,7 @@
 #include "JeanErickCharacter.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
+#include "NaveExterior.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -459,6 +460,10 @@ void UKitFilo::BeginPlay()
 	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF")))
 	{
 		PrepararPruebaCombate();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaTecho")))
+	{
+		PrepararPruebaTecho();
 	}
 	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaEquipo")))
 	{
@@ -3336,7 +3341,7 @@ void UKitFilo::PrepararVistas()
 		Despues(4.7f,[this,Anotar](){Anotar(TEXT("recuperadas"),BlinkCargas==2);PruebaMover=FVector::ZeroVector;});
 		Despues(5.5f,Tocar);
 		Serie(TEXT("arriba"),5.8f,.034f,8);
-		Medir(5.9f,TEXT("arriba"),[](FVector D){return D.Z>230 && D.Size2D()<20;});
+		Medir(5.9f,TEXT("arriba"),[](FVector D){return D.Z>505 && D.Size2D()<20;});
 		Despues(8.4f,[this](){
 			auto* Muro=GetWorld()->SpawnActor<AStaticMeshActor>(Personaje()->GetActorLocation()+FVector(300,0,250),FRotator::ZeroRotator);
 			Muro->SetMobility(EComponentMobility::Movable);

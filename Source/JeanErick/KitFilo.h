@@ -295,6 +295,7 @@ public:
 	bool Blink();
 	bool PuedeBlink() const;
 	bool BlinkRecobrado() const;
+	void PrepararPruebaTecho();
 	void EfectosBlink(FVector Inicio,FVector Fin);
 	void OcultarBlink(bool Fuera);
 	int32 CargasBlink() const { return BlinkCargas; }

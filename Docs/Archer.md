@@ -19,9 +19,9 @@ El sangrado hace seis pulsos de 6. Tanto el fuego como el sangrado duran 3 s, co
 
 ## Blink
 
-Sigue las cifras publicadas por Bungie para Destiny 2 en la [actualización 6.2.0](https://destiny.bungie.org/patchnotes/203): 5,25 m de recorrido, hasta 2,5 m arriba o abajo según la mira, dos usos y recarga conjunta de 2,2 s con aviso. Corta la velocidad vertical, conserva la horizontal y se detiene ante un obstáculo. Las constantes están en `Tempestad.h`. El humo, los aros y los sonidos son propios (`Arte/Archer/Tormenta/SonarBlink.py`).
+Sigue las cifras publicadas por Bungie para Destiny 2 en la [actualización 6.2.0](https://destiny.bungie.org/patchnotes/203): 5,25 m de recorrido, hasta 2,5 m abajo según la mira, dos usos y recarga conjunta de 2,2 s con aviso. Corta la caída, conserva la horizontal y se detiene ante un obstáculo. Las constantes están en `Tempestad.h`. El humo, los aros y los sonidos son propios (`Arte/Archer/Tormenta/SonarBlink.py`).
 
-Decisiones PROVISIONALES para la tercera persona: sale recto con la cámara entre -20° y 5°, y sin dirección de marcha sube 2,5 m. Filo conserva el doble salto. El salto umbral de la C no cambia.
+Decisiones PROVISIONALES para la tercera persona: sale recto con la cámara entre -20° y 5°, y sin dirección de marcha sube. A petición de Jean la subida llega a 5,25 m en vez de los 2,5 m de Destiny, para alcanzar el techo de la nave (`BlinkAlto`). El Blink hacia arriba conserva la subida que quedara, para que pulsar pronto no reste altura. Filo conserva el doble salto. El salto umbral de la C no cambia.
 
 El Blink se ejecuta dentro de `AJeanErickCharacter::CheckJumpInput`, así que el dueño lo predice y el servidor lo repite con sus propias cargas.
 
@@ -34,4 +34,5 @@ Ejecutar con el editor de desarrollo en modo `-game` y un directorio `-UserDir=`
 - `-SinMenu -PruebaCombate` y `-SinMenu -PruebaFilo` se ejecutan por separado. Ver también [pruebas de fauna y rutas](FaunaVeta9.md).
 - En patrulla, comprobar con dos perfiles que la flecha siga usando el elemento seleccionado al disparar y que el invitado vea los proyectiles enemigos. El servidor decide el daño. Para simular el cambio de elemento, la lluvia y el salto en los dos procesos locales de desarrollo, usar `-RedQA -RedTempestadQA` sin otros modos de prueba de red. Buscar `SAETA_RED autoridad=1` en el registro del anfitrión. El bit 32 de la entrada transmite el elemento actual de Archer o la esquiva de Filo. El 128 indica retroceso.
 - `-PruebaVistas -PruebaBlink -ArcherQA` comprueba dos Blink, el tercero sin usos, la recarga, la subida y un muro. Buscar seis líneas `BLINK_PRUEBA` con ok=1. Sin `-ArcherQA` comprueba el doble salto de Filo.
-- En patrulla, `-RedQA -RedBlinkQA -Pacifico` en los dos procesos. El anfitrión y el invitado deben registrar los mismos cuatro `BLINK`. Añadir `-PktLag=80` para simular retraso.
+- En patrulla, `-RedQA -RedBlinkQA -Pacifico` en los dos procesos. El anfitrión y el invitado deben registrar los mismos cuatro `BLINK`. Añadir `-PktLag=80` para simular retraso. `-BlinkFotos` guarda capturas, pero congela al invitado casi un segundo y el anfitrión descarta esos Blink: no usarlo para comparar.
+- `-SinMenu -PruebaTecho -ArcherQA` sube desde el muelle al techo de la nave con cuatro ritmos. Buscar cuatro `TECHO_PRUEBA` con ok=1.

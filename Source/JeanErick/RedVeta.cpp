@@ -2567,7 +2567,7 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			const float Fotos[]={.3f,.42f,.5f,.6f,1.1f};
 			for(int32 I=0;I<5;++I)
-				if(Hora<8 && Ronda>=Fotos[I] && Ronda-Dt<Fotos[I])
+				if(Hora<8 && FParse::Param(FCommandLine::Get(),TEXT("BlinkFotos")) && Ronda>=Fotos[I] && Ronda-Dt<Fotos[I])
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Blink%d.png"),I),true,false);
 			if(int(Hora*4)!=int((Hora-Dt)*4) && Hora>3.5f && Hora<12)
 				UE_LOG(LogTemp,Display,TEXT("BLINK_QA t=%.2f pos=%s cargas=%d"),Hora,*Cuerpo->GetActorLocation().ToCompactString(),K->CargasBlink());
