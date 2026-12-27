@@ -289,6 +289,7 @@ void UInterfazJE::ActualizarMusica(float Dt)
 	UKitFilo* K=KitActual.Get();
 	auto* P=Cast<APawn>(K->GetOwner());
 	if(!P) return;
+	bool EnMina=false;
 	FName Nuevo(TEXT("Tienda"));
 	FName Fondo=NAME_None;
 	if(Menu.IsValid()) Nuevo=TEXT("Menu");
@@ -301,6 +302,7 @@ void UInterfazJE::ActualizarMusica(float Dt)
 		if(Lugar==EZona::Nave) Nuevo=Fondo=TEXT("Nave");
 		if(Lugar==EZona::Veta)
 		{
+			EnMina=true;
 			Nuevo=Fondo=TEXT("Mina");
 			for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
 			{
@@ -312,23 +314,27 @@ void UInterfazJE::ActualizarMusica(float Dt)
 					Fondo=TEXT("Pozo");
 			}
 		}
+		if(EnMina) Tension.Escuchar(P,.25f);
 		if(Lugar==EZona::Sala || Lugar==EZona::Veta)
 		{
 			ColaCombate-=.25f;
 			for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 				if(It->EstaVivo() && It->ApuntaA(P)) { ColaCombate=3; break; }
+			if(EnMina && Tension.bPerseguido) ColaCombate=3;
 			if(ColaCombate>0) Nuevo=TEXT("Combate");
 		}
 		else ColaCombate=0;
 		for(TActorIterator<AViajeNave> It(GetWorld());It;++It)
 			if(It->EnCurso()) { Nuevo=TEXT("Viaje"); Fondo=NAME_None; }
 	}
+	if(!EnMina) Tension.Olvidar();
 	// Una cama estereo por oyente, independiente del tema y del combate.
 	if(Entorno!=Fondo)
 	{
 		if(AireActivo.IsValid()) AireActivo->FadeOut(2.f,0.f);
 		AireActivo.Reset();
 		Entorno=Fondo;
+		AirePuesto=1;
 		if(!Fondo.IsNone())
 		{
 			const FString Id=TEXT("AMB_")+Fondo.ToString();
@@ -344,6 +350,21 @@ void UInterfazJE::ActualizarMusica(float Dt)
 				}
 			}
 		}
+	}
+	else if(AireActivo.IsValid() && !FMath::IsNearlyEqual(AirePuesto,Tension.Aire,.04f))
+	{
+		// Se apaga de golpe en el primer encuentro y despacio al acercarse; vuelve sin prisa.
+		AireActivo->AdjustVolume(Tension.Silencio>0 ? .12f : Tension.Aire<AirePuesto ? .9f : 2.4f,
+			(Fondo==TEXT("Nave")?.075f:.115f)*FMath::Max(.02f,Tension.Aire));
+		AirePuesto=Tension.Aire;
+	}
+	if(Tension.Silencio>0)
+	{
+		// Un respiro sin nada antes de que entre la música de combate.
+		if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(.15f,0.f);
+		MusicaActiva.Reset();
+		Tema=NAME_None;
+		return;
 	}
 	const double Ahora=GetWorld()->GetRealTimeSeconds();
 	const bool Calma=Nuevo==TEXT("Tienda") || Nuevo==TEXT("Mina") || Nuevo==TEXT("Gruta") || Nuevo==TEXT("Nave") || Nuevo==TEXT("Menu");

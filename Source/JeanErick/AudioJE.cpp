@@ -156,6 +156,29 @@ namespace AudioJE
 		Emitir(Contexto,Evento,Punto,Ganancia,false);
 	}
 
+	void Lejano(const UObject* Contexto,const FString& Evento,const FVector& Punto,float Ganancia)
+	{
+		if(!Contexto || !Contexto->GetWorld()) return;
+		static TStrongObjectPtr<USoundAttenuation> Radio;
+		if(!Radio.IsValid())
+		{
+			Radio.Reset(NewObject<USoundAttenuation>());
+			auto& A=Radio->Attenuation;
+			A.bSpatialize=true;
+			A.bAttenuate=true;
+			A.AttenuationShapeExtents=FVector(1100,0,0);
+			A.FalloffDistance=5200;
+			// Los agudos se pierden en la roca: se nota que está lejos y no que suena bajito.
+			A.bAttenuateWithLPF=true;
+			A.LPFRadiusMin=1200;
+			A.LPFRadiusMax=5200;
+			A.LPFFrequencyAtMin=5200;
+			A.LPFFrequencyAtMax=900;
+		}
+		auto* S=Recurso<USoundBase>(FString::Printf(TEXT("%s_%d"),*Evento,FMath::RandRange(0,2)));
+		if(S) UGameplayStatics::PlaySoundAtLocation(Contexto,S,Punto,FRotator::ZeroRotator,Ganancia,FMath::FRandRange(.82f,.94f),0,Radio.Get(),Voces(0));
+	}
+
 	void Local(const AActor* Actor,const FString& Evento,float Ganancia)
 	{
 		if (Actor) Mundo(Actor,Evento,Actor->GetActorLocation(),Ganancia);
