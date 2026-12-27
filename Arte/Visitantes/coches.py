@@ -403,7 +403,7 @@ def avispa():
         p.barrer([s_.arriba(-22 + 30 * cos(tau * k / 32), 24 * sin(tau * k / 32)) for k in range(32)], [(2.6 * cos(tau * k / 8), 2.6 * sin(tau * k / 8)) for k in range(8)], 'Cromo', cerrado=True)
         impulsor(p, 0, 0, 12, 25, cuerpo='Pintura2'); a, n = s_.toca((300, 0, 42), (-1, 0, 0)); p.torno((a.x - 2, 0, 42), [(9, -4), (10, 2), (8, 5), (0, 8)], 'Faro', 20, eje='x'); p.caja((-22, 0, 38), (46, 36, 10), 'Asiento', bisel=4, seg=3)
     for x in (-40, 24): p.tubo([(x, 20, 34), (x, 56, 38)], 3.4, 'Cromo')
-    FICHAS['Avispa'] = dict(asiento=(-48, 0, 92), bisagra=(0, 0, 0), baja=-95, estelas=[(-142, 0, 50, .6)], mascota=(-32, 82, 42))
+    FICHAS['Avispa'] = dict(asiento=(-34, 0, 91), bisagra=(0, 0, 0), baja=-95, estelas=[(-142, 0, 50, .6)], mascota=(-32, 82, 42))
     return p, None
 
 

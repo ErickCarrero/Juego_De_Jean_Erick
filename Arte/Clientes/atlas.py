@@ -95,7 +95,7 @@ assert len(LISTA) <= 64, len(LISTA)
 def hexa(c): return np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
 
 
-def generar():
+def generar(LISTA=LISTA, D=D, juego='T_Puerto'):
     T = (N * FIL, N * COL, 3)
     A, B, orm, nor, luz = (np.zeros(T, np.float32) for _ in range(5))
     for i, (_, tipo, ca, cb, rug, met, lu) in enumerate(LISTA):
@@ -108,7 +108,7 @@ def generar():
         gy, gx = np.gradient(h * 1.0); n = np.dstack([-gx * 2.2, gy * 2.2, np.ones_like(gx)]); nor[z] = n / np.linalg.norm(n, axis=2, keepdims=True) * .5 + .5
         luz[z] = A[z] * lu
     for k, a in (('ColorA', A), ('ColorB', B), ('ORM', orm), ('Normal', nor), ('Luz', luz)):
-        png(D / ('T_Puerto_%s.png' % k), np.rint(a * 255).clip(0, 255))
+        png(D / ('%s_%s.png' % (juego, k)), np.rint(a * 255).clip(0, 255))
     print('ATLAS_OK', len(LISTA))
 
 

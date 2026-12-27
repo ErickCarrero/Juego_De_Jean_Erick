@@ -1,5 +1,5 @@
 """blender -b --python-exit-code 1 -P Arte/Clientes/animar.py [-- Nombre ...]
-Seis clips por cliente a 30 cuadros. Los pies y las manos se resuelven con dos segmentos, sin deslizar en el apoyo.
+Ocho clips por cliente a 30 cuadros (--clips=Comer,Conducir hornea solo esos). Los pies y las manos se resuelven con dos segmentos, sin deslizar en el apoyo.
 Zancada (cm por ciclo de Caminar y Llevar): la misma tabla esta en ClienteNave.cpp."""
 import sys, math
 from pathlib import Path
@@ -10,7 +10,7 @@ from mathutils import Matrix, Quaternion as Q, Vector as V
 PI, TAU = math.pi, math.tau
 sin, cos, rad = math.sin, math.cos, math.radians
 ZANCADA = {'Lumbrea': 190, 'Bruk': 150, 'Vexi': 140, 'Glorp': 112}
-CUADROS = {'Reposo': 120, 'Caminar': 24, 'Llevar': 24, 'Impaciente': 90, 'Enojo': 60, 'Feliz': 42}
+CUADROS = {'Reposo': 120, 'Caminar': 24, 'Llevar': 24, 'Impaciente': 90, 'Enojo': 60, 'Feliz': 42, 'Comer': 120, 'Conducir': 60}
 
 
 def s01(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
@@ -233,16 +233,46 @@ class Cliente:
         rostro(p, 1 - .72 * arr, -.35 * arr, 1, .75 * arr); colgantes(p, t * TAU, 2, -22 * aire, 2); s.agua(p, t * TAU, .1)
         if s.n == 'Bruk': p.gira('Mandibula', x=12 * arr)
 
+    # -- sentados: el origen queda en el piso y el asiento a 53 cm
+    ASIENTO, MESA = 53, 77.5
+    def sienta(s, p, sube=0):
+        """Baja la cadera al asiento y dobla las piernas hacia delante. Devuelve cuanto bajo el cuerpo."""
+        grueso = {'Lumbrea': 10, 'Bruk': 16, 'Vexi': 11, 'Glorp': 13}.get(s.n, 9.5); h = s.b['MusloI']; r = s.b['PiernaI']; t = s.b['PieI']
+        dz = s.ASIENTO + grueso - h.z; alto = h.z + dz; L1, L2 = (r - h).length, (t - r).length; p.mueve('Cadera', 0, 0, dz + sube)
+        z = max(t.z, alto - L2 * .97); y = -L1 * .93 - (L2 * .25 if z > t.z + 1 else 0)
+        s.pies(p, (0, y - t.y + h.y, z - t.z), (0, y - t.y + h.y, z - t.z)); return dz
+    def Comer(s, p, t):
+        """Dos bocados por vuelta: la mano va del plato a la boca, mastica y mira alrededor."""
+        w = t * TAU; dz = s.sienta(p, .4 * sin(w * 4)); m = s.MESA - dz; c = s.b['Carga']; g = s.b['Grito']; boca = V((4, -31, 122)) if s.n == 'Glorp' else V((2.5, g.y - 6, g.z - 4)); an = {'Bruk': 24, 'Glorp': 17}.get(s.n, 12)
+        sube = max(pulso(t, .10, .20, .09), pulso(t, .56, .66, .09)); muerde = max(pulso(t, .17, .20, .05), pulso(t, .63, .66, .05)); mastica = max(pulso(t, .27, .45, .05), pulso(t, .73, .90, .05))
+        s.respira(p, w * 2); p.gira('Torso', x=5 + 3 * sube); p.gira('Cabeza', x=5 + 7 * muerde - 3 * sube, z=20 * pulso(t, .30, .46, .06) - 17 * pulso(t, .76, .92, .06), y=1.5 * sin(w * 10) * mastica)
+        plato = V((-an * .45, c.y + 2, m + 7)); s.brazo(p, 'D', (-1 * (plato.lerp(V((-boca.x, boca.y, boca.z)), sube)).x, plato.lerp(boca, sube).y, plato.lerp(boca, sube).z), (.9, .5, -.7), V((-.25, -1, .05)).lerp(V((-.5, .3, .8)), sube))
+        s.brazo(p, 'I', (an + 3, c.y + 5, m + 5 + .5 * sin(w * 2)), (.9, .5, -.6), (-.5, -1, -.05))
+        if s.n == 'Vexi':
+            for l, q in (('I', 1), ('D', -1)): s.brazo(p, l, (12 + q, -27, m + 4), (1, .3, -.4), (-.6, -1, 0), True)
+        if s.n == 'Bruk': p.gira('Mandibula', x=15 * muerde + 4 * abs(sin(w * 10)) * mastica)
+        rostro(p, .84 - .25 * mastica, 0, .9 - .5 * mastica * abs(sin(w * 10)), .6 * muerde + .12 * mastica * abs(sin(w * 10)), parpadeo(t, .04, .5, .97)); colgantes(p, w, .8, 4, 2); s.agua(p, w, .12)
+    def Conducir(s, p, t, moto=False):
+        w = t * TAU; dz = s.sienta(p, .3 * sin(w * 2)); vira = sin(w); m = 86 - dz; an = {'Bruk': 18, 'Glorp': 14}.get(s.n, 11); y = {'Bruk': -64, 'Glorp': -50}.get(s.n, -46)
+        if moto: an, y = 31, -58
+        s.respira(p, w); p.gira('Torso', x=13 if moto else 1, y=1.5 * vira); p.gira('Pecho', x=5 if moto else 0); p.gira('Cabeza', x=-13 if moto else -1, z=5 * sin(w - .5), y=2 * vira)
+        for l, q in (('I', 1), ('D', -1)): s.brazo(p, l, (an, y - (3 * q * vira if moto else 0), m + (0 if moto else 3 * vira * q)), (.9, .4, -.7), (-.15, -1, .25))
+        if s.n == 'Vexi':
+            for l, q in (('I', 1), ('D', -1)): s.brazo(p, l, (6 + q, -21, m - 14), (1, .1, -.6), (-1, -.15, -.1), True)
+        rostro(p, .88, 0, .9, 0, parpadeo(t, .3)); colgantes(p, w, .8, 9 if moto else 4, 1); s.agua(p, w, .15)
 
-def hornear(nombre):
+
+def hornear(nombre, D=D, clase=Cliente, CUADROS=CUADROS, prefijo='AN_Cli_', solo=None):
     bpy.ops.wm.open_mainfile(filepath=str(D / (nombre + '.blend')))
     sc = bpy.context.scene; sc.render.fps = 30; sc.frame_start = 1
     a = next(o for o in sc.objects if o.type == 'ARMATURE'); a.name = 'Armature'
-    for x in list(bpy.data.actions): bpy.data.actions.remove(x)
+    for x in list(bpy.data.actions):
+        if not solo or x.name.rsplit('_', 1)[-1] in solo: bpy.data.actions.remove(x)
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True); bpy.context.view_layer.objects.active = a
-    c = Cliente(nombre, a); (D / 'Acciones').mkdir(exist_ok=True)
+    c = clase(nombre, a); (D / 'Acciones').mkdir(exist_ok=True)
     rest = {b.name: b.matrix_local.to_quaternion() for b in a.data.bones}
     for clip, N in CUADROS.items():
+        if solo and clip not in solo: continue
         a.animation_data_clear(); sc.frame_end = N + 1; previo = {}
         for i in range(N + 1):
             p = Pose(a); getattr(c, clip)(p, i / N if clip in ('Feliz',) or i < N else 0.0)
@@ -253,7 +283,7 @@ def hornear(nombre):
                 previo[n] = q.copy()
                 pb.rotation_quaternion = q; pb.location = r.inverted() @ l; pb.scale = e
                 for ch in ('location', 'rotation_quaternion', 'scale'): pb.keyframe_insert(ch, frame=i + 1)
-        act = a.animation_data.action; act.name = 'AN_Cli_%s_%s' % (nombre, clip); act.use_fake_user = True; sc.frame_set(1)
+        act = a.animation_data.action; act.name = '%s%s_%s' % (prefijo, nombre, clip); act.use_fake_user = True; sc.frame_set(1)
         bpy.ops.export_scene.fbx(filepath=str(D / 'Acciones' / (act.name + '.fbx')), object_types={'ARMATURE'}, use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_nla_strips=False,
                                  bake_anim_use_all_actions=False, bake_anim_simplify_factor=0)
         a.animation_data_clear()
@@ -262,4 +292,7 @@ def hornear(nombre):
     print('ACCIONES_OK', nombre, len(bpy.data.actions), flush=True)
 
 
-for n in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ZANCADA): hornear(n)
+if __name__ == '__main__':
+    A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    solo = next((a[8:].split(',') for a in A if a.startswith('--clips=')), None)
+    for n in [a for a in A if not a.startswith('--')] or ZANCADA: hornear(n, solo=solo)

@@ -256,7 +256,7 @@ def objeto(nombre, ranuras, arm=None, alto=190, ao=24, angulo=48):
     return ob
 
 
-def material(nombre, carpeta, sufijo='A', brillo=None):
+def material(nombre, carpeta, sufijo='A', brillo=None, juego='T_Puerto'):
     mat = bpy.data.materials.new(nombre); mat.use_nodes = True
     nt = mat.node_tree; bs = nt.nodes['Principled BSDF']
     def nd(t, x, y):
@@ -266,13 +266,13 @@ def material(nombre, carpeta, sufijo='A', brillo=None):
         if dato: o.image.colorspace_settings.name = 'Non-Color'
         return o.outputs[0]
     mz = nd('Mix', -300, 300); mz.data_type = 'RGBA'; mz.blend_type = 'MULTIPLY'; mz.inputs[0].default_value = .75
-    nt.links.new(img('T_Puerto_Color%s.png' % sufijo, 0), mz.inputs[6])
+    nt.links.new(img('%s_Color%s.png' % (juego, sufijo), 0), mz.inputs[6])
     va = nd('VertexColor', -900, 500); va.layer_name = 'AO'; se = nd('SeparateColor', -600, 500)
     nt.links.new(va.outputs[0], se.inputs[0]); nt.links.new(se.outputs[0], mz.inputs[7]); nt.links.new(mz.outputs[2], bs.inputs[0])
-    sp = nd('SeparateColor', -500, 0); nt.links.new(img('T_Puerto_ORM.png', 1), sp.inputs[0])
+    sp = nd('SeparateColor', -500, 0); nt.links.new(img(juego + '_ORM.png', 1), sp.inputs[0])
     nt.links.new(sp.outputs[1], bs.inputs['Roughness']); nt.links.new(sp.outputs[2], bs.inputs['Metallic'])
-    nm = nd('NormalMap', -500, -300); nt.links.new(img('T_Puerto_Normal.png', 1), nm.inputs['Color']); nt.links.new(nm.outputs[0], bs.inputs['Normal'])
-    nt.links.new(img('T_Puerto_Luz.png', 0), bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = 1.6
+    nm = nd('NormalMap', -500, -300); nt.links.new(img(juego + '_Normal.png', 1), nm.inputs['Color']); nt.links.new(nm.outputs[0], bs.inputs['Normal'])
+    nt.links.new(img(juego + '_Luz.png', 0), bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = 1.6
     if brillo:
         bs.inputs['Emission Color'].default_value = (*brillo, 1)
     return mat
