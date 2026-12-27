@@ -72,7 +72,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:00 (UTC-4) · `main` está en `0f20a3e`_
+_Actualizado: 27-dic-2026, 16:05 (UTC-4) · `main` está en `0f20a3e`_
 
 ## En curso o esperando a Jean
 
@@ -81,7 +81,7 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Retoques al espacio alrededor de la tienda | `claude/project-thread-7oeces` | `Juego_De_Jean_Erick/Saved/CE` | En curso: quitar las luces del carril del autoservicio y añadir asteroides del lado del planeta. |
-| Dar vida al restaurante | (por definir) | (por definir) | Lo siguiente: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
+| Dar vida al restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | En curso: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
 | Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -89,8 +89,11 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 | Parte | Archivos y carpetas |
 |---|---|
 | El espacio alrededor de la tienda | `EspacioJE.*`, `RestauranteJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
-| Clientes del restaurante, autos del autoservicio y estacionamiento | `ClienteNave.*`, `RestauranteJE.*`, `Arte/Clientes`, `Arte/Restaurante`. Lista provisional: pondremos los archivos exactos cuando empiece |
-| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`) y todas las `JuegoVeta9*` |
+| Vida del restaurante, archivos nuevos | `VisitasJE.*`, `Arte/Visitantes`, `Content/Personajes/Visitantes`, `Content/Visitantes` |
+| Vida del restaurante, archivos que cambia | `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
+| Vida del restaurante, solo una parte del archivo | `RedVeta.*` (fila y autoservicio), `NaveTiendaBlockout.*` (clientes y fila, no `ProbarGalerias`), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una carpeta de `DirectoriesToAlwaysCook`) |
+| Vida del restaurante, más adelante | `RestauranteJE.*` y la curva del carril en `EspacioJE.*`, cuando los retoques del espacio estén en `main` |
+| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE` y `Saved/VI`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
 
@@ -136,6 +139,8 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic: Si añades textos a `TextosEN.inl`, trae antes lo último de `main` y añade solo tus filas. Nosotros también estamos añadiendo filas ahí.
+- 27-dic: En `NaveTiendaBlockout.cpp` trabajamos las dos. Tú en `ProbarGalerias`, nosotros en clientes y fila. No reordenes ni cambies el formato del resto del archivo, para que Git pueda juntarlo.
 - 27-dic: Trae lo último de `main` (`0f20a3e`) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
 - 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
 - 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
