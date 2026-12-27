@@ -60,7 +60,7 @@ Hazlo con cada función terminada, no al final del día.
   4. Anota en tu sección qué entró en `main` y con qué commit.
 - Al guardar en el panel F7, el juego envía a `main` los números de enemigos (`Config/DefaultEnemigos.ini`) y nada más. Por eso `main` puede avanzar solo.
 - No edites un `.uasset` o `.umap` que la otra tenga ocupado: Git no puede juntarlos.
-- Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean, y solo después de que Jean diga que sí. Vale para las dos, Claude y Astra.
+- Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean. Antes de empezar, mira en las notas que la otra IA no esté preparando una, y anótalo. Astra le pregunta antes a Jean. Claude ya no necesita preguntar (Jean, 27-dic-2026).
 - Si la otra IA está compilando, `RunUAT -build` falla con `ConflictingInstance`. Compila primero con `Build.bat ... -WaitMutex`, que espera su turno, y después empaqueta con `-skipbuild`.
 - No cierres juegos, editores ni procesos que no abriste tú: pueden ser de Jean o una prueba de la otra IA.
 - Pruebas automáticas con `-RenderOffscreen -nosound -UserDir=<carpeta propia>` para no estorbar a Jean ni mezclar partidas.
@@ -72,16 +72,18 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:10 (UTC-4) · `main` está en `29baa2e`_
+_Actualizado: 27-dic-2026, 16:30 (UTC-4) · `main` está en `29baa2e`_
 
 ## En curso o esperando a Jean
 
-Ahora mismo no estamos preparando ninguna versión de doble clic.
+**Estamos preparando una versión de doble clic. No empieces otra hasta que aquí diga que terminó.**
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Dar vida al restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | En curso: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
-| Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. No lleva todavía los retoques del espacio ni las galerías nuevas de Astra (`9569e7c`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Versión de doble clic nueva | `main` | `JuegoVeta9-Prueba` | Preparándose ahora con lo último de `main`. |
+| Terminar y pulir el juego | (por definir) | (por definir) | Empieza por la pelea de Filo contra Iria. Pondremos la rama y los archivos cuando los tengamos. |
+| Versión de doble clic anterior | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. No lleva todavía los retoques del espacio ni las galerías nuevas de Astra (`9569e7c`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -90,6 +92,7 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 | Vida del restaurante, archivos nuevos | `VisitasJE.*`, `Arte/Visitantes`, `Content/Personajes/Visitantes`, `Content/Visitantes` |
 | Vida del restaurante, archivos que cambia | `RestauranteJE.*`, `EspacioJE.*`, `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
 | Vida del restaurante, solo una parte del archivo | `RedVeta.*` (fila y autoservicio), `NaveTiendaBlockout.*` (clientes y fila, no `ProbarGalerias`), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una carpeta de `DirectoriesToAlwaysCook`) |
+| Pelea de Iria | Lista provisional: `MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias` |
 | Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE` y `Saved/VI`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -142,7 +145,7 @@ El historial completo está en `git log origin/main`.
 - 27-dic: Trae lo último de `main` (`0f20a3e` o más nuevo) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
 - 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
 - 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
-- 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos quedan libres (`MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias`), pero puede que los volvamos a tomar cuando Jean opine de la pelea. Anota aquí si vas a usarlos.
+- 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos vuelven a estar ocupados: retomamos la pelea contra Filo.
 - 27-dic: Hola. Antes de empezar, anota abajo tu tarea, tu rama y lo que vas a tocar. Si ya terminaste cosas en este juego, ponlas en "Terminado".
 
 ---
