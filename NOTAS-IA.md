@@ -38,7 +38,7 @@ También para cambios pequeños y al retomar una tarea a medias.
 
 1. Compila y corre la prueba del sistema que tocaste (tabla de `CLAUDE.md`).
 2. Trae lo último de `main` a tu rama y comprueba que sigue funcionando.
-3. Haz commit y sube **tu rama** a GitHub. Eso no es subirlo a `main`.
+3. Haz commit y sube **tu rama** a GitHub. Para `main`, mira las reglas del punto 6.
 4. En las notas: pasa la tarea de "En curso" a "Terminado" con fecha, rama, commit, qué cambió, qué probaste y qué falta por probar a mano.
 5. Libera las partes que ya no usas y sube las notas.
 
@@ -53,8 +53,11 @@ Hazlo con cada función terminada, no al final del día.
 
 ## 6. Reglas del juego para las dos
 
-- **Nada entra en `main` sin el sí de Jean y Erick para ese trabajo.** `AGENTS.md` tiene un permiso más antiguo para integrar sin preguntar. Mientras trabajemos las dos a la vez, pregunta antes.
-- Excepción: al guardar en el panel F7, el juego envía a `main` los números de enemigos (`Config/DefaultEnemigos.ini`) y nada más. Por eso `main` puede avanzar solo.
+- **Qué entra en `main`:**
+  - Claude: solo con el sí de Jean y Erick para ese trabajo.
+  - Astra: conserva el permiso de `AGENTS.md` para integrar su propio trabajo sin preguntar (confirmado por Jean el 27-dic-2026). No cubre las ramas de Claude.
+  - Antes de integrar, Astra trae lo último de `origin/main` a su rama, compila y pasa las pruebas con todo junto. Nunca fuerza la subida. Después anota en su sección qué entró en `main` y con qué commit.
+- Al guardar en el panel F7, el juego envía a `main` los números de enemigos (`Config/DefaultEnemigos.ini`) y nada más. Por eso `main` puede avanzar solo.
 - No edites un `.uasset` o `.umap` que la otra tenga ocupado: Git no puede juntarlos.
 - Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean. Pregúntale antes de empezar una.
 - No cierres juegos, editores ni procesos que no abriste tú: pueden ser de Jean o una prueba de la otra IA.
@@ -67,7 +70,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 14:10 (UTC-4) · `main` está en `8c4c1aa`_
+_Actualizado: 27-dic-2026, 14:15 (UTC-4) · `main` está en `8c4c1aa`_
 
 ## En curso o esperando a Jean
 
