@@ -17,7 +17,7 @@ class JEANERICK_API AEspacioJE : public AActor
 public:
 	AEspacioJE();
 	static AEspacioJE* Crear(AActor* Plataforma);
-	/** Altura y lado del carril de autos en cada X. Lo comparten los autos y las balizas. */
+	/** Altura y lado del carril de autos en cada X. */
 	static FVector Carril(double X, double Lado);
 	/** Se dibuja solo con la cámara en la plataforma; desde los demás lugares queda oculto. */
 	void Mostrar(bool bSi);
