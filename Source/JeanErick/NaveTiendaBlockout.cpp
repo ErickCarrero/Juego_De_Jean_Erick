@@ -1667,7 +1667,7 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
-	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna")})
+	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna"),TEXT("restaurante"),TEXT("nave")})
 		GConfig->SetBool(SeccionEconomia,Id,Compradas.Contains(Id),GGameUserSettingsIni);
 	GConfig->Flush(false,GGameUserSettingsIni);
 }
@@ -1679,6 +1679,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	bEnsayoMercado=FParse::Param(*Cmd,TEXT("PruebaMercado"));
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(*Cmd,TEXT("CocinaSoloQA")) && Cmd.Contains(TEXT("-UserDir="))) SeccionEconomia=TEXT("JeanErick.EnsayoCocina");
+	if(FParse::Param(*Cmd,TEXT("MejorasQA")) && Cmd.Contains(TEXT("-UserDir="))) SeccionEconomia=TEXT("JeanErick.EnsayoMejoras");
 #endif
 	if (bEnsayoMercado)
 	{
@@ -1694,7 +1695,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	GConfig->GetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
 	Ciclo=FMath::Clamp(Ciclo,1,100000);
 	ViajesCiclo=FMath::Clamp(ViajesCiclo,0,3);
-	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna")})
+	for(const TCHAR* Id : {TEXT("escaner"),TEXT("jaula"),TEXT("linterna"),TEXT("restaurante"),TEXT("nave")})
 	{
 		bool Instalada=false;
 		if(GConfig->GetBool(SeccionEconomia,Id,Instalada,GGameUserSettingsIni) && Instalada)
@@ -1704,6 +1705,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 			if(Base.IsValid()) Base->Instalar(FName(Id),false);
 		}
 	}
+	ARestauranteJE::AplicarMejoras(this,Compradas.Contains(TEXT("restaurante")),Compradas.Contains(TEXT("nave")));
 	LeerTablero();
 	RestaurarInventario(Peon);
 	GConfig->GetInt(SeccionEconomia,TEXT("Pedido"),PlatoSolo,GGameUserSettingsIni);
@@ -5625,6 +5627,9 @@ void ANaveTiendaBlockout::BeginPlay()
 			});
 		});
 	}
+#if !UE_BUILD_SHIPPING
+	if (Base.IsValid()) PrepararMejorasQA(GetWorld()->GetFirstPlayerController());
+#endif
 	if (FParse::Param(FCommandLine::Get(), TEXT("FotosNave")))
 	{
 		PrepararFotosNave();
@@ -6289,6 +6294,8 @@ namespace
 		case EFormaMejoraNaveJE::Jaula: Lineas.Add(TEXT("Crecimiento en la bodega: hasta x3 (antes x2)")); break;
 		default: break;
 		}
+		if (M.Id == TEXT("restaurante")) Lineas.Add(TEXT("Solo aspecto: el local queda como nuevo"));
+		if (M.Id == TEXT("nave")) Lineas.Add(TEXT("Solo aspecto: nave nueva por dentro y por fuera"));
 		return Lineas.Num() > 0 ? FString::Join(Lineas, TEXT("\n")) : FString(TEXT("-"));
 	}
 }
@@ -6317,6 +6324,7 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 	Compradas.Add(Clave);
 	GuardarEconomia();
 	AplicarMejora(Clave);
+	ARestauranteJE::AplicarMejoras(this,Compradas.Contains(TEXT("restaurante")),Compradas.Contains(TEXT("nave")));
 	if (Base.IsValid())
 	{
 		Base->Instalar(M.Id, true);

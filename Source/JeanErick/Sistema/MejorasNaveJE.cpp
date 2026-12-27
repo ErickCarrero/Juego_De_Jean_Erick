@@ -1,6 +1,11 @@
 #include "MejorasNaveJE.h"
 #include "AtributosJE.h"
 #include "Engine/AssetManager.h"
+#include "HAL/IConsoleManager.h"
+
+// Precios PROVISIONALES de los aspectos. Se cambian en Config/DefaultEngine.ini, [ConsoleVariables].
+static TAutoConsoleVariable<int32> CVarPrecioRestaurante(TEXT("je.PrecioRestaurante"),600,TEXT("Créditos para renovar el restaurante (PROVISIONAL)"));
+static TAutoConsoleVariable<int32> CVarPrecioNave(TEXT("je.PrecioNave"),900,TEXT("Créditos para cambiar la nave de reparto (PROVISIONAL)"));
 
 namespace
 {
@@ -32,6 +37,13 @@ TArray<FMejoraNaveJE> ULibreriaMejorasNaveJE::PorDefecto()
 		EFormaMejoraNaveJE::Escaner, FLinearColor(0.75f, 0.5f, 1.f), 40));
 	L.Add(Fila(TEXT("jaula"), TEXT("Jaula reforzada"), 200, TEXT("En la bodega lo vivo crece hasta el triple (sin ella, el doble)."), TEXT("Bodega"),
 		EFormaMejoraNaveJE::Jaula, FLinearColor(1.f, 0.6f, 0.3f), 50));
+	// Solo cambian el aspecto: no dan poder ni dinero extra.
+	L.Add(Fila(TEXT("restaurante"), TEXT("Restaurante renovado"), FMath::Max(0, CVarPrecioRestaurante.GetValueOnAnyThread()),
+		TEXT("Quita el oxido, repinta el local y arregla el letrero."), TEXT("Aspecto"),
+		EFormaMejoraNaveJE::Generica, FLinearColor(1.f, 0.35f, 0.25f), 60));
+	L.Add(Fila(TEXT("nave"), TEXT("Nave Alisio"), FMath::Max(0, CVarPrecioNave.GetValueOnAnyThread()),
+		TEXT("Cambia la nave de reparto vieja por una Alisio como nueva, por dentro y por fuera."), TEXT("Aspecto"),
+		EFormaMejoraNaveJE::Generica, FLinearColor(0.35f, 0.9f, 1.f), 70));
 	return L;
 }
 

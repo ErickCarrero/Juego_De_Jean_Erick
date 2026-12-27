@@ -52,6 +52,7 @@ class JEANERICK_API ANaveTiendaBlockout : public AActor
 	TWeakObjectPtr<class UStaticMeshComponent> SondaF9;
 	TWeakObjectPtr<class UStaticMeshComponent> PlanetaF9;
 
+	friend class ARestauranteJE;
 	friend class AClienteNave;
 
 public:
@@ -531,6 +532,7 @@ private:
 #if !UE_BUILD_SHIPPING
 	bool PrepararFotosPunto(APlayerController* PC);
 	bool PrepararRestauranteQA(APlayerController* PC);
+	bool PrepararMejorasQA(APlayerController* PC);
 #endif
 	void FotoNave(const FString& Nombre);
 	void Despues(float Segundos, TFunction<void()> Que);

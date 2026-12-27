@@ -288,6 +288,14 @@ void ANaveExterior::Armar()
 	LuzRampa->SetAttenuationRadius(900.f);
 	LuzRampa->SetCastShadows(false);
 	LuzRampa->RegisterComponent();
+	Vestir();
+	(void)Esfera;
+}
+
+void ANaveExterior::Vestir()
+{
+	for (auto& C : Pieles) if (C) C->DestroyComponent();
+	Pieles.Reset();
 	// Los mecanismos mantienen su pivote original. Solo se sustituyen sus superficies visibles.
 	// Primera nave: reparto oxidado (Arte/Restaurante). Alisio queda guardada como el nivel siguiente.
 	if (ARestauranteJE::NivelNave() == 0 && !FParse::Param(FCommandLine::Get(), TEXT("AlisioOriginal")) && !FParse::Param(FCommandLine::Get(), TEXT("AlisioArcher")) && ArmarReparto()) return;
@@ -314,7 +322,8 @@ void ANaveExterior::Armar()
 			USceneComponent* Eje=Cuerpo.Get();
 			if (Pieza.Key == TEXT("ALPortalon")) Eje=Bisagra.Get();
 			if (Pieza.Key == TEXT("ALApoyos")) Eje=Patas.Get();
-			auto* Superficie=NewObject<UStaticMeshComponent>(this,FName(*Pieza.Key));
+			auto* Superficie=NewObject<UStaticMeshComponent>(this,MakeUniqueObjectName(this,UStaticMeshComponent::StaticClass(),FName(*Pieza.Key)));
+			Pieles.Add(Superficie);
 			Superficie->SetMobility(EComponentMobility::Movable);
 			Superficie->SetupAttachment(Eje);
 			Superficie->SetStaticMesh(Pieza.Value);
@@ -327,7 +336,8 @@ void ANaveExterior::Armar()
 	}
 	else if (UStaticMesh* Modelo = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Lanzadera.SM_M_Lanzadera")))
 	{
-		UStaticMeshComponent* Piel = NewObject<UStaticMeshComponent>(this, TEXT("LanzaderaExterior"));
+		UStaticMeshComponent* Piel = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), TEXT("LanzaderaExterior")));
+		Pieles.Add(Piel);
 		Piel->SetupAttachment(Cuerpo);
 		Piel->SetMobility(EComponentMobility::Movable);
 		Piel->SetStaticMesh(Modelo);
@@ -335,7 +345,8 @@ void ANaveExterior::Armar()
 		Piel->RegisterComponent();
 		if (UStaticMesh* Tren = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Minas/SM_M_Tren.SM_M_Tren")))
 		{
-			UStaticMeshComponent* Amortiguadores = NewObject<UStaticMeshComponent>(this, TEXT("TrenExterior"));
+			UStaticMeshComponent* Amortiguadores = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), TEXT("TrenExterior")));
+			Pieles.Add(Amortiguadores);
 			Amortiguadores->SetupAttachment(Patas);
 			Amortiguadores->SetMobility(EComponentMobility::Movable);
 			Amortiguadores->SetStaticMesh(Tren);
@@ -353,7 +364,6 @@ void ANaveExterior::Armar()
 			}
 		}
 	}
-	(void)Esfera;
 }
 
 bool ANaveExterior::ArmarReparto()
@@ -379,7 +389,8 @@ bool ANaveExterior::ArmarReparto()
 	}
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Partes); ++i)
 	{
-		auto* C = NewObject<UStaticMeshComponent>(this, FName(Partes[i].Nombre));
+		auto* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), FName(Partes[i].Nombre)));
+		Pieles.Add(C);
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetupAttachment(Partes[i].Eje);
 		C->SetStaticMesh(Mallas[i]);

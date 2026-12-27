@@ -6,6 +6,7 @@
 class ANaveExterior;
 class ANaveTiendaBlockout;
 class UMaterialInstanceDynamic;
+class UMeshComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
@@ -28,6 +29,10 @@ public:
 	static ARestauranteJE* Crear(ANaveTiendaBlockout* Tienda);
 	static int32 NivelLocal();
 	static int32 NivelNave();
+	/** Mejoras compradas en esta partida. Solo suben; repinta en el momento lo que ya está puesto. */
+	static void AplicarMejoras(ANaveTiendaBlockout* Tienda, bool bLocal, bool bNave);
+	/** Quita el óxido de los materiales propios de una pieza. */
+	static void Limpiar(UMeshComponent* Pieza);
 	/** Capa de óxido sobre los muebles y paneles que ya existen. No toca personajes, comida ni luces. */
 	static void Envejecer(AActor* Lugar, float Oxido, float Suciedad);
 
@@ -48,6 +53,10 @@ public:
 
 	ANaveExterior* NaveDelMuelle() const { return Nave; }
 
+	/** Autos para la partida en línea: turno, fase, posición en el carril y rapidez. El anfitrión los calcula. */
+	TArray<FVector4> EstadoAutos() const;
+	void ReflejarAutos(const TArray<FVector4>& Estado, float Dt);
+
 private:
 	enum class EFase : uint8 { Llega, Pide, Avanza, Espera, Sale };
 	struct FAuto
@@ -59,13 +68,17 @@ private:
 		float Rapidez = 0.f;
 		float Reloj = 0.f;
 		int32 Voz = 0;
+		bool bContento = false;
+		float MetaRed = 0.f;
 	};
 
 	void Armar(ANaveTiendaBlockout* Tienda);
 	UStaticMeshComponent* Poner(const TCHAR* Nombre, const FVector& Donde, float Giro = 0.f, bool bSombra = true);
 	UPointLightComponent* Luz(const FVector& Donde, const FLinearColor& Color, float Potencia, float Radio);
 	void Pintar(UStaticMeshComponent* Auto, const FLinearColor& Color);
-	void NuevoAuto();
+	bool NuevoAuto(int32 Numero);
+	void Acomodar(FAuto& A, const FVector& Antes, float Dt);
+	void AnunciarFase(FAuto& A);
 	void MoverAutos(float Dt);
 	void Decir(FAuto& A, const FString& Texto, const FColor& Color);
 

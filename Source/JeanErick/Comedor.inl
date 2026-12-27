@@ -42,9 +42,65 @@ void ANaveTiendaBlockout::MontarComedor()
 	for(float X : {-1500.f,-350.f,800.f,1750.f}) Forja::Luz(this,FVector(X,0,430),FLinearColor(1,.72f,.46f),110,1350);
 	Forja::Luz(this,FVector(585,-2420,350),FLinearColor(1,.66f,.36f),55,620);
 	Mesas->RegisterComponent(); Bancos->RegisterComponent();
+	if(ARestauranteJE::NivelLocal()>0) { ARestauranteJE::Limpiar(Mesas); ARestauranteJE::Limpiar(Bancos); }
 }
 
 #if !UE_BUILD_SHIPPING
+// -MejorasQA -UserDir=<perfil de prueba>: compra los dos aspectos y guarda. Al repetir con el mismo perfil
+// comprueba que siguen comprados. Busca MEJORAS_QA en el log.
+bool ANaveTiendaBlockout::PrepararMejorasQA(APlayerController* PC)
+{
+	const FString Cmd=FCommandLine::Get();
+	if(!FParse::Param(*Cmd,TEXT("MejorasQA")) || !Cmd.Contains(TEXT("-UserDir="))) return false;
+	TWeakObjectPtr<APlayerController> Mando(PC);
+	auto Foto=[](const TCHAR* N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/N,true,false); };
+	auto Mirar=[this,Mando](const FVector& Ojo,const FVector& Mira)
+	{
+		if(!Mando.IsValid()) return;
+		const FVector P=PuntoLocal(Ojo);
+		auto* C=GetWorld()->SpawnActor<ACameraActor>(P,(PuntoLocal(Mira)-P).Rotation());
+		if(C) { C->GetCameraComponent()->SetFieldOfView(85); Mando->SetViewTarget(C); }
+	};
+	Despues(3.f,[this,Mando,Mirar]()
+	{
+		if(Mando.IsValid()) JugadorTerminal=Mando;
+		const bool Guardadas=Compradas.Contains(TEXT("restaurante")) && Compradas.Contains(TEXT("nave"));
+		if(Guardadas)
+		{
+			UE_LOG(LogTemp,Display,TEXT("MEJORAS_QA cargadas ok=%d saldo=%d"),ARestauranteJE::NivelLocal()==1 && ARestauranteJE::NivelNave()==1 && Creditos==100,Creditos);
+			return;
+		}
+		FString M;
+		Creditos=599;
+		const bool Rechazo=!ComprarMejora(TEXT("restaurante"),M) && Creditos==599 && ARestauranteJE::NivelLocal()==0;
+		UE_LOG(LogTemp,Display,TEXT("MEJORAS_QA rechazo ok=%d %s"),Rechazo,*M);
+		Mirar(FVector(-6300,2300,700),FVector(-2600,-700,200));
+	});
+	Despues(5.f,[Foto](){ Foto(TEXT("Antes.png")); });
+	Despues(6.f,[this]()
+	{
+		if(Compradas.Contains(TEXT("nave"))) return;
+		FString A,B,C;
+		Creditos=1600;
+		const bool Uno=ComprarMejora(TEXT("restaurante"),A), Dos=ComprarMejora(TEXT("nave"),B), Otra=ComprarMejora(TEXT("nave"),C);
+		UE_LOG(LogTemp,Display,TEXT("MEJORAS_QA compra ok=%d saldo=%d local=%d nave=%d"),Uno && Dos && !Otra && Creditos==100,Creditos,ARestauranteJE::NivelLocal(),ARestauranteJE::NivelNave());
+	});
+	Despues(7.5f,[Mirar](){ Mirar(FVector(-6300,2300,700),FVector(-2600,-700,200)); });
+	Despues(9.f,[Foto](){ Foto(TEXT("Despues.png")); });
+	Despues(9.5f,[Mirar](){ Mirar(FVector(-2150,300,260),FVector(1800,-200,160)); });
+	Despues(11.f,[Foto](){ Foto(TEXT("Comedor.png")); });
+	Despues(11.5f,[this,Mando]()
+	{
+		if(!Mando.IsValid() || !Mando->GetPawn()) return;
+		Mando->SetViewTarget(Mando->GetPawn());
+		Mando->GetPawn()->TeleportTo(Base->PosicionTerminal()+Base->GetActorTransform().TransformVectorNoScale(FVector(-150,0,100)),Base->GetActorRotation());
+		AbrirTerminal(Mando.Get());
+	});
+	Despues(14.f,[Foto](){ Foto(TEXT("Terminal.png")); });
+	Despues(15.f,[this](){ UE_LOG(LogTemp,Display,TEXT("MEJORAS_QA_FIN")); GEngine->Exec(GetWorld(),TEXT("quit")); });
+	return true;
+}
+
 // -FotosNave -RestauranteQA -UserDir=<perfil de prueba>: camina de la caja a la nave, sube, baja, vende por la
 // ventanilla y se cae por el borde. Busca RESTAURANTE_QA en el log.
 bool ANaveTiendaBlockout::PrepararRestauranteQA(APlayerController* PC)
@@ -74,6 +130,8 @@ bool ANaveTiendaBlockout::PrepararRestauranteQA(APlayerController* PC)
 		{
 		case 0: // con la tienda cerrada, la puerta debe abrirse sola
 			if(E->Reloj<1.f) break;
+			// La prueba camina a 50 pasos por segundo: con más cuadros que eso, el personaje frena entre paso y paso.
+			GEngine->SetMaxFPS(45);
 			C->TeleportTo(PuntoLocal(FVector(-1200,0,110)),GetActorRotation()); E->Punto=0; Anotar(TEXT("inicio"),!bTiendaAbierta); break;
 		case 1:
 			if(Andar({FVector(-2300,0,0),FVector(-2900,0,0),FVector(-3050,-1500,0),ARestauranteJE::PieDeRampa+FVector(60,60,0)})) Anotar(TEXT("caminar_a_la_nave"),CercaDe(C,PosicionPuertaNave()));

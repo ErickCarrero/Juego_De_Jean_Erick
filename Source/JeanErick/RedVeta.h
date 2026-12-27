@@ -149,6 +149,14 @@ private:
 	ACharacter* CuerpoCocinero() const;
 	UPROPERTY(Replicated) int32 SegundosCocina=0;
 	float FinCocina=0;
+	// Restaurante: autos del carril (los calcula el anfitrión) y aspectos comprados (1 local, 2 nave).
+	UPROPERTY(Replicated) TArray<FVector4> AutosRed;
+	UPROPERTY(Replicated) uint8 MejorasEquipo=0;
+	float ProximoAutos=0;
+	void RutaRestaurante(float Hora);
+	void AtenderMejoras(APlayerController* PC);
+	UFUNCTION(Server,Reliable) void Mejorar(uint8 Cual);
+	UFUNCTION(Client,Reliable) void AvisarMejora(uint8 Cual,bool Comprada,int32 Faltan);
 	bool PuertoDespejado=false;
 	FString Carta() const;
 	int32 PuestoCocina() const;
@@ -168,6 +176,10 @@ private:
 	UFUNCTION(Client,Unreliable) void AvisarMuestraOcupada();
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);
+	void ProbarAspectos(float Hora);
+	int32 ComprasQA=0;
+	float HoraQA=0;
+	bool AutoEntregadoQA=false;
 	int32 Etapa=0;
 	float Siguiente=0;
 #endif

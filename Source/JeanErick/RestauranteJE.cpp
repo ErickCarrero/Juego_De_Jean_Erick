@@ -4,6 +4,7 @@
 #include "Forja.h"
 #include "IdiomaJE.h"
 #include "MenuCocina.h"
+#include "NaveBase.h"
 #include "NaveExterior.h"
 #include "NaveTiendaBlockout.h"
 #include "PlanetaMinas.h"
@@ -32,6 +33,7 @@ namespace
 	TAutoConsoleVariable<int32> CVarNivelLocal(TEXT("je.NivelLocal"), 0, TEXT("Aspecto del restaurante al empezar: 0 oxidado, 1 cuidado (PROVISIONAL)"));
 	TAutoConsoleVariable<int32> CVarNivelNave(TEXT("je.NivelNave"), 0, TEXT("Aspecto de la nave al empezar: 0 reparto oxidado, 1 Alisio (PROVISIONAL)"));
 
+	int32 CompradoLocal = 0, CompradoNave = 0;
 	constexpr float Carril = -3200.f;
 	constexpr float XMenu = 1560.f;
 	constexpr float XVentana = 585.f;
@@ -50,8 +52,58 @@ namespace
 	}
 }
 
-int32 ARestauranteJE::NivelLocal() { return Nivel(TEXT("NivelLocal="), CVarNivelLocal); }
-int32 ARestauranteJE::NivelNave() { return Nivel(TEXT("NivelNave="), CVarNivelNave); }
+int32 ARestauranteJE::NivelLocal() { return FMath::Max(CompradoLocal, Nivel(TEXT("NivelLocal="), CVarNivelLocal)); }
+int32 ARestauranteJE::NivelNave() { return FMath::Max(CompradoNave, Nivel(TEXT("NivelNave="), CVarNivelNave)); }
+
+void ARestauranteJE::Limpiar(UMeshComponent* Pieza)
+{
+	if (!Pieza) return;
+	for (int32 I = 0; I < Pieza->GetNumMaterials(); ++I)
+	{
+		UMaterialInterface* M = Pieza->GetMaterial(I);
+		if (!M || !M->GetBaseMaterial() || !M->GetBaseMaterial()->GetPathName().StartsWith(TEXT("/Game/Restaurante/"))) continue;
+		if (auto* D = Pieza->CreateDynamicMaterialInstance(I))
+		{
+			// Mismo modelo, pintura nueva: sin óxido, casi limpio y con el neón fijo.
+			D->SetScalarParameterValue(TEXT("Oxido"), 0.f);
+			D->SetScalarParameterValue(TEXT("Suciedad"), .12f);
+			D->SetScalarParameterValue(TEXT("Parpadeo"), 0.f);
+		}
+	}
+}
+
+void ARestauranteJE::AplicarMejoras(ANaveTiendaBlockout* Tienda, bool bLocal, bool bNave)
+{
+	const int32 AntesLocal = NivelLocal(), AntesNave = NivelNave();
+	CompradoLocal = FMath::Max(CompradoLocal, int32(bLocal));
+	CompradoNave = FMath::Max(CompradoNave, int32(bNave));
+	if (!Tienda || (AntesLocal == NivelLocal() && AntesNave == NivelNave())) return;
+	auto Repintar = [](AActor* Lugar)
+	{
+		if (!Lugar) return;
+		TInlineComponentArray<UStaticMeshComponent*> Piezas(Lugar);
+		for (auto* C : Piezas)
+		{
+			if (C->GetOverlayMaterial()) C->SetOverlayMaterial(nullptr);
+			Limpiar(C);
+		}
+	};
+	if (AntesLocal != NivelLocal())
+	{
+		Repintar(Tienda);
+		for (TActorIterator<ARestauranteJE> It(Tienda->GetWorld()); It; ++It)
+		{
+			Repintar(*It);
+			if (It->LuzLetrero.IsValid()) It->LuzLetrero->SetIntensity(95.f);
+		}
+	}
+	if (AntesNave != NivelNave())
+	{
+		Repintar(Tienda->Base.Get());
+		for (TActorIterator<ANaveExterior> It(Tienda->GetWorld()); It; ++It) It->Vestir();
+	}
+	UE_LOG(LogTemp, Display, TEXT("ASPECTO local=%d nave=%d"), NivelLocal(), NivelNave());
+}
 
 ARestauranteJE::ARestauranteJE()
 {
@@ -62,6 +114,8 @@ ARestauranteJE::ARestauranteJE()
 
 ARestauranteJE* ARestauranteJE::Crear(ANaveTiendaBlockout* Tienda)
 {
+	// Cada partida empieza sin compras; luego se aplican las guardadas.
+	CompradoLocal = CompradoNave = 0;
 	if (!Tienda || FParse::Param(FCommandLine::Get(), TEXT("TiendaSinPlataforma"))) return nullptr;
 	for (const TCHAR* N : { TEXT("Edificio"), TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta"), TEXT("Bajos"), TEXT("Baranda"), TEXT("Auto") })
 		if (!Malla(N)) return nullptr;
@@ -92,17 +146,7 @@ UStaticMeshComponent* ARestauranteJE::Poner(const TCHAR* Nombre, const FVector& 
 	C->SetGenerateOverlapEvents(false);
 	C->SetCanEverAffectNavigation(false);
 	C->SetCastShadow(bSombra);
-	if (NivelLocal() > 0)
-	{
-		// Mismo modelo, pintura nueva: sin óxido, casi limpio y con el neón fijo.
-		for (int32 I = 0; I < C->GetNumMaterials(); ++I)
-			if (auto* D = C->CreateDynamicMaterialInstance(I))
-			{
-				D->SetScalarParameterValue(TEXT("Oxido"), 0.f);
-				D->SetScalarParameterValue(TEXT("Suciedad"), .12f);
-				D->SetScalarParameterValue(TEXT("Parpadeo"), 0.f);
-			}
-	}
+	if (NivelLocal() > 0) Limpiar(C);
 	C->RegisterComponent();
 	return C;
 }
@@ -292,8 +336,8 @@ int32 ARestauranteJE::Entregar()
 	const bool Rapido = Autos[0].Reloj < Paciencia * .5f;
 	Autos[0].Fase = EFase::Sale;
 	Autos[0].Reloj = -.8f;
-	Decir(Autos[0], IdiomaJE::Ingles() ? TEXT("Thanks!") : TEXT("¡Gracias!"), FColor(150, 255, 170));
-	AudioJE::Mundo(this, TEXT("Cliente_Contento"), GetActorTransform().TransformPosition(Autos[0].Lugar + FVector(0, 0, 150)), .7f);
+	Autos[0].bContento = true;
+	AnunciarFase(Autos[0]);
 	return Rapido ? 25 : 10;
 }
 
@@ -305,17 +349,44 @@ void ARestauranteJE::Decir(FAuto& A, const FString& Texto, const FColor& Color)
 	A.Globo->SetVisibility(!Texto.IsEmpty());
 }
 
-void ARestauranteJE::NuevoAuto()
+void ARestauranteJE::AnunciarFase(FAuto& A)
 {
-	const bool Carga = Turno % 3 == 2;
+	const bool EN = IdiomaJE::Ingles();
+	const FVector Donde = GetActorTransform().TransformPosition(A.Lugar + FVector(0, 0, 150));
+	switch (A.Fase)
+	{
+	case EFase::Pide:
+		Decir(A, EN ? TEXT("Hmm...") : TEXT("Mmm..."), FColor(255, 230, 170));
+		AudioJE::Mundo(this, TEXT("Mercado_Cliente"), Donde, .5f);
+		break;
+	case EFase::Espera:
+		Decir(A, FString(CocinaJE::Clientes[A.Voz % UE_ARRAY_COUNT(CocinaJE::Clientes)]) + (EN ? TEXT("\nOne to go!") : TEXT("\n¡Uno para llevar!")), FColor(255, 211, 103));
+		break;
+	case EFase::Sale:
+		if (A.bContento)
+		{
+			Decir(A, EN ? TEXT("Thanks!") : TEXT("¡Gracias!"), FColor(150, 255, 170));
+			AudioJE::Mundo(this, TEXT("Cliente_Contento"), Donde, .7f);
+		}
+		else Decir(A, EN ? TEXT("I'm leaving!") : TEXT("¡Me voy!"), FColor(255, 140, 110));
+		break;
+	default:
+		Decir(A, TEXT(""), FColor::White);
+		break;
+	}
+}
+
+bool ARestauranteJE::NuevoAuto(int32 Numero)
+{
+	const bool Carga = Numero % 3 == 2;
 	FAuto A;
 	A.Lugar = FVector(9500, Carril - 500, 1500);
 	A.Rapidez = 1500;
-	A.Voz = Turno;
+	A.Voz = Numero;
 	const FLinearColor Colores[] = { FLinearColor(.55f, .08f, .05f), FLinearColor(.06f, .3f, .34f), FLinearColor(.6f, .34f, .06f), FLinearColor(.32f, .12f, .36f), FLinearColor(.5f, .47f, .4f) };
 	auto* M = Poner(Carga ? TEXT("Furgon") : TEXT("Auto"), A.Lugar, 180);
-	if (!M) return;
-	Pintar(M, Colores[Turno % UE_ARRAY_COUNT(Colores)]);
+	if (!M) return false;
+	Pintar(M, Colores[Numero % UE_ARRAY_COUNT(Colores)]);
 	auto* T = NewObject<UTextRenderComponent>(this);
 	T->SetupAttachment(M);
 	T->SetRelativeLocation(FVector(20, 0, Carga ? 275 : 235));
@@ -326,7 +397,66 @@ void ARestauranteJE::NuevoAuto()
 	A.Modelo = M;
 	A.Globo = T;
 	Autos.Add(A);
-	++Turno;
+	return true;
+}
+
+void ARestauranteJE::Acomodar(FAuto& A, const FVector& Antes, float Dt)
+{
+	// Baja al carril al llegar y se eleva al pasar el borde del muelle.
+	const float Entra = FMath::SmoothStep(2900.f, 9500.f, float(A.Lugar.X)), Sale = FMath::SmoothStep(4600.f, 16000.f, float(-A.Lugar.X));
+	A.Lugar.Z = 24 + 1500 * Entra + 3600 * Sale + 3.f * FMath::Sin(Reloj * 2.1f + A.Voz);
+	A.Lugar.Y = Carril - 500 * Entra - 1400 * Sale;
+	if (auto* M = A.Modelo.Get())
+	{
+		const float Pend = FMath::Clamp((A.Lugar.Z - Antes.Z) / FMath::Max(1., Antes.X - A.Lugar.X), -.35, .35);
+		const float Cabeceo = A.Rapidez > 60 ? FMath::RadiansToDegrees(FMath::Atan(Pend)) : 0.f;
+		const FRotator G(FMath::FInterpTo(float(M->GetRelativeRotation().Pitch), Cabeceo, Dt, 4.f), 180.f, 1.2f * FMath::Sin(Reloj * 1.4f + A.Voz));
+		M->SetRelativeLocationAndRotation(A.Lugar, G);
+	}
+	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (A.Globo.IsValid() && Cam) A.Globo->SetWorldRotation(FRotator(0, (Cam->GetCameraLocation() - A.Globo->GetComponentLocation()).Rotation().Yaw, 0));
+	if (A.Fase == EFase::Sale && A.Lugar.X < -3000) Decir(A, TEXT(""), FColor::White);
+}
+
+TArray<FVector4> ARestauranteJE::EstadoAutos() const
+{
+	TArray<FVector4> Estado;
+	for (const FAuto& A : Autos) Estado.Add(FVector4(A.Voz, int32(A.Fase) + (A.bContento ? 10 : 0), FMath::RoundToDouble(A.Lugar.X), FMath::RoundToDouble(A.Rapidez)));
+	return Estado;
+}
+
+void ARestauranteJE::ReflejarAutos(const TArray<FVector4>& Estado, float Dt)
+{
+	for (int32 I = Autos.Num() - 1; I >= 0; --I)
+		if (!Estado.ContainsByPredicate([this, I](const FVector4& E) { return int32(E.X) == Autos[I].Voz; }))
+		{
+			if (Autos[I].Globo.IsValid()) Autos[I].Globo->DestroyComponent();
+			if (Autos[I].Modelo.IsValid()) Autos[I].Modelo->DestroyComponent();
+			Autos.RemoveAt(I);
+		}
+	for (const FVector4& E : Estado)
+	{
+		int32 I = Autos.IndexOfByPredicate([&E](const FAuto& A) { return A.Voz == int32(E.X); });
+		const bool Nuevo = I == INDEX_NONE;
+		if (Nuevo)
+		{
+			if (!NuevoAuto(int32(E.X))) continue;
+			I = Autos.Num() - 1;
+			Autos[I].Lugar.X = Autos[I].MetaRed = E.Z;
+		}
+		FAuto& A = Autos[I];
+		const EFase Fase = EFase(int32(E.Y) % 10);
+		const bool Contento = E.Y >= 10;
+		if (A.Fase != Fase) { A.Fase = Fase; A.bContento = Contento; AnunciarFase(A); }
+		// Entre un dato y otro sigue rodando; cada dato nuevo corrige la posición con suavidad.
+		A.Rapidez = E.W;
+		if (A.MetaRed != float(E.Z)) { A.MetaRed = E.Z; A.Reloj = 0; }
+		A.Reloj += Dt;
+		const FVector Antes = A.Lugar;
+		const double Meta = A.MetaRed - A.Rapidez * FMath::Min(A.Reloj, .25f);
+		A.Lugar.X = Nuevo || FMath::Abs(A.Lugar.X - Meta) > 1500 ? Meta : FMath::FInterpTo(A.Lugar.X, Meta, double(Dt), 12.);
+		Acomodar(A, Antes, Dt);
+	}
 }
 
 void ARestauranteJE::MoverAutos(float Dt)
@@ -334,13 +464,12 @@ void ARestauranteJE::MoverAutos(float Dt)
 	ProximoAuto -= Dt;
 	if (bAbierto && ProximoAuto <= 0 && Autos.Num() < 2 && (!Autos.Num() || Autos.Last().Lugar.X < 3000))
 	{
-		NuevoAuto();
+		if (NuevoAuto(Turno)) ++Turno;
 		ProximoAuto = FMath::FRandRange(24.f, 42.f);
 	}
-	const bool EN = IdiomaJE::Ingles();
-	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
-	APawn* Peon = UGameplayStatics::GetPlayerPawn(this, 0);
-	const FVector Pie = Peon ? GetActorTransform().InverseTransformPosition(Peon->GetActorLocation()) : FVector(1e6);
+	TArray<FVector, TInlineAllocator<4>> Pies;
+	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		if (const APawn* Peon = It->IsValid() ? (*It)->GetPawn() : nullptr) Pies.Add(GetActorTransform().InverseTransformPosition(Peon->GetActorLocation()));
 	for (int32 I = 0; I < Autos.Num(); ++I)
 	{
 		FAuto& A = Autos[I];
@@ -351,47 +480,35 @@ void ARestauranteJE::MoverAutos(float Dt)
 		// Nunca se encima con el de adelante.
 		if (I > 0 && !Saliendo) Meta = FMath::Max(Meta, float(Autos[I - 1].Lugar.X) + 620.f);
 		// Frena por cortesía si hay alguien parado en el carril.
-		const bool Peaton = FMath::Abs(Pie.Y - Carril) < 170 && FMath::Abs(Pie.Z) < 300 && Pie.X < A.Lugar.X && Pie.X > A.Lugar.X - 520 && A.Lugar.Z < 200;
+		const bool Peaton = A.Lugar.Z < 200 && Pies.ContainsByPredicate([&A](const FVector& Pie)
+			{ return FMath::Abs(Pie.Y - Carril) < 170 && FMath::Abs(Pie.Z) < 300 && Pie.X < A.Lugar.X && Pie.X > A.Lugar.X - 520; });
 		const float Falta = FMath::Max(0.f, float(A.Lugar.X) - Meta);
 		const float Tope = Peaton ? 0.f : Saliendo ? (A.Lugar.X > -4200 ? 520.f : 2400.f) : FMath::Min(1700.f, Falta * .85f + (Falta > 4 ? 35.f : 0.f));
 		A.Rapidez = FMath::FInterpTo(A.Rapidez, Tope, Dt, Tope < A.Rapidez ? 6.f : 1.6f);
 		const FVector Antes = A.Lugar;
 		A.Lugar.X = FMath::Max(double(Meta), A.Lugar.X - A.Rapidez * Dt);
-		// Baja al carril al llegar y se eleva al pasar el borde del muelle.
-		const float Entra = FMath::SmoothStep(2900.f, 9500.f, float(A.Lugar.X)), Sale = FMath::SmoothStep(4600.f, 16000.f, float(-A.Lugar.X));
-		A.Lugar.Z = 24 + 1500 * Entra + 3600 * Sale + 3.f * FMath::Sin(Reloj * 2.1f + A.Voz);
-		A.Lugar.Y = Carril - 500 * Entra - 1400 * Sale;
-		if (auto* M = A.Modelo.Get())
-		{
-			const float Pend = FMath::Clamp((A.Lugar.Z - Antes.Z) / FMath::Max(1., Antes.X - A.Lugar.X), -.35, .35);
-			const float Cabeceo = A.Rapidez > 60 ? FMath::RadiansToDegrees(FMath::Atan(Pend)) : 0.f;
-			const FRotator G(FMath::FInterpTo(float(M->GetRelativeRotation().Pitch), Cabeceo, Dt, 4.f), 180.f, 1.2f * FMath::Sin(Reloj * 1.4f + A.Voz));
-			M->SetRelativeLocationAndRotation(A.Lugar, G);
-		}
-		if (A.Globo.IsValid() && Cam) A.Globo->SetWorldRotation(FRotator(0, (Cam->GetCameraLocation() - A.Globo->GetComponentLocation()).Rotation().Yaw, 0));
+		Acomodar(A, Antes, Dt);
 
 		if (A.Fase == EFase::Llega && A.Lugar.X < XMenu + 12)
 		{
 			A.Fase = EFase::Pide; A.Reloj = 0;
-			Decir(A, EN ? TEXT("Hmm...") : TEXT("Mmm..."), FColor(255, 230, 170));
-			AudioJE::Mundo(this, TEXT("Mercado_Cliente"), GetActorTransform().TransformPosition(A.Lugar), .5f);
+			AnunciarFase(A);
 		}
 		else if (A.Fase == EFase::Pide && A.Reloj > 3.2f && I == 0)
 		{
 			A.Fase = EFase::Avanza;
-			Decir(A, TEXT(""), FColor::White);
+			AnunciarFase(A);
 		}
 		else if (A.Fase == EFase::Avanza && A.Lugar.X < XVentana + 12)
 		{
 			A.Fase = EFase::Espera; A.Reloj = 0;
-			Decir(A, FString(CocinaJE::Clientes[A.Voz % UE_ARRAY_COUNT(CocinaJE::Clientes)]) + (EN ? TEXT("\nOne to go!") : TEXT("\n¡Uno para llevar!")), FColor(255, 211, 103));
+			AnunciarFase(A);
 		}
 		else if (A.Fase == EFase::Espera && (A.Reloj > Paciencia || !bAbierto))
 		{
 			A.Fase = EFase::Sale; A.Reloj = -.6f;
-			Decir(A, EN ? TEXT("I'm leaving!") : TEXT("¡Me voy!"), FColor(255, 140, 110));
+			AnunciarFase(A);
 		}
-		if (Saliendo && A.Lugar.X < -3000) Decir(A, TEXT(""), FColor::White);
 	}
 	for (int32 I = Autos.Num() - 1; I >= 0; --I)
 		if (Autos[I].Fase == EFase::Sale && Autos[I].Lugar.X < -14500)
@@ -406,6 +523,8 @@ void ARestauranteJE::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	Reloj += Dt;
+	// El invitado no decide nada: RedVeta le pasa los autos del anfitrión.
+	if (GetNetMode() != NM_Client) MoverAutos(Dt);
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (!Cam) return;
 	const FVector Ojo = GetActorTransform().InverseTransformPosition(Cam->GetCameraLocation());
@@ -431,7 +550,6 @@ void ARestauranteJE::Tick(float Dt)
 			Tapados.Reset();
 		}
 	}
-	if (GetNetMode() == NM_Standalone) MoverAutos(Dt);
 	if (!Cerca) return;
 	for (int32 I = 0; I < Flotan.Num(); ++I)
 		if (auto* C = Flotan[I].Get()) C->SetRelativeLocation(FlotanBase[I] + FVector(0, 0, 3.f * FMath::Sin(Reloj * 1.7f + I * 2)));

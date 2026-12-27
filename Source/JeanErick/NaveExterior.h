@@ -47,6 +47,12 @@ private:
 	void Armar();
 	/** Aspecto de la primera nave. false si faltan sus modelos. */
 	bool ArmarReparto();
+public:
+	/** Pone la piel del nivel actual. Se puede repetir: quita la anterior y conserva pivotes, colisiones y llamas. */
+	void Vestir();
+private:
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Pieles;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> Raiz;

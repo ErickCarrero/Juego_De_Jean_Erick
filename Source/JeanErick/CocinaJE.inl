@@ -4,7 +4,68 @@ FString AExploradorVeta::Carta() const
 {
 	FString Texto=CocinaJE::Estado(FilaPedidos,Receta);
 	if(FilaPedidos.X>=15) Texto+=TEXT("\n")+CocinaJE::Carta(Receta,Servidos,FaseCocina,SegundosCocina,Hongos,Huevos,Brasas);
+	if(Puerto.IsValid() && Puerto->Restaurante.IsValid() && Puerto->Restaurante->EsperaPedido())
+		Texto+=IdiomaJE::Ingles()?TEXT("\nDrive-thru: car waiting"):TEXT("\nAutoservicio: auto esperando");
 	return Texto;
+}
+
+// El anfitrión mueve los autos y manda su posición diez veces por segundo. El invitado solo los dibuja.
+void AExploradorVeta::RutaRestaurante(float Hora)
+{
+	ARestauranteJE::AplicarMejoras(Puerto.Get(),(MejorasEquipo&1)!=0,(MejorasEquipo&2)!=0);
+	auto* R=Puerto->Restaurante.Get();
+	if(!R) return;
+	if(!HasAuthority()) { R->ReflejarAutos(AutosRed,GetWorld()->GetDeltaSeconds()); return; }
+	R->FijarAbierto(EnPuerto && !SegundosViaje);
+	if(Hora<ProximoAutos) return;
+	ProximoAutos=Hora+.1f;
+	const TArray<FVector4> Ahora=R->EstadoAutos();
+	if(Ahora!=AutosRed) AutosRed=Ahora;
+}
+
+// Cada jugador paga con su saldo. El aspecto es para los dos.
+void AExploradorVeta::Mejorar_Implementation(uint8 Cual)
+{
+	auto* J=Capitan();
+	auto* Base=Puerto.IsValid()?Puerto->Base.Get():nullptr;
+	FMejoraNaveJE M;
+	if(!J || !Base || Cual>1 || ZonaRed!=1 || Salud<=0 || !IsValid(Cuerpo) || (J->MejorasEquipo&(1<<Cual)) ||
+		FVector::Dist(Cuerpo->GetActorLocation(),Base->PosicionTerminal())>=300 ||
+		!ULibreriaMejorasNaveJE::Buscar(Cual?TEXT("nave"):TEXT("restaurante"),M)) return;
+	int32& Saldo=EsInvitado?J->Creditos.Y:J->Creditos.X;
+	if(Saldo<M.Precio) { AvisarMejora(Cual,false,M.Precio-Saldo); return; }
+	Saldo-=M.Precio;
+	J->MejorasEquipo|=uint8(1<<Cual);
+	J->GuardarCuentas();
+	J->ForceNetUpdate();
+	UE_LOG(LogTemp,Display,TEXT("MEJORA_RED cual=%d invitado=%d precio=%d saldo=%d"),Cual,EsInvitado,M.Precio,Saldo);
+	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) It->AvisarMejora(Cual,true,0);
+}
+
+void AExploradorVeta::AvisarMejora_Implementation(uint8 Cual,bool Comprada,int32 Faltan)
+{
+	const bool EN=IdiomaJE::Ingles();
+	if(Cuerpo) AudioJE::Local(Cuerpo,Comprada?TEXT("Mercado_Cumplido"):TEXT("Mercado_Fondos"));
+	if(!Comprada) Aviso=JE_FORMATO("Te faltan %d cr","You need %d cr more",Faltan);
+	else if(Cual) Aviso=EN?TEXT("New ship: Alisio"):TEXT("Nave nueva: Alisio");
+	else Aviso=EN?TEXT("Restaurant renovated"):TEXT("Restaurante renovado");
+	Hasta=GetWorld()->GetTimeSeconds()+3;
+}
+
+// La E de la terminal ya sirve para viajar: los aspectos se compran con Y y U.
+void AExploradorVeta::AtenderMejoras(APlayerController* PC)
+{
+	auto* J=Capitan();
+	if(!J || J->MejorasEquipo>=3 || FVector::Dist(Cuerpo->GetActorLocation(),Puerto->Base->PosicionTerminal())>=270) return;
+	const bool EN=IdiomaJE::Ingles();
+	for(uint8 Cual=0;Cual<2;++Cual)
+	{
+		FMejoraNaveJE M;
+		if((J->MejorasEquipo&(1<<Cual)) || !ULibreriaMejorasNaveJE::Buscar(Cual?TEXT("nave"):TEXT("restaurante"),M)) continue;
+		// Se traduce ya armado: el HUD no conoce una línea con precio.
+		Ayuda=IdiomaJE::Tr(Ayuda)+FString::Printf(TEXT("\n[%s] %s · %d cr"),Cual?TEXT("U"):TEXT("Y"),Cual?(EN?TEXT("New ship"):TEXT("Nave nueva")):(EN?TEXT("Renovate diner"):TEXT("Renovar local")),M.Precio);
+		if(PC->WasInputKeyJustPressed(Cual?EKeys::U:EKeys::Y)) Mejorar(Cual);
+	}
 }
 
 int32 AExploradorVeta::CicloRed() const
@@ -31,18 +92,44 @@ int32 AExploradorVeta::PuestoCocina() const
 		const FVector Delta=Cuerpo->GetActorLocation()-Puerto->PuestoPuerto(I);
 		if(Delta.Size()<237 && FMath::Abs(Delta.Y)<181) return I==3?4:I;
 	}
+	if(Puerto->Restaurante.IsValid() && Puerto->Restaurante->EnVentanilla(Puerto->GetActorTransform().InverseTransformPosition(Cuerpo->GetActorLocation()))) return 5;
 	return EnCaja()?3:0;
 }
 
 void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 {
 	auto* J=Capitan();
-	if(!J || !J->EnPuerto || J->SegundosViaje || Salud<=0 || J->TurnoCocina!=Version || Paso>5 || J->FilaPedidos.X<15) return;
+	if(!J || !J->EnPuerto || J->SegundosViaje || Salud<=0 || J->TurnoCocina!=Version || Paso>6 || (Paso!=6 && J->FilaPedidos.X<15)) return;
 	const int32 Puesto=PuestoCocina();
 	const auto& R=CocinaJE::Menu[J->Receta];
-	const int Objetivo=Paso==0?1:Paso==1?(R.Paso?1:2):Paso==3?3:R.Paso?4:2;
+	const int Objetivo=Paso==6?5:Paso==0?1:Paso==1?(R.Paso?1:2):Paso==3?3:R.Paso?4:2;
 	if(Puesto!=Objetivo && !(Paso==0 && Puesto==2)) return;
-	if(Paso==0 && !J->FaseCocina)
+	// Reparte el plato entre los dos: cada uno recupera sus ingredientes y se divide el resto.
+	auto Cobrar=[&](int Extra)
+	{
+		const int Margen=R.Precio-J->Coste.X-J->Coste.Y;
+		bool Dos=false;
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->EsInvitado && IsValid(It->Cuerpo)) Dos=true;
+		const FIntPoint Pago=J->Coste+FIntPoint(Dos?Margen-Margen/2:Margen,Dos?Margen/2:0);
+		// Alternar el crédito impar para que no siempre lo reciba el anfitrión.
+		const int ParaInvitado=Dos ? (Extra+(J->Servidos%2))/2 : 0;
+		const FIntPoint Bono(Extra-ParaInvitado,ParaInvitado);
+		J->Creditos+=Pago+Bono;
+		UE_LOG(LogTemp,Display,TEXT("PEDIDO_RED base=%d propina=%d reparto=%d,%d auto=%d"),R.Precio,Extra,Bono.X,Bono.Y,Paso==6);
+		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+			It->ConfirmarVenta(It->EsInvitado?Pago.Y+Bono.Y:Pago.X+Bono.X,It->EsInvitado?Bono.Y:Bono.X);
+		J->Coste=FIntPoint::ZeroValue;
+		J->FaseCocina=0;
+	};
+	if(Paso==6)
+	{
+		// Autoservicio (PRUEBA): cualquier plato listo sirve. El cliente de la caja sigue esperando el suyo.
+		auto* Local=Puerto->Restaurante.Get();
+		if(J->FaseCocina!=3 || !Local || !Local->EsperaPedido()) return;
+		Cobrar((R.Precio*Local->Entregar()+50)/100);
+		J->ProximoAutos=0;
+	}
+	else if(Paso==0 && !J->FaseCocina)
 	{
 		CocinaJE::Despachar(J->FilaPedidos);
 		J->Receta=CocinaJE::Siguiente(J->Receta,J->CicloRed());
@@ -86,21 +173,9 @@ void AExploradorVeta::Cocinar_Implementation(int32 Version,uint8 Paso)
 	{
 		if(J->FilaPedidos.X<CocinaJE::EnCaja) return;
 		const int Extra=CocinaJE::Propina(J->Receta,J->FilaPedidos.X);
-		const int Margen=R.Precio-J->Coste.X-J->Coste.Y;
-		bool Dos=false;
-		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It) if(It->EsInvitado && IsValid(It->Cuerpo)) Dos=true;
-		const FIntPoint Pago=J->Coste+FIntPoint(Dos?Margen-Margen/2:Margen,Dos?Margen/2:0);
-		// Alternar el crédito impar para que no siempre lo reciba el anfitrión.
-		const int ParaInvitado=Dos ? (Extra+(J->Servidos%2))/2 : 0;
-		const FIntPoint Bono(Extra-ParaInvitado,ParaInvitado);
-		J->Creditos+=Pago+Bono;
-		UE_LOG(LogTemp,Display,TEXT("PEDIDO_RED base=%d propina=%d reparto=%d,%d"),R.Precio,Extra,Bono.X,Bono.Y);
+		Cobrar(Extra);
 		CocinaJE::Despachar(J->FilaPedidos);
-		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
-			It->ConfirmarVenta(It->EsInvitado?Pago.Y+Bono.Y:Pago.X+Bono.X,It->EsInvitado?Bono.Y:Bono.X);
-		J->Coste=FIntPoint::ZeroValue;
 		++J->Servidos;
-		J->FaseCocina=0;
 		J->Receta=CocinaJE::Siguiente(J->Receta,J->CicloRed());
 	}
 	else return;
@@ -117,6 +192,17 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 	if(!Puesto || !J) return false;
 	const bool EN=IdiomaJE::Ingles();
 	const auto& R=CocinaJE::Menu[J->Receta];
+	if(Puesto==5)
+	{
+		if(!Puerto->Restaurante->EsperaPedido()) return false;
+		if(J->FaseCocina!=3) Ayuda=EN?TEXT("Cook any dish and bring it here"):TEXT("Cocina cualquier plato y tráelo aquí");
+		else
+		{
+			Ayuda=EN?TEXT("[E] Hand over to-go order"):TEXT("[E] Entregar para llevar");
+			if(E) Cocinar(J->TurnoCocina,6);
+		}
+		return true;
+	}
 	if(Puesto!=3 && J->FilaPedidos.X<15)
 	{
 		Ayuda=EN?TEXT("Waiting for customers"):TEXT("Esperando clientes");

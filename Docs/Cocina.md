@@ -48,7 +48,7 @@ Las criaturas normales dejan su ingrediente al morir. En individual, la Polilla 
 
 Cada jugador recupera el valor de sus ingredientes y se reparte el margen a partes iguales con el compañero presente. Si ambos tienen el mismo ingrediente se usa primero el del preparador. La cuota mantiene sus aportaciones manuales.
 
-Las ranuras de patrulla conservan el pedido. Una cocción interrumpida vuelve al paso manual anterior. El formato VETA4 conserva los tiempos de la fila y permite cargar las tres versiones anteriores. Los pedidos antiguos de Eclipse doble ya preparados se pueden terminar.
+Las ranuras de patrulla conservan el pedido. Una cocción interrumpida vuelve al paso manual anterior. El formato VETA5 conserva los tiempos de la fila y los aspectos comprados, y permite cargar las cuatro versiones anteriores. Los pedidos antiguos de Eclipse doble ya preparados se pueden terminar.
 
 ## Prueba de red
 

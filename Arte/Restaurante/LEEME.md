@@ -10,7 +10,14 @@ estacionamiento, autoservicio y muelle; la nave de reparto está aparcada afuera
 | `je.NivelLocal` / `-NivelLocal=` | Oxidado | Pintura limpia, interior de Forja sin óxido |
 | `je.NivelNave` / `-NivelNave=` | Reparto oxidado | Alisio por fuera y Brújula por dentro, tal como estaban |
 
-Todavía no hay mejoras a la venta ni precios: lo deciden Fred y Jean. `-TiendaSinPlataforma` devuelve la tienda de
+Los dos aspectos se compran y quedan guardados. Los precios son **PROVISIONALES** y los deciden Fred y Jean: restaurante
+600 cr (`je.PrecioRestaurante`) y nave 900 cr (`je.PrecioNave`), ajustables en `[ConsoleVariables]` de
+`Config/DefaultEngine.ini`. Solo cambian el aspecto. En individual están en la terminal de la nave, pestaña MEJORAS. En
+patrulla se compran junto a esa terminal con **Y** (local) y **U** (nave): paga quien compra y lo ven los dos.
+`ARestauranteJE::AplicarMejoras` repinta en el momento. `-MejorasQA -UserDir=<perfil>` compra y guarda; al repetirla con el
+mismo perfil comprueba la carga (`MEJORAS_QA`).
+
+`-TiendaSinPlataforma` devuelve la tienda de
 antes y `-SinCapaOxido` quita el óxido de los interiores.
 
 ## Archivos
@@ -24,7 +31,9 @@ antes y `-SinCapaOxido` quita el óxido de los interiores.
 ## Autoservicio
 
 Con la tienda abierta llega un auto a la ventanilla de la cocina. Acepta cualquier plato terminado; paga el precio
-y una propina de 25 % si fue rápido o 10 % si tardó. En línea la tienda no ejecuta esta parte.
+y una propina de 25 % si fue rápido o 10 % si tardó. En patrulla el anfitrión mueve los
+autos y el invitado los refleja. Cualquiera de los dos entrega y el pago se reparte como en la caja. Se prueba con dos
+procesos y `-RedQA -CocinaQA -AutoservicioQA` (`PEDIDO_RED ... auto=1`, `ASPECTO_QA`).
 
 ## Pruebas
 

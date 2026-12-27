@@ -222,4 +222,4 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 
 ## Restaurante · Plataforma y nave de reparto
 
-[Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior queda guardado como nivel 1 (`je.NivelLocal`, `je.NivelNave`). Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`.
+[Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior es el nivel 1 y se compra (precios PROVISIONALES en `je.PrecioRestaurante` y `je.PrecioNave`); `je.NivelLocal` y `je.NivelNave` lo fuerzan. El autoservicio funciona también en patrulla. Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`.
