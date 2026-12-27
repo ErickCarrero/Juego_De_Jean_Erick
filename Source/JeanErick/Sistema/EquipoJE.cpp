@@ -111,6 +111,11 @@ UComponenteEquipoJE* UComponenteEquipoJE::Asegurar(AActor* Actor, const TCHAR* C
 	return E;
 }
 
+// La hoja sale del puño a 35 grados de los dedos. El ancla es el origen desde el que se mide el largo.
+const FVector UComponenteEquipoJE::AgarreAncla(2.39,3.57,-12.45);
+const FVector UComponenteEquipoJE::AgarreEje(-.5766,.0082,.8170);
+const FVector UComponenteEquipoJE::AgarreArriba(-.6587,.6849,-.3114);
+
 namespace
 {
 	/** Filo de un arma en el espacio de hand_r (cm). */
@@ -150,9 +155,10 @@ namespace
 				for (const FSoftSkinVertex& V : S.SoftVertices)
 				{
 					const FVector P = Mano.InverseTransformPosition(FVector(V.Position));
-					if (P.SizeSquared() > Mejor)
+					const float Lejos = FVector::DistSquared(P, UComponenteEquipoJE::AgarreAncla);
+					if (Lejos > Mejor)
 					{
-						Mejor = P.SizeSquared();
+						Mejor = Lejos;
 						H.Punta = P;
 					}
 				}
@@ -160,7 +166,7 @@ namespace
 			const float Largo = FMath::Sqrt(Mejor);
 			if (Largo > MangoJE + 20.f && Largo < 400.f)
 			{
-				H.Base = H.Punta / Largo * MangoJE;
+				H.Base = UComponenteEquipoJE::AgarreAncla + (H.Punta - UComponenteEquipoJE::AgarreAncla) / Largo * MangoJE;
 				H.bOk = true;
 			}
 		}
@@ -168,16 +174,17 @@ namespace
 		if (!H.bOk)
 		{
 			// Sin datos del editor (juego empaquetado): la katana de Filo medida en el editor (ver HOJA_MEDIDA en el log).
-			H.Punta = FVector(-104.1f, -2.4f, 14.2f);
-			if(Malla->GetName()==TEXT("SKM_Veta_Aguijon") || Malla->GetName()==TEXT("SKM_Veta_Colmillo")) H.Punta*=1.103;
-			if(Malla->GetName()==TEXT("SKM_Arma_Nodachi")) H.Punta*=1.237;
-			H.Base = H.Punta.GetSafeNormal() * MangoJE;
+			float Largo = 105.1f;
+			if(Malla->GetName()==TEXT("SKM_Veta_Aguijon") || Malla->GetName()==TEXT("SKM_Veta_Colmillo")) Largo*=1.103f;
+			if(Malla->GetName()==TEXT("SKM_Arma_Nodachi")) Largo*=1.237f;
+			H.Punta = UComponenteEquipoJE::AgarreAncla + UComponenteEquipoJE::AgarreEje * Largo;
+			H.Base = UComponenteEquipoJE::AgarreAncla + UComponenteEquipoJE::AgarreEje * MangoJE;
 			H.bOk = true;
 			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s sin datos del editor: se usa la katana de siempre"), *Malla->GetName());
 		}
 		else
 		{
-			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s punta=(%.1f, %.1f, %.1f) largo=%.1f cm"), *Malla->GetName(), H.Punta.X, H.Punta.Y, H.Punta.Z, H.Punta.Size());
+			UE_LOG(LogTemp, Display, TEXT("HOJA_MEDIDA %s punta=(%.1f, %.1f, %.1f) largo=%.1f cm"), *Malla->GetName(), H.Punta.X, H.Punta.Y, H.Punta.Z, FVector::Dist(H.Punta, UComponenteEquipoJE::AgarreAncla));
 		}
 		Medidas.Add(FSoftObjectPath(Malla), H);
 		return H;
@@ -262,13 +269,14 @@ void UComponenteEquipoJE::ColocarEnCintura(USkeletalMeshComponent* Cuerpo,USkele
 	const FTransform ManoRef = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Mano);
 	const FTransform PelvisActor = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, IPelvis) * Cuerpo->GetRelativeTransform();
 	const FHojaLocalJE H = MedirHoja(Malla);
-	const FVector Hoja = H.bOk ? H.Punta.GetSafeNormal() : FVector(-1.f, 0.f, 0.f);
+	const FVector Hoja = H.bOk ? (H.Punta - AgarreAncla).GetSafeNormal() : AgarreEje;
 	// En el espacio del personaje (X adelante, Y derecha, Z arriba).
 	const FVector Empunadura = PelvisActor.GetLocation() + Desplazamiento;
 	const FVector Hacia = FVector(-0.86f, -0.12f, -0.5f).GetSafeNormal();
-	const FQuat RotHoja = FRotationMatrix::MakeFromXZ(Hoja, FVector::UpVector).ToQuat();
+	const FQuat RotHoja = FRotationMatrix::MakeFromXZ(Hoja, AgarreArriba).ToQuat();
 	const FQuat RotDeseada = FRotationMatrix::MakeFromXZ(Hacia, FVector(0.f, -1.f, 0.f)).ToQuat();
-	const FTransform ManoActor(RotDeseada * RotHoja.Inverse(), Empunadura);
+	const FQuat GiroMano = RotDeseada * RotHoja.Inverse();
+	const FTransform ManoActor(GiroMano, Empunadura - GiroMano.RotateVector(AgarreAncla));
 	const FTransform Componente = ManoRef.Inverse() * ManoActor;
 	Arma->SetLeaderPoseComponent(nullptr);
 	Arma->AttachToComponent(Cuerpo, FAttachmentTransformRules::KeepWorldTransform, Pelvis);

@@ -76,7 +76,7 @@ def colgantes(p, w, f=1, atras=0, n=1):
             k = .6 if b.startswith('Bigote') else 1
             p.gira(b + l, x=(3.5 * sin(a) * f + atras * (1 if j else .8)) * k, y=3.0 * cos(a) * q * f * k)
     p.gira('Manto', x=4 * sin(w * n - .6) * f + atras * .25)
-    p.gira('ColaPez', z=26 * sin(w * n * 3) * max(.6, f)); p.gira('BranquiaI', z=9 * sin(w * n * 2), y=6 * sin(w * n)); p.gira('BranquiaD', z=-9 * sin(w * n * 2), y=-6 * sin(w * n))
+    p.gira('ColaPez', z=26 * sin(w * min(6, n * 3)) * max(.6, min(1.1, f))); p.gira('BranquiaI', z=9 * sin(w * n * 2), y=6 * sin(w * n)); p.gira('BranquiaD', z=-9 * sin(w * n * 2), y=-6 * sin(w * n))
     p.gira('Reloj', x=7 * sin(w * n + .5) * f)
 
 
@@ -227,7 +227,7 @@ class Cliente:
         s.pies(p, (0, 4 * aire, z + 7 * aire), (0, -3 * aire, z + 4 * aire), 24 * aire, 24 * aire)
         c = s.b['Carga']; an = {'Lumbrea': 12, 'Bruk': 22, 'Vexi': 12, 'Glorp': 15}[s.n]; ha = {'Lumbrea': (45, -12, 158), 'Bruk': (62, -14, 176), 'Vexi': (46, -10, 170), 'Glorp': (52, -6, 122)}[s.n]
         for l in 'ID':
-            r = V(s.b['ManoI']); m = r.lerp(V(ha), arr); m = m.lerp(V((an, c.y + 7, c.z - 5)), s01((t - .62) / .16)); d = V((.1, -.3, -1)).lerp(V((.2, -.1, 1)), arr).lerp(V((-.35, -1, .1)), s01((t - .62) / .16))
+            r = V(s.b['ManoI']); m = r.lerp(V(ha), arr); m = m.lerp(V((an, c.y + 7, c.z - 5)), s01((t - .62) / .16)); d = (V((.1, -.3, -1)).lerp(V((.2, -.1, 1)), arr) + V((0, -4 * arr * (1 - arr), 0))).lerp(V((-.35, -1, .1)), s01((t - .62) / .16))
             s.brazo(p, l, m, (1, .5, -.5), d)
             if s.n == 'Vexi': s.brazo(p, l, V(s.b['BajoManoI']).lerp(V((34, -16, 122)), arr), (1, .5, -.4), (.2, -.3, .3 + arr), True)
         rostro(p, 1 - .72 * arr, -.35 * arr, 1, .75 * arr); colgantes(p, t * TAU, 2, -22 * aire, 2); s.agua(p, t * TAU, .1)

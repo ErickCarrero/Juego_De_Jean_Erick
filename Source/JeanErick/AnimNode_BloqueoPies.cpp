@@ -14,6 +14,7 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && !Kit->EsArcher();
+	bEspada = bFilo && Kit->EnArmas() && !Manos && !bCarga;
 	for(int32 I=0;I<2;++I)
 	{
 		PesoFaena[I]=Kit && !bCarga && (!Manos || (I==0 && Kit->Trabajo.bPlato && Manos!=2)) ? FMath::SmoothStep(0.f,1.f,Kit->Trabajo.Peso[I]) : 0.f;
@@ -168,7 +169,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		if (bIzquierda && Cos < .94 && !Palma.IsNearlyZero() && !Antebrazo.IsNearlyZero())
 		{
 			const double Angulo = FMath::Acos(Cos);
-			const double Limite = FMath::DegreesToRadians(20.);
+			const double Limite = FMath::DegreesToRadians(bEspada ? 58. : 20.);
 			const FQuat Alinear = FQuat::FindBetweenNormals(Palma,Antebrazo);
 			const FQuat Correccion = FQuat::Slerp(FQuat::Identity,Alinear,FMath::Max(0.,1.-Limite/Angulo));
 			Ajuste = Correccion*Ajuste;
