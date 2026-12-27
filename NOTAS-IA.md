@@ -178,11 +178,13 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
+| Impactos | astra/impactos | AstraJE | Respuesta visual y sonora de enemigos |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Impactos | Sistema/EnemigoJE.*, MonstruoPrueba.cpp, KitFilo.cpp (pruebas), solo números de daño en HudFilo.cpp, sin tocar mando |
 
 ## Terminado
 
