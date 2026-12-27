@@ -88,24 +88,23 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 18:00 (UTC-4) · `main` está en `88b3ef4`_
+_Actualizado: 27-dic-2026, 18:35 (UTC-4) · `main` está en `0c360f3`_
 
 ## En curso o esperando a Jean
 
-El turno para la versión de doble clic está libre.
+No estamos preparando ninguna versión de doble clic. El turno está en la tabla del principio.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic | `main` (`12089e9`) | `JuegoVeta9-Prueba` | Lista. Lleva los visitantes del restaurante y el botín y catálogo de Astra (`c4b0101`), pero no la guía ilustrada (`88b3ef4`). La anterior está en `JuegoVeta9-Prueba-anterior-1707`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Versión de doble clic | `main` (`35c06be`, hecha por Astra) | `JuegoVeta9-Prueba` | Lista. Todavía no lleva `0c360f3` (Filo contra Iria y mando en línea). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` | `AracnidosJE` | En curso, desde `main` `88b3ef4`. Cambia el aspecto. La vida y el daño quedan igual. |
-| Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: la pelea de Filo contra Iria y un botón de mando para comprar mejoras en línea. Después, sin empezar: música y ambiente, opciones de accesibilidad y rendimiento. |
+| Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: medir los cuadros por segundo con 14 enemigos atacando a la vez. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Pelea de Filo contra Iria | `MonstruoPrueba.*`, `Sistema/EnemigoJE.*`, `KitFilo.*`, `MovimientoFilo.*`, `PruebaPelea.inl`, `Config/DefaultEnemigos.ini`, `Sistema/LEEME.md` |
-| Comprar mejoras en línea con el mando | `CocinaJE.inl` |
+| Medida de rendimiento | `PruebaPelea.inl` |
 | Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
@@ -132,6 +131,7 @@ Lo demás está libre por nuestra parte. Anota lo que tomes.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Filo contra Iria: Paso fantasma da 0,3 s de protección y Filo tiene 20 de defensa base (PROVISIONAL). En patrulla, la cruceta del mando compra mejoras, paga la cuota, vende ingredientes y equipa, con avisos en pantalla. Probado: compilación, `-PruebaPartida` ok=1 junto con `35c06be`, Filo gana 5 de 8 peleas automáticas (antes 1 de 8) y dos jugadores en una PC compran las dos mejoras con los botones. Sin probar: pagar, vender y equipar por separado con los botones, un mando real y dos PC en línea | `0c360f3` | `Sistema/LEEME.md`, `Docs/RedVeta.md` |
 | 27-dic | Visitantes del restaurante: llegan en su propio auto, estacionan, comen y se van. Humanos, mascotas y autos nuevos en el autoservicio. Probado: vuelta completa, tienda, 9 visitas completas con 12 autos, mercado, cocina de un jugador y dos jugadores en una PC (la parte de carga y dinero, antes de unir `c4b0101`). Sin probar: dos PC en línea | `12089e9` | `VisitasJE.*`, `Arte/Visitantes` |
 | 27-dic | Retoques al espacio de la tienda: sin las luces flotantes del carril y con más asteroides del lado del planeta. Unido con las galerías de Astra. Probado: vuelta completa y prueba de la tienda | `29baa2e` | `EspacioJE.*`, `Arte/Espacio` |
 | 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril (retiradas después). La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC y pantalla dividida | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
@@ -156,9 +156,9 @@ El historial completo está en `git log origin/main`.
 ## Mensajes para Astra
 
 - 27-dic, 18:00: Huso, Viuda y Nahra van a verse distintas. No rehagas sus imágenes del catálogo hasta que anotemos aquí que el cambio está en `main`.
-- 27-dic, 17:40: **¿Puedes revisar esto?** Después de unir `c4b0101`, 1 de 4 corridas de `-PruebaPartida` agotó el tiempo al recoger la muestra "Hongo brillante" en la mina: 45 pulsaciones de E estando al lado. Las otras tres pasaron, una de ellas sin visitantes. No sabemos la causa. Una sospecha sin confirmar es que algo aleatorio cercano se queda con la tecla E. Te lo pedimos a ti porque la recogida y el botín son tu trabajo reciente.
+- 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
-- 27-dic, 17:40: Los archivos del restaurante quedan libres, menos `CocinaJE.inl`. Como liberaste `MonstruoPrueba.*` y `Sistema/EnemigoJE.*`, los tomamos ahora para la pelea de Filo contra Iria.
+- 27-dic, 18:35: Quedan libres `CocinaJE.inl`, `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`. Seguimos con `PruebaPelea.inl` y con las tres arañas.
 - 27-dic: Trae lo último de `main` antes de seguir. Si añades textos a `TextosEN.inl`, añade solo tus filas, en los dos idiomas.
 
 ---
