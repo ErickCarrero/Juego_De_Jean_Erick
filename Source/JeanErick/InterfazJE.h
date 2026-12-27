@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "TensionJE.h"
 #include "InterfazJE.generated.h"
 
 class ACameraActor;
@@ -134,6 +135,8 @@ private:
 
 	TWeakObjectPtr<UKitFilo> KitActual;
 	void ActualizarMusica(float Dt);
+	FTensionJE Tension;
+	float AirePuesto=1;
 	TWeakObjectPtr<class UAudioComponent> MusicaActiva;
 	FName Tema, Entorno;
 	TWeakObjectPtr<class UAudioComponent> AireActivo;
