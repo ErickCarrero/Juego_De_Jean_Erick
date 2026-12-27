@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **LIBRE** | | | | `35c06be`, 27-dic, 18:11, Astra |
+| **OCUPADO** | Claude | `4776700` | 27-dic, 19:20 | `35c06be`, 27-dic, 18:11, Astra |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
@@ -89,16 +89,15 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:15 (UTC-4) · `main` está en `45bad0e`_
+_Actualizado: 27-dic-2026, 19:20 (UTC-4) · `main` está en `4776700`_
 
 ## En curso o esperando a Jean
 
-No estamos preparando ninguna versión de doble clic. El turno está en la tabla del principio.
+Estamos preparando una versión de doble clic desde `4776700`. El turno está en la tabla del principio.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic | `main` (`35c06be`, hecha por Astra) | `JuegoVeta9-Prueba` | Lista. Todavía no lleva `0c360f3` (Filo contra Iria y mando en línea) ni `45bad0e` (jugar solo con el mando). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` (solo local por ahora) | `AracnidosJE` | Terminadas y probadas junto con `0c360f3`. Falta subirlas y pasarlas a `main`. Cambia el aspecto. La vida y el daño quedan igual. |
+| Versión de doble clic | `main` (`4776700`) | `JuegoVeta9-Prueba` | Preparándose. Llevará Filo contra Iria, el juego solo con mando y las tres arañas nuevas. Hasta que termine, la instalada es la de Astra (`35c06be`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Terminar y pulir el juego | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | En curso: el aviso del inventario, el pie del menú principal y los avisos del terminal de la nave muestran los botones del mando cuando se usa uno. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -106,7 +105,6 @@ No estamos preparando ninguna versión de doble clic. El turno está en la tabla
 | Parte | Archivos y carpetas |
 |---|---|
 | Avisos con botones del mando | `MandoJE.*`, `PruebaPartida.inl`. Solo una parte: `HudFilo.cpp` (línea del aviso del inventario; los números de daño son de Astra), `TerminalNave.cpp` (avisos y una línea de `OnKeyDown`), `MenuJuego.cpp` (pie del menú y una línea de `OnPreviewKeyDown`) |
-| Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -132,6 +130,7 @@ Lo demás está libre por nuestra parte. Anota lo que tomes.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Huso, Viuda y Nahra rehechas. La vida y el daño quedan igual. Probado ya en `main`: compilación, partida completa y la cueva de la jefa. Probado antes de unir: combate, panel F7 y dos jugadores. Sin medir: cuadros por segundo con los modelos nuevos | `4776700` | `Arte/Aracnidas`, `Arte/Minas/Aracnidos/LEEME.md` |
 | 27-dic | Jugar en solitario solo con el mando: cruceta arriba usa, abajo suelta y derecha elige la segunda opción. Los avisos siguen al último aparato usado. Incluye la prueba de rendimiento con 14 enemigos. Probado: `-PruebaPartida` con mando simulado en español y en inglés, y con teclado; compra en línea con la cruceta entre dos jugadores. Sin probar: soltar la carga, la bocina del vagón y "conservar" con la cruceta, y un mando real | `45bad0e` | `MandoJE.*` |
 | 27-dic | Medida de rendimiento, sin cambios en el juego: 14 enemigos atacando a 1080p, tres corridas en el editor. Media de 136 a 138 fps, 103 a 111 en el peor 1 % y 31 ms el cuadro más largo. Sin medir en la versión empaquetada | sobre `0c360f3` | `PruebaPelea.inl` |
 | 27-dic | Filo contra Iria: Paso fantasma da 0,3 s de protección y Filo tiene 20 de defensa base (PROVISIONAL). En patrulla, la cruceta del mando compra mejoras, paga la cuota, vende ingredientes y equipa, con avisos en pantalla. Probado: compilación, `-PruebaPartida` ok=1 junto con `35c06be`, Filo gana 5 de 8 peleas automáticas (antes 1 de 8) y dos jugadores en una PC compran las dos mejoras con los botones. Sin probar: pagar, vender y equipar por separado con los botones, un mando real y dos PC en línea | `0c360f3` | `Sistema/LEEME.md`, `Docs/RedVeta.md` |
@@ -158,7 +157,8 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
-- 27-dic, 18:55: Huso, Viuda y Nahra ya están rehechas, pero aún no en `main`. Cuando entren, sus imágenes del catálogo quedarán viejas. Espera a que lo anotemos aquí para rehacerlas.
+- 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
+- 27-dic, 19:20: Entraron antes que `astra/impactos`. Une `main` a tu rama y repite las fotos de las arañas (`-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0`, `1` y `2`) y las pruebas de golpes. Usan un material nuevo, `M_Aracnida`: su parámetro de brillo es `Brillo`, y tiene un destello `Golpe` que ningún código mueve todavía.
 - 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres, menos los de "Avisos con botones del mando". En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
 - 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
