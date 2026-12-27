@@ -271,6 +271,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
 	float AlturaVuelo = 0.f;
 
+	/** Rapidez en el aire (cm/s). El jugador trota a 600 y corre a 800; en persecucion larga vuela un 30 % mas rapido. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
+	float VelocidadVuelo = 0.f;
+
 	/** Cuantas crias trae cada llamada en la primera fase (una mas por cada fase siguiente). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
 	float CriasPorLlamada = 0.f;
@@ -382,6 +386,8 @@ public:
 	/** Cae sin que nadie la golpee (las crias, cuando muere su madre). */
 	void Desplomar();
 	float VidaActual() const { return Vida; }
+	/** Segundos hasta que salga el golpe que esta avisando. */
+	float AvisoRestante() const { return EstaPreparando() ? Reloj : 0.f; }
 	/** Línea de estado para los ensayos de animación. */
 	FString ResumenQA() const { return FString::Printf(TEXT("estado=%d ataque=%d T=%.2f reloj=%.2f"),int32(Estado),Elegido,ProgresoTelegrafo(),Reloj); }
 	float VidaMaxima() const;
@@ -428,6 +434,13 @@ protected:
 	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const { return true; }
 	/** Mientras dure, ni se tambalea ni se aturde. */
 	virtual bool Firme() const { return false; }
+	float MultFase(int32 Que) const;
+	/** Se mueve por el aire con inercia: sustituye al andar, y todo desplazamiento pasa por DesplazarVuelo. */
+	virtual bool VueloLibre() const { return false; }
+	virtual void MoverEnVuelo(float Dt, APawn* Presa) {}
+	virtual void DesplazarVuelo(const FVector& Delta) {}
+	/** Camino por el suelo hacia un punto; sirve tambien para salir de un rincon volando. */
+	FVector RumboVeta(FVector Destino,FVector Directo);
 	/** Deja lo que hacia y se queda en su sitio estos segundos, sin ataque elegido. */
 	void Interrumpir(float Segundos);
 	APawn* PresaVeta() const { return Objetivo.Get(); }
@@ -516,7 +529,6 @@ private:
 	FVector DestinoRonda = FVector::ZeroVector;
 	FVector ControlAvance = FVector::ZeroVector;
 	TSharedPtr<struct FRutaVetaJE> RutaVeta;
-	FVector RumboVeta(FVector Destino,FVector Directo);
 	bool TramoVeta(FVector Desde,FVector Hasta,FVector& Final) const;
 	bool DentroDelTerritorio(const APawn* P) const;
 	void Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover);
@@ -534,7 +546,6 @@ private:
 	void ActualizarBarra();
 	void Stagger();
 	void RevisarFase();
-	float MultFase(int32 Que) const;
 	void CrearBarraJefe();
 	void QuitarBarraJefe();
 

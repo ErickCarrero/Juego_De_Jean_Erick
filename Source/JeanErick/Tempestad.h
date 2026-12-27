@@ -10,7 +10,9 @@ namespace Tempestad
 	constexpr float RecargaLluvia = 5.f;
 	// Blink: cifras de Bungie para Destiny 2 (6.2.0), en centímetros y segundos.
 	constexpr float BlinkLargo = 525.f;
-	constexpr float BlinkAlto = 250.f;
+	constexpr float BlinkBaja = 250.f;
+	// Subida PROVISIONAL, más alta que en Destiny (2,5 m), para llegar al techo de la nave desde un salto.
+	constexpr float BlinkAlto = 525.f;
 	constexpr float BlinkRecarga = 2.2f;
 	constexpr float DanoLluvia = 26.f;
 	constexpr int Hojas = 12;

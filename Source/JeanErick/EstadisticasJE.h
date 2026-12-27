@@ -35,7 +35,7 @@ namespace EstadisticasJE
 		Dato(TEXT("Golpe crítico"),UAtributosJE::GetMultCriticoAttribute(),Golpe,Golpe);
 		Dato(TEXT("Ritmo de ataque"),UAtributosJE::GetVelocidadAtaqueAttribute(),100,100);
 		Dato(TEXT("Trote cm/s"),UAtributosJE::GetVelocidadMovAttribute(),600,600);
-		Dato(TEXT("Salto cm/s"),UAtributosJE::GetMultSaltoAttribute(),Kit.ImpulsoSalto(),Kit.ImpulsoSalto());
+		Dato(TEXT("Salto cm/s"),UAtributosJE::GetMultSaltoAttribute(),780,780);
 		Dato(TEXT("Menos recarga"),UAtributosJE::GetReduccionEnfriamientoAttribute(),100,100);
 	}
 }

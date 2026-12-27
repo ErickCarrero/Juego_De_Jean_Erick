@@ -37,13 +37,14 @@ Con `-Bestias=Iria,Cria` el importador trae solo esas y no toca los assets de la
 
 - Iria: reina insecto con corona de hueso, dos guadañas y alas de vitral que lleva plegadas. La cría comparte materiales, alas y máscara.
 - Al 66 % de vida despega y pelea en el aire el resto del combate. Baja a tijera y embestida, sube para la salva y se clava en el suelo con el pulso: ahí y al aturdirla es cuando mejor se la alcanza.
-- El actor de Iria no deja el suelo: `AMonstruoPrueba::Volar` levanta la malla y la cápsula de golpes. Caminos, distancias y red siguen igual.
+- El actor de Iria marca el nivel sobre el que vuela (el suelo que pisa el jugador) y `AMonstruoPrueba::Volar` levanta desde ahí la malla y la cápsula de golpes. El anfitrión decide el movimiento; el invitado lo suaviza.
 - "Llamada de la colmena" (ataque 4, siempre el último) trae crías. Mueren con ella y no dan botín.
-- Panel F7: Iria tiene altura de vuelo, crías por llamada y máximo de crías. "Cría de Iria" tiene su propia fila. Con altura 0 no vuela.
+- Vuelo libre: `MoverEnVuelo` alterna pasadas cercanas y lejanas con inercia, persigue un 30 % más rápido si el jugador se aleja, sube y baja con el suelo que él pisa y cruza huecos. La carga es una pasada larga que lo atraviesa. El pulso la deja clavada en el suelo: es el momento de pegarle. Tras un aturdimiento no la vuelven a derribar en 3,2 s.
+- Panel F7: Iria tiene altura de vuelo, crías por llamada y máximo de crías. "Cría de Iria" tiene su propia fila. Con altura 0 no vuela. "Velocidad de vuelo" (680) es lo rápida que persigue; con 0 se queda flotando.
 - Clips: en tierra `Carga0-4`/`Ataque0-4`; en el aire, los mismos con `V` delante, más `Despegue`.
 
 Pruebas (con `-UserDir` temporal y `-AjustesEnemigos=<ini temporal>`):
 
 - `-SinMenu -ValidarVeta -PruebaPoses -Especie=4` (Iria, combate entero) y `-Especie=5` (cría).
-- `-SinMenu -PruebaPelea -PeleaParte=3 [-PeleaArcher]`: pelea medida contra Iria.
+- `-SinMenu -PruebaPelea -PeleaParte=3 [-PeleaArcher] [-PeleaBlink] [-PeleaNido] [-PeleaFotos]`: pelea medida contra Iria en la caverna abierta (o en su nido). `VUELO_QA` da rapidez, distancia y altura.
 - `-RedVeta -RedQA -RedIriaQA` en dos procesos: comparar `IRIA_RED` del anfitrión y del invitado.

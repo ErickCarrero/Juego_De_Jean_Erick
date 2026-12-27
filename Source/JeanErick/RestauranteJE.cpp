@@ -264,15 +264,15 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	Forja::Limite(this, FVector(-5735, 2180, 75), FVector(190, 430, 150)); Forja::Limite(this, FVector(-4875, 2170, 90), FVector(200, 500, 180));
 	Forja::Limite(this, FVector(1790, -2830, 170), FVector(270, 170, 340));
 	Forja::Limite(this, FVector(585, -2870, 40), FVector(880, 50, 80));
-	// Borde: la baranda se ve, el muro invisible llega más alto. Las esquinas van a 45 grados.
-	Muro(-5980, 2130, -3790, -3725, 1500); Muro(-5980, 2130, 2675, 2740, 1500);
-	Muro(-6640, -6575, -3130, 2080, 1500); Muro(2725, 2790, -3130, 2080, 1500);
+	// Borde: la baranda se ve, el muro invisible llega más alto que un doble Blink desde el techo de la nave. Las esquinas van a 45 grados.
+	Muro(-5980, 2130, -3790, -3725, 3000); Muro(-5980, 2130, 2675, 2740, 3000);
+	Muro(-6640, -6575, -3130, 2080, 3000); Muro(2725, 2790, -3130, 2080, 3000);
 	for (float SX : { -1.f, 1.f }) for (float SY : { -1.f, 1.f })
 	{
 		auto* B = NewObject<UBoxComponent>(this);
 		B->SetupAttachment(GetRootComponent());
-		B->InitBoxExtent(FVector(480, 32, 750));
-		B->SetRelativeLocationAndRotation(FVector(SX > 0 ? 2440 + 22 : -6290 - 22, SY > 0 ? 2390 + 22 : -3440 - 22, 750), FRotator(0, SX * SY > 0 ? -45 : 45, 0));
+		B->InitBoxExtent(FVector(480, 32, 1500));
+		B->SetRelativeLocationAndRotation(FVector(SX > 0 ? 2440 + 22 : -6290 - 22, SY > 0 ? 2390 + 22 : -3440 - 22, 1500), FRotator(0, SX * SY > 0 ? -45 : 45, 0));
 		B->SetCollisionProfileName(TEXT("BlockAll"));
 		B->SetGenerateOverlapEvents(false);
 		B->SetCanEverAffectNavigation(false);

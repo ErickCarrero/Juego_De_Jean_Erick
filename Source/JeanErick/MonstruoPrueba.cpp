@@ -218,7 +218,29 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 		const FVector L=GetActorRotation().UnrotateVector(Pasos.Ritmo);
 		Giro.Roll+=FMath::Clamp(float(L.Y)*.05f,-18.f,18.f);
 	}
-	if(Reina) Lugar.Z+=Altura/FMath::Max(.1f,float(GetActorScale3D().Z));
+	if(Reina)
+	{
+		const float Talla=FMath::Max(.1f,float(GetActorScale3D().Z));
+		// Se inclina hacia donde vuela, girando sobre su centro.
+		const FVector L=Volando ? GetActorRotation().UnrotateVector(Pasos.Ritmo) : FVector::ZeroVector;
+		LadeoVuelo=FMath::Lerp(LadeoVuelo,FVector(FMath::Clamp(float(L.X)*-.022f,-18.f,12.f),0,FMath::Clamp(float(L.Y)*.03f,-22.f,22.f)),1.f-FMath::Exp(-6.f*Dt));
+		Giro.Pitch+=LadeoVuelo.X; Giro.Roll+=LadeoVuelo.Z;
+		const FVector Centro(0,0,105);
+		Lugar+=Centro-FRotator(LadeoVuelo.X,0,LadeoVuelo.Z).RotateVector(Centro);
+		Lugar.Z+=Altura/Talla;
+		if(!HasAuthority())
+		{
+			// La posición llega a saltos por red: a la velocidad del vuelo se notaría.
+			const FVector Aqui=GetActorLocation();
+			const float Yaw=GetActorRotation().Yaw, K=1.f-FMath::Exp(-15.f*Dt);
+			if(LugarRed.IsZero() || FVector::DistSquared(LugarRed,Aqui)>FMath::Square(450.)) { LugarRed=Aqui; GiroRed=Yaw; }
+			LugarRed=FMath::Lerp(LugarRed,Aqui,K);
+			GiroRed+=FMath::FindDeltaAngleDegrees(GiroRed,Yaw)*K;
+			const FRotator Resto(0,FMath::FindDeltaAngleDegrees(Yaw,GiroRed),0);
+			Lugar=Resto.RotateVector(Lugar)+GetActorRotation().UnrotateVector(LugarRed-Aqui)/Talla;
+			Giro=(Resto.Quaternion()*Giro.Quaternion()).Rotator();
+		}
+	}
 	PielFauna->SetRelativeTransform(FTransform(FRotator(0,-90,0),FVector::ZeroVector,FVector(Escala))*FTransform(Giro,Lugar));
 
 	// La luz propia sube con el aviso del ataque y se apaga al morir.
@@ -495,6 +517,7 @@ void AMonstruoPrueba::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMonstruoPrueba,RangoVeta);
+	DOREPLIFETIME(AMonstruoPrueba,bPasadaAlta);
 }
 void AMonstruoPrueba::BeginPlay()
 {
@@ -684,6 +707,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		Dd->ColorSangre=FLinearColor(.62f,.02f,.17f);
 		// PROVISIONAL: vuelo desde la segunda fase y crías.
 		Dd->AlturaVuelo=125.f;
+		Dd->VelocidadVuelo=680.f;
 		Dd->CriasPorLlamada=2.f;
 		Dd->MaxCrias=4.f;
 	}
@@ -802,6 +826,8 @@ void ACriaIria::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 bool AMonstruoPrueba::PuedeUsar(const FAtaqueEnemigoJE& A) const
 {
+	// El pulso se clava en el suelo: no sirve sobre un hueco.
+	if(bEnAlto && A.Forma==EFormaAtaqueEnemigoJE::Area && !A.bLlama) return false;
 	return !A.bLlama || CriasVivas()<FMath::RoundToInt(D()->MaxCrias);
 }
 
@@ -839,7 +865,7 @@ void AMonstruoPrueba::LlamarCrias()
 		FHitResult H, Piso;
 		if(GetWorld()->SweepSingleByChannel(H,Centro,P,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(48),Q)
 			|| !GetWorld()->LineTraceSingleByChannel(Piso,P,P-FVector(0,0,700),ECC_Visibility,Q) || Piso.ImpactNormal.Z<.6f
-			|| FMath::Abs(Piso.ImpactPoint.Z-GetActorLocation().Z)>180.) continue;
+			|| FMath::Abs(Piso.ImpactPoint.Z-(VueloLibre() ? SueloAire : float(GetActorLocation().Z)))>180.) continue;
 		const FTransform T(FRotator(0,GetActorRotation().Yaw,0),Piso.ImpactPoint+FVector(0,0,30));
 		auto* C=GetWorld()->SpawnActorDeferred<ACriaIria>(ACriaIria::StaticClass(),T,GetOwner(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!C) continue;
@@ -852,6 +878,160 @@ void AMonstruoPrueba::LlamarCrias()
 		++Hechas;
 	}
 	UE_LOG(LogTemp,Display,TEXT("IRIA_CRIAS nuevas=%d de %d vivas=%d fase=%d"),Hechas,Quiere,CriasVivas(),FaseJefe+1);
+}
+
+bool AMonstruoPrueba::VueloLibre() const
+{
+	return HasAuthority() && EsReina() && bBestia && FaseJefe>0 && D() && ((D()->AlturaVuelo>0.f && D()->VelocidadVuelo>0.f) || bEnAlto) && !Despegando();
+}
+
+bool AMonstruoPrueba::SueloBajo(const FVector& P,float& Z) const
+{
+	FHitResult H;
+	if(!GetWorld()->LineTraceSingleByChannel(H,P+FVector(0,0,Altura+90.f),P-FVector(0,0,900),ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(SueloIria),false,this)) || H.bStartPenetrating) return false;
+	Z=H.ImpactPoint.Z;
+	return true;
+}
+
+void AMonstruoPrueba::DesplazarVuelo(const FVector& Delta)
+{
+	const float R=CapsulaCuerpo->GetScaledCapsuleRadius(), Mitad=CapsulaCuerpo->GetScaledCapsuleHalfHeight();
+	const FCollisionShape Volumen=FCollisionShape::MakeCapsule(R,FMath::Max(R,Mitad-6.f));
+	const FVector Eje(0,0,Altura+Mitad+6.f), Origen=GetActorLocation();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(VueloIria),false,this);
+	FVector P=Origen, Restante=Delta;
+	for(int32 I=0;I<3;++I)
+	{
+		FHitResult H;
+		if(!GetWorld()->SweepSingleByChannel(H,P+Eje,P+Eje+Restante,FQuat::Identity,ECC_Visibility,Volumen,Q)) { P+=Restante; break; }
+		if(H.bStartPenetrating)
+		{
+			// Subir junto a una cornisa puede rozarla: salir poco a poco.
+			P+=H.Normal.GetSafeNormal2D()*FMath::Min(H.PenetrationDepth+.5f,8.f);
+			continue;
+		}
+		P+=Restante*H.Time+H.Normal*.5f;
+		Restante=FVector::VectorPlaneProject(Restante*(1.f-H.Time),H.Normal);
+		if(Delta.Z==0.) Restante.Z=0;
+	}
+	if(Delta.Z==0.) P.Z=Origen.Z;
+	float Z=0.f;
+	// Nunca al otro lado de una chapa ni sobre un vacío del que no podría volver.
+	if(!SueloBajo(P,Z) || GetWorld()->LineTraceTestByChannel(Origen+Eje,P+Eje,ECC_Visibility,Q)) return;
+	SueloAire=Z;
+	SetActorLocation(P);
+}
+
+void AMonstruoPrueba::MoverEnVuelo(float Dt,APawn* Presa)
+{
+	using E=EEstadoEnemigoJE;
+	if(Dt<=0.f) return;
+	const int32 A=AtaqueElegido();
+	const float T=ProgresoTelegrafo();
+	const bool Avisa=Estado==E::Telegrafiando, Sale=Estado==E::Recuperando;
+	// Aturdida, muerta, sin presa o clavada por el pulso: baja al suelo.
+	const bool Abajo=!EstaVivo() || EstaAturdido() || Estado==E::Stagger || !Presa || D()->AlturaVuelo<=0.f || (A==3 && (Sale || (Avisa && T>=.86f)));
+	if(EstaAturdido()) bDerribada=true;
+	else if(bDerribada) { bDerribada=false; HastaFirme=Tiempo+3.2f; CambioPasada=0.f; }
+	if(Avisa || Sale) CambioPasada=0.f; // al terminar el ataque empieza una pasada nueva
+	const FVector Aqui=GetActorLocation();
+	FVector Meta=FVector::ZeroVector;
+	float Respuesta=Abajo ? 12.f : 2.8f, GiroVel=9.f;
+	if(!Abajo)
+	{
+		FVector Hacia=Presa->GetActorLocation()-Aqui; Hacia.Z=0;
+		const float Dist=float(Hacia.Size());
+		const FVector Frente=Dist>1.f ? Hacia/Dist : GetActorForwardVector(), Lado=FVector(-Frente.Y,Frente.X,0)*LadoPasada;
+		const float Crucero=D()->VelocidadVuelo*MultFase(0);
+		const FVector VelPresa=Presa->GetVelocity().GetClampedToMaxSize2D(800.)*FVector(1,1,0);
+		if(Estado==E::Persiguiendo)
+		{
+			if(Tiempo>=CambioPasada)
+			{
+				// Cada pasada cambia de lado y de distancia; la distancia decide qué ataque sale.
+				CambioPasada=Tiempo+FMath::FRandRange(1.5f,2.9f);
+				if(FMath::FRand()<.6f) LadoPasada*=-1.f;
+				const float S=FMath::FRand();
+				// Después de una pasada cercana siempre se abre.
+				RadioPasada=RadioPasada<300.f ? (S<.7f ? 430.f : 760.f) : S<.75f ? 185.f : S<.9f ? 430.f : 760.f;
+				bPasadaAlta=RadioPasada>400.f;
+			}
+			if(Tiempo<HastaRodeo) Meta=RumboVeta(Presa->GetActorLocation(),Frente)*Crucero*.8f;
+			else if(Dist>950.f) Meta=(Hacia+VelPresa*.45f).GetSafeNormal2D()*Crucero*1.3f;
+			else
+			{
+				const float Error=FMath::Clamp((Dist-RadioPasada)/240.f,-1.f,1.f);
+				const float Vuelta=FMath::Sqrt(1.f-.8f*Error*Error)*(RadioPasada<300.f ? .42f : .85f);
+				Meta=(Frente*Error+Lado*Vuelta)*Crucero+VelPresa*.5f;
+				Meta=Meta.GetClampedToMaxSize(Crucero*1.3f);
+			}
+		}
+		else if(Avisa)
+		{
+			Respuesta=5.f;
+			if(A==0) Meta=T<.7f ? Frente*FMath::Clamp((Dist-165.f)*3.f,-220.f,Crucero*.7f) : FVector::ZeroVector;
+			else if(A==1) { Meta=T<.55f ? Frente*-300.f+Lado*140.f : FVector::ZeroVector; GiroVel=T<.58f ? 9.f : 0.f; }
+			else if(A==2) Meta=Lado*Crucero*.6f;
+			else if(A==3) Meta=T<.35f ? Frente*FMath::Clamp((Dist-150.f)*2.f,0.f,300.f) : FVector::ZeroVector;
+			else Meta=Lado*Crucero*.4f;
+		}
+		else if(Estado==E::Atacando) GiroVel=0.f;
+		else if(Sale)
+		{
+			// Tras la pasada sigue de largo y luego da la vuelta.
+			if(A==1) { Meta=GetActorForwardVector()*Crucero*.75f; GiroVel=0.f; Respuesta=2.2f; }
+			else Meta=Lado*Crucero*(A==0 ? .3f : .6f)-Frente*Crucero*(A==0 ? .1f : .3f);
+		}
+		if(GiroVel>0.f && Dist>1.f) SetActorRotation(FMath::RInterpTo(GetActorRotation(),Frente.Rotation(),1.f,1.f-FMath::Exp(-GiroVel*Dt)));
+	}
+	if(Estado==E::Atacando) VelAire=GetActorForwardVector()*D()->VelocidadVuelo*1.5f; // la embestida la mueve la base
+	else
+	{
+		VelAire=FMath::Lerp(VelAire,Meta,1.f-FMath::Exp(-Respuesta*Dt));
+		const FVector Paso=VelAire*Dt;
+		if(!Paso.IsNearlyZero(.01))
+		{
+			DesplazarVuelo(Paso);
+			const float Hecho=float(FVector::Dist2D(Aqui,GetActorLocation()));
+			if(Hecho<Paso.Size2D()*.4 && VelAire.SizeSquared2D()>1.e4)
+			{
+				Trabada+=Dt;
+				VelAire*=FMath::Exp(-6.f*Dt);
+				if(Trabada>.25f && Tiempo>=HastaRodeo)
+				{
+					LadoPasada*=-1.f;
+					CambioPasada=Tiempo+1.2f;
+					// Si el paso directo no cabe, seguir el camino del suelo un momento.
+					if(Presa && FVector::Dist2D(Aqui,Presa->GetActorLocation())>420.) HastaRodeo=Tiempo+1.6f;
+					Trabada=0.f;
+				}
+			}
+			else Trabada=FMath::Max(0.f,Trabada-Dt);
+		}
+	}
+	// Nivel de vuelo: el suelo que pisa la presa, o el que tiene debajo si está más alto.
+	const FVector Ya=GetActorLocation();
+	if(!SueloBajo(Ya,SueloAire)) SueloAire=Ya.Z;
+	float Nivel=SueloAire;
+	if(!Abajo && Tiempo>=HastaRodeo)
+	{
+		float ZPresa=0.f;
+		FHitResult H;
+		const FVector C=Presa->GetActorLocation();
+		if(GetWorld()->LineTraceSingleByChannel(H,C,C-FVector(0,0,450),ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(SueloPresa),false,Presa))) ZPresa=H.ImpactPoint.Z;
+		else ZPresa=C.Z-90.f;
+		Nivel=FMath::Clamp(ZPresa,SueloAire,SueloAire+900.f);
+	}
+	const float Falta=Nivel-Ya.Z;
+	if(FMath::Abs(Falta)>.5f)
+	{
+		const float Sube=FMath::Clamp(Falta,-(Abajo ? 1900.f : 650.f)*Dt,(Ya.Z<SueloAire ? 900.f : 480.f)*Dt);
+		const float Mitad=CapsulaCuerpo->GetScaledCapsuleHalfHeight();
+		const FVector Alto=Ya+FVector(0,0,Altura+2.f*Mitad);
+		if(Sube<0.f || !GetWorld()->LineTraceTestByChannel(Alto-FVector(0,0,Mitad),Alto+FVector(0,0,Sube+20.f),ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(SubeIria),false,this)))
+			SetActorLocation(Ya+FVector(0,0,Sube));
+	}
+	bEnAlto=GetActorLocation().Z-SueloAire>45.f;
 }
 
 void AMonstruoPrueba::Volar(float Dt)
@@ -875,7 +1055,7 @@ void AMonstruoPrueba::Volar(float Dt)
 		}
 		const float H=D()->AlturaVuelo, T=ProgresoTelegrafo();
 		const int32 A=AtaqueElegido();
-		Meta=H; Rapidez=3.2f;
+		Meta=Estado==E::Quieto ? H*.45f : bPasadaAlta ? H*1.55f : H; Rapidez=3.2f;
 		if(Despegando()) { Meta=Reloj<.55f ? H : 0.f; Rapidez=6.f; }
 		else if(Estado==E::Telegrafiando)
 		{
@@ -890,6 +1070,9 @@ void AMonstruoPrueba::Volar(float Dt)
 	}
 	Altura=FMath::FInterpTo(Altura,Meta,Dt,Rapidez);
 	if(Meta<=0.f && Altura<.5f) Altura=0.f;
+	// En vuelo pasa por encima sin arrastrar al jugador. Los golpes no usan esta colisión.
+	const ECollisionResponse Choca=Altura>30.f ? ECR_Ignore : ECR_Block;
+	if(CapsulaCuerpo->GetCollisionResponseToChannel(ECC_Pawn)!=Choca) CapsulaCuerpo->SetCollisionResponseToChannel(ECC_Pawn,Choca);
 	CapsulaCuerpo->SetRelativeLocation(FVector(0,0,CapsulaCuerpo->GetUnscaledCapsuleHalfHeight()+Altura/FMath::Max(.1f,float(GetActorScale3D().Z))));
 }
 

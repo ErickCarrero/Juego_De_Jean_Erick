@@ -298,8 +298,6 @@ public:
 	void PrepararPruebaTecho();
 	void EfectosBlink(FVector Inicio,FVector Fin);
 	void OcultarBlink(bool Fuera);
-	/** Impulso del salto desde el suelo, en cm/s (PROVISIONAL). Archer cambia el doble salto por el Blink y salta más alto. */
-	float ImpulsoSalto() const { return bArcher ? 1000.f : 780.f; }
 	int32 CargasBlink() const { return BlinkCargas; }
 	/** De 1 a 0 tras recuperar las dos cargas. */
 	float AvisoBlink() const { return FMath::Clamp((FinAvisoBlink-Reloj)/.35f,0.f,1.f); }

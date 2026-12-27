@@ -19,9 +19,9 @@ El sangrado hace seis pulsos de 6. Tanto el fuego como el sangrado duran 3 s, co
 
 ## Blink
 
-Sigue las cifras publicadas por Bungie para Destiny 2 en la [actualización 6.2.0](https://destiny.bungie.org/patchnotes/203): 5,25 m de recorrido, hasta 2,5 m arriba o abajo según la mira, dos usos y recarga conjunta de 2,2 s con aviso. Corta la caída, conserva la horizontal y se detiene ante un obstáculo. Las constantes están en `Tempestad.h`. El humo, los aros y los sonidos son propios (`Arte/Archer/Tormenta/SonarBlink.py`).
+Sigue las cifras publicadas por Bungie para Destiny 2 en la [actualización 6.2.0](https://destiny.bungie.org/patchnotes/203): 5,25 m de recorrido, hasta 2,5 m abajo según la mira, dos usos y recarga conjunta de 2,2 s con aviso. Corta la caída, conserva la horizontal y se detiene ante un obstáculo. Las constantes están en `Tempestad.h`. El humo, los aros y los sonidos son propios (`Arte/Archer/Tormenta/SonarBlink.py`).
 
-Decisiones PROVISIONALES para la tercera persona: sale recto con la cámara entre -20° y 5°, y sin dirección de marcha sube 2,5 m. El Blink hacia arriba conserva la subida que quedara, para que pulsar pronto no reste altura. El salto desde el suelo de Archer usa 1000 cm/s (unos 5,1 m) en vez de los 780 de Filo, a petición de Jean, para alcanzar el techo de la nave (`ImpulsoSalto`). Filo conserva el doble salto. El salto umbral de la C no cambia.
+Decisiones PROVISIONALES para la tercera persona: sale recto con la cámara entre -20° y 5°, y sin dirección de marcha sube. A petición de Jean la subida llega a 5,25 m en vez de los 2,5 m de Destiny, para alcanzar el techo de la nave (`BlinkAlto`). El Blink hacia arriba conserva la subida que quedara, para que pulsar pronto no reste altura. Filo conserva el doble salto. El salto umbral de la C no cambia.
 
 El Blink se ejecuta dentro de `AJeanErickCharacter::CheckJumpInput`, así que el dueño lo predice y el servidor lo repite con sus propias cargas.
 

@@ -472,7 +472,7 @@
 {TEXT("En el aire · salta otra vez."), TEXT("In the air · jump again.")},
 {TEXT("2 usos   /   5,25 m"), TEXT("2 uses   /   5.25 m")},
 {TEXT("SUSTITUYE AL DOBLE SALTO"), TEXT("REPLACES DOUBLE JUMP")},
-{TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira sube o baja la llegada hasta 2,5 m. Corta la caída."), TEXT("Teleport the way you are moving, or straight up if you are not moving. Your aim raises or lowers the exit by up to 2.5 m. Stops your fall.")},
+{TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira lo sube hasta 5,25 m o lo baja hasta 2,5 m. Corta la caída."), TEXT("Teleport the way you are moving, or straight up if you are not moving. Your aim raises it by up to 5.25 m or lowers it by up to 2.5 m. Stops your fall.")},
 {TEXT("Los dos usos vuelven a la vez 2,2 s después del último. Un obstáculo te detiene antes."), TEXT("Both uses come back together 2.2 s after the last one. Obstacles stop you early.")},
 {TEXT("Salto"), TEXT("Jump")},
 {TEXT("Salto umbral"), TEXT("Umbral Step")},
