@@ -79,6 +79,7 @@ private:
 	TArray<TObjectPtr<UPointLightComponent>> Luces;
 	UPROPERTY()
 	TArray<TObjectPtr<UTextRenderComponent>> Carteles;
+	bool bRotulosEnIngles = false;
 
 	TArray<TWeakObjectPtr<AMonstruoPrueba>> Monstruos;
 };

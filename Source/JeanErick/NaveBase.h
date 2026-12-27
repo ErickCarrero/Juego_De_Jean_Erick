@@ -173,6 +173,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextRenderComponent> CartelCasillero;
+	bool bRotulosEnIngles = false;
+	void ActualizarRotulos();
 
 	// ---------- Bahia ----------
 	struct FModuloBahia

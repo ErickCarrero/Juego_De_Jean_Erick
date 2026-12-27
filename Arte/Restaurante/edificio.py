@@ -262,7 +262,7 @@ def letrero():
             q = V((0, q.y * .992, q.z * .955))
             p.cil((-8, q.y, q.z), 6.5, 7, 'Metal', eje='x', seg=10, bisel=1)
             p.torno((-11, q.y, q.z), [(4.6, 0), (4.6, 2), (3, 5.5), (0, 7)], 'LuzCalida', 10, eje='x', rot=(0, 180, 0))
-        p.texto('PUERTO MADERA', (-24, 0, 6), 128, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.6, separa=1.06)
+        p.texto('PUERTO DUDOSO', (-24, 0, 6), 128, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.6, separa=1.06)
         for S in (-1, 1):
             p.tubo([(-24, S * 560, -78), (-24, S * 150, -78)], 3.2, 'NeonRojo', lados=8)
             for q in (560, 355, 150):

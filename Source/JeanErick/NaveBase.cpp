@@ -4,6 +4,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "AudioJE.h"
 #include "Forja.h"
+#include "IdiomaJE.h"
 #include "ArteOrbital.h"
 
 #include "MuestraVendible.h"
@@ -799,15 +800,15 @@ void ANaveBase::PintarModulo(int32 i)
 	LucesModulo[i]->SetIntensity(bReal ? 6.f : (bHay ? 1.5f : 0.f));
 	if (!bHay)
 	{
-		NombresModulo[i]->SetText(FText::FromString(TEXT("LIBRE")));
+		NombresModulo[i]->SetText(IdiomaJE::Texto(TEXT("LIBRE")));
 		NombresModulo[i]->SetTextRenderColor(FColor(90, 110, 130));
 		EstadosModulo[i]->SetText(FText::GetEmpty());
 		return;
 	}
 	const FMejoraNaveJE& D = Modulos[i].Datos;
-	NombresModulo[i]->SetText(FText::FromString(D.Id.ToString().ToUpper()));
+	NombresModulo[i]->SetText(IdiomaJE::Texto(D.Id.ToString().ToUpper()));
 	NombresModulo[i]->SetTextRenderColor(bReal ? FColor(255, 225, 160) : Color.ToFColor(true));
-	EstadosModulo[i]->SetText(FText::FromString(bReal ? TEXT("INSTALADO") : (Modulos[i].TInstalar >= 0.f ? TEXT("INSTALANDO") : FString::Printf(TEXT("%d cr"), D.Precio))));
+	EstadosModulo[i]->SetText(IdiomaJE::Texto(bReal ? TEXT("INSTALADO") : (Modulos[i].TInstalar >= 0.f ? TEXT("INSTALANDO") : FString::Printf(TEXT("%d cr"), D.Precio))));
 	EstadosModulo[i]->SetTextRenderColor(bReal ? FColor(140, 255, 170) : FColor(200, 220, 235));
 }
 
@@ -1015,6 +1016,7 @@ void ANaveBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	if (bRotulosEnIngles != IdiomaJE::Ingles()) ActualizarRotulos();
 	Forja::Horizonte(this,PlanetaF9.Get(),true);
 	Forja::Trafico(TransporteF9.Get(),SondaF9.Get(),Tiempo,true);
 	if(PilotoF9.IsValid())
@@ -1149,7 +1151,7 @@ FString ANaveBase::UltimaGuardada() const
 
 void ANaveBase::ActualizarCartelCasillero()
 {
-	CartelCasillero->SetText(FText::FromString(FString::Printf(TEXT("CASILLERO  %d/%d"), NumGuardadas(), NumCasillas)));
+	CartelCasillero->SetText(FText::FromString(JE_FORMATO("CASILLERO  %d/%d", "LOCKER  %d/%d", NumGuardadas(), NumCasillas)));
 }
 
 // ---------- Mundos y consola del centro ----------
@@ -1168,13 +1170,13 @@ namespace
 		const TCHAR* Descripcion;
 	};
 
-	// Puerto Madera (la tienda) y Veta-9 (las minas) ya se pueden visitar; los demas son de prueba
+	// Puerto Dudoso (la tienda) y Nadir (el planeta de la Mina Tragahombres) ya se pueden visitar; los demas son de prueba
 	// y vendran con los dibujos.
 	const FMundo Mundos[] = {
-		{ TEXT("Puerto Madera"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f,
-			TEXT("Continentes verdes, mares azules y polos helados. Aqui esta tu tienda.") },
-		{ TEXT("Veta-9"),        FLinearColor(0.55f, 0.30f, 0.12f), FLinearColor(0.02f, 0.75f, 0.70f), 3.6f, -0.05f, 0.f, 0.f,
-			TEXT("Último turno · La colonia dejó de responder. Derrota al Centinela del taladro y a Iria en las profundidades.") },
+		{ TEXT("Puerto Dudoso"), FLinearColor(0.25f, 1.0f, 0.45f), FLinearColor(0.05f, 0.35f, 1.0f), 2.5f, 0.10f, 1.f, 0.f,
+			TEXT("Continentes verdes, mares azules y polos helados. Aquí está tu tienda.") },
+		{ TEXT("Nadir"),         FLinearColor(0.55f, 0.30f, 0.12f), FLinearColor(0.02f, 0.75f, 0.70f), 3.6f, -0.05f, 0.f, 0.f,
+			TEXT("Mina Tragahombres · La colonia dejó de responder. Derrota al Centinela del taladro y a Iria en las profundidades.") },
 		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f,
 			TEXT("Tierra naranja y mares oscuros, sin hielo.") },
 		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f,
@@ -1404,7 +1406,7 @@ int32 ANaveBase::BuscarMundo(const FString& Texto) const
 	}
 	for (int32 i = 0; i < NumMundos(); ++i)
 	{
-		if (FString(Mundos[i].Nombre).StartsWith(Texto, ESearchCase::IgnoreCase))
+		if (FString(Mundos[i].Nombre).StartsWith(Texto, ESearchCase::IgnoreCase) || IdiomaJE::Tr(Mundos[i].Nombre).StartsWith(Texto, ESearchCase::IgnoreCase))
 		{
 			return i;
 		}
@@ -1424,7 +1426,21 @@ void ANaveBase::FijarMundoActual(int32 i)
 		return;
 	}
 	Mundo = i;
-	Carteles[1]->SetText(FText::FromString(i == MundoMinas ? TEXT("SALIR A VETA-9") : TEXT("A LA TIENDA")));
+	ActualizarRotulos();
+	PintarHolograma();
+}
+
+/** Carteles del interior. Se llama al empezar, al cambiar de mundo y al cambiar de idioma. */
+void ANaveBase::ActualizarRotulos()
+{
+	bRotulosEnIngles = IdiomaJE::Ingles();
+	Carteles[0]->SetText(IdiomaJE::Texto(TEXT("MEJORAS DE LA NAVE")));
+	Carteles[1]->SetText(IdiomaJE::Texto(Mundo == MundoMinas ? TEXT("SALIR A NADIR") : TEXT("A LA TIENDA")));
+	Carteles[2]->SetText(IdiomaJE::Texto(TEXT("ARMADURA")));
+	Carteles[3]->SetText(IdiomaJE::Texto(TEXT("ARMAS")));
+	Carteles[6]->SetText(IdiomaJE::Texto(TEXT("BAHIA DE INSTALACIONES")));
+	for (int32 i = 0; i < NombresModulo.Num(); ++i) PintarModulo(i);
+	ActualizarCartelCasillero();
 	PintarHolograma();
 }
 
@@ -1453,8 +1469,8 @@ void ANaveBase::PintarHolograma()
 	}
 	LuzHolograma->SetLightColor(M.Tierra * 0.5f + M.Mar * 0.5f);
 	const FString Texto = Mostrar != RumboElegido
-		? FString::Printf(TEXT("Viendo: %s"), M.Nombre)
-		: (RumboElegido == Mundo ? FString::Printf(TEXT("%s  (aqui estas)"), M.Nombre) : FString::Printf(TEXT("Rumbo: %s"), M.Nombre));
+		? JE_FORMATO("Viendo: %s", "Viewing: %s", *IdiomaJE::Tr(M.Nombre))
+		: (RumboElegido == Mundo ? JE_FORMATO("%s  (aquí estás)", "%s  (you are here)", *IdiomaJE::Tr(M.Nombre)) : JE_FORMATO("Rumbo: %s", "Course: %s", *IdiomaJE::Tr(M.Nombre)));
 	Carteles[4]->SetText(FText::FromString(Texto));
 	Carteles[4]->SetTextRenderColor(M.Tierra.ToFColor(true));
 }

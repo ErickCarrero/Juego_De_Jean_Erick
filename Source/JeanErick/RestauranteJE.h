@@ -33,6 +33,8 @@ public:
 	static void AplicarMejoras(ANaveTiendaBlockout* Tienda, bool bLocal, bool bNave);
 	/** Quita el óxido de los materiales propios de una pieza. */
 	static void Limpiar(UMeshComponent* Pieza);
+	/** Pone las letras de una pieza (malla SM_L_<Pieza>ES o EN) en el idioma elegido. */
+	static bool PonerLetras(UStaticMeshComponent* Letras, const TCHAR* Pieza);
 	/** Capa de óxido sobre los muebles y paneles que ya existen. No toca personajes, comida ni luces. */
 	static void Envejecer(AActor* Lugar, float Oxido, float Suciedad);
 
@@ -84,6 +86,8 @@ private:
 
 	TArray<FAuto> Autos;
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Flotan;
+	TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, FString>> Rotulos;
+	bool bRotulosEnIngles = false;
 	TArray<FVector> FlotanBase;
 	TWeakObjectPtr<ANaveTiendaBlockout> Local;
 	TWeakObjectPtr<UPointLightComponent> LuzLetrero;

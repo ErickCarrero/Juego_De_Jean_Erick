@@ -3,6 +3,7 @@
 #include "AracnidoVeta.h"
 #include "Async/Async.h"
 #include "EnemigoJE.h"
+#include "../IdiomaJE.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -153,7 +154,7 @@ namespace
 		{
 			const A& Este = Original->Ataques[I];
 			const bool Disparo = Tira(Tipo) || Este.bEsquirla;
-			Grupo(TEXT("Ataque: ") + Este.Nombre.ToString(), TEXT("Attack: ") + Este.Nombre.ToString());
+			Grupo(TEXT("Ataque: ") + Este.Nombre.ToString(), TEXT("Attack: ") + IdiomaJE::Tr(Este.Nombre.ToString()));
 			auto Ataque = [&](const TCHAR* Clave, const TCHAR* ES, const TCHAR* EN, float A::* M, float Min, float Max, float Paso, const TCHAR* U = TEXT(""))
 			{
 				auto& P = Base(FString::Printf(TEXT("Ataque%d.%s"), I, Clave), ES, EN, Min, Max, Paso, U);

@@ -59,6 +59,9 @@ public:
 private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Pieles;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Letras;
+	bool bLetrasEnIngles = false;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> Raiz;

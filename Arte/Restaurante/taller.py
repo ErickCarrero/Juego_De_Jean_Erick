@@ -7,6 +7,11 @@ from mathutils import Vector as V, Matrix as M, Euler
 from pathlib import Path
 
 D = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
+# Las letras se exportan aparte para poder cambiarlas de idioma en el juego.
+# None = pieza completa (fotos); 'sin' = pieza sin letras; 'ES' / 'EN' = solo las letras de ese idioma.
+LETRAS = None
+ROTULOS_EN = {'PUERTO DUDOSO': 'PORT DUBIOUS', 'PARA LLEVAR': 'TAKEOUT', 'MUELLE 1': 'DOCK 1', 'PEDIDOS': 'ORDERS',
+              'REPARTO ESPACIAL': 'SPACE DELIVERY', 'REPARTO': 'DELIVERY', 'A DOMICILIO': 'WE DELIVER', 'PD-01': 'PD-01'}
 TEXEL = 256.0          # cm que cubre una repetición de textura
 AZAR = random.Random(20261226)
 COLORES = {            # solo para los renders de revisión: el color real está en los materiales de Unreal
@@ -29,7 +34,7 @@ def giro(r):
 
 class Pieza:
     def __init__(s, nombre):
-        s.nombre, s.bm = nombre, bmesh.new()
+        s.nombre, s.bm = nombre + (LETRAS if LETRAS in ('ES', 'EN') else ''), bmesh.new()
         s.uv = s.bm.loops.layers.uv.new('UVMap')
         s.mats = []
         s.pila = [M.Identity(4)]
@@ -51,11 +56,14 @@ class Pieza:
             s.mats.append(mat)
         return s.mats.index(mat)
 
-    def sumar(s, b, mat, mat4=None, proyectar=True, liso=True):
+    def sumar(s, b, mat, mat4=None, proyectar=True, liso=True, letra=False):
         """Une b (en espacio local, ya con Y invertida). La UV se proyecta por cara antes de girar la pieza."""
-        idx = s.ranura(mat)
         uv = b.loops.layers.uv.verify()
         du, dv = AZAR.random(), AZAR.random()
+        if LETRAS and letra != (LETRAS != 'sin'):
+            b.free()
+            return
+        idx = s.ranura(mat)
         b.normal_update()
         if proyectar:
             for f in b.faces:
@@ -257,6 +265,8 @@ class Pieza:
 
     def texto(s, t, c, alto, mat, grosor=4, rot=(0, 0, 0), fuente=None, bisel=.6, separa=1.0):
         """Letras que miran hacia -X (rot yaw para girarlas)."""
+        if LETRAS == 'EN':
+            t = ROTULOS_EN[t]
         cu = bpy.data.curves.new('t', 'FONT')
         cu.body, cu.size, cu.extrude, cu.bevel_depth = t, alto, grosor / 2, bisel
         cu.align_x, cu.align_y, cu.space_character, cu.resolution_u = 'CENTER', 'CENTER', separa, 4
@@ -270,7 +280,7 @@ class Pieza:
         bpy.data.objects.remove(o); bpy.data.curves.remove(cu)
         # El texto nace en XY mirando a +Z: se levanta para mirar a -X con la lectura de izquierda a derecha.
         G = M(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-        s.sumar(b, mat, M.Translation(y(c)) @ giro(rot) @ G, liso=False)
+        s.sumar(b, mat, M.Translation(y(c)) @ giro(rot) @ G, liso=False, letra=True)
 
     def tornillos(s, a, b, n, r=2.2, mat='Metal', hacia=(-1, 0, 0), alto=1.4):
         a, b, h = V(a), V(b), V(hacia).normalized()
@@ -311,7 +321,9 @@ class Pieza:
         w = o.modifiers.new('Normales', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
         bpy.ops.object.modifier_apply(modifier=w.name)
         me = o.data
-        me.color_attributes.new('Sombra', 'BYTE_COLOR', 'CORNER')
+        ca = me.color_attributes.new('Sombra', 'BYTE_COLOR', 'CORNER')
+        for d in ca.data:
+            d.color = (1, 1, 1, 1)
         me.color_attributes.active_color_index = 0
         me.color_attributes.render_color_index = 0
         if ao:

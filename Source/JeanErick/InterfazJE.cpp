@@ -116,6 +116,9 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Ingles"),O.bIngles,GGameUserSettingsIni);
+#if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("IdiomaEN")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="))) O.bIngles=true;
+#endif
 			GConfig->GetFloat(SeccionOpciones,TEXT("TamanoTexto"),O.TamanoTexto,GGameUserSettingsIni);
 			GConfig->GetInt(SeccionOpciones,TEXT("Dificultad"),O.Dificultad,GGameUserSettingsIni);
 			O.TamanoTexto = FMath::Clamp(O.TamanoTexto, 1.f, 1.3f);
@@ -1934,7 +1937,7 @@ void UInterfazJE::AjustarLab(ELab Pag,int32 Id,float Valor)
 			M->LlavesPrueba[Id]=FMath::RoundToInt(FMath::Clamp(Valor,0.f,999.f));
 			return;
 		}
-		ResultadoPrueba=IdiomaJE::Ingles()?TEXT("Load Veta-9 first"):TEXT("Primero carga Veta-9");
+		ResultadoPrueba=IdiomaJE::Ingles()?TEXT("Load Nadir first"):TEXT("Primero carga Nadir");
 		break;
 	case ELab::Atributos:
 		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
@@ -2070,7 +2073,7 @@ FText UInterfazJE::Diagnostico() const
 		case UKitFilo::EZona::Sala: Lugar=TEXT("Dojo"); break;
 		case UKitFilo::EZona::Nave: Lugar=EN?TEXT("Ship"):TEXT("Nave"); break;
 		case UKitFilo::EZona::Tienda: Lugar=EN?TEXT("Shop"):TEXT("Tienda"); break;
-		case UKitFilo::EZona::Veta: Lugar=TEXT("Veta-9"); break;
+		case UKitFilo::EZona::Veta: Lugar=TEXT("Nadir"); break;
 	}
 	const FString Estado=GetWorld()->GetNetMode()==NM_Standalone?JE_FORMATO("\n%s x%.2f    /    Daño recibido %s    /    Recargas %s    /    Tiempo x%.2f","\n%s x%.2f    /    Damage taken %s    /    Cooldowns %s    /    Time x%.2f",
 		K->VueloLab?(EN?TEXT("Flight"):TEXT("Vuelo")):(EN?TEXT("Ground"):TEXT("Suelo")),K->RapidezLab,K->InmortalLab?TEXT("OFF"):TEXT("ON"),K->SinRecargaLab?TEXT("OFF"):TEXT("ON"),UGameplayStatics::GetGlobalTimeDilation(this)):FString();
@@ -2104,7 +2107,7 @@ void UInterfazJE::Probar(EPrueba Accion)
 			ResultadoPrueba=It->Pacifico()?(EN?TEXT("Peaceful mode on"):TEXT("Modo pacífico activo")):(EN?TEXT("Peaceful mode off"):TEXT("Modo pacífico desactivado"));
 			return;
 		}
-		ResultadoPrueba=EN?TEXT("Load Veta-9 first"):TEXT("Primero carga Veta-9");
+		ResultadoPrueba=EN?TEXT("Load Nadir first"):TEXT("Primero carga Nadir");
 		return;
 	case EPrueba::Marcar:
 	case EPrueba::Inicio:

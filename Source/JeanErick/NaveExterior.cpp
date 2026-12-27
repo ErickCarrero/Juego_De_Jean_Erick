@@ -1,5 +1,6 @@
 #include "NaveExterior.h"
 #include "Distrito.h"
+#include "IdiomaJE.h"
 #include "RestauranteJE.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -296,6 +297,7 @@ void ANaveExterior::Vestir()
 {
 	for (auto& C : Pieles) if (C) C->DestroyComponent();
 	Pieles.Reset();
+	Letras = nullptr;
 	if (Techo)
 	{
 		Lotes.Remove(Techo);
@@ -423,6 +425,17 @@ bool ANaveExterior::ArmarReparto()
 		C->SetCanEverAffectNavigation(false);
 		C->RegisterComponent();
 	}
+	Letras = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), TEXT("RepartoLetras")));
+	Pieles.Add(Letras);
+	Letras->SetMobility(EComponentMobility::Movable);
+	Letras->SetupAttachment(Cuerpo.Get());
+	Letras->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Letras->SetGenerateOverlapEvents(false);
+	Letras->SetCanEverAffectNavigation(false);
+	Letras->SetCastShadow(false);
+	bLetrasEnIngles = IdiomaJE::Ingles();
+	ARestauranteJE::PonerLetras(Letras, TEXT("Reparto"));
+	Letras->RegisterComponent();
 	UE_LOG(LogTemp, Display, TEXT("REPARTO_NAVE piezas=%d"), int32(UE_ARRAY_COUNT(Partes)));
 	return true;
 }
@@ -431,6 +444,11 @@ void ANaveExterior::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	if (Letras && bLetrasEnIngles != IdiomaJE::Ingles())
+	{
+		bLetrasEnIngles = IdiomaJE::Ingles();
+		ARestauranteJE::PonerLetras(Letras, TEXT("Reparto"));
+	}
 	if (!Llamas || LlamasBase.Num() == 0)
 	{
 		return;

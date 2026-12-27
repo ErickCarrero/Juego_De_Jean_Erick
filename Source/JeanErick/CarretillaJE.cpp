@@ -435,9 +435,9 @@ int32 ACarretillaJE::Descargar(ANaveBase* Nave)
 FString ACarretillaJE::EstadoCarga() const
 {
 	FString Estado=JE_FORMATO("Vagón   %d/%d", "Cart   %d/%d",Cantidad(),Capacidad);
-	if(Robada.IsValid()) Estado+=FString::Printf(TEXT("   ·   ¡Recupera %s!  %.1f s"),*Robada->Nombre,8.f-TiempoHuida);
+	if(Robada.IsValid()) Estado+=JE_FORMATO("   ·   ¡Recupera %s!  %.1f s", "   ·   Get the %s back!  %.1f s",*IdiomaJE::Tr(Robada->Nombre),8.f-TiempoHuida);
 	else if(Intento>0) Estado+=JE_FORMATO("   ·   ¡Robo!  %.1f s", "   ·   Theft!  %.1f s",2.5f-Intento);
-	else if(Ladron.IsValid()) Estado+=TEXT("   ·   ¡Defiende la carga!");
+	else if(Ladron.IsValid()) Estado+=IdiomaJE::Tr(TEXT("   ·   ¡Defiende la carga!"));
 	return Estado;
 }
 

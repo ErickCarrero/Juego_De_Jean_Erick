@@ -43,7 +43,7 @@ def casco():
         # Rótulo de reparto a cada lado.
         with p.en((-390, S * (AN + 3), 424), (0, 0, 90 if S < 0 else -90)):
             p.caja((-2, 0, 0), (8, 640, 128), 'Teal', bisel=3); p.caja((-5, 0, 0), (6, 620, 110), 'TelaClara', bisel=2)
-            p.texto('PUERTO MADERA', (-11, 0, 16), 52, 'Rojo', grosor=5, fuente=FUENTE, bisel=.6, separa=1.03)
+            p.texto('PUERTO DUDOSO', (-11, 0, 16), 52, 'Rojo', grosor=5, fuente=FUENTE, bisel=.6, separa=1.03)
             p.texto('REPARTO ESPACIAL', (-11, 0, -34), 27, 'Teal', grosor=4, fuente=FUENTE, bisel=.4, separa=1.08)
     techo_ = [[(x, AN * cos(a) * 1.0, 556 + 62 * sin(a) ** .8) for a in [pi * i / 20 for i in range(21)]] + [(x, -AN, 540), (x, AN, 540)] for x in (COLA + 12, FIN)]
     p.piel(techo_, 'Metal')
@@ -100,7 +100,7 @@ def casco():
         a = [(NARIZ + 252, yy, 142 + k * 13 + 14 * (yy / 130) ** 2) for yy in (-130, -90, -45, 0, 45, 90, 130)]
         p.barrer(a, [(-4, -4), (4, -3), (5, 0), (4, 3), (-4, 4)], 'Metal' if k % 2 else 'Negro')
     p.barrer([(NARIZ + 120, -372, 60), (NARIZ + 236, -322, 58), (NARIZ + 282, -150, 54), (NARIZ + 276, 0, 58), (NARIZ + 286, 160, 50), (NARIZ + 240, 322, 60), (NARIZ + 120, 372, 60)], [(-12, -24), (10, -24), (18, -12), (18, 12), (10, 24), (-12, 24)], 'Metal')
-    p.caja((NARIZ + 298, 0, 56), (6, 130, 34), 'TelaClara', bisel=2); p.texto('PM-01', (NARIZ + 303, 0, 56), 25, 'Negro', grosor=3, rot=(0, 0, 180), fuente=FUENTE, bisel=.2)
+    p.caja((NARIZ + 298, 0, 56), (6, 130, 34), 'TelaClara', bisel=2); p.texto('PD-01', (NARIZ + 303, 0, 56), 25, 'Negro', grosor=3, rot=(0, 0, 180), fuente=FUENTE, bisel=.2)
     # Techo: letrero con campana de reparto, balizas, aire, antena y red con bultos.
     with p.en((-300, 0, 612)):
         for x in (-190, 190):

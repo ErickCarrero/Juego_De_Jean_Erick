@@ -215,7 +215,7 @@ void AClienteNave::IniciarEmpleado(ANaveTiendaBlockout* InNave)
 
 void AClienteNave::Decir(const FString& Texto, float Segundos)
 {
-	Globo->SetText(FText::FromString(Texto));
+	Globo->SetText(IdiomaJE::Texto(Texto));
 	Globo->SetVisibility(true);
 	TiempoGlobo = Segundos;
 }
@@ -371,7 +371,7 @@ void AClienteNave::Llegar()
 		Exhibidor = N->ReservarExhibidor(Prefiere);
 		if (Exhibidor == INDEX_NONE)
 		{
-			Decir(TEXT("Hmm... no hay nada para mi"));
+			Decir(TEXT("Hmm... no hay nada para mí"));
 			Irse();
 		}
 		else
@@ -401,7 +401,7 @@ void AClienteNave::Llegar()
 			Exhibidor = INDEX_NONE; // ya no lo tiene reservado
 			Precio = N->PrecioDe(Muestra);
 			Muestra->Encerrar(Raiz, GetActorLocation() + GetActorForwardVector() * Modelos[Modelo].Carga.X + FVector(0.f, 0.f, Modelos[Modelo].Carga.Y));
-			Decir(Muestra->Nombre == Prefiere ? TEXT("Justo lo que buscaba!") : TEXT("Me lo llevo"));
+			Decir(Muestra->Nombre == Prefiere ? TEXT("¡Justo lo que buscaba!") : TEXT("Me lo llevo"));
 			Ruta = N->RutaAlMostrador(OrigenCompra);
 			Paso = 0;
 			Meta = EMeta::Mostrador;
@@ -409,7 +409,7 @@ void AClienteNave::Llegar()
 		}
 		else
 		{
-			Decir(TEXT("Ya no esta..."));
+			Decir(TEXT("Ya no está..."));
 			Irse();
 		}
 		break;
@@ -417,7 +417,7 @@ void AClienteNave::Llegar()
 	case EMeta::Mostrador:
 		Estado = EEstado::Esperando;
 		N->EntrarFila(this);
-		Decir(FString::Printf(TEXT("Cobrame: %d cr"), Precio), 999.f);
+		Decir(JE_FORMATO("Cóbrame: %d cr", "Ring me up: %d cr", Precio), 999.f);
 		break;
 
 	case EMeta::Misiones:
@@ -427,7 +427,7 @@ void AClienteNave::Llegar()
 			const FVector Mirar = N->PosicionEmpleado() - GetActorLocation();
 			SetActorRotation(FRotator(0.f, Mirar.Rotation().Yaw, 0.f));
 			MuestraEncargo = N->PedirEncargo(Prefiere, CantidadEncargo);
-			Decir(FString::Printf(TEXT("Necesito %d x %s"), CantidadEncargo, *MuestraEncargo), 3.f);
+			Decir(JE_FORMATO("Necesito %d x %s", "I need %d x %s", CantidadEncargo, *IdiomaJE::Tr(MuestraEncargo)), 3.f);
 			Estado = EEstado::Mirando;
 			Espera = 3.f;
 			return;
@@ -436,13 +436,13 @@ void AClienteNave::Llegar()
 		{
 			if (N->Empleado.IsValid())
 			{
-				N->Empleado->Decir(TEXT("Anotado! Queda en el tablero"), 3.f);
+				N->Empleado->Decir(TEXT("¡Anotado! Queda en el tablero"), 3.f);
 			}
-			Decir(TEXT("Gracias!"));
+			Decir(TEXT("¡Gracias!"));
 		}
 		else if (N->Empleado.IsValid())
 		{
-			N->Empleado->Decir(TEXT("Lo siento, el tablero esta lleno"), 3.f);
+			N->Empleado->Decir(TEXT("Lo siento, el tablero está lleno"), 3.f);
 		}
 		Irse();
 		break;
@@ -470,7 +470,7 @@ void AClienteNave::Cobrado()
 		Muestra->Destroy();
 	}
 	Compra = nullptr;
-	Decir(TEXT("Gracias!"));
+	Decir(TEXT("¡Gracias!"));
 	Irse();
 }
 

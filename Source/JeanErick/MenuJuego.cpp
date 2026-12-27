@@ -794,16 +794,17 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(46).HeightOverride(3)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Cian)]]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(14,0)[SNew(STextBlock).Font(EstiloUI::Titular(13,280)).ColorAndOpacity(EstiloUI::Cian).Text(IdiomaJE::Texto(TEXT("EXPEDICIÓN MINERA")))]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(14,0)[SNew(STextBlock).Font(EstiloUI::Titular(13,280)).ColorAndOpacity(EstiloUI::Cian).Text(IdiomaJE::Texto(TEXT("REPARTO ESPACIAL")))]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(88,-45)).ColorAndOpacity(EstiloUI::Claro).Text(IdiomaJE::Texto(TEXT("VETA")))]
-				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(EstiloUI::Titular(88,-45)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("-9")))]
+				// El nombre del juego es el mismo en los dos idiomas.
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(EstiloUI::Titular(76,-35)).ColorAndOpacity(EstiloUI::Claro).Text(INVTEXT("SUSPICIOUS"))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,-22,0,0)[SNew(STextBlock).Font(EstiloUI::Titular(76,-35)).ColorAndOpacity(EstiloUI::Ambar).Text(INVTEXT("GOODS"))]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(4.f, 2.f, 0.f, 46.f))
 			[
-				SNew(STextBlock).Font(EstiloUI::Titular(24,300)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("ÚLTIMO TURNO")))
+				SNew(STextBlock).Font(EstiloUI::Titular(18,120)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("Captura. Vende. Sobrevive.")))
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [this]() { Mostrar(EPantallaMenu::Dificultad); }, true) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Multiplayer"):TEXT("Multijugador"), [this]() { Mostrar(EPantallaMenu::Red); }) ]
@@ -1157,7 +1158,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	auto Cursor=[I](){return I.IsValid() && I->LabConCursor();};
 	auto Contenido=SNew(SVerticalBox)
 		+SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(Titular(15,130)).ColorAndOpacity(Cian).Text(FText::FromString(TEXT("VETA / LAB")))]
+			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(Titular(15,130)).ColorAndOpacity(Cian).Text(FText::FromString(TEXT("SUSPICIOUS GOODS / LAB")))]
 			+SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[Bot(TAttribute<FText>::CreateLambda([Cursor,EN](){return FText::FromString(
 				Cursor()?(EN?TEXT("F7  Play"):TEXT("F7  Jugar")):(EN?TEXT("PLAYING  ·  F7  Adjust"):TEXT("JUGANDO  ·  F7  Ajustar")));}),
 				[I](){I->CursorLab(false);},[Cursor](){return !Cursor();})]

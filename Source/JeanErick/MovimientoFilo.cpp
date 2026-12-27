@@ -1,6 +1,7 @@
 #include "MovimientoFilo.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "IdiomaJE.h"
 #include "CarretillaJE.h"
 
 #include "EnhancedInputSubsystems.h"
@@ -225,11 +226,11 @@ FString UMovimientoFilo::Reasignar(int32 I,FKey Nueva,int32* Intercambiada)
 {
 	if (Intercambiada) *Intercambiada=INDEX_NONE;
 	if (!Mapeo(I) || Originales[I].IsAnalog() || !Nueva.IsValid() || Nueva.IsAnalog() || Nueva.IsGamepadKey()!=Originales[I].IsGamepadKey())
-		return TEXT("Elige un botón del dispositivo indicado.");
+		return IdiomaJE::Tr(TEXT("Elige un botón del dispositivo indicado."));
 	// Estas las lee el juego directo (usar, soltar, objetos, pausa): no se pueden ocupar.
 	static const TSet<FKey> Reservadas={EKeys::E,EKeys::G,EKeys::P,EKeys::Escape,EKeys::Tab,
 		EKeys::Gamepad_Special_Left,EKeys::Gamepad_Special_Right};
-	if (Reservadas.Contains(Nueva)) return TEXT("Esa tecla la usa el juego (E, G, P, Esc o Tab). Elige otra.");
+	if (Reservadas.Contains(Nueva)) return IdiomaJE::Tr(TEXT("Esa tecla la usa el juego (E, G, P, Esc o Tab). Elige otra."));
 	const FKey Anterior=Tecla(I);
 	if (Anterior==Nueva) return FString();
 	// Si otra fila ya la tenia, se intercambian: asi se pueden cruzar dos teclas sin pasar por una libre.

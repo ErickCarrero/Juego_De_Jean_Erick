@@ -24,7 +24,7 @@ namespace HistoriaVeta
         {{4170,210,-14900},TEXT("El último descenso"),TEXT("Caja negra · Entrada de la Sima"),TEXT("Descifrar la caja negra"),
             TEXT("Mara · La broca rompió el nido.\nLas crías subieron por los conductos.\nLa reina sigue aquí. Toma una muestra."),175},
         {{11100,340,-14900},TEXT("La reina de la Sima"),TEXT("Extrae ADN del nido"),TEXT("Extraer muestra N-9"),
-            TEXT("Muestra N-9 archivada · Tejido de Nahra.\nLa señal de Mara llegó a Puerto Madera.\nVuelve en la nave para cerrar el caso."),300}
+            TEXT("Muestra N-9 archivada · Tejido de Nahra.\nLa señal de Mara llegó a Puerto Dudoso.\nVuelve en la nave para cerrar el caso."),300}
     };
     constexpr int32 Fin=UE_ARRAY_COUNT(Ruta);
 }
