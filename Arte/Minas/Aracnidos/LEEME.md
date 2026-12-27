@@ -22,3 +22,5 @@ Usar `-UseFixedTimeStep -FPS=60` y un `-UserDir` propio. Las fotos quedan en `Sa
 - `-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0|1|2` para Huso, Viuda y Nahra. Registra `ARACNIDO_QA`.
 - `-SinMenu -ValidarVeta -PruebaPoses -Especie=0|1|2|3` para Acechador, Fundidor, Polilla y Centinela. Registra `POSES_QA`.
 - Patrulla con `-RedQA -RedVenenoQA` y `-RedQA -RescateQA -Pacifico`. La segunda debe registrar `RESCATE_RED` una vez.
+
+> Desde el 27 de diciembre los modelos activos son los de [Arte/Aracnidas](../../Aracnidas/LEEME.md). Estos quedan para comparar con `-AracnidoOriginal`.
