@@ -89,7 +89,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:20 (UTC-4) · `main` está en `4776700`_
+_Actualizado: 27-dic-2026, 19:30 (UTC-4) · `main` está en `4776700`_
 
 ## En curso o esperando a Jean
 
@@ -98,13 +98,15 @@ Estamos preparando una versión de doble clic desde `4776700`. El turno está en
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`4776700`) | `JuegoVeta9-Prueba` | Preparándose. Llevará Filo contra Iria, el juego solo con mando y las tres arañas nuevas. Hasta que termine, la instalada es la de Astra (`35c06be`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Terminar y pulir el juego | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | En curso: el aviso del inventario, el pie del menú principal y los avisos del terminal de la nave muestran los botones del mando cuando se usa uno. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
+| Avisos con botones del mando | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | Unidos con `4776700` y en pruebas. Todavía no están en `main`. |
+| Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por empezar: llamadas de criaturas a lo lejos y silencio antes de un ataque. Quizá también las luces de la mina. Después: opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
 | Avisos con botones del mando | `MandoJE.*`, `PruebaPartida.inl`. Solo una parte: `HudFilo.cpp` (línea del aviso del inventario; los números de daño son de Astra), `TerminalNave.cpp` (avisos y una línea de `OnKeyDown`), `MenuJuego.cpp` (pie del menú y una línea de `OnPreviewKeyDown`) |
+| Más tensión en la mina | `TensionJE.*` (nuevo), `AudioJE.*`, `Sistema/LEEME.md`, `Docs/AudioYGestos.md`. Solo una parte: `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (quizá una variable), `PlanetaMinas.cpp` (solo luces, sin tocar las galerías ni `Turno.inl`) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
