@@ -1,7 +1,7 @@
 """Vehiculos voladores de los visitantes. Cada uno tiene cuerpo, capota de vidrio con bisagra atras y un asiento.
 blender -b --factory-startup --python-exit-code 1 -P Arte/Visitantes/coches.py -- [nombres] [--exportar] [--foto=salida.png]
 Medidas de Unreal: frente hacia +X, Y a la derecha. El origen queda a 24 cm del piso cuando esta estacionado."""
-import sys, os
+import sys, os, time
 from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 exec(compile((AQUI.parent / 'Restaurante' / 'taller.py').read_text(encoding='utf8'), 'taller.py', 'exec'))
@@ -10,7 +10,7 @@ from mathutils.bvhtree import BVHTree
 D = AQUI
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 COLORES.update({'Pintura1': (.05, .30, .33), 'Pintura2': (.75, .66, .48), 'Cromo': (.75, .76, .78), 'Asiento': (.42, .07, .05), 'Interior2': (.06, .065, .08), 'Vidrio': (.55, .85, .95), 'Faro': (1, .82, .5),
-                'Piloto': (1, .06, .04), 'Impulso': (.2, .65, 1), 'Goma2': (.02, .02, .024), 'Madera2': (.33, .16, .07), 'Lona2': (.55, .42, .25), 'Laton': (.72, .42, .14), 'Roca2': (.24, .27, .32), 'Hoja': (.14, .32, .08), 'Aguja2': (.9, .85, .7)})
+                'Piloto': (1, .06, .04), 'Impulso': (.2, .65, 1), 'Goma2': (.02, .02, .024), 'Madera2': (.33, .16, .07), 'Lona2': (.55, .42, .25), 'Laton': (.72, .42, .14), 'Roca2': (.16, .17, .21), 'Hoja': (.14, .32, .08), 'Aguja2': (.9, .85, .7)})
 LUCES.update({'Faro': 5, 'Piloto': 5, 'Impulso': 7})
 
 
@@ -63,7 +63,19 @@ class Cuerpo:
         return (V((r[0].x, -r[0].y, r[0].z)), V((r[1].x, -r[1].y, r[1].z))) if r[0] else (V(o), V((0, 0, 1)))
 
     def arriba(s, x, yy): return s.toca((x, yy, 400), (0, 0, -1))[0]
-    def lado(s, x, z, S): return s.toca((x, S * 400, z), (0, -S, 0))
+    def frente(s, yy, z):
+        """Punto del morro. Se acerca al centro hasta tocar el cuerpo."""
+        for k in range(40):
+            a, n = s.toca((400, yy * (1 - k / 40), z), (-1, 0, 0))
+            if a.x < 399: return a, n
+        raise ValueError((yy, z))
+    def lado(s, x, z, S):
+        """Punto del costado. Si z cae fuera del cuerpo busca la altura mas cercana que lo toque."""
+        for k in range(30):
+            for dz in (k, -k):
+                a, n = s.toca((x, S * 400, z + dz), (0, -S, 0))
+                if abs(a.y) < 399: return a, n
+        raise ValueError((x, z))
 
 
 def math_cos(t): return cos(t * pi / 2)
@@ -104,7 +116,7 @@ def tina(cx, rx, ry, z0, z1, e=2.4, n=48, afina=.86):
     b.faces.new(F[0]); b.faces.new(F[-1]); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); return b
 
 
-def cabina(p, q, c, cx, rx, ry, alto, piso, atras=0, e=2.4, aro=3.6, costillas=(), mat='Cromo', elegir=None):
+def cabina(p, q, c, cx, rx, ry, alto, piso, atras=0, e=2.4, aro=3.6, costillas=(), mat='Cromo', elegir=None, planos=()):
     """Corta la tina en el cuerpo c y monta aro (cuerpo) y burbuja (capota q, con el origen en la bisagra). Devuelve la bisagra."""
     g = lambda v: abs(v) ** (2 / e) * (1 if v >= 0 else -1); n = 56
     borde = []
@@ -114,6 +126,7 @@ def cabina(p, q, c, cx, rx, ry, alto, piso, atras=0, e=2.4, aro=3.6, costillas=(
     caras = {f.index: f.material_index for f in m.faces}
     dentro = m.copy(); dentro.faces.ensure_lookup_table(); bmesh.ops.delete(dentro, geom=[f for f in dentro.faces if f.material_index != 1], context='FACES'); p.sumar(dentro, 'Interior2')
     bmesh.ops.delete(m, geom=[f for f in m.faces if f.material_index == 1], context='FACES')
+    for o_, n_ in planos: bmesh.ops.bisect_plane(m, geom=m.verts[:] + m.edges[:] + m.faces[:], plane_co=y(o_), plane_no=y(n_), dist=.01)   # borde limpio entre colores
     poner_malla(p, m, elegir or (lambda c_, n_: 'Pintura1'))
     suave = []
     for i in range(n): suave.append(sum((borde[(i + k) % n] for k in (-2, -1, 0, 1, 2)), V((0, 0, 0))) / 5)
@@ -207,7 +220,7 @@ def burbuja():
     """Bola con cara simpatica: faros grandes, sonrisa y tres impulsores."""
     p, q = Pieza('SM_V_Burbuja'), Pieza('SM_V_BurbujaCapota')
     c = Cuerpo([(-128, 66, 34, 88, 2.3), (-100, 88, 22, 102, 2.5), (-40, 101, 16, 110, 2.6), (30, 102, 15, 108, 2.6), (90, 92, 18, 98, 2.5), (124, 72, 28, 86, 2.3)], punta=(34, 38), vientre=.12)
-    bis = cabina(p, q, c, -14, 92, 76, 106, 34, atras=4, costillas=(0,), elegir=lambda a, n: 'Pintura2' if a[2] < 50 else 'Pintura1')
+    bis = cabina(p, q, c, -14, 92, 76, 106, 34, atras=4, costillas=(0,), elegir=lambda a, n: 'Pintura2' if a[2] < 50 else 'Pintura1', planos=[((0, 0, 50), (0, 0, 1))])
     for S in (-1, 1):
         moldura(p, c, [(-140, 52), (-60, 50), (60, 50), (140, 53)], S, r=3.4, alto=3.4)
         costura(p, c, 52, S, 56, 100); costura(p, c, -52, S, 56, 102); linea(p, c, [((-52 + 104 * k / 10, S * 400, 57), (0, -S, 0)) for k in range(11)])
@@ -234,7 +247,7 @@ def crucero():
     c = Cuerpo([(-214, 80, 40, 80, 2.8), (-180, 92, 28, 92, 3.0), (-90, 99, 20, 97, 3.0), (20, 100, 18, 96, 3.0), (110, 97, 20, 91, 2.9), (190, 84, 26, 80, 2.7), (218, 72, 34, 72, 2.5)], punta=(16, 34), n=64, vientre=.10)
     def tono(a, n):
         lim = 58 + 12 * max(0, min(1, (a[0] + 40) / 200)) - 10 * max(0, min(1, (-40 - a[0]) / 160)); return 'Pintura2' if (a[2] < lim and a[2] > 30 and a[0] < 120) else 'Pintura1'
-    bis = cabina(p, q, c, -34, 112, 74, 108, 34, atras=26, e=2.5, costillas=(66,), elegir=tono)
+    bis = cabina(p, q, c, -34, 112, 74, 108, 34, atras=26, e=2.5, costillas=(66,), elegir=tono, planos=[((-40, 0, 58), (-12, 0, 200)), ((-40, 0, 58), (-10, 0, 160)), ((-200, 0, 48), (0, 0, 1)), ((120, 0, 0), (1, 0, 0)), ((-40, 0, 0), (1, 0, 0)), ((-200, 0, 0), (1, 0, 0)), ((0, 0, 30), (0, 0, 1))])
     for S in (-1, 1):
         moldura(p, c, [(-214, 47), (-110, 48), (-40, 57), (40, 68), (120, 70), (214, 60)], S, r=2.6, alto=2.2); moldura(p, c, [(-200, 31), (0, 28), (190, 33)], S, r=3.2, alto=4.6)
         costura(p, c, 46, S, 33, 92); costura(p, c, -66, S, 33, 95); a, n = c.lado(-46, 82, S); p.caja(a + n * 2, (22, 4, 4.4), 'Cromo', bisel=1.8)
@@ -250,7 +263,7 @@ def crucero():
     for k in range(9):
         yy = -36 + 9 * k; a, n = c.toca((400, yy, 43), (-1, 0, 0)); p.torno((a.x - 1, yy, 43), [(0, -9), (3.4, -7), (3.8, 0), (3.4, 7), (0, 9)], 'Cromo', 12)
     P = []
-    for k in range(17): t = -1 + k / 8; yy = 90 * t; a, n = c.toca((400, yy, 32), (-1, 0, 0)); P.append((a.x + 5 if abs(t) < .95 else a.x + 1, yy, 29))
+    for k in range(17): t = -1 + k / 8; a, n = c.frente(90 * t, 32); yy = a.y; P.append((a.x + 5 if abs(t) < .95 else a.x + 1, yy, 29))
     p.barrer(P, [(5 * cos(tau * k / 12), 6.5 * sin(tau * k / 12)) for k in range(12)], 'Cromo')
     for S in (-1, 1): p.torno((P[8][0] + 2 - 3, S * 40, 32), [(9, -4), (10, 4), (6, 14), (0, 18)], 'Cromo', 20, eje='x')
     linea(p, c, [((92 + 120 * k / 12, 0, 400), (0, 0, -1)) for k in range(13)])
@@ -264,7 +277,7 @@ def yunque():
     """Camioneta redonda y pesada, con caja de rocas y un jardincito."""
     p, q = Pieza('SM_V_Yunque'), Pieza('SM_V_YunqueCapota')
     c = Cuerpo([(-196, 98, 34, 100, 3.6), (-160, 108, 24, 108, 3.8), (-40, 112, 18, 112, 3.6), (40, 112, 18, 112, 3.4), (120, 104, 20, 108, 3.0), (176, 88, 26, 98, 2.7)], punta=(16, 46), n=58, vientre=.06)
-    bis = cabina(p, q, c, 26, 96, 92, 112, 32, atras=0, e=3.0, aro=5, costillas=(90, 0), mat='Laton', elegir=lambda a, n: 'Pintura2' if 100 > a[2] > 78 and abs(a[1]) > 60 and a[0] < 120 else 'Pintura1')
+    bis = cabina(p, q, c, 26, 96, 92, 112, 32, atras=0, e=3.0, aro=5, costillas=(90, 0), mat='Laton', elegir=lambda a, n: 'Pintura2' if 100 > a[2] > 78 and abs(a[1]) > 60 and a[0] < 120 else 'Pintura1', planos=[((0, 0, 100), (0, 0, 1)), ((0, 0, 78), (0, 0, 1)), ((120, 0, 0), (1, 0, 0))])
     # Caja trasera
     for S in (-1, 1):
         p.barrer([(-204, S * 96, 112), (-90, S * 100, 118)], [(-6, -14), (6, -14), (8, 0), (6, 13), (-6, 13), (-8, 0)], 'Pintura1'); p.tubo([(-204, S * 98, 128), (-88, S * 101, 134), (-82, S * 101, 116)], 4, 'Laton', codo=16)
@@ -291,7 +304,7 @@ def yunque():
         p.barrer([(x, yy, 124), (x + 6 * cos(a_), yy + 6 * sin(a_), 134 + h * .7), (x + 16 * cos(a_), yy + 16 * sin(a_), 134 + h)], [(-4, 0), (0, -1.2), (4, 0), (0, 1.2)], 'Hoja')
     # Parachoques y parrilla de barrotes
     P = []
-    for k in range(17): t = -1 + k / 8; yy = 100 * t; a, n = c.toca((400, yy, 36), (-1, 0, 0)); P.append((a.x + 7, yy, 36))
+    for k in range(17): t = -1 + k / 8; a, n = c.frente(100 * t, 36); yy = a.y; P.append((a.x + 7, yy, 36))
     p.barrer(P, [(7 * cos(tau * k / 12), 11 * sin(tau * k / 12)) for k in range(12)], 'Laton')
     for k in range(5): yy = -28 + 14 * k; a, n = c.toca((400, yy, 66), (-1, 0, 0)); p.torno((a.x, yy, 68), [(0, -17), (4.4, -14), (5, 0), (4.4, 14), (0, 17)], 'Laton', 12)
     p.tubo([(214, -30, 40), (246, -30, 36), (246, -12, 30)], 4.4, 'Cromo', codo=9)   # gancho
@@ -304,7 +317,7 @@ def batiscafo():
     """Capsula de buzo: remaches de laton, ojo de buey, periscopio y helice con aro."""
     p, q = Pieza('SM_V_Batiscafo'), Pieza('SM_V_BatiscafoCapota')
     c = Cuerpo([(-132, 48, 36, 92, 2.0), (-100, 72, 22, 104, 2.05), (-40, 90, 12, 112, 2.1), (40, 94, 10, 112, 2.1), (90, 84, 16, 104, 2.1), (118, 68, 26, 92, 2.0)], punta=(36, 36), vientre=0)
-    bis = cabina(p, q, c, 22, 82, 74, 92, 34, atras=0, e=2.0, aro=5.4, costillas=(0, 60, 120), mat='Laton', elegir=lambda a, n: 'Pintura2' if a[0] < -62 or a[0] > 116 else 'Pintura1')
+    bis = cabina(p, q, c, 22, 82, 74, 92, 34, atras=0, e=2.0, aro=5.4, costillas=(0, 60, 120), mat='Laton', elegir=lambda a, n: 'Pintura2' if a[0] < -62 or a[0] > 116 else 'Pintura1', planos=[((-62, 0, 0), (1, 0, 0)), ((116, 0, 0), (1, 0, 0))])
     for x in (-62, 116):
         P = [c.toca((x, 400 * cos(tau * k / 36), 62 + 400 * sin(tau * k / 36)), (0, -cos(tau * k / 36), -sin(tau * k / 36)))[0] for k in range(36)]
         P = [v for v in P if not (abs(v.x - 22) < 80 and v.z > 108)]
@@ -334,7 +347,7 @@ def ranchera():
     """Familiar humana: costados de madera, portaequipajes con maletas y tabla."""
     p, q = Pieza('SM_V_Ranchera'), Pieza('SM_V_RancheraCapota')
     c = Cuerpo([(-206, 84, 30, 98, 3.4), (-160, 94, 20, 106, 3.4), (-60, 98, 16, 106, 3.2), (60, 98, 16, 102, 3.1), (140, 92, 18, 94, 3.0), (196, 78, 26, 84, 2.7)], punta=(16, 34), n=60, vientre=.08)
-    bis = cabina(p, q, c, -4, 104, 78, 100, 32, atras=10, e=2.8, costillas=(60, 0), elegir=lambda a, n: 'Madera2' if 40 < a[2] < 76 and -190 < a[0] < 96 and abs(a[1]) > 60 else 'Pintura1')
+    bis = cabina(p, q, c, -4, 104, 78, 100, 32, atras=10, e=2.8, costillas=(60, 0), elegir=lambda a, n: 'Madera2' if 40 < a[2] < 76 and -190 < a[0] < 96 and abs(a[1]) > 60 else 'Pintura1', planos=[((0, 0, 40), (0, 0, 1)), ((0, 0, 76), (0, 0, 1)), ((-190, 0, 0), (1, 0, 0)), ((96, 0, 0), (1, 0, 0))])
     for S in (-1, 1):
         for z in (40, 76): moldura(p, c, [(-192, z), (-60, z), (96, z)], S, 'Pintura2', r=2.6, alto=2.6)
         moldura(p, c, [(96, 40), (97, 76)], S, 'Pintura2', r=2.6, alto=2.6); moldura(p, c, [(-192, 40), (-193, 76)], S, 'Pintura2', r=2.6, alto=2.6)
@@ -352,7 +365,7 @@ def ranchera():
             p.tubo([(-9, t[1] / 2, t[2] * .55), (-9, t[1] / 2 + 6, t[2] * .55), (9, t[1] / 2 + 6, t[2] * .55), (9, t[1] / 2, t[2] * .55)], 1.4, 'Laton', codo=3, lados=8)
     maleta((-160, -26, 123), (78, 52, 24), 'Asiento', 4); maleta((-156, 32, 123), (66, 46, 30), 'Lona2', -6); maleta((-160, -20, 148), (58, 42, 20), 'Pintura2', 14)
     P = []
-    for k in range(17): t = -1 + k / 8; yy = 90 * t; a, n = c.toca((400, yy, 33), (-1, 0, 0)); P.append((a.x + 5, yy, 32))
+    for k in range(17): t = -1 + k / 8; a, n = c.frente(90 * t, 33); yy = a.y; P.append((a.x + 5, yy, 32))
     p.barrer(P, [(4.6 * cos(tau * k / 12), 6.5 * sin(tau * k / 12)) for k in range(12)], 'Cromo')
     for k in range(4):
         C = []
@@ -421,7 +434,7 @@ def vidrio_blender():
 
 
 if __name__ == '__main__':
-    iniciar(); pedidas = [a for a in ARGS if not a.startswith('--')] or list(MODELOS); foto = next((a[7:] for a in ARGS if a.startswith('--foto=')), None); ao = '--rapido' not in ARGS
+    iniciar(); pedidas = [a for a in ARGS if not a.startswith('--')] or ([] if '--extras' in ARGS else list(MODELOS)); foto = next((a[7:] for a in ARGS if a.startswith('--foto=')), None); ao = '--rapido' not in ARGS
     vidrio_blender(); puestos = []
     for i, n in enumerate(pedidas):
         r = MODELOS[n](); piezas = []
@@ -434,10 +447,15 @@ if __name__ == '__main__':
             else: o.data.calc_loop_triangles(); print('PIEZA', o.name, len(o.data.loop_triangles))
         puestos.append((n, piezas))
     if '--exportar' in ARGS:
-        if len(pedidas) == len(MODELOS):
+        if '--extras' in ARGS:
             for f in (plazas, estela): exportar(f().cerrar(ao=False))
-            o = bpy.data.objects['SM_V_Estela']
-        registrar(); f = AQUI / 'Fichas.json'; d = json.loads(f.read_text()) if f.exists() else {}; d.update(FICHAS); f.write_text(json.dumps(d, indent=1, sort_keys=True))
+        candado = AQUI / '.candado'   # se puede correr un proceso por coche
+        while True:
+            try: os.close(os.open(candado, os.O_CREAT | os.O_EXCL)); break
+            except FileExistsError: time.sleep(.2)
+        try:
+            registrar(); f = AQUI / 'Fichas.json'; d = json.loads(f.read_text()) if f.exists() else {}; d.update(FICHAS); f.write_text(json.dumps(d, indent=1, sort_keys=True))
+        finally: os.remove(candado)
     if foto:
         foto = str(Path(foto).resolve())
         for i, (n, ps) in enumerate(puestos):
@@ -450,6 +468,6 @@ if __name__ == '__main__':
                         m2 = m.copy(); m2.name = m.name + n; m2.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*TINTES[n][0 if '1' in m.name[:8] else 1], 1); o.data.materials[k] = m2
         s = Pieza('Suelo'); s.caja((0, 0, -3), (6000, 6000, 4), 'Cubierta', bisel=0); s.cerrar(ao=False)
         k = 1 if len(puestos) == 1 else 0
-        estudio(foto, (820, -430, 420) if not k else (430, -390, 260), (-300, 10, 60) if not k else (0, -330, 80), lente=34 if not k else 32, res=(1800, 1100), fondo=(.05, .07, .11), muestras=40, sol=3)
-        if '--atras' in ARGS: estudio(foto.replace('.png', '_b.png'), (-1300, -520, 420) if not k else (-430, -760, 280), (-280, 10, 60) if not k else (0, -330, 80), lente=34, res=(1800, 1100), fondo=(.05, .07, .11), muestras=40, sol=3)
+        estudio(foto, (820, -430, 420) if not k else (430, -390, 260), (-300, 10, 60) if not k else (0, -330, 80), lente=34 if not k else 32, res=(1200, 733), fondo=(.05, .07, .11), muestras=40, sol=3)
+        if '--atras' in ARGS: estudio(foto.replace('.png', '_b.png'), (-1300, -520, 420) if not k else (-430, -760, 280), (-280, 10, 60) if not k else (0, -330, 80), lente=34, res=(1200, 733), fondo=(.05, .07, .11), muestras=40, sol=3)
     print('COCHES_OK')

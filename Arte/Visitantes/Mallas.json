@@ -1,0 +1,146 @@
+{
+ "SM_V_Avispa": {
+  "ranuras": [
+   "Pintura1",
+   "Pintura2",
+   "Goma2",
+   "Cromo",
+   "Faro",
+   "Asiento",
+   "Impulso",
+   "Piloto",
+   "Interior2"
+  ],
+  "tris": 19002
+ },
+ "SM_V_Batiscafo": {
+  "ranuras": [
+   "Interior2",
+   "Pintura2",
+   "Pintura1",
+   "Laton",
+   "Cromo",
+   "Faro",
+   "Impulso",
+   "Goma2",
+   "Asiento",
+   "Aguja2"
+  ],
+  "tris": 29832
+ },
+ "SM_V_BatiscafoCapota": {
+  "ranuras": [
+   "Vidrio",
+   "Laton"
+  ],
+  "tris": 4052
+ },
+ "SM_V_Burbuja": {
+  "ranuras": [
+   "Interior2",
+   "Pintura1",
+   "Pintura2",
+   "Cromo",
+   "Goma2",
+   "Faro",
+   "Piloto",
+   "Impulso",
+   "Asiento",
+   "Aguja2"
+  ],
+  "tris": 25588
+ },
+ "SM_V_BurbujaCapota": {
+  "ranuras": [
+   "Vidrio",
+   "Cromo"
+  ],
+  "tris": 3004
+ },
+ "SM_V_Crucero": {
+  "ranuras": [
+   "Interior2",
+   "Pintura1",
+   "Pintura2",
+   "Cromo",
+   "Goma2",
+   "Piloto",
+   "Faro",
+   "Impulso",
+   "Asiento",
+   "Aguja2"
+  ],
+  "tris": 33542
+ },
+ "SM_V_CruceroCapota": {
+  "ranuras": [
+   "Vidrio",
+   "Cromo"
+  ],
+  "tris": 3260
+ },
+ "SM_V_Estela": {
+  "ranuras": [
+   "Impulso"
+  ],
+  "tris": 196
+ },
+ "SM_V_Plazas": {
+  "ranuras": [
+   "PinturaBlanca",
+   "Metal",
+   "Mostaza"
+  ],
+  "tris": 2032
+ },
+ "SM_V_Ranchera": {
+  "ranuras": [
+   "Interior2",
+   "Pintura1",
+   "Madera2",
+   "Cromo",
+   "Pintura2",
+   "Goma2",
+   "Faro",
+   "Piloto",
+   "Impulso",
+   "Asiento",
+   "Laton",
+   "Lona2",
+   "Aguja2"
+  ],
+  "tris": 33306
+ },
+ "SM_V_RancheraCapota": {
+  "ranuras": [
+   "Vidrio",
+   "Cromo"
+  ],
+  "tris": 3528
+ },
+ "SM_V_Yunque": {
+  "ranuras": [
+   "Interior2",
+   "Pintura1",
+   "Pintura2",
+   "Laton",
+   "Goma2",
+   "Impulso",
+   "Faro",
+   "Piloto",
+   "Cromo",
+   "Roca2",
+   "Hoja",
+   "Asiento",
+   "Aguja2"
+  ],
+  "tris": 31590
+ },
+ "SM_V_YunqueCapota": {
+  "ranuras": [
+   "Vidrio",
+   "Laton"
+  ],
+  "tris": 3528
+ }
+}
