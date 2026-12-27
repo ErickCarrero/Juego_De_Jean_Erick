@@ -1093,7 +1093,9 @@ void AEnemigoJE::GolpearA(APawn* Jugador, const FAtaqueEnemigoJE& A)
 void AEnemigoJE::AplicarImpacto(APawn* Jugador, const FAtaqueEnemigoJE& A)
 {
 	if(!HasAuthority() || !IsValid(Jugador)) return;
-	const float Dano = A.Dano * MultFase(1) * (1.f+.055f*(NivelVeta-1));
+	// PROVISIONAL: el daño deja de crecer en el nivel 14 (unos 20 min). Con 100 de vida, un enemigo normal
+	// necesita siempre tres golpes; a partir de ahí la dificultad sube solo con su vida y las oleadas.
+	const float Dano = A.Dano * MultFase(1) * (1.f+.055f*(FMath::Min(NivelVeta,14)-1));
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{
 		if (Kit->GetOwner() == Jugador)

@@ -231,3 +231,15 @@ Las pruebas `-Prueba*`, `-Fotos*` y `-ValidarVeta` conservan la tienda cerrada y
 - **Objetivos:** `FObjetivo.Prioridad` ordena la lista. Se ven tres pendientes y el resto con TAB. Fila y propina solo salen en la tienda.
 - **Rendimiento:** en patrulla, `-RedQA -RendimientoQA` recorre la mina unos 16 minutos y escribe `RENDIMIENTO` cada 20 s en cada PC. El primer registro incluye la captura automática de la prueba.
 - **Cocina en solitario:** `-CocinaSoloQA` necesita `-dpcvars=je.CuotaInicial=100000`. Sin eso se cumple la cuota y cambian los pedidos.
+
+## Cierre de la partida
+
+Hay dos finales y los dos usan la misma pantalla (`UInterfazJE::PedirCierre`, `SMenuJuego::CrearCierre`), que detiene el mundo en solitario.
+
+- **Cuota fallida:** tras el tercer viaje, la primera orden de despegue avisa cuánto falta y la segunda, dentro de 6 s, cierra la partida (`ANaveTiendaBlockout::FallarCuota`). Se conservan créditos, mejoras y arsenal.
+- **Veta-9 completada:** al volver a Puerto Madera con los siete hitos de la historia (`CelebrarVeta`). Sale una vez por perfil (`FinalN9`) y se puede seguir jugando. En patrulla no aparece.
+
+El daño de los enemigos crece un 5,5 % por nivel hasta el 14 y ahí se detiene. PROVISIONAL. Su vida y las oleadas siguen creciendo.
+En Opciones, *Tamaño del texto* agranda toda la interfaz (100, 115 y 130 %). No actúa dentro del editor.
+
+Prueba: `-SinMenu -PruebaCierre -UserDir=<perfil>`, con `-CierreEN` en inglés. Buscar CIERRE_AVISO, CIERRE_FALLO y CIERRE_FINAL con ok=1 y CIERRE_FIN libre=1. Fotos Cierre* en Saved/FotosNave. También muestra las tres jaulas con la criatura viva.

@@ -145,6 +145,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-FotosViaje` | Viaje y Veta-9 | Saved/FotosNave |
 | `-FotosNave -FotosDistrito` | Forja, cabina y sala | DISTRITO_FOTOS_FIN |
 | `-PruebaInterfaz -PruebaPulido -EsperaReal` | Espera 121 s, tres muertes por zona, cámara, Shift y objetos | PULIDO_FIN, 12 registros ok=1, Saved/Vistas/interfaz_P* |
+| `-SinMenu -PruebaCierre` | Cuota fallida, final de Veta-9, jaulas y texto grande | `CIERRE_*`, fotos en `Saved/FotosNave` |
 | `-PruebaContacto` | Medición de contacto | Revisar log y terminar manualmente si procede |
 
 Regla: después de cada cambio, compila y corre al menos la prueba del sistema que tocaste
@@ -223,3 +224,7 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 ## Restaurante · Plataforma y nave de reparto
 
 [Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior es el nivel 1 y se compra (precios PROVISIONALES en `je.PrecioRestaurante` y `je.PrecioNave`); `je.NivelLocal` y `je.NivelNave` lo fuerzan. El autoservicio funciona también en patrulla. Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`.
+
+## Cierre de la partida y versión para jugar
+
+La cuota fallida y el final de Veta-9 muestran un resumen. Detalles y `-PruebaCierre` en [Sistema](Source/JeanErick/Sistema/LEEME.md). Si el código carga recursos con `LoadObject` desde una carpeta nueva de Content, añádela a `DirectoriesToAlwaysCook` en Config/DefaultGame.ini: sin eso el juego empaquetado sale sin ellos aunque en el editor se vean.
