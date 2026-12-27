@@ -1053,13 +1053,16 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		auto Guardar=Bot(TAttribute<FText>::CreateLambda([Pendientes,EN](){
 				const int32 N=Pendientes();
 				return FText::FromString(N?JE_FORMATO("Guardar en el juego (%d)","Save to the game (%d)",N):FString(EN?TEXT("All saved"):TEXT("Todo guardado")));}),
-			[I,EN](){I->ResultadoPrueba=AjustesEnemigoJE::Guardar()
+			[I,EN](){const bool Bien=AjustesEnemigoJE::Guardar();
+				if(Bien && AjustesEnemigoJE::EnvioActivo()){I->ResultadoPrueba.Reset();return;}
+				I->ResultadoPrueba=Bien
 #if WITH_EDITOR
 				?(EN?TEXT("Saved. Commit and push Config/DefaultEnemigos.ini so the team gets it."):TEXT("Guardado. Sube Config/DefaultEnemigos.ini con Git para que lo tenga el equipo."))
 #else
 				?(EN?TEXT("Saved on this PC only."):TEXT("Guardado solo en esta PC."))
 #endif
 				:(EN?TEXT("Could not save the enemy settings"):TEXT("No se pudieron guardar los ajustes de enemigos"));},[Pendientes](){return Pendientes()>0;});
+		AjustesEnemigoJE::ReintentarEnvio();
 		auto Deshacer=BotT(T(TEXT("Deshacer sin guardar"),TEXT("Undo unsaved")),[I](){AjustesEnemigoJE::Descartar(I->GetWorld());});
 		Guardar->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
 		Deshacer->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
@@ -1069,6 +1072,9 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 			+SHorizontalBox::Slot().FillWidth(1.25f).Padding(0,0,3,0)[Guardar]
 			+SHorizontalBox::Slot().FillWidth(1.1f).Padding(3,0)[Deshacer]
 			+SHorizontalBox::Slot().FillWidth(.85f).Padding(3,0,0,0)[Original]];
+		Fijo->AddSlot().AutoHeight()[SNew(STextBlock).Font(Letra(12,false)).ColorAndOpacity(Cian).AutoWrapText(true).Margin(FMargin(2,5,0,0))
+			.Text_Lambda([EN](){return FText::FromString(AjustesEnemigoJE::EstadoEnvio(EN));})
+			.Visibility_Lambda([EN](){return AjustesEnemigoJE::EstadoEnvio(EN).IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})];
 	}
 	else if(Pag==L::Campo)
 	{

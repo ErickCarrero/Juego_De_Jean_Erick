@@ -82,7 +82,13 @@ Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el ju
 2. *Ver los radios de todos los enemigos* dibuja lo que ven y oyen. *Quitar todos del mapa* los borra sin premio y corta las oleadas hasta la siguiente expedición (o hasta encender *Llegan enemigos nuevos a la mina*).
 3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
    Para que le llegue al equipo hay que subir ese archivo con Git.
-   En la versión de doble clic se guarda solo en esa PC, en `Saved/Enemigos.ini` de la carpeta del jugador.
+   En la versión de doble clic se guarda en esa PC, en `Saved/Enemigos.ini` de la carpeta del jugador.
+4. **Envío automático** (`[JeanErick.Equipo] EnviarAjustes=True` en `DefaultGame.ini`; apagado hasta que Erick y Jean estén de acuerdo):
+   Guardar también manda esos números, y nada más, a `RamaAjustes` con `Tools/EnviarAjustes.ps1`. No toca la carpeta de trabajo ni fuerza nada.
+   El panel dice si llegaron. Si otra persona cambió el mismo número se conserva el suyo y se avisa; sin conexión se reintenta al abrir el panel
+   (`Saved/AjustesPorEnviar.txt`). La versión de doble clic usa la carpeta del proyecto apuntada en `%USERPROFILE%\.jeanerick-proyecto`, que
+   escribe el juego de desarrollo al abrir el panel; en una PC sin ella dice que quedó solo ahí.
+   Prueba con un remoto de práctica: `-PruebaInterfaz -PruebaEnvio -UserDir= -AjustesEnemigos= -RepoAjustes=` y buscar `ENVIO_QA`.
 
 El panel también está en la versión de doble clic mientras el juego está en desarrollo. Se quita antes de publicar con
 `JE_PANEL_PRUEBAS=0` en `JeanErick.Build.cs`.
