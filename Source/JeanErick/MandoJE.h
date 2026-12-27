@@ -17,4 +17,8 @@ namespace MandoJE
 	JEANERICK_API bool Abajo(const APlayerController* PC, const FKey& Tecla, const FKey& Boton);
 	/** Traduce la ayuda y cambia "[E]" y compañía por el botón que les toca. */
 	JEANERICK_API FString Ayuda(const FString& Texto);
+	/** Los menús reciben las teclas por Slate, no por el jugador: la anotan aquí. */
+	JEANERICK_API void AnotarMenu(const FKey& Tecla);
+	/** Traduce un pie de menú y cambia Enter, Esc, Tab y flechas por los botones del mando si es lo último usado. */
+	JEANERICK_API FString AyudaMenu(const FString& Texto);
 }

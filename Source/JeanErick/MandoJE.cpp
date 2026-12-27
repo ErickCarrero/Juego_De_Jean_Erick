@@ -3,10 +3,12 @@
 #include "MovimientoFilo.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 
 namespace
 {
-	TWeakObjectPtr<const APlayerController> ConMando;
+	// Uno solo para menús y juego: es del primer jugador de este PC.
+	bool bConMando=false;
 
 	bool Libre(const APlayerController* PC, const FKey& Boton)
 	{
@@ -26,12 +28,12 @@ void MandoJE::Mirar(const APlayerController* PC)
 	static const FKey Palancas[]={EKeys::Gamepad_LeftX,EKeys::Gamepad_LeftY,EKeys::Gamepad_RightX,EKeys::Gamepad_RightY};
 	static const FKey Teclas[]={EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::E,EKeys::G,EKeys::Y,EKeys::H,EKeys::F,EKeys::Q,EKeys::C,EKeys::R,
 		EKeys::SpaceBar,EKeys::Tab,EKeys::LeftMouseButton,EKeys::RightMouseButton};
-	for(const FKey& K:Teclas) if(PC->WasInputKeyJustPressed(K)) { if(ConMando==PC) ConMando.Reset(); return; }
-	for(const FKey& K:Botones) if(PC->WasInputKeyJustPressed(K)) { ConMando=PC; return; }
-	for(const FKey& K:Palancas) if(FMath::Abs(PC->GetInputAnalogKeyState(K))>.4f) { ConMando=PC; return; }
+	for(const FKey& K:Teclas) if(PC->WasInputKeyJustPressed(K)) { bConMando=false; return; }
+	for(const FKey& K:Botones) if(PC->WasInputKeyJustPressed(K)) { bConMando=true; return; }
+	for(const FKey& K:Palancas) if(FMath::Abs(PC->GetInputAnalogKeyState(K))>.4f) { bConMando=true; return; }
 }
 
-bool MandoJE::EnUso(const APlayerController* PC) { return PC && ConMando==PC; }
+bool MandoJE::EnUso(const APlayerController* PC) { return bConMando && PC && PC->GetWorld() && PC==PC->GetWorld()->GetFirstPlayerController(); }
 
 bool MandoJE::Pulso(const APlayerController* PC, const FKey& Tecla, const FKey& Boton)
 {
@@ -59,6 +61,21 @@ FString MandoJE::Ayuda(const FString& Texto)
 		{TEXT("[S]"),TEXT("[Palanca atrás]"),TEXT("[Stick down]")},
 		{TEXT("Mantén A/D sin W/S"),TEXT("Mantén la palanca a un lado"),TEXT("")},
 		{TEXT("Hold A/D without W/S"),TEXT(""),TEXT("Hold the stick sideways")}};
+	for(const auto& C:Cambios) T.ReplaceInline(C[0],C[EN?2:1],ESearchCase::CaseSensitive);
+	return T;
+}
+
+void MandoJE::AnotarMenu(const FKey& Tecla) { bConMando=Tecla.IsGamepadKey(); }
+
+FString MandoJE::AyudaMenu(const FString& Texto)
+{
+	FString T=IdiomaJE::Tr(Texto);
+	if(!bConMando) return T;
+	const bool EN=IdiomaJE::Ingles();
+	const TCHAR* Cambios[][3]={
+		{TEXT("Flechas / ratón"),TEXT("Cruceta"),TEXT("")},{TEXT("Arrows / mouse"),TEXT(""),TEXT("D-pad")},
+		{TEXT("Enter"),TEXT("A"),TEXT("A")},{TEXT("Esc"),TEXT("B"),TEXT("B")},
+		{TEXT("TAB"),TEXT("SELECT"),TEXT("SELECT")},{TEXT("Tab"),TEXT("LB / RB"),TEXT("LB / RB")}};
 	for(const auto& C:Cambios) T.ReplaceInline(C[0],C[EN?2:1],ESearchCase::CaseSensitive);
 	return T;
 }
