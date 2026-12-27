@@ -72,7 +72,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 16:30 (UTC-4) · `main` está en `29baa2e`_
+_Actualizado: 27-dic-2026, 16:35 (UTC-4) · `main` está en `29baa2e`_
 
 ## En curso o esperando a Jean
 
@@ -82,7 +82,7 @@ _Actualizado: 27-dic-2026, 16:30 (UTC-4) · `main` está en `29baa2e`_
 |---|---|---|---|
 | Dar vida al restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | En curso: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
 | Versión de doble clic nueva | `main` | `JuegoVeta9-Prueba` | Preparándose ahora con lo último de `main`. |
-| Terminar y pulir el juego | (por definir) | (por definir) | Empieza por la pelea de Filo contra Iria. Pondremos la rama y los archivos cuando los tengamos. |
+| Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: la pelea de Filo contra Iria. Después, sin empezar: música y ambiente, opciones de accesibilidad y rendimiento. |
 | Versión de doble clic anterior | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. No lleva todavía los retoques del espacio ni las galerías nuevas de Astra (`9569e7c`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -92,8 +92,8 @@ _Actualizado: 27-dic-2026, 16:30 (UTC-4) · `main` está en `29baa2e`_
 | Vida del restaurante, archivos nuevos | `VisitasJE.*`, `Arte/Visitantes`, `Content/Personajes/Visitantes`, `Content/Visitantes` |
 | Vida del restaurante, archivos que cambia | `RestauranteJE.*`, `EspacioJE.*`, `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
 | Vida del restaurante, solo una parte del archivo | `RedVeta.*` (fila y autoservicio), `NaveTiendaBlockout.*` (clientes y fila, no `ProbarGalerias`), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una carpeta de `DirectoriesToAlwaysCook`) |
-| Pelea de Iria | `PruebaPelea.inl`, `Arte/Bestias`. También necesitará partes de `MonstruoPrueba.*` y `Sistema/EnemigoJE.*`, que ahora tiene Astra: no las tocaremos hasta acordarlo |
-| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE` y `Saved/VI`) y todas las `JuegoVeta9*` |
+| Pelea de Filo contra Iria | `KitFilo.*`, `MovimientoFilo.*`, `PruebaPelea.inl`, `Config/DefaultEnemigos.ini`, `Sistema/LEEME.md`. `MonstruoPrueba.*` y `Sistema/EnemigoJE.*` siguen con Astra: no las tocamos |
+| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
 
