@@ -8,7 +8,8 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Components/AudioComponent.h"
-#include "Sound/SoundWaveProcedural.h"
+#include "Sound/SoundWave.h"
+#include "Sound/SoundAttenuation.h"
 #include "EngineUtils.h"
 #include "CarretillaJE.h"
 #include "AracnidoVeta.h"
@@ -2049,9 +2050,10 @@ void APlanetaMinas::SincronizarMaquinas(FIntVector D)
 		if(SegundosSondeo<0)
 		{
 			Pulsador.M->SetRelativeLocation(FVector(0,0,-12));
-			if(D.Z<60000) IniciarMotor();
+			if(D.Z<60000) IniciarMotor(D.Z*.001f);
+			else FracturaOida=true;
 		}
-		if(D.Z>=60000 && ZumbidoTaladro && ZumbidoTaladro->IsPlaying()) ZumbidoTaladro->Stop();
+		if(D.Z>=60000 && !FracturaOida) RomperGeoda();
 		SegundosSondeo=D.Z*.001f;
 	}
 }
