@@ -139,6 +139,7 @@ void AEnemigoJE::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	DOREPLIFETIME(AEnemigoJE,Reloj);
 	DOREPLIFETIME(AEnemigoJE,Elegido);
 	DOREPLIFETIME(AEnemigoJE,TelegrafoTotal);
+	DOREPLIFETIME(AEnemigoJE,FaseJefe);
 }
 void AEnemigoJE::BeginPlay()
 {
@@ -364,7 +365,7 @@ float AEnemigoJE::DistanciaDeseada(float Distancia) const
 	for (int32 i = 0; i < DatosEnUso->Ataques.Num(); ++i)
 	{
 		const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
-		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i])
+		if (!A.bLlama && Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i])
 		{
 			Mejor = FMath::Max(Mejor, A.DistanciaParaUsar);
 		}
@@ -379,7 +380,7 @@ int32 AEnemigoJE::ElegirAtaque(float Distancia) const
 	for (int32 i = 0; i < DatosEnUso->Ataques.Num(); ++i)
 	{
 		const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
-		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && Distancia <= A.DistanciaParaUsar + 1.f)
+		if (Distancia >= A.DistanciaMinima && A.Peso > 0.f && A.FaseMinima <= FaseJefe && Tiempo >= ListoEn[i] && Distancia <= A.DistanciaParaUsar + 1.f && PuedeUsar(A))
 		{
 			Validos.Add(i);
 			Total += A.Peso;
@@ -637,6 +638,22 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		}
 		VidaVista = Vida;
 		NotarCambio();
+		TextoFaseRestante = FMath::Max(0.f, TextoFaseRestante - DeltaSeconds);
+		if(Tipo()!=ETipoEnemigoJE::Normal)
+		{
+			// La barra y el aviso de fase del jefe, también para el invitado.
+			if(FaseJefe>FaseAnunciada && DatosEnUso->Fases.IsValidIndex(FaseJefe-1))
+			{
+				TextoFase=DatosEnUso->Fases[FaseJefe-1].Aviso;
+				TextoFaseRestante=TextoFase.IsEmpty() ? 0.f : 3.f;
+				AudioJE::Local(this,TEXT("Nido_Fase"),.88f);
+			}
+			FaseAnunciada=FaseJefe;
+			const APlayerController* PC=GetWorld()->GetFirstPlayerController();
+			const APawn* Yo=PC ? PC->GetPawn() : nullptr;
+			if(EstaVivo() && !IsHidden() && Estado!=EEstadoEnemigoJE::Quieto && Yo && Yo->GetDistanceTo(this)<DatosEnUso->RadioOlvido) CrearBarraJefe();
+			else QuitarBarraJefe();
+		}
 		ActualizarCuerpo(DeltaSeconds);
 		ActualizarBarra();
 		return;
@@ -708,7 +725,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	// Un solo saqueador por carretilla. Los demás conservan sus turnos de combate.
 	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
 	{
-		if(Tipo()==ETipoEnemigoJE::Normal && (Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
+		if(Tipo()==ETipoEnemigoJE::Normal && !EsCria() && (Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
 			Mina->Carretilla->Saquear(this,DeltaSeconds,Desplazar,DatosEnUso->Velocidad))
 		{
 			Estado=EEstadoEnemigoJE::Persiguiendo;
@@ -842,7 +859,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	FVector Hacia = Jugador ? Jugador->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
 	if(EsVoladorVeta() && Jugador && Estado==EEstadoEnemigoJE::Persiguiendo)
 	{
-		const float Dz=Hacia.Z+57.f+23.f*FMath::Sin(2.6f*Tiempo);
+		const float Dz=Hacia.Z+AlturaSobrePresa()+23.f*FMath::Sin(2.6f*Tiempo);
 		Desplazar(FVector(0,0,FMath::Clamp(Dz,-110.f*DeltaSeconds,110.f*DeltaSeconds)));
 	}
 	Hacia.Z = 0.f;
@@ -1066,9 +1083,9 @@ void AEnemigoJE::NotarCambio()
 		ProximoDescubre=Tiempo+9.f;
 	}
 	// La caída de una embestida pesa en el suelo.
-	if(Antes==E::Atacando && Estado==E::Recuperando) EmitirVoz(TEXT("Caida"),.6f);
+	if(Antes==E::Atacando && Estado==E::Recuperando && !EnAire()) EmitirVoz(TEXT("Caida"),.6f);
 	// Un golpe de zona se ve llegar hasta donde de verdad alcanza.
-	if(Pega && A && A->Forma==EFormaAtaqueEnemigoJE::Area)
+	if(Pega && A && !A->bLlama && A->Forma==EFormaAtaqueEnemigoJE::Area)
 	{
 		const FVector Suelo=GetActorLocation()+FVector(0,0,16);
 		const FLinearColor Tinta=A->ColorAviso*1.6f;
@@ -1134,7 +1151,7 @@ void AEnemigoJE::Golpear()
 	}
 	EmitirVoz(A->SonidoAtaque);
 	AlGolpear(*A);
-	if(UsaProyectilVeta() || A->bEsquirla){TerminarAtaque(); return;}
+	if(UsaProyectilVeta() || A->bEsquirla || A->bLlama){TerminarAtaque(); return;}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
@@ -1267,11 +1284,11 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 	}
 	AlRecibirGolpe(Info);
 	ActualizarBarra();
-	EfectosFab::Golpe(this, GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f) - DirGolpe * 45.f, (-DirGolpe).Rotation());
+	EfectosFab::Golpe(this, GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f + Elevacion()) - DirGolpe * 45.f, (-DirGolpe).Rotation());
 	if (DatosEnUso->bSangra)
 	{
 		// A media altura y del lado del golpe; mas sangre cuanto mas pesa, y mucha en el golpe que mata.
-		const FVector Herida = GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f) - DirGolpe * 45.f;
+		const FVector Herida = GetActorLocation() + FVector(0.f, 0.f, DatosEnUso->AlturaBarra * 0.45f + Elevacion()) - DirGolpe * 45.f;
 		const float Salpica = Vida <= 0.f ? 3.8f : 0.5f + PesoGolpe + (Info.bCritico ? 0.6f : 0.f);
 		ASangreJE::Crear(this, Herida, DirGolpe, Salpica, DatosEnUso->ColorSangre);
 	}
@@ -1285,7 +1302,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		if(TieneCoraza() || Tipo()!=ETipoEnemigoJE::Normal) Marca|=MarcaGolpe::Coraza;
 		// La quemadura y el veneno dañan sin que nadie golpee: ni vibran ni sueltan chispas.
 		if(Peon && Info.Tipo.IsValid() && Hecho>=3.f) Marca|=MarcaGolpe::Directo;
-		const FVector Punto=GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.6f)-DirGolpe*30.f;
+		const FVector Punto=GetActorLocation()+FVector(0,0,DatosEnUso->AlturaBarra*.6f+Elevacion())-DirGolpe*30.f;
 		MostrarImpacto(Info.Causante,Marca,Hecho,Punto);
 		if(GetNetMode()!=NM_Standalone) VerImpacto(Info.Causante,Marca,UltimoImpacto,Punto,DirGolpe);
 	}
@@ -1317,7 +1334,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		Estado = EEstadoEnemigoJE::Persiguiendo;
 	}
 	// Aguante: los golpes pesados lo gastan mas. Al romperse, se tambalea (y pierde el ataque que preparaba).
-	if (DatosEnUso->Aguante > 0.f && Estado != EEstadoEnemigoJE::Stagger)
+	if (DatosEnUso->Aguante > 0.f && Estado != EEstadoEnemigoJE::Stagger && !Firme())
 	{
 		const bool bPesado = Info.Tipo == EtiquetasJE::Ataque_Pesado.GetTag() || Info.Tipo == EtiquetasJE::Ataque_Aereo.GetTag();
 		AguanteActual -= Hecho * (bPesado ? 1.5f : 1.f);
@@ -1413,7 +1430,7 @@ void AEnemigoJE::Stagger()
 
 void AEnemigoJE::Aturdir(float Segundos)
 {
-	if (!EstaVivo() || !DatosEnUso)
+	if (!EstaVivo() || !DatosEnUso || Firme())
 	{
 		return;
 	}
@@ -1460,6 +1477,20 @@ void AEnemigoJE::Morir()
 	EmitirVoz(DatosEnUso->SonidoMorir);
 	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Tipo()!=ETipoEnemigoJE::Normal) Mina->PremioJefe(this);
 	AlMorir();
+}
+
+void AEnemigoJE::Desplomar()
+{
+	if(!HasAuthority() || !EstaVivo() || !DatosEnUso) return;
+	Vida=0.f;
+	Morir();
+}
+
+void AEnemigoJE::Interrumpir(float Segundos)
+{
+	Estado=EEstadoEnemigoJE::Recuperando;
+	Elegido=INDEX_NONE;
+	Reloj=Segundos;
 }
 
 void AEnemigoJE::Reaparecer()
@@ -1545,7 +1576,7 @@ void AEnemigoJE::CrearBarraJefe()
 				.Font(FCoreStyle::GetDefaultFontStyle("Italic", 12))
 				.ColorAndOpacity(FLinearColor(1.f, 0.7f, 0.4f))
 				.Text_Lambda([Yo]() { if(!Yo.IsValid()) return FText::GetEmpty();
-					return Yo->TextoFaseRestante > 0.f ? Yo->TextoFase : FText::GetEmpty(); })
+					return Yo->TextoFaseRestante > 0.f ? FText::FromString(IdiomaJE::Tr(Yo->TextoFase.ToString())) : FText::GetEmpty(); })
 			]
 			]
 		];

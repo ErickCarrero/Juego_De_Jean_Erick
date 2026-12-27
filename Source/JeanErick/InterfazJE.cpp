@@ -1995,7 +1995,7 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		G->FijarBase(T.Campo,FMath::Min(Base+T.Paso,T.Tope));
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
-	if(Tipo!=ELab::Fauna || Id<0 || Id>11) return;
+	if(Tipo!=ELab::Fauna || Id<0 || Id>12) return;
 	const bool Coloso=Id==9 || Id==10; // 9 Centinela, 10 Iria
 	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
 	if(Id==11)
@@ -2038,8 +2038,8 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		const float Alto=Id==5?200.f:Id==10?165.f:Id==2?155.f:Coloso?145.f:100.f;
 		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
 		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40),FVector(Id==10?1.85f:Id==9?1.45f:1.f)); // los guardianes miden lo mismo que en la mina
-		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass()};
-		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass(),ACriaIria::StaticClass()};
+		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : Id==12 ? 4 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;
 		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
 		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=Id==10?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::MiniJefe;

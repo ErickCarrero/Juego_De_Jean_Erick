@@ -1,5 +1,5 @@
 // Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
-// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria)] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
 // Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
@@ -27,7 +27,7 @@
 		// 0 Acechador, 1 Fundidor, 2 Polilla, 3 Huso, 4 Viuda, 9 Centinela
 		R->Casos={{TEXT("Acechador"),{0},25,true,4},{TEXT("Fundidor"),{1},25,true,3},{TEXT("Polilla"),{2},25,true,4},{TEXT("Huso"),{3},25,true,3},
 			{TEXT("Grupo"),{0,1,2},40,true,5},{TEXT("Centinela"),{9},70,true,2},
-			{TEXT("PunteriaPolilla"),{2},22,false,1},{TEXT("PunteriaFundidor"),{1},22,false,1}};
+			{TEXT("PunteriaPolilla"),{2},22,false,1},{TEXT("PunteriaFundidor"),{1},22,false,1},{TEXT("Iria"),{10},240,true,2}};
 		R->Cuentas.SetNum(R->Casos.Num());
 		int32 Semilla=7;
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaSemilla="),Semilla);
@@ -37,7 +37,7 @@
 		const bool Torpe=FParse::Param(FCommandLine::Get(),TEXT("PeleaTorpe"));
 		int32 Parte=0;
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaParte="),Parte);
-		for(int32 I=0;I<R->Casos.Num();++I) if(Parte>0 && (I<4)!=(Parte==1)) R->Casos[I].Veces=0;
+		for(int32 I=0;I<R->Casos.Num();++I) if((I==8)!=(Parte==3) || (Parte<3 && Parte>0 && (I<4)!=(Parte==1))) R->Casos[I].Veces=0;
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
 		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("PeleaArcher"));
@@ -95,10 +95,11 @@
 							for(auto& O:R->Rivales) if(O.IsValid() && FVector::Dist2D(O->GetActorLocation(),Meta)<230) Hay=false;
 						}
 						if(!Hay) { UE_LOG(LogTemp,Warning,TEXT("PELEA sin sitio")); continue; }
-						const FTransform Sitio((P->GetActorLocation()-Meta).GetSafeNormal2D().Rotation(),Meta-FVector(0,0,60),FVector(Id==9?1.45f:1.f));
+						const FTransform Sitio((P->GetActorLocation()-Meta).GetSafeNormal2D().Rotation(),Meta-FVector(0,0,60),FVector(Id==10?1.85f:Id==9?1.45f:1.f));
 						UClass* Clase=Id==1?AFundidorVeta::StaticClass():Id==2?APolillaVeta::StaticClass():Id==3||Id==4?AAracnidoVeta::StaticClass():AMonstruoPrueba::StaticClass();
 						auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clase,Sitio,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 						if(Id==9) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::MiniJefe;
+						if(Id==10) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::Jefe;
 						if(Id==3 || Id==4) CastChecked<AAracnidoVeta>(E)->Casta=Id==3?AAracnidoVeta::ECasta::Huso:AAracnidoVeta::ECasta::Viuda;
 						E->FinishSpawning(Sitio);
 						E->EscalarNivel(R->Nivel);

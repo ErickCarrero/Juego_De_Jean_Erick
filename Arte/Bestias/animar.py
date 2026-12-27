@@ -10,7 +10,8 @@ ORD=list(H)
 # pata: (muslo, tibia, pie, punto de apoyo, dedos o None)
 def patas(*g): return {k+S:(a+S,b+S,c+S,d+S if d in('Pie',) else None) for k,a,b,c,d in g for S in 'DI'}
 PATAS={'Acechador':patas(('F','Brazo','Ante','Mano',0),('T','Muslo','Tibia','Meta','Pie')),'Fundidor':patas(('F','Brazo','Ante','Mano',0),('T','Muslo','Tibia','Meta',0)),
-       'Centinela':patas(('F','Brazo','Ante','Hoja',0),('T','Muslo','Tibia','Meta','Pie')),'Polilla':{}}[NOM]
+       'Centinela':patas(('F','Brazo','Ante','Hoja',0),('T','Muslo','Tibia','Meta','Pie')),'Polilla':{},'Cria':{},
+       'Iria':patas(('F','MusloF','TibiaF','PieF',0),('T','MusloT','TibiaT','PieT',0))}[NOM]
 s01=lambda x:max(0.,min(1.,x))
 def suave(x): x=s01(x); return x*x*(3-2*x)
 def rot(p,q): return M.Translation(p)@q.to_matrix().to_4x4()@M.Translation(-p)
@@ -152,6 +153,120 @@ if NOM=='Polilla':
     bucle('Aturdido',2.,lambda t:suma(aleteo(2*pi*t*4,.35,-14),{'Raiz':(10+3*sin(2*pi*t),9*sin(pi*t),0,4*sin(pi*t),0,-3),'Testa':(18,14*sin(pi*t-.6),12*sin(pi*t)),'Abd1':(8+6*sin(2*pi*t-.5),0,0),'AlaD':(0,14,0),'AlaI':(0,-14,0),'AntenaD':(20,0,0),'AntenaI':(20,0,0)}))
     Z={'Raiz':(-6,0,0),'Testa':(-16,14,0),'AlaD':(0,36,-22),'AlaI':(0,-30,16),'PuntaD':(0,12,-18),'PuntaI':(0,-12,18),'VelaD':(0,-20,-30),'VelaI':(0,20,30),'Abd1':(-14,0,0),'Abd2':(-26,0,0),'Abd3':(-30,0,0),'PataD':(-20,0,-16),'PataI':(-26,0,16),'GarraD':(-46,0,0),'GarraI':(-40,0,0),'BrazoD':(-20,0,-20),'BrazoI':(-14,0,20)}
     clip('Muerte',.9,[(0,{}),(.1,{'Raiz':(-20,0,0,0,10,6),'AlaD':(0,-20,34),'AlaI':(0,20,-34),'Testa':(-24,0,0)}),(.5,Z),(.9,Z)],lambda t:{k+S:(0,0,e*7*sin(t*50)*(1-s01(t/.8))) for k in ('Ala','Punta') for S,e in (('D',1),('I',-1))})
+LADOS=(('D',1),('I',-1))
+def aleta(w,a=1.,ec=35.,ab=0.,fr=0.):
+    """Aleteo de vitral: el borde de ataque mira al frente (ec) y el plano barre sobre su propio eje. ab sube las alas, fr las adelanta."""
+    c={}; S0,C0=sin(rd(ec)),cos(rd(ec))
+    for S,e in LADOS:
+        for n,q,am in (('Ala',0.,36),('Punta',.75,17),('Vela',.55,32),('Cinta',1.3,17)):
+            f=am*a*sin(w-q)+(ab if n in('Ala','Vela') else ab*.25)
+            c[n+S]=((ec if n in('Ala','Vela') else 0)+(9*a*cos(w-q) if n in('Ala','Vela') else 0),-e*f*S0,-e*f*C0-(e*fr if n in('Ala','Vela') else 0))
+    return c
+def brazos(b,a,h,des=0.):
+    """Los dos brazos en espejo; cada tupla es (cabeceo, alabeo hacia fuera, giro hacia fuera)."""
+    o={}
+    for S,e in LADOS:
+        k=1+des*e
+        for n,v in (('Brazo',b),('Ante',a),('Hoja',h)):
+            if v and n+S in H: o[n+S]=(v[0]*k,e*v[1],e*v[2]*k)
+    return o
+if NOM=='Iria':
+    # En tierra las alas van plegadas sobre el abdomen, como un manto. f=1 plegadas, 0 abiertas.
+    def manto(f=1.):
+        o={}
+        for S,e in LADOS: o.update({'Ala'+S:(98*f,-e*7*f,e*88*f),'Punta'+S:(0,0,e*7*f),'Vela'+S:(100*f,e*2*f,e*61*f),'Cinta'+S:(0,0,e*7*f),'Elitro'+S:(40*(1-f),0,-e*46*(1-f))})
+        return o
+    AG=suma({'Raiz':(0,0,0,0,0,-4),'Cuello':(3,0,0)},brazos((-14,0,6),(-8,0,0),(-14,0,0)))
+    G=lambda c={},f=1.: suma(AG,c,manto(f))
+    vientre=lambda w,a=1:{'Abd1':(2*a*sin(w),0,2.5*a*sin(w/2)),'Abd2':(3*a*sin(w-.6),0,4*a*sin(w/2-.5)),'Abd3':(4*a*sin(w-1.2),0,6*a*sin(w/2-1)),'Aguijon':(5*a*sin(w-1.8),0,0)}
+    bucle('Reposo',4.,lambda t:suma(G(),vientre(pi*t),{'Pecho':(1.6*sin(pi*t),0,0,0,0,1.2*sin(pi*t)),'Cuello':(-1.5*sin(pi*t-.6),0,8*sin(pi*t/2)),'Testa':(2*sin(pi*t-.9),5*sin(pi*t/2-.5),7*sin(pi*t/2-.3)),'MandD':(0,0,4+4*sin(pi*t)),'MandI':(0,0,-4-4*sin(pi*t)),'BrazoD':(2.5*sin(pi*t-.4),0,0),'BrazoI':(2.5*sin(pi*t-.7),0,0),'HojaD':(5*sin(pi*t-.9),0,0),'HojaI':(5*sin(pi*t-1.2),0,0),'AlaD':(0,2*sin(pi*t-.5),0),'AlaI':(0,-2*sin(pi*t-.5),0)}))
+    CL['Paso']=ciclo(1.2,.62,34,17,dict(TD=0,FD=.27,TI=.5,FI=.77),lambda w:suma(G(),vientre(2*w,.6),{'Raiz':(0,2*sin(w),0,3.5*sin(w),0,2*cos(2*w)),'Cadera':(0,0,4*cos(w)),'Pecho':(0,0,-7*cos(w)),'Cuello':(2*cos(2*w),0,4*cos(w)),'BrazoD':(5*cos(w),0,0),'BrazoI':(-5*cos(w),0,0),'Abd2':(0,0,-5*cos(w-.6)),'Abd3':(0,0,-6*cos(w-1.1))}),24)
+    CL['Marcha']=ciclo(.7,.5,40,24,dict(TD=0,FD=.3,TI=.5,FI=.8),lambda w:suma(G({'Raiz':(5,0,0,0,0,-6),'Cuello':(-7,0,0)}),vientre(2*w,.9),brazos((-14,0,4),(-6,0,0),(-10,0,0)),{'Raiz':(2*cos(2*w),2.5*sin(w),0,4*sin(w),0,4*cos(2*w-.5)),'Cadera':(0,0,6*cos(w)),'Pecho':(3*cos(2*w),0,-10*cos(w)),'Cuello':(3*cos(2*w-.6),0,6*cos(w)),'BrazoD':(8*cos(w),0,0),'BrazoI':(-8*cos(w),0,0),'Abd2':(0,0,-7*cos(w-.6)),'Abd3':(0,0,-9*cos(w-1.1))}),32)
+    boca=lambda a:{'MandD':(-a*.4,0,a),'MandI':(-a*.4,0,-a)}
+    # Poses de ataque sin alas ni patas: en tierra se apoyan y en el aire se les suma el vuelo.
+    T1=suma({'Raiz':(-7,0,0,0,9,2),'Pecho':(-15,0,0),'Cuello':(10,0,0),'Abd1':(8,0,0)},brazos((-62,0,46),(-34,0,26),(-58,0,10)),boca(18))
+    T2=suma({'Raiz':(8,0,0,0,-22,-9),'Pecho':(16,0,0),'Cuello':(-14,0,0),'Abd1':(-6,0,0)},brazos((-44,0,14),(-14,0,-8),(-72,0,-4)),boca(24))
+    T3=suma({'Raiz':(10,0,0,0,-26,-13),'Pecho':(20,0,0),'Cuello':(-16,0,0),'Abd1':(-10,0,0)},brazos((-8,0,-24),(-6,0,-44),(-52,0,-26),.12),boca(6))
+    C1=suma({'Raiz':(5,0,0,0,26,-24),'Pecho':(12,0,0),'Cuello':(6,0,0),'Testa':(6,0,0),'Abd1':(14,0,0),'Abd2':(14,0,0)},brazos((16,0,16),(-22,0,-4),(-30,0,0)),boca(4))
+    C2=suma({'Raiz':(12,0,0,0,-22,-14),'Pecho':(20,0,0),'Cuello':(-22,0,0),'Abd1':(-8,0,0)},brazos((-46,0,-2),(8,0,-14),(-80,0,0)),boca(22))
+    C3=suma({'Raiz':(-5,0,0,0,-14,-2),'Pecho':(-4,0,0),'Cuello':(-10,0,0),'Abd1':(8,0,0)},brazos((-74,0,26),(-26,0,10),(-66,0,6)),boca(28))
+    S1=suma({'Raiz':(-11,0,0,0,15,2),'Pecho':(-20,0,0),'Cuello':(-10,0,0),'Testa':(-8,0,0),'Abd1':(-8,0,0),'Abd2':(-12,0,0),'Abd3':(-14,0,0)},brazos((-26,0,58),(-10,0,40),(-30,0,16)),boca(16))
+    S2=suma({'Raiz':(5,0,0,0,-13,-7),'Pecho':(10,0,0),'Cuello':(-10,0,0),'Abd1':(6,0,0),'Abd2':(8,0,0)},brazos((-4,0,64),(0,0,46),(-20,0,22)),boca(34))
+    P1=suma({'Raiz':(-13,0,0,0,15,8),'Pecho':(-22,0,0),'Cuello':(12,0,0),'Abd1':(6,0,0)},brazos((-112,0,14),(-46,0,4),(-26,0,0)),boca(20))
+    P2=suma({'Raiz':(15,0,0,0,-13,-24),'Pecho':(24,0,0),'Cuello':(-24,0,0),'Abd1':(-12,0,0),'Abd2':(-8,0,0)},brazos((-18,0,6),(4,0,0),(-14,0,0)),boca(32))
+    # Llamada: vientre en alto, latiendo, y las hojas abiertas en cruz.
+    L1=suma({'Raiz':(7,0,0,0,2,-9),'Pecho':(-12,0,0),'Cuello':(-12,0,0),'Testa':(-14,0,0),'Abd1':(28,0,0),'Abd2':(30,0,0),'Abd3':(26,0,0),'Aguijon':(34,0,0)},brazos((-34,0,52),(-24,0,30),(-46,0,20)),boca(36))
+    L2=suma({'Raiz':(-6,0,0,0,4,4),'Pecho':(-20,0,0),'Cuello':(-18,0,0),'Testa':(-16,0,0),'Abd1':(34,0,0),'Abd2':(34,0,0),'Abd3':(30,0,0),'Aguijon':(40,0,0)},brazos((-58,0,64),(-34,0,30),(-66,0,20)),boca(42))
+    tiem=lambda a,b,q=.9:(lambda t:{'Raiz':(0,0,0,q*sin(t*60)*suave((t-a)/.12)*(t<b),0,0)})
+    late=lambda t:{'Abd1':(0,0,0,0,0,0),'Abd2':(4*sin(t*15),0,0),'Abd3':(6*sin(t*15-.8),0,0),'MandD':(0,0,6*sin(t*31)),'MandI':(0,0,-6*sin(t*31))}
+    # (carga: duración, claves, extra) y (ataque: duración, claves). None = pose de guardia.
+    AT=[((.5,[(0,None),(.3,T1),(.4,T1),(.5,T2)],None),(.62,[(0,T2),(.08,T3),(.22,T3),(.62,None)],None)),
+        ((.72,[(0,None),(.34,C1),(.6,C1),(.72,C2)],tiem(.3,.6)),(1.,[(0,C2),(.1,suma(C2,{'Raiz':(0,0,0,0,0,5)})),(.34,C3),(.5,C3),(1.,None)],None)),
+        ((.92,[(0,None),(.5,S1),(.82,S1),(.92,S2)],tiem(.45,.84)),(.75,[(0,S2),(.1,suma(S2,{'Raiz':(-8,0,0,0,10,2),'Pecho':(-8,0,0)})),(.34,S2),(.75,None)],None)),
+        ((1.23,[(0,None),(.6,P1),(1.09,P1),(1.23,P2)],tiem(.55,1.1,1.1)),(.8,[(0,P2),(.06,suma(P2,{'Raiz':(2,0,0,0,0,-5)})),(.36,P2),(.8,None)],None)),
+        ((1.4,[(0,None),(.5,L1),(1.2,L1),(1.4,L2)],late),(1.1,[(0,L2),(.5,L2),(1.1,None)],late))]
+    PATT={0:dict(FD=(0,6,0,0),FI=(0,6,0,0))}
+    ABRE={0:.86,1:.94,2:.5,3:.42,4:.3}
+    for i,(c,a) in enumerate(AT):
+        for n,(T,K,ex) in ((f'Carga{i}',c),(f'Ataque{i}',a)): clip(n,T,[(t,G(k,ABRE[i]) if k else G()) for t,k in K],ex)
+    clip('Golpe',.34,[(0,G()),(.05,G({'Raiz':(-3,3,0,0,5,-4),'Pecho':(-7,5,8),'Cuello':(-12,0,14),'Testa':(-6,8,0)},.93)),(.34,G())])
+    TS=suma({'Raiz':(7,0,0,0,-2,-27),'Pecho':(16,0,0),'Cuello':(20,0,0),'Testa':(8,0,0),'Abd1':(-8,0,0),'Abd2':(-8,0,0)},brazos((20,0,14),(-6,0,10),(16,0,0)),boca(16),dict(FD=(8,-6,0,0),FI=(-8,4,0,0)))
+    bucle('Aturdido',2.,lambda t:suma(G(TS,.72),{'Raiz':(1.5*sin(2*pi*t),3*sin(pi*t),0,5*sin(pi*t),0,1.4*sin(2*pi*t)),'Cuello':(4*sin(2*pi*t),0,13*sin(pi*t-.5)),'Testa':(0,12*sin(pi*t-.9),0),'BrazoD':(5*sin(pi*t-.6),0,0),'BrazoI':(5*sin(pi*t-1.4),0,0),'AlaD':(0,4*sin(pi*t),0),'AlaI':(0,4*sin(pi*t),0)}))
+    Z=suma({'Raiz':(10,0,8,0,8,-66),'Pecho':(30,0,6),'Cuello':(4,0,22),'Testa':(-4,22,12),'Abd1':(-4,0,12),'Abd2':(-10,0,14),'Abd3':(-8,0,12),'Aguijon':(-20,0,0)},brazos((-4,0,42),(16,0,18),(-62,0,20),.1),boca(22),dict(FD=(34,-26,2,0),FI=(-36,-10,2,0),TD=(26,26,2,0),TI=(-28,14,2,0)))
+    clip('Muerte',1.6,[(0,G()),(.24,G(suma({'Raiz':(-13,0,0,0,14,4),'Pecho':(-22,0,0),'Cuello':(-24,0,0),'Testa':(-10,0,0)},brazos((-60,0,56),(-30,0,20),(-50,0,10)),boca(40)),.45)),(.72,G(suma({'Raiz':(10,0,0,0,-4,-40),'Pecho':(12,0,0),'Cuello':(18,0,0)},brazos((-6,0,20),(0,0,10),(-20,0,0)),dict(FD=(14,-8,0,0),FI=(-14,0,0,0),TD=(8,12,0,0),TI=(-8,6,0,0))),.55)),(1.08,G(Z,.6)),(1.18,G(suma(Z,{'Raiz':(-2,0,0,0,-2,6)}),.55)),(1.3,G(Z,.6)),(1.6,G(Z,.6))])
+    # --- En el aire: tórax erguido, patas recogidas y abdomen colgando. El alto lo pone el juego. ---
+    PA=.8/3; W=lambda t:2*pi*t/PA
+    recoge=dict(FD=(-16,30,34,46,1),FI=(16,30,34,46,1),TD=(-20,-8,26,58,1),TI=(20,-8,26,58,1))
+    ELA={'ElitroD':(44,0,-50),'ElitroI':(44,0,50)}
+    VA=suma({'Raiz':(-14,0,0,0,0,0),'Cadera':(-6,0,0),'Cuello':(10,0,0),'Testa':(4,0,0),'Abd1':(-26,0,0),'Abd2':(-18,0,0),'Abd3':(-8,0,0),'Aguijon':(12,0,0)},brazos((-16,0,14),(-14,0,2),(-20,0,0)),ELA,recoge)
+    def sube(t,a=1.): return {'Raiz':(0,0,0,0,0,-3.2*a*cos(W(t)-.4))}
+    def cuelga(t,T,a=1.):
+        w=2*pi*t/T; o=dict(vientre(w,1.3*a))
+        for i,k in enumerate(('FD','FI','TD','TI')): o[k]=(0,3*a*sin(w-i*.8),3*a*sin(w-1-i*.8))
+        return o
+    bucle('VReposo',1.6,lambda t:suma(VA,aleta(W(t)),sube(t),cuelga(t,1.6),{'Cuello':(2*sin(2*pi*t/1.6),0,6*sin(2*pi*t/1.6-.4)),'Testa':(0,4*sin(2*pi*t/1.6),0),'BrazoD':(4*sin(2*pi*t/1.6-.6),0,0),'BrazoI':(4*sin(2*pi*t/1.6-1),0,0)}))
+    bucle('VMarcha',.8,lambda t:suma(VA,aleta(W(t),1.12,48,4),sube(t),cuelga(t,.8),{'Raiz':(24,0,0),'Cuello':(-16,0,0),'Abd1':(18,0,0),'Abd2':(12,0,0),'FD':(0,16,6,14),'FI':(0,16,6,14),'TD':(0,18,8,14),'TI':(0,18,8,14)},brazos((14,0,0),(-4,0,0),(12,0,0))))
+    ALAS={0:(1.,38,0,0),1:(1.1,54,6,0),2:(.75,20,14,-10),3:(1.,30,18,0),4:(.7,16,20,-14)}
+    for i,(c,a) in enumerate(AT):
+        am,ec,ab,fr=ALAS[i]
+        # Al clavarse en el suelo el abdomen se recoge hacia atrás: colgando atravesaría el piso.
+        alza=lambda k:suma(k,{'Raiz':(12,0,0),'Abd1':(34,0,0),'Abd2':(38,0,0),'Abd3':(24,0,0)}) if i==3 and k and k['Raiz'][0]>10 else k
+        for n,(T,K,ex) in ((f'VCarga{i}',c),(f'VAtaque{i}',a)):
+            fin=n[1]=='A'
+            def extra(t,T=T,ex=ex,fin=fin,am=am,ec=ec,ab=ab,fr=fr):
+                q=1-suave(t/T) if fin else suave(t/(T*.55)); m=lambda x,y:x+(y-x)*q
+                return suma(aleta(W(t),m(1.,am),m(35,ec),m(0,ab),m(0,fr)),sube(t),ex(t) if ex else {})
+            clip(n,T,[(t,suma(VA,alza(k)) if k else VA) for t,k in K],extra)
+    clip('VGolpe',.34,[(0,VA),(.05,suma(VA,{'Raiz':(-8,5,0,0,9,-5),'Pecho':(-6,4,8),'Cuello':(-14,0,14),'Abd1':(-12,0,0)})),(.34,VA)],lambda t:suma(aleta(W(t),.8),sube(t)))
+    # Despegue: se agacha, abre los élitros, despliega el vitral, lo hace zumbar y salta.
+    D1=suma({'Raiz':(4,0,0,0,6,-30),'Pecho':(14,0,0),'Cuello':(14,0,0),'Abd1':(10,0,0)},brazos((8,0,10),(-14,0,0),(-10,0,0)))
+    D2=suma({'Raiz':(-6,0,0,0,6,-16),'Pecho':(-18,0,0),'Cuello':(-16,0,0),'Testa':(-12,0,0)},brazos((-40,0,58),(-20,0,30),(-46,0,14)),boca(38))
+    D3=suma(D2,{'Raiz':(6,0,0,0,-6,-16),'Pecho':(8,0,0)})
+    def des(t):
+        q=suave((t-.55)/.5); z=suave((t-.85)/.35); o=aleta(W(t),z,35*q)
+        for S,e in LADOS: o['Elitro'+S]=(4*z*sin(W(t)*1.5+e),0,0)
+        return o
+    fold=lambda f:manto(f)
+    clip('Despegue',1.9,[(0,G()),(.32,suma(AG,D1,manto(1.))),(.5,suma(AG,D1,manto(.96))),(.98,suma(AG,D2,manto(0.))),(1.3,suma(AG,D3,manto(0.))),(1.5,suma(VA,{'Raiz':(4,0,0,0,0,0),'Pecho':(6,0,0),'FD':(8,-20,-26,-20),'FI':(-8,-20,-26,-20),'TD':(8,16,-22,-20),'TI':(-8,16,-22,-20)})),(1.9,VA)],lambda t:suma(des(t),tiem(.5,1.3,.8)(t)))
+if NOM=='Cria':
+    PA=1/6; W=lambda t:2*pi*t/PA
+    VA=brazos((-10,0,8),None,(-12,0,0))
+    colg=lambda w,a=1:{'Abd1':(4*a*sin(w-.4),0,3*a*sin(w)),'Abd2':(6*a*sin(w-1),0,3*a*sin(w-.6)),'Aguijon':(7*a*sin(w-1.6),0,0),'PataD':(7*a*sin(w-.8),0,0),'PataI':(7*a*sin(w-1.2),0,0),'GarraD':(9*a*sin(w-1.5),0,0),'GarraI':(9*a*sin(w-1.9),0,0),'MandD':(0,0,5+5*sin(2*w)),'MandI':(0,0,-5-5*sin(2*w))}
+    sube=lambda t,a=1.:{'Raiz':(0,0,0,0,0,-1.8*a*cos(W(t)-.3))}
+    bucle('Reposo',1.,lambda t:suma(VA,aleta(W(t),1.05),sube(t),colg(2*pi*t),{'Testa':(3*sin(2*pi*t),7*sin(2*pi*t-.4),8*sin(2*pi*t)),'Raiz':(0,3*sin(2*pi*t),0),'BrazoD':(5*sin(2*pi*t-.6),0,0),'BrazoI':(5*sin(2*pi*t-1),0,0)}))
+    bucle('Marcha',.5,lambda t:suma(VA,aleta(W(t),1.15,50,4),sube(t),colg(4*pi*t,.7),{'Torax':(22,0,0),'Testa':(-18,0,0),'Abd1':(22,0,0),'Abd2':(10,0,0),'PataD':(30,0,0),'PataI':(30,0,0)},brazos((22,0,0),None,(16,0,0))))
+    # Picado: se encoge hacia atrás con el aguijón armado y se lanza de punta.
+    A1=suma({'Raiz':(0,0,0,0,18,12),'Torax':(-22,0,0),'Testa':(18,0,0),'Abd1':(12,0,0),'Abd2':(16,0,0),'Aguijon':(-22,0,0),'MandD':(0,0,24),'MandI':(0,0,-24),'PataD':(18,0,0),'PataI':(18,0,0)},brazos((-58,0,46),None,(-62,0,14)))
+    A2=suma({'Raiz':(0,0,0,0,-10,-2),'Torax':(-10,0,0),'Testa':(6,0,0),'Abd1':(-34,0,0),'Abd2':(-32,0,0),'Aguijon':(-10,0,0),'MandD':(0,0,28),'MandI':(0,0,-28),'PataD':(34,0,0),'PataI':(34,0,0)},brazos((-34,0,6),None,(-58,0,-10)))
+    def ex(T,fin):
+        def f(t):
+            q=1-suave(t/T) if fin else suave(t/(T*.5)); return suma(aleta(W(t),1+.1*q,35+17*q,10*q),sube(t),{} if fin else {'Raiz':(0,0,0,.6*sin(t*70)*q,0,0)})
+        return f
+    clip('Carga0',.6,[(0,VA),(.32,A1),(.5,A1),(.6,A2)],ex(.6,False)); clip('Ataque0',.8,[(0,A2),(.3,A2),(.42,suma(A2,{'Raiz':(-14,0,0,0,8,4)})),(.8,VA)],ex(.8,True))
+    clip('Golpe',.34,[(0,VA),(.05,suma(VA,{'Raiz':(-16,10,0,0,12,-4),'Testa':(-18,0,16),'Abd1':(-20,0,0),'Abd2':(-14,0,0)})),(.34,VA)],lambda t:aleta(W(t),.7))
+    bucle('Aturdido',2.,lambda t:suma(VA,aleta(2*pi*t*3,.4,20,-16),{'Raiz':(10+3*sin(2*pi*t),10*sin(pi*t),0,4*sin(pi*t),0,-3),'Testa':(18,14*sin(pi*t-.6),12*sin(pi*t)),'Abd1':(8+6*sin(2*pi*t-.5),0,0)},brazos((22,0,10),None,(20,0,0))))
+    Z=suma({'Raiz':(-6,0,0),'Testa':(-16,14,0),'Abd1':(-16,0,0),'Abd2':(-30,0,0),'Aguijon':(-24,0,0),'PataD':(-26,0,0),'PataI':(-34,0,0),'GarraD':(-46,0,0),'GarraI':(-40,0,0),'AlaD':(40,24,46),'AlaI':(40,-16,-34),'VelaD':(40,16,40),'VelaI':(40,-20,-46)},brazos((-24,0,-16),None,(-44,0,-10)))
+    clip('Muerte',.9,[(0,VA),(.1,suma(VA,{'Raiz':(-20,0,0,0,10,6),'Testa':(-24,0,0),'AlaD':(20,-24,0),'AlaI':(20,24,0)})),(.5,Z),(.9,Z)],lambda t:{k+S:(0,0,e*8*sin(t*50)*(1-s01(t/.8))) for k in ('Ala','Punta') for S,e in LADOS})
 FPS=30; esc=bpy.context.scene; esc.render.fps=FPS
 def hornea(n):
     T,f,_=CL[n]; N=max(4,round(T*FPS)); ar.animation_data_clear(); ar.animation_data_create(); act=bpy.data.actions.new(f'AN_{NOM}_{n}'); act.use_fake_user=True; ar.animation_data.action=act

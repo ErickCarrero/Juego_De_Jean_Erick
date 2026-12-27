@@ -1806,6 +1806,42 @@ void AExploradorVeta::Tick(float Dt)
 	const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("RedCargaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool VenenoQA=FParse::Param(FCommandLine::Get(),TEXT("RedVenenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	const bool MinaQA=FParse::Param(FCommandLine::Get(),TEXT("RedMinaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	// Iria en patrulla: -RedQA -RedIriaQA en los dos procesos. Comparar IRIA_RED del anfitrión y del invitado.
+	if(FParse::Param(FCommandLine::Get(),TEXT("RedIriaQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && Local)
+	{
+		AMonstruoPrueba* Reina=nullptr;
+		int32 Vivas=0,Nacidas=0;
+		for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+		{
+			if(It->EsCria()) { ++Nacidas; Vivas+=It->EstaVivo(); }
+			else if(It->Tipo()==ETipoEnemigoJE::Jefe && !It->IsHidden() && FVector::DistSquared2D(It->GetActorLocation(),Cuerpo->GetActorLocation())<FMath::Square(3000.)) Reina=*It;
+		}
+		if(HasAuthority() && GetWorld()->GetNumPlayerControllers()==2)
+		{
+			if(!InicioQA) InicioQA=Hora;
+			const float Q=Hora-InicioQA;
+			auto Pega=[&](float Parte){ FInfoDanoJE G; G.Origen=Cuerpo->GetActorLocation(); G.Causante=Cuerpo; G.Cantidad=Reina->VidaMaxima()*Parte*(1.f+Reina->DatosVivos()->Defensa/100.f); Reina->RecibirDanoJE(G); };
+			if(Q>8 && PasoQA==0)
+			{
+				PasoQA=1;
+				Mina->bSinNuevos=true;
+				for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) It->Destroy();
+				for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
+					if(IsValid(It->Cuerpo)) { It->IniciarMarcha(); It->Cuerpo->TeleportTo(T.TransformPosition(FVector(10250,It->Arquero?150:-150,-14780)),FRotator::ZeroRotator); }
+				const FTransform Sitio(FRotator(0,180,0),T.TransformPosition(FVector(10900,0,-14870)),FVector(1.85f));
+				auto* E=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),Sitio,Mina.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				E->RangoVeta=ETipoEnemigoJE::Jefe; E->bUnaVida=true; E->bNavegaSiempre=true;
+				E->FinishSpawning(Sitio);
+			}
+			else if(Q>16 && PasoQA==1 && Reina) { PasoQA=2; Pega(.38f); }
+			else if(Q>32 && PasoQA==2 && Reina) { PasoQA=3; Pega(2.f); }
+		}
+		if(Reina && int(Hora*4)!=int((Hora-Dt)*4))
+		{
+			UE_LOG(LogTemp,Display,TEXT("IRIA_RED servidor=%d t=%.2f %s alto=%.0f vida=%.0f crias=%d nacidas=%d"),HasAuthority(),Hora,*Reina->ResumenQA(),Reina->Elevacion(),Reina->VidaActual(),Vivas,Nacidas);
+			if(int(Hora*4)%8==0) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Iria%02d.png"),int(Hora)),true,false);
+		}
+	}
 	if(MinaQA && !Arquero && !Mina->Trampas.IsEmpty())
 	{
 		const bool Doble=FParse::Param(FCommandLine::Get(),TEXT("MinaDobleQA")) && Mina->Trampas.Num()>=2;
@@ -2484,9 +2520,9 @@ void AExploradorVeta::Tick(float Dt)
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
 			if(FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA"))) {}
 			else if(MideQA) { if(Hora>(EsInvitado?980:990)) GEngine->Exec(GetWorld(),TEXT("quit")); }
-			else if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			else if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:FParse::Param(FCommandLine::Get(),TEXT("RedIriaQA"))?48.f:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			static const bool APieQA=FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA"));
-			if(!MideQA && !APieQA && EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			if(!MideQA && !APieQA && EsInvitado && Hora>(FParse::Param(FCommandLine::Get(),TEXT("RedIriaQA"))?32:EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			}
 		}
 #endif
