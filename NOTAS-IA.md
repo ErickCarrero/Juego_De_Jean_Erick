@@ -76,7 +76,7 @@ _Actualizado: 27-dic-2026, 14:15 (UTC-4) · `main` está en `8c4c1aa`_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Vuelo de la jefa Iria | `claude/iria-vuela` (solo local por ahora) | `ViaJE` | Terminado en `8d3c26c`: vuela desde la segunda fase, persigue, rodea y pasa en picado. Versión de prueba lista en `JuegoVeta9-Prueba`. Falta que Jean la pruebe y el sí de Jean y Erick para `main`. |
+| Vuelo de la jefa Iria | `claude/iria-vuela` (en GitHub) | `ViaJE` | Terminado en `8d3c26c`: vuela desde la segunda fase, persigue, rodea y pasa en picado. Versión de prueba lista en `JuegoVeta9-Prueba`. Probado: peleas con Filo y Archer (`-PruebaPelea -PeleaParte=3`), patrulla de dos, panel F7, `-PruebaPartida`, Blink. Ya incluye `main` (`8c4c1aa`). Falta que Jean la pruebe y el sí de Jean y Erick para `main`. |
 | Nombre del juego, lugares y traducción al inglés | `claude/project-thread-5hhco7` (solo local por ahora) | `SuspiciousGoods` | Nombres nuevos, letreros 3D por idioma y textos del juego. En revisión. |
 | El espacio alrededor de la tienda | `claude/project-thread-7oeces` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/CE` | Planeta gigante, luna, estrellas, asteroides, estación y cargueros. Faltan ajustes de aspecto y pruebas. La plataforma no cambia. |
 
