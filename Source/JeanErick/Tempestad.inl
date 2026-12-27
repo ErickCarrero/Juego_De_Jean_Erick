@@ -143,7 +143,7 @@ bool UKitFilo::PideRetroceso() const
 }
 
 // Blink, el salto de Destiny (Bungie, notas de la 6.2.0): se pulsa saltar en el aire y sustituye al doble salto.
-// Hasta 5,25 m en la dirección de marcha, o hacia arriba sin dirección. La mira sube o baja la llegada hasta 2,5 m.
+// Hasta 5,25 m en la dirección de marcha, o hacia arriba sin dirección. La mira la sube hasta 5,25 m (decisión de Jean, Destiny usa 2,5) o la baja hasta 2,5 m.
 // Lleva dos usos y ambos vuelven a la vez 2,2 s después del último. Corta la caída y se detiene ante un obstáculo.
 bool UKitFilo::BlinkRecobrado() const
 {
@@ -172,7 +172,7 @@ bool UKitFilo::Blink()
 		// La cámara en tercera persona mira un poco hacia abajo: entre -20 y 5 grados el Blink sale recto.
 		const float Mira=FRotator::NormalizeAxis(C->GetControlRotation().Pitch);
 		const float Alto=Mira>5 ? FMath::Min(1.f,(Mira-5)/40) : Mira<-20 ? -FMath::Min(1.f,(-20-Mira)/40) : 0.f;
-		Recorrido=D*Tempestad::BlinkLargo+FVector::UpVector*Tempestad::BlinkAlto*Alto;
+		Recorrido=D*Tempestad::BlinkLargo+FVector::UpVector*(Alto>0 ? Tempestad::BlinkAlto : Tempestad::BlinkBaja)*Alto;
 	}
 	const auto* Capsula=C->GetCapsuleComponent();
 	const auto Forma=Capsula->GetCollisionShape();

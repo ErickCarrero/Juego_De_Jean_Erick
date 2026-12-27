@@ -47,7 +47,7 @@ namespace
 			 TEXT("Apunta a los pies del grupo. Esta flecha explosiva es independiente del elemento de tu carcaj.")},
 			{TEXT("U_Paso"),TEXT("Blink"),TEXT("En el aire · salta otra vez."),TEXT("2,2 s"),
 			 TEXT("2 usos   /   5,25 m"),TEXT("SUSTITUYE AL DOBLE SALTO"),
-			 TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira sube o baja la llegada hasta 2,5 m. Corta la caída."),
+			 TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira lo sube hasta 5,25 m o lo baja hasta 2,5 m. Corta la caída."),
 			 TEXT("Los dos usos vuelven a la vez 2,2 s después del último. Un obstáculo te detiene antes.")}
 		};
 		return {
