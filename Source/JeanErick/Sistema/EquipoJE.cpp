@@ -490,7 +490,7 @@ UDatosEquipoJE* UComponenteEquipoJE::PiezaVeta(int32 Id)
 const TCHAR* UComponenteEquipoJE::FuenteVeta(int32 Id)
 {
 	static const TCHAR* Fuentes[]={TEXT("Cofre común"),TEXT("Cofre raro"),TEXT("Cofre común"),TEXT("Cofre raro"),
-		TEXT("Iria"),TEXT("Cofre épico"),TEXT("Centinela"),TEXT("Nahra · extracción"),TEXT("Nahra · extracción"),TEXT("Nahra · extracción")};
+		TEXT("Cofre épico"),TEXT("Cofre épico"),TEXT("Cofre épico"),TEXT("Cofre épico"),TEXT("Cofre épico"),TEXT("Cofre épico")};
 	static_assert(UE_ARRAY_COUNT(Fuentes)==TotalVeta);
 	return Id>=0 && Id<TotalVeta ? Fuentes[Id] : TEXT("");
 }

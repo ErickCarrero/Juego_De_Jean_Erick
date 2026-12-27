@@ -4771,13 +4771,13 @@ void ANaveTiendaBlockout::BeginPlay()
 			// Mismo evento de interacción que usa E. Conservar la identidad del premio.
 			auto Premio=MakeShared<TWeakObjectPtr<AMuestraVendible>>();
 			const bool bAroInicial=FParse::Param(FCommandLine::Get(),TEXT("AroEntrada"));
-			Despues(81.f,[this,PCV,P,Premio,bAroInicial](){
+			Despues(81.f,[this,PCV,P,Premio](){
 				Planeta->FijarPacifico(true);
 				for(auto& Ref:Planeta->RecursosVeta)
 				{
 					if(!Ref.IsValid()) continue;
 					const auto* Dato=BotinNahra::Buscar(Ref->Nombre);
-					if(!Dato || Dato->Equipable()==bAroInicial) continue;
+					if(!Dato || Dato->Equipable()) continue;
 					*Premio=Ref.Get();
 					const FVector Centro=Ref->GetActorLocation();
 					for(int32 Lado=0;Lado<8;++Lado)
@@ -5309,9 +5309,15 @@ void ANaveTiendaBlockout::BeginPlay()
 			FInfoDanoJE D;D.Causante=P;D.Cantidad=100000;D.Origen=P->GetActorLocation();
 			J->RecibirDanoJE(D);J->RecibirDanoJE(D);
 			const int Num=Planeta->RecursosVeta.Num()-Antes;
-			if(Num!=2){UE_LOG(LogTemp,Error,TEXT("NAHRA botin=%d"),Num);return;}
-			auto* Pieza=Planeta->RecursosVeta[Antes].Get();
-			auto* Material=Planeta->RecursosVeta[Antes+1].Get();
+			if(Num!=1){UE_LOG(LogTemp,Error,TEXT("NAHRA botin=%d"),Num);return;}
+			auto* Material=Planeta->RecursosVeta[Antes].Get();
+			const auto* M=Material ? BotinNahra::Buscar(Material->Nombre) : nullptr;
+			if(!M || M->Equipable() || M->Precio!=Material->Valor){UE_LOG(LogTemp,Error,TEXT("NAHRA muestra incorrecta"));return;}
+			// Probar por separado la compatibilidad con piezas físicas de partidas anteriores.
+			const auto& Legado=BotinNahra::Tabla[1];
+			auto* Pieza=GetWorld()->SpawnActor<AMuestraVendible>(Sitio,FRotator::ZeroRotator);
+			if(!Pieza){UE_LOG(LogTemp,Error,TEXT("NAHRA sin pieza de prueba"));return;}
+			Pieza->Configurar(Legado.Nombre,Legado.Precio,MallaCubo.Get(),nullptr,Legado.Tamano,false);
 			const int Inicial=Creditos;
 			const int Ventas=GanadoEnVentas;
 			const int Valor=Material->Valor;

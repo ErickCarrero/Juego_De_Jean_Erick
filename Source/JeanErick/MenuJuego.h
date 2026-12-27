@@ -23,7 +23,7 @@ enum class EPantallaMenu : uint8
 	ConfirmarSalir,
 	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
 	Estadisticas,
-	Arsenal, Red, Pruebas,
+	Arsenal, Red, Pruebas, Catalogo,
 	/** Antes de empezar a jugar. */
 	Dificultad,
 	/** Resumen al fallar la cuota o terminar Veta-9. */
@@ -40,6 +40,9 @@ public:
 
 	void Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bool bInPrincipal);
 	void Mostrar(EPantallaMenu Nueva);
+#if !UE_BUILD_SHIPPING
+	void VerCatalogoQA(int32 G){ GrupoCatalogo=G; Mostrar(EPantallaMenu::Catalogo); }
+#endif
 	EPantallaMenu PantallaActual() const { return Pantalla; }
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
@@ -83,6 +86,9 @@ private:
 	TSharedRef<SWidget> CrearControles();
 	TSharedRef<SWidget> CrearObjetos();
 	TSharedRef<SWidget> CrearArsenal();
+	TSharedRef<SWidget> CrearCatalogo();
+	int32 GrupoCatalogo=0;
+	TWeakPtr<class SScrollBox> ListaCatalogo;
 	TSharedRef<SWidget> CrearEstadisticas();
 	TSharedRef<SWidget> CrearCierre();
 	TSharedRef<SWidget> CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion);

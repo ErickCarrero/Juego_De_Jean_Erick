@@ -24,7 +24,8 @@ class ABotinRedVeta : public AActor
 	GENERATED_BODY()
 public:
 	ABotinRedVeta();
-	static void Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir=false);
+	static void Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir=false,int32 Premio=INDEX_NONE);
+	int32 IdEquipo=INDEX_NONE; // Solo servidor
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(ReplicatedUsing=Mostrar) int32 Tipo=-1; // 0..2 llave, 3..5 cofre, 6..8 abierto
 	UFUNCTION() void Mostrar();
@@ -92,6 +93,7 @@ public:
 	UPROPERTY(Replicated) FImpactosArcherJE Impactos;
 	UPROPERTY(Replicated) FIntVector Claves=FIntVector::ZeroValue;
 	UFUNCTION(Server,Reliable) void Abrir(ABotinRedVeta* B);
+	UFUNCTION(Client,Reliable) void RecibirEquipo(int32 Id);
 	UFUNCTION(Client,Reliable) void Premiar(const FString& Id);
 	void Botin(float Hora,bool Local,class UKitFilo* K,APlayerController* PC);
 	TWeakObjectPtr<ABotinRedVeta> Cercano;

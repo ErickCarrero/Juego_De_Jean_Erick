@@ -1212,6 +1212,19 @@ void AExploradorVeta::Premiar_Implementation(const FString& Id)
 	UltimoPremioQA=R->Nombre.ToString();
 #endif
 }
+void AExploradorVeta::RecibirEquipo_Implementation(int32 Id)
+{
+	if(!HasAuthority() && Cuerpo)
+		if(auto* E=Cuerpo->FindComponentByClass<UComponenteEquipoJE>())
+		{
+			E->ObtenerVeta(Id);
+#if !UE_BUILD_SHIPPING
+			if(FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA")))
+				UE_LOG(LogTemp,Display,TEXT("RED_EQUIPO id=%d posee=%d"),Id,E->Posee(Id));
+#endif
+		}
+}
+
 void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
 {
 	if(!IsValid(B) || B->Tipo<3 || B->Tipo>=6 || !B->Alcance(Cuerpo)) return;
@@ -1234,6 +1247,8 @@ void AExploradorVeta::Abrir_Implementation(ABotinRedVeta* B)
 	B->Mostrar();
 	B->ForceNetUpdate();
 	Premiar(R->GetName());
+	if(B->IdEquipo!=INDEX_NONE && K->Equipo && K->Equipo->ObtenerVeta(B->IdEquipo))
+		RecibirEquipo(B->IdEquipo);
 	int32 Premios=1;
 	for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 	{

@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "Sistema/BotinVeta.h"
 #include "DificultadJE.h"
 #include "IdiomaJE.h"
 #include "EfectosFab.h"
@@ -1738,7 +1739,7 @@ ABotinRedVeta::ABotinRedVeta()
 	Caja->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Caja->SetCanEverAffectNavigation(false);
 }
-void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir)
+void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool Invertir,int32 Premio)
 {
 	if(!Mina->HasAuthority()) return;
 	FActorSpawnParameters Params;
@@ -1751,6 +1752,7 @@ void ABotinRedVeta::Crear(AActor* Mina,FVector Local,int32 Grado,bool Cofre,bool
 	if(auto* B=Mina->GetWorld()->SpawnActor<ABotinRedVeta>(Pos,Orientacion,Params))
 	{
 		B->Tipo=Grado+(Cofre?3:0);
+		B->IdEquipo=Premio;
 		B->Mostrar();
 		if(!Cofre) B->SetLifeSpan(180);
 	}
@@ -1818,40 +1820,16 @@ bool APlanetaMinas::PerfilLlaves() const
 	return !FParse::Param(*Cmd,TEXT("RedVeta")) && !Cmd.Contains(TEXT("-Prueba")) && !Cmd.Contains(TEXT("-Fotos")) && !Cmd.Contains(TEXT("-Validar"));
 }
 
-void APlanetaMinas::PremioJefe(const AActor* Enemigo)
-{
-	if(!Enemigo) return;
-	if(Matriarca.Get()==Enemigo) return; // Botín físico en AlMorir.
-	int32 Id=Guardianes[0].Get()==Enemigo ? 6 : Guardianes[1].Get()==Enemigo ? 4 : -1;
-	if(Id<0) return;
-	APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
-	auto* E=P ? P->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
-	if(!E) return;
-	const bool Nuevo=E->ObtenerVeta(Id);
-	if(Nuevo)
-	{
-		AvisoArsenal=FString(TEXT("Botín exclusivo · "))+E->PiezaVeta(Id)->Nombre.ToString()
-			+(E->Lleva(Id) ? TEXT("\nEquipado · Pausa / Arsenal") : TEXT("\nGuardado · Pausa / Arsenal"));
-	}
-	else
-	{
-		++Llaves[2];
-		GuardarLlaves();
-		AvisoArsenal=TEXT("Trofeo repetido · +1 llave épica");
-	}
-	UE_LOG(LogTemp,Display,TEXT("ARSENAL_JEFE id=%d nuevo=%d visible=%d"),Id,int(Nuevo),int(E->VisibleVeta(Id)));
-}
-
 void APlanetaMinas::SortearLlave(FVector Lugar,int32 Nivel)
 {
 	// Dos tiradas independientes. Capturar o retirar fauna al reiniciar no pasa por AlMorir.
-	if(FMath::FRand()>=(Nivel==2 ? .95f : Nivel==1 ? .8f : .34f)) return;
-	const float R=FMath::FRand();
-	const int32 Grado=R<(Nivel==2 ? .67f : Nivel==1 ? .35f : .14f) ? 2 :
-		R<(Nivel==2 ? .94f : Nivel==1 ? .87f : .47f) ? 1 : 0;
+	if(!HasAuthority() || (Nivel==0 && FMath::FRand()>=.34f)) return;
+	const int32 R=FMath::RandRange(0,99);
+	const auto& Pesos=BotinVeta::Llaves[FMath::Clamp(Nivel,0,2)];
+	const int32 Grado=R<Pesos[2]?2:R<Pesos[2]+Pesos[1]?1:0;
 	FHitResult Hit;
 	const FVector Inicio=Lugar+FVector(0,0,60);
-	if(GetWorld()->LineTraceSingleByChannel(Hit,Inicio,Lugar-FVector(0,0,450),ECC_Visibility))
+	if(GetWorld()->LineTraceSingleByChannel(Hit,Inicio,Lugar-FVector(0,0,1200),ECC_WorldStatic))
 		Lugar=Hit.ImpactPoint;
 	else if(auto* P=UGameplayStatics::GetPlayerPawn(this,0)) Lugar=P->GetActorLocation()-FVector(0,0,60);
 	if(FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
@@ -1948,7 +1926,7 @@ void APlanetaMinas::DistribuirBotin(TOptional<int32> Semilla)
 			ABotinRedVeta::Crear(this,FVector(-4345,5,76),0,false);
 			const int32 GradoQA=FParse::Param(FCommandLine::Get(),TEXT("SinLlaveQA")) ?
 				(FParse::Param(FCommandLine::Get(),TEXT("BotinEN"))?2:1) : 0;
-			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),GradoQA,true,true);
+			ABotinRedVeta::Crear(this,FVector(-4195,-35,0),GradoQA,true,true,GradoQA==0?0:INDEX_NONE);
 			if(FParse::Param(FCommandLine::Get(),TEXT("DosCofresQA")))
 				ABotinRedVeta::Crear(this,FVector(-4260,102,0),1,true);
 		}
@@ -2836,6 +2814,21 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 {
 	auto* E=P->FindComponentByClass<UComponenteEquipoJE>();
 	if(!E || !Cofres.Num()) return;
+	int32 FallosBotin=0;
+	for(const auto& F:BotinVeta::Especies)
+	{
+		int32 N=0;
+		for(int32 I=0;I<100;++I)
+			if(const auto* D=BotinVeta::Elegir(F.Clave,I))
+			{
+				++N;
+				if(D!=&BotinVeta::Carga[F.Indice]) ++FallosBotin;
+			}
+		if(N!=F.Porcentaje) ++FallosBotin;
+	}
+	if(BotinVeta::Elegir(TEXT("Cria"),0) || BotinVeta::Elegir(TEXT("Desconocido"),0)) ++FallosBotin;
+	for(const auto& C:Cofres) if(!E->PiezaVeta(C.Id) || C.Grado!=BotinVeta::Grado[C.Id]) ++FallosBotin;
+	UE_LOG(LogTemp,Display,TEXT("BOTIN_QA cofres=%d fallos=%d"),Cofres.Num(),FallosBotin);
     auto VerificarCarga=[this](bool Esperado){
         TArray<TPair<FString,bool>> Filas;
         MisionesVeta(Filas);
@@ -2891,13 +2884,27 @@ void APlanetaMinas::PruebaExpedicion(APawn* P)
 		UE_LOG(LogTemp,Display,TEXT("ARSENAL_ARENA activa=%d"),int(Activa));
 	}
 	int32 BajasQA=0;
+	const int32 CargasAntes=RecursosVeta.Num();
+	int32 BotinInvalido=0;
+	auto Mascara=[E](){
+		int32 Bits=0;
+		for(int32 Id=0;Id<UComponenteEquipoJE::TotalVeta;++Id) if(E->Posee(Id)) Bits|=1<<Id;
+		return Bits;
+	};
+	const int32 EquipoAntes=Mascara();
 	for(auto M : Monstruos)
 	{
 		if(!M.IsValid() || !M->EstaVivo()) continue;
 		FInfoDanoJE Info; Info.Cantidad=99999; Info.Origen=P->GetActorLocation();
+		const auto* Esperado=BotinVeta::Elegir(M->ClaveAjustes(),0);
+		const int32 Antes=RecursosVeta.Num();
 		M->RecibirDanoJE(Info);
+		if(RecursosVeta.Num()!=Antes && (!Esperado || RecursosVeta.Num()!=Antes+1 ||
+			!RecursosVeta.Last().IsValid() || RecursosVeta.Last()->Nombre!=Esperado->Nombre)) ++BotinInvalido;
 		++BajasQA;
 	}
+	if(EquipoAntes!=Mascara()) ++BotinInvalido;
+	UE_LOG(LogTemp,Display,TEXT("ESPECIE_QA muestras=%d fallos=%d"),RecursosVeta.Num()-CargasAntes,BotinInvalido);
 	const int32 Generadas=Sueltas.Num();
 	for(int32 I=Generadas-1;I>=0;--I)
 	{

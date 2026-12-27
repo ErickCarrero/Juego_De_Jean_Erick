@@ -1483,7 +1483,6 @@ void AEnemigoJE::Morir()
 	ActualizarBarra();
 	QuitarBarraJefe();
 	EmitirVoz(DatosEnUso->SonidoMorir);
-	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Tipo()!=ETipoEnemigoJE::Normal) Mina->PremioJefe(this);
 	AlMorir();
 }
 

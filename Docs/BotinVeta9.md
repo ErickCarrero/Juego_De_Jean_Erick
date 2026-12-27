@@ -24,19 +24,21 @@ La primera pieza de una ranura libre se equipa automáticamente si el atuendo es
 | Nodachi de escoria | Rara | Cofre raro |
 | Coraza de quitina | Rara | Cofre raro |
 | Guantes de fundición | Épica | Cofre épico |
-| Yelmo del Centinela | Legendaria | Centinela |
-| Aguijón de Iria | Legendaria | Iria |
-| Colmillo de Nahra | Biológica | Extracción de Nahra |
-| Coraza de la Matriarca | Biológica | Extracción de Nahra |
-| Corazón de la Sima | Biológica | Extracción de Nahra |
+| Yelmo del Centinela | Legendaria | Cofre épico |
+| Aguijón de Iria | Legendaria | Cofre épico |
+| Colmillo de Nahra | Biológica | Cofre épico |
+| Coraza de la Matriarca | Biológica | Cofre épico |
+| Corazón de la Sima | Biológica | Cofre épico |
 
-Centinela e Iria entregan automáticamente sus piezas o una llave épica si ya las tienes. Nahra deja una pieza y una muestra físicas. Al volver al mostrador, E vende y Y desbloquea el equipo. Los duplicados se pueden vender. En solitario, el mostrador indica si el precio cubre la cuota o cuánto faltaría después de vender. La segunda línea muestra el efecto de la pieza que puedes conservar. En patrulla los aportes se hacen por separado. Consulta [precios, efectos y pruebas](../Arte/BotinNahra/LEEME.md).
+El catálogo de pausa permite consultar reliquias, equipo, carga, llaves, mejoras y recetas sin haberlos encontrado. Las fichas muestran los valores base de las muestras. La captura es independiente de las bajas. Para revisar las siete vistas usa -PruebaInterfaz -PruebaCatalogo con un perfil aislado y añade -IdiomaEN para inglés.
+
+Cada baja válida puede dejar una llave y como máximo una muestra de su especie. Las crías invocadas de Iria no dan botín. Nahra deja una glándula o un huevo. Ninguna baja equipa al jugador. Los cofres épicos reparten las seis piezas de grado épico o superior sin repetir en un mismo sorteo. En red, quien abre recibe el equipo y se conserva el reparto de reliquias a la patrulla. Los objetos físicos de Nahra de partidas anteriores siguen siendo compatibles.
 
 Para reconstruir las piezas nuevas ejecuta Blender con Arte/Filo/Arsenal.py y después Tools/ImportarEquipoFilo.py como comando Python de Unreal con -ArsenalVeta -AllowCommandletRendering. Usa perfiles temporales separados para estas pruebas.
 
 - -game -PruebaInterfaz -PruebaArsenal -UserDir=<ruta absoluta a QAArsenal01> genera la colección de prueba y captura ambos personajes y el menú. Repite el arranque para comprobar ARSENAL_QA inicio con colección 1023 y selección 869.
-- -game -SinMenu -ValidarVeta -PruebaSima -UserDir=<perfil temporal> comprueba la derrota de Nahra y las dos líneas NAHRA_BOTIN. Para verificar las dosis usa -SinMenu -PruebaBotinNahra.
-- -game -SinMenu -ValidarVeta -PruebaBotin -UserDir=<perfil temporal> comprueba también las entregas de Centinela e Iria en ARSENAL_JEFE.
+- -game -SinMenu -ValidarVeta -PruebaSima -UserDir=<perfil temporal> comprueba la derrota de Nahra y una sola muestra NAHRA_BOTIN. Para verificar las dosis usa -SinMenu -PruebaBotinNahra.
+- -game -SinMenu -ValidarVeta -PruebaBotin -UserDir=<perfil temporal> comprueba también las especies y grados en BOTIN_QA.
 
 ## Llaves
 
@@ -45,8 +47,8 @@ Cada baja de fauna en la mina hace dos sorteos si el primero da una llave. La ca
 | Enemigo | Deja llave | Común (verde) | Rara (ámbar) | Épica (violeta) |
 |---|---:|---:|---:|---:|
 | Normal | 34 % | 53 % | 33 % | 14 % |
-| Centinela | 80 % | 13 % | 52 % | 35 % |
-| Iria | 95 % | 6 % | 27 % | 67 % |
+| Centinela | 100 % | 13 % | 52 % | 35 % |
+| Iria y Nahra | 100 % | 6 % | 27 % | 67 % |
 
 La recogida es automática a 1,64 m con paso libre. Las llaves recogidas quedan en el perfil local y las abandonadas desaparecen en la siguiente expedición. Cada cofre consume una llave de su color. Las piezas repetidas valen 45 créditos. Los jefes siguen siendo objetivos de expedición. Su derrota ya no es un requisito de apertura.
 

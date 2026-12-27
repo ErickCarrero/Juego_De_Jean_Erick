@@ -15,7 +15,7 @@ def comprobar(ruta):
         punto = re.search(r"VETA_SORTEO id=(\d+) grado=(\d+) pos=(X=.+) zona=(\w+)", linea)
         if punto:
             pieza, grado, pos, zona = punto.groups()
-            if pos in lote or grado != dict(zip("01235", "01012")).get(pieza):
+            if pos in lote or grado != dict(zip("0123456789", "0101222222")).get(pieza):
                 raise ValueError(f"{ruta}: posición repetida o grado incorrecto. {linea}")
             lote.add(pos)
             piezas.append(pieza)
@@ -26,7 +26,9 @@ def comprobar(ruta):
                 raise ValueError(f"{ruta}: reparto incompleto o fuera de límites. {linea}")
             if not zonas.intersection({"alta1", "alta2"}) or not zonas.intersection({"baja1", "baja2", "baja3"}):
                 raise ValueError(f"{ruta}: falta una rama del ferrocarril. {zonas}")
-            if any(sorted(piezas[i:i+5]) != list("01235") for i in (0, 5)):
+            if not mapas:
+                primera = sorted(piezas)
+            if len(set(piezas)) != 6 or any(sorted(piezas[i:i+5])[:4] != list("0123") for i in (0, 5)):
                 raise ValueError(f"{ruta}: lote de premios descompensado. {piezas}")
             mapas.append(frozenset(lote))
             lote.clear()
@@ -47,10 +49,14 @@ def comprobar(ruta):
         raise ValueError(f"{ruta}: revisa el Centinela y los dos grupos de fauna")
     if len(mapas) != 2 or not mapas[0].isdisjoint(mapas[1]):
         raise ValueError(f"{ruta}: faltan dos viajes independientes o se repitió una posición")
+    if "BOTIN_QA cofres=10 fallos=0" not in texto:
+        raise ValueError(f"{ruta}: tabla de especies o grados incorrecta")
+    if not re.search(r"ESPECIE_QA muestras=[1-9]\d* fallos=0", texto):
+        raise ValueError(f"{ruta}: comprobar bajas y muestras de fauna")
     for patron in (r"VETA_QA cofre=(\d+) .*acceso=1 libre=1 abierto=1", r"LLAVE_QA id=(\d+) rechazo=1 consumo=1"):
-        if sorted(re.findall(patron, texto)) != sorted("01235" * 2):
+        if sorted(re.findall(patron, texto)) != primera:
             raise ValueError(f"{ruta}: falló el acceso o el uso de llaves. Revisa {patron}")
-    if not re.search(r"VETA_QA trampa aviso=1 .*consumida=1", texto):
+    if not re.search(r"VETA_QA trampa mecha=1 .*consumida=1", texto):
         raise ValueError(f"{ruta}: falta aviso o la mina no se consumió")
     caida = re.search(r"VACIO_QA perdidos=([\d.]+) esperado=([\d.]+)", texto)
     if not caida or abs(float(caida[1]) - float(caida[2])) > 0.02:

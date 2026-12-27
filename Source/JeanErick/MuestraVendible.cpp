@@ -1,5 +1,7 @@
 #include "MuestraVendible.h"
-#include "Sistema/BotinNahra.h"
+#include "Sistema/BotinVeta.h"
+#include "PlanetaMinas.h"
+#include "RedVeta.h"
 #include "CurvaBotin.h"
 #include "KitFilo.h"
 #include "GameFramework/Pawn.h"
@@ -88,32 +90,43 @@ void AMuestraVendible::Tick(float Dt)
 	if(TiempoRecogida>=(Doble ? .51f:.37f)) SetActorTickEnabled(false);
 }
 
+AMuestraVendible* AMuestraVendible::Soltar(AActor* Animal,FName Especie)
+{
+	auto* Mina=Animal ? Cast<APlanetaMinas>(Animal->GetOwner()) : nullptr;
+	if(!Mina || !Animal->HasAuthority()) return nullptr;
+	const auto* D=BotinVeta::Elegir(Especie,FMath::RandRange(0,99));
+	if(!D) return nullptr;
+	const FVector P=Animal->GetActorLocation();
+	FHitResult H;
+	auto* W=Animal->GetWorld();
+	if(!W->LineTraceSingleByChannel(H,P+FVector(0,0,45),P-FVector(0,0,1200),ECC_WorldStatic,
+		FCollisionQueryParams(NAME_None,false,Animal)) || H.ImpactNormal.Z<.55f) return nullptr;
+	auto* M=W->SpawnActor<AMuestraVendible>(H.ImpactPoint+FVector(0,0,43),FRotator::ZeroRotator);
+	if(!M) return nullptr;
+	M->Configurar(D->Nombre,D->Precio,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
+		LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),D->Material,D->Material)),
+		FVector(.32,.32,.38),D->Viva);
+	if(W->GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	{
+		if(auto* B=W->SpawnActor<ACargaPatrulla>()) B->Vincular(M);
+		else { M->Destroy(); return nullptr; }
+	}
+	Mina->RecursosVeta.Add(M);
+	return M;
+}
+
 AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector Pos, bool bCaptura)
 {
+	if(!bCaptura) return Soltar(Animal,Animal->ClaveAjustes());
 	const bool Aire=Animal->IsA<APolillaVeta>(), Metal=Animal->IsA<AFundidorVeta>();
 	const FString Tipo=Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador");
-	const FString Material=bCaptura ? TEXT("FrascoVerde") : Aire ? TEXT("FrascoMorado") : Metal ? TEXT("Metal") : TEXT("FrascoAmbar");
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	auto* M=Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos,FRotator::ZeroRotator,Params);
-	if (!M) return nullptr;
-	const int32 Valor=Aire ? 70 : Metal ? 45 : 95;
-	if(!bCaptura && (Aire || Metal))
-	{
-		// La caza abastece la cocina. Si el encargo activo pide el mineral de esa criatura, deja las dos cosas.
-		FString Pedido;
-		for(TActorIterator<ANaveTiendaBlockout> It(Animal->GetWorld());It;++It){Pedido=It->MaterialPedido();break;}
-		const bool Mineral=Pedido==(Aire ? TEXT("Cristal raro") : TEXT("Chatarra"));
-		auto* Comida=Mineral ? Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos+Animal->GetActorRightVector()*55.f,FRotator::ZeroRotator,Params) : M;
-		if(Comida)
-			Comida->Configurar(Aire ? TEXT("Hongo brillante") : TEXT("Brasa de fundidor"),Aire ? 35 : 55,
-				LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.32,.32,.38),true);
-		if(!Mineral) return M;
-	}
-	M->Configurar(bCaptura ? FString(TEXT("Jaula · "))+Tipo : FString(Aire ? TEXT("Cristal raro") : Metal ? TEXT("Chatarra") : TEXT("Huevo de bicho")),
-		bCaptura ? Valor*3 : Valor, LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
-		LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Nave/Materiales/MI_Nave_%s.MI_Nave_%s"),*Material,*Material)),
-		bCaptura ? FVector(.42,.36,.48) : FVector(.32,.32,.38), bCaptura || (!Metal && !Aire));
+	if(M) M->Configurar(FString(TEXT("Jaula · "))+Tipo,(Aire ? 70 : Metal ? 45 : 95)*3,
+		LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
+		LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/MI_Nave_FrascoVerde.MI_Nave_FrascoVerde")),
+		FVector(.42,.36,.48),true);
 	return M;
 }
 

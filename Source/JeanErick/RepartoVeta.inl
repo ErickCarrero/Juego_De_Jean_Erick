@@ -156,8 +156,10 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 			Mundo.TransformPosition(Frente+FVector(0,0,96)),Mundo.TransformPosition(Pos+FVector(0,0,114)),ECC_Visibility,Q);
 	};
 
-	const int32 Grados[]={0,1,0,1,INDEX_NONE,2};
-	int32 Premios[]={0,1,2,3,5}; // El 4 sigue siendo exclusivo del jefe.
+	static_assert(UE_ARRAY_COUNT(BotinVeta::Grado)==UComponenteEquipoJE::TotalVeta);
+	int32 Premios[]={0,1,2,3,5};
+	// Dos comunes, dos raros y un épico por tanda. No repetir trofeos hasta agotar la bolsa.
+	TArray<int32> Trofeos;
 	TArray<int32> Orden;
 	for(int32 I=0;I<RV::Total;++I) Orden.Add(I);
 	auto Barajar=[&](){
@@ -210,9 +212,17 @@ void APlanetaMinas::CompletarCofres(int32 Meta,const TArray<FVector>& Anteriores
 				const int32 Turno=Cofres.Num()%UE_ARRAY_COUNT(Premios);
 				if(Turno==0) for(int32 I=UE_ARRAY_COUNT(Premios)-1;I>0;--I) Swap(Premios[I],Premios[AzarFauna.RandRange(0,I)]);
 				FCofreVeta& C=Cofres.AddDefaulted_GetRef();
-				C.Id=Premios[Turno]; C.Pos=Pos; C.Grado=Grados[C.Id]; C.Acceso=Inicio; C.Frente=Frente; C.Sector=Sector;
+				C.Id=Premios[Turno];
+				if(C.Id==5)
+				{
+					if(Trofeos.IsEmpty()) for(int32 Id:BotinVeta::Epicos) Trofeos.Add(Id);
+					const int32 Indice=AzarFauna.RandRange(0,Trofeos.Num()-1);
+					C.Id=Trofeos[Indice];
+					Trofeos.RemoveAtSwap(Indice);
+				}
+				C.Pos=Pos; C.Grado=BotinVeta::Grado[C.Id]; C.Acceso=Inicio; C.Frente=Frente; C.Sector=Sector;
 				UE_LOG(LogTemp,Display,TEXT("VETA_SORTEO id=%d grado=%d pos=%s zona=%s"),C.Id,C.Grado,*Pos.ToString(),RV::Nombres[Sector]);
-				if(Red) ABotinRedVeta::Crear(this,Pos,C.Grado,true,Inicio.Y>Pos.Y);
+				if(Red) ABotinRedVeta::Crear(this,Pos,C.Grado,true,Inicio.Y>Pos.Y,C.Id);
 				else
 				{
 					C.Caja=PiezaBotin(this,TEXT("Cofre"),Pos,C.Grado);
