@@ -1,5 +1,5 @@
 // Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
-// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] [-PeleaBlink] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
 // Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
@@ -191,6 +191,8 @@
 				const bool Alcanza=Arquero || Dist<290;
 				Boton(EKeys::LeftMouseButton,Caso.Ataca && Alcanza && (!Torpe || J%38<24) && J%(Arquero?14:5)<(Arquero?11:2));
 				Boton(EKeys::R,Caso.Ataca && Dist<(Arquero?1500:380) && J%110<3);
+				// Dos saltos seguidos: con Archer el segundo es un Blink.
+				if(FParse::Param(FCommandLine::Get(),TEXT("PeleaBlink"))) Boton(EKeys::SpaceBar,J%45<2 || (J%45>=4 && J%45<6));
 				const bool Esquiva=R->EsquivaEn>0 && T>=R->EsquivaEn;
 				Boton(EKeys::Q,!Arquero && Esquiva && T<R->EsquivaEn+.17f);
 				Boton(EKeys::C,Caso.Ataca && (Arquero ? Esquiva && T<R->EsquivaEn+.17f && Dist<500 : Dist>550 && J%40<3));

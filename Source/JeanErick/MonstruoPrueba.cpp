@@ -953,7 +953,7 @@ void AMonstruoPrueba::MoverEnVuelo(float Dt,APawn* Presa)
 				if(FMath::FRand()<.6f) LadoPasada*=-1.f;
 				const float S=FMath::FRand();
 				// Después de una pasada cercana siempre se abre.
-				RadioPasada=RadioPasada<300.f ? (S<.55f ? 500.f : 780.f) : S<.5f ? 195.f : S<.8f ? 500.f : 780.f;
+				RadioPasada=RadioPasada<300.f ? (S<.7f ? 430.f : 760.f) : S<.75f ? 185.f : S<.9f ? 430.f : 760.f;
 				bPasadaAlta=RadioPasada>400.f;
 			}
 			if(Tiempo<HastaRodeo) Meta=RumboVeta(Presa->GetActorLocation(),Frente)*Crucero*.8f;
@@ -961,7 +961,7 @@ void AMonstruoPrueba::MoverEnVuelo(float Dt,APawn* Presa)
 			else
 			{
 				const float Error=FMath::Clamp((Dist-RadioPasada)/240.f,-1.f,1.f);
-				const float Vuelta=FMath::Sqrt(1.f-.8f*Error*Error)*(RadioPasada<300.f ? .55f : 1.f);
+				const float Vuelta=FMath::Sqrt(1.f-.8f*Error*Error)*(RadioPasada<300.f ? .42f : .85f);
 				Meta=(Frente*Error+Lado*Vuelta)*Crucero+VelPresa*.5f;
 				Meta=Meta.GetClampedToMaxSize(Crucero*1.3f);
 			}
@@ -980,7 +980,7 @@ void AMonstruoPrueba::MoverEnVuelo(float Dt,APawn* Presa)
 		{
 			// Tras la pasada sigue de largo y luego da la vuelta.
 			if(A==1) { Meta=GetActorForwardVector()*Crucero*.75f; GiroVel=0.f; Respuesta=2.2f; }
-			else Meta=Lado*Crucero*.6f-Frente*Crucero*.3f;
+			else Meta=Lado*Crucero*(A==0 ? .3f : .6f)-Frente*Crucero*(A==0 ? .1f : .3f);
 		}
 		if(GiroVel>0.f && Dist>1.f) SetActorRotation(FMath::RInterpTo(GetActorRotation(),Frente.Rotation(),1.f,1.f-FMath::Exp(-GiroVel*Dt)));
 	}
