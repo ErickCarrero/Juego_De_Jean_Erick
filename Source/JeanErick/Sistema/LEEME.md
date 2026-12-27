@@ -259,6 +259,7 @@ Las pruebas `-Prueba*`, `-Fotos*` y `-ValidarVeta` conservan la tienda cerrada y
 - **Guía:** `Guia.inl` coloca tachas ámbar en los bordes del camino, sin luces dinámicas, y un haz turquesa sobre la próxima estación de la historia o el mando del ascensor que lleva a su nivel. En patrulla no hay historia y solo salen las tachas. Comparar con `-ValidarVeta -FotosGuia` y `-GuiaOriginal`. Material del haz: `Tools/CrearGuia.py`. Piso de la tienda: `Tools/CrearPiso.py`.
 - **Objetivos:** `FObjetivo.Prioridad` ordena la lista. Se ven tres pendientes y el resto con TAB. Fila y propina solo salen en la tienda.
 - **Rendimiento:** en patrulla, `-RedQA -RendimientoQA` recorre la mina unos 16 minutos y escribe `RENDIMIENTO` cada 20 s en cada PC. El primer registro incluye la captura automática de la prueba.
+- **Combate cargado:** `-SinMenu -PruebaPelea -PeleaParte=4 [-PeleaArcher] "-ExecCmds=t.MaxFPS 0,r.VSync 0,r.SetRes 1920x1080w"` sin paso fijo: 14 enemigos a la vez en la gruta. Leer `MULTITUD_FPS` y `TIRON`. El 27-dic, a 1080p en calidad 3, editor sin otros programas pesados: media 136-138, peor 1 % 103-111. Con Blender o una compilación abiertos no sirve. El .exe no se ha medido.
 - **Cocina en solitario:** `-CocinaSoloQA` necesita `-dpcvars=je.CuotaInicial=100000`. Sin eso se cumple la cuota y cambian los pedidos.
 
 ## Cierre de la partida
