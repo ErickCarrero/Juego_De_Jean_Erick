@@ -179,7 +179,7 @@ namespace
 					FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(86,8),FSlateLayoutTransform(P)),EstiloUI::RedondoChico(),ESlateDrawEffect::None,EstiloUI::Oscuro);
 					if(Desde>=0 && Desde<.62f)
 					{
-						const float Perdida=FMath::Clamp(It->UltimoImpacto/FMath::Max(1.f,It->VidaMaxima()),0.f,1.f-Vida);
+						const float Perdida=FMath::Clamp(It->DanoRafaga/FMath::Max(1.f,It->VidaMaxima()),0.f,1.f-Vida);
 						const float Resto=Perdida*(1.f-FMath::SmoothStep(.18f,.62f,Desde));
 						if(Resto>0) FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(82*Resto,4),FSlateLayoutTransform(P+FVector2f(2+82*Vida,2))),EstiloUI::Blanco(),ESlateDrawEffect::None,EstiloUI::Ambar);
 					}
@@ -187,15 +187,26 @@ namespace
 				}
 				if(Desde<.7f && FOpcionesJE::Get().MostrarDano)
 				{
-					const FString N=FString::Printf(TEXT("%d%s"),FMath::RoundToInt(It->UltimoImpacto),It->CriticoReciente?TEXT("!"):TEXT(""));
-					FLinearColor Tinta=It->CriticoReciente ? EstiloUI::Ambar : FLinearColor::White;
-					Tinta.A=1.f-FMath::SmoothStep(.38f,.7f,Desde);
-					auto Letra=EstiloUI::Titular(It->CriticoReciente?19:16,0);
+					const bool Crit=It->CriticoRafaga;
+					const FString N=FString::Printf(TEXT("%d%s"),FMath::Max(1,FMath::RoundToInt(It->DanoRafaga)),Crit?TEXT("!"):TEXT(""));
+					FLinearColor Tinta=Crit ? EstiloUI::Ambar : FLinearColor::White;
+					Tinta.A=1.f-FMath::SmoothStep(.42f,.7f,Desde);
+					const float Pulso=1.f-FMath::SmoothStep(.025f,.17f,Desde);
+					auto Letra=EstiloUI::Titular((Crit?20:16)+FMath::RoundToInt(Pulso*(Crit?5.f:3.f)),0);
 					Letra.OutlineSettings.OutlineSize=2;
 					Letra.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1);
 					const FVector2f Medida(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(N,Letra));
-					const FVector2f Origen=P+FVector2f(43-Medida.X*.5f,-Medida.Y-3-Desde*22);
+					const FVector2f Origen=P+FVector2f(43-Medida.X*.5f,-Medida.Y-3-16*FMath::SmoothStep(0.f,.54f,Desde));
 					FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(Origen)),N,Letra,ESlateDrawEffect::None,Tinta);
+					if(It->GolpesRafaga>1)
+					{
+						const FString Cuenta=FString::Printf(TEXT("×%d"),It->GolpesRafaga);
+						auto Mini=EstiloUI::Titular(12,0);
+						Mini.OutlineSettings=Letra.OutlineSettings;
+						FLinearColor Azul=EstiloUI::Cian;
+						Azul.A=Tinta.A;
+						FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(FVector2f(42,18),FSlateLayoutTransform(Origen+FVector2f(Medida.X+2,Medida.Y*.5f-7))),Cuenta,Mini,ESlateDrawEffect::None,Azul);
+					}
 				}
 			}
 			return Capa+2;

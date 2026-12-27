@@ -6,6 +6,7 @@
 #include "MuestraVendible.h"
 #include "RedVeta.h"
 #include "AudioJE.h"
+#include "GolpeJE.h"
 #include "KitFilo.h"
 #include "Distrito.h"
 #include "Components/CapsuleComponent.h"
@@ -194,6 +195,16 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 	FVector Lugar=EsCria() ? DesplazamientoGolpe()*1.4f+FVector(0,0,-6+5*FMath::Sin(Tiempo*3.7f)) : Aire ? Cuerpo->GetRelativeLocation()-FVector(0,0,62) : DesplazamientoGolpe();
 	Lugar.X+=AvanceBestia;
 	FRotator Giro(InclinaBestia,0,0);
+	// El clip de ataque conserva sus tiempos. Sumar el retroceso alrededor
+	// del tórax cuando la animación de herida no puede tomar el relevo.
+	if(!Propia && EstaVivo() && FuerzaGolpeado()>0.f)
+	{
+		const float Peso=Guardian ? .32f : Aire ? .95f : Tira ? .5f : .8f;
+		const FRotator Reaccion=LadeoGolpe()*(Peso*(I==Bestia::Golpe ? .42f : 1.f));
+		const FVector Torax(0,0,Aire ? 46.f : 62.f);
+		Lugar+=Torax-Reaccion.RotateVector(Torax);
+		Giro+=Reaccion;
+	}
 	if(EstaVivo()) CaidaCria=-1.f;
 	if(!EstaVivo())
 	{
@@ -405,6 +416,11 @@ FTransform AMonstruoPrueba::ImpulsoFauna(float Dt)
 	FVector Lugar=LugarFauna;
 	FRotator Giro(GiroFauna.X,GiroFauna.Y,GiroFauna.Z);
 	float Centro=62.f;
+	if(EstaVivo())
+	{
+		// Girar alrededor del tórax, incluso al atacar, sin modificar la cápsula.
+		Giro+=LadeoGolpe()*(Aire ? 1.2f : Tira ? .54f : .86f);
+	}
 	if(!EstaVivo())
 	{
 		const float R=(1.f-RestanteMuerte())*5.f;
@@ -1087,6 +1103,24 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 	Volar(Dt);
 	const float TrasMuerte=EstaVivo() ? 0.f : (1.f-RestanteMuerte())*5.f;
 	const float Colapso=FMath::SmoothStep(0.f,.38f,TrasMuerte);
+	if(Estado!=EEstadoEnemigoJE::Muerto) bCaidaSonora=false;
+	else if(RangoVeta==ETipoEnemigoJE::Normal)
+	{
+		const bool Aire=EsVoladorVeta(), Tira=UsaProyectilVeta();
+		const float R=TrasMuerte;
+		// Contacto secundario, separado del golpe letal. También en clientes.
+		const float Contacto=Aire ? FMath::Max(.15f,FMath::Sqrt(FMath::Max(0.f,CaidaPolilla)/490.f)) : Tira ? .34f : .50f;
+		if((!Aire || (CaidaPolilla>=0.f && CaidaPolilla<650.f)) && !bCaidaSonora && R>=Contacto && R<Contacto+.35f && GetNetMode()!=NM_DedicatedServer)
+		{
+			bCaidaSonora=true;
+			if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRafaga")))
+				UE_LOG(LogTemp,Display,TEXT("RAFAGA_QA suelo=%.3f previsto=%.3f"),R,Contacto);
+			const FVector Pie=GetActorLocation()+FVector(0,0,14-(Aire ? CaidaPolilla : 0.f));
+			AudioJE::Mundo(this,Aire ? TEXT("Polilla_Impacto") : Tira ? TEXT("Fundidor_Impacto") : TEXT("Acechador_Caida"),Pie,Aire?.27f:.42f);
+			const FLinearColor Tono=Aire ? FLinearColor(.55f,2.8f,4.f) : Tira ? FLinearColor(4.f,1.15f,.16f) : FLinearColor(1.6f,.42f,2.5f);
+			AChispasJE::Crear(GetWorld(),Pie,FVector::UpVector,Tono,Tira?14:8,.78f);
+		}
+	}
 	// La fauna modelada ya no encoge al morir: cae y se hunde (ImpulsoFauna).
 	const float Tamano=PielFauna ? 1.f : 1.f-FMath::SmoothStep(.75f,1.38f,TrasMuerte);
 	if(Corona.IsValid())
@@ -1124,10 +1158,21 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 		const float Reaccion=FuerzaGolpeado();
 		const float Recoil=Estado==EEstadoEnemigoJE::Recuperando && AtaqueActual() ?
 			1.f-FMath::SmoothStep(.0f,.26f,AtaqueActual()->Recuperacion-Reloj):0.f;
-		const float ImpactoSuelo=FMath::Sqrt(CaidaPolilla/490.f);
+		// La muerte llega por replicación sin llamar a AlMorir en el cliente.
+		// Resolver el piso una vez por caída en ambos extremos.
+		if(Estado!=EEstadoEnemigoJE::Muerto) CaidaPolilla=-1.f;
+		else if(Aire && CaidaPolilla<0.f)
+		{
+			const FVector Desde=GetActorLocation();
+			FHitResult Piso;
+			CaidaPolilla=GetWorld()->LineTraceSingleByChannel(Piso,Desde,Desde-FVector(0,0,650),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))
+				? FMath::Max(0.f,float(Desde.Z-Piso.ImpactPoint.Z)) : 650.f;
+		}
+		const float Descenso=FMath::Max(0.f,CaidaPolilla);
+		const float ImpactoSuelo=FMath::Sqrt(Descenso/490.f);
 		const float Rebote=Aire && TrasMuerte>ImpactoSuelo ?
 			9.f*FMath::Sin(PI*FMath::Clamp((TrasMuerte-ImpactoSuelo)/.19f,0.f,1.f)):0.f;
-		const float Caida=Aire ? FMath::Min(CaidaPolilla,490.f*TrasMuerte*TrasMuerte)-Rebote : 0.f;
+		const float Caida=Aire ? FMath::Min(Descenso,490.f*TrasMuerte*TrasMuerte)-Rebote : 0.f;
 		const float Z=Aire ? 51+7*FMath::Sin(Tiempo*5)*(1-Colapso)-Caida :
 			55+1.2*FMath::Sin(Tiempo*6)-18*Colapso;
 		const float Hundido=EstaAturdido() ? (Aire ? 24.f : 12.f) : 0.f;
@@ -1342,7 +1387,7 @@ void AMonstruoPrueba::IniciarDisparo(FVector Boca,FVector Blanco,float Alcance)
 }
 void AMonstruoPrueba::AlMorir()
 {
-	CaidaPolilla=0;
+	CaidaPolilla=-1.f;
 	// Sin su madre caen todas a la vez.
 	for(auto& C:Crias) if(C.IsValid()) C->Desplomar();
 	if(EsCria())
@@ -1350,14 +1395,6 @@ void AMonstruoPrueba::AlMorir()
 		// Ni botín ni llaves: se podrían criar sin fin.
 		AEfectoTajo::Crear(GetWorld(),GetActorLocation()+FVector(0,0,70),FRotator(0,GetActorRotation().Yaw,32),95,FLinearColor(1.6f,.12f,.42f),.22f,false,3.f);
 		return;
-	}
-	if(EsVoladorVeta())
-	{
-		const FVector Desde=GetActorLocation();
-		FHitResult Piso;
-		if(GetWorld()->LineTraceSingleByChannel(Piso,Desde,Desde-FVector(0,0,650),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this)))
-			CaidaPolilla=FMath::Max(0.f,float(Desde.Z-Piso.ImpactPoint.Z));
-		else CaidaPolilla=650.f;
 	}
 	const FLinearColor Tinta=EsVoladorVeta() ? FLinearColor(.08f,.84f,1.5f) :
 		UsaProyectilVeta() ? FLinearColor(1.8f,.35f,.025f) : FLinearColor(.14f,1.f,.46f);

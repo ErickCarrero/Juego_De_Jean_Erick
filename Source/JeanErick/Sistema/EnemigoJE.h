@@ -377,6 +377,11 @@ public:
 	float UltimoImpacto = 0.f;
 	double HoraImpacto = -100.;
 	bool CriticoReciente = false;
+	// Solo presentación local. Acumula la vida realmente retirada, sin exceso letal.
+	float DanoRafaga=0.f;
+	int32 GolpesRafaga=0;
+	bool CriticoRafaga=false;
+	double InicioRafaga=-100.;
 	float AlturaIndicador() const { return (DatosEnUso ? DatosEnUso->AlturaBarra : 180.f)+Elevacion(); }
 	/** Cuanto se levanta el cuerpo por encima de su lugar en el suelo (jefes en vuelo). */
 	virtual float Elevacion() const { return 0.f; }
