@@ -181,18 +181,17 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Impactos | astra/impactos | AstraJE | Respuesta visual y sonora de enemigos |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Impactos | Sistema/EnemigoJE.*, MonstruoPrueba.cpp, KitFilo.cpp (pruebas), solo números de daño en HudFilo.cpp, sin tocar mando |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 27 dic | Golpes agrupados, reacción y caída por especie | astra/impactos → main · acdc501 | PruebaRafaga ×3, PruebaRespuesta, PeleaParte=1 ambos, tras unir 4776700 repetí Filo, ráfaga y fotos de las 3 arañas. Shipping compilado. Esperando turno de escritorio. |
 | 27 dic | Catálogo ilustrado ES/EN y recogida en Veta | astra/fichas → main · 88b3ef4 y 35c06be | 64 semillas, 640 cofres, 320 minas. PruebaPartida seguía pulsando E al pasar de largo a bajo FPS (36 veces, 5 m). Ahora frena y mide de nuevo. Recogida en una pulsación, cobro 44. Shipping completo y clic en Hongo brillante desde Play verificado. |
 | 27 dic | Llaves, muestras por especie, equipo en cofres y catálogo ES/EN de 39 fichas | astra/catalogo → main · c4b0101 | Editor, 10 aperturas, 21 bajas, Nahra, 7 vistas por idioma y patrulla local Loot2 con doble intento y una apertura. Pendiente Internet. |
 | 27 dic | Revestimientos, colector, separador, turbina, audio 3D y fractura de la geoda | astra/galerias → main · 9569e7c | Editor, sondeo 60 s, ingreso tardío simulado y reinicio, 2721 muestras, Pozo6, viaje, capturas comparadas. Falta mezcla en partida y dos PC. |
