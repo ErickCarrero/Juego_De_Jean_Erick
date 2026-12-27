@@ -178,7 +178,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Cuadrícula y recogida | Catalogo*, MenuJuego.*, InterfazJE.cpp (QA), Arte/Catalogo, NaveTiendaBlockout.cpp (solo recogida) |
+| Cuadrícula y recogida | Catalogo*, MenuJuego.*, InterfazJE.cpp (QA), Arte/Catalogo, NaveTiendaBlockout.cpp (solo recogida), RepartoVeta.inl, PruebaPartida.inl |
 
 ## Terminado
 
