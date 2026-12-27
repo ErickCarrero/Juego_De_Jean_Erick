@@ -120,12 +120,22 @@ void AAracnidoVeta::BeginPlay()
 	Super::BeginPlay();
 	const bool Jefa=Casta==ECasta::Matriarca;
 	const FString Nombre=Jefa?TEXT("Nahra"):Casta==ECasta::Viuda?TEXT("Viuda"):TEXT("Huso");
-	auto Forma=[](const FString& Pieza)
+	// Modelos de Arte/Aracnidas. Sin ellos, o con -AracnidoOriginal, salen los anteriores.
+	auto Nuevo=[&Nombre](const FString& Id)
 	{
-		return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Aracnidos/SM_A_%s.SM_A_%s"),*Pieza,*Pieza));
+		return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fauna/Aracnidas/SM_%s_%s.SM_%s_%s"),*Nombre,*Id,*Nombre,*Id),nullptr,LOAD_NoWarn|LOAD_Quiet);
+	};
+	bNueva=!FParse::Param(FCommandLine::Get(),TEXT("AracnidoOriginal")) && Nuevo(TEXT("Torax")) && Nuevo(TEXT("Abdomen")) && Nuevo(TEXT("Tramo3"));
+	LeerPlano();
+	const TCHAR* Carpeta=bNueva ? TEXT("Fauna/Aracnidas") : TEXT("Minas/Aracnidos");
+	auto Forma=[&](const FString& Pieza)
+	{
+		if(bNueva) return Nuevo(Pieza);
+		const FString Vieja=(Pieza.StartsWith(TEXT("Tramo")) && !Jefa ? FString(TEXT("Menor")) : Nombre)+TEXT("_")+Pieza;
+		return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Minas/Aracnidos/SM_A_%s.SM_A_%s"),*Vieja,*Vieja));
 	};
 	Piel=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,
-		*FString::Printf(TEXT("/Game/Minas/Aracnidos/MI_%s.MI_%s"),*Nombre,*Nombre)),this);
+		*FString::Printf(TEXT("/Game/%s/MI_%s.MI_%s"),Carpeta,*Nombre,*Nombre)),this);
 	auto Pieza=[&](const FString& Id,USceneComponent* Padre)
 	{
 		auto* C=NewObject<UStaticMeshComponent>(this);
@@ -138,17 +148,45 @@ void AAracnidoVeta::BeginPlay()
 		C->RegisterComponent();
 		return C;
 	};
-	Malla->SetStaticMesh(Forma(Nombre+TEXT("_Torax")));
+	Malla->SetStaticMesh(Forma(TEXT("Torax")));
 	if(Piel) Malla->SetMaterial(0,Piel);
-	Abdomen=Pieza(Nombre+TEXT("_Abdomen"),Malla);
-	Colmillos[0]=Pieza(Nombre+TEXT("_ColmilloI"),Malla);
-	Colmillos[1]=Pieza(Nombre+TEXT("_ColmilloD"),Malla);
+	Abdomen=Pieza(TEXT("Abdomen"),Malla);
+	Colmillos[0]=Pieza(TEXT("ColmilloI"),Malla);
+	Colmillos[1]=Pieza(TEXT("ColmilloD"),Malla);
+	if(bNueva) for(auto& C:Palpos) C=Pieza(TEXT("Palpo"),Malla);
 	for(int32 I=0;I<8;++I)
 		for(int32 J=1;J<=3;++J)
-			Patas.Add(Pieza(FString::Printf(TEXT("%s_Tramo%d"),Jefa?TEXT("Nahra"):TEXT("Menor"),J),Raiz));
+		{
+			const FString Frente=FString::Printf(TEXT("Frente%d"),J);
+			Patas.Add(Pieza(bNueva && I%4==0 && Nuevo(Frente) ? Frente : FString::Printf(TEXT("Tramo%d"),J),Raiz));
+		}
 	Fase=FMath::FRandRange(0.f,20.f);
 	Anterior=GetActorLocation();
 	ActualizarCuerpo(0);
+}
+
+void AAracnidoVeta::LeerPlano()
+{
+	Plano=FPlano();
+	if(Casta==ECasta::Matriarca) Plano.E=4.45f;
+	if(!bNueva) return;
+	auto Largos=[this](float A,float B,float C){ Plano.L[0]=A; Plano.L[1]=B; Plano.L[2]=C; };
+	auto Caderas=[this](float X,float Paso,float Y,float Z){ Plano.CaderaX=X; Plano.CaderaPaso=Paso; Plano.CaderaY=Y; Plano.CaderaZ=Z; };
+	switch(Casta)
+	{
+	case ECasta::Huso:
+		Largos(33,19,41); Caderas(17,10,11.5f,27);
+		Plano.Cintura=FVector(3,0,28); Plano.Boca=FVector(32,4.6f,23.5f); Plano.Palpo=FVector(30,7.4f,24.5f); Plano.Alza=5; Plano.Radio=50;
+		break;
+	case ECasta::Viuda:
+		Largos(27,17.5f,34); Caderas(17,10.5f,14,26);
+		Plano.Cintura=FVector(1,0,28); Plano.Boca=FVector(29,6.2f,20.5f); Plano.Palpo=FVector(27,10.5f,21); Plano.Alza=2; Plano.Radio=44;
+		break;
+	default:
+		Largos(31,19,39); Caderas(18,11,14.5f,27);
+		Plano.Cintura=FVector(0,0,28); Plano.Boca=FVector(33,7,21.5f); Plano.Palpo=FVector(30,12.5f,22); Plano.Alza=4; Plano.Radio=50;
+		break;
+	}
 }
 
 void AAracnidoVeta::AlImpactarJugador(APawn* P)
@@ -185,7 +223,7 @@ void AAracnidoVeta::ActualizarCuerpo(float Dt)
 	}
 	if(Patas.Num()!=24 || !Abdomen) return;
 	const bool Jefa=Casta==ECasta::Matriarca;
-	const float E=Jefa?4.45f:1.32f;
+	const float E=Plano.E;
 	// Lejos de la cámara no hace falta calcular el paso. Al volver se replantan los pies.
 	TiempoSinVer=Malla->WasRecentlyRendered(.4f) ? 0.f : TiempoSinVer+Dt;
 	if(TiempoSinVer>1.f)
@@ -212,10 +250,18 @@ void AAracnidoVeta::ActualizarCuerpo(float Dt)
 	{
 		const float Aviso=ProgresoTelegrafo();
 		const float Vivo=1.f-FMath::SmoothStep(.1f,1.1f,TrasMuerte);
-		Piel->SetScalarParameterValue(TEXT("BrilloOjosYVeneno"),((Furia?11.f:7.f)+9.f*Aviso*Aviso+(EstaAturdido()?0.f:8.f*FMath::Min(1.f,Rugido)))*Vivo+.25f);
+		if(bNueva)
+		{
+			// Ojos, veneno y brasas laten; suben con el aviso del ataque y se apagan al morir.
+			const float Latido=1.f+.16f*FMath::Sin((Tiempo+Fase)*(Furia?6.f:2.4f));
+			Piel->SetScalarParameterValue(TEXT("Brillo"),((Furia?1.6f:1.f)*Latido*(EstaAturdido()?.55f:1.f)+2.1f*Aviso*Aviso+(EstaAturdido()?0.f:1.8f*FMath::Min(1.f,Rugido)))*Vivo+.06f);
+		}
+		else Piel->SetScalarParameterValue(TEXT("BrilloOjosYVeneno"),((Furia?11.f:7.f)+9.f*Aviso*Aviso+(EstaAturdido()?0.f:8.f*FMath::Min(1.f,Rugido)))*Vivo+.25f);
 		Piel->SetScalarParameterValue(TEXT("Golpe"),.22f*FuerzaGolpeado());
 	}
 
+	// El balanceo del cuerpo avanza con la distancia recorrida, no con el reloj.
+	Marcha=FMath::Fmod(Marcha+float(Ritmo.Size())*Dt/(26.f*E)*PI,2000.f*PI);
 	float Rapidez=12.f;
 	const FPostura Meta=PosturaDeseada(Rapidez);
 	const float K=Dt>0.f ? 1.f-FMath::Exp(-Rapidez*Dt) : 1.f;
@@ -227,20 +273,63 @@ void AAracnidoVeta::ActualizarCuerpo(float Dt)
 	Postura.Alzar2=FMath::Lerp(Postura.Alzar2,Meta.Alzar2,K);
 	Postura.Recoger=FMath::Lerp(Postura.Recoger,Meta.Recoger,K);
 	Postura.Abrir=FMath::Lerp(Postura.Abrir,Meta.Abrir,K);
+	Postura.Clavar=FMath::Lerp(Postura.Clavar,Meta.Clavar,K);
+	Postura.Hinchar=FMath::Lerp(Postura.Hinchar,Meta.Hinchar,K);
+
+	if(bNueva && Dt>1e-4f)
+	{
+		// Pendiente medida con los pies que ya están puestos.
+		const FTransform Mundo=GetActorTransform();
+		float Lados[4]={0,0,0,0};
+		for(int32 I=0;I<8;++I)
+		{
+			const float Z=float(Mundo.InverseTransformPositionNoScale(Pies[I].Apoyo).Z)/8.f;
+			Lados[0]+=I%4<2 ? 2*Z : 0.f; Lados[1]+=I%4>=2 ? 2*Z : 0.f;
+			Lados[2]+=I<4 ? 2*Z : 0.f; Lados[3]+=I>=4 ? 2*Z : 0.f;
+		}
+		const bool Apoyada=!bReplantar && EstaVivo() && Estado!=EEstadoEnemigoJE::Atacando;
+		const FVector2D MetaCuesta=Apoyada ? FVector2D(
+			FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Lados[0]-Lados[1],52.f*E)),-26.f,26.f),
+			FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Lados[3]-Lados[2],78.f*E)),-20.f,20.f)) : FVector2D::ZeroVector;
+		Cuesta=FMath::Lerp(Cuesta,MetaCuesta,1.f-FMath::Exp(-6.f*Dt));
+		// El abdomen pesa: se queda atrás al arrancar, al frenar y al girar.
+		const FVector Tiron=(GetActorTransform().InverseTransformVectorNoScale(Ritmo-RitmoAntes)/Dt).GetClampedToMaxSize(4000.f);
+		const float Guina=FMath::Clamp(FMath::FindDeltaAngleDegrees(GiroAntes,float(GetActorRotation().Yaw))/Dt,-360.f,360.f);
+		const float Masa=Jefa ? .55f : 1.f;
+		const FVector2D MetaCola(FMath::Clamp(-float(Tiron.X)*.008f*Masa,-14.f,14.f),FMath::Clamp(-Guina*.075f*Masa-float(Tiron.Y)*.004f,-18.f,18.f));
+		const float Dureza=Jefa ? 58.f : 130.f;
+		for(float Resta=FMath::Min(Dt,.1f);Resta>0.f;Resta-=.0125f)
+		{
+			const float H=FMath::Min(Resta,.0125f);
+			ColaRapidez+=((MetaCola-Cola)*Dureza-ColaRapidez*(Jefa?6.f:9.f))*H;
+			Cola+=ColaRapidez*H;
+		}
+	}
+	RitmoAntes=Ritmo;
+	GiroAntes=float(GetActorRotation().Yaw);
 
 	// El cuerpo gira alrededor de su centro, a 28 unidades del suelo.
 	const FVector Centro(0,0,28);
-	const FQuat Q=(FRotator(Postura.Giro.X,Postura.Giro.Y,Postura.Giro.Z)+LadeoGolpe()*(Jefa?.55f:1.f)).Quaternion();
-	const FVector Sitio=(Centro+Postura.Lugar-Q.RotateVector(Centro))*E+DesplazamientoGolpe()*(Jefa?1.7f:1.f);
+	const FQuat Q=FRotator(Cuesta.X,0,Cuesta.Y).Quaternion()*(FRotator(Postura.Giro.X,Postura.Giro.Y,Postura.Giro.Z)+LadeoGolpe()*(Jefa?.55f:1.f)).Quaternion();
+	const FVector Sitio=(Centro+FVector(0,0,EstaVivo()?Plano.Alza:0.f)+Postura.Lugar-Q.RotateVector(Centro))*E+DesplazamientoGolpe()*(Jefa?1.7f:1.f);
 	Malla->SetRelativeTransform(FTransform(Q,Sitio,FVector(E)));
-	Abdomen->SetRelativeLocationAndRotation(FVector(3,0,28),FRotator(-Postura.Abdomen,
-		1.8f*FMath::Sin(Tiempo*2.1f+Fase)*(1.f+2.4f*Caminar),0));
+	const float Vaiven=1.8f*FMath::Sin(Tiempo*2.1f+Fase)*(EstaVivo()?1.f:0.f);
+	const float Bombeo=1.f+Postura.Hinchar+(EstaVivo() ? .014f*FMath::Sin((Tiempo+Fase)*2.4f) : 0.f);
+	if(bNueva) Abdomen->SetRelativeTransform(FTransform(FRotator(-Postura.Abdomen+float(Cola.X),Vaiven+float(Cola.Y)+3.f*Caminar*FMath::Sin(Marcha),0),Plano.Cintura,FVector(1.f+(Bombeo-1.f)*.4f,Bombeo,Bombeo)));
+	else Abdomen->SetRelativeLocationAndRotation(Plano.Cintura,FRotator(-Postura.Abdomen,Vaiven*(1.f+2.4f*Caminar),0));
 	const float Mascar=(1.f+FMath::Sin(Tiempo*(Furia?9.f:5.f)+Fase))*.5f*(EstaVivo()?3.f:0.f);
 	for(int32 I=0;I<2;++I)
 	{
 		const float S=I?1.f:-1.f;
-		Colmillos[I]->SetRelativeLocationAndRotation(FVector(28,9*S,21.5f),
+		Colmillos[I]->SetRelativeLocationAndRotation(FVector(Plano.Boca.X,Plano.Boca.Y*S,Plano.Boca.Z),
 			FRotator(Postura.Boca*24.f+Mascar,S*(Postura.Boca*26.f+(I?Mascar:3.f-Mascar)),0));
+	}
+	for(int32 I=0;I<2;++I) if(Palpos[I])
+	{
+		// Los palpos tantean cada uno a su ritmo y se abren con la boca.
+		const float S=I?1.f:-1.f, R=(Tiempo+Fase)*(Furia?8.f:4.6f)+I*2.1f, Vivos=EstaVivo()?1.f:0.f;
+		Palpos[I]->SetRelativeLocationAndRotation(FVector(Plano.Palpo.X,Plano.Palpo.Y*S,Plano.Palpo.Z),
+			FRotator((7.f*FMath::Sin(R)+3.f*FMath::Sin(R*2.3f))*Vivos+Postura.Boca*30.f,S*(16.f+6.f*FMath::Sin(R*.7f)*Vivos+Postura.Boca*20.f),0));
 	}
 	MoverPatas(Dt,E,Malla->GetRelativeTransform(),Caminar);
 }
@@ -252,8 +341,9 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 	const float R=Tiempo+Fase;
 	// Respiración: el cuerpo sube, el abdomen late y al andar se balancea con el paso.
 	const float Correr=FMath::Clamp(float(Ritmo.Size())/300.f,0.f,1.f);
-	P.Lugar.Z=(Jefa?.8f:.9f)*FMath::Sin(R*(Jefa?1.7f:3.1f))+Correr*.9f*FMath::Sin(R*(Jefa?11.f:19.f))-1.2f*Correr;
-	P.Giro=FVector(-3.f*Correr,0,1.5f*Correr*FMath::Sin(R*(Jefa?5.5f:9.5f)));
+	P.Lugar.Z=(Jefa?.8f:.9f)*FMath::Sin(R*(Jefa?1.7f:3.1f))+Correr*.9f*(bNueva ? FMath::Sin(Marcha*2.f) : FMath::Sin(R*(Jefa?11.f:19.f)))-1.2f*Correr;
+	P.Giro=FVector(-3.f*Correr,0,1.5f*Correr*(bNueva ? 1.6f*FMath::Sin(Marcha) : FMath::Sin(R*(Jefa?5.5f:9.5f))));
+	const bool Huso=bNueva && Casta==ECasta::Huso, Viuda=bNueva && Casta==ECasta::Viuda;
 	P.Abdomen=2.5f*FMath::Sin(R*2.3f)+5.f*Correr;
 	P.Boca=.08f;
 	if(Rugido>0.f && EstaVivo() && !EstaAturdido())
@@ -295,6 +385,17 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 			P.Lugar=FVector(-7,0,5+.35f*Tension)*S;
 			P.Giro=FVector(17,0,Tension)*S;
 			P.Alzar=S; P.Abdomen=11*S; P.Boca=S;
+			if(Huso)
+			{
+				// Alza las dos agujas y arquea el huso sobre la espalda, como un escorpión.
+				P.Lugar=FVector(-10,0,7+.35f*Tension)*S; P.Giro=FVector(24,0,Tension)*S; P.Abdomen=26*S; P.Boca=.6f*S;
+			}
+			else if(Viuda)
+			{
+				// Se agacha de frente y bombea veneno: el vientre sube y se hincha.
+				P.Lugar=FVector(-8,0,-3+.3f*Tension)*S; P.Giro=FVector(-9,0,.8f*Tension)*S; P.Alzar=.55f*S; P.Abrir=.5f*S;
+				P.Abdomen=20*S; P.Hinchar=.11f*S+.02f*Tension;
+			}
 		}
 		break;
 	}
@@ -322,6 +423,7 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 			const float C=1.f-FMath::SmoothStep(.2f,FMath::Min(1.f,Dura*.8f),T);
 			P.Lugar+=FVector(5,0,-14)*C; P.Giro+=FVector(-8,34*FMath::Exp(-T*5)*FMath::Sin(FMath::Min(T*11,3.14f)),0)*C;
 			P.Abrir=C; P.Abdomen-=14*C*FMath::Cos(T*12);
+			if(bNueva) P.Clavar=C; // las guadañas quedan clavadas donde rompió el suelo
 		}
 		else
 		{
@@ -330,11 +432,13 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 			float Lanza=17.f;
 			if(const APawn* V=PresaVisual())
 			{
-				const float E=Jefa?4.45f:1.32f;
-				Lanza=FMath::Clamp((float(FVector::Dist2D(V->GetActorLocation(),GetActorLocation()))-40.f)/E-38.f,2.f,Jefa?34.f:46.f);
+				Lanza=FMath::Clamp((float(FVector::Dist2D(V->GetActorLocation(),GetActorLocation()))-40.f)/Plano.E-Plano.Boca.X-10.f,2.f,Jefa?34.f:Viuda?35.f:46.f);
 			}
 			P.Lugar+=FVector(Lanza,0,-5)*C; P.Giro.X-=15*C; P.Abdomen-=9*C;
 			P.Boca=T<0.f?1.f:0.f;
+			if(Huso) { P.Clavar=C; P.Lugar.X-=9*C; P.Lugar.Z+=4*C; P.Abdomen-=6*C; }
+			else if(Viuda) { P.Giro.X+=9*C; P.Abdomen-=8*C; P.Hinchar=-.1f*C; }
+			else if(bNueva) P.Clavar=.8f*C;
 		}
 		Rapidez=T<.2f?46.f:13.f;
 		break;
@@ -357,6 +461,26 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 		P.Giro=FVector(-9*Cae*(1-Vuelca),0,(Fase>10?1:-1)*(108*Vuelca+3*Espasmo));
 		P.Recoger=FMath::SmoothStep(.22f,1.05f,T)+.07f*Espasmo;
 		P.Abdomen=18*Vuelca; P.Boca=.5f; P.Abrir=Cae*(1-Vuelca);
+		if(bNueva)
+		{
+			const float Lado=Fase>10?1:-1;
+			if(Jefa)
+			{
+				// Demasiado grande para volcar: se desploma, rebota una vez y queda de costado sobre la puesta.
+				const float Bote=FMath::Exp(-FMath::Max(0.f,T-.42f)*5.f)*FMath::Abs(FMath::Sin(FMath::Max(0.f,T-.42f)*9.f));
+				P.Lugar=FVector(-4*Cae,Lado*5*Vuelca,-15*Cae+5*Bote-74*Hunde);
+				P.Giro=FVector(-11*Cae+4*Bote,0,Lado*(19*Vuelca+2*Espasmo));
+				P.Abdomen=8*Cae-6*Bote; P.Recoger=.55f*FMath::SmoothStep(.7f,1.9f,T)+.05f*Espasmo; P.Abrir=1.5f*Cae;
+			}
+			else if(Viuda)
+			{
+				// Panza arriba: queda apoyada en el lomo del vientre, que se vacía.
+				P.Lugar=FVector(-4*Cae,Lado*12*Vuelca,-10*Cae*(1-Vuelca)+4*Vuelca-72*Hunde);
+				P.Giro=FVector(-8*Cae*(1-Vuelca),0,Lado*(150*Vuelca+4*Espasmo)); P.Hinchar=-.16f*FMath::SmoothStep(.5f,1.8f,T);
+				P.Abdomen=0;
+			}
+			else { P.Giro.Z=Lado*(96*Vuelca+4*Espasmo); P.Lugar.Z=-9*Cae+1.f*Vuelca-62*Hunde; P.Abdomen=-6*Vuelca; }
+		}
 		Rapidez=30.f;
 		break;
 	}
@@ -374,18 +498,18 @@ FString AAracnidoVeta::ResumenQA() const
 		if(Pies[I].Paso<1.f || Pies[I].Gesto>.05f) {++EnAire;continue;}
 		// Punta real del tercer tramo frente al apoyo guardado.
 		if(Patas.IsValidIndex(I*3+2))
-			Error=FMath::Max(Error,float(FVector::Dist(Patas[I*3+2]->GetComponentTransform().TransformPosition(FVector(36.52f,0,0)),Pies[I].Apoyo)));
+			Error=FMath::Max(Error,float(FVector::Dist(Patas[I*3+2]->GetComponentTransform().TransformPosition(FVector(Plano.L[2],0,0)),Pies[I].Apoyo)));
 	}
 	const auto* A=AtaqueActual();
 	const APawn* V=PresaVisual();
-	const float Boca=V ? float(FVector::Dist2D(Malla->GetComponentTransform().TransformPosition(FVector(38,0,20)),V->GetActorLocation())) : -1.f;
+	const float Boca=V ? float(FVector::Dist2D(Malla->GetComponentTransform().TransformPosition(FVector(Plano.Boca.X+10,0,Plano.Boca.Z-3)),V->GetActorLocation())) : -1.f;
 	return FString::Printf(TEXT("dist=%.0f boca=%.0f estado=%d ataque=%d T=%.2f reloj=%.2f v=%.0f aire=%d error=%.1f fase=%d"),V?FVector::Dist2D(V->GetActorLocation(),GetActorLocation()):-1.,Boca,int32(Estado),A?int32(A->Forma):-1,
 		ProgresoTelegrafo(),Reloj,Ritmo.Size(),EnAire,Error,int32(bFuria));
 }
 
 float AAracnidoVeta::Piso(const FVector& P) const
 {
-	const float E=Casta==ECasta::Matriarca?4.45f:1.32f;
+	const float E=Plano.E;
 	const float Z=GetActorLocation().Z;
 	FHitResult H;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(PieAracnido),false,this);
@@ -397,8 +521,11 @@ float AAracnidoVeta::Piso(const FVector& P) const
 
 void AAracnidoVeta::MoverPatas(float Dt,float E,const FTransform& Tronco,float Caminar)
 {
-	// Longitudes de los tres tramos de Aracnidos.py.
-	constexpr float L1=29.73f, L2=17.8f, L3=36.52f;
+	const float L1=Plano.L[0], L2=Plano.L[1], L3=Plano.L[2];
+	// Quieta y sin pelear, de vez en cuando tantea el suelo con una pata delantera.
+	const float Curiosa=bNueva && Estado==EEstadoEnemigoJE::Quieto && Ritmo.Size()<20.f ? FMath::Fmod(Tiempo*.23f+Fase,1.f) : 1.f;
+	const float Tanteo=Curiosa<.2f ? FMath::Sin(Curiosa/.2f*PI) : 0.f;
+	const int32 PataCuriosa=int32(Tiempo*.23f+Fase)%2 ? 0 : 4;
 	const FTransform Mundo=GetActorTransform();
 	const bool Vuela=Estado==EEstadoEnemigoJE::Atacando;
 	const bool Muerta=Estado==EEstadoEnemigoJE::Muerto;
@@ -412,11 +539,11 @@ void AAracnidoVeta::MoverPatas(float Dt,float E,const FTransform& Tronco,float C
 		FPie& Pie=Pies[I];
 		const int32 Par=I%4, Grupo=(I+I/4)%2;
 		const float S=I<4?1.f:-1.f;
-		const FVector Cadera(18-11*Par,S*13,27);
+		const FVector Cadera(Plano.CaderaX-Plano.CaderaPaso*Par,S*Plano.CaderaY,Plano.CaderaZ);
 		const float Rumbo=FMath::DegreesToRadians(39.f+34.f*Par);
 		const FVector Fuera(FMath::Cos(Rumbo),S*FMath::Sin(Rumbo),0);
 		// Reposo del pie en el plano del suelo.
-		FVector Casilla=Mundo.TransformPositionNoScale((FVector(Cadera.X,Cadera.Y,0)+Fuera*(46.f+7.f*Postura.Abrir))*E);
+		FVector Casilla=Mundo.TransformPositionNoScale((FVector(Cadera.X,Cadera.Y,0)+Fuera*(Plano.Radio+7.f*Postura.Abrir))*E);
 		if(bReplantar || Dt<=0.f)
 		{
 			Pie.Apoyo=FVector(Casilla.X,Casilla.Y,Piso(Casilla));
@@ -433,6 +560,17 @@ void AAracnidoVeta::MoverPatas(float Dt,float E,const FTransform& Tronco,float C
 			Aire=Par<2 ? Cadera+FVector(43-22*Par,S*(12+16*Par),4-16*Par) : Cadera+FVector(-30-8*Par,S*(16+4*Par),-20);
 		}
 		else Aire=Cadera+(Par==0 ? FVector(35,S*(9+3*FMath::Sin(Tiempo*7+I)),27) : FVector(17,S*37,20));
+		if(!Muerta && !Vuela && Par==0)
+		{
+			if(I==PataCuriosa && Tanteo>0.f && G<.05f) { G=.42f*Tanteo; Aire=Cadera+FVector(36,S*14,2); }
+			if(Postura.Clavar>.02f)
+			{
+				// Punta clavada delante, a la altura del suelo aunque el cuerpo se incline.
+				const FVector Hoja=Tronco.InverseTransformPosition(FVector((Plano.CaderaX+(Casta==ECasta::Huso?50.f:44.f)+Postura.Lugar.X)*E,S*(Casta==ECasta::Matriarca?20.f:7.f)*E,(Casta==ECasta::Huso?9.f:1.f)*E));
+				Aire=FMath::Lerp(Aire,Hoja,FMath::Min(1.f,Postura.Clavar*1.4f));
+				G=FMath::Max(G,FMath::Min(1.f,Postura.Clavar*1.6f));
+			}
+		}
 		G=FMath::Clamp(G,0.f,1.f);
 		if(Pie.Gesto>.5f && G<=.5f)
 		{
@@ -477,12 +615,12 @@ void AAracnidoVeta::MoverPatas(float Dt,float E,const FTransform& Tronco,float C
 		Pata=FMath::Lerp(Pata,Alzada,G)/E;
 		const FVector C=Tronco.TransformPosition(Cadera)/E;
 		const FVector Arriba=FMath::Lerp(FVector::UpVector,Tronco.GetUnitAxis(EAxis::Z),Muerta?1.f:.5f).GetSafeNormal();
-		FVector Plano=FVector::VectorPlaneProject(Pata-C,Arriba);
-		const float Alcance=float(Plano.Size());
-		Plano=Alcance>1.f ? Plano/Alcance : Tronco.TransformVectorNoScale(Fuera).GetSafeNormal();
-		FVector N[4]={C,C+Plano*22+Arriba*20,FVector::ZeroVector,Pata};
+		FVector Hacia=FVector::VectorPlaneProject(Pata-C,Arriba);
+		const float Alcance=float(Hacia.Size());
+		Hacia=Alcance>1.f ? Hacia/Alcance : Tronco.TransformVectorNoScale(Fuera).GetSafeNormal();
+		FVector N[4]={C,C+Hacia*22+Arriba*20,FVector::ZeroVector,Pata};
 		const float Inclina=FMath::Clamp(12.f*Alcance/48.f,1.f,22.f);
-		N[2]=Pata-Plano*Inclina+Arriba*FMath::Sqrt(L3*L3-Inclina*Inclina);
+		N[2]=Pata-Hacia*Inclina+Arriba*FMath::Sqrt(L3*L3-Inclina*Inclina);
 		for(int32 K=0;K<7;++K)
 		{
 			N[3]=Pata;
