@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **OCUPADO** | Astra | `35c06be` | 27-dic, 18:06 | `12089e9`, 27-dic, 17:43, Claude |
+| **LIBRE** | | | | `35c06be`, 27-dic, 18:11, Astra |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
@@ -175,19 +175,17 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Cuadrícula y recogida | astra/fichas | AstraJE | Catálogo y luego investigar Hongo brillante |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Cuadrícula y recogida | Catalogo*, MenuJuego.*, InterfazJE.cpp (QA), Arte/Catalogo, NaveTiendaBlockout.cpp (solo recogida), RepartoVeta.inl, PruebaPartida.inl |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
-| 27 dic | Catálogo ilustrado ES/EN y recogida en Veta | astra/fichas → main · 88b3ef4 y 35c06be | 64 semillas, 640 cofres, 320 minas. PruebaPartida seguía pulsando E al pasar de largo a bajo FPS (36 veces, 5 m). Ahora frena y mide de nuevo. Recogida en una pulsación, cobro 44. |
+| 27 dic | Catálogo ilustrado ES/EN y recogida en Veta | astra/fichas → main · 88b3ef4 y 35c06be | 64 semillas, 640 cofres, 320 minas. PruebaPartida seguía pulsando E al pasar de largo a bajo FPS (36 veces, 5 m). Ahora frena y mide de nuevo. Recogida en una pulsación, cobro 44. Shipping completo y clic en Hongo brillante desde Play verificado. |
 | 27 dic | Llaves, muestras por especie, equipo en cofres y catálogo ES/EN de 39 fichas | astra/catalogo → main · c4b0101 | Editor, 10 aperturas, 21 bajas, Nahra, 7 vistas por idioma y patrulla local Loot2 con doble intento y una apertura. Pendiente Internet. |
 | 27 dic | Revestimientos, colector, separador, turbina, audio 3D y fractura de la geoda | astra/galerias → main · 9569e7c | Editor, sondeo 60 s, ingreso tardío simulado y reinicio, 2721 muestras, Pozo6, viaje, capturas comparadas. Falta mezcla en partida y dos PC. |
 | 27 dic | Galerías 5 y 8, válvula, luz local y mezcla de ambiente 3D | astra/mina-turno → main · 5433875 | Editor, capturas, 2721 muestras de suelo, viaje ida y vuelta. Falta escuchar mezcla con auriculares y medir en combate. Sin pista nueva. |
