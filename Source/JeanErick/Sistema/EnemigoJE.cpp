@@ -244,7 +244,7 @@ void AEnemigoJE::ActualizarBarra()
 // El HUD de Slate proyecta los indicadores en pantalla.
 	Barra->SetVisibility(false);
 	// El aviso del golpe puede adelantarse a la vida replicada.
-	if(Vida>=VidaMaxima() && (HasAuthority() || GetWorld()->GetTimeSeconds()-HoraImpacto>.7)) HoraImpacto=-100.;
+	if(Vida>=VidaMaxima() && (HasAuthority() || GetWorld()->GetTimeSeconds()-HoraImpacto>.7)) InicioRafaga=HoraImpacto=-100.;
 }
 
 float AEnemigoJE::ProgresoTelegrafo() const
@@ -783,7 +783,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			else if(NuevoContacto) Alertar(Objetivo.Get());
 			if(AcechaEnSima() && Objetivo.IsValid() && NuevoContacto && Estado==EEstadoEnemigoJE::Quieto)
 			{
-				FinAcecho=Tiempo+1.35f;
+				FinAcecho=SinDano<1.35f && HoraImpacto>=0. ? 0.f : Tiempo+1.35f;
 				if(FParse::Param(FCommandLine::Get(),TEXT("PruebaGuardia")))
 					UE_LOG(LogTemp,Display,TEXT("SIMA acecho %s"),*GetName());
 			}
@@ -926,10 +926,10 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			const FVector Rumbo = RumboVeta(Jugador->GetActorLocation(),Directo);
 			if (bFaunaLocal && !Rumbo.IsNearlyZero() && FVector::DotProduct(Directo,Rumbo)<.99)
 				SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),DeltaSeconds,16.f));
-			const float Aproximacion = FMath::Lerp(.45f,1.f,FMath::SmoothStep(0.f,125.f,Dist-Deseada));
+			const float Aproximacion = FMath::Lerp(bFaunaLocal && Tipo()==ETipoEnemigoJE::Normal?.68f:.45f,1.f,FMath::SmoothStep(0.f,125.f,Dist-Deseada));
 			// El primer acercamiento es lento si la presa sigue lejos.
 			const float Cautela=Tiempo<FinAcecho ? FMath::SmoothStep(330.f,715.f,Dist)*FMath::SmoothStep(0.f,.48f,FinAcecho-Tiempo) : 0.f;
-			Desplazar(Rumbo * FMath::Min(Vel * (1.f-.66f*Cautela) * Aproximacion * DeltaSeconds, Dist - Deseada));
+			Desplazar(Rumbo * FMath::Min(Vel * (1.f-.50f*Cautela) * Aproximacion * DeltaSeconds, Dist - Deseada));
 		}
 		if (Reloj <= 0.f && (UsaProyectilVeta() || Jugador->GetActorLocation().Z-GetActorLocation().Z < DatosEnUso->AlturaBarra+60.f))
 		{
@@ -1236,9 +1236,9 @@ float AEnemigoJE::FuerzaGolpeado() const
 	{
 		return 0.f;
 	}
-	// Sube de golpe y vuelve suave: t^2 de la fraccion que queda.
+	// Mantener la lectura del contacto unos fotogramas y amortiguar la vuelta.
 	const float A = FMath::Clamp(Golpeado / GolpeadoTotal, 0.f, 1.f);
-	return A * A * PesoGolpe;
+	return FMath::SmoothStep(0.f,.87f,A)*PesoGolpe;
 }
 
 FVector AEnemigoJE::DesplazamientoGolpe() const
@@ -1327,6 +1327,8 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return Hecho;
 	}
 	RevisarFase();
+	// Si recibe fuego durante el acecho, abandona la aproximación cautelosa.
+	if(bFaunaLocal && Cast<APawn>(Info.Causante) && Info.Tipo.IsValid()) FinAcecho=0.f;
 	// Un golpe delata a quien lo dio, aunque este lejos o a la espalda.
 	if (APawn* Agresor = Cast<APawn>(Info.Causante); Agresor && bFaunaLocal && !Objetivo.IsValid())
 	{
@@ -1360,6 +1362,16 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 
 void AEnemigoJE::MostrarImpacto(AActor* Autor, uint8 Marca, float Hecho, const FVector& Donde)
 {
+	if(HoraImpacto-InicioRafaga>.48 || HoraImpacto<InicioRafaga)
+	{
+		InicioRafaga=HoraImpacto;
+		DanoRafaga=0.f;
+		GolpesRafaga=0;
+		CriticoRafaga=false;
+	}
+	DanoRafaga+=UltimoImpacto;
+	++GolpesRafaga;
+	CriticoRafaga|=CriticoReciente;
 	if(!(Marca&MarcaGolpe::Directo)) return;
 	const auto* Kit=Autor ? Autor->FindComponentByClass<UKitFilo>() : nullptr;
 	const bool Fuerte=(Marca&(MarcaGolpe::Pesado|MarcaGolpe::Mata|MarcaGolpe::Critico))!=0;

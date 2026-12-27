@@ -1025,6 +1025,36 @@ void UKitFilo::PrepararPruebaCombate()
 			Monstruo.IsValid() ? Monstruo->VidaActual() : -1.f, Monstruo.IsValid() && Monstruo->EstaAturdido() ? 1 : 0, VidaActual(), CdPaso, CdCirculo);
 	};
 
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaRafaga")))
+	{
+		C->GetController()->SetControlRotation(FRotator(-20,-17,0));
+		auto Hit=[this,Monstruo](float Cantidad,bool Crit){
+			if(!Monstruo.IsValid()) return;
+			FInfoDanoJE I;
+			I.Causante=Personaje(); I.Origen=Personaje()->GetActorLocation();
+			I.Cantidad=Cantidad; I.bCritico=Crit; I.Tipo=EtiquetasJE::Ataque_Pesado.GetTag();
+			Monstruo->RecibirDanoJE(I);
+		};
+		Despues(1.2f,[Hit,Monstruo](){
+			if(!Monstruo.IsValid()) return;
+			const float Antes=Monstruo->VidaActual();
+			Hit(14,true); Hit(11,false);
+			UE_LOG(LogTemp,Display,TEXT("RAFAGA_QA doble=%d"),int32(Monstruo->GolpesRafaga==2 && Monstruo->CriticoRafaga &&
+				FMath::IsNearlyEqual(Monstruo->DanoRafaga,Antes-Monstruo->VidaActual(),.01f)));
+		});
+		auto Captura=[](const TCHAR* N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Vistas")/N,true,false); };
+		Despues(1.32f,[Captura](){Captura(TEXT("Doble.png"));});
+		Despues(2.1f,[Hit,Monstruo](){
+			if(!Monstruo.IsValid()) return;
+			const float Antes=Monstruo->VidaActual();
+			Hit(99999,false);
+			UE_LOG(LogTemp,Display,TEXT("RAFAGA_QA final=%d"),int32(Monstruo->GolpesRafaga==1 && !Monstruo->CriticoRafaga && Monstruo->DanoRafaga==Antes && !Monstruo->EstaVivo()));
+		});
+		Despues(2.68f,[Captura](){Captura(TEXT("Caida.png"));});
+		Despues(3.6f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaFluidez")))
 	{
 		if (Monstruo.IsValid()) Monstruo->Destroy();

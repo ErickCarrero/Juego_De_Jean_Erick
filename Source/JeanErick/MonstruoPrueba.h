@@ -50,7 +50,8 @@ protected:
 	virtual void AlMorir() override;
 	virtual void AlStagger() override;
 	void MostrarAturdimiento(float Altura);
-	float CaidaPolilla=0.f;
+	float CaidaPolilla=-1.f;
+	bool bCaidaSonora=false;
 	virtual bool PisaConClip() const override { return bBestia && !EsVoladorVeta(); }
 	/** Salpicadura y sonido de un proyectil al dar en algo. */
 	void Reventar(const FVector& Donde);
