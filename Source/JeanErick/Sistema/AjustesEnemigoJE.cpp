@@ -24,7 +24,9 @@ namespace
 		if (bLeido) return;
 		bLeido = true;
 		TArray<FString> Lineas;
-		FFileHelper::LoadFileToStringArray(Lineas, *AjustesEnemigoJE::Archivo());
+		const FString Propio = AjustesEnemigoJE::Propio();
+		const FString Origen = FPaths::FileExists(Propio) ? Propio : AjustesEnemigoJE::Archivo();
+		FFileHelper::LoadFileToStringArray(Lineas, *Origen);
 		FName Seccion;
 		int32 Leidos = 0;
 		for (FString& L : Lineas)
@@ -42,7 +44,7 @@ namespace
 			++Leidos;
 		}
 		Guardado = Actual;
-		UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_AJUSTES leidos=%d archivo=%s"), Leidos, *AjustesEnemigoJE::Archivo());
+		UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_AJUSTES leidos=%d archivo=%s"), Leidos, *Origen);
 	}
 
 	/** Datos de cada tipo tal como salen del codigo, sin ajustes. */
@@ -205,6 +207,17 @@ FString AjustesEnemigoJE::Archivo()
 	return FPaths::ProjectConfigDir() / TEXT("DefaultEnemigos.ini");
 }
 
+FString AjustesEnemigoJE::Propio()
+{
+#if WITH_EDITOR
+	return Archivo();
+#else
+	// Empaquetado, Config va dentro del .pak y no se puede escribir: lo guardado queda con la partida, en esta PC.
+	FString Otro;
+	return FParse::Value(FCommandLine::Get(), TEXT("AjustesEnemigos="), Otro) ? Otro : FPaths::ProjectSavedDir() / TEXT("Enemigos.ini");
+#endif
+}
+
 const TArray<AjustesEnemigoJE::FTipo>& AjustesEnemigoJE::Tipos()
 {
 	static const TArray<FTipo> T = {
@@ -319,8 +332,8 @@ bool AjustesEnemigoJE::Guardar()
 		Texto += FString::Printf(TEXT("\n[%s]\n"), *S.Key.ToString());
 		for (const auto& V : S.Value) Texto += V.Key + TEXT("=") + FString::SanitizeFloat(V.Value, 0) + TEXT("\n");
 	}
-	if (!FFileHelper::SaveStringToFile(Texto, *Archivo(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
+	if (!FFileHelper::SaveStringToFile(Texto, *Propio(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
 	Guardado = Actual;
-	UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_AJUSTES guardados en %s"), *Archivo());
+	UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_AJUSTES guardados en %s"), *Propio());
 	return true;
 }

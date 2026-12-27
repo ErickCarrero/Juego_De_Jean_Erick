@@ -177,6 +177,7 @@ private:
 	UFUNCTION(Client,Unreliable) void AvisarMuestraOcupada();
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);
+	void ProbarAPie();
 	void ProbarAspectos(float Hora);
 	int32 ComprasQA=0;
 	float HoraQA=0;
@@ -185,6 +186,7 @@ private:
 	float Siguiente=0;
 #endif
 	bool EnRampa=false;
+	float EntradaAndando=0;
 	UPROPERTY(Replicated) int32 Ranura=0;
 	UPROPERTY(Replicated) int32 EstadoArchivo=0;
 	FString BaseArchivo;

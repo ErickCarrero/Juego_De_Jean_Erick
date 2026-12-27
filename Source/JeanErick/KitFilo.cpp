@@ -577,7 +577,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		}
 	}
 	CdCirculo = FMath::Max(0.f, CdCirculo - DeltaTime);
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	if(SinRecargaLab) CdCirculo=CdPicada=CdHumo=CdPaso=CdEsquivar=0;
 #endif
 	CdEsquivar = FMath::Max(0.f, CdEsquivar - DeltaTime);
@@ -1914,7 +1914,7 @@ void UKitFilo::TomarCarga(AMuestraVendible* Objeto)
 
 void UKitFilo::CaerAlVacio()
 {
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	if(InmortalLab) return;
 #endif
 	if(EstaMuerto()) return;
@@ -2570,7 +2570,7 @@ void UKitFilo::RecibirVeneno(float Dano)
 {
 	// Una dosis no causa retroceso ni abre otra ventana de parry.
 	if(Equipo && Equipo->Lleva(UComponenteEquipoJE::CorazaNahra)) Dano*=.4f;
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	#if JE_PANEL_PRUEBAS
 	if(InmortalLab) return;
 #endif
 	if(EnGracia() || Invulnerable>0 || TiempoCirculo>0 || Dano<=0) return;
@@ -2670,7 +2670,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 {
 	ACharacter* C = Personaje();
 	if (!C || (!Monstruo && !bImparable)
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 		|| InmortalLab
 #endif
 		|| EnGracia())

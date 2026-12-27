@@ -71,13 +71,13 @@ public:
 	int32 NumeroLlaves(int32 Grado) const
 	{
 		if(Grado<0 || Grado>=3) return 0;
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 		return Llaves[Grado]+LlavesPrueba[Grado];
 #else
 		return Llaves[Grado];
 #endif
 	}
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	int32 LlavesPrueba[3]={};
 #endif
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;

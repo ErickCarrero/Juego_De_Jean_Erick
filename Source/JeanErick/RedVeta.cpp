@@ -128,6 +128,7 @@ namespace Patrulla
 }
 #include "CocinaJE.inl"
 #include "RendimientoQA.inl"
+#include "PruebaPartidaRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -685,6 +686,17 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	}
 	const bool Rampa=EnRampaVeta();
 	EnRampa=Rampa;
+	// Igual que en solitario: quien llega al portón con las manos libres entra andando.
+	if(!Lleva && ZonaRed!=1 && Hora>EntradaAndando)
+	{
+		const ANaveExterior* Nave=ZonaRed==0 ? Mina->Nave() : Puerto.IsValid() && Puerto->Restaurante.IsValid() ? Puerto->Restaurante->NaveDelMuelle() : nullptr;
+		if(Nave && Nave->EnPorton(Cuerpo->GetActorLocation()))
+		{
+			EntradaAndando=Hora+1.f;
+			Cruzar(ZonaRed,false);
+			return;
+		}
+	}
 	if(Rampa || EnCaja())
 	{
 		if(PC->WasInputKeyJustPressed(EKeys::U)){SolicitarAporte(Diez);return;}
@@ -1741,6 +1753,7 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	if(Local && PC) Interacciones(Hora,K,PC);
 #if !UE_BUILD_SHIPPING
+	if(Local && PC) ProbarAPie();
 	if(HasAuthority() && EsInvitado && V && K->ManosOcupadas()==2 && V->EnRampa() &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("FueraRampaQA")))
@@ -2455,9 +2468,11 @@ void AExploradorVeta::Tick(float Dt)
 			}
 			// El invitado cierra a los 96 s de su propio reloj. Contar desde su llegada.
 			const float FinCarga=InicioQA>0 ? InicioQA+104.f : 106.f;
-			if(MideQA) { if(Hora>(EsInvitado?980:990)) GEngine->Exec(GetWorld(),TEXT("quit")); }
+			if(FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA"))) {}
+			else if(MideQA) { if(Hora>(EsInvitado?980:990)) GEngine->Exec(GetWorld(),TEXT("quit")); }
 			else if(!EsInvitado && Hora>(EconomiaQA?(Reingreso ? 90.f : 65.f):Ensayo?FinCarga:45.f)) GEngine->Exec(GetWorld(),TEXT("quit"));
-			if(!MideQA && EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
+			static const bool APieQA=FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA"));
+			if(!MideQA && !APieQA && EsInvitado && Hora>(EconomiaQA?39:Ensayo?96:FParse::Param(FCommandLine::Get(),TEXT("CenitMaxQA"))?18:15)) GEngine->Exec(GetWorld(),TEXT("quit"));
 			}
 		}
 #endif

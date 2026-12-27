@@ -57,4 +57,6 @@ namespace AjustesEnemigoJE
 	JEANERICK_API void Descartar(UWorld* Mundo);
 	JEANERICK_API bool Guardar();
 	JEANERICK_API FString Archivo();
+	/** Donde escribe Guardar: Config del proyecto con el editor, la carpeta de guardado en la version de doble clic. */
+	JEANERICK_API FString Propio();
 }

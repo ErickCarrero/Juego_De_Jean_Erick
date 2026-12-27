@@ -154,7 +154,7 @@ public:
 	TFunction<FTransform(EZona)> PuntoReaparicion;
 	EZona ZonaMuerte = EZona::Tienda;
 	FText DestinoMuerte() const;
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	#if JE_PANEL_PRUEBAS
 	bool VueloLab=false, InmortalLab=false, SinRecargaLab=false;
 	float RapidezLab=1.f;
 #endif
