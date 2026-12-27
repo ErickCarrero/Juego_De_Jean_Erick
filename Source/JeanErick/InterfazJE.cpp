@@ -642,6 +642,18 @@ void UInterfazJE::PrepararPrueba()
 	};
 	#if !UE_BUILD_SHIPPING
 	#if !UE_BUILD_TEST
+	if(HayParametro(TEXT("PruebaCatalogo")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		En(2.f,[this](){PedirJugar();});
+		En(3.f,[this](){AbrirMenu(false);});
+		for(int32 G=0;G<7;++G)
+		{
+			En(3.5f+G,[this,G](){if(Menu.IsValid()) Menu->VerCatalogoQA(G);});
+			En(4.f+G,[Foto,G](){Foto(*FString::Printf(TEXT("Catalogo%d"),G));});
+		}
+		En(10.6f,[this](){PedirSalir();});
+		return;
+	}
 	// -PruebaInterfaz -PruebaEnvio -UserDir=<perfil> -AjustesEnemigos=<ini> -RepoAjustes=<carpeta con un remoto DE PRACTICA>
 	if(HayParametro(TEXT("PruebaEnvio")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && FString(FCommandLine::Get()).Contains(TEXT("-RepoAjustes=")) && FString(FCommandLine::Get()).Contains(TEXT("-AjustesEnemigos=")))
 	{

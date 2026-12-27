@@ -11,19 +11,24 @@ void AAracnidoVeta::AlMorir()
 {
 	Super::AlMorir();
 	auto* Planeta=Cast<APlanetaMinas>(GetOwner());
-	if(!HasAuthority() || !Planeta || Casta!=ECasta::Matriarca) return;
+	if(!HasAuthority() || !Planeta) return;
+	Planeta->SortearLlave(GetActorLocation(),Casta==ECasta::Matriarca ? 2 : 0);
+	if(Casta!=ECasta::Matriarca)
+	{
+		AMuestraVendible::Soltar(this,ClaveAjustes());
+		return;
+	}
 	Planeta->RegistrarNahra(this);
 	FActorSpawnParameters Params;
 	Params.Owner=Planeta;
 	Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(BotinNahra),false,this);
-	for(int I=0;I<2;++I)
 	{
-		const auto& P=BotinNahra::Tabla[I==0 ? FMath::RandRange(0,2) : FMath::RandRange(3,4)];
+		const auto& P=BotinNahra::Tabla[FMath::RandRange(3,4)];
 		FVector Punto=GetActorLocation();
 		for(int J=0;J<9;++J)
 		{
-			const FVector Delta=FVector(0,I?86:-86,0).RotateAngleAxis(J*45,FVector::UpVector);
+			const FVector Delta=FVector(0,86,0).RotateAngleAxis(J*45,FVector::UpVector);
 			const FVector Candidato=Punto+(J==8?FVector::ZeroVector:Delta);
 			FHitResult H;
 			if(GetWorld()->LineTraceSingleByChannel(H,Punto+FVector(0,0,70),Candidato+FVector(0,0,70),ECC_WorldStatic,Q)) continue;

@@ -176,7 +176,7 @@ namespace
 	};
 	const FPestanaPausa PestanasPausa[] = {
 		{ EPantallaMenu::Pausa, TEXT("PAUSA") }, { EPantallaMenu::Personajes, TEXT("PERSONAJES") }, { EPantallaMenu::Objetos, TEXT("ÍTEMS") },
-		{ EPantallaMenu::Arsenal, TEXT("ARSENAL") }, { EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
+		{ EPantallaMenu::Catalogo, TEXT("CATÁLOGO") }, { EPantallaMenu::Arsenal, TEXT("ARSENAL") }, { EPantallaMenu::Estadisticas, TEXT("ESTADÍSTICAS") }, { EPantallaMenu::Opciones, TEXT("OPCIONES") }, { EPantallaMenu::Controles, TEXT("CONTROLES") } };
 
 	/** Suma un paso y deja el valor en la rejilla de pasos (0.1, 0.2...) dentro de sus limites. */
 	float Pasar(float V, int32 D, float Paso, float Min, float Max)
@@ -263,6 +263,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
 	case EPantallaMenu::Controles: Contenido = CrearControles(); break;
+	case EPantallaMenu::Catalogo: Contenido=CrearCatalogo(); break;
 	case EPantallaMenu::Arsenal: Contenido = CrearArsenal(); break;
 	case EPantallaMenu::Objetos:   Contenido = CrearObjetos(); break;
 	case EPantallaMenu::Estadisticas: Contenido = CrearEstadisticas(); break;
@@ -344,10 +345,10 @@ TSharedRef<SWidget> SMenuJuego::CrearPestanas()
 		TWeakPtr<SButton> BW = B;
 		B->SetContent(
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(13.f, 6.f))
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(9.f, 6.f))
 			[
 				SNew(STextBlock)
-				.Text(IdiomaJE::Texto(P.Nombre))
+				.Text(Destino==EPantallaMenu::Catalogo && IdiomaJE::Ingles() ? FText::FromString(TEXT("CATALOG")) : IdiomaJE::Texto(P.Nombre))
 				.Font(EstiloUI::Letra(17))
 				.ColorAndOpacity_Lambda([BW, bActual]()
 				{
@@ -421,6 +422,17 @@ FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent&
 		return FReply::Handled();
 	}
 #endif
+	if(Pantalla==EPantallaMenu::Catalogo)
+	{
+		const int32 PasoLista=K==EKeys::Up || K==EKeys::Gamepad_DPad_Up ? -1 :
+			K==EKeys::Down || K==EKeys::Gamepad_DPad_Down ? 1 : 0;
+		if(PasoLista)
+			if(auto L=ListaCatalogo.Pin())
+			{
+				L->SetScrollOffset(FMath::Clamp(L->GetScrollOffset()+PasoLista*76.f,0.f,L->GetScrollOffsetOfEnd()));
+				return FReply::Handled();
+			}
+	}
 	const bool bTab = K == EKeys::Tab || K == EKeys::Gamepad_Special_Left;
 	const int32 Paso = K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder ? -1 : (K == EKeys::E || K == EKeys::Gamepad_RightShoulder ? 1 : 0);
 	if (!EnPestana() || (!bTab && Paso == 0))
@@ -1472,6 +1484,8 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 	];
 	return CrearPanel(TEXT("CONTROLES"), 990.f, SNew(SBox).MaxDesiredHeight(560.f)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[Lista]]);
 }
+
+#include "Catalogo.inl"
 
 TSharedRef<SWidget> SMenuJuego::CrearArsenal()
 {

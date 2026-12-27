@@ -82,7 +82,6 @@ public:
 #endif
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
-	void PremioJefe(const AActor* Enemigo);
 	FString AvisoArsenal;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> DepositosVeta;

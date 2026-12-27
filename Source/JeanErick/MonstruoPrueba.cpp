@@ -1367,25 +1367,10 @@ void AMonstruoPrueba::AlMorir()
 		AEfectoTajo::Crear(GetWorld(),GetActorLocation()+FVector(0,0,60)+Giro.Vector()*30,
 			Giro,110+I*14,Tinta,.19f+.045f*I,I==1,3.f);
 	}
-	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()))
-		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
-	if (Cast<APlanetaMinas>(GetOwner()) && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
-		AMuestraVendible::CrearVeta(this,GetActorLocation()+FVector(0,0,50),false);
-	else if(GetNetMode()==NM_ListenServer && Cast<APlanetaMinas>(GetOwner()) && Tipo()==ETipoEnemigoJE::Normal &&
-		FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
+	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && HasAuthority())
 	{
-		FVector Lugar=GetActorLocation();
-		FHitResult Suelo;
-		if(GetWorld()->LineTraceSingleByChannel(Suelo,Lugar,Lugar-FVector(0,0,1000),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this)))
-			Lugar=Suelo.ImpactPoint+FVector(0,0,43);
-		if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(Lugar,FRotator::ZeroRotator))
-		{
-			const bool Ala=IsA<APolillaVeta>(), Fuego=IsA<AFundidorVeta>();
-			M->Configurar(Ala?TEXT("Hongo brillante"):Fuego?TEXT("Brasa de fundidor"):TEXT("Huevo de bicho"),
-				Ala?35:Fuego?55:95,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),nullptr,FVector(.32,.32,.4),true);
-			if(auto* B=GetWorld()->SpawnActor<ACargaPatrulla>()) B->Vincular(M);
-			else M->Destroy();
-		}
+		Mina->SortearLlave(GetActorLocation(),Tipo()==ETipoEnemigoJE::Jefe ? 2 : Tipo()==ETipoEnemigoJE::MiniJefe ? 1 : 0);
+		AMuestraVendible::Soltar(this,ClaveAjustes());
 	}
 	CancelarProyectil();
 }
