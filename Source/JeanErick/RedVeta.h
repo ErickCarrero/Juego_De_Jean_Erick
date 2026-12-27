@@ -11,6 +11,7 @@ class APartidaVeta : public AGameModeBase
 public:
 	APartidaVeta();
 	TMap<TWeakObjectPtr<APlayerController>,bool> Selecciones;
+	virtual void InitGame(const FString& Mapa,const FString& Opciones,FString& Error) override;
 	virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
 	virtual FString InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
@@ -130,6 +131,9 @@ private:
 	UPROPERTY(Replicated) uint8 ZonaRed=0; // 0 mina, 1 nave, 2 puerto
 	UPROPERTY(Replicated) bool EnPuerto=false;
 	UPROPERTY(Replicated) bool PacificoPatrulla=false;
+	/** Dificultad del anfitrion: el invitado la usa para el HUD y la vida maxima de los enemigos. */
+	UPROPERTY(ReplicatedUsing=AlSaberDificultad) uint8 DificultadRed=255;
+	UFUNCTION() void AlSaberDificultad();
 	UPROPERTY(Replicated) TArray<FVector4> PeligrosVeta;
 	UPROPERTY(Replicated) int32 SegundosViaje=0;
 	float Llegada=0;

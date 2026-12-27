@@ -1,4 +1,5 @@
 #include "MenuJuego.h"
+#include "Sistema/DificultadJE.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Kismet/GameplayStatics.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -257,6 +258,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	case EPantallaMenu::Personajes: Contenido=CrearPersonajes(); break;
 	case EPantallaMenu::Pruebas: Contenido=CrearPausa(); break; // vive en su propio panel (UInterfazJE::AbrirLab)
 	case EPantallaMenu::Red: Contenido=CrearRed(); break;
+	case EPantallaMenu::Dificultad: Contenido=CrearDificultad(); break;
 	case EPantallaMenu::Principal: Contenido = CrearPrincipal(); break;
 	case EPantallaMenu::Pausa:     Contenido = CrearPausa(); break;
 	case EPantallaMenu::Opciones:  Contenido = CrearOpciones(); break;
@@ -670,6 +672,9 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			[this](){++IndiceRed;Mostrar(EPantallaMenu::Red);}));
 		Fila(Boton(SlotRed?FString(EN?TEXT("Crew save   "):TEXT("Guardar en equipo   "))+FString::FromInt(SlotRed):FString(EN?TEXT("No save"):TEXT("Sin guardar")),
 			[this](){SlotRed=(SlotRed+1)%4;Mostrar(EPantallaMenu::Red);}));
+		// Vale para los dos jugadores.
+		Fila(Boton(FString(EN?TEXT("Difficulty   "):TEXT("Dificultad   "))+DificultadJE::Nombre(DificultadJE::Elegida()),
+			[this](){DificultadJE::Elegir((DificultadJE::Elegida()+1)%DificultadJE::Total());Mostrar(EPantallaMenu::Red);}));
 	}
 	else Campo(CodigoRed,EN?TEXT("Paste invitation here"):TEXT("Pega la invitación aquí"),false);
 	auto Aviso=SNew(STextBlock).Font(EstiloUI::Letra(14)).ColorAndOpacity(EstiloUI::Ambar).AutoWrapText(true)
@@ -706,7 +711,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			{
 				if(Dir.IsEmpty()) return Error(EN?TEXT("Connect to a private network first."):TEXT("Conecta una red privada primero."));
 				Clave=!Prueba.IsEmpty()?Prueba:FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24).ToLower();
-				Args=FString::Printf(TEXT("/Game/ThirdPerson/Lvl_ThirdPerson?listen?game=/Script/JeanErick.PartidaVeta?Piloto=%s?ClaseVeta=%s -port=7777 -MULTIHOME=%s -ClaveVeta=%s -RanuraVeta=%d"),*Nombre,*Clase,*Dir,*Clave,SlotRed);
+				Args=FString::Printf(TEXT("/Game/ThirdPerson/Lvl_ThirdPerson?listen?game=/Script/JeanErick.PartidaVeta?Piloto=%s?ClaseVeta=%s?Dificultad=%d -port=7777 -MULTIHOME=%s -ClaveVeta=%s -RanuraVeta=%d"),*Nombre,*Clase,DificultadJE::Elegida(),*Dir,*Clave,SlotRed);
 			}
 			else
 			{
@@ -758,6 +763,26 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 		[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.009f,.022f,.045f,.98f)).Padding(32)[SNew(SBox).WidthOverride(460)[PanelRed]]];
 }
 
+TSharedRef<SWidget> SMenuJuego::CrearDificultad()
+{
+	// Empieza marcada la ultima usada: Enter dos veces juega igual que antes.
+	const bool EN=IdiomaJE::Ingles();
+	TWeakObjectPtr<UInterfazJE> I=Interfaz;
+	auto Lista=SNew(SVerticalBox);
+	for(int32 N=0;N<DificultadJE::Total();++N)
+	{
+		const FDificultadJE& F=DificultadJE::Fila(N);
+		Lista->AddSlot().AutoHeight().Padding(0,6)
+		[
+			SNew(SHorizontalBox)
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Boton(DificultadJE::Nombre(N),[I,N](){ if(I.IsValid()){ DificultadJE::Elegir(N); I->PedirJugar(); } },N==DificultadJE::Elegida())]
+			+SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(26,10,18,10)[SNew(SBox).WidthOverride(4)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(F.Color)]]
+			+SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(EstiloUI::Letra(15,false)).ColorAndOpacity(EstiloUI::Claro).AutoWrapText(true).Text(FText::FromString(EN?F.DetalleEN:F.DetalleES))]
+		];
+	}
+	return CrearPanel(EN?TEXT("DIFFICULTY"):TEXT("DIFICULTAD"),900.f,Lista);
+}
+
 TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 {
 	TWeakObjectPtr<UInterfazJE> I = Interfaz;
@@ -780,7 +805,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 			[
 				SNew(STextBlock).Font(EstiloUI::Titular(24,300)).ColorAndOpacity(EstiloUI::Ambar).Text(IdiomaJE::Texto(TEXT("ÚLTIMO TURNO")))
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [I]() { if (I.IsValid()) { I->PedirJugar(); } }, true) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Jugar"), [this]() { Mostrar(EPantallaMenu::Dificultad); }, true) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Multiplayer"):TEXT("Multijugador"), [this]() { Mostrar(EPantallaMenu::Red); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Personajes"), [this]() { Mostrar(EPantallaMenu::Personajes); }) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Opciones"), [this]() { Mostrar(EPantallaMenu::Opciones); }) ]

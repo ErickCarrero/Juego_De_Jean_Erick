@@ -1,6 +1,6 @@
 // Dificultad de la partida. PROVISIONAL.
 // Los datos de cada enemigo (y el panel F7) son los de Normal. Otro modo es una fila mas con multiplicadores sobre ellos.
-// Falta el menu para elegirlo y, en patrulla, mandar la eleccion del anfitrion a los invitados.
+// Se elige en el menu antes de jugar. En patrulla manda la del anfitrion.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -9,6 +9,10 @@ struct JEANERICK_API FDificultadJE
 {
 	const TCHAR* ES;
 	const TCHAR* EN;
+	/** Una frase para el menu. */
+	const TCHAR* DetalleES;
+	const TCHAR* DetalleEN;
+	FLinearColor Color;
 	/** Multiplicadores sobre los datos del enemigo. */
 	float Vida, Dano;
 	/** Aviso antes de pegar y descanso entre ataques: menos es mas dificil. */
@@ -25,6 +29,16 @@ struct JEANERICK_API FDificultadJE
 
 namespace DificultadJE
 {
-	/** Fila en uso. je.Dificultad la elige; hoy el juego siempre usa Normal. */
+	constexpr int32 Normal=1;
+	JEANERICK_API int32 Total();
+	JEANERICK_API const FDificultadJE& Fila(int32 Indice);
+	JEANERICK_API FString Nombre(int32 Indice);
+	/** La que vale ahora: je.Dificultad si se forzo, la de la patrulla, o la elegida en el menu. */
+	JEANERICK_API int32 Indice();
 	JEANERICK_API const FDificultadJE& Actual();
+	/** Lo elegido en el menu; se guarda con las opciones del jugador. */
+	JEANERICK_API int32 Elegida();
+	JEANERICK_API void Elegir(int32 Indice);
+	/** Patrulla: la del anfitrion. -1 vuelve a la elegida. */
+	JEANERICK_API void FijarSala(int32 Indice);
 }

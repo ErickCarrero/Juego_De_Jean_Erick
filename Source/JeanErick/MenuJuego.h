@@ -24,6 +24,8 @@ enum class EPantallaMenu : uint8
 	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
 	Estadisticas,
 	Arsenal, Red, Pruebas,
+	/** Antes de empezar a jugar. */
+	Dificultad,
 	/** Resumen al fallar la cuota o terminar Veta-9. */
 	Cierre
 };
@@ -58,6 +60,7 @@ private:
 	TSharedRef<SWidget> Boton(const FString& Texto, TFunction<void()> Accion, bool bPrimero = false);
 	TSharedRef<SWidget> CrearPrincipal();
 	TSharedRef<SWidget> CrearRed();
+	TSharedRef<SWidget> CrearDificultad();
 	bool Anfitrion=true,PorEpic=true,ArcherRed=false,ClaseManual=false;
 	int32 IndiceRed=0, SlotRed=1;
 	FString CodigoRed,AliasRed;

@@ -104,7 +104,12 @@ void AEnemigoJE::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 float AEnemigoJE::VidaMaxima() const
 {
-	return DatosEnUso ? DatosEnUso->VidaMax*DificultadJE::Actual().Vida*(1.f+DificultadJE::Actual().VidaPorNivel*(NivelVeta-1)) : 1.f;
+	return VidaMaximaCon(DificultadJE::Actual());
+}
+
+float AEnemigoJE::VidaMaximaCon(const FDificultadJE& Modo) const
+{
+	return DatosEnUso ? DatosEnUso->VidaMax*Modo.Vida*(1.f+Modo.VidaPorNivel*(NivelVeta-1)) : 1.f;
 }
 
 void AEnemigoJE::EscalarNivel(int32 Nuevo)
@@ -184,6 +189,7 @@ void AEnemigoJE::BeginPlay()
 	bFaunaLocal = bNavegaSiempre || Cast<APlanetaMinas>(GetOwner());
 	DestinoRonda = ControlAvance = Casa;
 	if(HasAuthority()) Vida = VidaMaxima();
+	DificultadVida=&DificultadJE::Actual();
 	AguanteActual = DatosEnUso->Aguante;
 	ListoEn.Init(0.f, DatosEnUso->Ataques.Num());
 	Reloj = FMath::FRandRange(0.f, 1.f);
@@ -595,6 +601,11 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	if (!DatosEnUso)
 	{
 		return;
+	}
+	if(const FDificultadJE* Modo=&DificultadJE::Actual(); Modo!=DificultadVida)
+	{
+		if(HasAuthority() && DificultadVida && EstaVivo()) Vida*=VidaMaximaCon(*Modo)/FMath::Max(1.f,VidaMaximaCon(*DificultadVida));
+		DificultadVida=Modo;
 	}
 	// Los que mueren siguen su curso, asi se puede pegar a uno quieto.
 	if(const bool Quieto=bTodosQuietos && Estado!=EEstadoEnemigoJE::Muerto; Quieto || bQuieto)

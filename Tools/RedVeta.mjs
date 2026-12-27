@@ -62,7 +62,9 @@ async function main(){
    console.log('Cada equipo conserva las cuentas del anfitrión y del invitado en esta PC. Usa otra ranura si cambias de compañero.');
    args.push(ranura(await io.question('Equipo 1, 2 o 3 (Enter = 1) · 0 sin guardar > ')));
    const key=randomBytes(12).toString('hex');
-   args.unshift(map+nombre,'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
+   const dif=(await io.question('Dificultad: 1 Tranquila / 2 Normal / 3 Dura (Enter = 2) > ')).trim()||'2';
+   if(!['1','2','3'].includes(dif))throw Error('Dificultad inválida.');
+   args.unshift(map+nombre+'?Dificultad='+(dif-1),'-port=7777','-MULTIHOME='+r.ip,'-ClaveVeta='+key);
    console.log('\nInvitación privada de esta partida (envíala cuando veas la mina)\n\n'+r.ip+'/'+key+'\n');
   }else if(modo==='2'){
    args.push(cliente(await io.question('Pega la invitación del anfitrión > '))+nombre);

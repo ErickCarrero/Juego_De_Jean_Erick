@@ -498,6 +498,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
 	UPROPERTY(Replicated) int32 NivelVeta=1;
+	/** Con que dificultad se calculo su vida (los de la mina aparecen antes de elegirla en el menu). */
+	const struct FDificultadJE* DificultadVida=nullptr;
+	float VidaMaximaCon(const struct FDificultadJE& Modo) const;
 	UPROPERTY(Replicated) float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;
