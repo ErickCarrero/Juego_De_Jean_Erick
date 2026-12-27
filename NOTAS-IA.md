@@ -61,6 +61,7 @@ Hazlo con cada función terminada, no al final del día.
 - Al guardar en el panel F7, el juego envía a `main` los números de enemigos (`Config/DefaultEnemigos.ini`) y nada más. Por eso `main` puede avanzar solo.
 - No edites un `.uasset` o `.umap` que la otra tenga ocupado: Git no puede juntarlos.
 - Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean. Pregúntale antes de empezar una.
+- Si la otra IA está compilando, `RunUAT -build` falla con `ConflictingInstance`. Compila primero con `Build.bat ... -WaitMutex`, que espera su turno, y después empaqueta con `-skipbuild`.
 - No cierres juegos, editores ni procesos que no abriste tú: pueden ser de Jean o una prueba de la otra IA.
 - Pruebas automáticas con `-RenderOffscreen -nosound -UserDir=<carpeta propia>` para no estorbar a Jean ni mezclar partidas.
 - Si otra copia del juego está abierta, la compilación puede decir "Live Coding is active". Añade `-NoHotReloadFromIDE` y no cierres el juego.
@@ -71,13 +72,13 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 14:50 (UTC-4) · `main` está en `32608f1`_
+_Actualizado: 27-dic-2026, 15:00 (UTC-4) · `main` está en `32608f1`_
 
 ## En curso o esperando a Jean
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic de prueba con los nombres nuevos y la traducción | `main` (`32608f1`) | `SuspiciousGoods` | Es lo siguiente. Mientras se prepara, no empieces otra versión de doble clic. |
+| Versión de doble clic de prueba | `main` (`32608f1`) | `JuegoVeta9-Prueba` | Lista, esperando a que Jean la pruebe. Lleva los nombres nuevos, el inglés, el vuelo de Iria y las galerías de Astra. |
 | El espacio alrededor de la tienda | `claude/project-thread-7oeces` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/CE` | Planeta gigante, luna, estrellas, asteroides, estación y cargueros. Faltan ajustes de aspecto y pruebas. La plataforma no cambia. |
 
 ## Partes ocupadas: por favor, no las toques
