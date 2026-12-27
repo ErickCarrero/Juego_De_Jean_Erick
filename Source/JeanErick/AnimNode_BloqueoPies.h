@@ -83,6 +83,7 @@ private:
 	FBoneReference Codo, Mano, Nudillo, Dedo, CodoDer, ManoDer, DedoDer;
 	FBoneReference Hombro, HombroDer;
 	bool bFilo = false;
+	bool bEspada = false;     // la izquierda sostiene el mango: conserva la muñeca del clip
 	bool bPasoBajo = false;   // al detenerse y al caminar, el pie en vuelo necesita altura
 	FBoneReference Torso, Pulgar, Ancla;
 	FVector Blanco = FVector::ZeroVector;

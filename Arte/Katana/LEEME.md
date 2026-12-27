@@ -33,6 +33,18 @@ blender -b --python-exit-code 1 -P Arte/Katana/Brazos.py -- Arte/Ritmo/Filo/Filo
 ```
 `Filo_EnGuardia` y `Filo_Idle` llevan además la capa de [Reposos](../Reposos/LEEME.md): si se regeneran, ejecutarla al final. `Largos.json` guarda la duración de cada clip. En esos `.blend` los brazos quedan horneados y el IK apagado. Para importar los de Ritmo, `ImportarRitmo.py` con `-SoloFiloRitmo`.
 
+## Agarre, muñecas y dedos
+La espada estaba pegada a `hand_r` a lo largo de los dedos y obligaba a quebrar las muñecas. Ahora cruza la palma. `Manos.py` resuelve codos, muñecas y dedos de cada clip con ese agarre y cierra las dos manos sobre el mango. El recorrido de la hoja, los pies y el avance no cambian. También suaviza los brazos de Archer y de los gestos.
+
+- El agarre está en `UComponenteEquipoJE` (`AgarreAncla`, `AgarreEje`, `AgarreArriba`). El arma, los clips y esos valores van juntos: no cambiar uno sin los otros.
+- Tras regenerar un arma de mano (`SKM_Arma_Katana`, `SKM_Arma_Nodachi`, `SKM_Veta_Aguijon`, `SKM_Veta_Colmillo`) ejecutar `Empunar.py` sobre su FBX.
+- Tras regenerar clips con `Katana.py`, `Brazos.py` o los de `Arte/Ritmo`, ejecutar `procesa.py` (escribe un JSON por clip) y después `Exportar.py` (los guarda en el `.blend` y exporta). Los clips de Archer, Gestos y Humo se procesan uno por ejecución de Blender: varios seguidos se estropean entre sí.
+```powershell
+blender -b --python-exit-code 1 -P Arte/Katana/procesa.py -- Arte/Katana/Katana.blend carpeta_json Filo_Ataque1
+```
+- `ImportarAgarre.py` importa las cuatro armas y los clips corregidos de los clientes sin tocar materiales. Comprobar `AGARRE_IMPORT_OK`.
+- En el juego, `AnimNode_BloqueoPies` deja 58° a la muñeca izquierda con la espada y 20° en el resto.
+
 ## Pruebas
 - `-game -PruebaVistas -PruebaTablas`: las líneas `TABLA` dan los centímetros y el giro de cada dash, golpe y vuelta. Con `-UseFixedTimeStep -FPS=60` salen exactos.
 - `-game -PruebaVistas -PruebaAtaques`: combo quieto y corriendo. Añadir `-SinFotos -benchmark -fps=30 -dumpmovie` para grabarlo.

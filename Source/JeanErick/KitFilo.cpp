@@ -3319,7 +3319,7 @@ void UKitFilo::PrepararVistas()
 			}
 			UE_LOG(LogTemp,Display,TEXT("POSTURA %s v=%.0f cadera=%.2f torso=%.2f vaina=%.2f guardia=%d envainada=%d muneca=%.1f dedos=%.1f valida=%d"),
 				Nombre,Personaje()->GetVelocity().Size2D(),Anim?Anim->PesoBaseCombate:0.f,Anim?Anim->PesoEnArmas:0.f,Anim?Anim->PesoVaina:0.f,
-				int32(bGuardia),int32(Equipo && Equipo->EstaEnvainada()),Angulo,Desvio,int32(Anim && Angulo<21. && (!bSprintLibre || (Desvio<12. && Anim->ManosLibres>.95f))));
+				int32(bGuardia),int32(Equipo && Equipo->EstaEnvainada()),Angulo,Desvio,int32(Anim && Angulo<(EnArmas() ? 59. : 21.) && (!bSprintLibre || (Desvio<12. && Anim->ManosLibres>.95f))));
 			Foto(FString(TEXT("postura_"))+Nombre);
 		};
 		Despues(.8f,[Ver](){Ver(TEXT("reposo"));});
@@ -3965,8 +3965,11 @@ void UKitFilo::ColocarArco()
 	const FRotator Giro=GuardarArco ? FRotationMatrix::MakeFromZX(EjeGuardado,Izquierda).Rotator() : EnMano.Rotator();
 	const FVector Centro=GuardarArco ? Espalda : Mano;
 	Poner(0,Centro,Giro,true);
-	Poner(1,Daga ? Der : ArcoVisualJE::DagaEnCintura(*M,R),
-		Daga ? M->GetSocketQuaternion(TEXT("hand_r")).RotateVector(FVector(-104.1,-2.4,14.2)).Rotation()
+	// El mango cruza la palma, igual que la katana de Filo: el centro queda dentro del puño.
+	const FTransform Puno=M->GetSocketTransform(TEXT("hand_r"));
+	const FVector EjeDaga=Puno.TransformVectorNoScale(UComponenteEquipoJE::AgarreEje);
+	Poner(1,Daga ? Puno.TransformPosition(FVector(-7.2,3.9,-.3))+EjeDaga*5. : ArcoVisualJE::DagaEnCintura(*M,R),
+		Daga ? FRotationMatrix::MakeFromXZ(EjeDaga,Puno.TransformVectorNoScale(UComponenteEquipoJE::AgarreArriba)).Rotator()
 		     : FRotator(-68,R.Yaw+180,0),true);
 	const FVector Nudo=FMath::Lerp(ArcoVisualJE::Nudo(Centro,Giro),Der,Tension);
 	for(int32 I=3;I<5;I++)

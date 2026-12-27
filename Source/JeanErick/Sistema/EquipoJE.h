@@ -103,6 +103,10 @@ public:
 	bool LineaHoja(FVector& Base, FVector& Punta) const;
 	/** Katana a la cintura (true) o en la mano (false). Sin animacion de desenvainar: cambia en el acto. */
 	void Envainar(bool bEnvainada);
+	/** Agarre de toda arma ligada a hand_r (cm, espacio del hueso): cruza la palma. Ver Arte/Katana/Manos.py. */
+	static const FVector AgarreAncla;
+	static const FVector AgarreEje;
+	static const FVector AgarreArriba;
 	static void ColocarEnCintura(USkeletalMeshComponent* Cuerpo,USkeletalMeshComponent* Arma,FVector Desplazamiento);
 	bool EstaEnvainada() const { return bEnvainada; }
 	/** Donde queda la empunadura envainada, desde la pelvis (cm: adelante, derecha, arriba). */
