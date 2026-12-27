@@ -373,6 +373,8 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		TiempoApoyo = FMath::Min(1.f,TiempoApoyo+DeltaTime);
 		const float T = TiempoApoyo * 23.f;
 		Brazo->TargetOffset = Adelanto + (C->GetActorRightVector()*90.f+FVector(0,0,55))*EncuadreCarga - FVector(0,0,ImpactoSuelo*T*FMath::Exp(1.f-T));
+		TiempoBlink = FMath::Min(1.f,TiempoBlink+DeltaTime/.11f);
+		Brazo->TargetOffset += DesfaseBlink*FMath::Square(1.f-TiempoBlink);
 	}
 
 	const bool bLibre = !Empujando && !(Bloqueado && Bloqueado());

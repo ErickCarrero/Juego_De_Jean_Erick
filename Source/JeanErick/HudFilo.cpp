@@ -287,6 +287,15 @@ namespace
 							Tiempo,EstiloUI::Letra(14),ESlateDrawEffect::None,EstiloUI::Ambar);
 					}
 				}
+				// Dos rombos bajo la mira: los usos del Blink. Se apagan al gastarlos y brillan al volver.
+				if(K->CargasBlink()<2 || K->AvisoBlink()>0 || K->PuedeBlink())
+					for(int I=0;I<2;++I)
+					{
+						const FVector2f P=Centro+FVector2f(I ? 8.f : -8.f,36.f);
+						const float R=5.f+4.f*K->AvisoBlink();
+						Trazo({P+FVector2f(0,-R),P+FVector2f(R,0),P+FVector2f(0,R),P+FVector2f(-R,0),P+FVector2f(0,-R)},
+							I<K->CargasBlink() ? FLinearColor(.72f,.42f,1.f) : FLinearColor(.4f,.4f,.5f,.4f));
+					}
 				auto Marca=[&](FVector2D P,float Radio,FLinearColor Color,int N)
 				{
 					if(P.X<0) return;

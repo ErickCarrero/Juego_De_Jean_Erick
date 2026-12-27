@@ -290,6 +290,21 @@ private:
 	void Encadenar(AEnemigoJE* Primero,FVector Origen,float Dano);
 	bool PideRetroceso() const;
 	bool SaltarUmbral(FVector D);
+public:
+	/** Blink de Archer: el salto en el aire. Lo llama CheckJumpInput en el dueño y en el servidor. */
+	bool Blink();
+	bool PuedeBlink() const;
+	bool BlinkRecobrado() const;
+	void EfectosBlink(FVector Inicio,FVector Fin);
+	void OcultarBlink(bool Fuera);
+	int32 CargasBlink() const { return BlinkCargas; }
+	/** De 1 a 0 tras recuperar las dos cargas. */
+	float AvisoBlink() const { return FMath::Clamp((FinAvisoBlink-Reloj)/.35f,0.f,1.f); }
+private:
+	int32 BlinkCargas=2;
+	TArray<TWeakObjectPtr<USceneComponent>> OcultasBlink;
+	float UltimoBlink=-10.f;
+	float FinAvisoBlink=-1.f;
 	struct FSaeta
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Visual;

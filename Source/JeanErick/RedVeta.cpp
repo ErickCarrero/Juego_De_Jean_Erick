@@ -1,4 +1,5 @@
 #include "RedVeta.h"
+#include "JeanErickCharacter.h"
 #include "Sistema/DificultadJE.h"
 #include "InternetVeta.h"
 #include "TimerManager.h"
@@ -1051,6 +1052,13 @@ void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 }
 // Una entrada rechazada por enfriamiento nunca debe animar al compañero.
 // El movimiento, la invulnerabilidad y el daño quedan en el servidor.
+void AExploradorVeta::VerBlink_Implementation(FVector_NetQuantize Inicio,FVector_NetQuantize Fin)
+{
+	// El anfitrión y el dueño ya lo han visto al hacerlo.
+	if(HasAuthority() || !IsValid(Cuerpo) || Cuerpo->IsLocallyControlled() || Salud<=0) return;
+	if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>()) K->EfectosBlink(Inicio,Fin);
+}
+
 void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin)
 {
 	if(!IsValid(Cuerpo) || Arquero) return;
@@ -2544,6 +2552,26 @@ void AExploradorVeta::Tick(float Dt)
 		}
 #endif
 #if !UE_BUILD_SHIPPING
+		// Archer invitado: salto y tres toques en el aire dos veces. El tercero no debe hacer nada en ninguno de los dos extremos.
+		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedBlinkQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
+			FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			M=0;
+			const float Ronda=Hora<8 ? Hora-4 : Hora-8;
+			if(Ronda>-.4f && Ronda<1.4f) Cuerpo->AddMovementInput(Cuerpo->GetActorForwardVector()*(Hora<8 ? 1 : -1));
+			const float Toques[]={0,.35f,.65f,.95f};
+			for(const float Toque:Toques)
+			{
+				if(Ronda>=Toque && Ronda-Dt<Toque) if(auto* J=Cast<AJeanErickCharacter>(Cuerpo)) J->DoJumpStart();
+				if(Ronda>=Toque+.1f && Ronda-Dt<Toque+.1f) Cuerpo->StopJumping();
+			}
+			const float Fotos[]={.3f,.42f,.5f,.6f,1.1f};
+			for(int32 I=0;I<5;++I)
+				if(Hora<8 && Ronda>=Fotos[I] && Ronda-Dt<Fotos[I])
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Blink%d.png"),I),true,false);
+			if(int(Hora*4)!=int((Hora-Dt)*4) && Hora>3.5f && Hora<12)
+				UE_LOG(LogTemp,Display,TEXT("BLINK_QA t=%.2f pos=%s cargas=%d"),Hora,*Cuerpo->GetActorLocation().ToCompactString(),K->CargasBlink());
+		}
 		if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("RedCenitQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) &&
 			FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
