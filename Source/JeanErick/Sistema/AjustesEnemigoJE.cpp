@@ -263,7 +263,7 @@ void AjustesEnemigoJE::Fijar(UWorld* Mundo, FName Tipo, const FParametroEnemigoJ
 	LeerArchivo();
 	const float Original = Fabrica(Tipo, P);
 	// Quitar los restos de coma flotante de sumar pasos con la rueda.
-	const float V = FMath::Clamp(FMath::RoundToFloat(Nuevo * 1000.f) / 1000.f, P.Min, P.Max);
+	const float V = FMath::Clamp(float(FMath::RoundToDouble(double(Nuevo) * 1000.0) / 1000.0), P.Min, P.Max);
 	if (FMath::IsNearlyEqual(V, Original, .0006f))
 	{
 		if (auto* S = Actual.Find(Tipo)) S->Remove(P.Clave);
