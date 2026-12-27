@@ -49,6 +49,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	const bool Jefa=Casta==ECasta::Matriarca;
 	const bool Toxica=Casta==ECasta::Viuda;
 	Perfil->Nombre=FText::FromString(Jefa?TEXT("NAHRA · MATRIARCA DE LA SIMA"):Toxica?TEXT("Viuda de cobre"):TEXT("Huso"));
+	Perfil->BancoAudio=Jefa?TEXT("Nahra"):Toxica?TEXT("Viuda"):TEXT("Huso");
 	Perfil->Tipo=Jefa?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::Normal;
 	Perfil->VidaMax=Jefa?2500.f:Toxica?95.f:110.f;
 	Perfil->Velocidad=Jefa?395: Toxica?340:355;
@@ -71,14 +72,15 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->ColorSangre=Jefa || Toxica ? FLinearColor(.2f,.62f,.03f) : FLinearColor(.03f,.34f,.5f);
 	auto& Mordida=Perfil->Ataques.AddDefaulted_GetRef();
 	Mordida.Nombre=TEXT("Quelíceros");
-	Mordida.DistanciaParaUsar=Jefa?326:185;
-	Mordida.AlcanceGolpe=Jefa?414:243;
+	Mordida.DistanciaParaUsar=Jefa?326:158;
+	Mordida.AlcanceGolpe=Jefa?414:208;
 	Mordida.Dano=Jefa?17:Toxica?7:10;
 	Mordida.Telegrafo=Jefa?.72f:.55f;
 	Mordida.Recuperacion=Jefa?.79f:.53f;
 	if(!Jefa) return;
 	auto& Salto=Perfil->Ataques.AddDefaulted_GetRef();
 	Salto.Nombre=TEXT("Avalancha");
+	Salto.SonidoAtaque=TEXT("Avalancha");
 	Salto.Forma=EFormaAtaqueEnemigoJE::Embestida;
 	Salto.DistanciaMinima=480;
 	Salto.DistanciaParaUsar=1140;
@@ -89,6 +91,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Salto.Recuperacion=1.35f;
 	auto& Barrido=Perfil->Ataques.AddDefaulted_GetRef();
 	Barrido.Nombre=TEXT("Corona rota");
+	Barrido.SonidoAtaque=TEXT("Corona");
 	Barrido.Forma=EFormaAtaqueEnemigoJE::Area;
 	Barrido.Peso=2;
 	Barrido.DistanciaParaUsar=466;
@@ -258,7 +261,9 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 	}
 	const FAtaqueEnemigoJE* A=AtaqueActual();
 	const EFormaAtaqueEnemigoJE Forma=A?A->Forma:EFormaAtaqueEnemigoJE::Frontal;
-	switch(Estado)
+	// Se lanza unas centésimas antes: al llegar el daño los quelíceros ya se cierran o las patas ya tocan el suelo.
+	const bool Cierra=Estado==EEstadoEnemigoJE::Telegrafiando && Forma!=EFormaAtaqueEnemigoJE::Embestida && Reloj<.07f;
+	switch(Cierra ? EEstadoEnemigoJE::Recuperando : Estado)
 	{
 	case EEstadoEnemigoJE::Telegrafiando:
 	{
@@ -300,7 +305,7 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 	}
 	case EEstadoEnemigoJE::Recuperando:
 	{
-		const float T=A?FMath::Max(0.f,A->Recuperacion-Reloj):1.f;
+		const float T=Cierra?-Reloj:A?FMath::Max(0.f,A->Recuperacion-Reloj):1.f;
 		const float Dura=A?A->Recuperacion:1.f;
 		if(Forma==EFormaAtaqueEnemigoJE::Embestida)
 		{
@@ -316,8 +321,15 @@ AAracnidoVeta::FPostura AAracnidoVeta::PosturaDeseada(float& Rapidez) const
 		else
 		{
 			const float C=1.f-FMath::SmoothStep(.13f,FMath::Min(.5f,Dura*.85f),T);
-			P.Lugar+=FVector(17,0,-5)*C; P.Giro.X-=15*C; P.Abdomen-=9*C;
-			P.Boca=T<.07f?1.f:0.f;
+			// El cuerpo llega hasta la presa en vez de morder el aire.
+			float Lanza=17.f;
+			if(const APawn* V=PresaVisual())
+			{
+				const float E=Jefa?4.45f:1.32f;
+				Lanza=FMath::Clamp((float(FVector::Dist2D(V->GetActorLocation(),GetActorLocation()))-40.f)/E-38.f,2.f,Jefa?34.f:46.f);
+			}
+			P.Lugar+=FVector(Lanza,0,-5)*C; P.Giro.X-=15*C; P.Abdomen-=9*C;
+			P.Boca=T<0.f?1.f:0.f;
 		}
 		Rapidez=T<.2f?46.f:13.f;
 		break;
@@ -360,7 +372,9 @@ FString AAracnidoVeta::ResumenQA() const
 			Error=FMath::Max(Error,float(FVector::Dist(Patas[I*3+2]->GetComponentTransform().TransformPosition(FVector(36.52f,0,0)),Pies[I].Apoyo)));
 	}
 	const auto* A=AtaqueActual();
-	return FString::Printf(TEXT("estado=%d ataque=%d T=%.2f reloj=%.2f v=%.0f aire=%d error=%.1f fase=%d"),int32(Estado),A?int32(A->Forma):-1,
+	const APawn* V=PresaVisual();
+	const float Boca=V ? float(FVector::Dist2D(Malla->GetComponentTransform().TransformPosition(FVector(38,0,20)),V->GetActorLocation())) : -1.f;
+	return FString::Printf(TEXT("dist=%.0f boca=%.0f estado=%d ataque=%d T=%.2f reloj=%.2f v=%.0f aire=%d error=%.1f fase=%d"),V?FVector::Dist2D(V->GetActorLocation(),GetActorLocation()):-1.,Boca,int32(Estado),A?int32(A->Forma):-1,
 		ProgresoTelegrafo(),Reloj,Ritmo.Size(),EnAire,Error,int32(bFuria));
 }
 
@@ -446,7 +460,11 @@ void AAracnidoVeta::MoverPatas(float Dt,float E,const FTransform& Tronco,float C
 			const float U=Pie.Paso*Pie.Paso*(3-2*Pie.Paso);
 			Punta=FMath::Lerp(Pie.Desde,Meta,U);
 			Punta.Z+=E*(6.f+6.f*Caminar)*4*Pie.Paso*(1-Pie.Paso);
-			if(Pie.Paso>=1.f) Pie.Apoyo=Meta;
+			if(Pie.Paso>=1.f)
+			{
+				Pie.Apoyo=Meta;
+				EmitirVoz(D()->SonidoPaso,Casta==ECasta::Matriarca?.5f:.26f);
+			}
 		}
 		// Todo en unidades del modelo y en el espacio del actor.
 		FVector Pata=Mundo.InverseTransformPositionNoScale(Punta);

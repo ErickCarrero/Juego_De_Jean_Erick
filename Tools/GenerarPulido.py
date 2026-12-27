@@ -23,6 +23,19 @@ EVENTOS = {
 }
 for especie in ('Acechador','Fundidor','Polilla'):
     EVENTOS[especie] = 'Reposo Paso Aviso Ataque Herida Stagger Morir' + (' Proyectil' if especie!='Acechador' else '')
+# PROVISIONAL: voces propias de los que usaban la del Acechador, y lo que faltaba a los tres de siempre.
+VOZ = 'Reposo Paso Descubre Herida Stagger Morir'
+NUEVOS = {
+    'Acechador': 'Descubre Arremetida Caida',
+    'Fundidor': 'Descubre Impacto',
+    'Polilla': 'Descubre Impacto',
+    'Centinela': VOZ+' Tijera Carga Caida Salva Impacto Pulso',
+    'Huso': VOZ+' Ataque',
+    'Viuda': VOZ+' Ataque',
+    'Nahra': VOZ+' Ataque Avalancha Caida Corona',
+}
+for especie,eventos in NUEVOS.items():
+    EVENTOS[especie] = (EVENTOS[especie]+' ' if especie in EVENTOS else '')+eventos
 
 
 def sintetizar(grupo, evento, toma):
@@ -239,6 +252,58 @@ def sintetizar(grupo, evento, toma):
             if e!='Daga':
                 crystal(.065,.64)
                 air(.056,.6,.54,490,250,.056)
+    elif e in NUEVOS.get(g,'').split():
+        # Tono de la garganta, sus dos formantes, temblor y peso del cuerpo (Hz del golpe en el suelo).
+        f,vocal,tiembla,peso={'Acechador':(132,(520,1150),23,92),'Fundidor':(84,(360,820),15,70),'Polilla':(610,(1500,2900),41,170),
+            'Centinela':(61,(270,690),11,52),'Huso':(455,(1300,2600),37,190),'Viuda':(330,(950,2150),29,170),'Nahra':(74,(340,1180),17,48)}[g]
+        chico=g in ('Huso','Viuda','Polilla'); grande=g in ('Centinela','Nahra')
+        largo=1.45 if grande else .8 if chico else 1.
+        def siseo(s,d,v): air(s,d,v,3300 if chico else 1900,1300 if chico else 850,d*.22,tiembla*1.6)
+        if e=='Reposo':
+            voz(0,.52*largo,f*1.04,f*.86,.8,vocal,tiembla); siseo(.05,.42*largo,.28); gain=.05
+            if chico: chips(.04,.3,9,.35,2900)
+        elif e=='Paso':
+            hit(.002,peso,1.1 if grande else .42); chips(0,.07 if chico else .13,4 if chico else 9,.4,2700 if chico else 1500)
+            if grande: air(.01,.26,.7,120,70,.012)
+            gain=.075 if grande else .036
+        elif e=='Descubre':
+            voz(0,.2*largo,f*1.05,f*1.55,.85,vocal,tiembla); voz(.17*largo,.46*largo,f*1.6,f*1.08,1,(vocal[0]*1.25,vocal[1]*1.1),tiembla)
+            siseo(.12*largo,.42*largo,.4); gain=.088
+            if chico: chips(.02,.36,16,.5,3100)
+        elif e=='Herida':
+            voz(0,.17*largo,f*1.7,f*1.1,1,vocal,tiembla); air(0,.12,.5,1500,800); gain=.07
+        elif e=='Stagger':
+            hit(0,peso*1.3,.7); voz(.02,.44*largo,f*1.75,f*.74,1,vocal,tiembla*.6); siseo(.05,.36*largo,.35); gain=.1
+        elif e=='Morir':
+            voz(0,.95*largo,f*1.6,f*.5,1,vocal,tiembla*.5); siseo(.1,.8*largo,.45)
+            cae=.5 if grande else .4
+            hit(cae,peso,1.5 if grande else .7); chips(cae,.4,22 if grande else 10,.45,1500); gain=.11
+        elif e in ('Ataque','Tijera'):
+            slash(.2 if chico else .25); voz(0,.17 if chico else .3,f*1.45,f*1.1,.6,vocal,tiembla)
+            if g=='Centinela':
+                ring(.055,1190,.5,.36,(1,1.41,2.33,3.7)); ring(.075,1310,.4,.3,(1,1.52,2.6)); cut(.05,.7)
+            else:
+                # Dos quelíceros que se cierran.
+                hit(.035,240 if chico else 130,.6); chips(.03,.06,8,.6,2600 if chico else 1700)
+            gain=.105
+        elif e in ('Arremetida','Carga','Avalancha'):
+            voz(0,.36*largo,f*1.2,f*1.75,1,vocal,tiembla); slash(.4); hit(0,peso,.8); chips(0,.16,12,.4,1500)
+            air(.03,.42,.7,peso*2.4,60,.12); gain=.105
+        elif e=='Caida':
+            hit(0,peso*.95,1.7 if grande else .9); chips(.004,.3,26 if grande else 12,.55,1500); air(.004,.42,.7,320,200,.01)
+            gain=.13 if grande else .08
+        elif e in ('Pulso','Corona'):
+            hit(0,46,2.); hit(.05,61,1.2); air(.003,.85,1.1,150,95,.006); air(.01,.6,.8,900,620,.01); chips(.02,.6,38,.6,1600)
+            if e=='Pulso': ring(.01,151,.5,.9); ring(.06,980,.28,.5)
+            else: voz(0,.5,f*1.7,f*.9,.8,vocal,tiembla)
+            gain=.15
+        elif e=='Salva':
+            crystal(.004,.9); slash(.22); hit(0,96,.8); gain=.11
+        else: # Impacto del proyectil contra algo
+            if g=='Fundidor': hit(0,88,1); air(.004,.5,.9,2600,1500,.008,31); chips(.01,.3,12,.4,900)
+            elif g=='Polilla': crystal(0,.6); chips(0,.12,12,.7,3600)
+            else: crystal(0,1); hit(0,120,.8); chips(0,.24,22,.8,3000)
+            gain=.09
     elif g in ('Acechador','Polilla','Fundidor','Nido'):
         if e=='Paso':
             gain=.046
@@ -402,9 +467,13 @@ if __name__=='__main__':
             continue
         if '--nido' in sys.argv and grupo not in ('Nido','Mina'):
             continue
+        if '--bestias' in sys.argv and grupo not in NUEVOS:
+            continue
         carpeta = ROOT/grupo
         carpeta.mkdir(exist_ok=True,parents=True)
         for nombre in eventos.split():
+            if '--bestias' in sys.argv and nombre not in NUEVOS[grupo].split():
+                continue
             for toma in range(3):
                 ruta = carpeta/f'{grupo}_{nombre}_{toma}.wav'
                 with wave.open(str(ruta),'wb') as archivo:

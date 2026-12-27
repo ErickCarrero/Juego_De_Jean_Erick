@@ -145,6 +145,14 @@ void UFaunaAnimInstance::Situar(float Fraccion)
 	Capas.Last().T=Capas.Last().Clip->GetPlayLength()*FMath::Clamp(Fraccion,0.f,1.f);
 }
 
+void UFaunaAnimInstance::Adelantar(float Segundos,float Entrada)
+{
+	if(Capas.IsEmpty() || Capas.Last().T>=Segundos) return;
+	const FCapa C=Capas.Last();
+	Tocar(C.Clip,C.bBucle,Entrada);
+	Capas.Last().T=Segundos;
+}
+
 void UFaunaAnimInstance::NativeUpdateAnimation(float Dt)
 {
 	Super::NativeUpdateAnimation(Dt);

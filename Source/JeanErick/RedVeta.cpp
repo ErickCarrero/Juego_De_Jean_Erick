@@ -1884,7 +1884,7 @@ void AExploradorVeta::Tick(float Dt)
 		if(PasoQA==2 && K->VidaActual()<K->VidaMaxima())
 		{
 			for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
-				if(It->Casta==AAracnidoVeta::ECasta::Matriarca) It->Aturdir(30);
+				if(It->Casta==AAracnidoVeta::ECasta::Matriarca && !FParse::Param(FCommandLine::Get(),TEXT("VenenoLibreQA"))) It->Aturdir(30);
 			++PasoQA;
 		}
 		if(PasoQA==3 && K->VidaActual()<=82 && FParse::Param(FCommandLine::Get(),TEXT("SalirVenenoQA")))
