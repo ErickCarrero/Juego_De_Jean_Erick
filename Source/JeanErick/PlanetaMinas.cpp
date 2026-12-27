@@ -16,6 +16,9 @@
 #include "GameFramework/PlayerController.h"
 #include "MuestraVendible.h"
 #include "AudioJE.h"
+#include "Sound/SoundMix.h"
+#include "Sound/SoundClass.h"
+#include "UnrealClient.h"
 #include "KitFilo.h"
 #include "TimerManager.h"
 #include "Sistema/EquipoJE.h"
@@ -191,6 +194,8 @@ void APlanetaMinas::FijarPacifico(bool Si)
 	}
 	UE_LOG(LogTemp,Display,TEXT("PACIFICO activo=%d enemigos=%d"),Si,Total);
 }
+
+#include "Turno.inl"
 
 void APlanetaMinas::BeginPlay()
 {
@@ -607,6 +612,7 @@ void APlanetaMinas::PonerMallas3D()
 			Piezas3D.Add(C);
 		}
 		UE_LOG(LogTemp,Display,TEXT("VETA9 LEGADO piezas=%d"),Legado.Num());
+		MontarTurno();
 	}
 	// Faro. El mobiliario comparte la base de Operaciones.py, sin modificar la colisión,
 	// la cámara de sondeo ni la animación de la consola.
@@ -1335,6 +1341,28 @@ void APlanetaMinas::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Tiempo += DeltaSeconds;
+	if (bSonidoTurno && Tiempo>=ProximaEscucha) EscucharTurno();
+#if !UE_BUILD_SHIPPING
+	static const bool FotosTurno=FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta")) && FParse::Param(FCommandLine::Get(),TEXT("FotosTurno")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("FotosLegado")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+	if(FotosTurno && Tiempo<5.5f)
+	{
+		auto Cruza=[&](float T){return Tiempo>=T && Tiempo-DeltaSeconds<T;};
+		if(Cruza(1.f) || Cruza(3.f))
+		{
+			const int I=Tiempo<3.f ? 5 : 8;
+			const int S=I==5 ? 1 : -1;
+			if(auto* PC=GetWorld()->GetFirstPlayerController(); PC && PC->GetPawn())
+			{
+				const FVector Pie=EnGaleria(I,1460,S*614,105);
+				PC->GetPawn()->TeleportTo(GetActorTransform().TransformPosition(Pie),FRotator(0,182+15*I+90*S,0));
+				PC->SetControlRotation(FRotator(-2,182+15*I+86*S,0));
+			}
+		}
+		if(Cruza(2.6f) || Cruza(4.7f))
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Tiempo<3.f ? TEXT("Turno5.png") : TEXT("Turno8.png")),true,false);
+	}
+#endif
 	for(int32 i=0;i<RachasArena.Num();++i)
 	{
 		auto* C=RachasArena[i].Get();
@@ -1627,6 +1655,9 @@ void APlanetaMinas::ComprobarPozo() const
 		Rampa(7.15,-1800,2.5,-3724,3390);
 		Rampa(2.5,-3724,7.5,-5702,2760);
 		Rampa(7.5,-5702,2.5,-7943,3390);
+		// La prueba de trampas mueve al jugador antes de la foto Pozo6.
+		// Comprobar el punto de llegada exacto independientemente del avatar.
+		Revisar(FVector(5673,-2131,-7943));
 		UE_LOG(LogTemp,Display,TEXT("GALERIAS muestras=%d fallos=%d"),Muestras,Errores);
 		// El lecho sumergido también debe permitir regresar sin saltar.
 		int32 ErroresGruta = 0;
