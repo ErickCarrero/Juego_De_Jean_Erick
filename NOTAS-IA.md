@@ -148,11 +148,13 @@ _Actualizado: 27 dic_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
+| Reconstruir galerías 5, 8, 10 | astra/galerias | AstraJE | Arquitectura, maquinaria y capturas |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Galerías | Source/JeanErick/PlanetaMinas.cpp, Turno.inl, NaveTiendaBlockout.cpp (solo ProbarGalerias), Arte/Minas/GaleriasVivas, Content/Minas/GaleriasVivas |
 
 ## Terminado
 
