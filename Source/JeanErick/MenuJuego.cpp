@@ -236,7 +236,7 @@ void SMenuJuego::Construct(const FArguments& InArgs, UInterfazJE* InInterfaz, bo
 
 void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 {
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	// En el panel solo cambia el contenido; el foco se queda donde esta.
 	if (bLab)
 	{
@@ -402,7 +402,7 @@ FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent&
 {
 	const FKey K = Tecla.GetKey();
 	if (Editando!=INDEX_NONE) return Tecla.IsRepeat() ? FReply::Handled() : CapturarControl(K);
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	#if JE_PANEL_PRUEBAS
 	if (bLab)
 	{
 		if (K!=EKeys::F7 && K!=EKeys::Escape) return FReply::Unhandled();
@@ -793,7 +793,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 		];
 }
 
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 namespace
 {
 	/** Numero del panel: rueda para subir y bajar, arrastrar, o clic para escribir. */
@@ -1029,8 +1029,12 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 				const int32 N=Pendientes();
 				return FText::FromString(N?JE_FORMATO("Guardar en el juego (%d)","Save to the game (%d)",N):FString(EN?TEXT("All saved"):TEXT("Todo guardado")));}),
 			[I,EN](){I->ResultadoPrueba=AjustesEnemigoJE::Guardar()
+#if WITH_EDITOR
 				?(EN?TEXT("Saved. Commit and push Config/DefaultEnemigos.ini so the team gets it."):TEXT("Guardado. Sube Config/DefaultEnemigos.ini con Git para que lo tenga el equipo."))
-				:(EN?TEXT("Could not write Config/DefaultEnemigos.ini"):TEXT("No se pudo escribir Config/DefaultEnemigos.ini"));},[Pendientes](){return Pendientes()>0;});
+#else
+				?(EN?TEXT("Saved on this PC only."):TEXT("Guardado solo en esta PC."))
+#endif
+				:(EN?TEXT("Could not save the enemy settings"):TEXT("No se pudieron guardar los ajustes de enemigos"));},[Pendientes](){return Pendientes()>0;});
 		auto Deshacer=BotT(T(TEXT("Deshacer sin guardar"),TEXT("Undo unsaved")),[I](){AjustesEnemigoJE::Descartar(I->GetWorld());});
 		Guardar->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
 		Deshacer->SetEnabled(TAttribute<bool>::CreateLambda([Pendientes](){return Pendientes()>0;}));
@@ -1152,7 +1156,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPausa()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Continuar"), [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(IdiomaJE::Ingles()?TEXT("Debug    F7"):TEXT("Pruebas    F7"), [I](){ if (I.IsValid()) { I->PedirLab(); } }) ]
 #endif
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SBox).Visibility(FParse::Param(FCommandLine::Get(),TEXT("RedVeta"))?EVisibility::Collapsed:EVisibility::Visible)[Boton(TEXT("Reiniciar"), [this]() { Mostrar(EPantallaMenu::ConfirmarReinicio); })] ]

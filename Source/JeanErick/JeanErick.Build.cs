@@ -30,6 +30,10 @@ public class JeanErick : ModuleRules
 			"Niagara"
 		});
 
+		// Panel F7 (vuelo, enemigos, dificultad). Activo también en la versión de doble clic mientras el juego
+		// está en desarrollo. Poner 0 antes de publicar.
+		PublicDefinitions.Add("JE_PANEL_PRUEBAS=1");
+
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystem", "RenderCore", "RHI" });
 
 		PublicIncludePaths.AddRange(new string[] {

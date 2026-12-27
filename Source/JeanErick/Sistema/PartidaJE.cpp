@@ -146,6 +146,11 @@ float UComponentePartidaJE::FraccionNivel() const
 
 int32 UComponentePartidaJE::NivelEnemigos() const
 {
+#if !UE_BUILD_SHIPPING
+	// -NivelQA=N: comprobar el daño a un nivel alto sin esperar.
+	static const int32 Fijo=[](){ int32 N=0; FParse::Value(FCommandLine::Get(),TEXT("NivelQA="),N); return N; }();
+	if(Fijo>0) return Fijo;
+#endif
 	return 1 + FMath::FloorToInt(Tiempo() / 90.f);
 }
 

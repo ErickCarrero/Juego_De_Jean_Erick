@@ -1,6 +1,6 @@
 #include "EnemigoJE.h"
 #include "AjustesEnemigoJE.h"
-#include "DrawDebugHelpers.h"
+#include "Components/LineBatchComponent.h"
 #include "../IdiomaJE.h"
 #include "EfectosFab.h"
 #include "MovimientoFilo.h"
@@ -477,11 +477,16 @@ AEnemigoJE::EMente AEnemigoJE::Mente() const
 
 void AEnemigoJE::DibujarPercepcion() const
 {
-#if ENABLE_DRAW_DEBUG
+#if JE_PANEL_PRUEBAS
 	if(!EstaVivo() || !DatosEnUso) return;
 	const FVector P=GetActorLocation()+FVector(0,0,14);
-	auto Aro=[this](const FVector& C,float R,const FColor& Color){
-		if(R>1.f) DrawDebugCircle(GetWorld(),C,R,72,Color,false,-1.f,0,5.f,FVector::ForwardVector,FVector::RightVector,false);
+	// DrawDebug* no existe en Shipping; las líneas del mundo sí, y el panel también se usa ahí.
+	auto* Lineas=GetWorld()->GetLineBatcher(UWorld::ELineBatcherType::World);
+	if(!Lineas) return;
+	auto Linea=[Lineas](const FVector& A,const FVector& B,const FColor& Color,float Grosor){ Lineas->DrawLine(A,B,FLinearColor(Color),SDPG_World,Grosor); };
+	auto Aro=[&Linea](const FVector& C,float R,const FColor& Color){
+		if(R<=1.f) return;
+		for(int32 I=0;I<72;++I) Linea(C+FRotator(0,I*5,0).Vector()*R,C+FRotator(0,(I+1)*5,0).Vector()*R,Color,5.f);
 	};
 	const EMente M=Mente();
 	const FColor Tono=M==EMente::Ataca ? FColor::Red : M==EMente::Persigue ? FColor::Orange : M==EMente::Busca ? FColor::Yellow : FColor(60,235,190);
@@ -490,9 +495,9 @@ void AEnemigoJE::DibujarPercepcion() const
 	if(bFaunaLocal) Aro(Casa+FVector(0,0,14),DatosEnUso->Territorio,FColor(130,130,130));
 	if(DatosEnUso->AnguloVision<359.f)
 		for(float S:{-.5f,.5f})
-			DrawDebugLine(GetWorld(),P,P+GetActorForwardVector().RotateAngleAxis(DatosEnUso->AnguloVision*S,FVector::UpVector)*DatosEnUso->RadioDeteccion,Tono,false,-1.f,0,5.f);
-	if(const APawn* O=Objetivo.Get()) DrawDebugLine(GetWorld(),P+FVector(0,0,80),O->GetActorLocation(),Tono,false,-1.f,0,3.f);
-	else if(M==EMente::Busca) DrawDebugLine(GetWorld(),P+FVector(0,0,60),bRevisoRastro ? PuntoBusqueda : UltimaVista,Tono,false,-1.f,0,3.f);
+			Linea(P,P+GetActorForwardVector().RotateAngleAxis(DatosEnUso->AnguloVision*S,FVector::UpVector)*DatosEnUso->RadioDeteccion,Tono,5.f);
+	if(const APawn* O=Objetivo.Get()) Linea(P+FVector(0,0,80),O->GetActorLocation(),Tono,3.f);
+	else if(M==EMente::Busca) Linea(P+FVector(0,0,60),bRevisoRastro ? PuntoBusqueda : UltimaVista,Tono,3.f);
 #endif
 }
 
@@ -1102,6 +1107,11 @@ void AEnemigoJE::AplicarImpacto(APawn* Jugador, const FAtaqueEnemigoJE& A)
 		{
 			const float Antes=Kit->VidaActual();
 			Kit->RecibirGolpe(this, Dano, !A.bBloqueable);
+#if !UE_BUILD_SHIPPING
+			static const bool Anotar=FParse::Param(FCommandLine::Get(),TEXT("RedQA"));
+			if(Anotar) UE_LOG(LogTemp,Display,TEXT("DANO_QA local=%d nivel=%d base=%.1f dano=%.1f vida=%.1f>%.1f de %.0f enemigo=%s"),
+				Jugador->IsLocallyControlled(),NivelVeta,A.Dano,Dano,Antes,Kit->VidaActual(),Kit->VidaMaxima(),*GetClass()->GetName());
+#endif
 			if(Kit->VidaActual()<Antes) AlImpactarJugador(Jugador);
 			return;
 		}

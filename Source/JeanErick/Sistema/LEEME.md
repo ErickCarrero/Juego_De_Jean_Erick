@@ -82,6 +82,10 @@ Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el ju
 2. *Ver los radios de todos los enemigos* dibuja lo que ven y oyen. *Quitar todos del mapa* los borra sin premio y corta las oleadas hasta la siguiente expedición (o hasta encender *Llegan enemigos nuevos a la mina*).
 3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
    Para que le llegue al equipo hay que subir ese archivo con Git.
+   En la versión de doble clic se guarda solo en esa PC, en `Saved/Enemigos.ini` de la carpeta del jugador.
+
+El panel también está en la versión de doble clic mientras el juego está en desarrollo. Se quita antes de publicar con
+`JE_PANEL_PRUEBAS=0` en `JeanErick.Build.cs`.
 
 Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
 Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.

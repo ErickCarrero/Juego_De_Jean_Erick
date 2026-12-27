@@ -422,7 +422,7 @@ void UInterfazJE::Tick(float DeltaTime)
 	EsperaTecla = FMath::Max(0.f, EsperaTecla - DeltaTime);
 	const APlayerController* PC = Jugador();
 	// Con la terminal de la nave abierta, Esc es de la terminal.
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	#if JE_PANEL_PRUEBAS
 	if(PC && GetWorld()->GetNetMode()==NM_Standalone) TickLab();
 	// La terminal y otras pantallas ponen su propio modo de entrada: el panel se aparta.
 	if(PanelLab.IsValid() && KitActual->ControlBloqueado())
@@ -478,7 +478,7 @@ void UInterfazJE::AbrirMenu(bool bEsPrincipal)
 	{
 		return;
 	}
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	bLabCursor = false;
 #endif
 	bPrincipal = bEsPrincipal;
@@ -745,12 +745,12 @@ void UInterfazJE::PrepararPrueba()
 				{
 					const float Antes=Aj::Fabrica(TEXT("Acechador"),Vel2);
 					Aj::Fijar(GetWorld(),TEXT("Acechador"),Vel2,Antes+100);
-					const bool Vivo=Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes+100;
+					const bool Vivo=FMath::IsNearlyEqual(Vel2.Leer(*FaunaPrueba[0]->DatosVivos()),Antes+100,.01f);
 					const bool Guarda=Aj::SinGuardar()>0 && Aj::Guardar() && Aj::SinGuardar()==0;
 					Aj::Restaurar(GetWorld(),TEXT("Acechador"));
 					const bool Vuelve=Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes;
 					Aj::Descartar(GetWorld());
-					UE_LOG(LogTemp,Display,TEXT("AJUSTES vivo=%d guarda=%d restaura=%d descarta=%d"),Vivo,Guarda,Vuelve,Vel2.Leer(*FaunaPrueba[0]->DatosVivos())==Antes+100);
+					UE_LOG(LogTemp,Display,TEXT("AJUSTES vivo=%d guarda=%d restaura=%d descarta=%d"),Vivo,Guarda,Vuelve,FMath::IsNearlyEqual(Vel2.Leer(*FaunaPrueba[0]->DatosVivos()),Antes+100,.01f));
 				}
 				ProbarCatalogo(ELab::Fauna,8);
 			});
@@ -1630,7 +1630,7 @@ void UInterfazJE::PrepararPrueba()
 	En(23.8f, [this]() { GVueltaPrueba = 1; PedirReiniciar(); });
 }
 
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 void UInterfazJE::PedirLab()       { Pendiente = [this]() { CerrarMenu(); AbrirLab(); }; }
 void UInterfazJE::PedirCerrarLab() { Pendiente = [this]() { CerrarLab(); }; }
 

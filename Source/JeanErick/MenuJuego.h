@@ -65,7 +65,7 @@ private:
 	FString AvisoPersonaje;
 	int32 VistaPersonaje=INDEX_NONE;
 	TSharedRef<SWidget> CrearPausa();
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	TSharedRef<SWidget> CrearPruebas();
 	friend class UInterfazJE;
 	TSharedPtr<class SScrollBox> ListaLab;

@@ -81,7 +81,7 @@ public:
 	void AplicarOpciones();
 	void Sonar(const TCHAR* Nombre) const;
 
-	#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	#if JE_PANEL_PRUEBAS
 	// Panel de pruebas (F7): queda a la vista mientras se juega. F7 alterna entre jugar y ajustar con el raton.
 	void AbrirLab();
 	void CerrarLab();

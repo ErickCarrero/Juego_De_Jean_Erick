@@ -1760,7 +1760,7 @@ bool ABotinRedVeta::Alcance(ACharacter* P) const
 void APlanetaMinas::PerderLlaves()
 {
 	for(auto& L:Llaves) L=0;
-#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+#if JE_PANEL_PRUEBAS
 	for(auto& L:LlavesPrueba) L=0;
 #endif
 	GuardarLlaves();
@@ -2530,9 +2530,11 @@ void APlanetaMinas::ProcesarTrampas(float Dt,const TArray<FVector4>* Replica)
 				const float Edad=GetWorld()->GetTimeSeconds()-InicioFogon;
 				if(Edad>=.56f)
 				{
-					GetWorldTimerManager().ClearTimer(*Temporizador);
+					// Al borrar el reloj se destruye esta lambda con sus capturas: se usan antes y el reloj va al final.
 					Chispas->DestroyComponent();
 					Fogon->DestroyComponent();
+					const auto Reloj=Temporizador;
+					GetWorldTimerManager().ClearTimer(*Reloj);
 					return;
 				}
 				const float Fuerza=FMath::Max(0.f,1-Edad/.33f);
@@ -2586,7 +2588,7 @@ bool APlanetaMinas::UsarCofre(APawn* P,bool Usar,FString& Ayuda,FString& Premio,
 		Ayuda=JE_FORMATO("%sLlave %s (%d) · %s", "%sKey %s (%d) · %s",*IdiomaJE::Tr(NumeroLlaves(C.Grado)>0 ? TEXT("[E] Abrir · ") : TEXT("Falta · ")),
 			*IdiomaJE::Tr(GradoVeta(C.Grado)),NumeroLlaves(C.Grado),*IdiomaJE::Tr(E->Nombre.ToString()));
 		if(!Usar || NumeroLlaves(C.Grado)<=0) return true;
-		#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		#if JE_PANEL_PRUEBAS
 		if(LlavesPrueba[C.Grado]>0) --LlavesPrueba[C.Grado];
 		else
 #endif
