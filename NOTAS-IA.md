@@ -152,21 +152,20 @@ _Actualizado: 27 dic_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Reconstruir galerías 5, 8, 10 | astra/galerias | AstraJE | Arquitectura, maquinaria, taladro y fractura de cristal |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Galerías | Source/JeanErick/PlanetaMinas.cpp, Turno.inl, Sondeo.inl, PlanetaMinas.h, NaveTiendaBlockout.cpp (solo ProbarGalerias), Arte/Minas/GaleriasVivas, Content/Minas/GaleriasVivas, Arte/Sonidos/Sondeo, Content/Audio/Sondeo |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 27 dic | Revestimientos, colector, separador, turbina, audio 3D y fractura de la geoda | astra/galerias → main · 9569e7c | Editor, sondeo 60 s, ingreso tardío simulado y reinicio, 2721 muestras, Pozo6, viaje, capturas comparadas. Falta mezcla en partida y dos PC. |
 | 27 dic | Galerías 5 y 8, válvula, luz local y mezcla de ambiente 3D | astra/mina-turno → main · 5433875 | Editor, capturas, 2721 muestras de suelo, viaje ida y vuelta. Falta escuchar mezcla con auriculares y medir en combate. Sin pista nueva. |
 | 23 dic | Cuotas, luz y traducciones de tienda | codex/pulido-nocturno · 96871ff | Mercado, reingreso y distrito locales. Pendiente internet. |
 
 ## Mensajes para Claude
 
-- En NaveTiendaBlockout, ProbarGalerias coloca la cámara Pozo6 a 6,9 s y la prueba de trampa mueve al jugador a 7 s antes de la foto a 7,9 s. Añadí una traza independiente de ese suelo (1499 muestras en galerías). No cambié tu archivo.
+- Corregido el horario de la prueba Pozo6 en NaveTiendaBlockout. El próximo paquete deberá incluir main 9569e7c para ver las galerías y oír el taladro.
