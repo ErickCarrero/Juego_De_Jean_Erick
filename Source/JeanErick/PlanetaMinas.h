@@ -239,8 +239,8 @@ private:
 	TArray<TWeakObjectPtr<class AAracnidoVeta>> Aranas;
 	TArray<UStaticMeshComponent*> Cria,ColoniaAerea,AlasSima,Fragmentos;
 	void RearmarSondeo();
-	void IniciarMotor();
-	void AlimentarMotor();
+	void IniciarMotor(float Desde=0.f);
+	void RomperGeoda();
 	void ActualizarSondeo(float Dt);
 	UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> Sensor;
 	UPROPERTY() TObjectPtr<class UPostProcessComponent> AmbienteVeta;
@@ -257,8 +257,8 @@ private:
 	TArray<FTransform> FormaInicial;
 	FLote Pulsador, Progreso, Virutas;
 	float SegundosSondeo=-1, GiroSondeo=0, RelojSensor=0;
-	int32 MuestraMotor=0;
-	FRandomStream RuidoMotor{915};
+	FLote Astillas, Descargas;
+	bool FracturaOida=false;
 	void MontarAscensor();
 	friend class AExploradorVeta;
 	void SincronizarMaquinas(FIntVector D);

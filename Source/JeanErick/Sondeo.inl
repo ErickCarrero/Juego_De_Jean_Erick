@@ -87,6 +87,18 @@ void APlanetaMinas::MontarSondeo()
 	// Destellos en la zona de contacto, reutilizados durante todo el minuto.
 	Virutas=Lote(TEXT("ChispasSondeo"),Cubo,FLinearColor(1,.42f,.06f),5,0,.3f,false);
 	for(int I=0;I<28;++I) CajaMinas(Virutas.M,Geoda,FVector(6,6,22));
+	if(auto* M=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/GaleriasVivas/SM_GV_Esquirla.SM_GV_Esquirla")))
+	{
+		Astillas=Lote(TEXT("AstillasVeta"),M,FLinearColor(.03f,.49f,1.f),1.25f,.26f,.21f,false);
+		for(int I=0;I<88;++I) Astillas.M->AddInstance(FTransform(Geoda));
+		Astillas.M->SetVisibility(false);
+	}
+	if(auto* M=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/GaleriasVivas/SM_GV_Arco.SM_GV_Arco")))
+	{
+		Descargas=Lote(TEXT("ArcosVeta"),M,FLinearColor(.39f,.055f,1.f),4.2f,0.f,.3f,false);
+		for(int I=0;I<9;++I) Descargas.M->AddInstance(FTransform(Geoda));
+		Descargas.M->SetVisibility(false);
+	}
 }
 
 void APlanetaMinas::RearmarSondeo()
@@ -108,6 +120,9 @@ void APlanetaMinas::RearmarSondeo()
 		Prismas[I]->SetVisibility(true);
 	}
 	if(ZumbidoTaladro) ZumbidoTaladro->Stop();
+	FracturaOida=false;
+	if(Astillas.M) Astillas.M->SetVisibility(false);
+	if(Descargas.M) Descargas.M->SetVisibility(false);
 }
 
 bool APlanetaMinas::UsarTaladro(APawn* P,bool Usar,FString& Ayuda)
@@ -130,43 +145,44 @@ bool APlanetaMinas::UsarTaladro(APawn* P,bool Usar,FString& Ayuda)
 	return true;
 }
 
-void APlanetaMinas::IniciarMotor()
+void APlanetaMinas::IniciarMotor(float Desde)
 {
+	if(GetNetMode()==NM_DedicatedServer) return;
 	if(!ZumbidoTaladro)
 	{
 		ZumbidoTaladro=NewObject<UAudioComponent>(this);
 		ZumbidoTaladro->SetupAttachment(Raiz);
-		ZumbidoTaladro->SetRelativeLocation(BotonVeta);
 		ZumbidoTaladro->bAutoActivate=false;
-		ZumbidoTaladro->AttenuationSettings=AudioJE::Espacio();
+		ZumbidoTaladro->bOverrideAttenuation=true;
+		auto& A=ZumbidoTaladro->AttenuationOverrides;
+		A.bSpatialize=true;
+		A.bAttenuate=true;
+		A.AttenuationShapeExtents=FVector(1750,0,0);
+		A.FalloffDistance=9400;
 		ZumbidoTaladro->RegisterComponent();
 	}
-	auto* Onda=NewObject<USoundWaveProcedural>(this);
-	Onda->SetSampleRate(16000);
-	Onda->NumChannels=1;
-	Onda->Duration=CicloVeta;
+	auto* Onda=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Sondeo/Barrena.Barrena"));
+	if(!ensure(Onda)) return;
+	ZumbidoTaladro->SetRelativeLocation(Motor);
 	ZumbidoTaladro->SetSound(Onda);
-	MuestraMotor=0;
-	AlimentarMotor();
-	ZumbidoTaladro->Play();
+	ZumbidoTaladro->SetVolumeMultiplier(.43f);
+	ZumbidoTaladro->Play(Desde);
+	UE_LOG(LogTemp,Display,TEXT("SONDEO audio motor %.2f desde %.2f"),Onda->Duration,Desde);
 }
 
-void APlanetaMinas::AlimentarMotor()
+void APlanetaMinas::RomperGeoda()
 {
-	auto* Onda=Cast<USoundWaveProcedural>(ZumbidoTaladro->Sound);
-	if(!Onda || Onda->GetAvailableAudioByteCount()>10000) return;
-	TArray<int16> PCM;
-	PCM.Reserve(8000);
-	for(int I=0;I<8000 && MuestraMotor<960000;++I,++MuestraMotor)
-	{
-		const double T=MuestraMotor/16000.;
-		const double F=2*UE_DOUBLE_PI*(44*T+.34*T*T);
-		const double Golpe=FMath::Pow(.5+.5*FMath::Sin(F*.073),9.);
-		const double Nivel=FMath::Min(1.,T*.55)*FMath::Min(1.,(60-T)*3);
-		PCM.Add(int16(Nivel*(2600*FMath::Sin(F)+1350*FMath::Sin(F*2.02)+
-			(270+Golpe*1350)*RuidoMotor.FRandRange(-1.f,1.f)+410*FMath::Sin(F*6.03))));
-	}
-	if(PCM.Num()) Onda->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*sizeof(int16));
+	if(FracturaOida) return;
+	FracturaOida=true;
+	if(!ZumbidoTaladro) return;
+	ZumbidoTaladro->Stop();
+	auto* Onda=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Sondeo/Fractura.Fractura"));
+	if(!ensure(Onda)) return;
+	ZumbidoTaladro->SetRelativeLocation(Geoda+FVector(0,0,490));
+	ZumbidoTaladro->SetSound(Onda);
+	ZumbidoTaladro->SetVolumeMultiplier(.88f);
+	ZumbidoTaladro->Play();
+	UE_LOG(LogTemp,Display,TEXT("SONDEO audio fractura %.2f"),Onda->Duration);
 }
 
 void APlanetaMinas::ActualizarSondeo(float Dt)
@@ -217,12 +233,9 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		SegundosSondeo=FMath::Min(CicloVeta,SegundosSondeo+Dt);
 		if(SegundosSondeo>59.999f) SegundosSondeo=CicloVeta;
 		GiroSondeo+=Dt*FMath::SmoothStep(0.f,2.f,SegundosSondeo)*(173+SegundosSondeo*4);
-		AlimentarMotor();
 		if(SegundosSondeo>=CicloVeta)
 		{
-			ZumbidoTaladro->Stop();
-			for(const auto& Sitio:{BotonVeta,Geoda})
-				AudioJE::Mundo(this,TEXT("Mina_Estallido"),GetActorTransform().TransformPosition(Sitio),.8f);
+			RomperGeoda();
 			UE_LOG(LogTemp,Display,TEXT("SONDEO fractura %.3f"),GetWorld()->GetTimeSeconds());
 		}
 	}
@@ -244,7 +257,9 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		const float Destello=FMath::Max(0.f,1.f-FMath::Abs(T-60.f)*2.f);
 		Azurita->SetScalarParameterValue(TEXT("Brillo"),T<60?.52f*Pulso+.006f*T:.19f+Destello*1.8f);
 	}
-	LuzGema->SetIntensity((T>=60?62+3940*FMath::Max(0.f,1-(T-60)*2):390*Pulso+T*6)*1.f);
+	LuzGema->SetLightColor(FMath::Lerp(FLinearColor(.12f,1,.83f),FLinearColor(.68f,.48f,1),
+		FMath::SmoothStep(47.f,60.f,T)*(1-FMath::SmoothStep(60.f,62.f,T))));
+	LuzGema->SetIntensity((T>=60?62+6850*(1-FMath::SmoothStep(60.f,60.68f,T)):390*Pulso+T*6+990*FMath::SmoothStep(54.f,60.f,T))*1.f);
 	if(Pulsador.Mat) Pulsador.Mat->SetVectorParameterValue(TEXT("EmissiveColor"),T>=60?FLinearColor(.04f,.95f,.68f):FLinearColor(1,.19f,.02f)*Pulso);
 	if(T>0 && T<63)
 	{
@@ -270,6 +285,46 @@ void APlanetaMinas::ActualizarSondeo(float Dt)
 		const FVector Q=Motor+Eje.RotateVector(FVector(0,0,-1970-Avance))+D*(81+485*A)+FVector(0,0,817*A-832*A*A);
 		Virutas.M->UpdateInstanceTransform(I,FTransform((D+FVector(0,0,1-2*A)).Rotation(),Q,FVector(.39,.048,.048)*(1-.7*A)),false,I==27,true);
 	}
+	// Chispas de contacto continuas y una segunda nube de prismas al abrirse el pozo.
+	const FVector Punta=Motor+Eje.RotateVector(FVector(0,0,-1970-Avance));
+	// La corona original envuelve la punta. La descarga nace sobre el labio visible.
+	const FVector Foco=Geoda+FVector(0,0,968)+.25*(Punta-Geoda-FVector(0,0,510));
+	if(Astillas.M && T>1 && T<63)
+	{
+		Astillas.M->SetVisibility(true);
+		for(int I=0;I<88;++I)
+		{
+			const bool Rota=T>=60;
+			const float Edad=Rota ? FMath::Max(0.f,T-60.f-.003f*I) : FMath::Frac(T*(.62f+.008f*I)+.3819f*I);
+			const FVector D=FRotator(0,137.508*I,0).Vector();
+			const float R=Rota ? 200+Edad*(790+125*(I%13)) : 100+Edad*(510+107*(I%7));
+			const float SaltoZ=Rota ? Edad*(930+125*(I%9)-1430*Edad) : Edad*(671-1150*Edad);
+			const float Tam=Rota ? (.52f+.21f*(I%10))*(1-FMath::SmoothStep(1.45f,2.6f,Edad)) :
+				(I<25+int(T*.55f) ? .67f*FMath::Sin(Edad*PI) : 0.f);
+			Astillas.M->UpdateInstanceTransform(I,FTransform(FRotator(Edad*361+I*22,I*47,Edad*514),
+				Foco+D*R+FVector(0,0,SaltoZ),FVector(Tam)),false,I==87,true);
+		}
+	}
+	else if(Astillas.M && Astillas.M->IsVisible()) Astillas.M->SetVisibility(false);
+	if(Descargas.M && T>6 && T<60.72f)
+	{
+		const float Carga=FMath::SmoothStep(45.f,60.f,T);
+		const float Fuerza=(1-FMath::SmoothStep(60.13f,60.72f,T))*(.32f+.68f*Carga);
+		Descargas.M->SetVisibility(true);
+		for(int I=0;I<9;++I)
+		{
+			const float Salto=FMath::FloorToFloat(T*6.f+I*.32f);
+			const float PulsoRayo=FMath::Max(0.f,FMath::Sin(T*5.7f+I*2.4f));
+			const FVector Destino=Geoda+FRotator(0,I*137.5+Salto*13,0).Vector()*(790+87*I+764*Carga)
+				+FVector(0,0,661+256*(I%3));
+			const FVector V=Destino-Foco;
+			const float Grosor=I<2+7*Fuerza ? Fuerza*PulsoRayo : 0.f;
+			const FVector Escala=Grosor>.05f ? FVector(V.Size()/100.,17*Grosor,22*Grosor) : FVector::ZeroVector;
+			FRotator Rot=V.Rotation(); Rot.Roll=23*Salto+I*81;
+			Descargas.M->UpdateInstanceTransform(I,FTransform(Rot,Foco,Escala),false,I==8,true);
+		}
+	}
+	else if(Descargas.M && Descargas.M->IsVisible()) Descargas.M->SetVisibility(false);
 	RelojSensor-=Dt;
 	if(RelojSensor<=0 && FVector::Dist(Local,BotonVeta)<2410)
 	{
