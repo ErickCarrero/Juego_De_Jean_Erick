@@ -22,7 +22,11 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(Replicated) ETipoEnemigoJE RangoVeta=ETipoEnemigoJE::Normal;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Motivo) override;
 	virtual FName ClaveAjustes() const override;
+	virtual float Elevacion() const override;
+	/** Crías vivas que llamó esta jefa. */
+	int32 CriasVivas() const;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
 	float VidaMax = 200.f;
@@ -47,7 +51,9 @@ protected:
 	virtual void AlStagger() override;
 	void MostrarAturdimiento(float Altura);
 	float CaidaPolilla=0.f;
-	virtual bool EnVuelo() const override { return VidaProyectil > 0.f || Vuelo[0]>0 || Vuelo[1]>0 || Vuelo[2]>0; }
+	virtual bool EnVuelo() const override { for(float V:Vuelo) if(V>0.f) return true; return VidaProyectil>0.f; }
+	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const override;
+	virtual bool Firme() const override { return Despegando(); }
 	virtual void CancelarProyectil() override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
 	UFUNCTION(NetMulticast, Unreliable)
@@ -56,8 +62,13 @@ protected:
 	float VidaProyectil=0.f;
 	TWeakObjectPtr<UStaticMeshComponent> Corona;
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Dardos;
-	float Vuelo[3]={};
-	FVector Trayectoria[3]={};
+	static constexpr int32 NumDardos=5;
+	float Vuelo[NumDardos]={};
+	FVector Trayectoria[NumDardos]={};
+	/** El anfitrión decide el daño; los invitados solo ven volar los cristales. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MostrarSalva(FVector_NetQuantize10 Boca,FVector_NetQuantize10 Blanco,float Rapidez,float Alcance,uint8 Cuantos);
+	void IniciarSalva(FVector Boca,FVector Blanco,float Rapidez,float Alcance,int32 Cuantos);
 	FAtaqueEnemigoJE Salva;
 	bool SalvaAcerto=false;
 	virtual void AlCambiarFase(int32 NuevaFase) override;
@@ -66,7 +77,7 @@ protected:
 
 private:
 	void VestirFauna();
-	/** Modelos de Arte/Bestias: clips propios por ataque, sin patas procedurales. Iria conserva el cuerpo anterior. */
+	/** Modelos de Arte/Bestias: clips propios por ataque, sin patas procedurales. */
 	bool VestirBestia(const FString& Tipo);
 	void MostrarBestia(float Dt);
 	bool bBestia=false;
@@ -74,6 +85,19 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> TintaBestia;
 	void MostrarFauna(float Dt);
+	// ---------- Iria: vuelo desde la segunda fase y crías ----------
+	static constexpr float TiempoDespegue=1.9f;
+	bool EsReina() const { return RangoVeta==ETipoEnemigoJE::Jefe; }
+	/** Abre los élitros y despliega las alas. Vale igual en el invitado: sale de lo replicado. */
+	bool Despegando() const { return EsReina() && FaseJefe>0 && DatosVivos() && DatosVivos()->AlturaVuelo>0.f && Estado==EEstadoEnemigoJE::Recuperando && AtaqueElegido()==INDEX_NONE; }
+	/** El actor sigue pisando el suelo (caminos, golpes y red no cambian); suben la malla y la cápsula. */
+	void Volar(float Dt);
+	void EfectoFase();
+	void LlamarCrias();
+	float Altura=0.f, Techo=0.f, ProximoTecho=0.f;
+	int32 FaseVista=0;
+	TArray<TWeakObjectPtr<AMonstruoPrueba>> Crias;
+	float CaidaCria=-1.f;
 	/** Movimiento de todo el cuerpo que los clips no tienen: salto, embestida, caída y hundimiento. */
 	FTransform ImpulsoFauna(float Dt);
 	void ApoyarFauna(float Dt,const FTransform& Quieta);
@@ -126,4 +150,19 @@ class JEANERICK_API APolillaVeta : public AMonstruoPrueba
 protected:
 	virtual bool UsaProyectilVeta() const override { return true; }
 	virtual bool EsVoladorVeta() const override { return true; }
+};
+
+/** Cría de Iria (PROVISIONAL): pequeña, voladora y sin botín. Se lanza en picado con el aguijón. */
+UCLASS()
+class JEANERICK_API ACriaIria : public AMonstruoPrueba
+{
+	GENERATED_BODY()
+public:
+	virtual FName ClaveAjustes() const override { return FName(TEXT("Cria")); }
+	virtual bool EsCria() const override { return true; }
+protected:
+	virtual bool EsVoladorVeta() const override { return true; }
+	// Más baja que la polilla: tiene que llegar con el aguijón y Filo tiene que llegar a ella.
+	virtual float AlturaSobrePresa() const override { return -25.f; }
+	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const override;
 };

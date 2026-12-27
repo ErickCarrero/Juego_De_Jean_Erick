@@ -4354,7 +4354,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPoses")))
 		{
-			// Ensayo con cámara lateral de Acechador, Fundidor, Polilla y Centinela: -Especie=0|1|2|3.
+			// Ensayo con cámara lateral de Acechador, Fundidor, Polilla, Centinela, Iria y su cría: -Especie=0|1|2|3|4|5.
 			int32 Especie=0;
 			FParse::Value(FCommandLine::Get(),TEXT("Especie="),Especie);
 			Planeta->FijarPacifico(false);
@@ -4364,26 +4364,28 @@ void ANaveTiendaBlockout::BeginPlay()
 			Despues(1.6f,[this,P,PCV,Dato,Especie](){
 				for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It) It->Destroy();
 				if(auto* K=P->FindComponentByClass<UKitFilo>()) K->AguantarQA(999);
-				const FTransform T(FRotator(0,180,0),Planeta->GetActorTransform().TransformPosition(FVector(10900,0,-14870)));
-				UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AMonstruoPrueba::StaticClass()};
-				auto* A=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(Clases[FMath::Clamp(Especie,0,3)],T,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				const FTransform T(FRotator(0,180,0),Planeta->GetActorTransform().TransformPosition(FVector(10900,0,-14870)),FVector(Especie==4 ? 1.85f : 1.f));
+				UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AMonstruoPrueba::StaticClass(),AMonstruoPrueba::StaticClass(),ACriaIria::StaticClass()};
+				auto* A=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(Clases[FMath::Clamp(Especie,0,5)],T,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 				if(!A) return;
 				if(Especie==3) A->RangoVeta=ETipoEnemigoJE::MiniJefe;
+				if(Especie==4) A->RangoVeta=ETipoEnemigoJE::Jefe;
+				A->bUnaVida=true;
 				A->FinishSpawning(T);
 				Dato->A=A;
 				Dato->C=GetWorld()->SpawnActor<ACameraActor>();
 				PCV->SetViewTargetWithBlend(Dato->C.Get(),0.f);
 			});
-			for(int32 I=0;I<=60*21;++I) Despues(1.65f+I/60.f,[Dato,Especie](){
+			for(int32 I=0;I<=60*(Especie==4?36:21);++I) Despues(1.65f+I/60.f,[Dato,Especie](){
 				if(!Dato->A.IsValid() || !Dato->C.IsValid()) return;
-				const float D=Especie==3?470.f:330.f;
-				const FVector Punto=Dato->A->GetActorLocation()+FVector(0,0,Especie==2?20:62);
+				const float D=Especie==4?880.f:Especie==3?470.f:330.f;
+				const FVector Punto=Dato->A->GetActorLocation()+FVector(0,0,Especie==4?215:Especie==5?60:Especie==2?20:62);
 				const FVector Desde=Punto+FVector(-.62f*D,-D*.8f,85);
 				Dato->C->SetActorLocationAndRotation(Desde,(Punto-Desde).Rotation());
 			});
-			for(int32 I=0;I<190;++I) Despues(1.9f+I*.1f,[this,Dato](){
+			for(int32 I=0;I<(Especie==4?340:190);++I) Despues(1.9f+I*.1f,[this,Dato](){
 				if(!Dato->A.IsValid()) return;
-				UE_LOG(LogTemp,Display,TEXT("POSES_QA foto=%03d %s"),Dato->N,*Dato->A->ResumenQA());
+				UE_LOG(LogTemp,Display,TEXT("POSES_QA foto=%03d %s alto=%.0f crias=%d"),Dato->N,*Dato->A->ResumenQA(),Dato->A->Elevacion(),Dato->A->CriasVivas());
 				FotoViaje(FString::Printf(TEXT("A%03d"),Dato->N++));
 			});
 			auto Lugar=[this,P,Dato,Especie](float T,float Lejos){ Despues(T,[this,P,Dato,Lejos,Especie](){
@@ -4392,6 +4394,18 @@ void ANaveTiendaBlockout::BeginPlay()
 				Dato->A->SetActorLocationAndRotation(FVector(Medio.X,Medio.Y,Dato->A->GetActorLocation().Z),FRotator(0,180,0));
 				P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(10900-Lejos,0,-14794)),FRotator::ZeroRotator);
 			}); };
+			if(Especie==4)
+			{
+				// En tierra, despegue al 60 % de vida, vuelo a varias distancias, caída al aturdirla y muerte.
+				auto Pega=[P,Dato](float Parte){ if(!Dato->A.IsValid()) return; FInfoDanoJE G; G.Origen=P->GetActorLocation(); G.Causante=P; G.Cantidad=Parte>1 ? 99999.f : Dato->A->VidaMaxima()*Parte*(1.f+Dato->A->DatosVivos()->Defensa/100.f); Dato->A->RecibirDanoJE(G); };
+				Lugar(4.f,260.f); Lugar(9.f,800.f);
+				Despues(12.f,[Pega](){Pega(.38f);});
+				Lugar(15.f,300.f); Lugar(19.f,800.f); Lugar(23.f,560.f); Lugar(26.f,260.f);
+				Despues(29.f,[Dato](){if(Dato->A.IsValid()) Dato->A->Aturdir(5.f);});
+				Despues(33.5f,[Pega](){Pega(2.f);});
+				Despues(36.8f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+				return;
+			}
 			Lugar(5.f,480.f); Lugar(8.f,700.f); Lugar(11.f,200.f);
 			Lugar(14.f,700.f); Lugar(17.4f,600.f);
 			Despues(14.1f,[Dato](){if(Dato->A.IsValid()) Dato->A->Aturdir(1.6f);});

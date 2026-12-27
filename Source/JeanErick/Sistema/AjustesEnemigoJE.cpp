@@ -60,6 +60,7 @@ namespace
 		// El mismo codigo que llena a los de verdad. El rango y la casta se prestan un momento a la plantilla de la clase.
 		if (Tipo == TEXT("Fundidor")) GetDefault<AFundidorVeta>()->DatosDeFabrica(D);
 		else if (Tipo == TEXT("Polilla")) GetDefault<APolillaVeta>()->DatosDeFabrica(D);
+		else if (Tipo == TEXT("Cria")) GetDefault<ACriaIria>()->DatosDeFabrica(D);
 		else if (Tipo == TEXT("Huso") || Tipo == TEXT("Viuda") || Tipo == TEXT("Nahra"))
 		{
 			auto* A = GetMutableDefault<AAracnidoVeta>();
@@ -141,6 +142,13 @@ namespace
 		}
 
 		const D* Original = DeFabrica(Tipo);
+		if (Original->AlturaVuelo > 0.f)
+		{
+			Grupo(TEXT("Vuelo y crías"), TEXT("Flight and young"));
+			Campo(TEXT("AlturaVuelo"), TEXT("Altura de vuelo (0 = no vuela)"), TEXT("Flight height (0 = never flies)"), &D::AlturaVuelo, 0, 260, 5, TEXT("cm"));
+			Campo(TEXT("CriasPorLlamada"), TEXT("Crías por llamada (+1 por fase)"), TEXT("Young per call (+1 per phase)"), &D::CriasPorLlamada, 0, 6, 1);
+			Campo(TEXT("MaxCrias"), TEXT("Crías vivas a la vez"), TEXT("Most young alive at once"), &D::MaxCrias, 0, 10, 1);
+		}
 		for (int32 I = 0; I < Original->Ataques.Num(); ++I)
 		{
 			const A& Este = Original->Ataques[I];
@@ -152,6 +160,8 @@ namespace
 				P.Leer = [M, I](const D& X) { return X.Ataques.IsValidIndex(I) ? X.Ataques[I].*M : 0.f; };
 				P.Escribir = [M, I](D& X, float V) { if (X.Ataques.IsValidIndex(I)) X.Ataques[I].*M = V; };
 			};
+			if (!Este.bLlama)
+			{
 			Ataque(TEXT("Dano"), TEXT("Daño"), TEXT("Damage"), &A::Dano, 0, 500, 1);
 			Ataque(TEXT("DistanciaParaUsar"), TEXT("Ataca desde"), TEXT("Attacks from"), &A::DistanciaParaUsar, 50, 4000, 10, TEXT("cm"));
 			Ataque(TEXT("DistanciaMinima"), TEXT("Distancia mínima"), TEXT("Minimum distance"), &A::DistanciaMinima, 0, 3000, 10, TEXT("cm"));
@@ -167,6 +177,7 @@ namespace
 			}
 			else if (Este.Forma == EFormaAtaqueEnemigoJE::Frontal)
 				Ataque(TEXT("AnchoArco"), TEXT("Puntería (1 = solo al frente)"), TEXT("Arc (1 = straight ahead)"), &A::AnchoArco, -1, 1, .02f);
+			}
 			Ataque(TEXT("Telegrafo"), TEXT("Aviso antes de pegar"), TEXT("Wind-up"), &A::Telegrafo, .1f, 5, .02f, TEXT("s"));
 			Ataque(TEXT("Recuperacion"), TEXT("Descanso después"), TEXT("Recovery"), &A::Recuperacion, 0, 5, .05f, TEXT("s"));
 			Ataque(TEXT("Enfriamiento"), TEXT("Tiempo para repetirlo"), TEXT("Cooldown"), &A::Enfriamiento, 0, 30, .1f, TEXT("s"));
@@ -232,6 +243,7 @@ const TArray<AjustesEnemigoJE::FTipo>& AjustesEnemigoJE::Tipos()
 		{ TEXT("Viuda"), TEXT("Viuda"), TEXT("Widow"), 4 },
 		{ TEXT("Centinela"), TEXT("Centinela"), TEXT("Sentinel"), 9 },
 		{ TEXT("Iria"), TEXT("Iria"), TEXT("Iria"), 10 },
+		{ TEXT("Cria"), TEXT("Cría de Iria"), TEXT("Iria's young"), 12 },
 		{ TEXT("Nahra"), TEXT("Nahra"), TEXT("Nahra"), 5 } };
 	return T;
 }

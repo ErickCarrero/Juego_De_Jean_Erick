@@ -59,6 +59,8 @@ struct JEANERICK_API FAtaqueEnemigoJE
 	FName Nombre;
 
 	bool bEsquirla=false;
+	/** No pega: llama a las crías del jefe. */
+	bool bLlama=false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ataque")
 	EFormaAtaqueEnemigoJE Forma = EFormaAtaqueEnemigoJE::Frontal;
@@ -261,6 +263,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
 	TArray<FFaseEnemigoJE> Fases;
 
+	/** Jefes que vuelan desde su segunda fase: a que altura del suelo (cm). 0 = no vuela. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
+	float AlturaVuelo = 0.f;
+
+	/** Cuantas crias trae cada llamada en la primera fase (una mas por cada fase siguiente). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
+	float CriasPorLlamada = 0.f;
+
+	/** Crias vivas a la vez, como mucho. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vuelo", meta = (ClampMin = "0"))
+	float MaxCrias = 0.f;
+
 	/** Vuelve a aparecer en su lugar al morir (munecos de entrenamiento). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muerte")
 	bool bReaparece = false;
@@ -355,7 +369,14 @@ public:
 	float UltimoImpacto = 0.f;
 	double HoraImpacto = -100.;
 	bool CriticoReciente = false;
-	float AlturaIndicador() const { return DatosEnUso ? DatosEnUso->AlturaBarra : 180.f; }
+	float AlturaIndicador() const { return (DatosEnUso ? DatosEnUso->AlturaBarra : 180.f)+Elevacion(); }
+	/** Cuanto se levanta el cuerpo por encima de su lugar en el suelo (jefes en vuelo). */
+	virtual float Elevacion() const { return 0.f; }
+	/** Invocada por un jefe: ni botin ni saqueo. */
+	virtual bool EsCria() const { return false; }
+	int32 NivelActual() const { return NivelVeta; }
+	/** Cae sin que nadie la golpee (las crias, cuando muere su madre). */
+	void Desplomar();
 	float VidaActual() const { return Vida; }
 	/** Línea de estado para los ensayos de animación. */
 	FString ResumenQA() const { return FString::Printf(TEXT("estado=%d ataque=%d T=%.2f reloj=%.2f"),int32(Estado),Elegido,ProgresoTelegrafo(),Reloj); }
@@ -388,6 +409,13 @@ protected:
 	virtual bool AcechaEnSima() const { return false; }
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
+	/** Los voladores: su sitio respecto al centro del jugador (cm). */
+	virtual float AlturaSobrePresa() const { return 57.f; }
+	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const { return true; }
+	/** Mientras dure, ni se tambalea ni se aturde. */
+	virtual bool Firme() const { return false; }
+	/** Deja lo que hacia y se queda en su sitio estos segundos, sin ataque elegido. */
+	void Interrumpir(float Segundos);
 	APawn* PresaVeta() const { return Objetivo.Get(); }
 	int32 AtaqueElegido() const { return Elegido; }
 	void ImpactarCristal(APawn* P,const FAtaqueEnemigoJE& A) { GolpearA(P,A); }
@@ -443,7 +471,8 @@ protected:
 	float PesoGolpe = 0.f;
 	FVector Casa = FVector::ZeroVector;
 	FVector Empuje = FVector::ZeroVector;
-	int32 FaseJefe = 0;
+	// Replicada: el invitado también tiene que ver a la jefa en vuelo.
+	UPROPERTY(Replicated) int32 FaseJefe = 0;
 
 private:
 	APawn* BuscarObjetivo() const;
@@ -515,6 +544,8 @@ private:
 	float AvanceEmbestida = 0.f;
 	TArray<TWeakObjectPtr<APawn>> GolpeadosEmbestida;
 	float TextoFaseRestante = 0.f;
+	/** Última fase que ya se anunció en el equipo invitado. */
+	int32 FaseAnunciada = 0;
 	FText TextoFase;
 	TSharedPtr<SWidget> BarraJefe;
 };
