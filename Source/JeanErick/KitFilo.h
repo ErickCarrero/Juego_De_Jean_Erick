@@ -167,6 +167,9 @@ public:
 
 	// Ajustes
 	float VidaMax = 100.f;
+
+	/** Defensa propia de Filo (PROVISIONAL): pelea pegado al rival. Archer empieza sin ella. 20 quita un 17 % a cada golpe. */
+	static constexpr float DefensaFilo = 20.f;
 	float EsperaPaso = 5.f;
 	float EsperaCirculo = 12.f;
 	/** Picada (F en el aire): habilidad especial con enfriamiento, para que no se pueda repetir sin parar. */

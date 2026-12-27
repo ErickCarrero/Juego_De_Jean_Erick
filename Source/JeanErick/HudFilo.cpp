@@ -1254,8 +1254,8 @@ void SHudFilo::RefrescarObjetivos()
 			{
 				const int32 Maximo=FMath::Min(Saldo,Equipo->MetaCuota-Pagado);
 				FString Opciones=IdiomaJE::Ingles()?TEXT("Pay"):TEXT("Aportar");
-				if(Maximo>10) Opciones+=TEXT("  [U] 10");
-				if(Maximo>50) Opciones+=TEXT("  [I] 50");
+				if(Maximo>10 && !Yo->GuiaCruceta) Opciones+=TEXT("  [U] 10");
+				if(Maximo>50 && !Yo->GuiaCruceta) Opciones+=TEXT("  [I] 50");
 				Opciones+=FString::Printf(TEXT("  [O] %d cr"),Maximo);
 				Lista.Add({Opciones,false,0});
 			}
@@ -1264,10 +1264,15 @@ void SHudFilo::RefrescarObjetivos()
 			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Nadir")):FString(TEXT("Destino · Puerto Dudoso")),false});
 		if(Yo && Yo->GuiaCruceta)
 		{
-			for(auto& Objetivo : Lista)
-				if(Objetivo.Texto.Contains(TEXT("[E]")))
-					Objetivo.Texto=IdiomaJE::Tr(Objetivo.Texto).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
-			Guia=IdiomaJE::Tr(Guia).Replace(TEXT("[E]"),IdiomaJE::Ingles()?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"));
+			auto ConMando=[EN=IdiomaJE::Ingles()](const FString& T)
+			{
+				if(!T.Contains(TEXT("[E]")) && !T.Contains(TEXT("[Y]")) && !T.Contains(TEXT("[O]"))) return T;
+				return IdiomaJE::Tr(T).Replace(TEXT("[E]"),EN?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"))
+					.Replace(TEXT("[Y]"),EN?TEXT("[D-pad right]"):TEXT("[Cruceta derecha]"))
+					.Replace(TEXT("[O]"),EN?TEXT("[D-pad left]"):TEXT("[Cruceta izquierda]"));
+			};
+			for(auto& Objetivo : Lista) Objetivo.Texto=ConMando(Objetivo.Texto);
+			Guia=ConMando(Guia);
 		}
 		if(Guia.IsEmpty() && Recibo.IsEmpty()) Recibo=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);

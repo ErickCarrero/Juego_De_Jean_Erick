@@ -69,7 +69,7 @@ namespace
 			 TEXT("Reserva la esquiva para salir de zonas peligrosas o evitar un ataque imparable.")},
 			{TEXT("Paso"),TEXT("Paso fantasma"),TEXT("Cruza la distancia en un instante."),TEXT("5 s"),
 			 TEXT("84   /   16 m"),TEXT("ATURDIMIENTO   ·   2 s"),
-			 TEXT("Con un enemigo en la mira buscas una salida a su espalda o en un flanco y golpeas al aparecer. Sin blanco te desplazas hasta 6 m."),
+			 TEXT("Con un enemigo en la mira buscas una salida a su espalda o en un flanco y golpeas al aparecer. Sin blanco te desplazas hasta 6 m. En los dos casos nada te golpea durante 0,3 s."),
 			 TEXT("Apunta al tirador que queda detrás del grupo para cerrar la distancia.")},
 			{TEXT("Corona"),TEXT("Círculo de filos"),TEXT("Daña a todos los rivales cercanos."),TEXT("12 s"),
 			 TEXT("28 por tajo   /   4,5 m"),TEXT("REMATE   ·   84"),

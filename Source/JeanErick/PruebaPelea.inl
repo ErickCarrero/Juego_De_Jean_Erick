@@ -1,5 +1,6 @@
 // Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
-// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] [-PeleaBlink] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] [-PeleaBlink] [-PeleaBasica] [-PeleaDefensa=N] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// Contra Iria, Filo usa también la guardia y el Paso fantasma para bajarla; con -PeleaBasica solo corta y esquiva, como antes.
 // Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
@@ -14,6 +15,8 @@
 			int32 Caso=0, Vez=-1, Nivel=1, Paso=0;
 			bool Activa=false;
 			float Inicio=0, Espera=0, VidaAntes=0, CambioLado=0, Lado=1, Dano=0, EsquivaEn=-1, ErrorHasta=0;
+			bool bParar=false;
+			float Huye=-1;
 			FRotator Error=FRotator::ZeroRotator;
 			FVector LugarJefa=FVector::ZeroVector;
 			int32 Golpes0=0, Tiros=0;
@@ -36,18 +39,19 @@
 		R->Azar.Initialize(Semilla);
 		// Jugador que empieza: reacciona tarde, apunta peor y deja huecos entre ataques.
 		const bool Torpe=FParse::Param(FCommandLine::Get(),TEXT("PeleaTorpe"));
+		const bool Basica=FParse::Param(FCommandLine::Get(),TEXT("PeleaBasica"));
 		int32 Parte=0;
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaParte="),Parte);
 		for(int32 I=0;I<R->Casos.Num();++I) if((I==8)!=(Parte==3) || (Parte<3 && Parte>0 && (I<4)!=(Parte==1))) R->Casos[I].Veces=0;
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
 		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("PeleaArcher"));
-		Despues(1.5f,[this,Arquero,Torpe,R](){
+		Despues(1.5f,[this,Arquero,Torpe,Basica,R](){
 			auto* Primero=GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>();
 			Primero->ElegirArcher(Arquero);
 			Planeta->bSinNuevos=true;
 			R->Espera=GetWorld()->GetTimeSeconds()+1.f;
-			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,Torpe,R](){
+			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,Torpe,Basica,R](){
 				auto* PCN=GetWorld()->GetFirstPlayerController();
 				APawn* P=PCN ? PCN->GetPawn() : nullptr;
 				auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
@@ -85,6 +89,8 @@
 					// Siempre con lo puesto al empezar: sin niveles ni objetos de la pelea anterior.
 					if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
 					K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
+					float DefensaQA=0;
+					if(FParse::Value(FCommandLine::Get(),TEXT("PeleaDefensa="),DefensaQA)) K->DatosProgresion()->FijarBase(UAtributosJE::GetDefensaAttribute(),DefensaQA);
 					R->Rivales.Reset();
 					for(int32 Id:R->Casos[R->Caso].Clases)
 					{
@@ -110,7 +116,7 @@
 						R->Rivales.Add(E);
 					}
 					R->Activa=true; R->Inicio=T; R->VidaAntes=K->VidaActual(); R->Dano=0; R->Golpes0=K->GolpesRecibidos; R->Tiros=0;
-					R->EsquivaEn=-1; R->Volando.Reset(); R->Avisados.Reset();
+					R->EsquivaEn=R->Huye=-1; R->Volando.Reset(); R->Avisados.Reset();
 					return;
 				}
 				++R->Paso;
@@ -132,6 +138,14 @@
 					// Los avisos de la jefa duran un segundo: quien los ve espera al golpe, con su error, en vez de esquivar al principio.
 					if(Avisa && !Antes && R->EsquivaEn>T && Caso.Clases[0]==10)
 						R->EsquivaEn=FMath::Max(R->EsquivaEn,T+E->AvisoRestante()-R->Azar.FRandRange(.02f,.3f));
+					// Unas veces para con la katana y otras esquiva. Del pulso, que no se puede parar, sale andando si lo vio.
+					if(Avisa && !Antes && !Arquero && !Basica && Caso.Clases[0]==10)
+					{
+						const bool Pulso=E->ResumenQA().Contains(TEXT("ataque=3"));
+						R->bParar=!Pulso && R->Azar.FRand()<.4f;
+						if(Pulso && R->EsquivaEn>T) R->Huye=T+R->Azar.FRandRange(.25f,.45f);
+					}
+					if(!Avisa) R->Huye=-1;
 					Antes=Avisa;
 				}
 				if(K->VidaActual()<R->VidaAntes)
@@ -182,21 +196,24 @@
 				PCN->SetControlRotation(Mira);
 				if(T>R->CambioLado) { R->CambioLado=T+R->Azar.FRandRange(.6f,1.5f); R->Lado=R->Azar.FRand()<.5f?-1:1; }
 				const bool Lejos=Arquero || !Caso.Ataca;
-				Boton(EKeys::W,Caso.Ataca && Dist>(Arquero?1000.f:190.f));
-				Boton(EKeys::S,Lejos && Dist<480);
+				const bool Fuera=R->Huye>0 && T>=R->Huye;
+				Boton(EKeys::W,Caso.Ataca && !Fuera && Dist>(Arquero?1000.f:190.f));
+				Boton(EKeys::S,(Lejos && Dist<480) || Fuera);
 				const bool Cruza=Lejos || Dist>330;
 				Boton(EKeys::A,Cruza && R->Lado<0);
 				Boton(EKeys::D,Cruza && R->Lado>0);
 				const int32 J=R->Paso;
 				const bool Alcanza=Arquero || Dist<290;
-				Boton(EKeys::LeftMouseButton,Caso.Ataca && Alcanza && (!Torpe || J%38<24) && J%(Arquero?14:5)<(Arquero?11:2));
-				Boton(EKeys::R,Caso.Ataca && Dist<(Arquero?1500:380) && J%110<3);
+				Boton(EKeys::LeftMouseButton,Caso.Ataca && !Fuera && Alcanza && (!Torpe || J%38<24) && J%(Arquero?14:5)<(Arquero?11:2));
+				Boton(EKeys::R,Caso.Ataca && !Fuera && Dist<(Arquero?1500:380) && J%110<3);
 				// Dos saltos seguidos: con Archer el segundo es un Blink.
 				if(FParse::Param(FCommandLine::Get(),TEXT("PeleaBlink"))) Boton(EKeys::SpaceBar,J%45<2 || (J%45>=4 && J%45<6));
 				const bool Esquiva=R->EsquivaEn>0 && T>=R->EsquivaEn;
-				Boton(EKeys::Q,!Arquero && Esquiva && T<R->EsquivaEn+.17f);
-				Boton(EKeys::C,Caso.Ataca && (Arquero ? Esquiva && T<R->EsquivaEn+.17f && Dist<500 : Dist>550 && J%40<3));
-				if(R->EsquivaEn>0 && T>R->EsquivaEn+.17f) R->EsquivaEn=-1;
+				const bool Para=Esquiva && R->bParar;
+				Boton(EKeys::RightMouseButton,Para && T<R->EsquivaEn+.32f);
+				Boton(EKeys::Q,!Arquero && Esquiva && !Para && T<R->EsquivaEn+.17f);
+				Boton(EKeys::C,Caso.Ataca && (Arquero ? Esquiva && T<R->EsquivaEn+.17f && Dist<500 : (Dist>550 || (!Basica && Caso.Clases[0]==10 && !Fuera && Dist>200 && Blanco->Elevacion()>150.f)) && J%40<3));
+				if(R->EsquivaEn>0 && T>R->EsquivaEn+(Para ? .32f : .17f)) R->EsquivaEn=-1;
 				if(J%140==40 && R->Vez==0) FotoViaje(FString::Printf(TEXT("Pelea_%s_%d"),Caso.Nombre,J));
 			}),.08f,true);
 		});

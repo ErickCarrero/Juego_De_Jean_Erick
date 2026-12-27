@@ -156,7 +156,13 @@ void AExploradorVeta::ProbarAspectos(float Hora)
 	// Primero el invitado sin saldo suficiente (no debe cobrar), luego cada uno el suyo.
 	if(Paso(2,2.5f) && EsInvitado) Mejorar(0);
 	if(Paso(3,4)) { UE_LOG(LogTemp,Display,TEXT("ASPECTO_QA rechazo=%d saldos=%d,%d"),J->MejorasEquipo==0,J->Creditos.X,J->Creditos.Y); if(HasAuthority() && !EsInvitado) J->Creditos.Y=700; }
-	if(Paso(4,5)) Mejorar(EsInvitado?0:1);
+	// -CrucetaQA: la compra buena sale de los botones del mando, sin llamar a la función.
+	static const bool ConCruceta=FParse::Param(FCommandLine::Get(),TEXT("CrucetaQA"));
+	auto* Mando=Cast<APlayerController>(GetOwner());
+	auto Boton=[&](EInputEvent Ev){ if(Mando && GEngine->GameViewport) Mando->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+		EsInvitado?EKeys::Gamepad_DPad_Right:EKeys::Gamepad_DPad_Left,Ev,Ev==IE_Pressed?1.f:0.f,true,FPlatformTime::Cycles64())); };
+	if(ConCruceta) { GuiaCruceta=true; if(ComprasQA==5 && T>5.2f && T<5.5f) Boton(IE_Released); }
+	if(Paso(4,5)) { if(ConCruceta) Boton(IE_Pressed); else Mejorar(EsInvitado?0:1); }
 	if(Paso(5,7))
 	{
 		UE_LOG(LogTemp,Display,TEXT("ASPECTO_QA mejoras=%d local=%d nave=%d saldos=%d,%d"),J->MejorasEquipo,ARestauranteJE::NivelLocal(),ARestauranteJE::NivelNave(),J->Creditos.X,J->Creditos.Y);
@@ -680,7 +686,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(Lleva && K->CargaManual.IsValid() && K->Equipo)
 	{
 		const auto* F=BotinNahra::Buscar(K->CargaManual->Nombre);
-		if(F && F->Equipable() && !(Arquero && F->Id==7) && !K->Equipo->Posee(F->Id) && PC->WasInputKeyJustPressed(EKeys::Y))
+		if(F && F->Equipable() && !(Arquero && F->Id==7) && !K->Equipo->Posee(F->Id) && PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right))
 		{
 			Operar(VestirNahra,nullptr);
 			return;
@@ -703,7 +709,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	{
 		if(PC->WasInputKeyJustPressed(EKeys::U)){SolicitarAporte(Diez);return;}
 		if(PC->WasInputKeyJustPressed(EKeys::I)){SolicitarAporte(Cincuenta);return;}
-		if(PC->WasInputKeyJustPressed(EKeys::O)){SolicitarAporte(Completar);return;}
+		if(PulsoConMando(PC,Cuerpo,EKeys::O,EKeys::Gamepad_DPad_Left)){SolicitarAporte(Completar);return;}
 	}
 	EnMostrador=EnCaja();
 	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
@@ -711,7 +717,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(ZonaRed==2 && AtenderCocina(PC,E)) return;
 	if(EnMostrador && ConVenta)
 	{
-		const bool Crudo=PC->WasInputKeyJustPressed(EKeys::Y) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right);
+		const bool Crudo=PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right);
 		if(E || Crudo){Operar(Crudo?VenderTodo:Vender,nullptr);return;}
 	}
 	if(ZonaRed!=0)

@@ -174,7 +174,7 @@
 {TEXT("Completa"), TEXT("Fullscreen")},
 {TEXT("común"), TEXT("common")},
 {TEXT("Común"), TEXT("Common")},
-{TEXT("Con un enemigo en la mira buscas una salida a su espalda o en un flanco y golpeas al aparecer. Sin blanco te desplazas hasta 6 m."), TEXT("Aim at an enemy to appear behind it or to one side and strike. Without a target you travel up to 6 m.")},
+{TEXT("Con un enemigo en la mira buscas una salida a su espalda o en un flanco y golpeas al aparecer. Sin blanco te desplazas hasta 6 m. En los dos casos nada te golpea durante 0,3 s."), TEXT("Aim at an enemy to appear behind it or to one side and strike. Without a target you travel up to 6 m. Either way, nothing can hit you for 0.3 s.")},
 {TEXT("Confirmar"), TEXT("Confirm")},
 {TEXT("Conseguiste "), TEXT("Acquired ")},
 {TEXT("Conservas: "), TEXT("Kept: ")},
