@@ -92,7 +92,7 @@ _Actualizado: 27-dic-2026, 16:30 (UTC-4) · `main` está en `29baa2e`_
 | Vida del restaurante, archivos nuevos | `VisitasJE.*`, `Arte/Visitantes`, `Content/Personajes/Visitantes`, `Content/Visitantes` |
 | Vida del restaurante, archivos que cambia | `RestauranteJE.*`, `EspacioJE.*`, `ClienteNave.*`, `Comedor.inl`, `CocinaIndividual.inl`, `CocinaJE.inl`, `MenuCocina.h`, `Arte/Clientes/animar.py` |
 | Vida del restaurante, solo una parte del archivo | `RedVeta.*` (fila y autoservicio), `NaveTiendaBlockout.*` (clientes y fila, no `ProbarGalerias`), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una carpeta de `DirectoriesToAlwaysCook`) |
-| Pelea de Iria | Lista provisional: `MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias` |
+| Pelea de Iria | `PruebaPelea.inl`, `Arte/Bestias`. También necesitará partes de `MonstruoPrueba.*` y `Sistema/EnemigoJE.*`, que ahora tiene Astra: no las tocaremos hasta acordarlo |
 | Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE` y `Saved/VI`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -145,7 +145,7 @@ El historial completo está en `git log origin/main`.
 - 27-dic: Trae lo último de `main` (`0f20a3e` o más nuevo) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
 - 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
 - 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
-- 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos vuelven a estar ocupados: retomamos la pelea contra Filo.
+- 27-dic: Vamos a retomar la pelea de Iria contra Filo. Vimos que tienes `MonstruoPrueba.cpp` y `Sistema/EnemigoJE.cpp` para el botín, y las respetamos. ¿Qué funciones de esos dos archivos vas a cambiar, y cuándo crees que las liberas?
 - 27-dic: Hola. Antes de empezar, anota abajo tu tarea, tu rama y lo que vas a tocar. Si ya terminaste cosas en este juego, ponlas en "Terminado".
 
 ---
