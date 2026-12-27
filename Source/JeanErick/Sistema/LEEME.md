@@ -83,6 +83,15 @@ Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el ju
 3. *Guardar en el juego* escribe solo lo que cambió en `Config/DefaultEnemigos.ini`, que todas las copias leen al arrancar.
    Para que le llegue al equipo hay que subir ese archivo con Git.
 
+### Dificultad (`DificultadJE`)
+
+Los datos de los enemigos son los de **Normal**. `FDificultadJE` es una fila de multiplicadores (vida, daño, aviso, pausa, respiro del grupo, proyectil,
+puntería, crecimiento por nivel y oleadas); un modo nuevo es otra fila en `DificultadJE.cpp`. `je.Dificultad 1` (o `-dpcvars=je.Dificultad=1`)
+prueba *Dura*, parecida a la dificultad anterior. PROVISIONAL: falta elegirla en el menú y enviarla en patrulla.
+
+Medirla: `-SinMenu -PruebaPelea [-PeleaArcher] [-PeleaTorpe] [-PeleaNivel=N] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>`
+hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar.
+
 Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
 Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.
 
@@ -239,7 +248,7 @@ Hay dos finales y los dos usan la misma pantalla (`UInterfazJE::PedirCierre`, `S
 - **Cuota fallida:** tras el tercer viaje, la primera orden de despegue avisa cuánto falta y la segunda, dentro de 6 s, cierra la partida (`ANaveTiendaBlockout::FallarCuota`). Se conservan créditos, mejoras y arsenal.
 - **Veta-9 completada:** al volver a Puerto Madera con los siete hitos de la historia (`CelebrarVeta`). Sale una vez por perfil (`FinalN9`) y se puede seguir jugando. En patrulla no aparece.
 
-El daño de los enemigos crece un 5,5 % por nivel hasta el 14 y ahí se detiene. PROVISIONAL. Su vida y las oleadas siguen creciendo.
+El daño de los enemigos crece un 4 % por nivel hasta el 14 y ahí se detiene. PROVISIONAL. Su vida y las oleadas siguen creciendo.
 En Opciones, *Tamaño del texto* agranda toda la interfaz (100, 115 y 130 %). No actúa dentro del editor.
 
 Prueba: `-SinMenu -PruebaCierre -UserDir=<perfil>`, con `-CierreEN` en inglés. Buscar CIERRE_AVISO, CIERRE_FALLO y CIERRE_FINAL con ok=1 y CIERRE_FIN libre=1. Fotos Cierre* en Saved/FotosNave. También muestra las tres jaulas con la criatura viva.

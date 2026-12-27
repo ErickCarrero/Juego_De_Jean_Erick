@@ -50,8 +50,8 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	const bool Toxica=Casta==ECasta::Viuda;
 	Perfil->Nombre=FText::FromString(Jefa?TEXT("NAHRA · MATRIARCA DE LA SIMA"):Toxica?TEXT("Viuda de cobre"):TEXT("Huso"));
 	Perfil->Tipo=Jefa?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::Normal;
-	Perfil->VidaMax=Jefa?3100.f:Toxica?138.f:176.f;
-	Perfil->Velocidad=Jefa?395: Toxica?392:442;
+	Perfil->VidaMax=Jefa?2500.f:Toxica?100.f:125.f;
+	Perfil->Velocidad=Jefa?395: Toxica?370:410;
 	Perfil->RadioCuerpo=Jefa?145:42;
 	Perfil->AltoCuerpo=Jefa?316:91;
 	Perfil->AlturaBarra=Jefa?352:113;
@@ -67,14 +67,14 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->Territorio=Jefa?0:Toxica?4500:5500;
 	Perfil->Aguante=Jefa?480:54;
 	Perfil->ResistenciaEmpuje=Jefa?.94f:.32f;
-	Perfil->PausaEntreAtaques=FVector2D(.37,.72);
+	Perfil->PausaEntreAtaques=FVector2D(.7,1.2);
 	Perfil->ColorSangre=Jefa || Toxica ? FLinearColor(.2f,.62f,.03f) : FLinearColor(.03f,.34f,.5f);
 	auto& Mordida=Perfil->Ataques.AddDefaulted_GetRef();
 	Mordida.Nombre=TEXT("Quelíceros");
 	Mordida.DistanciaParaUsar=Jefa?326:185;
 	Mordida.AlcanceGolpe=Jefa?414:243;
-	Mordida.Dano=Jefa?22:Toxica?9:14;
-	Mordida.Telegrafo=Jefa?.62f:.34f;
+	Mordida.Dano=Jefa?17:Toxica?7:10;
+	Mordida.Telegrafo=Jefa?.72f:.55f;
 	Mordida.Recuperacion=Jefa?.79f:.53f;
 	if(!Jefa) return;
 	auto& Salto=Perfil->Ataques.AddDefaulted_GetRef();
@@ -84,7 +84,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Salto.DistanciaParaUsar=1140;
 	Salto.DistanciaEmbestida=914;
 	Salto.AlcanceGolpe=265;
-	Salto.Dano=18;
+	Salto.Dano=14;
 	Salto.Enfriamiento=6;
 	Salto.Recuperacion=1.35f;
 	auto& Barrido=Perfil->Ataques.AddDefaulted_GetRef();
@@ -94,7 +94,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Barrido.DistanciaParaUsar=466;
 	Barrido.AlcanceGolpe=506;
 	Barrido.Enfriamiento=5;
-	Barrido.Dano=15;
+	Barrido.Dano=12;
 	Barrido.Telegrafo=.95f;
 	Barrido.Recuperacion=1.38f;
 	Perfil->Fases.AddDefaulted_GetRef().UmbralVida=.48f;

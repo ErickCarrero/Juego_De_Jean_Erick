@@ -25,18 +25,18 @@ public:
 	virtual FName ClaveAjustes() const override;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
-	float VidaMax = 300.f;
+	float VidaMax = 200.f;
 
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
-	float Dano = 18.f;
+	float Dano = 10.f;
 
 	/** Segundos que se infla antes de pegar (el aviso visible). */
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
-	float TiempoPreparar = 0.48f;
+	float TiempoPreparar = 0.76f;
 
 	/** Dano que aguanta antes de tambalearse (0 = nunca). */
 	UPROPERTY(EditAnywhere, Category = "Monstruo")
-	float Aguante = 110.f;
+	float Aguante = 85.f;
 
 protected:
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const override;

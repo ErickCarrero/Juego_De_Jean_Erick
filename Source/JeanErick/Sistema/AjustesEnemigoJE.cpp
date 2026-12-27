@@ -154,7 +154,11 @@ namespace
 			else
 				Ataque(TEXT("AlcanceGolpe"), TEXT("Alcance del golpe"), TEXT("Hit reach"), &A::AlcanceGolpe, 50, 4000, 10, TEXT("cm"));
 			if (Disparo)
+			{
+				if (I == 0 && Tira(Tipo))
+					Campo(TEXT("Punteria"), TEXT("Se adelanta a tu carrera"), TEXT("Leads your movement"), &D::Punteria, 0, 1, .05f, TEXT("×"));
 				Ataque(TEXT("VelocidadProyectil"), TEXT("Velocidad del proyectil"), TEXT("Projectile speed"), &A::VelocidadProyectil, 200, 5000, 25, TEXT("cm/s"));
+			}
 			else if (Este.Forma == EFormaAtaqueEnemigoJE::Frontal)
 				Ataque(TEXT("AnchoArco"), TEXT("Puntería (1 = solo al frente)"), TEXT("Arc (1 = straight ahead)"), &A::AnchoArco, -1, 1, .02f);
 			Ataque(TEXT("Telegrafo"), TEXT("Aviso antes de pegar"), TEXT("Wind-up"), &A::Telegrafo, .1f, 5, .02f, TEXT("s"));

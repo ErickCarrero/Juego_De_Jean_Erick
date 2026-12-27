@@ -1,0 +1,184 @@
+// Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
+// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
+		&& !DirectorioVeta.IsEmpty() && Planeta.IsValid() && Base.IsValid())
+	{
+		struct FPelea
+		{
+			struct FCaso { const TCHAR* Nombre; TArray<int32> Clases; float Limite; bool Ataca; int32 Veces; };
+			struct FCuenta { int32 N=0,Ganadas=0,Muertes=0,Golpes=0,Tiros=0; float Tiempo=0,Dano=0; };
+			TArray<FCaso> Casos;
+			TArray<FCuenta> Cuentas;
+			int32 Caso=0, Vez=-1, Nivel=1, Paso=0;
+			bool Activa=false;
+			float Inicio=0, Espera=0, VidaAntes=0, CambioLado=0, Lado=1, Dano=0, EsquivaEn=-1, ErrorHasta=0;
+			FRotator Error=FRotator::ZeroRotator;
+			int32 Golpes0=0, Tiros=0;
+			TSet<FKey> Pulsadas;
+			TSet<AEnemigoJE*> Volando;
+			TMap<AEnemigoJE*,bool> Avisados;
+			TArray<TWeakObjectPtr<AEnemigoJE>> Rivales;
+			FRandomStream Azar;
+			FTimerHandle Timer;
+		};
+		auto R=MakeShared<FPelea>();
+		// 0 Acechador, 1 Fundidor, 2 Polilla, 3 Huso, 4 Viuda, 9 Centinela
+		R->Casos={{TEXT("Acechador"),{0},25,true,4},{TEXT("Fundidor"),{1},25,true,3},{TEXT("Polilla"),{2},25,true,4},{TEXT("Huso"),{3},25,true,3},
+			{TEXT("Grupo"),{0,1,2},40,true,5},{TEXT("Centinela"),{9},70,true,2},
+			{TEXT("PunteriaPolilla"),{2},22,false,1},{TEXT("PunteriaFundidor"),{1},22,false,1}};
+		R->Cuentas.SetNum(R->Casos.Num());
+		int32 Semilla=7;
+		FParse::Value(FCommandLine::Get(),TEXT("PeleaSemilla="),Semilla);
+		FParse::Value(FCommandLine::Get(),TEXT("PeleaNivel="),R->Nivel);
+		R->Azar.Initialize(Semilla);
+		// Jugador que empieza: reacciona tarde, apunta peor y deja huecos entre ataques.
+		const bool Torpe=FParse::Param(FCommandLine::Get(),TEXT("PeleaTorpe"));
+		int32 Parte=0;
+		FParse::Value(FCommandLine::Get(),TEXT("PeleaParte="),Parte);
+		for(int32 I=0;I<R->Casos.Num();++I) if(Parte>0 && (I<4)!=(Parte==1)) R->Casos[I].Veces=0;
+		Base->FijarMundoActual(ANaveBase::MundoMinas);
+		Planeta->MostrarNave(true);
+		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("PeleaArcher"));
+		Despues(1.5f,[this,Arquero,Torpe,R](){
+			auto* Primero=GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>();
+			Primero->ElegirArcher(Arquero);
+			Planeta->bSinNuevos=true;
+			R->Espera=GetWorld()->GetTimeSeconds()+1.f;
+			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,Torpe,R](){
+				auto* PCN=GetWorld()->GetFirstPlayerController();
+				APawn* P=PCN ? PCN->GetPawn() : nullptr;
+				auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
+				if(!K || !Planeta.IsValid()) return;
+				const float T=GetWorld()->GetTimeSeconds();
+				auto Boton=[&](FKey B,bool On){
+					if(R->Pulsadas.Contains(B)==On) return;
+					if(On) R->Pulsadas.Add(B); else R->Pulsadas.Remove(B);
+					PCN->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),
+						B,On?IE_Pressed:IE_Released,On?1.f:0.f,false,FPlatformTime::Cycles64()));
+				};
+				auto Soltar=[&](){ for(auto B:R->Pulsadas.Array()) Boton(B,false); };
+				if(!R->Activa)
+				{
+					if(T<R->Espera || K->EstaMuerto()) return;
+					++R->Vez;
+					while(R->Casos.IsValidIndex(R->Caso) && R->Vez>=R->Casos[R->Caso].Veces) { R->Vez=0; ++R->Caso; }
+					if(!R->Casos.IsValidIndex(R->Caso))
+					{
+						for(int32 I=0;I<R->Casos.Num();++I)
+						{
+							const auto& C=R->Cuentas[I];
+							const float N=FMath::Max(1,C.N);
+							UE_LOG(LogTemp,Display,TEXT("PELEA_RESUMEN archer=%d nivel=%d %s n=%d ganadas=%d muertes=%d tiempo=%.1f golpes=%.1f dano=%.0f tiros=%d acierto=%.0f%%"),
+								K->EsArcher(),R->Nivel,R->Casos[I].Nombre,C.N,C.Ganadas,C.Muertes,C.Tiempo/N,C.Golpes/N,C.Dano/N,C.Tiros,C.Tiros?100.f*C.Golpes/C.Tiros:0.f);
+						}
+						GetWorldTimerManager().ClearTimer(R->Timer);
+						GEngine->Exec(GetWorld(),TEXT("quit"));
+						return;
+					}
+					for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) It->Destroy();
+					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(2690,-240,105)),Planeta->GetActorRotation());
+					// Siempre con lo puesto al empezar: sin niveles ni objetos de la pelea anterior.
+					if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
+					K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
+					R->Rivales.Reset();
+					for(int32 Id:R->Casos[R->Caso].Clases)
+					{
+						// Un sitio a la vista, entre 6 y 11 m, con suelo hasta alli.
+						FVector Meta=FVector::ZeroVector;
+						bool Hay=false;
+						for(int32 I=0;I<90 && !Hay;++I)
+						{
+							Meta=P->GetActorLocation()+FRotator(0,R->Azar.FRandRange(-180,180),0).Vector()*R->Azar.FRandRange(I<60?600:350,1100);
+							Hay=Planeta->PasoNidoQA(P,Meta);
+							for(auto& O:R->Rivales) if(O.IsValid() && FVector::Dist2D(O->GetActorLocation(),Meta)<230) Hay=false;
+						}
+						if(!Hay) { UE_LOG(LogTemp,Warning,TEXT("PELEA sin sitio")); continue; }
+						const FTransform Sitio((P->GetActorLocation()-Meta).GetSafeNormal2D().Rotation(),Meta-FVector(0,0,60),FVector(Id==9?1.45f:1.f));
+						UClass* Clase=Id==1?AFundidorVeta::StaticClass():Id==2?APolillaVeta::StaticClass():Id==3||Id==4?AAracnidoVeta::StaticClass():AMonstruoPrueba::StaticClass();
+						auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clase,Sitio,Planeta.Get(),nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+						if(Id==9) CastChecked<AMonstruoPrueba>(E)->RangoVeta=ETipoEnemigoJE::MiniJefe;
+						if(Id==3 || Id==4) CastChecked<AAracnidoVeta>(E)->Casta=Id==3?AAracnidoVeta::ECasta::Huso:AAracnidoVeta::ECasta::Viuda;
+						E->FinishSpawning(Sitio);
+						E->EscalarNivel(R->Nivel);
+						R->Rivales.Add(E);
+					}
+					R->Activa=true; R->Inicio=T; R->VidaAntes=K->VidaActual(); R->Dano=0; R->Golpes0=K->GolpesRecibidos; R->Tiros=0;
+					R->EsquivaEn=-1; R->Volando.Reset(); R->Avisados.Reset();
+					return;
+				}
+				++R->Paso;
+				const auto& Caso=R->Casos[R->Caso];
+				AEnemigoJE* Blanco=nullptr;
+				float Dist=1.e6;
+				for(auto& W:R->Rivales)
+				{
+					AEnemigoJE* E=W.Get();
+					if(!E || !E->EstaVivo()) continue;
+					const float D=P->GetDistanceTo(E);
+					if(D<Dist) { Dist=D; Blanco=E; }
+					if(E->EnVuelo() && !R->Volando.Contains(E)) { R->Volando.Add(E); ++R->Tiros; }
+					if(!E->EnVuelo()) R->Volando.Remove(E);
+					// Ve el aviso y reacciona tarde, y no siempre.
+					const bool Avisa=E->EstaPreparando();
+					bool& Antes=R->Avisados.FindOrAdd(E);
+					if(Avisa && !Antes && R->Azar.FRand()<(Torpe?.35f:.5f)) R->EsquivaEn=T+(Torpe?R->Azar.FRandRange(.34f,.58f):R->Azar.FRandRange(.24f,.42f));
+					Antes=Avisa;
+				}
+				if(K->VidaActual()<R->VidaAntes)
+				{
+					// Quien pega: el que estaba atacando o con un tiro en el aire hace un instante.
+					FString Quien;
+					for(auto& W:R->Rivales) if(W.IsValid() && T-W->HoraAtaque<2.2f) Quien+=W->ClaveAjustes().ToString()+TEXT(" ");
+					UE_LOG(LogTemp,Display,TEXT("PELEA_GOLPE %.0f %s"),R->VidaAntes-K->VidaActual(),*Quien);
+				}
+				R->Dano+=FMath::Max(0.f,R->VidaAntes-K->VidaActual());
+				if(!Caso.Ataca && !K->EstaMuerto()) K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
+				R->VidaAntes=K->VidaActual();
+				const bool Muerto=K->EstaMuerto();
+				if(Muerto || !Blanco || T-R->Inicio>Caso.Limite)
+				{
+					Soltar();
+					auto& C=R->Cuentas[R->Caso];
+					const int32 G=K->GolpesRecibidos-R->Golpes0;
+					++C.N; C.Ganadas+=!Muerto && !Blanco; C.Muertes+=Muerto; C.Tiempo+=T-R->Inicio; C.Golpes+=G; C.Dano+=R->Dano; C.Tiros+=R->Tiros;
+					UE_LOG(LogTemp,Display,TEXT("PELEA %s gana=%d muere=%d t=%.1f golpes=%d dano=%.0f tiros=%d"),Caso.Nombre,!Muerto && !Blanco,Muerto,T-R->Inicio,G,R->Dano,R->Tiros);
+					R->Activa=false;
+					R->Espera=T+1.2f;
+					return;
+				}
+				FVector A,B; float Radio=0;
+				FVector Punto=Blanco->GetActorLocation()+FVector(0,0,80);
+				if(Blanco->CuerpoGolpeJE(A,B,Radio)) Punto=(A+B)*.5;
+				FVector Camara; FRotator Vista;
+				PCN->GetPlayerViewPoint(Camara,Vista);
+				if(T>R->ErrorHasta)
+				{
+					R->ErrorHasta=T+R->Azar.FRandRange(.25f,.6f);
+					R->Error=FRotator(R->Azar.FRandRange(-1.6f,1.6f),R->Azar.FRandRange(-2.6f,2.6f),0)*(Torpe?1.7f:1.f);
+				}
+				const FRotator Meta=(Punto-(Arquero?Camara:P->GetActorLocation())).Rotation()+R->Error;
+				FRotator Mira=FMath::RInterpTo(PCN->GetControlRotation(),Meta,.08f,9.f);
+				Mira.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Mira.Pitch),-35.,25.);
+				PCN->SetControlRotation(Mira);
+				if(T>R->CambioLado) { R->CambioLado=T+R->Azar.FRandRange(.6f,1.5f); R->Lado=R->Azar.FRand()<.5f?-1:1; }
+				const bool Lejos=Arquero || !Caso.Ataca;
+				Boton(EKeys::W,Caso.Ataca && Dist>(Arquero?1000.f:190.f));
+				Boton(EKeys::S,Lejos && Dist<480);
+				const bool Cruza=Lejos || Dist>330;
+				Boton(EKeys::A,Cruza && R->Lado<0);
+				Boton(EKeys::D,Cruza && R->Lado>0);
+				const int32 J=R->Paso;
+				const bool Alcanza=Arquero || Dist<290;
+				Boton(EKeys::LeftMouseButton,Caso.Ataca && Alcanza && (!Torpe || J%38<24) && J%(Arquero?14:5)<(Arquero?11:2));
+				Boton(EKeys::R,Caso.Ataca && Dist<(Arquero?1500:380) && J%110<3);
+				const bool Esquiva=R->EsquivaEn>0 && T>=R->EsquivaEn;
+				Boton(EKeys::Q,!Arquero && Esquiva && T<R->EsquivaEn+.17f);
+				Boton(EKeys::C,Caso.Ataca && (Arquero ? Esquiva && T<R->EsquivaEn+.17f && Dist<500 : Dist>550 && J%40<3));
+				if(R->EsquivaEn>0 && T>R->EsquivaEn+.17f) R->EsquivaEn=-1;
+				if(J%140==40 && R->Vez==0) FotoViaje(FString::Printf(TEXT("Pelea_%s_%d"),Caso.Nombre,J));
+			}),.08f,true);
+		});
+	}
+#endif

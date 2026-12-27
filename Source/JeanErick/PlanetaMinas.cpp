@@ -1,4 +1,5 @@
 #include "PlanetaMinas.h"
+#include "DificultadJE.h"
 #include "IdiomaJE.h"
 #include "EfectosFab.h"
 #include "Distrito.h"
@@ -2317,7 +2318,7 @@ void APlanetaMinas::Reforzar(float Dt,APawn* P,FVector Pie,int32 Jugadores)
 	if(bSinNuevos) return;
 	ProximaOla-=Dt;
 	if(ProximaOla>0 || AnclasFauna.IsEmpty()) return;
-	ProximaOla=FMath::Max(12.f,23.f-Nivel)+AzarFauna.FRandRange(0.f,4.f);
+	ProximaOla=FMath::Max(DificultadJE::Actual().OleadaMinima,DificultadJE::Actual().Oleada-Nivel)+AzarFauna.FRandRange(0.f,4.f);
 	Monstruos.RemoveAll([](const auto& M){return !M.IsValid();});
 	int32 Cerca=0, Total=0, Nuevos=0;
 	++TurnoOla;

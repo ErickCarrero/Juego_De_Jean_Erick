@@ -1,5 +1,6 @@
 #include "EnemigoJE.h"
 #include "AjustesEnemigoJE.h"
+#include "DificultadJE.h"
 #include "DrawDebugHelpers.h"
 #include "../IdiomaJE.h"
 #include "EfectosFab.h"
@@ -103,7 +104,7 @@ void AEnemigoJE::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 float AEnemigoJE::VidaMaxima() const
 {
-	return DatosEnUso ? DatosEnUso->VidaMax*(1.f+.12f*(NivelVeta-1)) : 1.f;
+	return DatosEnUso ? DatosEnUso->VidaMax*DificultadJE::Actual().Vida*(1.f+DificultadJE::Actual().VidaPorNivel*(NivelVeta-1)) : 1.f;
 }
 
 void AEnemigoJE::EscalarNivel(int32 Nuevo)
@@ -182,7 +183,7 @@ void AEnemigoJE::BeginPlay()
 	Casa = GetActorLocation();
 	bFaunaLocal = bNavegaSiempre || Cast<APlanetaMinas>(GetOwner());
 	DestinoRonda = ControlAvance = Casa;
-	if(HasAuthority()) Vida = DatosEnUso->VidaMax;
+	if(HasAuthority()) Vida = VidaMaxima();
 	AguanteActual = DatosEnUso->Aguante;
 	ListoEn.Init(0.f, DatosEnUso->Ataques.Num());
 	Reloj = FMath::FRandRange(0.f, 1.f);
@@ -308,8 +309,11 @@ static TAutoConsoleVariable<int32> MaxTiradoresJE(TEXT("je.MaxRango"),1,TEXT("Tu
 bool AEnemigoJE::TurnoLibre(APawn* Jugador) const
 {
 	int32 Libres = (UsaProyectilVeta() ? MaxTiradoresJE : MaxCercanosJE).GetValueOnGameThread();
+	// En grupo no llueven golpes a la vez: tras el ataque de uno, los demas esperan un respiro. Los jefes van a su ritmo.
+	const double Desde = Tipo()==ETipoEnemigoJE::Normal ? GetWorld()->GetTimeSeconds()-DificultadJE::Actual().Respiro : TNumericLimits<double>::Max();
 	for (TActorIterator<AEnemigoJE> It(GetWorld()); It; ++It)
 	{
+		if (*It!=this && It->Objetivo.Get()==Jugador && It->EstaVivo() && It->HoraAtaque>Desde) return false;
 		if (It->Objetivo.Get()!=Jugador || It->UsaProyectilVeta()!=UsaProyectilVeta()) continue;
 		if (It->EstaPreparando() || It->Estado==EEstadoEnemigoJE::Atacando || It->EnVuelo())
 			if (--Libres <= 0) return false;
@@ -982,7 +986,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if (Reloj <= 0.f)
 		{
 			Estado = EEstadoEnemigoJE::Persiguiendo;
-			Reloj = FMath::FRandRange(DatosEnUso->PausaEntreAtaques.X, DatosEnUso->PausaEntreAtaques.Y);
+			Reloj = FMath::FRandRange(DatosEnUso->PausaEntreAtaques.X, DatosEnUso->PausaEntreAtaques.Y) * DificultadJE::Actual().Pausa;
 		}
 		break;
 
@@ -1042,8 +1046,9 @@ void AEnemigoJE::EmpezarAtaque(int32 i)
 {
 	const FAtaqueEnemigoJE& A = DatosEnUso->Ataques[i];
 	Elegido = i;
+	HoraAtaque = GetWorld()->GetTimeSeconds();
 	Estado = EEstadoEnemigoJE::Telegrafiando;
-	TelegrafoTotal = A.Telegrafo * MultFase(2);
+	TelegrafoTotal = A.Telegrafo * MultFase(2) * DificultadJE::Actual().Aviso;
 	Reloj = TelegrafoTotal;
 	ListoEn[i] = Tiempo + TelegrafoTotal + A.Enfriamiento;
 	AlEmpezarAtaque(A);
@@ -1094,8 +1099,8 @@ void AEnemigoJE::AplicarImpacto(APawn* Jugador, const FAtaqueEnemigoJE& A)
 {
 	if(!HasAuthority() || !IsValid(Jugador)) return;
 	// PROVISIONAL: el daño deja de crecer en el nivel 14 (unos 20 min). Con 100 de vida, un enemigo normal
-	// necesita siempre tres golpes; a partir de ahí la dificultad sube solo con su vida y las oleadas.
-	const float Dano = A.Dano * MultFase(1) * (1.f+.055f*(FMath::Min(NivelVeta,14)-1));
+	// necesita siempre varios golpes; a partir de ahí la dificultad sube solo con su vida y las oleadas.
+	const float Dano = A.Dano * MultFase(1) * DificultadJE::Actual().Dano * (1.f+DificultadJE::Actual().DanoPorNivel*(FMath::Min(NivelVeta,14)-1));
 	for (UKitFilo* Kit : UKitFilo::Kits())
 	{
 		if (Kit->GetOwner() == Jugador)

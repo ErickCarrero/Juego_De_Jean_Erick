@@ -4153,6 +4153,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	// animacion de instalacion, panel de mejoras y consola. Quedan en Saved/FotosNave y el juego se cierra solo.
 	FString DirectorioVeta;
 #include "PruebaNido.inl"
+#include "PruebaPelea.inl"
 	if(FParse::Param(FCommandLine::Get(),TEXT("ValidarVeta")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta) && Planeta.IsValid() && Base.IsValid())
 	{
 		auto* PCV=GetWorld()->GetFirstPlayerController();

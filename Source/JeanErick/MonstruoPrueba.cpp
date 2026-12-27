@@ -1,4 +1,5 @@
 #include "MonstruoPrueba.h"
+#include "DificultadJE.h"
 #include "FaunaAnimInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "PlanetaMinas.h"
@@ -478,11 +479,11 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->Aguante = Aguante;
 	Dd->ColorSangre=FLinearColor(.08f,.65f,.16f);
 	Dd->DuracionStagger = 1.4f;
-	Dd->Velocidad = 373.f;
+	Dd->Velocidad = 345.f;
 	Dd->Giro = 14.f;
 	Dd->RadioCuerpo = 51.f;
 	Dd->AltoCuerpo = 155.f;
-	Dd->PausaEntreAtaques = FVector2D(.18f,.39f);
+	Dd->PausaEntreAtaques = FVector2D(.6f,1.1f);
 	Dd->RadioDeteccion = 2200.f;
 	Dd->RadioOlvido = 3300.f;
 	// PROVISIONAL: percepcion y persecucion. Se ajustan en vivo con F7 > Enemigos.
@@ -501,7 +502,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		const bool Aire=EsVoladorVeta();
 		Dd->BancoAudio=Aire ? TEXT("Polilla") : TEXT("Fundidor");
 		Dd->Nombre=FText::FromString(Aire ? TEXT("Polilla de geoda") : TEXT("Fundidor de veta"));
-		Dd->VidaMax=Aire ? 115 : 215;
+		Dd->VidaMax=Aire ? 80 : 150;
 		Dd->ColorSangre=Aire ? FLinearColor(.3f,.72f,1.f) : FLinearColor(.95f,.12f,.012f);
 		Dd->Velocidad=Aire ? 362.f : 265.f;
 		Dd->RadioCuerpo=Aire ? 37.f : 53.f;
@@ -521,10 +522,10 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		Tiro.Nombre=Aire ? TEXT("Aguja de cuarzo") : TEXT("Escoria");
 		Tiro.Forma=EFormaAtaqueEnemigoJE::Frontal;
 		Tiro.AlcanceGolpe=Tiro.DistanciaParaUsar=Aire ? 1320.f : 1090.f;
-		Tiro.VelocidadProyectil=Aire ? 1500.f : 1130.f;
-		Tiro.Dano=Aire ? 13.f : 20.f;
-		Tiro.Telegrafo=Aire ? .42f : .62f;
-		Tiro.Enfriamiento=Aire ? 1.85f : 2.25f;
+		Tiro.VelocidadProyectil=Aire ? 950.f : 850.f;
+		Tiro.Dano=Aire ? 9.f : 14.f;
+		Tiro.Telegrafo=Aire ? .7f : .85f;
+		Tiro.Enfriamiento=Aire ? 3.f : 3.2f;
 		Tiro.Recuperacion=.48f;
 		Tiro.ColorAviso=Aire ? FLinearColor(.02f,.8f,1.f) : FLinearColor(1.f,.25f,.025f);
 		Dd->Ataques.Add(Tiro);
@@ -547,17 +548,17 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Salto.Forma=EFormaAtaqueEnemigoJE::Embestida;
 	Salto.DistanciaParaUsar=538.f;
 	Salto.DistanciaEmbestida=465.f;
-	Salto.Telegrafo=.56f;
+	Salto.Telegrafo=.75f;
 	Salto.Dano=Dano*1.36f;
 	Salto.Recuperacion=.81f;
-	Salto.Enfriamiento=3.9f;
+	Salto.Enfriamiento=5.f;
 	Salto.ColorAviso=Golpe.ColorAviso;
 	Dd->Ataques.Add(Salto);
 	if(RangoVeta==ETipoEnemigoJE::Normal) return;
 	const bool Reina=RangoVeta==ETipoEnemigoJE::Jefe;
 	Dd->Tipo=RangoVeta;
 	Dd->Nombre=FText::FromString(Reina ? TEXT("Iria · Matriarca de la veta") : TEXT("Centinela del taladro"));
-	Dd->VidaMax=Reina ? 3200 : 1450;
+	Dd->VidaMax=Reina ? 2600 : 1200;
 	Dd->ResistenciaAturdir=Reina ? .65f : .38f;
 	Dd->Aguante=Reina ? 380 : 240;
 	Dd->RadioDeteccion=Reina ? 2600 : 1800;
@@ -569,19 +570,19 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->Giro=14;
 	// El coloso mide más de dos metros: la zona que recibe golpes llega hasta los hombros.
 	if(!Reina) { Dd->RadioCuerpo=58.f; Dd->AltoCuerpo=196.f; Dd->AlturaBarra=236.f; }
-	Dd->PausaEntreAtaques=FVector2D(.09f,.21f);
+	Dd->PausaEntreAtaques=FVector2D(.5f,.9f);
 	Dd->Ataques[0].Nombre=TEXT("Tijera de obsidiana");
-	Dd->Ataques[0].Telegrafo=.49f;
+	Dd->Ataques[0].Telegrafo=.65f;
 	Dd->Ataques[0].Recuperacion=.43f;
 	Dd->Ataques[1].Nombre=TEXT("Carga perforante");
-	Dd->Ataques[1].Dano=Reina ? 28 : 22;
+	Dd->Ataques[1].Dano=Reina ? 21 : 17;
 	Dd->Ataques[1].Recuperacion=.65f;
 	Dd->Ataques[1].Enfriamiento=3.25f;
-	Dd->Ataques[1].Telegrafo=.72f;
+	Dd->Ataques[1].Telegrafo=.88f;
 	Dd->Ataques[1].ColorAviso=FLinearColor(1,.25f,.03f);
 	Dd->Ataques[0].AlcanceGolpe=Reina ? 290 : 238;
 	Dd->Ataques[0].DistanciaParaUsar=Reina ? 233 : 196;
-	Dd->Ataques[0].Dano=Reina ? 24 : 20;
+	Dd->Ataques[0].Dano=Reina ? 18 : 15;
 	Dd->Ataques[1].DistanciaEmbestida=Reina ? 575 : 425;
 	Dd->Ataques[1].DistanciaParaUsar=Reina ? 660 : 505;
 	FFaseEnemigoJE Ira;
@@ -603,9 +604,9 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Tiro.DistanciaMinima=480;
 	Tiro.DistanciaParaUsar=Reina ? 1520:1360;
 	Tiro.AlcanceGolpe=Tiro.DistanciaParaUsar+100;
-	Tiro.VelocidadProyectil=940.f;
+	Tiro.VelocidadProyectil=850.f;
 	Tiro.Telegrafo=.92f;
-	Tiro.Dano=Reina ? 20:16;
+	Tiro.Dano=Reina ? 15:12;
 	Tiro.Recuperacion=.52f;
 	Tiro.Enfriamiento=3.6f;
 	Tiro.ColorAviso=FLinearColor(.82f,.16f,1);
@@ -617,7 +618,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Onda.DistanciaParaUsar=330;
 	Onda.AlcanceGolpe=Reina ? 425 : 365;
 	Onda.Telegrafo=1.23f;
-	Onda.Dano=Reina ? 32 : 25;
+	Onda.Dano=Reina ? 24 : 19;
 	Onda.Peso=2;
 	Onda.Enfriamiento=5;
 	Onda.bBloqueable=false;
@@ -815,7 +816,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 		if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,90),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
 		Salva=A;
 		SalvaAcerto=false;
-		const float Rapidez=A.VelocidadProyectil+75*FaseJefe;
+		const float Rapidez=A.VelocidadProyectil*DificultadJE::Actual().Proyectil+75*FaseJefe;
 		for(int32 I=0;I<Dardos.Num();++I)
 		{
 			if(!Dardos[I].IsValid() || (I>0 && FaseJefe==0)) continue;
@@ -830,7 +831,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 	if(!UsaProyectilVeta() || !ProyectilVeta) return;
 	const FVector Boca=GetActorTransform().TransformPosition(EsVoladorVeta() ? FVector(42,0,52) : FVector(73,0,72));
 	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
-	const float Rapidez=FMath::Max(1.f,A.VelocidadProyectil);
+	const float Rapidez=FMath::Max(1.f,A.VelocidadProyectil*DificultadJE::Actual().Proyectil);
 	// Corregir solo al salir de la boca. Desde aquí la trayectoria queda fija y se puede esquivar.
 	if(APawn* Presa=PresaVeta())
 	{
@@ -840,7 +841,7 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 		if(!GetWorld()->LineTraceTestByChannel(Boca,Ahora,ECC_Visibility,Q))
 		{
 			const double VueloEstimado=FMath::Min(.64,FVector::Dist(Boca,Ahora)/Rapidez);
-			const FVector Previsto=Ahora+Presa->GetVelocity().GetClampedToMaxSize(590.)*VueloEstimado*.84;
+			const FVector Previsto=Ahora+Presa->GetVelocity().GetClampedToMaxSize(590.)*VueloEstimado*FMath::Min(1.f,D()->Punteria*DificultadJE::Actual().Punteria);
 			BlancoVeta=GetWorld()->LineTraceTestByChannel(Boca,Previsto,ECC_Visibility,Q) ? Ahora:Previsto;
 		}
 	}
@@ -856,7 +857,7 @@ void AMonstruoPrueba::MostrarDisparo_Implementation(FVector_NetQuantize10 Boca,F
 
 void AMonstruoPrueba::IniciarDisparo(FVector Boca,FVector Blanco,float Alcance)
 {
-	const float Rapidez=D() && !D()->Ataques.IsEmpty() ? FMath::Max(1.f,D()->Ataques[0].VelocidadProyectil) : 1130.f;
+	const float Rapidez=D() && !D()->Ataques.IsEmpty() ? FMath::Max(1.f,D()->Ataques[0].VelocidadProyectil*DificultadJE::Actual().Proyectil) : 850.f;
 	VelVeta=(Blanco-Boca).GetSafeNormal()*Rapidez;
 	ProyectilVeta->SetWorldScale3D(FVector(PielFauna?1.1:.29));
 	VidaProyectil=Alcance/Rapidez;

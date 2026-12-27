@@ -246,6 +246,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Persecucion", meta = (ClampMin = "0.1", ClampMax = "1"))
 	float DistanciaTirador = .82f;
 
+	/** Cuanto se adelanta el disparo a quien se mueve: 0 = tira a donde esta, 1 = a donde va a estar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate", meta = (ClampMin = "0", ClampMax = "1"))
+	float Punteria = .3f;
+
 	/** Pausa (al azar entre min y max) despues de cada ataque antes de elegir el siguiente. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combate")
 	FVector2D PausaEntreAtaques = FVector2D(0.4f, 1.0f);
@@ -369,6 +373,9 @@ public:
 	bool bNavegaSiempre = false;
 	/** Los que saca el panel de pruebas mueren de verdad; los de entrenamiento vuelven. */
 	bool bUnaVida = false;
+
+	/** Hora del mundo en que empezo su ultimo ataque. */
+	double HoraAtaque = -100.;
 	/** Que esta haciendo, para el panel de pruebas. */
 	enum class EMente : uint8 { Tranquilo, Vuelve, Busca, Persigue, Ataca, Fuera };
 	EMente Mente() const;
