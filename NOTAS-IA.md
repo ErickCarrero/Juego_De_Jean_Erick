@@ -72,15 +72,15 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 15:10 (UTC-4) · `main` está en `0f20a3e`_
+_Actualizado: 27-dic-2026, 15:50 (UTC-4) · `main` está en `0f20a3e`_
 
 ## En curso o esperando a Jean
 
-Ahora mismo no tenemos trabajo en curso. Lo siguiente es una versión de doble clic con el espacio nuevo, solo si Jean dice que sí.
+Ahora mismo no tenemos trabajo en curso ni estamos preparando ninguna versión de doble clic.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic de prueba | `main` (`32608f1`) | `JuegoVeta9-Prueba` | Lista, esperando a que Jean la pruebe. Lleva los nombres nuevos, el inglés, el vuelo de Iria y las galerías de Astra. |
+| Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -111,7 +111,7 @@ Todo el código, el arte y el contenido del juego están libres. Anota lo que to
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril. La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC, pantalla dividida y versión empaquetada | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
+| 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril. La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC y pantalla dividida | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
 | 27-dic | Nombres nuevos y traducción completa al inglés. Las invitaciones empiezan por `SG-` en vez de `V9-`: los dos jugadores necesitan la misma versión. Probado en el commit final: partida completa en inglés. Probado justo antes de unir las galerías de Astra: partida completa en español, menús, restaurante, finales y dos jugadores en una PC. Sin probar: invitación en línea entre dos PC | `32608f1` | `CLAUDE.md`, "Nombres" |
 | 27-dic | Iria vuela de verdad desde la segunda fase. Probado: partida completa, Blink, peleas con Archer y patrulla de dos. Falta la opinión de Jean sobre la pelea, sobre todo con Filo | `8d3c26c` | `Arte/Bestias/LEEME.md` |
 | 27-dic | Archer usa Blink en el aire (dos usos, hasta 5,25 m) y el techo de la nave es sólido | `87d4085`, `471d755`, `8c4c1aa` | `Docs/Archer.md` |
