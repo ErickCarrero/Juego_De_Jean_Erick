@@ -47,7 +47,7 @@ async function main(){
  const io=createInterface({input:process.stdin,output:process.stdout});
  const args=[];
  try{
-  console.log('VETA-9  /  ÚLTIMO TURNO     Patrulla cooperativa para dos\n1  Crear partida\n2  Unirse a partida');
+  console.log('SUSPICIOUS GOODS     Patrulla cooperativa para dos\n1  Crear partida\n2  Unirse a partida');
   const modo=(await io.question('Elige 1 o 2 > ')).trim();
   const clase=(await io.question('Personaje: 1 Filo / 2 Archer > ')).trim()||modo;
   if(!['1','2'].includes(clase))throw Error('Personaje inválido.');

@@ -8,7 +8,7 @@ En el comparador local, elige entre Filo y Archer y usa las flechas para recorre
 
 La vagoneta pequeña tiene seis alojamientos, un borde tapizado para el pasajero y una bocina de pera al lado del manillar. Los discos de rodadura quedan a 70 cm del centro. El pivote animado sigue a 57 cm, con la diferencia de 13 cm modelada en la propia rueda. El radio nominal sigue en 21 cm.
 
-Los cuatro almacenes operativos tienen esmalte azul y dos flechas de luz turquesa enfrentadas. Las otras diez tolvas llevan mena violeta, escombro oscuro o un cierre cruzado. Cuatro cajas que en la explanada parecían suspendidas sobre las ruedas ahora tienen cuna de acero, cojinetes, ejes, ballestas y costillas. Las marcas V9 son pintura en la chapa.
+Los cuatro almacenes operativos tienen esmalte azul y dos flechas de luz turquesa enfrentadas. Las otras diez tolvas llevan mena violeta, escombro oscuro o un cierre cruzado. Cuatro cajas que en la explanada parecían suspendidas sobre las ruedas ahora tienen cuna de acero, cojinetes, ejes, ballestas y costillas. Las marcas N9 (Nadir, antes V9) son pintura en la chapa.
 
 - `CarretillaJE.cpp` elige el carro, sus ruedas y sus sombras. Se mantienen la suspensión, los controles, el asiento, las velocidades y los puntos de carga.
 - `PlanetaMinas.cpp` usa ocho grupos de instancias a partir de `PosicionesRemache.inl`. La tolva original invisible conserva su colisión. Los nuevos modelos se montan sin colisión.

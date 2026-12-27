@@ -626,7 +626,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 				Partida->EmpezarPartida();
 				if (bTenia)
 				{
-					Mensaje(TEXT("Partida perdida · El arsenal de Veta se conserva"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
+					Mensaje(TEXT("Partida perdida · Tu arsenal se conserva"), FLinearColor(1.f, 0.45f, 0.35f), 2.5f);
 				}
 			}
 			FijarVida(VidaMaxima());
@@ -2860,10 +2860,10 @@ FText UKitFilo::DestinoMuerte() const
 {
 	switch (ZonaMuerte)
 	{
-	case EZona::Sala: return FText::FromString(TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"));
-	case EZona::Veta: return FText::FromString(TEXT("Reapareces en la rampa de Veta-9"));
-	case EZona::Nave: return FText::FromString(TEXT("Reapareces en la nave"));
-	default: return FText::FromString(TEXT("Reapareces en la tienda"));
+	case EZona::Sala: return IdiomaJE::Texto(TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"));
+	case EZona::Veta: return IdiomaJE::Texto(TEXT("Reapareces en la rampa de la Mina Tragahombres"));
+	case EZona::Nave: return IdiomaJE::Texto(TEXT("Reapareces en la nave"));
+	default: return IdiomaJE::Texto(TEXT("Reapareces en la tienda"));
 	}
 }
 

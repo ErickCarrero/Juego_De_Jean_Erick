@@ -180,9 +180,9 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	{
 		const bool Aqui=Puesto==(R.Paso?1:2);
 		const bool Hay=Ingrediente || DelMorral>=0;
-		if(!Hay) AyudaCarretilla=R.Hongo?(EN?TEXT("Missing: Glowing mushroom · Hunt Moths in Veta-9"):TEXT("Falta: Hongo brillante · Lo deja la Polilla en Veta-9")):
-			R.Huevo?(EN?TEXT("Missing: Bug egg · Hunt Stalkers in Veta-9"):TEXT("Falta: Huevo de bicho · Lo deja el Acechador en Veta-9")):
-			(EN?TEXT("Missing: Smelter ember · Hunt Smelters in Veta-9"):TEXT("Falta: Brasa de fundidor · La deja el Fundidor en Veta-9"));
+		if(!Hay) AyudaCarretilla=R.Hongo?(EN?TEXT("Missing: Glowing mushroom · Hunt Moths on Nadir"):TEXT("Falta: Hongo brillante · Lo deja la Polilla en Nadir")):
+			R.Huevo?(EN?TEXT("Missing: Bug egg · Hunt Stalkers on Nadir"):TEXT("Falta: Huevo de bicho · Lo deja el Acechador en Nadir")):
+			(EN?TEXT("Missing: Smelter ember · Hunt Smelters on Nadir"):TEXT("Falta: Brasa de fundidor · La deja el Fundidor en Nadir"));
 		else if(!Aqui) AyudaCarretilla=R.Paso?(EN?TEXT("Prep first"):TEXT("Ve a Preparar")):(EN?TEXT("Use blender"):TEXT("Ve a Licuar"));
 		else AyudaCarretilla=R.Paso?(EN?TEXT("[E] Prepare"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
 		AyudaCarretilla+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");

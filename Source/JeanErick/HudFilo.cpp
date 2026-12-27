@@ -558,7 +558,7 @@ void SObjetoJE::Construct(const FArguments& InArgs)
 		FString Iniciales;
 		if (O)
 		{
-			O->Nombre.ToString().ParseIntoArrayWS(Palabras);
+			IdiomaJE::Tr(O->Nombre.ToString()).ParseIntoArrayWS(Palabras);
 		}
 		for (const FString& P : Palabras)
 		{
@@ -1145,9 +1145,9 @@ void SHudFilo::RefrescarObjetivos()
 	FString ObjetivoVeta, Guia, Cuenta, EstadoCuota, Recibo;
 	float FraccionCuota=0.f;
 	const auto Zona=Kit.IsValid() && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
-	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("VETA-9  /  MINA ABANDONADA") :
+	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("NADIR  /  MINA TRAGAHOMBRES") :
 		Zona==UKitFilo::EZona::Sala ? TEXT("ENTRENAMIENTO") :
-		Zona==UKitFilo::EZona::Nave ? TEXT("NAVE") : TEXT("PUERTO MADERA");
+		Zona==UKitFilo::EZona::Nave ? TEXT("NAVE") : TEXT("PUERTO DUDOSO");
 	if (Kit.IsValid() && Kit->GetWorld())
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
@@ -1261,7 +1261,7 @@ void SHudFilo::RefrescarObjetivos()
 			}
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)
-			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Veta-9")):FString(TEXT("Destino · Puerto Madera")),false});
+			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Nadir")):FString(TEXT("Destino · Puerto Dudoso")),false});
 		if(Yo && Yo->GuiaCruceta)
 		{
 			for(auto& Objetivo : Lista)
@@ -1348,7 +1348,7 @@ void SHudFilo::RefrescarObjetivos()
 	if(!Recibo.IsEmpty())
 	{
 		ListaObjetivos->AddSlot().AutoHeight().Padding(0,1,0,4)
-		[SNew(STextBlock).Font(EstiloUI::Letra(12)).ColorAndOpacity(EstiloUI::Cian).Text(FText::FromString(Recibo)).WrapTextAt(244.f)];
+		[SNew(STextBlock).Font(EstiloUI::Letra(12)).ColorAndOpacity(EstiloUI::Cian).Text(IdiomaJE::Texto(Recibo)).WrapTextAt(244.f)];
 	}
 	for (const FObjetivo& O : Lista)
 	{

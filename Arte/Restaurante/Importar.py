@@ -206,9 +206,10 @@ if SOLO != 'materiales':
         for i, s in enumerate(me.get_editor_property('static_materials')):
             r = str(s.get_editor_property('material_slot_name')); assert r in mats, (nombre, r)
             me.set_material(i, mats[r])
+        letras = nombre[-2:] in ('ES', 'EN')    # muy simplificadas dejan de leerse
         if d['tris'] > 5000:
             red = u.StaticMeshReductionOptions(auto_compute_lod_screen_size=False, reduction_settings=[
-                u.StaticMeshReductionSettings(percent_triangles=1.0, screen_size=1.0), u.StaticMeshReductionSettings(percent_triangles=.45, screen_size=.32), u.StaticMeshReductionSettings(percent_triangles=.15, screen_size=.09)])
+                u.StaticMeshReductionSettings(percent_triangles=1.0, screen_size=1.0), u.StaticMeshReductionSettings(percent_triangles=.5 if letras else .45, screen_size=.1 if letras else .32), u.StaticMeshReductionSettings(percent_triangles=.25 if letras else .15, screen_size=.03 if letras else .09)])
             ed.set_lods(me, red)
         b = me.get_bounding_box(); guardar(me)
         u.log('REST_MALLA %s lods=%d %s %s' % (nombre, ed.get_lod_count(me), b.min, b.max))

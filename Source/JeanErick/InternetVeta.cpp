@@ -1,4 +1,5 @@
 #include "InternetVeta.h"
+#include "IdiomaJE.h"
 #include "Sistema/DificultadJE.h"
 #include "OnlineSubsystem.h"
 #include "Interfaces/OnlineIdentityInterface.h"
@@ -54,7 +55,7 @@ namespace InternetVeta
 	{
 		FString Id,Clave;
 		if(!Codigo.TrimStartAndEnd().Split(TEXT("/"),&Id,&Clave) ||
-			!Id.RemoveFromStart(TEXT("V9-")) || !Hex(Id,32) || !Hex(Clave,24)) return false;
+			!Id.RemoveFromStart(TEXT("SG-")) || !Hex(Id,32) || !Hex(Clave,24)) return false;
 		Destino=TEXT("[EOS:")+Id.ToLower()+TEXT("]?Clave=")+Clave.ToLower();
 		return true;
 	}
@@ -67,8 +68,8 @@ namespace InternetVeta
 		FString Id=Addr.IsValid()?Addr->ToString(false):FString(),Clave;
 		if(!Id.RemoveFromStart(TEXT("EOS:")) || !Hex(Id,32) ||
 			!FParse::Value(FCommandLine::Get(),TEXT("ClaveVeta="),Clave) || !Hex(Clave,24)) return;
-		FPlatformApplicationMisc::ClipboardCopy(*(TEXT("V9-")+Id+TEXT("/")+Clave));
-		GEngine->AddOnScreenDebugMessage(-1,9.f,FColor::Cyan,TEXT("VETA-9  |  Invitación copiada / Invite copied"));
+		FPlatformApplicationMisc::ClipboardCopy(*(TEXT("SG-")+Id+TEXT("/")+Clave));
+		GEngine->AddOnScreenDebugMessage(-1,9.f,FColor::Cyan,IdiomaJE::Ingles()?TEXT("Suspicious Goods  |  Invite copied"):TEXT("Suspicious Goods  |  Invitación copiada"));
 	}
 
 	// Una sola autenticación para el usuario local. El panel que pidió viajar
@@ -90,7 +91,7 @@ namespace InternetVeta
 		};
 		FString Url;
 		if(!Host && !Leer(Codigo,Url))
-			return Aviso(EN?TEXT("Paste the entire V9- invitation."):TEXT("Pega la invitación completa que empieza por V9-."));
+			return Aviso(EN?TEXT("Paste the entire SG- invitation."):TEXT("Pega la invitación completa que empieza por SG-."));
 		auto* OSS=IOnlineSubsystem::Get();
 		if(!PC || !OSS || OSS->GetSubsystemName()!=FName(TEXT("EOS")) || !OSS->GetIdentityInterface().IsValid())
 			return Aviso(EN?TEXT("Epic is not set up on this PC. Switch to LAN."):TEXT("Falta configurar Epic en este equipo. Puedes cambiar a LAN."));
@@ -161,7 +162,7 @@ namespace InternetVeta
 	bool Probar()
 	{
 		const FString Id=TEXT("0123456789abcdef0123456789abcdef");
-		const FString Entrada=TEXT("V9-")+Id+TEXT("/0123456789abcdef01234567");
+		const FString Entrada=TEXT("SG-")+Id+TEXT("/0123456789abcdef01234567");
 		FString Url;
 		if(!Leer(Entrada,Url)) return false;
 		FURL Ruta(nullptr,*Url,TRAVEL_Absolute);

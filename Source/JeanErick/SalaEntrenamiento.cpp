@@ -1,5 +1,6 @@
 #include "SalaEntrenamiento.h"
 #include "Forja.h"
+#include "IdiomaJE.h"
 #include "ArteOrbital.h"
 
 #include "MonstruoPrueba.h"
@@ -329,6 +330,13 @@ void ASalaEntrenamiento::BeginPlay()
 void ASalaEntrenamiento::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bRotulosEnIngles != IdiomaJE::Ingles())
+	{
+		bRotulosEnIngles = IdiomaJE::Ingles();
+		Carteles[0]->SetText(IdiomaJE::Texto(TEXT("SALA DE ENTRENAMIENTO")));
+		Carteles[1]->SetText(IdiomaJE::Texto(TEXT("A LA TIENDA")));
+		Carteles[2]->SetText(IdiomaJE::Texto(TEXT("GONG: monstruos nuevos")));
+	}
 	// Los monstruos se quedan dentro de la sala (al empujarlos o perseguirte no atraviesan las paredes).
 	const FTransform T = GetActorTransform();
 	for (const TWeakObjectPtr<AMonstruoPrueba>& M : Monstruos)

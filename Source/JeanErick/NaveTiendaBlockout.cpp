@@ -439,7 +439,7 @@ void ANaveTiendaBlockout::PintarPieza(UInstancedStaticMeshComponent* Pieza, UMat
 
 void ANaveTiendaBlockout::ColocarCartel(UTextRenderComponent* Cartel, const FString& Texto, const FVector& Posicion, float Giro, bool bVisible)
 {
-	Cartel->SetText(FText::FromString(Texto));
+	Cartel->SetText(IdiomaJE::Texto(Texto));
 	Cartel->SetRelativeLocation(Posicion);
 	Cartel->SetRelativeRotation(FRotator(0.f, Giro, 0.f));
 	Cartel->SetVisibility(bMostrarCarteles && bVisible);
@@ -1023,7 +1023,7 @@ void ANaveTiendaBlockout::PonerEnExhibidor(int32 i)
 	Reservado[i] = false;
 	Cargada = nullptr;
 	ActualizarEtiquetas();
-	MostrarAviso(FString::Printf(TEXT("A la venta: %d cr"), PrecioDe(Muestra)), PosicionExhibidor(i) + GetActorUpVector() * 230.f, FColor(150, 255, 170));
+	MostrarAviso(JE_FORMATO("A la venta: %d cr", "On sale: %d cr", PrecioDe(Muestra)), PosicionExhibidor(i) + GetActorUpVector() * 230.f, FColor(150, 255, 170));
 }
 
 void ANaveTiendaBlockout::QuitarDeExhibidor(int32 i, APawn* Jugador)
@@ -1779,7 +1779,7 @@ void ANaveTiendaBlockout::FallarCuota(APawn* Peon)
 	FCierreJE D;
 	D.bFallo=true;
 	D.Titulo=EN?TEXT("QUOTA NOT MET"):TEXT("CUOTA NO CUMPLIDA");
-	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your arsenal."):
+	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your armory."):
 		TEXT("La compañía retira su equipo y la cuota vuelve al inicio. Conservas los créditos, las mejoras y el arsenal.");
 	D.Boton=EN?TEXT("Start a new run"):TEXT("Empezar otra partida");
 	D.Filas.Emplace(EN?TEXT("Difficulty"):TEXT("Dificultad"),DificultadJE::Nombre(DificultadJE::Indice()));
@@ -1815,9 +1815,9 @@ void ANaveTiendaBlockout::CelebrarVeta()
 	bFinalVisto=true;
 	const bool EN=IdiomaJE::Ingles();
 	FCierreJE D;
-	D.Titulo=EN?TEXT("VETA-9 COMPLETE"):TEXT("VETA-9 COMPLETADA");
-	D.Detalle=EN?TEXT("The queen has fallen and Mara's last message reached Puerto Madera. Her crew can finally rest. The shop stays open and the mine still holds loot, so you can keep playing."):
-		TEXT("La reina ha caído y el último mensaje de Mara llegó a Puerto Madera. Su cuadrilla por fin descansa. La tienda sigue abierta y en la mina queda botín, así que puedes seguir jugando.");
+	D.Titulo=EN?TEXT("NADIR COMPLETE"):TEXT("NADIR COMPLETADO");
+	D.Detalle=EN?TEXT("The queen has fallen and Mara's last message reached Port Dubious. Her crew can finally rest. The shop stays open and the mine still holds loot, so you can keep playing."):
+		TEXT("La reina ha caído y el último mensaje de Mara llegó a Puerto Dudoso. Su cuadrilla por fin descansa. La tienda sigue abierta y en la mina queda botín, así que puedes seguir jugando.");
 	D.Boton=EN?TEXT("Keep playing"):TEXT("Seguir jugando");
 	D.Filas.Emplace(EN?TEXT("Difficulty"):TEXT("Dificultad"),DificultadJE::Nombre(DificultadJE::Indice()));
 	D.Filas.Emplace(EN?TEXT("Credits"):TEXT("Créditos"),FString::Printf(TEXT("%d cr"),Creditos));
@@ -2020,6 +2020,7 @@ void ANaveTiendaBlockout::ActualizarRotulos()
 	CartelBodega->SetText(IdiomaJE::Texto(TEXT("BODEGA")));
 	// Cambiar de idioma no debe reemplazar el estado de la tienda por la bienvenida.
 	PintarCartelTienda();
+	ActualizarPantallaNave();
 	ActualizarEtiquetas();
 	ActualizarJaulas(0.f);
 	ActualizarTablero();
@@ -2479,7 +2480,7 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	if (Sala.IsValid() && CercaDe(Jugador, Sala->PosicionGong(), 220.f))
 	{
 		Sala->ReiniciarMonstruos();
-		MostrarAviso(TEXT("GONG! Monstruos nuevos"), Sala->PosicionGong() + FVector(0.f, 0.f, 250.f), FColor(255, 215, 120));
+		MostrarAviso(TEXT("¡GONG! Monstruos nuevos"), Sala->PosicionGong() + FVector(0.f, 0.f, 250.f), FColor(255, 215, 120));
 		return;
 	}
 	// Abrir o cerrar la tienda (desde adentro o desde afuera de la puerta).
@@ -2635,7 +2636,7 @@ void ANaveTiendaBlockout::Vender(APawn* Jugador)
 void ANaveTiendaBlockout::MostrarGanancia(const FString& Texto)
 {
 	CartelGanancia->SetTextRenderColor(FColor(255, 215, 90));
-	CartelGanancia->SetText(FText::FromString(Texto));
+	CartelGanancia->SetText(IdiomaJE::Texto(Texto));
 	InicioGanancia = PosicionVentas() + FVector(0.f, 0.f, 170.f);
 	CartelGanancia->SetWorldLocation(InicioGanancia);
 	CartelGanancia->SetVisibility(true);
@@ -2721,17 +2722,17 @@ FString ANaveTiendaBlockout::DescribirContrato(int32 Indice) const
 	FString Estado;
 	if (C.bCumplido)
 	{
-		return FString::Printf(TEXT("#%d  (sin encargo)"), Indice + 1);
+		return JE_FORMATO("#%d  (sin encargo)", "#%d  (no order)", Indice + 1);
 	}
 	else if (Indice == ContratoActivo)
 	{
-		Estado = FString::Printf(TEXT("ACTIVO %d/%d"), C.Entregadas, C.Cantidad);
+		Estado = JE_FORMATO("ACTIVO %d/%d", "ACTIVE %d/%d", C.Entregadas, C.Cantidad);
 	}
 	else
 	{
-		Estado = TEXT("libre");
+		Estado = IdiomaJE::Tr(TEXT("libre"));
 	}
-	return FString::Printf(TEXT("#%d  %d x %s   bono %d cr   (de %s)   [%s]"), Indice + 1, C.Cantidad, *C.Muestra, C.Bono, *C.Cliente, *Estado);
+	return JE_FORMATO("#%d  %d x %s   bono %d cr   (de %s)   [%s]", "#%d  %d x %s   bonus %d cr   (from %s)   [%s]", Indice + 1, C.Cantidad, *IdiomaJE::Tr(C.Muestra), C.Bono, *C.Cliente, *Estado);
 }
 
 bool ANaveTiendaBlockout::AceptarContrato(int32 Indice, APlayerController* QuienToma)
@@ -2787,6 +2788,7 @@ void ANaveTiendaBlockout::ActualizarTablero()
 				"ORDER #%d<br>from %s<br><br>Bring %d<br>%s<br><br>Bonus: %d cr",
 				i + 1, *C.Cliente, C.Cantidad, *IdiomaJE::Tr(C.Muestra), C.Bono)));
 		}
+		else TextosHojas[i]->SetText(IdiomaJE::Texto(TEXT("CONTRATO")));
 	}
 }
 
@@ -3070,7 +3072,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
 		{
-			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Veta-9") : TEXT("[E] Volver a la tienda");
+			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Nadir") : TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
 		else if (PuedeAbordarEnVeta(Jugador))
@@ -3234,7 +3236,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			}
 			else
 			{
-				Texto = JE_FORMATO("[E] Quitar %s de la venta", "[E] Take %s off display", *EnVenta[Ex]->Nombre);
+				Texto = JE_FORMATO("[E] Quitar %s de la venta", "[E] Take %s off display", *IdiomaJE::Tr(EnVenta[Ex]->Nombre));
 			}
 		}
 		else if (AMuestraVendible* Muestra = MuestraMasCercana(Jugador))
@@ -6199,9 +6201,9 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 		}
 		B->FijarRumbo(i);
 		B->VistaPrevia(INDEX_NONE);
-		Msg = i == B->MundoActual() ? FString::Printf(TEXT("Rumbo fijado: %s (ya estas aqui)."), *B->NombreMundo(i))
-			: B->MundoJugable(i) ? FString::Printf(TEXT("Rumbo fijado: %s. Enter otra vez para despegar."), *B->NombreMundo(i))
-			: FString::Printf(TEXT("Rumbo fijado: %s. Todavia no hay donde aterrizar ahi."), *B->NombreMundo(i));
+		Msg = i == B->MundoActual() ? JE_FORMATO("Rumbo fijado: %s (ya estás aquí).", "Course set: %s (you are already here).", *IdiomaJE::Tr(B->NombreMundo(i)))
+			: B->MundoJugable(i) ? JE_FORMATO("Rumbo fijado: %s. Enter otra vez para despegar.", "Course set: %s. Press Enter again to take off.", *IdiomaJE::Tr(B->NombreMundo(i)))
+			: JE_FORMATO("Rumbo fijado: %s. Todavía no hay dónde aterrizar ahí.", "Course set: %s. There is nowhere to land there yet.", *IdiomaJE::Tr(B->NombreMundo(i)));
 		Yo->RefrescarMundos();
 		return true;
 	};
@@ -6230,7 +6232,7 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 
 	Escribir(TEXT("Conectando con la tienda orbital... listo."), 2);
 	Escribir(TEXT("Bienvenido, bioprospector."));
-	Escribir(FString::Printf(TEXT("Creditos disponibles: %d"), Creditos), 1);
+	Escribir(JE_FORMATO("Créditos disponibles: %d", "Credits available: %d", Creditos), 1);
 	Escribir(TEXT("Escribe 'ayuda' para ver los comandos. Tab vuelve al panel de mejoras."), 2);
 	RefrescarPanelMejoras();
 	RefrescarMundos();
@@ -6296,6 +6298,36 @@ void ANaveTiendaBlockout::Escribir(const FString& Texto, int32 Tipo)
 	Terminal->AgregarLinea(Texto, Colores[FMath::Clamp(Tipo, 0, 3)]);
 }
 
+namespace
+{
+	// La consola entiende las órdenes en los dos idiomas, sin importar cuál esté elegido.
+	const TCHAR* const OrdenesJE[][2] = {
+		{ TEXT("help"), TEXT("ayuda") }, { TEXT("shop"), TEXT("tienda") }, { TEXT("buy"), TEXT("comprar") }, { TEXT("credits"), TEXT("creditos") },
+		{ TEXT("upgrades"), TEXT("mejoras") }, { TEXT("contracts"), TEXT("contratos") }, { TEXT("accept"), TEXT("aceptar") }, { TEXT("scan"), TEXT("escanear") },
+		{ TEXT("worlds"), TEXT("mundos") }, { TEXT("course"), TEXT("rumbo") }, { TEXT("travel"), TEXT("viajar") }, { TEXT("launch"), TEXT("despegar") },
+		{ TEXT("clear"), TEXT("limpiar") }, { TEXT("exit"), TEXT("salir") } };
+	const TCHAR* const MejorasJE[][2] = {
+		{ TEXT("light"), TEXT("linterna") }, { TEXT("scanner"), TEXT("escaner") }, { TEXT("cage"), TEXT("jaula") },
+		{ TEXT("restaurant"), TEXT("restaurante") }, { TEXT("ship"), TEXT("nave") } };
+
+	FString OrdenBase(const FString& Escrita)
+	{
+		for (const auto& O : OrdenesJE) if (Escrita == O[0]) return O[1];
+		return Escrita;
+	}
+	FString MejoraBase(const FString& Escrita)
+	{
+		for (const auto& O : MejorasJE) if (Escrita == O[0]) return O[1];
+		return Escrita;
+	}
+	/** Nombre corto de la mejora tal como se escribe en la consola. */
+	FString IdMejora(const FString& Id)
+	{
+		if (IdiomaJE::Ingles()) for (const auto& O : MejorasJE) if (Id == O[1]) return O[0];
+		return Id;
+	}
+}
+
 void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 {
 	TArray<FString> Partes;
@@ -6304,7 +6336,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	{
 		return;
 	}
-	const FString Orden = Partes[0];
+	const FString Orden = OrdenBase(Partes[0]);
 	const FString Arg = Partes.Num() > 1 ? Partes[1] : FString();
 
 	if (Orden == TEXT("ayuda"))
@@ -6318,7 +6350,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
 		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
 		Escribir(TEXT("  mundos            a donde puede viajar la nave"));
-		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo veta o rumbo 2)"));
+		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo nadir o rumbo 2)"));
 		Escribir(TEXT("  despegar          viaja al rumbo fijado"));
 		Escribir(TEXT("  limpiar           borra la pantalla"));
 		Escribir(TEXT("  salir             cierra la terminal (o Esc)"));
@@ -6336,26 +6368,26 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			const int32 M = Base->BuscarMundo(Arg);
 			if (M == INDEX_NONE)
 			{
-				Escribir(FString::Printf(TEXT("No conozco el mundo '%s'. Escribe 'mundos'."), *Arg), 3);
+				Escribir(JE_FORMATO("No conozco el mundo '%s'. Escribe 'mundos'.", "Unknown world '%s'. Type 'worlds'.", *Arg), 3);
 				return;
 			}
 			Base->FijarRumbo(M);
 			RefrescarMundos();
-			Escribir(FString::Printf(TEXT("Rumbo fijado: %s. Mira el holograma del centro."), *Base->NombreMundo(M)), 1);
-			Escribir(Base->MundoJugable(M) ? TEXT("Escribe 'despegar' para viajar.") : TEXT("(Todavia no hay donde aterrizar ahi.)"), 2);
+			Escribir(JE_FORMATO("Rumbo fijado: %s. Mira el holograma del centro.", "Course set: %s. See the central hologram.", *IdiomaJE::Tr(Base->NombreMundo(M))), 1);
+			Escribir(Base->MundoJugable(M) ? TEXT("Escribe 'despegar' para viajar.") : TEXT("(Todavía no hay dónde aterrizar ahí.)"), 2);
 			return;
 		}
 		Escribir(TEXT("MUNDOS"), 1);
 		for (int32 i = 0; i < Base->NumMundos(); ++i)
 		{
-			FString Marca = i == Base->MundoActual() ? TEXT("  <- aqui estas") : FString();
+			FString Marca = i == Base->MundoActual() ? TEXT("  <- aquí estás") : FString();
 			if (i == Base->Rumbo() && i != Base->MundoActual())
 			{
 				Marca = TEXT("  <- rumbo");
 			}
-			Escribir(FString::Printf(TEXT("  %d. %s%s"), i + 1, *Base->NombreMundo(i), *Marca), i == Base->Rumbo() ? 1 : 0);
+			Escribir(FString::Printf(TEXT("  %d. %s%s"), i + 1, *IdiomaJE::Tr(Base->NombreMundo(i)), *IdiomaJE::Tr(Marca)), i == Base->Rumbo() ? 1 : 0);
 		}
-		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o en la pestana RUMBO (Tab)."), 2);
+		Escribir(TEXT("Fija el rumbo con 'rumbo <nombre>' o en la pestaña RUMBO (Tab)."), 2);
 	}
 	else if (Orden == TEXT("tienda"))
 	{
@@ -6364,33 +6396,33 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		{
 			const FString Id = M.Id.ToString();
 			const bool bYa = Compradas.Contains(Id);
-			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), *Id, M.Precio, *M.Nombre.ToString(), bYa ? TEXT("  [COMPRADA]") : TEXT("")), bYa ? 2 : 0);
-			Escribir(FString::Printf(TEXT("            %s"), *M.Descripcion.ToString()), 2);
+			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), *IdMejora(Id), M.Precio, *IdiomaJE::Tr(M.Nombre.ToString()), bYa ? *IdiomaJE::Tr(TEXT("  [COMPRADA]")) : TEXT("")), bYa ? 2 : 0);
+			Escribir(FString::Printf(TEXT("            %s"), *IdiomaJE::Tr(M.Descripcion.ToString())), 2);
 		}
 		Escribir(TEXT("(Tab abre el panel de mejoras con tarjetas.)"), 2);
 	}
 	else if (Orden == TEXT("comprar"))
 	{
 		FString Msg;
-		const bool bOk = ComprarMejora(Arg, Msg);
+		const bool bOk = ComprarMejora(MejoraBase(Arg), Msg);
 		Escribir(Msg, bOk ? 1 : 3);
 	}
 	else if (Orden == TEXT("creditos"))
 	{
-		Escribir(FString::Printf(TEXT("Tienes %d creditos."), Creditos), 1);
-		Escribir(FString::Printf(TEXT("Ganado vendiendo en el mostrador: %d creditos."), GanadoEnVentas));
+		Escribir(JE_FORMATO("Tienes %d créditos.", "You have %d credits.", Creditos), 1);
+		Escribir(JE_FORMATO("Ganado vendiendo en el mostrador: %d créditos.", "Earned at the sales counter: %d credits.", GanadoEnVentas));
 	}
 	else if (Orden == TEXT("mejoras"))
 	{
 		if (Compradas.Num() == 0)
 		{
-			Escribir(TEXT("Todavia no has comprado nada."), 2);
+			Escribir(TEXT("Todavía no has comprado nada."), 2);
 		}
 		for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
 		{
 			if (Compradas.Contains(M.Id.ToString()))
 			{
-				Escribir(FString::Printf(TEXT("  * %s"), *M.Nombre.ToString()));
+				Escribir(FString::Printf(TEXT("  * %s"), *IdiomaJE::Tr(M.Nombre.ToString())));
 			}
 		}
 	}
@@ -6409,22 +6441,22 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 		const int32 Numero = FCString::Atoi(*Arg);
 		if (ContratoActivo != INDEX_NONE)
 		{
-			Escribir(TEXT("Ya tienes un contrato activo. Terminalo primero."), 3);
+			Escribir(TEXT("Ya tienes un contrato activo. Termínalo primero."), 3);
 		}
 		else if (AceptarContrato(Numero - 1))
 		{
-			Escribir(TEXT("Contrato aceptado: ") + DescribirContrato(ContratoActivo), 1);
+			Escribir(IdiomaJE::Tr(TEXT("Contrato aceptado: ")) + DescribirContrato(ContratoActivo), 1);
 		}
 		else
 		{
-			Escribir(TEXT("Ese contrato no existe o ya esta cumplido. Escribe 'contratos'."), 3);
+			Escribir(TEXT("Ese contrato no existe o ya está cumplido. Escribe 'contratos'."), 3);
 		}
 	}
 	else if (Orden == TEXT("escanear"))
 	{
 		if (!Compradas.Contains(TEXT("escaner")))
 		{
-			Escribir(TEXT("Necesitas el escaner biologico (comprar escaner)."), 3);
+			Escribir(TEXT("Necesitas el escáner biológico (comprar escaner)."), 3);
 		}
 		else
 		{
@@ -6435,7 +6467,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 				if (AMuestraVendible* M = EnJaula[i].Get())
 				{
 					++Encontrados;
-					Escribir(FString::Printf(TEXT("  Jaula %d: %s, vale %d cr%s"), i + 1, *M->Nombre, M->Valor, M->bVivo ? TEXT(" (creciendo)") : TEXT("")));
+					Escribir(JE_FORMATO("  Jaula %d: %s, vale %d cr%s", "  Cage %d: %s, worth %d cr%s", i + 1, *IdiomaJE::Tr(M->Nombre), M->Valor, M->bVivo ? *IdiomaJE::Tr(TEXT(" (creciendo)")) : TEXT("")));
 				}
 			}
 			int32 Sueltas = 0;
@@ -6443,7 +6475,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			{
 				Sueltas += (!It->bEnJaula && !It->EstaCargada()) ? 1 : 0;
 			}
-			Escribir(FString::Printf(TEXT("%d en la bodega, %d sueltas por ahi."), Encontrados, Sueltas), 1);
+			Escribir(JE_FORMATO("%d en la bodega, %d sueltas por ahí.", "%d in storage, %d lying around.", Encontrados, Sueltas), 1);
 		}
 	}
 	else if (Orden == TEXT("limpiar"))
@@ -6456,7 +6488,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	}
 	else
 	{
-		Escribir(FString::Printf(TEXT("Comando desconocido: '%s'. Escribe 'ayuda'."), *Orden), 3);
+		Escribir(JE_FORMATO("Comando desconocido: '%s'. Escribe 'ayuda'.", "Unknown command: '%s'. Type 'help'.", *Partes[0]), 3);
 	}
 }
 
@@ -6471,12 +6503,12 @@ namespace
 			const FString A = Mod.Atributo.GetName();
 			const float V = Mod.Valor;
 			const TCHAR* Signo = V >= 0.f ? TEXT("+") : TEXT("");
-			if (A == TEXT("VelocidadMov")) { Lineas.Add(FString::Printf(TEXT("Velocidad al caminar %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
-			else if (A == TEXT("MultSalto")) { Lineas.Add(FString::Printf(TEXT("Altura de salto %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
-			else if (A == TEXT("MultDano")) { Lineas.Add(FString::Printf(TEXT("Dano %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
-			else if (A == TEXT("ProbCritico")) { Lineas.Add(FString::Printf(TEXT("Probabilidad de critico %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
-			else if (A == TEXT("VelocidadAtaque")) { Lineas.Add(FString::Printf(TEXT("Velocidad de ataque %s%d%%"), Signo, FMath::RoundToInt(V * 100.f))); }
-			else if (A == TEXT("ReduccionEnfriamiento")) { Lineas.Add(FString::Printf(TEXT("Enfriamientos %s%d%% mas cortos"), Signo, FMath::RoundToInt(V * 100.f))); }
+			if (A == TEXT("VelocidadMov")) { Lineas.Add(JE_FORMATO("Velocidad al caminar %s%d%%", "Walk speed %s%d%%", Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("MultSalto")) { Lineas.Add(JE_FORMATO("Altura de salto %s%d%%", "Jump height %s%d%%", Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("MultDano")) { Lineas.Add(JE_FORMATO("Daño %s%d%%", "Damage %s%d%%", Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("ProbCritico")) { Lineas.Add(JE_FORMATO("Probabilidad de crítico %s%d%%", "Critical chance %s%d%%", Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("VelocidadAtaque")) { Lineas.Add(JE_FORMATO("Velocidad de ataque %s%d%%", "Attack speed %s%d%%", Signo, FMath::RoundToInt(V * 100.f))); }
+			else if (A == TEXT("ReduccionEnfriamiento")) { Lineas.Add(JE_FORMATO("Enfriamientos %s%d%% más cortos", "Cooldowns %s%d%% shorter", Signo, FMath::RoundToInt(V * 100.f))); }
 			else { Lineas.Add(FString::Printf(TEXT("%s %s%g"), *A, Signo, V)); }
 		}
 		switch (M.Forma)
@@ -6501,15 +6533,15 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 		return false;
 	}
 	const FString Clave = M.Id.ToString();
-	const FString Nombre = M.Nombre.ToString();
+	const FString Nombre = IdiomaJE::Tr(M.Nombre.ToString());
 	if (Compradas.Contains(Clave))
 	{
-		Mensaje = FString::Printf(TEXT("Ya tienes %s."), *Nombre);
+		Mensaje = JE_FORMATO("Ya tienes %s.", "You already own: %s.", *Nombre);
 		return false;
 	}
 	if (Creditos < M.Precio)
 	{
-		Mensaje = FString::Printf(TEXT("No alcanza: cuesta %d y tienes %d creditos."), M.Precio, Creditos);
+		Mensaje = JE_FORMATO("No alcanza: cuesta %d y tienes %d créditos.", "Not enough: it costs %d and you have %d credits.", M.Precio, Creditos);
 		return false;
 	}
 	Creditos -= M.Precio;
@@ -6521,7 +6553,7 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 	{
 		Base->Instalar(M.Id, true);
 	}
-	Mensaje = FString::Printf(TEXT("Compraste %s. Te quedan %d creditos."), *Nombre, Creditos);
+	Mensaje = JE_FORMATO("Compraste %s. Te quedan %d créditos.", "Bought: %s. You have %d credits left.", *Nombre, Creditos);
 	RefrescarPanelMejoras();
 	ActualizarPantallaNave();
 	return true;
@@ -6567,7 +6599,7 @@ void ANaveTiendaBlockout::ActualizarPantallaNave()
 	{
 		return;
 	}
-	const FString Texto = FString::Printf(TEXT("BIO-TERMINAL\n%d cr   |   bahia %d/%d\n[E] mejoras"), Creditos, Base->NumInstaladas(), Base->NumModulos());
+	const FString Texto = JE_FORMATO("BIO-TERMINAL\n%d cr   |   bahía %d/%d\n[E] mejoras", "BIO-TERMINAL\n%d cr   |   bay %d/%d\n[E] upgrades", Creditos, Base->NumInstaladas(), Base->NumModulos());
 	if (Texto != TextoPantallaNave)
 	{
 		TextoPantallaNave = Texto;
@@ -6741,7 +6773,7 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 }
 
 // =====================================================================
-// Viaje entre mundos: despegar desde la terminal, bajar y subir en Veta-9
+// Viaje entre mundos: despegar desde la terminal, bajar y subir en Nadir
 // =====================================================================
 
 bool ANaveTiendaBlockout::Viajando() const
@@ -6763,12 +6795,12 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	}
 	if (Destino == Base->MundoActual())
 	{
-		Msg = FString::Printf(TEXT("Ya estas en %s. Elige otro rumbo."), *Base->NombreMundo(Destino));
+		Msg = JE_FORMATO("Ya estás en %s. Elige otro rumbo.", "You are already at %s. Choose another course.", *IdiomaJE::Tr(Base->NombreMundo(Destino)));
 		return false;
 	}
 	if (!Base->MundoJugable(Destino))
 	{
-		Msg = FString::Printf(TEXT("Todavia no hay donde aterrizar en %s."), *Base->NombreMundo(Destino));
+		Msg = JE_FORMATO("Todavía no hay dónde aterrizar en %s.", "There is nowhere to land on %s yet.", *IdiomaJE::Tr(Base->NombreMundo(Destino)));
 		return false;
 	}
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -6810,7 +6842,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	}
 	const int32 Origen = Base->MundoActual();
 	FDatosViajeNave D;
-	D.Destino = Base->NombreMundo(Destino);
+	D.Destino = IdiomaJE::Tr(Base->NombreMundo(Destino));
 	D.VistaInterior = Base->VistaTerminal();
 	if (Origen == ANaveBase::MundoMinas)
 	{
@@ -6818,7 +6850,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	}
 	if (Destino == ANaveBase::MundoMinas && Planeta.IsValid())
 	{
-		D.Subtitulo = IdiomaJE::Ingles()?TEXT("Abandoned mining colony"):TEXT("Colonia minera abandonada");
+		D.Subtitulo = IdiomaJE::Ingles()?TEXT("Hungry Hollow · Abandoned mining colony"):TEXT("Mina Tragahombres · Colonia minera abandonada");
 		D.Planeta = Planeta;
 		D.Llegada = Planeta->PuntoLlegada();
 		D.GiroLlegada = Planeta->GiroLlegada();
@@ -6852,7 +6884,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		Jugador->TeleportTo(Base->PuntoLlegada(), Base->GiroLlegada());
 	}
 	Viaje->Iniciar(PC, D);
-	Msg = FString::Printf(TEXT("Despegando hacia %s..."), *D.Destino);
+	Msg = JE_FORMATO("Despegando hacia %s...", "Taking off for %s...", *D.Destino);
 	return true;
 }
 
@@ -6871,7 +6903,7 @@ void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador,
 	{
 		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.4f, FLinearColor::Black, false, false);
 	}
-	MostrarAviso(bBajar ? TEXT("Veta-9") : TEXT("Tu nave"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
+	MostrarAviso(bBajar ? TEXT("Mina Tragahombres") : TEXT("Tu nave"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
 void ANaveTiendaBlockout::FotoViaje(const FString& Nombre)

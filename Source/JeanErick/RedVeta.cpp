@@ -726,7 +726,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			if(Jefe->SegundosViaje) Ayuda=JE_FORMATO("En tránsito · %d s","In transit · %d s",Jefe->SegundosViaje);
 			else if(Base->EnMandosDeViaje(Lugar))
 			{
-				Ayuda=!TodosDentro()?TEXT("Esperando al compañero a bordo"):Jefe->EnPuerto?TEXT("[E] Viajar a Veta-9"):TEXT("[E] Viajar a Puerto Madera");
+				Ayuda=!TodosDentro()?TEXT("Esperando al compañero a bordo"):Jefe->EnPuerto?TEXT("[E] Viajar a Nadir"):TEXT("[E] Viajar a Puerto Dudoso");
 				if(Usar && TodosDentro()) Cruzar(1,true);
 				else AtenderMejoras(PC);
 			}

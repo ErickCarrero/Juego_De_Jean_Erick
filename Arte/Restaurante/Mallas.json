@@ -22,7 +22,6 @@
    "Gris",
    "LuzCalida",
    "Negro",
-   "Rotulo",
    "Cristal",
    "TelaClara",
    "Madera",
@@ -33,7 +32,19 @@
    "Interior",
    "NeonRojo"
   ],
-  "tris": 24680
+  "tris": 17180
+ },
+ "SM_L_AutoservicioEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 5670
+ },
+ "SM_L_AutoservicioES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 7500
  },
  "SM_L_Bajos": {
   "ranuras": [
@@ -69,14 +80,26 @@
    "Madera",
    "Negro",
    "Mostaza",
-   "PinturaBlanca",
    "Pintura",
+   "PinturaBlanca",
    "Metal",
    "Gris",
    "Oxido",
    "LuzCalida"
   ],
-  "tris": 33964
+  "tris": 33032
+ },
+ "SM_L_CubiertaEN": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 1128
+ },
+ "SM_L_CubiertaES": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 932
  },
  "SM_L_Edificio": {
   "ranuras": [
@@ -146,7 +169,6 @@
    "Rojo",
    "Metal",
    "LuzCalida",
-   "Rotulo",
    "NeonRojo",
    "Gris",
    "Diamante",
@@ -155,7 +177,19 @@
    "Teal",
    "TelaClara"
   ],
-  "tris": 39338
+  "tris": 25202
+ },
+ "SM_L_LetreroEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 17686
+ },
+ "SM_L_LetreroES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 19034
  },
  "SM_L_MesaPatio": {
   "ranuras": [
@@ -188,7 +222,27 @@
    "Cristal",
    "LuzFria"
   ],
-  "tris": 153674
+  "tris": 49856
+ },
+ "SM_L_RepartoEN": {
+  "ranuras": [
+   "Rojo",
+   "Teal",
+   "Crema",
+   "Negro",
+   "NeonRojo"
+  ],
+  "tris": 86342
+ },
+ "SM_L_RepartoES": {
+  "ranuras": [
+   "Rojo",
+   "Teal",
+   "Crema",
+   "Negro",
+   "NeonRojo"
+  ],
+  "tris": 112294
  },
  "SM_L_RepartoPatas": {
   "ranuras": [

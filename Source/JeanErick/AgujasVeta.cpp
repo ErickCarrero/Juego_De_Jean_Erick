@@ -1,5 +1,6 @@
 #include "PlanetaMinas.h"
 #include "AudioJE.h"
+#include "IdiomaJE.h"
 #include "CarretillaJE.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -99,9 +100,9 @@ bool APlanetaMinas::UsarPalanca(APawn* P,bool Usar,FString& Ayuda)
 			SeleccionarVia(I,!A.Alterna);
 			AudioJE::Mundo(this,TEXT("Via_Cambio"),A.Brazo->GetComponentLocation(),.48f);
 		}
-		const FString Accion=Ocupada ? TEXT("Despeja la aguja para cambiar") :
-			FString::Printf(TEXT("[E] Cambiar a %s"),Destinos[I][!A.Alterna]);
-		Ayuda=FString::Printf(TEXT("Vía: %s   ·   %s"),Destinos[I][A.Alterna],*Accion);
+		const FString Accion=Ocupada ? IdiomaJE::Tr(TEXT("Despeja la aguja para cambiar")) :
+			JE_FORMATO("[E] Cambiar a %s", "[E] Switch to %s",*IdiomaJE::Tr(Destinos[I][!A.Alterna]));
+		Ayuda=JE_FORMATO("Vía: %s   ·   %s", "Track: %s   ·   %s",*IdiomaJE::Tr(Destinos[I][A.Alterna]),*Accion);
 		return true;
 	}
 	return false;

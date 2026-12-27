@@ -12,11 +12,20 @@ TODO = {'edificio': 'muros', 'letrero': 'letrero', 'autoservicio': 'autoservicio
 pedidas = [a for a in ARGS if not a.startswith('--')] or [k for k, f in TODO.items() if f in globals()]
 iniciar()
 hechas = {}
+CON_LETRAS = ('letrero', 'autoservicio', 'cubierta', 'casco')
 for k in pedidas:
+    separar = k in CON_LETRAS and '--exportar' in ARGS
+    LETRAS = 'sin' if separar else None
     o = globals()[TODO[k]]().cerrar(ao='--rapido' not in ARGS)
     hechas[k] = o
     if '--exportar' in ARGS:
         exportar(o)
+    if separar:
+        azar = AZAR.getstate()
+        for LETRAS in ('ES', 'EN'):
+            q = globals()[TODO[k]]().cerrar(ao=False)
+            exportar(q); q.hide_render = LETRAS == 'EN'
+        AZAR.setstate(azar); LETRAS = None
 if '--exportar' in ARGS:
     registrar()
 if 'cubierta' in hechas and 'patio' in hechas:     # conjunto para las fotos

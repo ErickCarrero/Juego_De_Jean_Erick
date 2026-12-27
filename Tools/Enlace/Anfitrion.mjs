@@ -41,5 +41,5 @@ server.listen(0,game,()=>{
   ue.on('error',e=>{console.error(e);process.exit(1)});
   ue.on('exit',code=>process.exit(code||0));
   spawn('rundll32.exe',['url.dll,FileProtocolHandler',local],{windowsHide:true});
-  console.log('Veta-9 > F8. Comparte solamente la ventana del juego. Cierra esta consola para cortar el control.');
+  console.log('Nadir > F8. Comparte solamente la ventana del juego. Cierra esta consola para cortar el control.');
 });

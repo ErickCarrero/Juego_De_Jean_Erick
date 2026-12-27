@@ -74,6 +74,16 @@ void ARestauranteJE::Limpiar(UMeshComponent* Pieza)
 	}
 }
 
+bool ARestauranteJE::PonerLetras(UStaticMeshComponent* Letras, const TCHAR* Pieza)
+{
+	UStaticMesh* M = Malla(*(FString(Pieza) + (IdiomaJE::Ingles() ? TEXT("EN") : TEXT("ES"))));
+	if (!Letras || !M) return false;
+	// Las ranuras no coinciden entre idiomas: primero fuera la pintura anterior.
+	Letras->EmptyOverrideMaterials();
+	Letras->SetStaticMesh(M);
+	return true;
+}
+
 void ARestauranteJE::AplicarMejoras(ANaveTiendaBlockout* Tienda, bool bLocal, bool bNave)
 {
 	const int32 AntesLocal = NivelLocal(), AntesNave = NivelNave();
@@ -226,6 +236,10 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	Poner(TEXT("Letrero"), FVector::ZeroVector);
 	Poner(TEXT("Autoservicio"), FVector::ZeroVector);
 	Poner(TEXT("Cubierta"), FVector::ZeroVector, 0, false);
+	// Las letras van en mallas aparte, una por idioma, sobre la misma pieza.
+	bRotulosEnIngles = IdiomaJE::Ingles();
+	for (const TCHAR* N : { TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta") })
+		if (auto* C = Poner(*(FString(N) + (bRotulosEnIngles ? TEXT("EN") : TEXT("ES"))), FVector::ZeroVector, 0, false)) Rotulos.Emplace(C, N);
 	Poner(TEXT("Bajos"), FVector::ZeroVector, 0, false);
 	Poner(TEXT("Baranda"), FVector::ZeroVector);
 	const FVector Terraza(-3170, 1090, 0);
@@ -511,6 +525,11 @@ void ARestauranteJE::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	Reloj += Dt;
+	if (bRotulosEnIngles != IdiomaJE::Ingles())
+	{
+		bRotulosEnIngles = IdiomaJE::Ingles();
+		for (auto& R : Rotulos) if (auto* C = R.Key.Get()) PonerLetras(C, *R.Value);
+	}
 	// El invitado no decide nada: RedVeta le pasa los autos del anfitrión.
 	if (GetNetMode() != NM_Client) MoverAutos(Dt);
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);

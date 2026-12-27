@@ -24,6 +24,7 @@ antes y `-SinCapaOxido` quita el óxido de los interiores.
 
 - `edificio.py`, `plataforma.py`, `muebles.py`, `reparto.py`: modelos. `taller.py`: herramientas. `texturas.py`: texturas.
 - Exportar: `blender -b --factory-startup --python-exit-code 1 -P hacer.py -- [piezas] --exportar`
+- Letras: Letrero, Autoservicio, Cubierta y Reparto se exportan sin letras, y cada una lleva dos mallas más, `...ES` y `...EN`. El juego pone la del idioma elegido (`ARestauranteJE::PonerLetras`). Los textos en inglés están en `ROTULOS_EN` de `taller.py`.
 - Importar: `UnrealEditor-Cmd JeanErick.uproject -ExecutePythonScript=<ruta completa>/Importar.py -RenderOffscreen -dx11`.
   `REST_SOLO=materiales|mallas` y `REST_PIEZA=SM_L_...` limitan el trabajo. Termina con `RESTAURANTE_IMPORT_OK`.
 - Código: `RestauranteJE.*` (exterior, autos, cielo), `Comedor.inl` (mesas y prueba), `ANaveExterior::ArmarReparto`.

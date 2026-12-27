@@ -3,26 +3,43 @@
 Guía para Claude (y para quien llegue nuevo) sobre este repositorio. Escribe y responde en **español**.
 El proyecto es de dos desarrolladores, Fred y Jean, que trabajan juntos con Claude.
 
+## Nombres (27 de diciembre de 2026)
+
+| Qué es | Español | Inglés |
+|---|---|---|
+| El juego | Suspicious Goods | Suspicious Goods |
+| El planeta de las minas (antes Veta-9) | Nadir | Nadir |
+| La mina de ese planeta | Mina Tragahombres | Hungry Hollow |
+| Donde está la tienda (antes Puerto Madera) | Puerto Dudoso | Port Dubious |
+
+"Suspicious Goods" lo puso Jean. Los otros tres son propuestas que él puede cambiar. En la documentación anterior, los
+comandos, los registros, los guardados y los nombres internos (`RedVeta`, `ValidarVeta`, `VETA5`...) siguen diciendo Veta: no
+se renombran para no romper partidas ni pruebas. Lo que ve el jugador usa siempre los nombres nuevos.
+
+**Todo texto visible sale en los dos idiomas.** Una frase fija necesita su fila en `TextosEN.inl` y pasar por `IdiomaJE::Tr` o
+`IdiomaJE::Texto`; una con números usa `JE_FORMATO`. Las letras modeladas de los letreros van en mallas aparte por idioma
+(`Arte/Restaurante`). Comprueba con `python -X utf8 Tools/RevisarIngles.py` y, en el juego, con
+`-IdiomaEN -RevisarIdioma -UserDir=<perfil>`: cada texto que se ve queda en el registro como `IDIOMA_VISTO`.
+
 ## Qué juego es
 
 Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Proyecto: `JeanErick`
 (la raíz del repo es la carpeta de `JeanErick.uproject`).
 
 - **Ambientación decidida:** "Bioprospectores" (sci-fi): una tripulación con nave en órbita viaja a planetas
-  con su propia ecología, captura o mata criaturas y saca materiales. Nombres provisionales: Bioprospectores,
-  Jaula Estelar, Fauna & Cía.
+  con su propia ecología, captura o mata criaturas y saca materiales. El juego se llama **Suspicious Goods**.
 - **Tono:** comedia + terror en los planetas; la tienda y la nave son acogedoras, sin terror.
 - **Inspiración:** mezcla original de Lethal Company, Risk of Rain 2, Zombie Catcher, Moonlighter y algo de
   Monster Hunter. **No se copian nombres, personajes, arte ni niveles de esos juegos.**
 - **Estilo visual:** estilizado, más cerca de Risk of Rain 2. Materiales creíbles (madera, cemento, faroles).
-- **Jugadores:** [dúo local experimental en Veta-9](Docs/DuoVeta.md) con F8, teclado y mando. [Patrulla online nativa para dos PC](Docs/RedVeta.md) con JugarOnline.cmd. El cooperativo para cuatro sigue pendiente.
+- **Jugadores:** [dúo local experimental en Nadir](Docs/DuoVeta.md) con F8, teclado y mando. [Patrulla online nativa para dos PC](Docs/RedVeta.md) con JugarOnline.cmd. El cooperativo para cuatro sigue pendiente.
 - **Bucle:** expedición a un planeta (capturar o matar criaturas, conseguir materiales) → volver a la nave →
   vender en la tienda a clientes NPC (exhibidores + mostrador) → cumplir la cuota de dinero → mejorar.
   Tablero de contratos con encargos de clientes NPC (recolectar, cazar, matar X, captura limpia).
 - **Tienda y base están separadas:** la tienda vende a NPC; la nave es la base personal (terminal de mejoras,
   casillero, soporte de armadura, estante de armas).
 - **Planetas pedidos:** minas, mazmorras, ciber, espacio, apocalíptico, alienígenas, zombis, radiactivo.
-  Veta-9 (minas) es jugable. Los demás destinos quedan pendientes.
+  Nadir (minas) es jugable. Los demás destinos quedan pendientes.
 - **Personajes:** cada uno con 2-3 habilidades de ataque, una de movimiento y una pasiva que ayuda al equipo.
   Hay dos personajes. **Filo** (espadachín veloz con katana): pasiva *Instinto* (aviso de ataque), combo de 3
   cortes (el 3º aturde), *Paso fantasma* (aparece detrás del objetivo, corta y lo aturde), *Guardia de acero*
@@ -35,7 +52,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 
 - Abre JeanErick.uproject en la raíz de la copia de OneDrive/Documents/GitHub/Juego_De_Jean_Erick. Para las pruebas locales utiliza DirectX 11. Evita trabajar en la copia antigua del Escritorio.
 - Personajes permite consultar los ataques de Filo y Archer antes de elegir desde el menú o la pausa. Las fichas en SelectorJE.inl muestran cifras base y las teclas configuradas. Shift corre, C activa la movilidad y R la especial. Q permite a Filo esquivar y a Archer alternar rayo y fuego. Archer usa daga en tierra y Cénit al mantener F en el aire hasta 5 s. El clic derecho lanza la bomba de humo. [Combate de Archer y pruebas](Docs/Archer.md). Las animaciones editables están en Arte/Ritmo. La capa de Archer, Cénit y el audio de habilidades se regeneran desde Arte/Archer/Tormenta. Arte/Umbral y Arte/Siro contienen el modelo, las armas y la animación. El contenido importado vive en Content/Personajes/Siro y Content/Distrito/Forja.
-- ViajeNave y PlanetaMinas conectan la nave con Veta-9. MonstruoPrueba incluye Acechador, Fundidor y Polilla. NaveTiendaBlockout y Forja.h construyen la tienda y su entorno. Conserva Arte/Forja, incluidos sus scripts y archivos editables.
+- ViajeNave y PlanetaMinas conectan la nave con Nadir. MonstruoPrueba incluye Acechador, Fundidor y Polilla. NaveTiendaBlockout y Forja.h construyen la tienda y su entorno. Conserva Arte/Forja, incluidos sus scripts y archivos editables.
 - La selección se guarda en GameUserSettings.ini. La captura, cuota, catálogo definitivo y campaña cooperativa completa siguen pendientes. El estado de los comandos en el código tiene prioridad sobre las notas antiguas.
 
 ## Reglas del proyecto (respetarlas siempre)

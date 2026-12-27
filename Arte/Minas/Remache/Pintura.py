@@ -31,7 +31,7 @@ def mapas(tag,col,h,r,glow=None,metal=0.):
 rng=np.random.default_rng(93127)
 grid(512)
 atlas=[[] for _ in range(5)]
-# Cuadrantes de esmalte, aislamiento, metales y muestras de Veta-9.
+# Cuadrantes de esmalte, aislamiento, metales y muestras de Nadir.
 for k,(tinta,r,m) in enumerate([
  ((18,85,115),144,51),((200,193,152),155,46),((232,91,23),143,42),((103,128,140),103,191),
  ((19,29,39),183,58),((211,141,66),110,178),((42,203,211),86,64),((255,163,69),90,42),
@@ -68,11 +68,13 @@ for k,(tinta,r,m) in enumerate([
   filo=sat(1-abs(a+.2*b)*25)
   col+=rgb(42*y+72*filo,101*y+130*filo,27*y+27*filo);h+=.8*filo
  if k in (14,15):
-  # Plantilla de pintura abierta, número de veta y franjas laterales.
+  # Plantilla de pintura abierta, sigla del planeta y franjas laterales.
   def caja(px,py,w,h):return np.maximum(abs(x-px)-w,abs(y-py)-h)
   aros=np.hypot((x-.615)*1.35,y-.61)
   marca=(abs(aros-.166)<.048)| (caja(.736,.435,.037,.185)<0) | (caja(.61,.265,.123,.047)<0)
-  marca|=(abs((y-.297)-4.1*abs(x-.301))<.125)&(y<.819)&(y>.234)
+  # N de Nadir: dos montantes y la diagonal.
+  marca|=(caja(.185,.5265,.03,.2925)<0)|(caja(.417,.5265,.03,.2925)<0)
+  marca|=(abs((y-.5265)+2.52*(x-.301))<.115)&(caja(.301,.5265,.146,.2925)<0)
   marca|= (caja(.098,.5,.014,.28)<0)|(caja(.904,.5,.014,.28)<0)
   tinta=sat(marca.astype(float)-.8*golpe-.4*sales)
   col=rgb(17+9*a,36+13*b,48+11*d)*(1-tinta[:,:,None])+col*tinta[:,:,None]
