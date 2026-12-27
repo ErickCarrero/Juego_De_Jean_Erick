@@ -39,4 +39,7 @@ procesos y `-RedQA -CocinaQA -AutoservicioQA` (`PEDIDO_RED ... auto=1`, `ASPECTO
 
 - `-FotosNave -RestauranteQA -UserDir=<perfil de prueba>`: camina a la nave, sube, baja, entrega y rescata al caer.
   Termina con `RESTAURANTE_QA_FIN fallos=0`.
+- `-PruebaPartida -UserDir=<perfil nuevo>`: sube andando por la rampa y juega la vuelta entera con teclas. `-PartidaPorPie`
+  aborda con E al pie; `-NivelNave=1` prueba la otra nave. `RestauranteQA` llama a la función de subir desde el pie exacto,
+  así que no detecta fallos en el resto de la rampa.
 - `-FotosNave -FotosPunto=<archivo> [-TiendaAbierta]`: fotos desde los puntos del archivo (formato en `FotosPunto.inl`).

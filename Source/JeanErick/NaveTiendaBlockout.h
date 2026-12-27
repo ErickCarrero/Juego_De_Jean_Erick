@@ -538,6 +538,8 @@ private:
 #if !UE_BUILD_SHIPPING
 	bool PrepararFotosPunto(APlayerController* PC);
 	bool PrepararRestauranteQA(APlayerController* PC);
+	/** -PruebaPartida: una vuelta completa jugada con teclas. */
+	void PrepararPartidaQA();
 	bool PrepararMejorasQA(APlayerController* PC);
 #endif
 	void FotoNave(const FString& Nombre);
@@ -567,6 +569,9 @@ private:
 	// ---------- Nave (base del jugador, aparte de la tienda) ----------
 	TWeakObjectPtr<ANaveBase> Base;
 	FVector PosicionPuertaNave() const;
+	/** Toda la rampa sirve para subir, no solo su punta. */
+	bool PuedeAbordarEnTienda(const APawn* Jugador) const;
+	bool PuedeAbordarEnVeta(const APawn* Jugador) const;
 	/** Donde queda el jugador al bajar de la nave en el puerto. */
 	FTransform LlegadaDesdeNave() const;
 	void MontarComedor();

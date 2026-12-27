@@ -35,6 +35,10 @@ public:
 
 	/** Pie de la rampa (en el mundo), donde baja o sube el jugador. */
 	FVector PieRampa() const;
+	/** El punto está sobre la rampa abierta, de la punta al portón. */
+	bool EnRampa(const FVector& Punto) const;
+	/** El punto está arriba de la rampa, contra el portón: desde ahí se entra andando. */
+	bool EnPorton(const FVector& Punto) const;
 
 	static constexpr float Largo = 2300.f;
 	static constexpr float Ancho = 1000.f;

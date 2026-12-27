@@ -167,6 +167,7 @@ private:
 	bool ComprasRed(FString& Texto) const;
 	int32 ValorIngredientes(bool Invitado) const;
 	bool EnCaja() const;
+	bool EnRampaVeta() const;
 	AExploradorVeta* Capitan() const;
 	void Ruta(float Hora);
 	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);

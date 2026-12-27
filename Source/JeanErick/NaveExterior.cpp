@@ -481,3 +481,17 @@ FVector ANaveExterior::PieRampa() const
 {
 	return GetActorTransform().TransformPosition(FVector(XCola - LargoRampa - 160.f, 0.f, 100.f));
 }
+
+bool ANaveExterior::EnRampa(const FVector& Punto) const
+{
+	const FVector L = GetActorTransform().InverseTransformPosition(Punto);
+	return !IsHidden() && Rampa > .9f && L.X < XCola + 60.f && L.X > XCola - LargoRampa - 160.f && FMath::Abs(L.Y) < AnchoRampa * .5f + 90.f
+		&& L.Z > 0.f && L.Z < AlturaPiso + 330.f;
+}
+
+bool ANaveExterior::EnPorton(const FVector& Punto) const
+{
+	// El casco detiene al jugador a unos 57 cm de la cola.
+	const FVector L = GetActorTransform().InverseTransformPosition(Punto);
+	return EnRampa(Punto) && L.X > XCola - 85.f && FMath::Abs(L.Y) < AnchoRampa * .5f && L.Z > AlturaPiso;
+}

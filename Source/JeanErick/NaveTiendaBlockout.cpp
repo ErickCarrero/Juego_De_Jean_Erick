@@ -29,6 +29,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Widgets/SWeakWidget.h"
 #include "TerminalNave.h"
 #include "Containers/Ticker.h"
@@ -1462,6 +1463,19 @@ FVector ANaveTiendaBlockout::PosicionPuertaNave() const
 	return GetActorTransform().TransformPosition(FVector(Largo * 0.5f - 150.f, -Ancho * 0.5f + 250.f, 0.f));
 }
 
+bool ANaveTiendaBlockout::PuedeAbordarEnTienda(const APawn* Jugador) const
+{
+	if (!Base.IsValid()) return false;
+	const ANaveExterior* N = Restaurante.IsValid() ? Restaurante->NaveDelMuelle() : nullptr;
+	return CercaDe(Jugador, PosicionPuertaNave()) || (N && N->EnRampa(Jugador->GetActorLocation()));
+}
+
+bool ANaveTiendaBlockout::PuedeAbordarEnVeta(const APawn* Jugador) const
+{
+	if (!Base.IsValid() || !Planeta.IsValid() || Base->MundoActual() != ANaveBase::MundoMinas) return false;
+	return CercaDe(Jugador, Planeta->PosicionRampa(), 260.f) || (Planeta->Nave() && Planeta->Nave()->EnRampa(Jugador->GetActorLocation()));
+}
+
 bool ANaveTiendaBlockout::CercaDe(const APawn* Jugador, const FVector& Punto, float Dist) const
 {
 	return FVector::Dist(Jugador->GetActorLocation(), Punto) < Dist + 100.f && FVector::Dist2D(Jugador->GetActorLocation(), Punto) < Dist;
@@ -1908,7 +1922,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 		}
 		return true;
 	}
-	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !CercaDe(Peon,Planeta->PosicionRampa(),260.f)))
+	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !PuedeAbordarEnVeta(Peon)))
 	{
 		AyudaCarretilla=TEXT("[E] Descargar en la nave");
 		if(Usar)
@@ -1929,7 +1943,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [E] Soltar");
 		return true;
 	}
-	if(CercaDe(Peon,Planeta->PosicionRampa(),260.f))
+	if(PuedeAbordarEnVeta(Peon))
 	{
 		AyudaCarretilla=TEXT("[E] Subir a la nave");
 		return false;
@@ -2333,6 +2347,15 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	{
 		Interactuar(PC, Jugador);
 	}
+	else if (Libre && !Captura && !Carro && Base.IsValid() && KitSocial && !KitSocial->EstaMuerto() && !KitSocial->ControlBloqueado())
+	{
+		// Quien sube la rampa hasta el portón entra andando, sin buscar la tecla.
+		const FVector Lugar = Jugador->GetActorLocation();
+		const bool EnVeta = Base->MundoActual() == ANaveBase::MundoMinas && Planeta.IsValid() && Planeta->Nave() && Planeta->Nave()->EnPorton(Lugar);
+		const bool EnMuelle = Restaurante.IsValid() && Restaurante->NaveDelMuelle() && Restaurante->NaveDelMuelle()->EnPorton(Lugar);
+		if (EnVeta) SalirANaveMinas(PC, Jugador, false);
+		else if (EnMuelle) Viajar(PC, Jugador, true);
+	}
 
 	// G suelta lo que cargas.
 	const bool bGAbajo = PC->IsInputKeyDown(EKeys::G);
@@ -2410,7 +2433,7 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
 
 	// Ir y volver entre la tienda y la nave.
-	if (Base.IsValid() && CercaDe(Jugador, PosicionPuertaNave()))
+	if (PuedeAbordarEnTienda(Jugador))
 	{
 		Viajar(PC, Jugador, true);
 		return;
@@ -2428,7 +2451,7 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 		}
 		return;
 	}
-	if (Planeta.IsValid() && Base.IsValid() && Base->MundoActual() == ANaveBase::MundoMinas && CercaDe(Jugador, Planeta->PosicionRampa(), 260.f))
+	if (PuedeAbordarEnVeta(Jugador))
 	{
 		SalirANaveMinas(PC, Jugador, false);
 		return;
@@ -3037,7 +3060,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	if (!Terminal.IsValid())
 	{
 		const bool bCercaVentas = FVector::Dist2D(Jugador->GetActorLocation(), PosicionVentas()) < DistanciaVender;
-		if (Base.IsValid() && CercaDe(Jugador, PosicionPuertaNave()))
+		if (PuedeAbordarEnTienda(Jugador))
 		{
 			Texto = TEXT("[E] Ir a tu nave");
 			Color = FColor(150, 230, 255);
@@ -3047,7 +3070,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Veta-9") : TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
-		else if (Planeta.IsValid() && Base.IsValid() && Base->MundoActual() == ANaveBase::MundoMinas && CercaDe(Jugador, Planeta->PosicionRampa(), 260.f))
+		else if (PuedeAbordarEnVeta(Jugador))
 		{
 			Texto = TEXT("[E] Subir a la nave");
 			Color = FColor(150, 230, 255);
@@ -5669,6 +5692,9 @@ void ANaveTiendaBlockout::BeginPlay()
 		// Antes de que el resumen detenga el mundo y con él este reloj.
 		Despues(1.2f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}
+#if !UE_BUILD_SHIPPING
+	PrepararPartidaQA();
+#endif
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCierre")))
 	{
 		// El resumen detiene el mundo, así que la prueba lleva su propio reloj.
@@ -5799,6 +5825,7 @@ void ANaveTiendaBlockout::FotoNave(const FString& Nombre)
 	UE_LOG(LogTemp, Display, TEXT("FOTO_NAVE %s"), *Nombre);
 }
 
+#include "PruebaPartida.inl"
 #include "FotosPunto.inl"
 
 void ANaveTiendaBlockout::PrepararFotosNave()

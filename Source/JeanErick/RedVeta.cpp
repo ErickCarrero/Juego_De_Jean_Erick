@@ -22,6 +22,7 @@
 #include "KitFilo.h"
 #include "MonstruoPrueba.h"
 #include "Sistema/PartidaJE.h"
+#include "NaveExterior.h"
 #include "PlanetaMinas.h"
 #include "CarretillaJE.h"
 #include "InterfazJE.h"
@@ -297,6 +298,12 @@ bool AExploradorVeta::TodosDentro() const
 	}
 	return true;
 }
+bool AExploradorVeta::EnRampaVeta() const
+{
+	if(!Mina.IsValid() || !IsValid(Cuerpo)) return false;
+	const FVector P=Cuerpo->GetActorLocation();
+	return FVector::Dist(P,Mina->PosicionRampa())<390 || (Mina->Nave() && Mina->Nave()->EnRampa(P));
+}
 bool AExploradorVeta::EnCaja() const
 {
 	return ZonaRed==2 && Puerto.IsValid() && IsValid(Cuerpo) &&
@@ -345,8 +352,8 @@ void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
 	}
 	else
 	{
-		if(Desde==0 && (Jefe->EnPuerto || FVector::Dist(P,Mina->PosicionRampa())>=390)) return;
-		if(Desde==2 && (!Jefe->EnPuerto || FVector::Dist(P,Puerto->PosicionPuertaNave())>=345)) return;
+		if(Desde==0 && (Jefe->EnPuerto || !EnRampaVeta())) return;
+		if(Desde==2 && (!Jefe->EnPuerto || (FVector::Dist(P,Puerto->PosicionPuertaNave())>=345 && !Puerto->PuedeAbordarEnTienda(Cuerpo)))) return;
 		Destino=Base->PuntoLlegada();
 		Giro=Base->GiroLlegada();
 	}
@@ -512,7 +519,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
 	if(Accion>=Vender)
 	{
-		if(!EnCaja() && (Accion==Vender || Accion==VenderTodo || ZonaRed!=0 || FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())>=390)) return;
+		if(!EnCaja() && (Accion==Vender || Accion==VenderTodo || ZonaRed!=0 || !EnRampaVeta())) return;
 		for(TActorIterator<AExploradorVeta> It(GetWorld());It;++It)
 			if(!It->EsInvitado)
 			{
@@ -566,7 +573,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 		for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
 			if(Ultima && It->Pieza.Get()==Ultima){ V->Sacar(); Ultima->Recoger(Cuerpo); EnMano=*It; break; }
 	}
-	else if(Accion==Extraer && (FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390 || (V && V->EnRampa() && V->Cerca(Cuerpo))))
+	else if(Accion==Extraer && (EnRampaVeta() || (V && V->EnRampa() && V->Cerca(Cuerpo))))
 	{
 		for(TActorIterator<AExploradorVeta> Equipo(GetWorld());Equipo;++Equipo) if(!Equipo->EsInvitado)
 		{
@@ -676,7 +683,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			return;
 		}
 	}
-	const bool Rampa=FVector::Dist(Cuerpo->GetActorLocation(),Mina->PosicionRampa())<390;
+	const bool Rampa=EnRampaVeta();
 	EnRampa=Rampa;
 	if(Rampa || EnCaja())
 	{
@@ -716,7 +723,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			}
 			else Ayuda=Jefe->EnPuerto?TEXT("Tienda · Escotilla | Viajar · Puente"):TEXT("Viajar · Puente o mapa central");
 		}
-		else if(FVector::Dist(Lugar,Puerto->PosicionPuertaNave())<345)
+		else if(FVector::Dist(Lugar,Puerto->PosicionPuertaNave())<345 || Puerto->PuedeAbordarEnTienda(Cuerpo))
 		{
 			Ayuda=TEXT("[E] Volver a la nave");
 			if(Usar) Cruzar(2,false);
