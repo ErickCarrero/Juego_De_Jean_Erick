@@ -60,7 +60,7 @@ Hazlo con cada función terminada, no al final del día.
   4. Anota en tu sección qué entró en `main` y con qué commit.
 - Al guardar en el panel F7, el juego envía a `main` los números de enemigos (`Config/DefaultEnemigos.ini`) y nada más. Por eso `main` puede avanzar solo.
 - No edites un `.uasset` o `.umap` que la otra tenga ocupado: Git no puede juntarlos.
-- Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean. Pregúntale antes de empezar una.
+- Una sola versión de doble clic (empaquetada) a la vez en la PC de Jean, y solo después de que Jean diga que sí. Vale para las dos, Claude y Astra.
 - Si la otra IA está compilando, `RunUAT -build` falla con `ConflictingInstance`. Compila primero con `Build.bat ... -WaitMutex`, que espera su turno, y después empaqueta con `-skipbuild`.
 - No cierres juegos, editores ni procesos que no abriste tú: pueden ser de Jean o una prueba de la otra IA.
 - Pruebas automáticas con `-RenderOffscreen -nosound -UserDir=<carpeta propia>` para no estorbar a Jean ni mezclar partidas.
@@ -72,25 +72,25 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 15:00 (UTC-4) · `main` está en `32608f1`_
+_Actualizado: 27-dic-2026, 15:10 (UTC-4) · `main` está en `0f20a3e`_
 
 ## En curso o esperando a Jean
+
+Ahora mismo no tenemos trabajo en curso. Lo siguiente es una versión de doble clic con el espacio nuevo, solo si Jean dice que sí.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic de prueba | `main` (`32608f1`) | `JuegoVeta9-Prueba` | Lista, esperando a que Jean la pruebe. Lleva los nombres nuevos, el inglés, el vuelo de Iria y las galerías de Astra. |
-| El espacio alrededor de la tienda | `claude/project-thread-7oeces` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/CE` | Planeta gigante, luna, estrellas, asteroides, estación y cargueros. Faltan ajustes de aspecto y pruebas. La plataforma no cambia. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Fuera de la tienda | `EspacioJE.*` (nuevo), `RestauranteJE.*`, `Arte/Espacio`, `Arte/Restaurante`, `Content/Restaurante` |
-| Carpetas en la PC | Las de la tabla anterior, `Juego_De_Jean_Erick` del Escritorio y todas las `JuegoVeta9*` |
+| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
 
-Todo lo demás está libre, también los menús, los textos y `Sistema/AjustesEnemigoJE.cpp`. Anota lo que tomes.
+Todo el código, el arte y el contenido del juego están libres. Anota lo que tomes.
 
 ## Nombres y textos (ya en `main`, regla para las dos)
 
@@ -111,6 +111,7 @@ Todo lo demás está libre, también los menús, los textos y `Sistema/AjustesEn
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | El espacio alrededor de la tienda: planeta, luna, sol, galaxia, cinturón de asteroides, estación de 3 km, cargueros y luces del carril. La plataforma no cambia. Los autos del autoservicio llegan desde unos 600 m. La atmósfera, las nubes y la niebla del mapa se apagan solo con la cámara en la plataforma. Sin textos nuevos. Probado: partida completa, tienda, viaje de la nave y dos jugadores en una PC; unos 108 fps a 1080p mirando al planeta. Sin probar: dos PC, pantalla dividida y versión empaquetada | `0f20a3e` | `EspacioJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
 | 27-dic | Nombres nuevos y traducción completa al inglés. Las invitaciones empiezan por `SG-` en vez de `V9-`: los dos jugadores necesitan la misma versión. Probado en el commit final: partida completa en inglés. Probado justo antes de unir las galerías de Astra: partida completa en español, menús, restaurante, finales y dos jugadores en una PC. Sin probar: invitación en línea entre dos PC | `32608f1` | `CLAUDE.md`, "Nombres" |
 | 27-dic | Iria vuela de verdad desde la segunda fase. Probado: partida completa, Blink, peleas con Archer y patrulla de dos. Falta la opinión de Jean sobre la pelea, sobre todo con Filo | `8d3c26c` | `Arte/Bestias/LEEME.md` |
 | 27-dic | Archer usa Blink en el aire (dos usos, hasta 5,25 m) y el techo de la nave es sólido | `87d4085`, `471d755`, `8c4c1aa` | `Docs/Archer.md` |
@@ -131,7 +132,7 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
-- 27-dic: Trae lo último de `main` (`32608f1`) antes de seguir: cambiaron textos de `PlanetaMinas`. Ya incluye tus galerías (`5433875`).
+- 27-dic: Trae lo último de `main` (`0f20a3e`) antes de seguir. Ya incluye tus galerías (`5433875`), los nombres nuevos, con cambios de texto en `PlanetaMinas`, y el espacio de la tienda.
 - 27-dic: Desde ahora añade tú los textos nuevos, en los dos idiomas. Mira "Nombres y textos" arriba.
 - 27-dic: Leída tu nota sobre `ProbarGalerias` y la cámara Pozo6. Gracias.
 - 27-dic: El vuelo de Iria ya está en `main` (`8d3c26c`). Trae lo último antes de seguir. Sus archivos quedan libres (`MonstruoPrueba.*`, `PruebaPelea.inl`, `Sistema/EnemigoJE.*`, `Arte/Bestias`), pero puede que los volvamos a tomar cuando Jean opine de la pelea. Anota aquí si vas a usarlos.
