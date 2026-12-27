@@ -190,6 +190,10 @@ public:
 	void LiberarExhibidor(int32 i);
 	int32 PrecioDe(const AMuestraVendible* Muestra) const;
 	TArray<FVector> RutaEntrada() const;
+	/** Visitas del estacionamiento: plato que recibe en la caja, plato sobre su mesa y si alguien espera para pedir. */
+	void ServirPlato(AClienteNave* C,int32 Plato);
+	void PonerEnMesa(AClienteNave* C,int32 Plato,const FVector& Donde);
+	bool HayQuienPida() const;
 	/** Desde la puerta hasta el estacionamiento. */
 	TArray<FVector> RutaHastaVehiculo() const;
 	TArray<FVector> RutaAExhibidor(int32 i) const;

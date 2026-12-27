@@ -156,6 +156,8 @@ private:
 	float FinCocina=0;
 	// Restaurante: autos del carril (los calcula el anfitrión) y aspectos comprados (1 local, 2 nave).
 	UPROPERTY(Replicated) TArray<FVector4> AutosRed;
+	/** Visitas que se estacionan: quién, en qué fase va y desde cuándo. */
+	UPROPERTY(Replicated) TArray<FVector4> VisitasRed;
 	UPROPERTY(Replicated) uint8 MejorasEquipo=0;
 	float ProximoAutos=0;
 	void RutaRestaurante(float Hora);

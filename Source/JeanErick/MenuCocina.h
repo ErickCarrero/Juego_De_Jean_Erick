@@ -30,12 +30,15 @@ namespace CocinaJE
 		return C;
 	}
 	static_assert(MetaDeCiclo(300,1)==300 && MetaDeCiclo(300,2)==500 && MetaDeCiclo(300,3)==750 && CicloDeMeta(300,750)==3);
+	/** Quién pidió cada plato, según las visitas que hacen fila. Vacío: el cliente de siempre. */
+	inline const TCHAR* Pidio[7]={};
 	inline constexpr const TCHAR* Clientes[]={TEXT("Lía"),TEXT("Taro"),TEXT("Nela"),TEXT("Kai"),TEXT("Uma"),TEXT("Sol")};
 // Décimas de segundo de cada cliente. El reloj de propina solo corre en la cabecera.
 inline constexpr int EnCaja=150;
 // Tras dos minutos sin que nadie empiece su plato, el cliente se marcha.
 inline constexpr int Paciencia=EnCaja+1200;
-inline void Avanzar(FIntVector& Fila,float& Fraccion,float Dt,bool Abierta)
+// HayGente: alguien espera en la puerta. Solo entra uno por vez, así que el puesto siguiente aguarda otro cuadro.
+inline void Avanzar(FIntVector& Fila,float& Fraccion,float Dt,bool Abierta,bool HayGente=true)
 {
 	Fraccion+=Dt*10;
 	const int Pasos=FMath::FloorToInt(Fraccion);
@@ -43,7 +46,7 @@ inline void Avanzar(FIntVector& Fila,float& Fraccion,float Dt,bool Abierta)
 	for(int I=0;I<3;++I)
 	{
 		if(Fila[I]>0) Fila[I]=FMath::Min(Fila[I]+Pasos,I==0?EnCaja+1200:EnCaja-6*I);
-		else if(Abierta && (I==0 || Fila[I-1]>=45)) Fila[I]=1;
+		else if(Abierta && HayGente && (I==0 || Fila[I-1]>=45)) Fila[I]=1;
 	}
 }
 inline void Despachar(FIntVector& Fila)
@@ -98,7 +101,7 @@ inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,F
 {
 	const auto& R=CocinaJE::Menu[Receta];
 	const bool EN=IdiomaJE::Ingles();
-	const FString Titulo=FString::Printf(TEXT("%s #%d · %s · %d cr"),CocinaJE::Clientes[Receta==2?0:Receta>2?Receta-1:Receta],Servidos+1,EN?R.EN:R.ES,R.Precio);
+	const FString Titulo=FString::Printf(TEXT("%s #%d · %s · %d cr"),Pidio[Receta]?Pidio[Receta]:CocinaJE::Clientes[Receta==2?0:Receta>2?Receta-1:Receta],Servidos+1,EN?R.EN:R.ES,R.Precio);
 	if(R.Paso)
 	{
 		if(FaseCocina==1) return Titulo+(EN?TEXT("\nStart the stove"):TEXT("\nEnciende la estufa"));

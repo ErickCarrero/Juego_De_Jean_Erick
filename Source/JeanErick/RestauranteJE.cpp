@@ -1,5 +1,6 @@
 #include "RestauranteJE.h"
 #include "AudioJE.h"
+#include "ClienteNave.h"
 #include "Distrito.h"
 #include "EspacioJE.h"
 #include "Forja.h"
@@ -129,7 +130,7 @@ ARestauranteJE* ARestauranteJE::Crear(ANaveTiendaBlockout* Tienda)
 	// Cada partida empieza sin compras; luego se aplican las guardadas.
 	CompradoLocal = CompradoNave = 0;
 	if (!Tienda || FParse::Param(FCommandLine::Get(), TEXT("TiendaSinPlataforma"))) return nullptr;
-	for (const TCHAR* N : { TEXT("Edificio"), TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta"), TEXT("Bajos"), TEXT("Baranda"), TEXT("Auto") })
+	for (const TCHAR* N : { TEXT("Edificio"), TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta"), TEXT("Bajos"), TEXT("Baranda") })
 		if (!Malla(N)) return nullptr;
 	FActorSpawnParameters P;
 	P.Owner = Tienda;
@@ -178,13 +179,6 @@ UPointLightComponent* ARestauranteJE::Luz(const FVector& Donde, const FLinearCol
 	L->MaxDistanceFadeRange = 1500;
 	L->RegisterComponent();
 	return L;
-}
-
-void ARestauranteJE::Pintar(UStaticMeshComponent* Auto, const FLinearColor& Color)
-{
-	if (!Auto) return;
-	const int32 I = Auto->GetMaterialIndex(TEXT("Carroceria"));
-	if (auto* D = I == INDEX_NONE ? nullptr : Auto->CreateDynamicMaterialInstance(I)) D->SetVectorParameterValue(TEXT("Tinte"), Color);
 }
 
 void ARestauranteJE::Envejecer(AActor* Lugar, float Oxido, float Suciedad)
@@ -255,9 +249,6 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 		Luz(F.P + FRotator(0, F.G, 0).RotateVector(FVector(100, 0, 335)), FLinearColor(1, .62f, .3f), 70, 1150);
 		Forja::Limite(this, F.P + FVector(0, 0, 200), FVector(34, 34, 400));
 	}
-	const FLinearColor Colores[] = { FLinearColor(.5f, .13f, .035f), FLinearColor(.07f, .24f, .3f), FLinearColor(.48f, .38f, .16f), FLinearColor(.2f, .28f, .12f) };
-	if (auto* A = Poner(TEXT("Auto"), FVector(-5735, 2180, 26), 90)) { Pintar(A, Colores[2]); Flotan.Add(A); FlotanBase.Add(A->GetRelativeLocation()); }
-	if (auto* A = Poner(TEXT("Furgon"), FVector(-4875, 2170, 26), -90)) { Pintar(A, Colores[3]); Flotan.Add(A); FlotanBase.Add(A->GetRelativeLocation()); }
 
 	// ---------- Colisiones: piso continuo, muros y muebles ----------
 	Forja::Limite(this, FVector(-1925, -525, -52), FVector(9350, 6450, 100));
@@ -275,7 +266,6 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	for (const FVector& P : { FVector(-3340, 860, 0), FVector(-3010, 1230, 0), FVector(-3420, 1340, 0) }) Forja::Limite(this, P + FVector(0, 0, 40), FVector(110, 110, 80));
 	for (float X : { -520.f, 520.f }) for (float Y : { -520.f, 520.f }) Forja::Limite(this, Terraza + FVector(X, Y, 60), FVector(80, 80, 120));
 	Forja::Limite(this, FVector(-420, -1810, 60), FVector(150, 560, 130));
-	Forja::Limite(this, FVector(-5735, 2180, 75), FVector(190, 430, 150)); Forja::Limite(this, FVector(-4875, 2170, 90), FVector(200, 500, 180));
 	Forja::Limite(this, FVector(1790, -2830, 170), FVector(270, 170, 340));
 	Forja::Limite(this, FVector(585, -2870, 40), FVector(880, 50, 80));
 	// Borde: la baranda se ve, el muro invisible llega más alto que un doble Blink desde el techo de la nave. Las esquinas van a 45 grados.
@@ -292,6 +282,8 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 		B->SetCanEverAffectNavigation(false);
 		B->RegisterComponent();
 	}
+
+	Visita = AVisitasJE::Crear(Tienda, this);
 
 	// ---------- Nave de reparto en el muelle ----------
 	FActorSpawnParameters P;
@@ -364,7 +356,7 @@ void ARestauranteJE::AnunciarFase(FAuto& A)
 		AudioJE::Mundo(this, TEXT("Mercado_Cliente"), Donde, .5f);
 		break;
 	case EFase::Espera:
-		Decir(A, FString(CocinaJE::Clientes[A.Voz % UE_ARRAY_COUNT(CocinaJE::Clientes)]) + (EN ? TEXT("\nOne to go!") : TEXT("\n¡Uno para llevar!")), FColor(255, 211, 103));
+		Decir(A, FString(AVisitasJE::Nombre(A.Quien)) + (EN ? TEXT("\nOne to go!") : TEXT("\n¡Uno para llevar!")), FColor(255, 211, 103));
 		break;
 	case EFase::Sale:
 		if (A.bContento)
@@ -380,93 +372,111 @@ void ARestauranteJE::AnunciarFase(FAuto& A)
 	}
 }
 
-bool ARestauranteJE::NuevoAuto(int32 Numero)
+bool ARestauranteJE::NuevoAuto(int32 Numero, int32 Quien)
 {
-	const bool Carga = Numero % 3 == 2;
 	FAuto A;
-	A.Lugar = AEspacioJE::Carril(XLlegada, Carril);
+	A.Via = XLlegada;
+	A.Lugar = AEspacioJE::Carril(A.Via, Carril);
 	A.Rapidez = 5200;
 	A.Voz = Numero;
-	const FLinearColor Colores[] = { FLinearColor(.55f, .08f, .05f), FLinearColor(.06f, .3f, .34f), FLinearColor(.6f, .34f, .06f), FLinearColor(.32f, .12f, .36f), FLinearColor(.5f, .47f, .4f) };
-	auto* M = Poner(Carga ? TEXT("Furgon") : TEXT("Auto"), A.Lugar, 180);
+	A.Quien = Quien;
+	A.Coche = FCocheJE::Crear(this, Quien);
+	auto* M = A.Coche.Cuerpo.Get();
 	if (!M) return false;
-	Pintar(M, Colores[Numero % UE_ARRAY_COUNT(Colores)]);
+	A.Coche.Colocar(A.Lugar, FRotator(0, 180, 0));
+	auto Subir = [this, &A](const TCHAR* Nombre, bool bMascota) -> AClienteNave*
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* C = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), GetActorTransform().TransformPosition(A.Lugar), GetActorRotation(), P);
+		if (!C) return nullptr;
+		C->IniciarVisita(Local.Get(), Nombre);
+		A.Coche.Sentar(C, bMascota);
+		return C;
+	};
+	A.Conductor = Subir(AVisitasJE::Nombre(Quien), false);
+	if (const TCHAR* Quieto = AVisitasJE::Mascota(Quien)) A.Mascota = Subir(Quieto, true);
 	auto* T = NewObject<UTextRenderComponent>(this);
 	T->SetupAttachment(M);
-	T->SetRelativeLocation(FVector(20, 0, Carga ? 275 : 235));
+	T->SetRelativeLocation(FVector(20, 0, 262));
 	T->SetHorizontalAlignment(EHTA_Center);
 	T->SetWorldSize(26);
 	T->SetVisibility(false);
 	T->RegisterComponent();
-	A.Modelo = M;
 	A.Globo = T;
 	Autos.Add(A);
 	return true;
 }
 
-void ARestauranteJE::Acomodar(FAuto& A, const FVector& Antes, float Dt)
+void ARestauranteJE::QuitarAuto(int32 I)
 {
-	A.Lugar = AEspacioJE::Carril(A.Lugar.X, Carril);
+	FAuto& A = Autos[I];
+	if (A.Globo.IsValid()) A.Globo->DestroyComponent();
+	if (A.Conductor.IsValid()) A.Conductor->Destroy();
+	if (A.Mascota.IsValid()) A.Mascota->Destroy();
+	A.Coche.Quitar();
+	Autos.RemoveAt(I);
+}
+
+void ARestauranteJE::Acomodar(FAuto& A, float Dt)
+{
+	// El rumbo sale de la propia curva del carril: al irse dobla y deja el planeta a la espalda.
+	A.Lugar = AEspacioJE::Carril(A.Via, Carril);
+	const FVector Paso = AEspacioJE::Carril(A.Via - 60, Carril) - A.Lugar, Luego = AEspacioJE::Carril(A.Via - 700, Carril) - AEspacioJE::Carril(A.Via - 640, Carril);
+	const FRotator R = Paso.Rotation();
+	const float Doblez = FMath::FindDeltaAngleDegrees(float(R.Yaw), float(Luego.Rotation().Yaw));
 	A.Lugar.Z += 3.f * FMath::Sin(Reloj * 2.1f + A.Voz);
-	if (auto* M = A.Modelo.Get())
-	{
-		const float Pend = FMath::Clamp((A.Lugar.Z - Antes.Z) / FMath::Max(1., Antes.X - A.Lugar.X), -.35, .35);
-		const float Cabeceo = A.Rapidez > 60 ? FMath::RadiansToDegrees(FMath::Atan(Pend)) : 0.f;
-		const FRotator G(FMath::FInterpTo(float(M->GetRelativeRotation().Pitch), Cabeceo, Dt, 4.f), 180.f, 1.2f * FMath::Sin(Reloj * 1.4f + A.Voz));
-		M->SetRelativeLocationAndRotation(A.Lugar, G);
-	}
+	A.Coche.Colocar(A.Lugar, FRotator(FMath::Clamp(float(R.Pitch), -20.f, 24.f), R.Yaw, FMath::Clamp(Doblez * 1.4f, -20.f, 20.f) + 1.2f * FMath::Sin(Reloj * 1.4f + A.Voz)),
+		FMath::Clamp((XLlegada - FMath::Abs(A.Via)) / 9000 + .01, .01, 1.));
+	A.Coche.Empuje(A.Rapidez < 60 ? 0.f : A.Fase == EFase::Sale ? FMath::Clamp(A.Rapidez / 2500.f, .25f, 1.f) : FMath::Clamp(A.Rapidez / 6000.f, .12f, .6f), Reloj + A.Voz, Dt);
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (A.Globo.IsValid() && Cam) A.Globo->SetWorldRotation(FRotator(0, (Cam->GetCameraLocation() - A.Globo->GetComponentLocation()).Rotation().Yaw, 0));
-	if (A.Fase == EFase::Sale && A.Lugar.X < -3000) Decir(A, TEXT(""), FColor::White);
+	if (A.Fase == EFase::Sale && A.Via < -3000) Decir(A, TEXT(""), FColor::White);
 }
 
 TArray<FVector4> ARestauranteJE::EstadoAutos() const
 {
 	TArray<FVector4> Estado;
-	for (const FAuto& A : Autos) Estado.Add(FVector4(A.Voz, int32(A.Fase) + (A.bContento ? 10 : 0), FMath::RoundToDouble(A.Lugar.X), FMath::RoundToDouble(A.Rapidez)));
+	for (const FAuto& A : Autos) Estado.Add(FVector4(A.Voz, int32(A.Fase) + (A.bContento ? 10 : 0) + 100 * A.Quien, FMath::RoundToDouble(A.Via), FMath::RoundToDouble(A.Rapidez)));
 	return Estado;
 }
 
 void ARestauranteJE::ReflejarAutos(const TArray<FVector4>& Estado, float Dt)
 {
 	for (int32 I = Autos.Num() - 1; I >= 0; --I)
-		if (!Estado.ContainsByPredicate([this, I](const FVector4& E) { return int32(E.X) == Autos[I].Voz; }))
-		{
-			if (Autos[I].Globo.IsValid()) Autos[I].Globo->DestroyComponent();
-			if (Autos[I].Modelo.IsValid()) Autos[I].Modelo->DestroyComponent();
-			Autos.RemoveAt(I);
-		}
+		if (!Estado.ContainsByPredicate([this, I](const FVector4& E) { return int32(E.X) == Autos[I].Voz; })) QuitarAuto(I);
 	for (const FVector4& E : Estado)
 	{
 		int32 I = Autos.IndexOfByPredicate([&E](const FAuto& A) { return A.Voz == int32(E.X); });
 		const bool Nuevo = I == INDEX_NONE;
 		if (Nuevo)
 		{
-			if (!NuevoAuto(int32(E.X))) continue;
+			if (!NuevoAuto(int32(E.X), int32(E.Y) / 100)) continue;
 			I = Autos.Num() - 1;
-			Autos[I].Lugar.X = Autos[I].MetaRed = E.Z;
+			Autos[I].Via = Autos[I].MetaRed = E.Z;
 		}
 		FAuto& A = Autos[I];
 		const EFase Fase = EFase(int32(E.Y) % 10);
-		const bool Contento = E.Y >= 10;
+		const bool Contento = int32(E.Y) / 10 % 10 > 0;
 		if (A.Fase != Fase) { A.Fase = Fase; A.bContento = Contento; AnunciarFase(A); }
 		// Entre un dato y otro sigue rodando; cada dato nuevo corrige la posición con suavidad.
 		A.Rapidez = E.W;
 		if (A.MetaRed != float(E.Z)) { A.MetaRed = E.Z; A.Reloj = 0; }
 		A.Reloj += Dt;
-		const FVector Antes = A.Lugar;
 		const double Meta = A.MetaRed - A.Rapidez * FMath::Min(A.Reloj, .25f);
-		A.Lugar.X = Nuevo || FMath::Abs(A.Lugar.X - Meta) > 1500 ? Meta : FMath::FInterpTo(A.Lugar.X, Meta, double(Dt), 12.);
-		Acomodar(A, Antes, Dt);
+		A.Via = Nuevo || FMath::Abs(A.Via - Meta) > 1500 ? Meta : FMath::FInterpTo(A.Via, Meta, double(Dt), 12.);
+		Acomodar(A, Dt);
 	}
 }
 
 void ARestauranteJE::MoverAutos(float Dt)
 {
 	ProximoAuto -= Dt;
-	if (bAbierto && ProximoAuto <= 0 && Autos.Num() < 2 && (!Autos.Num() || Autos.Last().Lugar.X < 3000))
+	if (bAbierto && ProximoAuto <= 0 && Autos.Num() < 2 && (!Autos.Num() || Autos.Last().Via < 3000))
 	{
-		if (NuevoAuto(Turno)) ++Turno;
+		TArray<int32> Ya;
+		for (const FAuto& A : Autos) Ya.Add(A.Quien);
+		if (NuevoAuto(Turno, Visita ? Visita->Elegir(Ya) : Turno * 5)) ++Turno;
 		ProximoAuto = FMath::FRandRange(24.f, 42.f);
 	}
 	TArray<FVector, TInlineAllocator<4>> Pies;
@@ -478,20 +488,19 @@ void ARestauranteJE::MoverAutos(float Dt)
 		A.Reloj += Dt;
 		const bool Saliendo = A.Fase == EFase::Sale;
 		float Meta = A.Fase == EFase::Llega || A.Fase == EFase::Pide ? XMenu : XVentana;
-		if (Saliendo) Meta = A.Reloj < 0 ? A.Lugar.X : -XLlegada;
+		if (Saliendo) Meta = A.Reloj < 0 ? A.Via : -XLlegada;
 		// Nunca se encima con el de adelante.
-		if (I > 0 && !Saliendo) Meta = FMath::Max(Meta, float(Autos[I - 1].Lugar.X) + 620.f);
+		if (I > 0 && !Saliendo) Meta = FMath::Max(Meta, float(Autos[I - 1].Via) + 620.f);
 		// Frena por cortesía si hay alguien parado en el carril.
 		const bool Peaton = A.Lugar.Z < 200 && Pies.ContainsByPredicate([&A](const FVector& Pie)
-			{ return FMath::Abs(Pie.Y - Carril) < 170 && FMath::Abs(Pie.Z) < 300 && Pie.X < A.Lugar.X && Pie.X > A.Lugar.X - 520; });
-		const float Falta = FMath::Max(0.f, float(A.Lugar.X) - Meta);
-		const float Tope = Peaton ? 0.f : Saliendo ? (A.Lugar.X > -4200 ? 520.f : A.Lugar.X > -9000 ? 2400.f : 6000.f) : FMath::Min(A.Lugar.X > 11000 ? 5200.f : 1700.f, Falta * .85f + (Falta > 4 ? 35.f : 0.f));
+			{ return FMath::Abs(Pie.Y - Carril) < 170 && FMath::Abs(Pie.Z) < 300 && Pie.X < A.Via && Pie.X > A.Via - 520; });
+		const float Falta = FMath::Max(0.f, float(A.Via) - Meta);
+		const float Tope = Peaton ? 0.f : Saliendo ? (A.Via > -4200 ? 520.f : A.Via > -9000 ? 2400.f : 6000.f) : FMath::Min(A.Via > 11000 ? 5200.f : 1700.f, Falta * .85f + (Falta > 4 ? 35.f : 0.f));
 		A.Rapidez = FMath::FInterpTo(A.Rapidez, Tope, Dt, Tope < A.Rapidez ? 6.f : 1.6f);
-		const FVector Antes = A.Lugar;
-		A.Lugar.X = FMath::Max(double(Meta), A.Lugar.X - A.Rapidez * Dt);
-		Acomodar(A, Antes, Dt);
+		A.Via = FMath::Max(double(Meta), A.Via - A.Rapidez * Dt);
+		Acomodar(A, Dt);
 
-		if (A.Fase == EFase::Llega && A.Lugar.X < XMenu + 12)
+		if (A.Fase == EFase::Llega && A.Via < XMenu + 12)
 		{
 			A.Fase = EFase::Pide; A.Reloj = 0;
 			AnunciarFase(A);
@@ -501,7 +510,7 @@ void ARestauranteJE::MoverAutos(float Dt)
 			A.Fase = EFase::Avanza;
 			AnunciarFase(A);
 		}
-		else if (A.Fase == EFase::Avanza && A.Lugar.X < XVentana + 12)
+		else if (A.Fase == EFase::Avanza && A.Via < XVentana + 12)
 		{
 			A.Fase = EFase::Espera; A.Reloj = 0;
 			AnunciarFase(A);
@@ -513,12 +522,13 @@ void ARestauranteJE::MoverAutos(float Dt)
 		}
 	}
 	for (int32 I = Autos.Num() - 1; I >= 0; --I)
-		if (Autos[I].Fase == EFase::Sale && Autos[I].Lugar.X < 500 - XLlegada)
-		{
-			if (Autos[I].Globo.IsValid()) Autos[I].Globo->DestroyComponent();
-			if (Autos[I].Modelo.IsValid()) Autos[I].Modelo->DestroyComponent();
-			Autos.RemoveAt(I);
-		}
+		if (Autos[I].Fase == EFase::Sale && Autos[I].Via < 500 - XLlegada)
+			QuitarAuto(I);
+	if (Visita)
+	{
+		Visita->EnCarril.Reset();
+		for (const FAuto& A : Autos) Visita->EnCarril.Add(A.Quien);
+	}
 }
 
 void ARestauranteJE::Tick(float Dt)
@@ -558,8 +568,6 @@ void ARestauranteJE::Tick(float Dt)
 		}
 	}
 	if (!Cerca) return;
-	for (int32 I = 0; I < Flotan.Num(); ++I)
-		if (auto* C = Flotan[I].Get()) C->SetRelativeLocation(FlotanBase[I] + FVector(0, 0, 3.f * FMath::Sin(Reloj * 1.7f + I * 2)));
 	if (LuzLetrero.IsValid() && NivelLocal() == 0)
 	{
 		// Mismo ritmo de fallo que el neón del material.

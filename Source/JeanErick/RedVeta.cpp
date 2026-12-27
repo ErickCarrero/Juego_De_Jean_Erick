@@ -411,7 +411,7 @@ void AExploradorVeta::Ruta(float Hora)
 			if(Atendiendo)
 			{
 				const int TramoPrevio=CocinaJE::Porcentaje(FilaPedidos.X);
-				CocinaJE::Avanzar(FilaPedidos,RestoFila,DeltaFila,true);
+				CocinaJE::Avanzar(FilaPedidos,RestoFila,DeltaFila,true,Puerto->HayQuienPida());
 				if(!FaseCocina && FilaPedidos.X>=CocinaJE::Paciencia)
 				{
 					CocinaJE::Despachar(FilaPedidos);
@@ -1011,6 +1011,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,FaseCocina);
 	DOREPLIFETIME(AExploradorVeta,SegundosCocina);
 	DOREPLIFETIME(AExploradorVeta,AutosRed);
+	DOREPLIFETIME(AExploradorVeta,VisitasRed);
 	DOREPLIFETIME(AExploradorVeta,MejorasEquipo);
 	DOREPLIFETIME(AExploradorVeta,MetaCuota);
 	DOREPLIFETIME(AExploradorVeta,RondaAporte);

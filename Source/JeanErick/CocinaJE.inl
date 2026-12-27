@@ -15,7 +15,20 @@ void AExploradorVeta::RutaRestaurante(float Hora)
 	ARestauranteJE::AplicarMejoras(Puerto.Get(),(MejorasEquipo&1)!=0,(MejorasEquipo&2)!=0);
 	auto* R=Puerto->Restaurante.Get();
 	if(!R) return;
-	if(!HasAuthority()) { R->ReflejarAutos(AutosRed,GetWorld()->GetDeltaSeconds()); return; }
+	auto* V=R->Visitas();
+	const float Dt=GetWorld()->GetDeltaSeconds();
+	if(!HasAuthority())
+	{
+		if(V) { V->Reflejar(VisitasRed); V->Actualizar(Dt,false,false); }
+		R->ReflejarAutos(AutosRed,Dt);
+		return;
+	}
+	if(V)
+	{
+		V->Actualizar(Dt,true,EnPuerto);
+		const TArray<FVector4> Gente=V->Estado();
+		if(Gente!=VisitasRed) { VisitasRed=Gente; ForceNetUpdate(); }
+	}
 	R->FijarAbierto(EnPuerto && !SegundosViaje);
 	if(Hora<ProximoAutos) return;
 	ProximoAutos=Hora+.1f;

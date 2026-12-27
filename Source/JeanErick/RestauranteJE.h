@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "VisitasJE.h"
 #include "RestauranteJE.generated.h"
 
 class AEspacioJE;
@@ -54,6 +55,9 @@ public:
 	/** Abre o cierra el carril. Lo llama la tienda en cada cuadro del modo individual. */
 	void FijarAbierto(bool Si) { bAbierto = Si; }
 
+	/** Visitas que se estacionan y comen adentro. Nulo si faltan sus modelos. */
+	AVisitasJE* Visitas() const { return Visita; }
+
 	ANaveExterior* NaveDelMuelle() const { return Nave; }
 
 	/** Autos para la partida en línea: turno, fase, posición en el carril y rapidez. El anfitrión los calcula. */
@@ -64,7 +68,10 @@ private:
 	enum class EFase : uint8 { Llega, Pide, Avanza, Espera, Sale };
 	struct FAuto
 	{
-		TWeakObjectPtr<UStaticMeshComponent> Modelo;
+		FCocheJE Coche;
+		TWeakObjectPtr<AClienteNave> Conductor, Mascota;
+		int32 Quien = 0;
+		double Via = 0; // posición a lo largo del carril
 		TWeakObjectPtr<UTextRenderComponent> Globo;
 		EFase Fase = EFase::Llega;
 		FVector Lugar = FVector::ZeroVector;
@@ -78,22 +85,21 @@ private:
 	void Armar(ANaveTiendaBlockout* Tienda);
 	UStaticMeshComponent* Poner(const TCHAR* Nombre, const FVector& Donde, float Giro = 0.f, bool bSombra = true);
 	UPointLightComponent* Luz(const FVector& Donde, const FLinearColor& Color, float Potencia, float Radio);
-	void Pintar(UStaticMeshComponent* Auto, const FLinearColor& Color);
-	bool NuevoAuto(int32 Numero);
-	void Acomodar(FAuto& A, const FVector& Antes, float Dt);
+	bool NuevoAuto(int32 Numero, int32 Quien);
+	void QuitarAuto(int32 I);
+	void Acomodar(FAuto& A, float Dt);
 	void AnunciarFase(FAuto& A);
 	void MoverAutos(float Dt);
 	void Decir(FAuto& A, const FString& Texto, const FColor& Color);
 
 	TArray<FAuto> Autos;
-	TArray<TWeakObjectPtr<UStaticMeshComponent>> Flotan;
 	TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, FString>> Rotulos;
 	bool bRotulosEnIngles = false;
-	TArray<FVector> FlotanBase;
 	TWeakObjectPtr<ANaveTiendaBlockout> Local;
 	TWeakObjectPtr<UPointLightComponent> LuzLetrero;
 	UPROPERTY() TObjectPtr<ANaveExterior> Nave;
 	UPROPERTY() TObjectPtr<AEspacioJE> Espacio;
+	UPROPERTY() TObjectPtr<AVisitasJE> Visita;
 	float ProximoAuto = 9.f;
 	float Reloj = 0.f;
 	int32 Turno = 0;

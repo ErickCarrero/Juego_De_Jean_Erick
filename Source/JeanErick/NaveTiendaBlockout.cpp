@@ -1213,26 +1213,35 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 		return;
 	}
 	TiempoProximoCliente -= DeltaSeconds;
-	if (TiempoProximoCliente > 0.f || Clientes.Num() >= MaxClientes)
+	auto* Visitas = Restaurante.IsValid() ? Restaurante->Visitas() : nullptr;
+	// Quien ya vuela de regreso deja su lugar al siguiente.
+	if (TiempoProximoCliente > 0.f || (Visitas ? Visitas->Compras() : Clientes.Num()) >= MaxClientes)
 	{
 		return;
 	}
 	TiempoProximoCliente = FMath::FRandRange(IntervaloClientes * 0.7f, IntervaloClientes * 1.3f);
 
 	const int32 E = FMath::RandRange(0, UE_ARRAY_COUNT(Especies) - 1);
+	auto TraeEncargo = [this]()
+	{
+		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
+		// Al abrir sin ofertas, el primer visitante trae un encargo. Respeta las tiendas sin encargos.
+		const bool PrimerEncargo = Clientes.IsEmpty() && !Contratos.ContainsByPredicate([](const FContratoNave& C){ return !C.bCumplido; });
+		return Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f && (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
+	};
+	if (Visitas)
+	{
+		if (AClienteNave* Cliente = Visitas->NuevaCompra(Especies[E].Prefiere, TraeEncargo())) Clientes.Add(Cliente);
+		else TiempoProximoCliente = 4.f; // estacionamiento lleno
+		return;
+	}
 	const FVector Inicio = PuntoLocal(Restaurante.IsValid() ? ARestauranteJE::Aparcado : FVector(-Largo * 0.5f - 400.f, 0.f, 0.f));
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AClienteNave* Cliente = GetWorld()->SpawnActor<AClienteNave>(AClienteNave::StaticClass(), Inicio, GetActorRotation(), Params))
 	{
 		AudioJE::Mundo(this,TEXT("Mercado_Cliente"),PosicionPuertaTienda(),.43f);
-		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
-		// Al abrir sin ofertas, el primer visitante trae un encargo. Respeta las tiendas sin encargos.
-		const bool PrimerEncargo = Clientes.IsEmpty() && !Contratos.ContainsByPredicate(
-			[](const FContratoNave& C){ return !C.bCumplido; });
-		const bool bEncargo = Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f
-			&& (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
-		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere, bEncargo);
+		Cliente->Iniciar(this, Especies[E].Nombre, Especies[E].Prefiere, TraeEncargo());
 		Clientes.Add(Cliente);
 	}
 }
@@ -1967,6 +1976,31 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 	UltimoServidos=Servidos;
 	// Mientras uno celebra en la caja, los demás esperan un puesto más atrás.
 	const int Hueco=Festeja.IsValid() && Festeja->Festejando()?1:0;
+	if(auto* V=Restaurante.IsValid()?Restaurante->Visitas():nullptr)
+	{
+		const bool Manda=GetNetMode()!=NM_Client;
+		const int Atras=V->Festejando()?1:0;
+		TArray<int32,TInlineAllocator<3>> Fila;
+		for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::Siguiente(Plato,Ronda)) Fila.Add(Plato);
+		if(Manda) V->Despedir(Fila,Servido);
+		for(int I=0;I<Fila.Num();++I)
+		{
+			auto* C=V->EnCola(Fila[I],Manda);
+			Comensales.FindOrAdd(Fila[I])=C;
+			CocinaJE::Pidio[Fila[I]]=C?AVisitasJE::Nombre(V->QuienPidio(Fila[I])):nullptr;
+			if(!C) continue;
+			const float Tramo=FMath::Min(1.f,Edades[I]/float(CocinaJE::EnCaja));
+			const float X=FMath::Min(1940.f-175*(I+(I||Edades[I]>=CocinaJE::EnCaja-12?Atras:0)),FMath::Lerp(-2680.f,1940.f,Tramo));
+			FVector Meta(X,-225.f*FMath::Clamp((X+2120)/960.f,0.f,1.f),3);
+			const FVector Aqui=GetActorTransform().InverseTransformPosition(C->GetActorLocation());
+			// Quien viene de una fila guardada aparece en su puesto. Los demás cruzan la puerta por el centro.
+			if(FVector::Dist2D(Aqui,Meta)>2000) C->SetActorLocation(PuntoLocal(Meta));
+			else if(Aqui.X<-2480 && FMath::Abs(Aqui.Y)>110) Meta=FVector(-2690,0,3);
+			C->SeguirPedido(PuntoLocal(Meta),I,Edades[I],IdiomaJE::Ingles()?CocinaJE::Menu[Fila[I]].EN:CocinaJE::Menu[Fila[I]].ES,Dt);
+		}
+		for(auto It=Comensales.CreateIterator();It;++It) if(!Fila.Contains(It.Key())) { CocinaJE::Pidio[It.Key()]=nullptr; It.RemoveCurrent(); }
+		return;
+	}
 	// Cada receta aparece una vez por ronda. El local reconstruye la misma ruta incluso al entrar tarde.
 	TArray<int32,TInlineAllocator<3>> Presentes;
 	for(int I=0;I<3 && Edades[I]>0;++I,Plato=CocinaJE::Siguiente(Plato,Ronda))
@@ -2008,6 +2042,22 @@ void ANaveTiendaBlockout::MostrarFila(const FIntVector& Edades,int Plato,int Ron
 
 #include "CocinaIndividual.inl"
 #include "Comedor.inl"
+
+void ANaveTiendaBlockout::ServirPlato(AClienteNave* C,int32 Plato)
+{
+	if(C && Cocina.IsValid()) C->Festejar(ACocinaViva::Comida(FMath::Min(Plato,6)),Cocina->LugarPlato());
+}
+
+void ANaveTiendaBlockout::PonerEnMesa(AClienteNave* C,int32 Plato,const FVector& Donde)
+{
+	if(C) C->PonerEnMesa(ACocinaViva::Comida(FMath::Min(Plato,6)),Donde);
+}
+
+bool ANaveTiendaBlockout::HayQuienPida() const
+{
+	const auto* V=Restaurante.IsValid()?Restaurante->Visitas():nullptr;
+	return !V || V->HayListo();
+}
 
 void ANaveTiendaBlockout::ActualizarRotulos()
 {
@@ -2266,9 +2316,48 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
 	if(EnRueda) AyudaCarretilla.Reset();
-	if(RotuloMotor.IsValid() && bEnTienda && !UInterfazJE::HayMenu(this))
+	const bool bEnPlataforma=Restaurante.IsValid() && Restaurante->Visitas() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto;
+	if(bEnPlataforma && !UInterfazJE::HayMenu(this)) Restaurante->Visitas()->Actualizar(DeltaSeconds,true,bTiendaAbierta && bClientes);
+	if(RotuloMotor.IsValid() && (bEnTienda || bEnPlataforma) && !UInterfazJE::HayMenu(this))
 	{
-		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes);
+		// Desde el estacionamiento se ve entrar a la gente, pero la paciencia solo corre con alguien en la tienda.
+		const int32 Antes=FilaSolo.X;
+		CocinaJE::Avanzar(FilaSolo,FraccionFila,DeltaSeconds,bTiendaAbierta && bClientes,HayQuienPida());
+#if !UE_BUILD_SHIPPING
+		// -VisitasQA -UserDir=<perfil de prueba>: abre, atiende sola la caja y sigue a cada visita hasta que despega.
+		static const bool bQA=FParse::Param(FCommandLine::Get(),TEXT("VisitasQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+		if(bQA)
+		{
+			static float Atiende=0,Lento=0,Rapido=1,Limite=170;
+			static int32 Lleno=0;
+			static bool bListo=false;
+			if(!bListo)
+			{
+				bListo=true;
+				FParse::Value(FCommandLine::Get(),TEXT("Rapido="),Rapido);
+				FParse::Value(FCommandLine::Get(),TEXT("Limite="),Limite);
+				UGameplayStatics::SetGlobalTimeDilation(this,Rapido);
+				if(!bTiendaAbierta) AbrirCerrarTienda();
+			}
+			auto* VQ=Restaurante->Visitas();
+			Lleno=FMath::Max(Lleno,VQ->Estado().Num());
+			Atiende=FilaSolo.X>=CocinaJE::EnCaja?Atiende+DeltaSeconds:0;
+			if(Atiende>3)
+			{
+				Atiende=0;
+				++ServidosSolo;
+				PlatoSolo=CocinaJE::Siguiente(PlatoSolo,Ciclo);
+				CocinaJE::Despachar(FilaSolo);
+			}
+			for(const auto& C:Clientes) if(C.IsValid() && C->EsperandoCobro()) { Cobrar(); break; }
+			if(VQ->Terminadas>=9 || World->GetTimeSeconds()>Limite)
+			{
+				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());
+				GEngine->Exec(World,TEXT("quit"));
+			}
+		}
+#endif
+		if(!bEnTienda) FilaSolo.X=FMath::Min(FilaSolo.X,FMath::Max(Antes,CocinaJE::EnCaja));
 		MostrarFila(FilaSolo,PlatoSolo,Ciclo,ServidosSolo,DeltaSeconds);
 	}
 	ActualizarMorral(Jugador);
@@ -5367,14 +5456,14 @@ void ANaveTiendaBlockout::BeginPlay()
 				if (!bTiendaAbierta) AbrirCerrarTienda();
 				TiempoProximoCliente=0;
 				const bool Esperando=GuiaTablero().StartsWith(TEXT("Espera"));
-				Despues(Restaurante.IsValid()?46.f:36.f,[this,Cerrada,Esperando](){
+				Despues(Restaurante.IsValid()?72.f:36.f,[this,Cerrada,Esperando](){
 					const bool Oferta=GuiaTablero().StartsWith(TEXT("Acepta"));
 					const bool Bien=Cerrada && Esperando && Oferta && AceptarContrato(INDEX_NONE);
 					UE_LOG(LogTemp,Display,TEXT("PRIMER_ENCARGO ok=%d cerrado=%d espera=%d oferta=%d"),int(Bien),int(Cerrada),int(Esperando),int(Oferta));
 				});
 			});
-			Despues(Restaurante.IsValid()?48.f:38.f,[this](){FotoViaje(TEXT("ContratoQA"));});
-			Despues(Restaurante.IsValid()?49.f:39.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			Despues(Restaurante.IsValid()?74.f:38.f,[this](){FotoViaje(TEXT("ContratoQA"));});
+			Despues(Restaurante.IsValid()?75.f:39.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 		}
 		else if(FParse::Param(FCommandLine::Get(),TEXT("FinContrato")))
 		{
@@ -5453,7 +5542,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				if(!bTiendaAbierta) AbrirCerrarTienda();
 			});
 			// El estacionamiento queda más lejos que la puerta de antes.
-			Despues(Restaurante.IsValid()?58.f:46.f,[this](){
+			Despues(Restaurante.IsValid()?92.f:46.f,[this](){
 				UE_LOG(LogTemp,Error,TEXT("MERCADO_TIMEOUT"));
 				GEngine->Exec(GetWorld(),TEXT("quit"));
 			});

@@ -45,10 +45,14 @@ AEspacioJE* AEspacioJE::Crear(AActor* Plataforma)
 FVector AEspacioJE::Carril(double X, double Lado)
 {
 	// Baja al carril al llegar y se eleva al pasar el borde del muelle. Más allá la ruta se curva y se pierde a lo lejos.
-	const double Entra = FMath::SmoothStep(2900., 9500., X), Sale = FMath::SmoothStep(4600., 16000., -X);
-	const double Lejos = FMath::Max(0., X - 9500.), Fuera = FMath::Max(0., -X - 16000.);
-	return FVector(X, Lado - 500 * Entra - 1400 * Sale - Lejos * Lejos * 1.5e-6 - Fuera * Fuera * 1.1e-6,
-		24 + 1500 * Entra + 3600 * Sale + Lejos * Lejos * .5e-6 + Fuera * Fuera * .7e-6);
+	const double Entra = FMath::SmoothStep(2900., 9500., X);
+	const double Lejos = FMath::Max(0., X - 9500.);
+	if (X > -4600) return FVector(X, Lado - 500 * Entra - Lejos * Lejos * 1.5e-6, 24 + 1500 * Entra + Lejos * Lejos * .5e-6);
+	// La salida apunta al planeta: dobla 108 grados hacia el sol y se aleja con él a la espalda. X mide lo recorrido.
+	constexpr double Radio = 3400, Giro = 1.885;
+	const double Va = -4600 - X, A = FMath::Min(Va / Radio, Giro), Recto = FMath::Max(0., Va - Radio * Giro);
+	return FVector(-4600 - Radio * FMath::Sin(A) - Recto * FMath::Cos(Giro), Lado - Radio * (1 - FMath::Cos(A)) - Recto * FMath::Sin(Giro),
+		24 + 2600 * FMath::SmoothStep(0., 9000., Va) + Recto * .16);
 }
 
 UMaterialInstanceDynamic* AEspacioJE::Pintura(const TCHAR* Nombre)
