@@ -301,5 +301,10 @@ private:
 	int32 TurnoOla=0;
 	void ReiniciarEncuentros();
 	void ActualizarEncuentros(float Dt);
+	void MontarTurno();
+	void EscucharTurno();
+	bool bSonidoTurno=false;
+	float ProximaEscucha=1.f;
+	UPROPERTY(Transient) TObjectPtr<class USoundMix> PausaTurno;
 	float Tiempo = 0.f;
 };
