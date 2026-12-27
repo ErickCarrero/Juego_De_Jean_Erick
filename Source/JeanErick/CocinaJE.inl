@@ -66,14 +66,6 @@ void AExploradorVeta::AvisarMejora_Implementation(uint8 Cual,bool Comprada,int32
 }
 
 // La E de la terminal ya sirve para viajar: los aspectos se compran con Y y U.
-// La tecla o su botón de la cruceta, salvo que el jugador le haya dado ese botón a una habilidad.
-static bool PulsoConMando(const APlayerController* PC,const APawn* Cuerpo,const FKey& Tecla,const FKey& Boton)
-{
-	if(PC->WasInputKeyJustPressed(Tecla)) return true;
-	const auto* Mov=Cuerpo ? Cuerpo->FindComponentByClass<UMovimientoFilo>() : nullptr;
-	return PC->WasInputKeyJustPressed(Boton) && !(Mov && Mov->UsaBoton(Boton));
-}
-
 void AExploradorVeta::AtenderMejoras(APlayerController* PC)
 {
 	auto* J=Capitan();
@@ -86,7 +78,7 @@ void AExploradorVeta::AtenderMejoras(APlayerController* PC)
 		const TCHAR* Tecla=GuiaCruceta ? (Cual?(EN?TEXT("D-pad left"):TEXT("Cruceta izquierda")):(EN?TEXT("D-pad right"):TEXT("Cruceta derecha"))) : Cual?TEXT("U"):TEXT("Y");
 		// Se traduce ya armado: el HUD no conoce una línea con precio.
 		Ayuda=IdiomaJE::Tr(Ayuda)+FString::Printf(TEXT("\n[%s] %s · %d cr"),Tecla,Cual?(EN?TEXT("New ship"):TEXT("Nave nueva")):(EN?TEXT("Renovate diner"):TEXT("Renovar local")),M.Precio);
-		if(PulsoConMando(PC,Cuerpo,Cual?EKeys::U:EKeys::Y,Cual?EKeys::Gamepad_DPad_Left:EKeys::Gamepad_DPad_Right)) Mejorar(Cual);
+		if(MandoJE::Pulso(PC,Cual?EKeys::U:EKeys::Y,Cual?EKeys::Gamepad_DPad_Left:EKeys::Gamepad_DPad_Right)) Mejorar(Cual);
 	}
 }
 
@@ -238,7 +230,7 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 		else if(Aqui) Ayuda=R.Paso?(EN?TEXT("[E] Prep"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
 		else Ayuda=R.Paso?(EN?TEXT("Go to prep"):TEXT("Ve a Preparar")):(EN?TEXT("Go to blender"):TEXT("Ve a Licuar"));
 		Ayuda+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
-		if(PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right)) Cocinar(J->TurnoCocina,0);
+		if(MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right)) Cocinar(J->TurnoCocina,0);
 		else if(E && Hay && Aqui) Cocinar(J->TurnoCocina,1);
 	}
 	else if(Puesto!=3)
@@ -261,12 +253,12 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 		if(J->FilaPedidos.X<CocinaJE::EnCaja)
 		{
 			Ayuda=EN?TEXT("Customer approaching"):TEXT("Cliente en camino");
-			if(PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right)) Operar(Patrulla::VenderTodo,nullptr);
+			if(MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right)) Operar(Patrulla::VenderTodo,nullptr);
 			return true;
 		}
 		Ayuda=EN?TEXT("[E] Serve order"):TEXT("[E] Servir pedido");
 		if(E) Cocinar(J->TurnoCocina,3);
-		else if(PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right)) Operar(Patrulla::VenderTodo,nullptr);
+		else if(MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right)) Operar(Patrulla::VenderTodo,nullptr);
 	}
 	else return false;
 	return true;

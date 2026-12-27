@@ -164,7 +164,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-FotosNave -FotosDistrito` | Forja, cabina y sala | DISTRITO_FOTOS_FIN |
 | `-PruebaInterfaz -PruebaPulido -EsperaReal` | Espera 121 s, tres muertes por zona, cámara, Shift y objetos | PULIDO_FIN, 12 registros ok=1, Saved/Vistas/interfaz_P* |
 | `-SinMenu -PruebaCierre` | Cuota fallida, final de Veta-9, jaulas y texto grande | `CIERRE_*`, fotos en `Saved/FotosNave` |
-| `-PruebaPartida -UserDir=<perfil nuevo>` | Vuelta completa con teclas reales: menú, subir a la nave, Veta-9, muestra, regreso, venta. **Obligatoria antes de entregar una versión** | `PARTIDA_FIN ok=1`, fotos en `Saved/Partida` |
+| `-PruebaPartida -UserDir=<perfil nuevo>` | Vuelta completa con teclas reales: menú, subir a la nave, Veta-9, muestra, regreso, venta. **Obligatoria antes de entregar una versión**. `-PartidaMando` la juega solo con mando | `PARTIDA_FIN ok=1`, fotos en `Saved/Partida` |
 | `-PruebaContacto` | Medición de contacto | Revisar log y terminar manualmente si procede |
 
 Regla: después de cada cambio, compila y corre al menos la prueba del sistema que tocaste

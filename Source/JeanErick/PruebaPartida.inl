@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 // -PruebaPartida -UserDir=<perfil nuevo>: menú, tienda, rampa, terminal, Veta-9, una muestra, regreso, venta y cobro.
 // No teletransporta ni llama a las funciones del juego: mantiene W, gira la vista y pulsa E, Enter y flechas.
+// -PartidaMando: lo mismo con palanca izquierda, cruceta y A, sin tocar el teclado.
 // Busca PARTIDA_QA y PARTIDA_FIN en el log. -PartidaPorPie aborda con E al pie de la rampa en vez de subir andando.
 void ANaveTiendaBlockout::PrepararPartidaQA()
 {
@@ -10,8 +11,9 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 	struct FEstado { int Paso=0,Punto=0,Veces=0,Quieto=0; double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0; bool W=false; FVector Antes=FVector::ZeroVector; FString Aviso; TWeakObjectPtr<AMuestraVendible> Meta; };
 	auto E=MakeShared<FEstado>();
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	const bool Mando=FParse::Param(*Cmd,TEXT("PartidaMando"));
 	const bool PorPie=FParse::Param(*Cmd,TEXT("PartidaPorPie"));
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Yo,E,PorPie](float)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Yo,E,PorPie,Mando](float)
 	{
 		auto* T=Yo.Get();
 		auto* PC=T ? T->GetWorld()->GetFirstPlayerController() : nullptr;
@@ -19,17 +21,20 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 		if(!P || !T->Base.IsValid() || !T->Planeta.IsValid() || !GEngine->GameViewport) return T!=nullptr;
 		const double Ahora=FPlatformTime::Seconds(),Reloj=Ahora-E->Desde;
 		auto Juego=[&](const FKey& K,EInputEvent Ev){ PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,Ev,Ev==IE_Pressed?1.f:0.f,false,FPlatformTime::Cycles64())); };
-		auto Menu=[&](const FKey& K)
+		auto Menu=[&](FKey K)
 		{
+			if(Mando) K=K==EKeys::Enter ? EKeys::Gamepad_FaceButton_Bottom : K==EKeys::Up ? EKeys::Gamepad_DPad_Up : EKeys::Gamepad_DPad_Down;
 			const FKeyEvent Ev(K,FModifierKeysState(),0,false,0,0);
 			FSlateApplication::Get().ProcessKeyDownEvent(Ev);
 			FSlateApplication::Get().ProcessKeyUpEvent(Ev);
 		};
-		auto Caminar=[&](bool Si){ if(Si!=E->W){ Juego(EKeys::W,Si?IE_Pressed:IE_Released); E->W=Si; } };
+		const FKey TeclaUsar=Mando ? EKeys::Gamepad_DPad_Up : EKeys::E;
+		auto Caminar=[&](bool Si){ if(Mando){ if(Si || E->W) PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::Gamepad_LeftY,Si?1.f:0.f,1.f/60.f,1,FPlatformTime::Cycles64())); E->W=Si; return; }
+			if(Si!=E->W){ Juego(EKeys::W,Si?IE_Pressed:IE_Released); E->W=Si; } };
 		const FVector Pos=P->GetActorLocation();
 		const FVector L=T->GetActorTransform().InverseTransformPosition(Pos),M=T->Planeta->GetActorTransform().InverseTransformPosition(Pos);
-		if(E->Suelta>0 && Ahora>E->Suelta){ Juego(EKeys::E,IE_Released); E->Suelta=0; }
-		auto Usar=[&](){ if(E->Suelta==0 && Ahora>E->Tecla){ Juego(EKeys::E,IE_Pressed); E->Suelta=Ahora+.1; E->Tecla=Ahora+.9; ++E->Veces; } };
+		if(E->Suelta>0 && Ahora>E->Suelta){ Juego(TeclaUsar,IE_Released); E->Suelta=0; }
+		auto Usar=[&](){ if(E->Suelta==0 && Ahora>E->Tecla){ Juego(TeclaUsar,IE_Pressed); E->Suelta=Ahora+.1; E->Tecla=Ahora+.9; ++E->Veces; } };
 		auto Foto=[&](const TCHAR* N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Partida/%02d_%s.png"),E->Paso,N),true,false); };
 		auto Listo=[&](const TCHAR* N,bool Ok=true)
 		{
