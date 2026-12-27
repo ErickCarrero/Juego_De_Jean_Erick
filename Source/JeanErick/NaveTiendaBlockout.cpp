@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "MandoJE.h"
 #include "Sistema/DificultadJE.h"
 #include "IdiomaJE.h"
 #include "MenuCocina.h"
@@ -2145,7 +2146,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	bJugadorCerca = FVector::Dist2D(Jugador->GetActorLocation(), PosicionTerminal()) < DistanciaTerminal;
 
 	// E llega por Enhanced Input (bPidioUsar) o, de respaldo, por el flanco de la tecla.
-	const bool bEAbajo = PC->IsInputKeyDown(EKeys::E);
+	MandoJE::Mirar(PC);
+	const bool bEAbajo = MandoJE::Abajo(PC,EKeys::E,EKeys::Gamepad_DPad_Up);
 	const bool bUsar = (bEAbajo && !bEAnterior) || bPidioUsar;
 	bEAnterior = bEAbajo;
 	bPidioUsar = false;
@@ -2406,7 +2408,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	ActualizarMorral(Jugador);
 	if(Libre && !Carro && RotuloMotor.IsValid())
-		Carro=AtenderPedido(Jugador,bUsar,PC->WasInputKeyJustPressed(EKeys::Y));
+		Carro=AtenderPedido(Jugador,bUsar,MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
@@ -2430,7 +2432,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 				AyudaCarretilla+=JE_FORMATO("\n[Y] Conservar · %s","\n[Y] Keep · %s",*Efecto);
 			}
 			else if(F->Equipable()) AyudaCarretilla+=IdiomaJE::Ingles()?TEXT("\nAlready in arsenal"):TEXT("\nYa en el arsenal");
-			if(Conservar && PC->WasInputKeyJustPressed(EKeys::Y))
+			if(Conservar && MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right))
 			{
 				if(ConservarNahra(Jugador)) AyudaCarretilla.Reset();
 			}
@@ -2495,7 +2497,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 
 	// G suelta lo que cargas.
-	const bool bGAbajo = PC->IsInputKeyDown(EKeys::G);
+	const bool bGAbajo = MandoJE::Abajo(PC,EKeys::G,EKeys::Gamepad_DPad_Down);
 	if (bGAbajo && !bGAnterior && Cargada.IsValid() && !Terminal.IsValid() && !UInterfazJE::HayMenu(this))
 	{
 		const FVector Frente = Jugador->GetActorLocation() + Jugador->GetActorForwardVector() * 90.f + FVector(0.f, 0.f, 20.f);
@@ -3394,6 +3396,11 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	{
 		TeclaAviso = Texto.Mid(1, 1);
 		TextoAviso = IdiomaJE::Tr(Texto).Mid(4).TrimStart();
+	}
+	if (MandoJE::EnUso(GetWorld()->GetFirstPlayerController()))
+	{
+		if (!TeclaAviso.IsEmpty()) TeclaAviso = MandoJE::Ayuda(TEXT("[")+TeclaAviso+TEXT("]")).Mid(1).LeftChop(1);
+		TextoAviso = MandoJE::Ayuda(TextoAviso);
 	}
 	if (Ultimo!=TextoAviso) CambioAviso=GetWorld()->GetTimeSeconds();
 	(void)Donde;

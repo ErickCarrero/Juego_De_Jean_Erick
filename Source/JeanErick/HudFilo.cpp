@@ -1,4 +1,5 @@
 #include "HudFilo.h"
+#include "MandoJE.h"
 #include "Sistema/DificultadJE.h"
 #include "RedVeta.h"
 #include "ImageUtils.h"
@@ -1264,15 +1265,8 @@ void SHudFilo::RefrescarObjetivos()
 			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Nadir")):FString(TEXT("Destino · Puerto Dudoso")),false});
 		if(Yo && Yo->GuiaCruceta)
 		{
-			auto ConMando=[EN=IdiomaJE::Ingles()](const FString& T)
-			{
-				if(!T.Contains(TEXT("[E]")) && !T.Contains(TEXT("[Y]")) && !T.Contains(TEXT("[O]"))) return T;
-				return IdiomaJE::Tr(T).Replace(TEXT("[E]"),EN?TEXT("[D-pad up]"):TEXT("[Cruceta arriba]"))
-					.Replace(TEXT("[Y]"),EN?TEXT("[D-pad right]"):TEXT("[Cruceta derecha]"))
-					.Replace(TEXT("[O]"),EN?TEXT("[D-pad left]"):TEXT("[Cruceta izquierda]"));
-			};
-			for(auto& Objetivo : Lista) Objetivo.Texto=ConMando(Objetivo.Texto);
-			Guia=ConMando(Guia);
+			for(auto& Objetivo : Lista) Objetivo.Texto=MandoJE::Ayuda(Objetivo.Texto);
+			Guia=MandoJE::Ayuda(Guia);
 		}
 		if(Guia.IsEmpty() && Recibo.IsEmpty()) Recibo=JE_FORMATO("Bajas en equipo · %d", "Team kills · %d",Total);
 		ObjetivoVeta=JE_FORMATO("Vagón %d/6 · Bodega %d · %d cr", "Cart %d/6 · Hold %d · %d cr",Vagon,Stock,Precio);
@@ -1764,13 +1758,13 @@ void SHudFilo::Tick(const FGeometry& Geometria, const double TiempoActual, const
 	RefrescoTeclas -= Dt;
 	if (RefrescoTeclas <= 0.f)
 	{
-		RefrescoTeclas = 1.f;
+		RefrescoTeclas = .3f;
 		for (int32 i = 0; i < Habilidades.Num(); ++i)
 		{
 			TArray<FString> Partes;
 			const auto* Titular=ControlDelKit(Kit.Get());
 			const bool bWeb=Kit.IsValid() && Kit->bEnlaceWeb;
-			TeclasDeAccionJE(Titular, Habilidades[i].Accion, Titular && Titular!=Titular->GetWorld()->GetFirstPlayerController() && !bWeb).ParseIntoArray(Partes, TEXT(" / "));
+			TeclasDeAccionJE(Titular, Habilidades[i].Accion, MandoJE::EnUso(Titular) || (Titular && Titular!=Titular->GetWorld()->GetFirstPlayerController() && !bWeb)).ParseIntoArray(Partes, TEXT(" / "));
 			Teclas[i] = IdiomaJE::Tr(Habilidades[i].Prefijo) + (Partes.Num() > 0 ? Partes[0] : FString(TEXT("-")));
 		}
 	}

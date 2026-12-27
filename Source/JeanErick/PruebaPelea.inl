@@ -1,6 +1,7 @@
 // Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
 // -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] [-PeleaBlink] [-PeleaBasica] [-PeleaDefensa=N] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
 // Contra Iria, Filo usa también la guardia y el Paso fantasma para bajarla; con -PeleaBasica solo corta y esquiva, como antes.
+// -PeleaParte=4 mide la fluidez: 14 enemigos a la vez contra un jugador que no muere, 75 s. Sin -UseFixedTimeStep. Mirar MULTITUD_FPS.
 // Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
@@ -31,7 +32,8 @@
 		// 0 Acechador, 1 Fundidor, 2 Polilla, 3 Huso, 4 Viuda, 9 Centinela
 		R->Casos={{TEXT("Acechador"),{0},25,true,4},{TEXT("Fundidor"),{1},25,true,3},{TEXT("Polilla"),{2},25,true,4},{TEXT("Huso"),{3},25,true,3},
 			{TEXT("Grupo"),{0,1,2},40,true,5},{TEXT("Centinela"),{9},70,true,2},
-			{TEXT("PunteriaPolilla"),{2},22,false,1},{TEXT("PunteriaFundidor"),{1},22,false,1},{TEXT("Iria"),{10},240,true,2}};
+			{TEXT("PunteriaPolilla"),{2},22,false,1},{TEXT("PunteriaFundidor"),{1},22,false,1},{TEXT("Iria"),{10},240,true,2},
+			{TEXT("Multitud"),{9,0,0,0,0,1,1,1,2,2,2,2,3,3},75,true,1}};
 		R->Cuentas.SetNum(R->Casos.Num());
 		int32 Semilla=7;
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaSemilla="),Semilla);
@@ -42,16 +44,17 @@
 		const bool Basica=FParse::Param(FCommandLine::Get(),TEXT("PeleaBasica"));
 		int32 Parte=0;
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaParte="),Parte);
-		for(int32 I=0;I<R->Casos.Num();++I) if((I==8)!=(Parte==3) || (Parte<3 && Parte>0 && (I<4)!=(Parte==1))) R->Casos[I].Veces=0;
+		const bool Multitud=Parte==4;
+		for(int32 I=0;I<R->Casos.Num();++I) if(I==9 ? !Multitud : Multitud || (I==8)!=(Parte==3) || (Parte<3 && Parte>0 && (I<4)!=(Parte==1))) R->Casos[I].Veces=0;
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
 		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("PeleaArcher"));
-		Despues(1.5f,[this,Arquero,Torpe,Basica,R](){
+		Despues(1.5f,[this,Arquero,Torpe,Basica,Multitud,R](){
 			auto* Primero=GetWorld()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UKitFilo>();
 			Primero->ElegirArcher(Arquero);
 			Planeta->bSinNuevos=true;
 			R->Espera=GetWorld()->GetTimeSeconds()+1.f;
-			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,Torpe,Basica,R](){
+			GetWorldTimerManager().SetTimer(R->Timer,FTimerDelegate::CreateWeakLambda(this,[this,Arquero,Torpe,Basica,Multitud,R](){
 				auto* PCN=GetWorld()->GetFirstPlayerController();
 				APawn* P=PCN ? PCN->GetPawn() : nullptr;
 				auto* K=P ? P->FindComponentByClass<UKitFilo>() : nullptr;
@@ -85,7 +88,7 @@
 						return;
 					}
 					for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) It->Destroy();
-					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(R->Casos[R->Caso].Clases[0]==10 ? (FParse::Param(FCommandLine::Get(),TEXT("PeleaNido")) ? Planeta->ArenaQA()+FVector(180,0,105) : FVector(10500,0,-14765)) : FVector(2690,-240,105)),Planeta->GetActorRotation());
+					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(R->Casos[R->Caso].Clases[0]==10 || Multitud ? (FParse::Param(FCommandLine::Get(),TEXT("PeleaNido")) ? Planeta->ArenaQA()+FVector(180,0,105) : FVector(10500,0,-14765)) : FVector(2690,-240,105)),Planeta->GetActorRotation());
 					// Siempre con lo puesto al empezar: sin niveles ni objetos de la pelea anterior.
 					if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
 					K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
@@ -104,6 +107,16 @@
 							for(auto& O:R->Rivales) if(O.IsValid() && FVector::Dist2D(O->GetActorLocation(),Meta)<230) Hay=false;
 						}
 						if(Id==10 && !Hay) { Meta=Planeta->GetActorTransform().TransformPosition(FVector(11200,0,-14810)); Hay=true; }
+						for(int32 I=0;Multitud && I<48 && !Hay;++I)
+						{
+							// En la caverna abierta no vale la búsqueda del nido: anillos de 5 a 12 m sobre suelo firme.
+							const FVector Alto=P->GetActorLocation()+FRotator(0,I*45.f+I/8*22.f,0).Vector()*(500.f+I/8*140.f)+FVector(0,0,250);
+							FHitResult Piso;
+							if(!GetWorld()->LineTraceSingleByChannel(Piso,Alto,Alto-FVector(0,0,700),ECC_Visibility,FCollisionQueryParams(NAME_None,false,P)) || Piso.ImpactNormal.Z<.8f) continue;
+							Meta=Piso.ImpactPoint+FVector(0,0,62);
+							Hay=true;
+							for(auto& O:R->Rivales) if(O.IsValid() && FVector::Dist2D(O->GetActorLocation(),Meta)<200) Hay=false;
+						}
 						if(!Hay) { UE_LOG(LogTemp,Warning,TEXT("PELEA sin sitio")); continue; }
 						const FTransform Sitio((P->GetActorLocation()-Meta).GetSafeNormal2D().Rotation(),Meta-FVector(0,0,60),FVector(Id==10?1.85f:Id==9?1.45f:1.f));
 						UClass* Clase=Id==1?AFundidorVeta::StaticClass():Id==2?APolillaVeta::StaticClass():Id==3||Id==4?AAracnidoVeta::StaticClass():AMonstruoPrueba::StaticClass();
@@ -120,6 +133,31 @@
 					return;
 				}
 				++R->Paso;
+				if(Multitud && R->Paso==25)
+				{
+					// Dos segundos para que carguen efectos y luego se cuenta cada cuadro.
+					auto M=MakeShared<TArray<float>>(); auto G=MakeShared<double>(0); auto Ju=MakeShared<double>(0); auto Di=MakeShared<double>(0);
+					FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this,R,M,G,Ju,Di,Antes=FPlatformTime::Seconds()](float) mutable
+					{
+						const double Ya=FPlatformTime::Seconds();
+						if(R->Activa)
+						{
+							M->Add(float((Ya-Antes)*1000)); Antes=Ya;
+							if(M->Last()>40.f) UE_LOG(LogTemp,Display,TEXT("TIRON t=%.2f ms=%.0f juego=%.0f dibujo=%.0f gpu=%.0f"),GetWorld()->GetTimeSeconds()-R->Inicio,M->Last(),
+								FPlatformTime::ToMilliseconds(GGameThreadTime),FPlatformTime::ToMilliseconds(GRenderThreadTime),FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+							*G+=FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); *Ju+=FPlatformTime::ToMilliseconds(GGameThreadTime); *Di+=FPlatformTime::ToMilliseconds(GRenderThreadTime);
+							return true;
+						}
+						M->Sort();
+						const int32 C=FMath::Max(1,M->Num()), Cola=FMath::Max(1,C/100);
+						double Suma=0,Peor=0; for(float F:*M) Suma+=F;
+						for(int32 I=0;I<Cola;++I) Peor+=(*M)[C-1-I];
+						int32 Vivos=0; for(auto& W:R->Rivales) Vivos+=W.IsValid() && W->EstaVivo();
+						UE_LOG(LogTemp,Display,TEXT("MULTITUD_FPS cuadros=%d media=%.0f peor1=%.0f max_ms=%.1f juego=%.2f dibujo=%.2f gpu=%.2f enemigos=%d vivos=%d"),
+							C,1000.*C/Suma,1000.*Cola/Peor,M->Last(),*Ju/C,*Di/C,*G/C,R->Rivales.Num(),Vivos);
+						return false;
+					}));
+				}
 				const auto& Caso=R->Casos[R->Caso];
 				AEnemigoJE* Blanco=nullptr;
 				float Dist=1.e6;
@@ -156,7 +194,7 @@
 					UE_LOG(LogTemp,Display,TEXT("PELEA_GOLPE %.0f %s"),R->VidaAntes-K->VidaActual(),*Quien);
 				}
 				R->Dano+=FMath::Max(0.f,R->VidaAntes-K->VidaActual());
-				if(!Caso.Ataca && !K->EstaMuerto()) K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
+				if((!Caso.Ataca || Multitud) && !K->EstaMuerto()) K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
 				R->VidaAntes=K->VidaActual();
 				if(Caso.Clases[0]==10 && !R->Rivales.IsEmpty() && R->Rivales[0].IsValid() && R->Rivales[0]->EstaVivo())
 				{
@@ -214,7 +252,7 @@
 				Boton(EKeys::Q,!Arquero && Esquiva && !Para && T<R->EsquivaEn+.17f);
 				Boton(EKeys::C,Caso.Ataca && (Arquero ? Esquiva && T<R->EsquivaEn+.17f && Dist<500 : (Dist>550 || (!Basica && Caso.Clases[0]==10 && !Fuera && Dist>200 && Blanco->Elevacion()>150.f)) && J%40<3));
 				if(R->EsquivaEn>0 && T>R->EsquivaEn+(Para ? .32f : .17f)) R->EsquivaEn=-1;
-				if(J%140==40 && R->Vez==0) FotoViaje(FString::Printf(TEXT("Pelea_%s_%d"),Caso.Nombre,J));
+				if(J%140==40 && R->Vez==0 && !Multitud) FotoViaje(FString::Printf(TEXT("Pelea_%s_%d"),Caso.Nombre,J));
 			}),.08f,true);
 		});
 	}

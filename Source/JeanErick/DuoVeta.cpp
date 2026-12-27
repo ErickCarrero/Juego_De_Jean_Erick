@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "MandoJE.h"
 #include "KitFilo.h"
 #include "NaveBase.h"
 #include "Components/PostProcessComponent.h"
@@ -96,7 +97,7 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 					Kit->bPuedeMontar=V->LibreParaViajar() && V->Encima(Otro) && !Kit->ManosOcupadas();
 				if(Invitado->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)) V->TocarBocina(Otro);
 			}
-			if(PC->WasInputKeyJustPressed(EKeys::H)) V->TocarBocina(P);
+			if(MandoJE::Pulso(PC,EKeys::H,EKeys::Gamepad_DPad_Right)) V->TocarBocina(P);
 			Sentar(Invitado.Get(),EKeys::Gamepad_DPad_Up);
 		}
 	}

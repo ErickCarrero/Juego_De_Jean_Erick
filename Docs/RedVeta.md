@@ -102,4 +102,4 @@ En loopback y con perfiles aislados nuevos, usar en los tres procesos -RedQA -Pa
 
 ## Mando
 
-En patrulla la cruceta hace lo mismo que las teclas: arriba es E, derecha es Y (vender ingredientes, renovar el local, equipar) e izquierda es O (aportar todo lo que falta) o U en la terminal (nave nueva). La ayuda muestra el botón cuando se juega con mando. Si el jugador asigna ese botón a una habilidad, manda la habilidad. Prueba en dos procesos: `-RedQA -CocinaQA -AutoservicioQA -CrucetaQA -Pacifico`; al final `ASPECTO_QA mejoras=3`.
+En patrulla la cruceta hace lo mismo que las teclas: arriba es E, derecha es Y (vender ingredientes, renovar el local, equipar) e izquierda es O (aportar todo lo que falta) o U en la terminal (nave nueva). La ayuda muestra el botón cuando se juega con mando. Si el jugador asigna ese botón a una habilidad, manda la habilidad. Prueba en dos procesos: `-RedQA -CocinaQA -AutoservicioQA -CrucetaQA -Pacifico`; al final `ASPECTO_QA mejoras=3`. Abajo es G (soltar o retirar del vagón).

@@ -1445,9 +1445,10 @@ TSharedRef<SWidget> SMenuJuego::CrearControles()
 			DeAccion(H.Nombre, H.Accion);
 		}
 	}
-	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), FString(), false);
-	Fila(TEXT("Vagón · mango / asiento"), TEXT("E"), FString(), false);
-	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), FString(), false);
+	Fila(TEXT("Usar / hablar / recoger"), TEXT("E"), TEXT("Cruceta arriba"), false);
+	Fila(TEXT("Vagón · mango / asiento"), TEXT("E"), TEXT("Cruceta arriba"), false);
+	Fila(TEXT("Segunda opción del aviso / bocina"), TEXT("Y / H"), TEXT("Cruceta derecha"), false);
+	Fila(TEXT("Soltar lo que cargas"), TEXT("G"), TEXT("Cruceta abajo"), false);
 	Fila(TEXT("Cámara frontal"), TEXT("V"), FString(), false);
 	Fila(TEXT("Gestos · ratón o 1–5"), TEXT("Mantener B"), FString(), false);
 	Fila(TEXT("Ver ítems (mantener)"), TEXT("Tab"), TEXT("Select"), false);

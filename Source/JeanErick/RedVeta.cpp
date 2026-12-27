@@ -1,4 +1,5 @@
 #include "RedVeta.h"
+#include "MandoJE.h"
 #include "JeanErickCharacter.h"
 #include "Sistema/DificultadJE.h"
 #include "InternetVeta.h"
@@ -623,6 +624,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 {
 	using namespace Patrulla;
 	EnRampa=EnMostrador=false;
+	MandoJE::Mirar(PC);
 	if(K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	bool E=PC->WasInputKeyJustPressed(EKeys::E);
@@ -686,7 +688,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(Lleva && K->CargaManual.IsValid() && K->Equipo)
 	{
 		const auto* F=BotinNahra::Buscar(K->CargaManual->Nombre);
-		if(F && F->Equipable() && !(Arquero && F->Id==7) && !K->Equipo->Posee(F->Id) && PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right))
+		if(F && F->Equipable() && !(Arquero && F->Id==7) && !K->Equipo->Posee(F->Id) && MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right))
 		{
 			Operar(VestirNahra,nullptr);
 			return;
@@ -709,7 +711,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	{
 		if(PC->WasInputKeyJustPressed(EKeys::U)){SolicitarAporte(Diez);return;}
 		if(PC->WasInputKeyJustPressed(EKeys::I)){SolicitarAporte(Cincuenta);return;}
-		if(PulsoConMando(PC,Cuerpo,EKeys::O,EKeys::Gamepad_DPad_Left)){SolicitarAporte(Completar);return;}
+		if(MandoJE::Pulso(PC,EKeys::O,EKeys::Gamepad_DPad_Left)){SolicitarAporte(Completar);return;}
 	}
 	EnMostrador=EnCaja();
 	const auto* EquipoVentas=ZonaRed==2 ? Capitan() : nullptr;
@@ -717,7 +719,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(ZonaRed==2 && AtenderCocina(PC,E)) return;
 	if(EnMostrador && ConVenta)
 	{
-		const bool Crudo=PulsoConMando(PC,Cuerpo,EKeys::Y,EKeys::Gamepad_DPad_Right);
+		const bool Crudo=MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right);
 		if(E || Crudo){Operar(Crudo?VenderTodo:Vender,nullptr);return;}
 	}
 	if(ZonaRed!=0)
@@ -904,7 +906,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		else if(Mejor) Operar(Tomar,Mejor);
 		else if(Rampa) Cruzar(0,false);
 	}
-	else if(PC->WasInputKeyJustPressed(EKeys::G)) Operar(Lleva?Dejar:Retirar,nullptr);
+	else if(MandoJE::Pulso(PC,EKeys::G,EKeys::Gamepad_DPad_Down)) Operar(Lleva?Dejar:Retirar,nullptr);
 	else if(PC->WasInputKeyJustPressed(EKeys::X)) Operar(Extraer,nullptr);
 }
 
