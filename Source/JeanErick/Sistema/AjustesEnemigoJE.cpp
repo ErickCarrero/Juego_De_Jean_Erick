@@ -1,9 +1,13 @@
 #include "AjustesEnemigoJE.h"
 
 #include "AracnidoVeta.h"
+#include "Async/Async.h"
 #include "EnemigoJE.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -317,6 +321,203 @@ void AjustesEnemigoJE::Descartar(UWorld* Mundo)
 		for (const FParametroEnemigoJE& P : Parametros(T.Clave)) Repartir(Mundo, T.Clave, P, Valor(T.Clave, P));
 }
 
+namespace
+{
+	/** Un numero guardado que aun no llego a la rama del equipo. Vacio = sin ajuste, vale el del codigo. */
+	struct FPorEnviar { FName Tipo; FString Clave; TOptional<float> Antes, Ahora; };
+	TArray<FPorEnviar> PorEnviar;
+	bool bPorEnviarLeido = false, bEnviando = false;
+	enum class EEnvio : uint8 { Nada, Enviando, Llego, SinRed, SinPermiso, SinCarpeta };
+	EEnvio Envio = EEnvio::Nada;
+	TArray<FString> Choques;
+
+	FString CampoEnvio(const TOptional<float>& V) { return V.IsSet() ? FString::SanitizeFloat(V.GetValue(), 0) : FString(TEXT("-")); }
+	bool MismoEnvio(const TOptional<float>& A, const TOptional<float>& B)
+	{
+		return A.IsSet() == B.IsSet() && (!A.IsSet() || FMath::IsNearlyEqual(A.GetValue(), B.GetValue(), .0006f));
+	}
+	TOptional<float> EnTabla(const FTabla& T, FName Tipo, const FString& Clave)
+	{
+		const auto* S = T.Find(Tipo);
+		const float* V = S ? S->Find(Clave) : nullptr;
+		return V ? TOptional<float>(*V) : TOptional<float>();
+	}
+	FString ArchivoEnvio() { return FPaths::ProjectSavedDir() / TEXT("AjustesPorEnviar.txt"); }
+	/** La version de doble clic no trae Git: usa la carpeta del proyecto que el juego de desarrollo apunto en esta PC. */
+	FString NotaCarpeta() { return FPlatformMisc::GetEnvironmentVariable(TEXT("USERPROFILE")) / TEXT(".jeanerick-proyecto"); }
+
+	void LeerPorEnviar()
+	{
+		if (bPorEnviarLeido) return;
+		bPorEnviarLeido = true;
+		TArray<FString> Lineas, P;
+		FFileHelper::LoadFileToStringArray(Lineas, *ArchivoEnvio());
+		for (const FString& L : Lineas)
+		{
+			L.ParseIntoArray(P, TEXT("\t"));
+			if (P.Num() != 4) continue;
+			FPorEnviar& E = PorEnviar.AddDefaulted_GetRef();
+			E.Tipo = FName(*P[0]); E.Clave = P[1];
+			if (P[2].IsNumeric()) E.Antes = FCString::Atof(*P[2]);
+			if (P[3].IsNumeric()) E.Ahora = FCString::Atof(*P[3]);
+		}
+	}
+
+	bool EscribirPorEnviar()
+	{
+		FString T;
+		for (const FPorEnviar& E : PorEnviar)
+			T += FString::Printf(TEXT("%s\t%s\t%s\t%s\n"), *E.Tipo.ToString(), *E.Clave, *CampoEnvio(E.Antes), *CampoEnvio(E.Ahora));
+		if (T.IsEmpty()) { IFileManager::Get().Delete(*ArchivoEnvio(), false, true, true); return true; }
+		return FFileHelper::SaveStringToFile(T, *ArchivoEnvio(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+
+	/** Anota la diferencia entre lo que habia guardado y lo que se guarda ahora. */
+	void AnotarPorEnviar(const FTabla& Viejo, const FTabla& Nuevo)
+	{
+		LeerPorEnviar();
+		auto Anotar = [&](FName Tipo, const FString& Clave)
+		{
+			const TOptional<float> A = EnTabla(Viejo, Tipo, Clave), B = EnTabla(Nuevo, Tipo, Clave);
+			if (MismoEnvio(A, B)) return;
+			if (FPorEnviar* Hay = PorEnviar.FindByPredicate([&](const FPorEnviar& E) { return E.Tipo == Tipo && E.Clave == Clave; }))
+			{
+				Hay->Ahora = B; // lo que cree la rama sigue siendo el primer Antes
+				return;
+			}
+			PorEnviar.Add({ Tipo, Clave, A, B });
+		};
+		for (const auto& S : Viejo) for (const auto& V : S.Value) Anotar(S.Key, V.Key);
+		for (const auto& S : Nuevo) for (const auto& V : S.Value) Anotar(S.Key, V.Key);
+		EscribirPorEnviar();
+	}
+
+	void Enviar(bool bSigue = false)
+	{
+		LeerPorEnviar();
+		if (bEnviando || PorEnviar.IsEmpty()) return;
+		FString Repo;
+#if WITH_EDITOR
+		Repo = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+#else
+		FFileHelper::LoadFileToString(Repo, *NotaCarpeta());
+		Repo.TrimStartAndEndInline();
+#endif
+		const FString Guion = Repo / TEXT("Tools/EnviarAjustes.ps1");
+#if !UE_BUILD_SHIPPING
+		FParse::Value(FCommandLine::Get(), TEXT("RepoAjustes="), Repo); // remoto de practica
+#endif
+		Repo.RemoveFromEnd(TEXT("/"));
+		if (Repo.IsEmpty() || !FPaths::FileExists(Guion)) { Envio = EEnvio::SinCarpeta; return; }
+		FString Rama;
+		if (!GConfig->GetString(TEXT("JeanErick.Equipo"), TEXT("RamaAjustes"), Rama, GGameIni) || Rama.IsEmpty()) Rama = TEXT("main");
+		const FString Pedido = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("AjustesEnviando.txt"));
+		const FString Respuesta = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("AjustesRespuesta.txt"));
+		if (!EscribirPorEnviar() || IFileManager::Get().Copy(*Pedido, *ArchivoEnvio()) != COPY_OK) { Envio = EEnvio::SinPermiso; return; }
+		IFileManager::Get().Delete(*Respuesta, false, true, true);
+		const FString Args = FString::Printf(TEXT("-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s\" -Repo \"%s\" -Cambios \"%s\" -Resultado \"%s\" -Rama \"%s\""),
+			*Guion, *Repo, *Pedido, *Respuesta, *Rama);
+		bEnviando = true;
+		Envio = EEnvio::Enviando;
+		if (!bSigue) Choques.Reset(); // el segundo viaje no borra el aviso del primero
+		Async(EAsyncExecution::Thread, [Args, Respuesta, Mandado = PorEnviar]()
+		{
+			// Aparte del juego: con mala conexion puede tardar.
+			FProcHandle H = FPlatformProcess::CreateProc(TEXT("powershell.exe"), *Args, false, true, true, nullptr, 0, nullptr, nullptr);
+			const double Limite = FPlatformTime::Seconds() + 120;
+			while (H.IsValid() && FPlatformProcess::IsProcRunning(H) && FPlatformTime::Seconds() < Limite) FPlatformProcess::Sleep(.1f);
+			if (H.IsValid())
+			{
+				if (FPlatformProcess::IsProcRunning(H)) FPlatformProcess::TerminateProc(H, true);
+				FPlatformProcess::CloseProc(H);
+			}
+			TArray<FString> Lineas;
+			FFileHelper::LoadFileToStringArray(Lineas, *Respuesta);
+			AsyncTask(ENamedThreads::GameThread, [Lineas, Mandado]()
+			{
+				bEnviando = false;
+				const FString Dice = Lineas.Num() ? Lineas[0] : TEXT("ERROR red");
+				UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_ENVIO %s"), *FString::Join(Lineas, TEXT(" | ")));
+				if (!Dice.StartsWith(TEXT("OK")))
+				{
+					Envio = Dice.Contains(TEXT("repo")) || Dice.Contains(TEXT("git")) ? EEnvio::SinCarpeta : Dice.Contains(TEXT("permiso")) ? EEnvio::SinPermiso : EEnvio::SinRed;
+					return;
+				}
+				Envio = EEnvio::Llego;
+				for (int32 i = 1; i < Lineas.Num(); ++i) if (Lineas[i].StartsWith(TEXT("CONFLICTO "))) Choques.Add(Lineas[i].Mid(10));
+				for (const FPorEnviar& M : Mandado)
+				{
+					const int32 i = PorEnviar.IndexOfByPredicate([&](const FPorEnviar& E) { return E.Tipo == M.Tipo && E.Clave == M.Clave; });
+					if (i == INDEX_NONE) continue;
+					if (MismoEnvio(PorEnviar[i].Ahora, M.Ahora)) PorEnviar.RemoveAt(i);
+					else PorEnviar[i].Antes = M.Ahora; // se volvio a guardar mientras viajaba
+				}
+				EscribirPorEnviar();
+				Enviar(true); // lo guardado mientras tanto
+			});
+		});
+	}
+}
+
+bool AjustesEnemigoJE::EnvioActivo()
+{
+#if !UE_BUILD_SHIPPING
+	FString Practica;
+	if (FParse::Value(FCommandLine::Get(), TEXT("RepoAjustes="), Practica)) return true;
+#endif
+	FString Otro;
+	bool bSi = false;
+	// Con un archivo de prueba nunca se manda nada.
+	return !FParse::Value(FCommandLine::Get(), TEXT("AjustesEnemigos="), Otro)
+		&& GConfig && GConfig->GetBool(TEXT("JeanErick.Equipo"), TEXT("EnviarAjustes"), bSi, GGameIni) && bSi;
+}
+
+void AjustesEnemigoJE::ReintentarEnvio()
+{
+	static double Ultimo = -100;
+	if (!EnvioActivo()) return;
+#if WITH_EDITOR
+	static bool bApuntado = false;
+	if (!bApuntado && !FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		bApuntado = true;
+		FFileHelper::SaveStringToFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()), *NotaCarpeta(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+#endif
+	if (FPlatformTime::Seconds() - Ultimo < 30) return;
+	Ultimo = FPlatformTime::Seconds();
+	Enviar();
+}
+
+FString AjustesEnemigoJE::EstadoEnvio(bool EN)
+{
+	if (!EnvioActivo()) return FString();
+	FString T;
+	switch (Envio)
+	{
+	case EEnvio::Nada: return FString();
+	case EEnvio::Enviando: return EN ? TEXT("Sending the numbers to the team...") : TEXT("Enviando los números al equipo...");
+	case EEnvio::Llego: T = EN ? TEXT("The team already has your numbers.") : TEXT("El equipo ya tiene tus números."); break;
+	case EEnvio::SinRed: return EN ? TEXT("Saved on this PC. Not sent: no connection. It retries when you open the panel.") : TEXT("Guardado en esta PC. No se envió: sin conexión. Se reintenta al abrir el panel.");
+	case EEnvio::SinPermiso: return EN ? TEXT("Saved on this PC. Not sent: GitHub did not accept it. Check your GitHub sign-in.") : TEXT("Guardado en esta PC. No se envió: GitHub no lo aceptó. Revisa tu sesión de GitHub.");
+	case EEnvio::SinCarpeta: return EN ? TEXT("Saved on this PC only: this PC has no project folder with Git.") : TEXT("Guardado solo en esta PC: no tiene la carpeta del proyecto con Git.");
+	}
+	if (Choques.Num())
+	{
+		T = EN ? TEXT("Someone else changed these, so the team keeps theirs: ") : TEXT("Otra persona cambió estos y el equipo conserva los suyos: ");
+		for (int32 i = 0; i < Choques.Num(); ++i)
+		{
+			TArray<FString> P;
+			Choques[i].ParseIntoArray(P, TEXT(" "));
+			if (P.Num() != 3) continue;
+			FString Nombre = P[1];
+			for (const FParametroEnemigoJE& X : Parametros(FName(*P[0]))) if (X.Clave == P[1]) Nombre = EN ? X.EN : X.ES;
+			T += FString::Printf(TEXT("%s%s · %s = %s"), i ? TEXT(", ") : TEXT(""), *P[0], *Nombre, P[2] == TEXT("-") ? (EN ? TEXT("original") : TEXT("original")) : *P[2]);
+		}
+	}
+	return T;
+}
+
 bool AjustesEnemigoJE::Guardar()
 {
 	LeerArchivo();
@@ -333,7 +534,9 @@ bool AjustesEnemigoJE::Guardar()
 		for (const auto& V : S.Value) Texto += V.Key + TEXT("=") + FString::SanitizeFloat(V.Value, 0) + TEXT("\n");
 	}
 	if (!FFileHelper::SaveStringToFile(Texto, *Propio(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
+	if (EnvioActivo()) AnotarPorEnviar(Guardado, Actual);
 	Guardado = Actual;
 	UE_LOG(LogTemp, Display, TEXT("ENEMIGOS_AJUSTES guardados en %s"), *Propio());
+	if (EnvioActivo()) Enviar();
 	return true;
 }

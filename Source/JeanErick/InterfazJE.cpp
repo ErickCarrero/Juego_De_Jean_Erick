@@ -634,6 +634,20 @@ void UInterfazJE::PrepararPrueba()
 	};
 	#if !UE_BUILD_SHIPPING
 	#if !UE_BUILD_TEST
+	// -PruebaInterfaz -PruebaEnvio -UserDir=<perfil> -AjustesEnemigos=<ini> -RepoAjustes=<carpeta con un remoto DE PRACTICA>
+	if(HayParametro(TEXT("PruebaEnvio")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) && FString(FCommandLine::Get()).Contains(TEXT("-RepoAjustes=")) && FString(FCommandLine::Get()).Contains(TEXT("-AjustesEnemigos=")))
+	{
+		namespace Aj=AjustesEnemigoJE;
+		auto Guardar=[this](FName Tipo,const TCHAR* Clave,float V){ for(const auto& P:Aj::Parametros(Tipo)) if(P.Clave==Clave) Aj::Fijar(GetWorld(),Tipo,P,V); UE_LOG(LogTemp,Display,TEXT("ENVIO_QA guarda=%d"),Aj::Guardar()); };
+		En(2.f,[this](){PedirJugar();});
+		En(3.f,[Tecla](){Tecla(EKeys::F7);});
+		En(3.5f,[this](){PedirLab();});
+		En(4.5f,[this,Guardar](){PaginaLab=int32(ELab::Fauna);EnemigoLab=TEXT("Iria");if(PanelLab.IsValid()) PanelLab->Mostrar(EPantallaMenu::Pruebas);Guardar(TEXT("Iria"),TEXT("VidaMax"),5500);Guardar(TEXT("Iria"),TEXT("Defensa"),70);});
+		En(5.f,[Foto](){Foto(TEXT("ENVIO_1"));});
+		En(17.f,[Foto](){UE_LOG(LogTemp,Display,TEXT("ENVIO_QA %s"),*Aj::EstadoEnvio(false));Foto(TEXT("ENVIO_2"));});
+		En(18.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
 	if(HayParametro(TEXT("PruebaDebugJE")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 	{
 		En(2.f,[this](){PedirJugar();});
