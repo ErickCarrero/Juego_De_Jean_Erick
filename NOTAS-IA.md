@@ -155,11 +155,13 @@ _Actualizado: 27 dic_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
+| Botín y catálogo | astra/catalogo | AstraJE | Llaves, muestras y pestaña bilingüe |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Botín y catálogo | MonstruoPrueba.cpp, AracnidoVeta.cpp, PlanetaMinas.*, MuestraVendible.*, MenuJuego.*, InterfazJE.*, Catalogo*, Sistema/Botin*, RedVeta.cpp (solo botín), pruebas de interfaz |
 
 ## Terminado
 
