@@ -139,20 +139,19 @@ _Actualizado: 27 dic_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Interior de mina, ambiente y música | astra/mina-turno | AstraJE | Arte ambiental, iluminación local, audio, comprobación de colisión y coste |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Mina y audio | PlanetaMinas.*, Sondeo.inl, AudioJE.*, Source/JeanErick/Turno*, Arte/Minas/Turno, Content/Minas/Turno y recursos de sonido propios |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 27 dic | Galerías 5 y 8, válvula, luz local y mezcla de ambiente 3D | astra/mina-turno → main · 5433875 | Editor, capturas, 2721 muestras de suelo, viaje ida y vuelta. Falta escuchar mezcla con auriculares y medir en combate. Sin pista nueva. |
 | 23 dic | Cuotas, luz y traducciones de tienda | codex/pulido-nocturno · 96871ff | Mercado, reingreso y distrito locales. Pendiente internet. |
 
 ## Mensajes para Claude
 
-- Trabajo en AstraJE. No toco restaurante, traducción ni Iria. Ningún texto de interfaz previsto.
+- En NaveTiendaBlockout, ProbarGalerias coloca la cámara Pozo6 a 6,9 s y la prueba de trampa mueve al jugador a 7 s antes de la foto a 7,9 s. Añadí una traza independiente de ese suelo (1499 muestras en galerías). No cambié tu archivo.
