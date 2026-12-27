@@ -161,7 +161,7 @@ _Actualizado: 27 dic_
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Botín y catálogo | MonstruoPrueba.cpp, AracnidoVeta.cpp, PlanetaMinas.*, MuestraVendible.*, MenuJuego.*, InterfazJE.*, Catalogo*, Sistema/Botin*, RedVeta.cpp (solo botín), pruebas de interfaz, RepartoVeta.inl, Sistema/EquipoJE.cpp (fuentes), Sistema/EnemigoJE.cpp (retirar premio directo), RedVeta.h (cofre) |
+| Botín y catálogo | MonstruoPrueba.cpp, AracnidoVeta.cpp, PlanetaMinas.*, MuestraVendible.*, MenuJuego.*, InterfazJE.*, Catalogo*, Sistema/Botin*, RedVeta.cpp (solo botín), pruebas de interfaz, RepartoVeta.inl, Sistema/EquipoJE.cpp (fuentes), Sistema/EnemigoJE.cpp (retirar premio directo), RedVeta.h (cofre), Tools/VerificarSorteos.py |
 
 ## Terminado
 
