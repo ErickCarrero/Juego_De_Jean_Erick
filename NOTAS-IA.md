@@ -72,7 +72,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 15:55 (UTC-4) · `main` está en `0f20a3e`_
+_Actualizado: 27-dic-2026, 16:00 (UTC-4) · `main` está en `0f20a3e`_
 
 ## En curso o esperando a Jean
 
@@ -81,6 +81,7 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Retoques al espacio alrededor de la tienda | `claude/project-thread-7oeces` | `Juego_De_Jean_Erick/Saved/CE` | En curso: quitar las luces del carril del autoservicio y añadir asteroides del lado del planeta. |
+| Dar vida al restaurante | (por definir) | (por definir) | Lo siguiente: visitantes con autos voladores propios que estacionan, comen adentro y se van; autoservicio creíble; visitantes humanos y mascotas. |
 | Versión de doble clic de prueba | `main` (`0f20a3e`) | `JuegoVeta9-Prueba` | Lista, hecha con el sí de Jean. Incluye el espacio alrededor de la tienda. Una vuelta completa probada en una copia. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -88,6 +89,7 @@ Ahora mismo no estamos preparando ninguna versión de doble clic.
 | Parte | Archivos y carpetas |
 |---|---|
 | El espacio alrededor de la tienda | `EspacioJE.*`, `RestauranteJE.*`, `Arte/Espacio`, `Content/Restaurante/Espacio` |
+| Clientes del restaurante, autos del autoservicio y estacionamiento | `ClienteNave.*`, `RestauranteJE.*`, `Arte/Clientes`, `Arte/Restaurante`. Lista provisional: pondremos los archivos exactos cuando empiece |
 | Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
