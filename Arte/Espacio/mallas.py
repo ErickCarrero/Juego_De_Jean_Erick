@@ -151,14 +151,6 @@ def carguero():
     return p.cerrar()
 
 
-def baliza():
-    """Baliza del carril de autos, 5 m."""
-    p = Pieza('SM_E_Baliza')
-    p.cil(V((0, 0, 0)), .55, 2.2, CASCO, 'Z', 10); p.cil(V((0, 0, 1.4)), .8, .5, NARANJA, 'Z', 10, .5); p.cil(V((0, 0, 1.95)), .42, .7, CALIDA, 'Z', 10, luz=1)
-    p.cil(V((0, 0, -1.7)), .16, 1.6, OSCURO, 'Z', 6)
-    return p.cerrar()
-
-
 def esfera():
     p = Pieza('SM_E_Boveda')
     bmesh.ops.create_icosphere(p.bm, subdivisions=4, radius=1); bmesh.ops.reverse_faces(p.bm, faces=p.bm.faces)
@@ -166,7 +158,7 @@ def esfera():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-todo = [roca(0), roca(1), roca(2), estacion(), carguero(), baliza(), esfera()]
+todo = [roca(0), roca(1), roca(2), estacion(), carguero(), esfera()]
 for o in todo:
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.export_scene.fbx(filepath=str(D / 'FBX' / (o.name + '.fbx')), use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', colors_type='LINEAR', add_leaf_bones=False, bake_anim=False, axis_forward='-Z', axis_up='Y')
@@ -180,7 +172,7 @@ if FOTOS:
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = 4; l.rotation_euler = (radians(50), 0, radians(35)); sc.collection.objects.link(l)
     c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); c.data.clip_end = 1e6; sc.collection.objects.link(c); sc.camera = c
     for o in todo: o.data.materials.append(m); o.hide_render = True
-    for o in todo[:6]:
+    for o in todo[:5]:
         o.hide_render = False; r = max(o.dimensions); d = V((-1, -1.3, .75)).normalized()
         c.location = d * r * 1.25; c.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = str(D.parents[1] / 'Saved' / 'esp' / (o.name + '.png')); bpy.ops.render.render(write_still=True); o.hide_render = True

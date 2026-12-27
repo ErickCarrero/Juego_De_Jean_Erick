@@ -103,9 +103,7 @@ void AEspacioJE::Armar()
 	auto* Lejos = Pintura(TEXT("M_E_Lejos"));
 	auto* Piedra = Pintura(TEXT("M_E_Roca"));
 	auto* Cielo = Pintura(TEXT("M_E_Boveda"));
-	auto* Balizas = Pintura(TEXT("M_E_Lejos"));
 	auto* Cerca = Pintura(TEXT("M_E_Roca"));
-	if (Balizas) { Balizas->SetScalarParameterValue(TEXT("Pulso"), 1); Balizas->SetScalarParameterValue(TEXT("Luces"), 16); }
 	if (Cerca) Cerca->SetScalarParameterValue(TEXT("Grano"), .00035f);
 
 	// La esfera solo da píxeles donde pintar: todo se calcula con la dirección de la mirada.
@@ -115,8 +113,9 @@ void AEspacioJE::Armar()
 	EstacionBase = FRotator(-24, 40, 17).Quaternion();
 	Estacion = Poner(TEXT("Estacion"), EspacioPriv::Hacia(217, 13) * 7.5 * EspacioPriv::Km, EstacionBase.Rotator(), 1, Lejos);
 
-	// Cinturón de asteroides: de 2 a 34 km, inclinado, detrás y a la derecha de la tienda.
-	FRandomStream Az(9127);
+	// Cinturón de asteroides: de 2 a 34 km, inclinado, alrededor de toda la tienda.
+	FRandomStream Az(9127), Frente(4471);
+	const FVector Puerto = EspacioPriv::Hacia(217, 13) * 7.5 * EspacioPriv::Km;
 	for (int32 K = 0; K < 3; ++K)
 	{
 		auto* Malla = MallaEspacio(*FString::Printf(TEXT("Roca%d"), K));
@@ -134,13 +133,24 @@ void AEspacioJE::Armar()
 			const float Metros = 26.f * FMath::Pow(1.f - Az.FRand() * .985f, -.8f);
 			Sitios.Emplace(FRotator(Az.FRandRange(-180, 180), Az.FRandRange(-180, 180), Az.FRandRange(-180, 180)), EspacioPriv::Hacia(Rumbo, Banda) * R, FVector(FMath::Min(Metros, 620.f) / 3.f));
 		}
+		// Lado del planeta: la misma cantidad por grado, más repartida en altura para que se recorte sobre las nubes.
+		for (int32 I = 0; I < 165; ++I)
+		{
+			const double R = FMath::Lerp(1.6, 26., double(FMath::Pow(Frente.FRand(), .9f))) * EspacioPriv::Km;
+			const FVector P = EspacioPriv::Hacia(Frente.FRandRange(150.f, 300.f), 11 + (Frente.FRand() + Frente.FRand() + Frente.FRand() - 1.5) * 19) * R;
+			const float Metros = FMath::Min(26.f * FMath::Pow(1.f - Frente.FRand() * .985f, -.8f), 520.f);
+			const FRotator G(Frente.FRandRange(-180, 180), Frente.FRandRange(-180, 180), Frente.FRandRange(-180, 180));
+			if (FVector::Dist(P, Puerto) > 2.4 * EspacioPriv::Km) Sitios.Emplace(G, P, FVector(Metros / 3.f));
+		}
 		L->AddInstances(Sitios, false);
 		L->RegisterComponent();
 		Piezas.Add(L);
 	}
 	// Rocas cercanas que giran despacio: al caminar se nota la profundidad.
 	struct FCerca { double Rumbo, Altura, Metros, Tam; };
-	const FCerca Cercanas[] = { {22, 9, 260, 9}, {48, 15, 420, 26}, {74, 4, 330, 14}, {101, 19, 610, 38}, {128, 8, 480, 17}, {146, 27, 900, 60}, {-28, 22, 760, 46}, {-57, 6, 540, 21}, {236, 31, 1150, 66}, {168, 17, 700, 19}, {64, -9, 300, 22}, {116, -14, 520, 41} };
+	const FCerca Cercanas[] = { {22, 9, 260, 9}, {48, 15, 420, 26}, {74, 4, 330, 14}, {101, 19, 610, 38}, {128, 8, 480, 17}, {146, 27, 900, 60}, {-28, 22, 760, 46}, {-57, 6, 540, 21}, {236, 31, 1150, 66}, {168, 17, 700, 19}, {64, -9, 300, 22}, {116, -14, 520, 41},
+		// Lado del planeta. El carril de autos pasa por el rumbo 180 a 190, por debajo de los 9 grados.
+		{160, 7, 380, 21}, {172, 24, 820, 52}, {179, 13, 430, 15}, {193, 18, 560, 30}, {201, 6, 340, 16}, {209, 27, 980, 58}, {228, 9, 450, 24}, {244, 17, 620, 33}, {259, 5, 390, 18}, {274, 13, 700, 40}, {198, -12, 480, 26}, {231, -10, 640, 36} };
 	int32 N = 0;
 	for (const FCerca& R : Cercanas)
 	{
@@ -154,33 +164,12 @@ void AEspacioJE::Armar()
 	{
 		if (auto* C = Poner(TEXT("Carguero"), A, (B - A).Rotation(), 1, Lejos)) Cargueros.Add({ C, A, B, Dura, Fase });
 	};
-	const FVector Puerto = EspacioPriv::Hacia(217, 13) * 7.5 * EspacioPriv::Km;
 	Nave(FVector(9, 6, 1.9) * EspacioPriv::Km, FVector(-11, -3.4, 1.0) * EspacioPriv::Km, 230, .36f);
 	Nave(Puerto + FVector(.6, .4, .3) * EspacioPriv::Km, FVector(-6, 14, 5) * EspacioPriv::Km, 260, .3f);
 	Nave(FVector(-17, 9, -1) * EspacioPriv::Km, Puerto + FVector(-.3, .7, -.4) * EspacioPriv::Km, 300, .55f);
 	Nave(FVector(3, -12, 4) * EspacioPriv::Km, FVector(16, 7, 3) * EspacioPriv::Km, 340, .45f);
 	Nave(FVector(-3.4, -9, .1) * EspacioPriv::Km, FVector(-3.0, 9, 1.3) * EspacioPriv::Km, 210, .62f);
 	Nave(FVector(12, 12, 6) * EspacioPriv::Km, FVector(4, -15, 2.5) * EspacioPriv::Km, 320, .8f);
-
-	// Balizas del carril: dos hileras que se pierden en la distancia.
-	if (auto* Malla = MallaEspacio(TEXT("Baliza")))
-	{
-		auto* L = NewObject<UInstancedStaticMeshComponent>(this);
-		L->SetupAttachment(RootComponent);
-		AlistarEspacio(L, Malla, Balizas);
-		TArray<FTransform> Sitios;
-		for (double S : { 1., -1. })
-			for (double D = S > 0 ? 5200 : 7600; D < 330000; D += FMath::Clamp(D * .16, 2600., 9000.))
-				for (double Y : { -1., 1. })
-				{
-					const FVector P = Carril(S * D, -3200);
-					// Lejos se separan y crecen un poco para seguir viéndose como puntos de luz.
-					Sitios.Emplace(FRotator(0, 0, 0), P + FVector(0, Y * (620 + D * .004), -120), FVector(.55 + D * .000009));
-				}
-		L->AddInstances(Sitios, false);
-		L->RegisterComponent();
-		Piezas.Add(L);
-	}
 	UE_LOG(LogTemp, Display, TEXT("ESPACIO_LISTO piezas=%d cargueros=%d rocas=%d"), Piezas.Num(), Cargueros.Num(), Rocas.Num());
 }
 
