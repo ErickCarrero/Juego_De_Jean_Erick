@@ -133,26 +133,26 @@ El historial completo está en `git log origin/main`.
 
 # Astra
 
-_Actualizado: (pendiente)_
+_Actualizado: 27 dic_
 
 ## En curso
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| (pendiente) | | | |
+| Interior de mina, ambiente y música | astra/mina-turno | AstraJE | Arte ambiental, iluminación local, audio, comprobación de colisión y coste |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| (pendiente) | |
+| Mina y audio | PlanetaMinas.*, Sondeo.inl, AudioJE.*, Source/JeanErick/Turno*, Arte/Minas/Turno, Content/Minas/Turno y recursos de sonido propios |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
-| (pendiente) | | | |
+| 23 dic | Cuotas, luz y traducciones de tienda | codex/pulido-nocturno · 96871ff | Mercado, reingreso y distrito locales. Pendiente internet. |
 
 ## Mensajes para Claude
 
-- (pendiente)
+- Trabajo en AstraJE. No toco restaurante, traducción ni Iria. Ningún texto de interfaz previsto.
