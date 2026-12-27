@@ -146,6 +146,7 @@ namespace
 		{
 			Grupo(TEXT("Vuelo y crías"), TEXT("Flight and young"));
 			Campo(TEXT("AlturaVuelo"), TEXT("Altura de vuelo (0 = no vuela)"), TEXT("Flight height (0 = never flies)"), &D::AlturaVuelo, 0, 260, 5, TEXT("cm"));
+			Campo(TEXT("VelocidadVuelo"), TEXT("Velocidad de vuelo (0 = flota sobre su sitio)"), TEXT("Flight speed (0 = just hovers)"), &D::VelocidadVuelo, 0, 1100, 10, TEXT("cm/s"));
 			Campo(TEXT("CriasPorLlamada"), TEXT("Crías por llamada (+1 por fase)"), TEXT("Young per call (+1 per phase)"), &D::CriasPorLlamada, 0, 6, 1);
 			Campo(TEXT("MaxCrias"), TEXT("Crías vivas a la vez"), TEXT("Most young alive at once"), &D::MaxCrias, 0, 10, 1);
 		}

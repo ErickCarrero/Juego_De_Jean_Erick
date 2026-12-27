@@ -1,5 +1,5 @@
 // Peleas medidas con un jugador simulado que se equivoca: tarda en reaccionar, apunta con error y esquiva a veces.
-// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria)] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
+// -SinMenu -PruebaPelea [-PeleaArcher] [-PeleaNivel=N] [-PeleaSemilla=N] [-PeleaTorpe] [-PeleaParte=1|2|3 (3 = solo Iria, en la caverna abierta; con -PeleaNido, en su nido)] [-PeleaFotos] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>
 // Mirar PELEA (una linea por pelea) y PELEA_RESUMEN en el log.
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaPelea")) && FParse::Value(FCommandLine::Get(),TEXT("UserDir="),DirectorioVeta)
@@ -15,6 +15,7 @@
 			bool Activa=false;
 			float Inicio=0, Espera=0, VidaAntes=0, CambioLado=0, Lado=1, Dano=0, EsquivaEn=-1, ErrorHasta=0;
 			FRotator Error=FRotator::ZeroRotator;
+			FVector LugarJefa=FVector::ZeroVector;
 			int32 Golpes0=0, Tiros=0;
 			TSet<FKey> Pulsadas;
 			TSet<AEnemigoJE*> Volando;
@@ -80,7 +81,7 @@
 						return;
 					}
 					for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) It->Destroy();
-					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(2690,-240,105)),Planeta->GetActorRotation());
+					P->TeleportTo(Planeta->GetActorTransform().TransformPosition(R->Casos[R->Caso].Clases[0]==10 ? (FParse::Param(FCommandLine::Get(),TEXT("PeleaNido")) ? Planeta->ArenaQA()+FVector(180,0,105) : FVector(10500,0,-14765)) : FVector(2690,-240,105)),Planeta->GetActorRotation());
 					// Siempre con lo puesto al empezar: sin niveles ni objetos de la pelea anterior.
 					if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
 					K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
@@ -96,6 +97,7 @@
 							Hay=Planeta->PasoNidoQA(P,Meta);
 							for(auto& O:R->Rivales) if(O.IsValid() && FVector::Dist2D(O->GetActorLocation(),Meta)<230) Hay=false;
 						}
+						if(Id==10 && !Hay) { Meta=Planeta->GetActorTransform().TransformPosition(FVector(11200,0,-14810)); Hay=true; }
 						if(!Hay) { UE_LOG(LogTemp,Warning,TEXT("PELEA sin sitio")); continue; }
 						const FTransform Sitio((P->GetActorLocation()-Meta).GetSafeNormal2D().Rotation(),Meta-FVector(0,0,60),FVector(Id==10?1.85f:Id==9?1.45f:1.f));
 						UClass* Clase=Id==1?AFundidorVeta::StaticClass():Id==2?APolillaVeta::StaticClass():Id==3||Id==4?AAracnidoVeta::StaticClass():AMonstruoPrueba::StaticClass();
@@ -127,6 +129,9 @@
 					const bool Avisa=E->EstaPreparando();
 					bool& Antes=R->Avisados.FindOrAdd(E);
 					if(Avisa && !Antes && R->Azar.FRand()<(Torpe?.35f:.5f)) R->EsquivaEn=T+(Torpe?R->Azar.FRandRange(.34f,.58f):R->Azar.FRandRange(.24f,.42f));
+					// Los avisos de la jefa duran un segundo: quien los ve espera al golpe, con su error, en vez de esquivar al principio.
+					if(Avisa && !Antes && R->EsquivaEn>T && Caso.Clases[0]==10)
+						R->EsquivaEn=FMath::Max(R->EsquivaEn,T+E->AvisoRestante()-R->Azar.FRandRange(.02f,.3f));
 					Antes=Avisa;
 				}
 				if(K->VidaActual()<R->VidaAntes)
@@ -139,6 +144,16 @@
 				R->Dano+=FMath::Max(0.f,R->VidaAntes-K->VidaActual());
 				if(!Caso.Ataca && !K->EstaMuerto()) K->DatosProgresion()->FijarBase(UAtributosJE::GetVidaAttribute(),100.f);
 				R->VidaAntes=K->VidaActual();
+				if(Caso.Clases[0]==10 && !R->Rivales.IsEmpty() && R->Rivales[0].IsValid() && R->Rivales[0]->EstaVivo())
+				{
+					// Cómo se mueve la jefa: rapidez, distancia y altura cada 0,08 s.
+					AEnemigoJE* J0=R->Rivales[0].Get();
+					const FVector L0=J0->GetActorLocation();
+					UE_LOG(LogTemp,Display,TEXT("VUELO_QA t=%.2f rapidez=%.0f dist=%.0f alto=%.0f nivel=%.0f vida=%.2f %s"),T-R->Inicio,FVector::Dist2D(L0,R->LugarJefa)/.08f,
+						FVector::Dist2D(L0,P->GetActorLocation()),J0->Elevacion()-70.f,L0.Z-P->GetActorLocation().Z,J0->VidaActual()/J0->VidaMaxima(),*J0->ResumenQA());
+					R->LugarJefa=L0;
+					if(FParse::Param(FCommandLine::Get(),TEXT("PeleaFotos")) && R->Vez==0 && R->Paso%3==0 && J0->Elevacion()>100.f) FotoViaje(FString::Printf(TEXT("V%04d"),R->Paso/3));
+				}
 				const bool Muerto=K->EstaMuerto();
 				if(Muerto || !Blanco || T-R->Inicio>Caso.Limite)
 				{
