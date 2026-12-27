@@ -115,6 +115,8 @@ private:
 	TWeakObjectPtr<ANaveTiendaBlockout> Tienda;
 	TArray<FVisita> Visitas;
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Topes;
+	/** Mantiene en memoria a todo el elenco: se carga de fondo al abrir la plataforma. */
+	TSharedPtr<struct FStreamableHandle> Elencados;
 	int32 Turno = 0;
 	double ProximaLlegada = 0, ProximaSalida = 0, ProximaTerraza = 0;
 	float Pendiente = 0.f;

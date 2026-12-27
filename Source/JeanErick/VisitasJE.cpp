@@ -17,6 +17,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Algo/Reverse.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 namespace
 {
@@ -213,6 +215,16 @@ AVisitasJE* AVisitasJE::Crear(ANaveTiendaBlockout* InTienda, AActor* Restaurante
 	if (!V) return nullptr;
 	V->Tienda = InTienda;
 	V->bRegistro = FParse::Param(FCommandLine::Get(), TEXT("VisitasQA"));
+	TArray<FSoftObjectPath> Rutas;
+	for (const auto& Q : Elenco)
+	{
+		AClienteNave::Recursos(Q.Nombre, Rutas);
+		if (Q.Mascota) AClienteNave::Recursos(Q.Mascota, Rutas);
+		const FString N = FString(TEXT("SM_V_")) + Fichas[Q.Coche].Malla;
+		Rutas.AddUnique(FSoftObjectPath(FString::Printf(TEXT("/Game/Visitantes/%s.%s"), *N, *N)));
+		if (Q.Coche != Avispa) Rutas.AddUnique(FSoftObjectPath(FString::Printf(TEXT("/Game/Visitantes/%sCapota.%sCapota"), *N, *N)));
+	}
+	V->Elencados = UAssetManager::GetStreamableManager().RequestAsyncLoad(Rutas, FStreamableDelegate::CreateLambda([Num = Rutas.Num()]() { UE_LOG(LogTemp, Display, TEXT("VISITAS_ELENCO %d"), Num); }));
 	auto* Suelo = NewObject<UStaticMeshComponent>(V);
 	Suelo->SetupAttachment(V->GetRootComponent());
 	Suelo->SetStaticMesh(DeVisita<UStaticMesh>(TEXT("SM_V_Plazas")));

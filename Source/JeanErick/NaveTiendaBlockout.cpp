@@ -2316,6 +2316,23 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 	bool Carro=ManejarCarretilla(Jugador,Libre && bUsar,DeltaSeconds);
 	if(EnRueda) AyudaCarretilla.Reset();
+#if !UE_BUILD_SHIPPING
+	// -MedirPlataforma: tiempo medio por cuadro cada cinco segundos, con los autos estacionados que hay.
+	static const bool bMide=FParse::Param(FCommandLine::Get(),TEXT("MedirPlataforma"));
+	if(bMide)
+	{
+		static double Suma=0,Peor=0;
+		static int32 N=0;
+		const double Ms=FApp::GetDeltaTime()*1000;
+		Suma+=Ms; Peor=FMath::Max(Peor,Ms); ++N;
+		if(Suma>5000)
+		{
+			const auto* V=Restaurante.IsValid()?Restaurante->Visitas():nullptr;
+			UE_LOG(LogTemp,Display,TEXT("PLATAFORMA_MS media=%.2f peor=%.1f visitas=%d"),Suma/N,Peor,V?V->Estado().Num():0);
+			Suma=Peor=0; N=0;
+		}
+	}
+#endif
 	const bool bEnPlataforma=Restaurante.IsValid() && Restaurante->Visitas() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto;
 	if(bEnPlataforma && !UInterfazJE::HayMenu(this)) Restaurante->Visitas()->Actualizar(DeltaSeconds,true,bTiendaAbierta && bClientes);
 	if(RotuloMotor.IsValid() && (bEnTienda || bEnPlataforma) && !UInterfazJE::HayMenu(this))

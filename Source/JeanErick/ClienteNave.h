@@ -50,6 +50,8 @@ public:
 	void Posar(const TCHAR* Clip);
 	/** Compra o encarga por su cuenta y, al terminar, regresa a su auto. */
 	void Soltar(const FString& InPrefiere, bool bInEncargo, const TArray<FVector>& Ida, const TArray<FVector>& Vuelta);
+	/** Cuerpo y clips de alguien, para cargarlos antes de que llegue. */
+	static void Recursos(const FString& Quien, TArray<FSoftObjectPath>& Rutas);
 	bool Volvio() const { return bVolvio; }
 	void FinPedido();
 	/** Deja el plato sobre una mesa. Si no traía ninguno, aparece con el que le toca. */

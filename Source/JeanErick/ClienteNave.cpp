@@ -71,6 +71,25 @@ AClienteNave::AClienteNave()
 	Globo->SetVisibility(false);
 }
 
+void AClienteNave::Recursos(const FString& Quien,TArray<FSoftObjectPath>& Rutas)
+{
+	for(const auto& T:Trajes)
+	{
+		if(Quien!=T.Quien) continue;
+		const auto& D=Modelos[T.Modelo];
+		const FString Carpeta=D.bVisita?TEXT("/Game/Personajes/Visitantes/"):TEXT("/Game/Personajes/Puerto/"), Tipo=D.bVisita?TEXT("Vis_"):TEXT("Cli_");
+		auto Pon=[&](const FString& N) { Rutas.AddUnique(FSoftObjectPath(Carpeta+N+TEXT(".")+N)); };
+		Pon(TEXT("SKM_")+Tipo+D.Nombre);
+		const bool bAnimal=D.Carga.IsZero();
+		for(const TCHAR* C:{TEXT("Reposo"),TEXT("Caminar"),TEXT("Conducir"),TEXT("Comer"),TEXT("Llevar"),TEXT("Feliz"),TEXT("Impaciente"),TEXT("Enojo"),TEXT("Moto")})
+		{
+			if((bAnimal && FCString::Strcmp(C,TEXT("Caminar")) && FCString::Strcmp(C,TEXT("Reposo"))) || (!D.bVisita && !FCString::Strcmp(C,TEXT("Moto")))) continue;
+			Pon(TEXT("AN_")+Tipo+D.Nombre+TEXT("_")+C);
+		}
+		return;
+	}
+}
+
 void AClienteNave::Vestir(const FString& Nombre)
 {
 	bool bOtro=false;
