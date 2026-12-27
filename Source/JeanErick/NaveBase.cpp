@@ -1434,6 +1434,10 @@ void ANaveBase::FijarMundoActual(int32 i)
 void ANaveBase::ActualizarRotulos()
 {
 	bRotulosEnIngles = IdiomaJE::Ingles();
+	// En patrulla la tienda no escribe el saldo aquí y queda este rótulo.
+	const FString Inicial[] = {TEXT("BIO-TERMINAL\n[E] abrir"), TEXT("BIO-TERMINAL\n[E] open")};
+	const FString Escrito = CartelPantalla->Text.ToString();
+	if (Escrito == Inicial[0] || Escrito == Inicial[1]) CartelPantalla->SetText(FText::FromString(Inicial[bRotulosEnIngles ? 1 : 0]));
 	Carteles[0]->SetText(IdiomaJE::Texto(TEXT("MEJORAS DE LA NAVE")));
 	Carteles[1]->SetText(IdiomaJE::Texto(Mundo == MundoMinas ? TEXT("SALIR A NADIR") : TEXT("A LA TIENDA")));
 	Carteles[2]->SetText(IdiomaJE::Texto(TEXT("ARMADURA")));

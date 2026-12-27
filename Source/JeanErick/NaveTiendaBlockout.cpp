@@ -2788,6 +2788,7 @@ void ANaveTiendaBlockout::ActualizarTablero()
 				"ORDER #%d<br>from %s<br><br>Bring %d<br>%s<br><br>Bonus: %d cr",
 				i + 1, *C.Cliente, C.Cantidad, *IdiomaJE::Tr(C.Muestra), C.Bono)));
 		}
+		else TextosHojas[i]->SetText(IdiomaJE::Texto(TEXT("CONTRATO")));
 	}
 }
 
