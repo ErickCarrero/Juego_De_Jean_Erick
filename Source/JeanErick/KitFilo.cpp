@@ -3284,6 +3284,58 @@ void UKitFilo::PrepararVistas()
 		Despues(13.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 		return;
 	}
+	// -PruebaVistas -PruebaCarrera (con -ArcherQA para Archer): atacar y salir corriendo, un cuadro cada 0,05 s.
+	// CarreraYaw=0 mira desde la espalda, como el jugador. -PruebaModelo: el personaje quieto, girando ante la camara.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaCarrera")) || FParse::Param(FCommandLine::Get(),TEXT("PruebaModelo")))
+	{
+		const bool bModelo = FParse::Param(FCommandLine::Get(),TEXT("PruebaModelo"));
+		float Lado = -115.f;
+		FParse::Value(FCommandLine::Get(),TEXT("CarreraYaw="),Lado);
+		YawVista = 0.f;
+		Movimiento->bPruebaOrientar = false;
+		auto Mirar = [this](float Yaw, float Pitch, float Largo, float Alto)
+		{
+			if (auto* Camara = Personaje()->FindComponentByClass<USpringArmComponent>())
+			{
+				Camara->TargetArmLength = Largo;
+				Camara->TargetOffset = FVector(0.f,0.f,Alto);
+				Camara->SocketOffset = FVector::ZeroVector;
+				Camara->bUsePawnControlRotation = false;
+				Camara->SetUsingAbsoluteRotation(true);
+				Camara->SetWorldRotation(FRotator(Pitch,Yaw,0.f));
+			}
+		};
+		Mirar(Lado,-6.f,bModelo ? 330.f : 380.f,0.f);
+		if (bModelo)
+		{
+			for (int32 I=0;I<6;++I)
+			{
+				Despues(1.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-5.f,330.f,0.f);});
+				Despues(1.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("modelo_%d"),I));});
+				Despues(3.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-8.f,170.f,-58.f);});
+				Despues(3.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("piernas_%d"),I));});
+			}
+			Despues(5.f,[this,Mirar](){Mirar(-115.f,-8.f,190.f,-50.f); PruebaMover=FVector::ForwardVector;});
+			Serie(TEXT("pasos"),5.8f,.06f,12);
+			Despues(6.6f,[this](){Movimiento->bPruebaSprint=true;});
+			Serie(TEXT("zancada"),7.4f,.06f,12);
+			Despues(8.6f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+			return;
+		}
+		auto Golpear = [this](){ if (bArcher) AccionesArcher(0.f,true,false,true,false); else Combo(); };
+		// Quieto: ataca y arranca; luego acelera con la hoja fuera y sigue hasta guardarla.
+		Despues(1.f,Golpear);
+		Despues(1.35f,[this](){PruebaMover=FVector::ForwardVector;});
+		Serie(TEXT("a_arranca"),1.f,.05f,36);
+		Despues(3.f,[this](){Movimiento->bPruebaSprint=true;});
+		Serie(TEXT("b_acelera"),3.f,.05f,24);
+		Serie(TEXT("c_guarda"),4.9f,.05f,24);
+		// En carrera rapida: ataca sin dejar de correr.
+		Despues(6.6f,Golpear);
+		Serie(TEXT("d_sprint"),6.6f,.05f,36);
+		Despues(9.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
 	// -PruebaVistas -PruebaBusqueda. Mismo suelo, orientación fija para comprobar las ocho direcciones.
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaPostura")))
 	{
@@ -3934,7 +3986,8 @@ void UKitFilo::ColocarArco()
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
-	const bool GuardarArco=bPasajero || bEmpujaCarga || Daga || ManosOcupadas()>0 || Trabajo.bActivo || GestoActual.IsValid() || RuedaSocial.IsValid();
+	// La daga va en la derecha: el arco se queda en la izquierda.
+	const bool GuardarArco=bPasajero || bEmpujaCarga || ManosOcupadas()>0 || Trabajo.bActivo || GestoActual.IsValid() || RuedaSocial.IsValid();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);

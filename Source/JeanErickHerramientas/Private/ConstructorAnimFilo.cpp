@@ -1086,7 +1086,8 @@ namespace ConstructorFilo
 		Unir(Salida(Usar(CacheAlerta,100,-1040)),Pin(Listo,TEXT("BlendPoses_0")));
 		Unir(Variable(AG,TEXT("PesoEnArmas"),120,-930),Pin(Listo,TEXT("BlendWeights_0")));
 		auto* Carrera = Capa(AG,TEXT("spine_01"),0.f,true,840,-770);
-		auto* Ciclo = Secuencia(AG,AnimFilo(TEXT("Filo_CarreraKatana")),true,440,-1500,1.f,GrupoPasos);
+		// La misma postura que a toda velocidad: la hoja va fuera, a la derecha y hacia atrás.
+		auto* Ciclo = Secuencia(AG,AnimFilo(TEXT("Filo_SprintKatana")),true,440,-1500,1.f,GrupoPasos);
 		Ciclo->Node.SetGroupRole(EAnimGroupRole::AlwaysFollower);
 		Unir(Salida(Listo),Pin(Carrera,TEXT("BasePose")));
 		Unir(Salida(Ciclo),Pin(Carrera,TEXT("BlendPoses_0")));
