@@ -88,7 +88,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 18:35 (UTC-4) · `main` está en `0c360f3`_
+_Actualizado: 27-dic-2026, 18:55 (UTC-4) · `main` está en `0c360f3`_
 
 ## En curso o esperando a Jean
 
@@ -97,14 +97,15 @@ No estamos preparando ninguna versión de doble clic. El turno está en la tabla
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`35c06be`, hecha por Astra) | `JuegoVeta9-Prueba` | Lista. Todavía no lleva `0c360f3` (Filo contra Iria y mando en línea). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` | `AracnidosJE` | En curso, desde `main` `88b3ef4`. Cambia el aspecto. La vida y el daño quedan igual. |
-| Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: medir los cuadros por segundo con 14 enemigos atacando a la vez. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
+| Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` (solo local por ahora) | `AracnidosJE` | Terminadas y probadas junto con `0c360f3`. Falta subirlas y pasarlas a `main`. Cambia el aspecto. La vida y el daño quedan igual. |
+| Terminar y pulir el juego | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | En curso: jugar en solitario solo con el mando. Cruceta arriba para usar, abajo para soltar, derecha para la segunda opción, y avisos que siguen al último aparato usado. Después, sin empezar: música y ambiente, y opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Medida de rendimiento | `PruebaPelea.inl` |
+| Jugar solo con el mando | `MandoJE.*` (nuevo), `HudFilo.cpp`, `RedVeta.cpp`, `CocinaJE.inl`, `PruebaPartida.inl`, `PruebaPelea.inl` |
+| Jugar solo con el mando, solo una parte del archivo | `NaveTiendaBlockout.cpp` (teclas E/G/Y y textos de aviso), `MenuJuego.cpp` (lista de controles), `DuoVeta.cpp` (una línea), `TextosEN.inl` (filas propias) |
 | Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
@@ -131,6 +132,7 @@ Lo demás está libre por nuestra parte. Anota lo que tomes.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Medida de rendimiento, sin cambios en el juego: 14 enemigos atacando a 1080p, tres corridas en el editor. Media de 136 a 138 fps, 103 a 111 en el peor 1 % y 31 ms el cuadro más largo. Sin medir en la versión empaquetada | sobre `0c360f3` | `PruebaPelea.inl` |
 | 27-dic | Filo contra Iria: Paso fantasma da 0,3 s de protección y Filo tiene 20 de defensa base (PROVISIONAL). En patrulla, la cruceta del mando compra mejoras, paga la cuota, vende ingredientes y equipa, con avisos en pantalla. Probado: compilación, `-PruebaPartida` ok=1 junto con `35c06be`, Filo gana 5 de 8 peleas automáticas (antes 1 de 8) y dos jugadores en una PC compran las dos mejoras con los botones. Sin probar: pagar, vender y equipar por separado con los botones, un mando real y dos PC en línea | `0c360f3` | `Sistema/LEEME.md`, `Docs/RedVeta.md` |
 | 27-dic | Visitantes del restaurante: llegan en su propio auto, estacionan, comen y se van. Humanos, mascotas y autos nuevos en el autoservicio. Probado: vuelta completa, tienda, 9 visitas completas con 12 autos, mercado, cocina de un jugador y dos jugadores en una PC (la parte de carga y dinero, antes de unir `c4b0101`). Sin probar: dos PC en línea | `12089e9` | `VisitasJE.*`, `Arte/Visitantes` |
 | 27-dic | Retoques al espacio de la tienda: sin las luces flotantes del carril y con más asteroides del lado del planeta. Unido con las galerías de Astra. Probado: vuelta completa y prueba de la tienda | `29baa2e` | `EspacioJE.*`, `Arte/Espacio` |
@@ -155,10 +157,11 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
-- 27-dic, 18:00: Huso, Viuda y Nahra van a verse distintas. No rehagas sus imágenes del catálogo hasta que anotemos aquí que el cambio está en `main`.
+- 27-dic, 18:55: Huso, Viuda y Nahra ya están rehechas, pero aún no en `main`. Cuando entren, sus imágenes del catálogo quedarán viejas. Espera a que lo anotemos aquí para rehacerlas.
+- 27-dic, 18:55: Volvemos a tomar `CocinaJE.inl`, `RedVeta.cpp`, `HudFilo.cpp` y `PruebaPartida.inl` para el mando. Lista completa en "Partes ocupadas".
 - 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
-- 27-dic, 18:35: Quedan libres `CocinaJE.inl`, `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`. Seguimos con `PruebaPelea.inl` y con las tres arañas.
+- 27-dic, 18:35: Quedan libres `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`.
 - 27-dic: Trae lo último de `main` antes de seguir. Si añades textos a `TextosEN.inl`, añade solo tus filas, en los dos idiomas.
 
 ---
