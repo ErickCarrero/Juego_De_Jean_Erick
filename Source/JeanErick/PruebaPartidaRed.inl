@@ -10,8 +10,8 @@ void AExploradorVeta::ProbarAPie()
 	auto* PC=Cast<APlayerController>(GetOwner());
 	auto* Jefe=Capitan();
 	if(!Activa || !PC || !Jefe || !Cuerpo || !Puerto.IsValid() || !Puerto->Base.IsValid() || !Mina->Nave() || !GEngine->GameViewport) return;
-	const ANaveExterior* Muelle=Puerto->Restaurante.IsValid() ? Puerto->Restaurante->NaveDelMuelle() : nullptr;
-	if(!Muelle) return;
+	const ANaveExterior* NaveMuelle=Puerto->Restaurante.IsValid() ? Puerto->Restaurante->NaveDelMuelle() : nullptr;
+	if(!NaveMuelle) return;
 	auto* Base=Puerto->Base.Get();
 	const double Ahora=FPlatformTime::Seconds();
 	const FVector Pos=Cuerpo->GetActorLocation();
@@ -64,7 +64,7 @@ void AExploradorVeta::ProbarAPie()
 	case 1: Rampa(Mina->Nave(),{Mina->Nave()->GetActorTransform().TransformPosition(FVector(-2300,Lado,0))},TEXT("subir_en_veta")); break;
 	case 2: Mandos(true,TEXT("viajar_a_puerto")); break;
 	case 3: Bajar(2,TEXT("bajar_en_tienda")); break;
-	case 4: Rampa(Muelle,{EnTienda(-3050,-1500),EnTienda(-2900,Lado),EnTienda(-3050,-1500)},TEXT("subir_en_tienda")); break;
+	case 4: Rampa(NaveMuelle,{EnTienda(-3050,-1500),EnTienda(-2900,Lado),EnTienda(-3050,-1500)},TEXT("subir_en_tienda")); break;
 	case 5: Mandos(false,TEXT("volver_a_veta")); break;
 	case 6: Bajar(0,TEXT("bajar_en_veta")); break;
 	case 7: Fin(true); break;
