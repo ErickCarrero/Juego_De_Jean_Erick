@@ -58,6 +58,7 @@ public:
     void RegistrarNahra(AActor* Jefa);
     void FijarHistoria(int32 Paso);
     int32 PasoHistoria() const {return Historia;}
+    bool HistoriaCompleta() const;
     FString DiarioHistoria(bool Terminal) const;
     bool UsarHistoria(APawn* P,bool Usar,FString& Ayuda,FString& Premio,int32& Saldo);
     void ProbarHistoria(APawn* P);

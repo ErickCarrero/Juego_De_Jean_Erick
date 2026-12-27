@@ -264,6 +264,7 @@ void SMenuJuego::Mostrar(EPantallaMenu Nueva)
 	case EPantallaMenu::Arsenal: Contenido = CrearArsenal(); break;
 	case EPantallaMenu::Objetos:   Contenido = CrearObjetos(); break;
 	case EPantallaMenu::Estadisticas: Contenido = CrearEstadisticas(); break;
+	case EPantallaMenu::Cierre: Contenido = CrearCierre(); break;
 	case EPantallaMenu::ConfirmarReinicio:
 		Contenido = CrearConfirmar(TEXT("¿Reiniciar?"), TEXT("Se reinicia la partida. Las piezas del arsenal se conservan."), TEXT("Sí, reiniciar"),
 			[I]() { if (I.IsValid()) { I->PedirReiniciar(); } });
@@ -451,7 +452,11 @@ void SMenuJuego::EnfocarPrimero()
 void SMenuJuego::Volver()
 {
 	const EPantallaMenu Raiz = bPrincipal ? EPantallaMenu::Principal : EPantallaMenu::Pausa;
-	if (Pantalla != Raiz)
+	if (Pantalla == EPantallaMenu::Cierre)
+	{
+		if (Interfaz.IsValid()) Interfaz->PedirReanudar();
+	}
+	else if (Pantalla != Raiz)
 	{
 		Mostrar(Raiz);
 	}
@@ -1218,6 +1223,9 @@ TSharedRef<SWidget> SMenuJuego::CrearOpciones()
 			Listo();
 			Mostrar(EPantallaMenu::Opciones);
 		}, nullptr);
+	Fila(TEXT("Tamaño del texto"), [Porc]() { return Porc(FOpcionesJE::Get().TamanoTexto); },
+		[Listo](int32 D) { float& V = FOpcionesJE::Get().TamanoTexto; V = Pasar(V, D, 0.15f, 1.f, 1.3f); Listo(); },
+		[]() { return (FOpcionesJE::Get().TamanoTexto - 1.f) / 0.3f; });
 	Fila(TEXT("Iluminación y reflejos"), []() {
 		const TCHAR* Perfiles[]={TEXT("Rendimiento"),TEXT("Equilibrado"),TEXT("Cinemático")};
 		return FString(Perfiles[FOpcionesJE::Get().PerfilLuz]);
@@ -1537,6 +1545,42 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 		EstiloUI::Texto(TEXT("Las reliquias duran una partida. El equipo del arsenal se conserva entre expediciones."), 13, EstiloUI::Suave, false)
 	];
 	return CrearPanel(TEXT("ESTADÍSTICAS"), 900.f, Lista);
+}
+
+TSharedRef<SWidget> SMenuJuego::CrearCierre()
+{
+	TWeakObjectPtr<UInterfazJE> I = Interfaz;
+	const FCierreJE D = I.IsValid() ? I->Cierre() : FCierreJE();
+	const FLinearColor Tono = D.bFallo ? EstiloUI::Ambar : EstiloUI::Cian;
+	TSharedRef<SVerticalBox> Lista = SNew(SVerticalBox);
+	for (const TPair<FString, FString>& F : D.Filas)
+	{
+		Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 5.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(F.Key, 15, EstiloUI::Suave, false) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ EstiloUI::Texto(F.Value, 17, EstiloUI::Claro) ]
+		];
+	}
+	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.96f)).Padding(FMargin(48.f, 36.f))
+			[
+				SNew(SBox).WidthOverride(620.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Font(EstiloUI::Titular(32)).ColorAndOpacity(Tono).Text(FText::FromString(D.Titulo)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 12.f, 0.f, 20.f))
+					[
+						SNew(STextBlock).Font(EstiloUI::Letra(15, false)).ColorAndOpacity(EstiloUI::Claro).AutoWrapText(true).Text(FText::FromString(D.Detalle))
+					]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(2.f)[ SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(EstiloUI::Alfa(Tono, 0.6f)) ] ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 14.f, 0.f, 22.f))[ Lista ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(D.Boton, [I]() { if (I.IsValid()) { I->PedirReanudar(); } }, true) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Boton(TEXT("Menú principal"), [I]() { if (I.IsValid()) { I->PedirMenuPrincipal(); } }) ]
+				]
+			]
+		];
 }
 
 TSharedRef<SWidget> SMenuJuego::CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion)

@@ -23,7 +23,9 @@ enum class EPantallaMenu : uint8
 	ConfirmarSalir,
 	/** Pestana de la pausa con las estadisticas del personaje (aparte de la de items). */
 	Estadisticas,
-	Arsenal, Red, Pruebas
+	Arsenal, Red, Pruebas,
+	/** Resumen al fallar la cuota o terminar Veta-9. */
+	Cierre
 };
 
 class JEANERICK_API SMenuJuego : public SCompoundWidget
@@ -79,6 +81,7 @@ private:
 	TSharedRef<SWidget> CrearObjetos();
 	TSharedRef<SWidget> CrearArsenal();
 	TSharedRef<SWidget> CrearEstadisticas();
+	TSharedRef<SWidget> CrearCierre();
 	TSharedRef<SWidget> CrearConfirmar(const FString& Titulo, const FString& Detalle, const FString& Si, TFunction<void()> Accion);
 	/** Panel centrado con titulo, contenido y boton Volver. */
 	TSharedRef<SWidget> CrearPanel(const FString& Titulo, float Ancho, TSharedRef<SWidget> Contenido);

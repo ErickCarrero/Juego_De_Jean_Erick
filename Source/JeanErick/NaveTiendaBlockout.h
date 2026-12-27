@@ -415,6 +415,12 @@ public:
 	FString MaterialPedido() const { return Contratos.IsValidIndex(ContratoActivo) && !Contratos[ContratoActivo].bCumplido ? Contratos[ContratoActivo].Muestra : FString(); }
 private:
 	void RegistrarVenta(int32 Pago);
+	/** Cierra la partida por no llegar a la cuota y muestra el resumen. */
+	void FallarCuota(APawn* Peon);
+	/** Al volver con la historia de Veta-9 completa, una sola vez. */
+	void CelebrarVeta();
+	double ConfirmarFalloHasta = -1;
+	bool bFinalVisto = false;
 	void GuardarEconomia() const;
 	void GuardarTablero() const;
 	void LeerTablero();

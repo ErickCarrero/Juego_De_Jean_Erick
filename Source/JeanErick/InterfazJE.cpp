@@ -19,6 +19,7 @@
 #include "ComponenteCombateJE.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "EngineUtils.h"
@@ -114,6 +115,8 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Ingles"),O.bIngles,GGameUserSettingsIni);
+			GConfig->GetFloat(SeccionOpciones,TEXT("TamanoTexto"),O.TamanoTexto,GGameUserSettingsIni);
+			O.TamanoTexto = FMath::Clamp(O.TamanoTexto, 1.f, 1.3f);
 			O.PerfilLuz = FMath::Clamp(O.PerfilLuz,0,2);
 			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
 			O.Sensibilidad = FMath::Clamp(O.Sensibilidad, 0.1f, 3.f);
@@ -145,6 +148,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetInt(SeccionOpciones,TEXT("PerfilLuz"),PerfilLuz,GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("Pasos"),bPasos,GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("Ingles"),bIngles,GGameUserSettingsIni);
+	GConfig->SetFloat(SeccionOpciones,TEXT("TamanoTexto"),TamanoTexto,GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -169,6 +173,8 @@ static void SombrasSuaves(UWorld* Mundo,bool bSuaves)
 void UInterfazJE::AplicarOpciones()
 {
 	const FOpcionesJE& O = FOpcionesJE::Get();
+	// Dentro del editor no se toca: es un ajuste del proyecto.
+	if (!GIsEditor) GetMutableDefault<UUserInterfaceSettings>()->ApplicationScale = O.TamanoTexto;
 	if (FAudioDevice* Audio = GetWorld()->GetAudioDeviceRaw())
 	{
 		Audio->SetTransientPrimaryVolume(O.Volumen);
@@ -573,6 +579,16 @@ void UInterfazJE::PedirReanudar()      { Pendiente = [this]() { CerrarMenu(); };
 void UInterfazJE::PedirPausa()         { Pendiente = [this]() { AbrirMenu(false); }; }
 void UInterfazJE::PedirReiniciar()     { Pendiente = [this]() { CerrarMenu(); Recargar(false); }; }
 void UInterfazJE::PedirMenuPrincipal() { Pendiente = [this]() { CerrarMenu(); Recargar(true); }; }
+void UInterfazJE::PedirCierre(FCierreJE Datos)
+{
+	Pendiente = [this, Datos = MoveTemp(Datos)]()
+	{
+		DatosCierre = Datos;
+		AbrirMenu(false);
+		if (Menu.IsValid() && !bPrincipal) Menu->Mostrar(EPantallaMenu::Cierre);
+		UE_LOG(LogTemp, Display, TEXT("INTERFAZ_CIERRE %s"), *DatosCierre.Titulo);
+	};
+}
 void UInterfazJE::PedirSalir()
 {
 	Pendiente = [this]() { UKismetSystemLibrary::QuitGame(this, Jugador(), EQuitPreference::Quit, false); };

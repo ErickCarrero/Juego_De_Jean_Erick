@@ -1664,6 +1664,7 @@ void ANaveTiendaBlockout::GuardarEconomia() const
 	for(int I=0;I<3;++I) GConfig->SetInt(SeccionEconomia,*FString::Printf(TEXT("Fila%d"),I),FilaSolo[I],GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
     if(Planeta.IsValid()) GConfig->SetInt(SeccionEconomia,TEXT("HistoriaN9"),Planeta->PasoHistoria(),GGameUserSettingsIni);
+	GConfig->SetBool(SeccionEconomia,TEXT("FinalN9"),bFinalVisto,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
 	GConfig->SetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
@@ -1690,6 +1691,7 @@ void ANaveTiendaBlockout::LeerEconomia(APawn* Peon)
 	FWorldDelegates::OnWorldBeginTearDown.AddUObject(this,&ANaveTiendaBlockout::AlCerrarMundo);
 	if(bEnsayoMercado && !FParse::Param(*Cmd,TEXT("RecargarMercado"))) return;
 	GConfig->GetInt(SeccionEconomia,TEXT("Creditos"),Creditos,GGameUserSettingsIni);
+	GConfig->GetBool(SeccionEconomia,TEXT("FinalN9"),bFinalVisto,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Ciclo"),Ciclo,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Ventas"),VentasCiclo,GGameUserSettingsIni);
 	GConfig->GetInt(SeccionEconomia,TEXT("Viajes"),ViajesCiclo,GGameUserSettingsIni);
@@ -1743,6 +1745,75 @@ void ANaveTiendaBlockout::RegistrarVenta(int32 Pago)
 		AudioJE::Local(UGameplayStatics::GetPlayerPawn(this,0),TEXT("Mercado_Cumplido"));
 	}
 	GuardarEconomia();
+}
+
+namespace
+{
+	FString RelojJE(float Segundos)
+	{
+		const int32 S=FMath::Max(0,FMath::FloorToInt(Segundos));
+		return FString::Printf(TEXT("%d:%02d"),S/60,S%60);
+	}
+}
+
+void ANaveTiendaBlockout::FallarCuota(APawn* Peon)
+{
+	const bool EN=IdiomaJE::Ingles();
+	auto* K=Peon ? Peon->FindComponentByClass<UKitFilo>() : nullptr;
+	auto* Partida=K ? K->DatosPartida() : nullptr;
+	FCierreJE D;
+	D.bFallo=true;
+	D.Titulo=EN?TEXT("QUOTA NOT MET"):TEXT("CUOTA NO CUMPLIDA");
+	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your arsenal."):
+		TEXT("La compañía retira su equipo y la cuota vuelve al inicio. Conservas los créditos, las mejoras y el arsenal.");
+	D.Boton=EN?TEXT("Start a new run"):TEXT("Empezar otra partida");
+	D.Filas.Emplace(EN?TEXT("Sold this cycle"):TEXT("Vendido en este ciclo"),FString::Printf(TEXT("%d / %d cr"),VentasCiclo,MetaCiclo()));
+	D.Filas.Emplace(EN?TEXT("Cycle reached"):TEXT("Ciclo alcanzado"),FString::FromInt(Ciclo));
+	if(Partida)
+	{
+		D.Filas.Emplace(EN?TEXT("Creatures defeated"):TEXT("Criaturas derrotadas"),FString::FromInt(Partida->Bajas()));
+		D.Filas.Emplace(EN?TEXT("Time in the mine"):TEXT("Tiempo en la mina"),RelojJE(Partida->Tiempo()));
+		Partida->EmpezarPartida();
+	}
+	ResumenCiclo=JE_FORMATO("Cuota fallida · %d/%d cr · Nueva partida","Quota missed · %d/%d cr · New run",VentasCiclo,MetaCiclo());
+	HastaResumen=GetWorld()->GetTimeSeconds()+10;
+	Ciclo=1;
+	VentasCiclo=ViajesCiclo=0;
+	GuardarEconomia();
+	PedirCierre();
+	// Un momento para que la terminal devuelva los controles antes de abrir el resumen.
+	Despues(.3f,[this,D](){ if(auto* I=GetWorld()->GetSubsystem<UInterfazJE>()) I->PedirCierre(D); });
+}
+
+void ANaveTiendaBlockout::CelebrarVeta()
+{
+	if(bFinalVisto || !Planeta.IsValid() || !Planeta->HistoriaCompleta() || GetNetMode()!=NM_Standalone) return;
+	const auto* Peon=UGameplayStatics::GetPlayerPawn(this,0);
+	auto* K=Peon ? Peon->FindComponentByClass<UKitFilo>() : nullptr;
+	// Con la terminal abierta o el jugador caído se espera un poco más.
+	if(!K || K->EstaMuerto() || K->ControlBloqueado() || Viajando())
+	{
+		Despues(2.f,[this](){CelebrarVeta();});
+		return;
+	}
+	bFinalVisto=true;
+	const bool EN=IdiomaJE::Ingles();
+	FCierreJE D;
+	D.Titulo=EN?TEXT("VETA-9 COMPLETE"):TEXT("VETA-9 COMPLETADA");
+	D.Detalle=EN?TEXT("The queen has fallen and Mara's last message reached Puerto Madera. Her crew can finally rest. The shop stays open and the mine still holds loot, so you can keep playing."):
+		TEXT("La reina ha caído y el último mensaje de Mara llegó a Puerto Madera. Su cuadrilla por fin descansa. La tienda sigue abierta y en la mina queda botín, así que puedes seguir jugando.");
+	D.Boton=EN?TEXT("Keep playing"):TEXT("Seguir jugando");
+	D.Filas.Emplace(EN?TEXT("Credits"):TEXT("Créditos"),FString::Printf(TEXT("%d cr"),Creditos));
+	D.Filas.Emplace(EN?TEXT("Quota cycle"):TEXT("Ciclo de cuota"),FString::FromInt(Ciclo));
+	D.Filas.Emplace(EN?TEXT("Dishes served"):TEXT("Platos servidos"),FString::FromInt(ServidosSolo));
+	if(const auto* Partida=K->DatosPartida())
+	{
+		D.Filas.Emplace(EN?TEXT("Creatures defeated this run"):TEXT("Criaturas derrotadas en esta partida"),FString::FromInt(Partida->Bajas()));
+		D.Filas.Emplace(EN?TEXT("Time in the mine this run"):TEXT("Tiempo en la mina en esta partida"),RelojJE(Partida->Tiempo()));
+	}
+	AudioJE::Local(Peon,TEXT("Mercado_Cumplido"));
+	GuardarEconomia();
+	if(auto* I=GetWorld()->GetSubsystem<UInterfazJE>()) I->PedirCierre(D);
 }
 
 bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio,float Dt)
@@ -5568,7 +5639,8 @@ void ANaveTiendaBlockout::BeginPlay()
 			for(auto* M : Fauna)
 			{
 				++Total;
-				if(Vistos.Contains(M->GetClass())) continue;
+				// Los guardianes no se capturan.
+				if(M->Tipo()!=ETipoEnemigoJE::Normal || Vistos.Contains(M->GetClass())) continue;
 				Vistos.Add(M->GetClass());
 				P->SetActorLocation(M->GetActorLocation()+FVector(110,0,60));
 				M->Aturdir(6);
@@ -5589,10 +5661,85 @@ void ANaveTiendaBlockout::BeginPlay()
 			ViajesCiclo=3;
 			FString Msg;
 			const int32 Saldo=Creditos;
-			const bool Fallo=!Despegar(ANaveBase::MundoMinas,Msg) && Creditos==Saldo && ViajesCiclo==0 && Ciclo==1;
+			// La primera orden avisa sin tocar nada; la segunda cierra la partida.
+			const bool Avisa=!Despegar(ANaveBase::MundoMinas,Msg) && ViajesCiclo==3 && Ciclo==2;
+			const bool Fallo=Avisa && !Despegar(ANaveBase::MundoMinas,Msg) && Creditos==Saldo && ViajesCiclo==0 && Ciclo==1;
 			UE_LOG(LogTemp,Display,TEXT("BIO_FIN fauna=%d capturas=%d cortes=%d cuota=%d reinicio=%d"),Total,Capturas,Cortes,Exito,Fallo);
 		});
-		Despues(2.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		// Antes de que el resumen detenga el mundo y con él este reloj.
+		Despues(1.2f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+	}
+	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCierre")))
+	{
+		// El resumen detiene el mundo, así que la prueba lleva su propio reloj.
+		if(FParse::Param(FCommandLine::Get(),TEXT("CierreEN"))) FOpcionesJE::Get().bIngles=true;
+		auto En=[this](float S,TFunction<void()> Que)
+		{
+			TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Yo,Que](float){ if(Yo.IsValid()) Que(); return false; }),S);
+		};
+		En(2.f,[this]()
+		{
+			auto* P=UGameplayStatics::GetPlayerPawn(this,0);
+			if(!P) return;
+			const TCHAR* Tipos[]={TEXT("Acechador"),TEXT("Fundidor"),TEXT("Polilla")};
+			for(int32 I=0;I<3;++I)
+				if(auto* M=GetWorld()->SpawnActor<AMuestraVendible>(P->GetActorLocation()+P->GetActorForwardVector()*60+P->GetActorRightVector()*(105+I*62),P->GetActorRotation()+FRotator(0,150,0)))
+				{
+					M->Configurar(FString(TEXT("Jaula · "))+Tipos[I],210,MallaCubo.Get(),nullptr,FVector(.42,.36,.48),true);
+					int32 Vivas=0;
+					TArray<USkeletalMeshComponent*> Pieles;
+					M->GetComponents(Pieles);
+					for(auto* Piel:Pieles) Vivas+=Piel->GetSkeletalMeshAsset()!=nullptr;
+					UE_LOG(LogTemp,Display,TEXT("CIERRE_JAULA %s viva=%d"),Tipos[I],Vivas);
+				}
+		});
+		En(5.f,[this](){FotoNave(TEXT("CierreJaulas"));});
+		En(7.f,[this]()
+		{
+			Creditos=640; ViajesCiclo=3; VentasCiclo=120; Ciclo=2;
+			FString Msg;
+			const bool Avisa=!Despegar(ANaveBase::MundoMinas,Msg) && ViajesCiclo==3 && Ciclo==2 && VentasCiclo==120;
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_AVISO ok=%d %s"),Avisa,*Msg);
+			const bool Falla=!Despegar(ANaveBase::MundoMinas,Msg) && ViajesCiclo==0 && Ciclo==1 && VentasCiclo==0 && Creditos==640;
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_FALLO ok=%d %s"),Falla,*Msg);
+		});
+		En(10.f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_PANTALLA fallo=%d"),UInterfazJE::HayMenu(this) && GetWorld()->IsPaused());
+			FotoNave(TEXT("CierreCuota"));
+		});
+		En(11.f,[this](){ GetWorld()->GetSubsystem<UInterfazJE>()->PedirReanudar(); });
+		En(13.f,[this]()
+		{
+			if(!Planeta.IsValid()) return;
+			CelebrarVeta();
+			const bool Antes=bFinalVisto;
+			Planeta->FijarHistoria(1000);
+			CelebrarVeta();
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_FINAL ok=%d"),!Antes && bFinalVisto);
+		});
+		En(16.f,[this]()
+		{
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_PANTALLA final=%d"),UInterfazJE::HayMenu(this) && GetWorld()->IsPaused());
+			FotoNave(TEXT("CierreVeta"));
+		});
+		En(17.f,[this](){ GetWorld()->GetSubsystem<UInterfazJE>()->PedirReanudar(); });
+		En(18.5f,[this]()
+		{
+			CelebrarVeta();
+			UE_LOG(LogTemp,Display,TEXT("CIERRE_FIN libre=%d"),!UInterfazJE::HayMenu(this) && !GetWorld()->IsPaused());
+		});
+		En(20.f,[this]()
+		{
+			// Lectura del HUD con el texto más grande.
+			FOpcionesJE::Get().TamanoTexto=1.3f;
+			GetWorld()->GetSubsystem<UInterfazJE>()->AplicarOpciones();
+		});
+		En(21.f,[this](){FotoNave(TEXT("CierreTextoGrande"));});
+		En(22.f,[this](){ GetWorld()->GetSubsystem<UInterfazJE>()->PedirPausa(); });
+		En(23.5f,[this](){FotoNave(TEXT("CierrePausaGrande"));});
+		En(25.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 	}
 	bMedirCuadros=FParse::Param(FCommandLine::Get(),TEXT("PruebaContacto"));
 	if (bMedirCuadros)
@@ -6598,13 +6745,18 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	ConfirmarAbandonoHasta=-1;
 	if(Destino==ANaveBase::MundoMinas && ViajesCiclo>=3)
 	{
-		if(auto* K=PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UKitFilo>() : nullptr)
-			if(K->DatosPartida()) K->DatosPartida()->EmpezarPartida();
-		ResumenCiclo=FString::Printf(TEXT("Cuota fallida · %d/%d cr · Nueva partida"),VentasCiclo,MetaCiclo());
-		HastaResumen=GetWorld()->GetTimeSeconds()+10;
+		// La primera orden solo avisa: nadie pierde la partida por una tecla de más.
+		const double Ahora=FPlatformTime::Seconds();
+		if(Ahora>ConfirmarFalloHasta)
+		{
+			ConfirmarFalloHasta=Ahora+6;
+			Msg=JE_FORMATO("Faltan %d cr para la cuota. Vende antes de salir, o repite en 6 s para terminar la partida.",
+				"You are %d cr short of the quota. Sell before leaving, or repeat within 6 s to end the run.",MetaCiclo()-VentasCiclo);
+			return false;
+		}
+		ConfirmarFalloHasta=-1;
+		FallarCuota(PC->GetPawn());
 		Msg=ResumenCiclo;
-		Ciclo=1; VentasCiclo=ViajesCiclo=0;
-		GuardarEconomia();
 		return false;
 	}
 	if (Terminal.IsValid())
@@ -6645,6 +6797,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 				++Yo->ViajesCiclo;
 				Yo->GuardarEconomia();
 			}
+			else Yo->Despues(2.f,[Yo](){ if(Yo.IsValid()) Yo->CelebrarVeta(); });
 			Yo->RefrescarMundos();
 		}
 	};

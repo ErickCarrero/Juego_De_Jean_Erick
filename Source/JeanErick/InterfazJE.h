@@ -37,9 +37,19 @@ struct JEANERICK_API FOpcionesJE
 	int32 PerfilLuz = 1;
 	bool bPasos = true;
 	bool bIngles = false;
+	/** Tamaño de toda la interfaz: 1, 1.15 o 1.3. */
+	float TamanoTexto = 1.f;
 
 	static FOpcionesJE& Get();
 	void Guardar() const;
+};
+
+/** Cierre de una etapa: cuota fallida o Veta-9 terminada. */
+struct FCierreJE
+{
+	FString Titulo, Detalle, Boton;
+	TArray<TPair<FString, FString>> Filas;
+	bool bFallo = false;
 };
 
 UCLASS()
@@ -63,6 +73,9 @@ public:
 	void PedirReiniciar();
 	void PedirMenuPrincipal();
 	void PedirSalir();
+	/** Detiene el juego y muestra el resumen de cierre. */
+	void PedirCierre(FCierreJE Datos);
+	const FCierreJE& Cierre() const { return DatosCierre; }
 
 	/** Pone las opciones en el juego (volumen, campo de vision, sacudida). */
 	void AplicarOpciones();
@@ -130,6 +143,7 @@ private:
 	TSharedPtr<SWidget> PanelLabEnPantalla;
 	bool bLabCursor = false;
 	TFunction<void()> Pendiente;
+	FCierreJE DatosCierre;
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camara;
 	FTransform VistaMenu;

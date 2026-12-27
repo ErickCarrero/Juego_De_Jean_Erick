@@ -10,7 +10,10 @@
 #include "AudioJE.h"
 #include "Distrito.h"
 
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
@@ -222,8 +225,39 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 			Vista->RegisterComponent();
 			return true;
 		};
-		bool Dentro=false;
-		if(Aire || Metal) Dentro=Pieza(Aire ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"),FVector::ZeroVector,80);
+		// La misma criatura que se capturó, viva y a escala de la jaula.
+		auto Bestia=[this](const TCHAR* Tipo)
+		{
+			auto* Modelo=Distrito::Bestia<USkeletalMesh>(FString(TEXT("SKM_"))+Tipo);
+			auto* Clip=Distrito::Bestia<UAnimSequence>(FString::Printf(TEXT("AN_%s_Reposo"),Tipo));
+			if(!Modelo || !Clip) return false;
+			const FBoxSphereBounds Caja=Modelo->GetImportedBounds();
+			// La malla mira hacia +Y: al girarla, su largo queda en X y su ancho en Y.
+			const FVector Medida(Caja.BoxExtent.Y*2.,Caja.BoxExtent.X*2.,Caja.BoxExtent.Z*2.);
+			const FVector Hueco=EscalaBase*FVector(88,88,80);
+			const double K=(Hueco/Medida.ComponentMax(FVector(1))).GetMin()*(Tipo[0]==TEXT('A')?1.75:1.);
+			auto* Vista=NewObject<USkeletalMeshComponent>(this);
+			Vista->ComponentTags.Add(TEXT("DetalleMuestra"));
+			Vista->SetupAttachment(Malla);
+			Vista->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Vista->SetGenerateOverlapEvents(false);
+			Vista->SetCanEverAffectNavigation(false);
+			Vista->SetCastShadow(false);
+			Vista->SetSkeletalMeshAsset(Modelo);
+			Vista->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			const FRotator Giro(0,-90,0);
+			FVector Centro=Giro.RotateVector(Caja.Origin)*K;
+			Centro.Z=(Caja.Origin.Z-Caja.BoxExtent.Z)*K;
+			// La jaula no es un cubo: se deshace su escala para no deformar al animal.
+			Vista->SetRelativeScale3D(FVector(K)/EscalaBase);
+			Vista->SetRelativeLocationAndRotation(FVector(0,0,-41)-Centro/EscalaBase,Giro);
+			Vista->RegisterComponent();
+			Vista->PlayAnimation(Clip,true);
+			return true;
+		};
+		bool Dentro=Bestia(Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador"));
+		if(Dentro) {}
+		else if(Aire || Metal) Dentro=Pieza(Aire ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"),FVector::ZeroVector,80);
 		else if(Nombre.Contains(TEXT("Acechador")))
 		{
 			Dentro=Pieza(TEXT("F9Quitina"),FVector(-10,0,-9),55);
