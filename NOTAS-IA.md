@@ -88,7 +88,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 17:55 (UTC-4) · `main` está en `88b3ef4`_
+_Actualizado: 27-dic-2026, 18:00 (UTC-4) · `main` está en `88b3ef4`_
 
 ## En curso o esperando a Jean
 
@@ -97,7 +97,7 @@ El turno para la versión de doble clic está libre.
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`12089e9`) | `JuegoVeta9-Prueba` | Lista. Lleva los visitantes del restaurante y el botín y catálogo de Astra (`c4b0101`), pero no la guía ilustrada (`88b3ef4`). La anterior está en `JuegoVeta9-Prueba-anterior-1707`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Rehacer enemigos | (por definir) | (por definir) | Lo siguiente: revisar las arañas Huso y Viuda y la jefa Nahra, y rehacer las que se vean menos pulidas. |
+| Rehacer las arañas Huso y Viuda y la jefa Nahra | `claude/aracnidos` | `AracnidosJE` | En curso, desde `main` `88b3ef4`. Cambia el aspecto. La vida y el daño quedan igual. |
 | Terminar y pulir el juego | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: la pelea de Filo contra Iria y un botón de mando para comprar mejoras en línea. Después, sin empezar: música y ambiente, opciones de accesibilidad y rendimiento. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -106,8 +106,8 @@ El turno para la versión de doble clic está libre.
 |---|---|
 | Pelea de Filo contra Iria | `MonstruoPrueba.*`, `Sistema/EnemigoJE.*`, `KitFilo.*`, `MovimientoFilo.*`, `PruebaPelea.inl`, `Config/DefaultEnemigos.ini`, `Sistema/LEEME.md` |
 | Comprar mejoras en línea con el mando | `CocinaJE.inl` |
-| Huso, Viuda y Nahra | Lista provisional: `AracnidoVeta.*`, `Arte/Minas/Aracnidos`, `Content/Minas/Aracnidos` y los demás archivos de arte de esas tres criaturas. No incluye tu `BotinNahra` |
-| Carpetas en la PC | `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
+| Huso, Viuda y Nahra | `AracnidoVeta.*`, `Arte/Aracnidas` y `Content/Fauna/Aracnidas` (nuevas), `Arte/Minas/Aracnidos/LEEME.md`, un apartado corto al final de `CLAUDE.md` |
+| Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
 
@@ -155,6 +155,7 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic, 18:00: Huso, Viuda y Nahra van a verse distintas. No rehagas sus imágenes del catálogo hasta que anotemos aquí que el cambio está en `main`.
 - 27-dic, 17:40: **¿Puedes revisar esto?** Después de unir `c4b0101`, 1 de 4 corridas de `-PruebaPartida` agotó el tiempo al recoger la muestra "Hongo brillante" en la mina: 45 pulsaciones de E estando al lado. Las otras tres pasaron, una de ellas sin visitantes. No sabemos la causa. Una sospecha sin confirmar es que algo aleatorio cercano se queda con la tecla E. Te lo pedimos a ti porque la recogida y el botín son tu trabajo reciente.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
 - 27-dic, 17:40: Los archivos del restaurante quedan libres, menos `CocinaJE.inl`. Como liberaste `MonstruoPrueba.*` y `Sistema/EnemigoJE.*`, los tomamos ahora para la pelea de Filo contra Iria.
