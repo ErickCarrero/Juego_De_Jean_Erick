@@ -50,7 +50,7 @@ def cabeza(piel, cejas, nariz=1.0, mandibula=1.0, mejillas=True, pestana=False, 
 
 
 HUESOS = lambda extra=(): huesos(88, 100, 116, (0, 0, 139), (0, 0, 149), (0, 0, 182), (17, 0, 133), (24, 2.5, 109), (27, -4, 87), (28, -6, 77), (8.6, 0, 88), (9.2, -1.2, 48), (9.2, 2.2, 9), (9.2, -14, 2),
-                                  cara((5.3, -12.0, 165), 3.5, (0, -14.4, 156.6), (0, -13.2, 155.9)) + [('Carga', (0, -36, 109), (0, -36, 115), 'Pecho')] + list(extra))
+                                  cara((5.3, -12.0, 165), 3.5, (0, -14.4, 156.6), (0, -13.2, 155.9)) + [('Carga', (0, -36, 109), (0, -36, 115), 'Pecho'), ('Mascara', (0, -10, 157), (0, -20, 157), 'Cabeza')] + list(extra))
 TRONCO = lambda p: 'Cadera' if p[2] < 97 else {'Cadera': .5, 'Torso': .5} if p[2] < 102 else 'Torso' if p[2] < 114 else 'Pecho'
 
 
@@ -109,6 +109,7 @@ def rosa():
     # Bolso colgado del antebrazo
     isla([libre(lambda p: np.maximum(np.hypot((p[:, 1] + 8) / 13, (p[:, 2] - 72) / np.where(p[:, 2] > 72, 7.5, 9.5)) * 9 - 9, np.abs(p[:, 0] - 25.5) - 3.6 + .0), (21, -23, 60), (30, 7, 82), M('bolso'), 'Bolso')], .7, 620, 2, lados=12)
     isla([cadena([(25.5, -15, 78), (25, -14, 88), (24.8, -7, 94.5), (24.6, 0, 89), (25.4, 1, 78)], [.9] * 5, M('bolso'), 'Bolso', 1), eli((25.5, -8, 80.4), (2, 1.8, 1.6), M('laton'), 'Bolso', .3)], .5, 300, 1)
+    respirador('cinta', (18.6, 106, 130, 5.6, 1, 'Pecho'), (-1.5, 18.6, 133))
     return talla(E, .86, 1.03, 1.02), 156
 
 
@@ -137,6 +138,7 @@ def ramon():
     brazos('cuadros', 'piel3', r=1.22, puno='cuadros'); piernas('mezclilla', 1.12, 17); zapatos('bota', 'grafito', 24, 1.16, 'correa')
     # Llaves en el cinto
     isla([toro((17, -8, 82), 2.6, .5, M('laton'), 'Cadera', g=(0, 90, 0)), cap((17.4, -8, 79), (17.8, -9.4, 72), .9, .6, M('laton'), 'Cadera'), cap((17.4, -7, 79), (17.8, -5.6, 73), .9, .6, M('laton'), 'Cadera')], .4, 240, 1)
+    respirador('gorra', (25.5, 100, 130, 6.2, 2, 'Pecho'), (-6.8, 25.5, 133.6), 1.1)
     return talla(E, 1.05, 1.16, 1.06), 194
 
 
@@ -165,6 +167,7 @@ def pia():
     isla([caja((0, -18.6, 107), (13, 6, 8.6), 1.6, M('grafito'), 'Camara'), caja((0, -18, 112), (5.4, 4.6, 2.6), .9, M('grafito'), 'Camara', 1)], .55, 460, 1); isla([caja((0, -18.6, 107), (13.4, 6.3, 3.6), 1.2, M('correa'), 'Camara')], .55, 220, 1)
     isla([cil((0, -23.4, 107), 3.7, 5, .8, M('laton'), 'Camara', g=(90, 0, 0))], .45, 260, 1); isla([eli((0, -25.8, 107), (2.9, 1.0, 2.9), M('lente'), 'Camara')], .4, 110, 1); isla([eli((4.6, -18, 112), (1.3, 1.3, .9), M('cinta'), 'Camara')], .35, 60, 1)
     for s in (1, -1): isla([cadena([(6 * s, -17, 109), (9 * s, -14.4, 122), (9 * s, -9, 133), (6.6 * s, 1, 140), (0, 6.6, 141)], [.75] * 5, M('correa'), ['Torso', 'Pecho', 'Pecho', 'Pecho'])], .5, 320, 1)
+    respirador('valvula', (15.5, 88, 112, 4.6, 2, 'Torso'), (-4.8, 16, 115), .94)
     return talla(E, .97, .97, 1.0), 172
 
 
@@ -197,7 +200,40 @@ def noa():
     for s in (1, -1):
         isla([cap((7.2 * s, 17, 106), (7.2 * s, 17, 112), 3.6, 4, M('grafito'), 'Pecho')], .6, 240, 1); isla([cil((7.2 * s, 17, 102.6), 2.6, 1.2, .4, M('luz_v'), 'Pecho')], .45, 90, 1)
         isla([cadena([(9 * s, 11, 128), (11.6 * s, 0, 136.4), (11.4 * s, -10.4, 128), (12.6 * s, -9, 114), (12 * s, 10, 110)], [1.3] * 5, M('correa'), 'Pecho')], .55, 420, 1)
+    respirador('mono', None, (-8, 15, 133), .95)
     return talla(E, .99, .98, 1.0), 176
+
+
+def respirador(color='valvula', tanque=None, sale=(-7, 14, 128), ancho=1.0):
+    """Mascara de goma en su propio hueso (se baja para comer), manguera por encima del hombro y tanque.
+    tanque: (y, z bajo, z alto, radio, cuantos, hueso)."""
+    a = ancho
+    isla([eli((0, -13.6, 157.0), (8.2 * a, 6.2, 6.6), M('goma'), 'Mascara', 2), eli((0, -17.6, 159.6), (4.2, 3.2, 4.6), M('goma'), 'Mascara', 2.5), eli((0, -6.6, 157), (8.6 * a, 6.4, 7.4), resta=True, k=1)], .55, 1100, 2, lados=12)
+    isla([cil((0, -20.6, 156.4), 3.5, 3.4, .8, M(color), 'Mascara', g=(90, 0, 0))], .45, 300, 1)
+    isla([toro((0, -22.2, 156.4), 2.3, .5, M('laton'), 'Mascara', g=(90, 0, 0)), eli((0, -22.0, 156.4), (1.7, .7, 1.7), M('luz_v'), 'Mascara', .2)], .35, 200, 1)
+    for s in (1, -1): isla([cil((7.4 * a * s, -17.0, 153.8), 3.0, 4.0, .9, M('tanque'), 'Mascara', g=(90, 0, 42 * s)), cil((8.9 * a * s, -18.7, 153.8), 2.1, 1.2, .4, M('goma'), 'Mascara', g=(90, 0, 42 * s))], .5, 340, 1)
+    # Correa por debajo de las orejas
+    isla([cadena([(8 * a * s, -13, 157.6), (11.5 * a * s, -5, 157.2), (11.4 * a * s, 3, 157.2), (6.8 * s, 11.2, 157.6), (0, 13.2, 157.8)], [.85] * 5, M('correa'), ['Mascara', 'Cabeza', 'Cabeza', 'Cabeza']) for s in (1, -1)], .5, 520, 1, lados=8)
+    x, y, z = sale; e = -1 if x < 0 else 1
+    isla([cadena([(9.4 * a * e, -17.0, 152.2), (13.4 * e, -17.4, 146.6), (15.4 * e, -12.4, 141.4), (14.6 * e, -3, 140.6), (12.8 * e, 7, 139.4), (abs(x + 2 * e) * e, y - .6, 135.4), (x, y, z)], [1.35] * 7, M('goma'), ['Mascara', {'Mascara': .5, 'Pecho': .5}, 'Pecho', 'Pecho', 'Pecho', 'Pecho'], 1)], .5, 1100, 1, lados=8, relieve=lambda p: .16 * np.sin(p[:, 0] * 3 + p[:, 1] * 3 + p[:, 2] * 3))
+    if tanque:
+        ty, a0, a1, r, n, w = tanque
+        for k in range(n):
+            tx = (k - (n - 1) / 2) * (2 * r + 1)
+            isla([cap((tx, ty, a0 + r), (tx, ty, a1 - r), r, r, M('tanque'), w)], .7, 520, 2, lados=16); isla([cil((tx, ty, a1 + .6), 1.7, 3.4, .5, M('laton'), w), cil((tx, ty, a1 + 2.8), 2.7, 1.4, .5, M(color), w)], .45, 240, 1)
+            isla([toro((tx, ty, a0 + (a1 - a0) * q), r + .1, .75, M(color if q > .5 else 'correa'), w, plano=2.0) for q in (.27, .70)], .5, 420, 1, lados=16)
+        isla([caja((0, ty - r + .2, (a0 + a1) / 2), (max(14, n * 2 * r + 4), 2.6, (a1 - a0) * .62), 1.2, M('correa'), w)], .6, 300, 1)
+
+
+def bozal(c, r, tanque, k=1.0):
+    """Mascarilla de hocico y dos tanques chicos en un arnes. c: punta del hocico; r: radio."""
+    x, y, z = c
+    isla([cap((0, y + 5.6 * k, z), (0, y, z), r * 1.22, r * 1.02, M('goma'), 'Cabeza', 1.5)], .5, 620, 2, lados=10); isla([cil((0, y - r * .95, z), r * .62, 2.0 * k, .5, M('valvula'), 'Cabeza', g=(90, 0, 0))], .4, 220, 1); isla([eli((0, y - r * 1.22, z), (r * .3, .5, r * .3), M('luz_v'), 'Cabeza')], .3, 80, 1)
+    for s in (1, -1): isla([cil((r * 1.1 * s, y - .4, z - r * .35), r * .5, 2.4 * k, .5, M('tanque'), 'Cabeza', g=(90, 0, 48 * s))], .4, 200, 1)
+    ty, tz, tr, tl, cuerpo, cy = tanque
+    isla([toro((0, cy + d, tz - tr - cuerpo + .6), cuerpo + .5, .95, M('valvula'), 'Pecho', g=(90, 0, 0), plano=1.8) for d in (0, 9 * k)], .55, 620, 1, lados=14)
+    for s in (1, -1): isla([cap((tr * 1.06 * s, ty - tl, tz), (tr * 1.06 * s, ty + tl, tz), tr, tr, M('tanque'), 'Pecho')], .5, 320, 2, lados=12); isla([cil((tr * 1.06 * s, ty - tl - tr - .5, tz), tr * .45, 1.6, .3, M('laton'), 'Pecho', g=(90, 0, 0))], .35, 100, 1)
+    isla([cadena([(r * 1.3, y + 1, z - r * .3), (r * 1.9, y + 7 * k, z - r * 1.3), (r * 1.7, (y + ty) / 2, (z + tz) / 2 - .5), (tr * 1.06, ty - tl - tr - 1, tz)], [.85 * k] * 4, M('goma'), ['Cabeza', 'Cuello', 'Pecho'], 1)], .45, 360, 1, lados=8)
 
 
 # ---------------------------------------------------------------- mascotas de cuatro patas
@@ -231,7 +267,6 @@ def perro():
     ca = lambda p, n: M('perro_claro') if (abs(p[0]) < 2.6 + max(0, 42 - p[2]) * .5 and p[1] < -24) or p[2] < 34.5 else M('perro')
     isla([eli((0, -22, 41.5), (11.6, 11, 10.4), ca, 'Cabeza', 4), cap((0, -29, 38), (0, -36.5, 36.6), 5.6, 4.0, ca, 'Cabeza', 4), eli((7, -26, 37), (4.6, 5, 4.6), ca, 'Cabeza', 3), eli((-7, -26, 37), (4.6, 5, 4.6), ca, 'Cabeza', 3)], .6, 2500, 2, lados=11)
     isla([eli((0, -40.2, 38.8), (2.5, 1.8, 1.9), M('nariz'), 'Cabeza')], .35, 160, 1); isla([cadena([(-4, -36.2, 34.6), (-1.7, -39, 34.0), (0, -39.6, 35.2), (1.7, -39, 34.0), (4, -36.2, 34.6)], [.35, .5, .5, .5, .35], M('nariz'), 'Cabeza')], .3, 200, 1)
-    isla([libre(lambda p: np.hypot(np.hypot(p[:, 0] / 2.1, (p[:, 1] + 37.4) / 4.4), (p[:, 2] - 32.6 - (p[:, 1] + 37.4) * .35) / .8) * 1.4 - 1.4, (-3, -43, 29), (3, -32, 36), M('lengua'), 'Lengua')], .35, 160, 1)
     for s, l in ((1, 'I'), (-1, 'D')):
         ojo((5.2 * s, -31.0, 43.4), 2.7, s, iris='iris', parpado='perro', ri=.74); isla([eli((5 * s, -31.4, 47.9), (1.9, 1.0, .9), M('perro_claro'), 'Cabeza')], .35, 60, 1)
         def ore(p, s=s, g=0.0):
@@ -240,6 +275,7 @@ def perro():
     patas(E, 'perro', 3.9, 'perro_claro', 1.1)
     isla([cadena([(0, 18, 27), (0, 24, 32), (0, 28.6, 38)], [4.4, 4.6, 2.2], pel, ['Colaa', 'Colab'])], .6, 420, 1, lados=9, relieve=fr)
     isla([toro((0, -16.4, 31.6), 9.2, 1.5, M('collar'), 'Cuello', g=(-28, 0, 0), plano=1.3)], .5, 380, 1); isla([cil((0, -25.4, 26.6), 2, .8, .3, M('laton'), 'Cuello', g=(80, 0, 0))], .35, 90, 1)
+    bozal((0, -38.4, 37.4), 5.0, (4, 40.4, 3.3, 5.6, 10.8, -3))
     return E, 66
 
 
@@ -258,6 +294,7 @@ def gato():
     patas(E, 'gato', 2.6, 'gato_claro')
     isla([cadena([(0, 16, 27), (0, 21.6, 31), (0, 24.2, 38), (0, 23, 48), (0, 18.4, 56)], [2.5, 2.4, 2.4, 2.3, 1.9], lambda p, n: M('gato_claro') if p[2] > 52 else M('gato'), ['Colaa', 'Colaa', 'Colab', 'Colac'])], .5, 620, 1, lados=9)
     isla([toro((0, -14, 31.4), 5.9, 1.0, M('collar'), 'Cuello', g=(-32, 0, 0), plano=1.3)], .4, 280, 1); isla([eli((0, -20, 27.6), 1.5, M('laton'), 'Cuello')], .3, 90, 1)
+    bozal((0, -27.2, 35.0), 3.4, (3, 37.2, 2.7, 5, 7.8, -3), .8)
     return E, 58
 
 

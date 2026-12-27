@@ -248,6 +248,10 @@ La [capa visual industrial](Arte/Minas/Legado/LEEME.md) usa dieciséis mallas de
 
 [Restaurante](Arte/Restaurante/LEEME.md) separa la tienda de la nave: plataforma flotante, terraza, estacionamiento, autoservicio y nave de reparto oxidada en el muelle. El aspecto anterior es el nivel 1 y se compra (precios PROVISIONALES en `je.PrecioRestaurante` y `je.PrecioNave`); `je.NivelLocal` y `je.NivelNave` lo fuerzan. El autoservicio funciona también en patrulla. Usa `-TiendaSinPlataforma` para comparar y revisa `-FotosNave -RestauranteQA -UserDir=<perfil>`. [Espacio](Arte/Espacio/LEEME.md) es todo lo que rodea la plataforma (`EspacioJE`): planeta, estación, asteroides y cargueros.
 
+## Restaurante · Visitas con auto
+
+[Visitantes](Arte/Visitantes/LEEME.md) son los clientes que llegan en su auto volador, comen o compran y se van de espaldas al planeta (`VisitasJE`). Humanos, perros y gatos llevan mascarilla; las mascotas de otros mundos no. Revisa `-SinMenu -VisitasQA -Rapido=3 -UserDir=<perfil>` (`VISITAS_QA_FIN ok=1`) y `-SeguirVisita=<nombre>`.
+
 ## Cierre de la partida y versión para jugar
 
 La cuota fallida y el final de Veta-9 muestran un resumen. Detalles y `-PruebaCierre` en [Sistema](Source/JeanErick/Sistema/LEEME.md). Si el código carga recursos con `LoadObject` desde una carpeta nueva de Content, añádela a `DirectoriesToAlwaysCook` en Config/DefaultGame.ini: sin eso el juego empaquetado sale sin ellos aunque en el editor se vean.

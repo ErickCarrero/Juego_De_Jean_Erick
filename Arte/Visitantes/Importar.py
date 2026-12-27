@@ -101,6 +101,7 @@ def ser(n):
 
 
 if 'materiales' in QUE: vidrio(); llama(); instancias(); texturas()
+elif 'texturas' in QUE: texturas()
 if 'autos' in QUE:
     for n, d in json.loads((D / 'Mallas.json').read_text()).items():
         if not SOLO or n[5:] in SOLO: auto(n, d['tris'])

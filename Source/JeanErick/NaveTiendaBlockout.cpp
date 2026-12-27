@@ -2342,6 +2342,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			auto* VQ=Restaurante->Visitas();
 			Lleno=FMath::Max(Lleno,VQ->Estado().Num());
 			Atiende=FilaSolo.X>=CocinaJE::EnCaja?Atiende+DeltaSeconds:0;
+			static float Ventanilla=0;
+			Ventanilla=Restaurante->EsperaPedido()?Ventanilla+DeltaSeconds:0;
+			if(Ventanilla>4) { Ventanilla=0; Restaurante->Entregar(); }
 			if(Atiende>3)
 			{
 				Atiende=0;
@@ -2350,6 +2353,30 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 				CocinaJE::Despachar(FilaSolo);
 			}
 			for(const auto& C:Clientes) if(C.IsValid() && C->EsperandoCobro()) { Cobrar(); break; }
+			// -SeguirVisita=<id> (0: el autoservicio) -Lado=<grados> -Lejos=<cm>: cámara al hombro y una foto cada segundo y medio.
+			static int32 Sigue=-1;
+			static float Foto=0,Lado=-35,Lejos=330;
+			static TWeakObjectPtr<ACameraActor> Ojo;
+			if(FParse::Value(FCommandLine::Get(),TEXT("SeguirVisita="),Sigue))
+			{
+				FParse::Value(FCommandLine::Get(),TEXT("Lado="),Lado);
+				FParse::Value(FCommandLine::Get(),TEXT("Lejos="),Lejos);
+				int32 Fase=99;
+				// -SeguirVisita=Rosa: la primera visita con ese nombre.
+				static FString Nombre;
+				if(Nombre.IsEmpty()) FParse::Value(FCommandLine::Get(),TEXT("SeguirVisita="),Nombre);
+				if(!Nombre.IsNumeric()) { Sigue=-1; for(int32 I=1;I<60;++I) if(auto* X=VQ->Ver(I,Fase)) if(X->NombreEspecie==Nombre) { Sigue=I; break; } }
+				if(!Ojo.IsValid()) { Ojo=World->SpawnActor<ACameraActor>(); Ojo->GetCameraComponent()->SetConstraintAspectRatio(false); PC->SetViewTarget(Ojo.Get()); }
+				if(auto* C=Sigue>0?VQ->Ver(Sigue,Fase):Sigue==0?Restaurante->Primero():nullptr)
+				{
+					const bool Auto=C->GetAttachParentActor()!=nullptr;
+					const FVector M=C->GetActorLocation()+FVector(0,0,95);
+					const FVector D=M+FRotator(Auto?-14:-8,C->GetActorRotation().Yaw+180+Lado,0).Vector()*-Lejos*(Auto?1.6f:1.f)*-1.f;
+					Ojo->SetActorLocationAndRotation(FMath::VInterpTo(Ojo->GetActorLocation(),D,DeltaSeconds,Auto?30:4),(M-Ojo->GetActorLocation()).Rotation());
+					Foto+=DeltaSeconds;
+					static float Cada=1.5f; FParse::Value(FCommandLine::Get(),TEXT("Cada="),Cada); if(Foto>Cada) { Foto=0; static int32 N=0; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Tira")/FString::Printf(TEXT("V%03d_f%d.png"),N++,Fase),false,false); }
+				}
+			}
 			if(VQ->Terminadas>=9 || World->GetTimeSeconds()>Limite)
 			{
 				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());

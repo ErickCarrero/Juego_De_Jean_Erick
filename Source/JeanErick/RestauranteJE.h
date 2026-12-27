@@ -50,6 +50,8 @@ public:
 	/** El jugador está junto a la ventanilla, del lado de la cocina. */
 	bool EnVentanilla(const FVector& Local) const;
 	bool EsperaPedido() const;
+	/** Quien maneja el primer auto del carril, para las pruebas. */
+	AClienteNave* Primero() const { return Autos.Num() ? Autos[0].Conductor.Get() : nullptr; }
 	/** Entrega un plato terminado. Devuelve la bonificación sobre el precio, en porcentaje. */
 	int32 Entregar();
 	/** Abre o cierra el carril. Lo llama la tienda en cada cuadro del modo individual. */

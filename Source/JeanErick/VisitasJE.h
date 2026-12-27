@@ -75,6 +75,9 @@ public:
 	int32 Elegir(const TArray<int32>& Fuera) const;
 	TArray<int32> EnCarril;
 	int32 Terminadas = 0;
+	bool bHuboCompra = false;
+	/** Cuerpo de una visita y su fase, para las pruebas. */
+	AClienteNave* Ver(int32 Id, int32& Fase) const;
 
 private:
 	struct FVisita

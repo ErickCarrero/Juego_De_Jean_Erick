@@ -46,12 +46,19 @@ namespace
 		{ TEXT("Sol"), Crucero, { .06f, .30f, .36f }, { .80f, .74f, .62f }, TEXT("Globito") },
 		{ TEXT("Noa"), Burbuja, { .10f, .22f, .46f }, { .74f, .72f, .66f }, nullptr },
 		{ TEXT("Glorp"), Batiscafo, { .50f, .34f, .06f }, { .10f, .20f, .26f }, nullptr },
-		{ TEXT("Vexi"), Crucero, { .03f, .03f, .045f }, { .50f, .06f, .10f }, nullptr },
-		{ TEXT("Marta"), Ranchera, { .36f, .44f, .50f }, { .74f, .70f, .60f }, TEXT("Perro") },
+		{ TEXT("Vexi"), Crucero, { .03f, .03f, .045f }, { .50f, .06f, .10f }, TEXT("Gato") },
+		{ TEXT("Marta"), Ranchera, { .36f, .44f, .50f }, { .74f, .70f, .60f }, TEXT("Guijarro") },
 		{ TEXT("Bruk"), Yunque, { .42f, .07f, .05f }, { .16f, .15f, .16f }, TEXT("Pompon") },
-		{ TEXT("Zoe"), Avispa, { .06f, .34f, .30f }, { .80f, .76f, .66f }, TEXT("Gato") },
-		{ TEXT("Beto"), Yunque, { .10f, .20f, .34f }, { .70f, .60f, .40f }, nullptr },
+		{ TEXT("Zoe"), Avispa, { .06f, .34f, .30f }, { .80f, .76f, .66f }, TEXT("Globito") },
+		{ TEXT("Beto"), Yunque, { .10f, .20f, .34f }, { .70f, .60f, .40f }, TEXT("Pompon") },
 		{ TEXT("Ivy"), Burbuja, { .56f, .18f, .30f }, { .80f, .74f, .66f }, nullptr } };
+
+	/** Los humanos se bajan la mascarilla para comer, así que comen adentro, donde hay aire. */
+	bool Humano(int32 Quien)
+	{
+		static const TSet<FString> Son = { TEXT("Rosa"), TEXT("Marta"), TEXT("Ramón"), TEXT("Beto"), TEXT("Pía"), TEXT("Ivy"), TEXT("Noa"), TEXT("Zoe") };
+		return Son.Contains(Elenco[Quien % UE_ARRAY_COUNT(Elenco)].Nombre);
+	}
 
 	constexpr float Vuela = 14.f, Puerta = 2.3f, Alto = 26.f;
 	constexpr int32 NumPlazas = 12, SitiosDentro = 10, NumSitios = 22;
@@ -250,6 +257,13 @@ int32 AVisitasJE::Elegir(const TArray<int32>& Fuera) const
 	TArray<int32> Quedan;
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Elenco); ++I)
 		if (!Fuera.Contains(I) && !Visitas.ContainsByPredicate([I](const FVisita& V) { return V.Quien == I; })) Quedan.Add(I);
+#if !UE_BUILD_SHIPPING
+	// -VisitasDe=Marta,Ramón: estos llegan antes que nadie.
+	static TArray<FString> Antes;
+	static bool bLeido = false;
+	if (!bLeido) { bLeido = true; FString L; if (FParse::Value(FCommandLine::Get(), TEXT("VisitasDe="), L, false)) L.ParseIntoArray(Antes, TEXT(",")); }
+	for (const FString& N : Antes) for (int32 I : Quedan) if (N == Elenco[I].Nombre) return I;
+#endif
 	return Quedan.Num() ? Quedan[FMath::RandHelper(Quedan.Num())] : FMath::RandHelper(UE_ARRAY_COUNT(Elenco));
 }
 
@@ -284,7 +298,10 @@ AVisitasJE::FVisita* AVisitasJE::Nueva(ETipo Tipo, EFase Fase)
 	if (P == INDEX_NONE) return nullptr;
 	FVisita V;
 	V.Id = ++Turno;
-	V.Quien = Elegir(EnCarril);
+	TArray<int32> Fuera = EnCarril;
+	if (Tipo == ETipo::Terraza) for (int32 I = 0; I < UE_ARRAY_COUNT(Elenco); ++I) if (Humano(I)) Fuera.AddUnique(I);
+	V.Quien = Elegir(Fuera);
+	if (Tipo == ETipo::Terraza && Humano(V.Quien)) return nullptr;
 	V.Plaza = P;
 	V.Tipo = Tipo;
 	V.Fase = Fase;
@@ -375,8 +392,8 @@ void AVisitasJE::AlEntrar(FVisita& V)
 	auto Aqui = [this, C]() { return GetActorTransform().InverseTransformPosition(C->GetActorLocation()); };
 	const FVector Sonido = GetActorTransform().TransformPosition(Plaza + FVector(0, 0, 100));
 	if (V.Fase > EFase::Cola) C->FinPedido();
-	FVector Silla, Pie;
-	float Rumbo;
+	FVector Silla = FVector::ZeroVector, Pie = FVector::ZeroVector;
+	float Rumbo = 0;
 	switch (V.Fase)
 	{
 	case EFase::Baja:
@@ -632,7 +649,7 @@ void AVisitasJE::Decidir(float Dt, bool bAbierto)
 			else { V.Sitio = Esperando(); Pasar(V, EFase::Entra); }
 			break;
 		case EFase::Entra: if (bLlego) Pasar(V, EFase::Espera); break;
-		case EFase::Festeja: if (T >= 1.45f) { V.Sitio = SitioLibre(V.Id % 3 == 0); Pasar(V, EFase::VaMesa); } break;
+		case EFase::Festeja: if (T >= 1.45f) { V.Sitio = SitioLibre(V.Id % 3 == 0 && !Humano(V.Quien)); Pasar(V, EFase::VaMesa); } break;
 		case EFase::VaMesa: if (bLlego) Pasar(V, EFase::Come); break;
 		case EFase::Come: if (T >= 24 + V.Id % 9) Pasar(V, EFase::Vuelve); break;
 		case EFase::Vuelve: if (bLlego) Pasar(V, EFase::Sube); break;
@@ -737,6 +754,12 @@ int32 AVisitasJE::QuienPidio(int32 Plato) const
 	return 0;
 }
 
+AClienteNave* AVisitasJE::Ver(int32 Id, int32& Fase) const
+{
+	for (const FVisita& V : Visitas) if (V.Id == Id) { Fase = int32(V.Fase); return V.Cuerpo.Get(); }
+	return nullptr;
+}
+
 bool AVisitasJE::Festejando() const
 {
 	return Visitas.ContainsByPredicate([](const FVisita& V) { return V.Fase == EFase::Festeja; });
@@ -746,7 +769,10 @@ bool AVisitasJE::Festejando() const
 
 AClienteNave* AVisitasJE::NuevaCompra(const FString& Prefiere, bool bEncargo)
 {
-	FVisita* V = Nueva(ETipo::Compra, EFase::Llega);
+	// El primer comprador ya estaba estacionado cuando abre la tienda: así no hay que esperar su vuelo.
+	static_assert(int32(EFase::Llega) == 0);
+	FVisita* V = Nueva(ETipo::Compra, bHuboCompra ? EFase::Llega : EFase::Baja);
+	bHuboCompra = true;
 	if (!V) return nullptr;
 	V->Prefiere = Prefiere;
 	V->bEncargo = bEncargo;

@@ -52,6 +52,8 @@ LISTA = [
     ('pompon', pelaje, '66cfc0', 'cf8fe0', .85, 0, .06), ('pompon_b', pelaje, 'fff0b8', 'ffd0c0', .85, 0, .1), ('pata_p', lisa, '3a4a7a', '5a2f5a', .4, 0, 0), ('antena', lisa, 'ffd24a', '8affd0', .3, 0, .9),
     ('globo', piel, 'ffb145', '6fc4ff', .35, 0, .16), ('globo_panza', lisa, 'fff0d0', 'f0f4ff', .35, 0, .16), ('espina', lisa, 'e0552a', '4a5ad0', .4, 0, .1), ('aleta', lisa, 'ff7a5a', '9a7aff', .35, 0, .2),
     ('roca_v', roca, '7d8c98', 'a5826a', .85, 0, 0), ('musgo_v', musgo, '6fae3f', 'd99a3a', .9, 0, 0), ('tortuga', piel, '9ac069', 'c3a0d8', .55, 0, 0), ('cristal_v', lisa, '5fe0ff', 'ff9ae0', .15, 0, .8),
+    # Equipo para respirar
+    ('goma', cuero, '39424c', '3b3440', .55, 0, 0), ('tanque', lona, 'e6e0cf', 'f0a83a', .4, .1, 0), ('valvula', metal, 'c9502c', '2f8f9f', .4, .3, 0),
 ]
 ID = {t[0]: i for i, t in enumerate(LISTA)}
 assert len(LISTA) <= 64, len(LISTA)

@@ -58,6 +58,9 @@ class Persona(Cliente):
         for l in 'ID':
             m = V(s.b['ManoI']).lerp(V((ho.x * 2.1, -10, ho.z + 40)), arr).lerp(V((s.an(), c.y + 7, c.z - 5)), u); d = (V((.1, -.3, -1)).lerp(V((.2, -.1, 1)), arr) + V((0, -4 * arr * (1 - arr), 0))).lerp(V((-.35, -1, .1)), u); s.brazo(p, l, m, (1, .5, -.5), d)
         rostro(p, 1 - .7 * arr, -.35 * arr, 1, .75 * arr); s.cosas(p, t * TAU, 2)
+    def Comer(s, p, t):
+        super().Comer(p, t); c = s.b['Mascara'].z / 157   # la mascara baja al cuello mientras come
+        p.mueve('Mascara', 0, -2.5, -13.5 * c)
     def Moto(s, p, t): s.Conducir(p, t, True)
 
 
