@@ -157,18 +157,17 @@ _Actualizado: 27 dic_
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Botín y catálogo | astra/catalogo | AstraJE | Llaves, muestras y pestaña bilingüe |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Botín y catálogo | MonstruoPrueba.cpp, AracnidoVeta.cpp, PlanetaMinas.*, MuestraVendible.*, MenuJuego.*, InterfazJE.*, Catalogo*, Sistema/Botin*, RedVeta.cpp (solo botín), pruebas de interfaz, RepartoVeta.inl, Sistema/EquipoJE.cpp (fuentes), Sistema/EnemigoJE.cpp (retirar premio directo), RedVeta.h (cofre), Docs/BotinVeta9.md, Tools/VerificarSorteos.py, NaveTiendaBlockout.cpp (solo QA Sima y PruebaBotinNahra) |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 27 dic | Llaves, muestras por especie, equipo en cofres y catálogo ES/EN de 39 fichas | astra/catalogo → main · c4b0101 | Editor, 10 aperturas, 21 bajas, Nahra, 7 vistas por idioma y patrulla local Loot2 con doble intento y una apertura. Pendiente Internet. |
 | 27 dic | Revestimientos, colector, separador, turbina, audio 3D y fractura de la geoda | astra/galerias → main · 9569e7c | Editor, sondeo 60 s, ingreso tardío simulado y reinicio, 2721 muestras, Pozo6, viaje, capturas comparadas. Falta mezcla en partida y dos PC. |
 | 27 dic | Galerías 5 y 8, válvula, luz local y mezcla de ambiente 3D | astra/mina-turno → main · 5433875 | Editor, capturas, 2721 muestras de suelo, viaje ida y vuelta. Falta escuchar mezcla con auriculares y medir en combate. Sin pista nueva. |
 | 23 dic | Cuotas, luz y traducciones de tienda | codex/pulido-nocturno · 96871ff | Mercado, reingreso y distrito locales. Pendiente internet. |
