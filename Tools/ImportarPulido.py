@@ -18,8 +18,11 @@ for canal in ('Musica','Efectos','Interfaz','Ambiente'):
 
 tareas = []
 import os
-for grupo in (('Mina','Nido') if os.getenv('JE_SOLO_NIDO') else ('Cocina','Cliente') if os.getenv('JE_SOLO_COCINA') else ('Cocina','Cliente','Mina','Nido','Fondo','Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos')):
+for grupo in (('Acechador','Fundidor','Polilla','Centinela','Huso','Viuda','Nahra') if os.getenv('JE_SOLO_BESTIAS') else ('Mina','Nido') if os.getenv('JE_SOLO_NIDO') else ('Cocina','Cliente') if os.getenv('JE_SOLO_COCINA') else ('Cocina','Cliente','Mina','Nido','Fondo','Filo','Archer','Jugador','Mercado','Cabina','UI','Acechador','Polilla','Fundidor','Pies','Objetos','Centinela','Huso','Viuda','Nahra')):
     for wav in sorted((directorio/grupo).glob(grupo+'_*.wav')):
+        # Las tomas que ya estaban no se reescriben al traer solo las nuevas.
+        if os.getenv('JE_SOLO_BESTIAS') and lib.does_asset_exist(destino+'/'+wav.stem) and not os.getenv('JE_REHACER'):
+            continue
         tarea = ue.AssetImportTask()
         tarea.filename = str(wav)
         tarea.destination_path = destino

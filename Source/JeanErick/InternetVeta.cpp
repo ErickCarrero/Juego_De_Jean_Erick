@@ -1,4 +1,5 @@
 #include "InternetVeta.h"
+#include "Sistema/DificultadJE.h"
 #include "OnlineSubsystem.h"
 #include "Interfaces/OnlineIdentityInterface.h"
 #include "Engine/Engine.h"
@@ -124,7 +125,7 @@ namespace InternetVeta
 			UGameplayStatics::SetGamePaused(Jugador,false);
 			if(Host)
 				UGameplayStatics::OpenLevel(Jugador,TEXT("/Game/ThirdPerson/Lvl_ThirdPerson"),true,
-					TEXT("listen?game=/Script/JeanErick.PartidaVeta?Piloto=")+Opciones);
+					TEXT("listen?game=/Script/JeanErick.PartidaVeta?Piloto=")+Opciones+FString::Printf(TEXT("?Dificultad=%d"),DificultadJE::Elegida()));
 			else Jugador->ClientTravel(Url+TEXT("?Piloto=")+Opciones,TRAVEL_Absolute);
 		};
 		if(Identidad->GetLoginStatus(0)==ELoginStatus::LoggedIn) return Viajar();

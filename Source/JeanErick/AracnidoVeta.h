@@ -18,6 +18,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const override;
 	virtual void ActualizarCuerpo(float Dt) override;
+	// Fuera de cámara las patas no se calculan: los pasos vuelven a sonar por distancia.
+	virtual bool PisaConClip() const override { return TiempoSinVer<=1.f; }
 	virtual void AlImpactarJugador(APawn* P) override;
 	virtual void CancelarProyectil() override { Venenos.Reset(); }
 	/** Estado, ataque y altura de los pies apoyados, para los ensayos. */

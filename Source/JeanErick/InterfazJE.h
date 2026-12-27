@@ -39,6 +39,8 @@ struct JEANERICK_API FOpcionesJE
 	bool bIngles = false;
 	/** Tamaño de toda la interfaz: 1, 1.15 o 1.3. */
 	float TamanoTexto = 1.f;
+	/** La ultima elegida al empezar a jugar (DificultadJE). */
+	int32 Dificultad = 1;
 
 	static FOpcionesJE& Get();
 	void Guardar() const;

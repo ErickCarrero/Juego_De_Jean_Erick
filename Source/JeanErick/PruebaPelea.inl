@@ -73,8 +73,10 @@
 							UE_LOG(LogTemp,Display,TEXT("PELEA_RESUMEN archer=%d nivel=%d %s n=%d ganadas=%d muertes=%d tiempo=%.1f golpes=%.1f dano=%.0f tiros=%d acierto=%.0f%%"),
 								K->EsArcher(),R->Nivel,R->Casos[I].Nombre,C.N,C.Ganadas,C.Muertes,C.Tiempo/N,C.Golpes/N,C.Dano/N,C.Tiros,C.Tiros?100.f*C.Golpes/C.Tiros:0.f);
 						}
+						// Limpiar el reloj borra esta función y lo que capturó: guardar el mundo antes.
+						UWorld* Mundo=GetWorld();
 						GetWorldTimerManager().ClearTimer(R->Timer);
-						GEngine->Exec(GetWorld(),TEXT("quit"));
+						GEngine->Exec(Mundo,TEXT("quit"));
 						return;
 					}
 					for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) It->Destroy();

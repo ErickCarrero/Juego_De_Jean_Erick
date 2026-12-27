@@ -32,6 +32,10 @@ public:
 	void Tocar(UAnimSequence* Clip,bool bBucle,float Entrada);
 	/** Coloca el clip actual en un punto concreto, para los avisos de ataque. */
 	void Situar(float Fraccion);
+	/** Pasa a otro momento del mismo clip con una mezcla corta. No retrocede. */
+	void Adelantar(float Segundos,float Entrada);
+	float Momento() const { return Capas.IsEmpty() ? 0.f : Capas.Last().T; }
+	float FraccionClip() const { return Capas.IsEmpty() || !Capas.Last().Clip ? 0.f : Capas.Last().T/FMath::Max(.01f,float(Capas.Last().Clip->GetPlayLength())); }
 	void Velocidad(float R) { if(!Capas.IsEmpty()) Capas.Last().Ritmo=R; }
 
 	virtual void NativeUpdateAnimation(float Dt) override;

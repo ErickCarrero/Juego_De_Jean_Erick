@@ -1,4 +1,5 @@
 #include "HudFilo.h"
+#include "Sistema/DificultadJE.h"
 #include "RedVeta.h"
 #include "ImageUtils.h"
 #include "Fonts/FontMeasure.h"
@@ -1089,6 +1090,12 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 								return IdiomaJE::Texto(FString::Printf(TEXT("%02d:%02d"), S / 60, S % 60));
 							})
 						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+					[
+						SNew(STextBlock).Font(EstiloUI::Titular(12, 120))
+						.ColorAndOpacity_Lambda([]() { return FSlateColor(DificultadJE::Actual().Color); })
+						.Text_Lambda([]() { return FText::FromString(DificultadJE::Nombre(DificultadJE::Indice()).ToUpper()); })
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
 					[

@@ -104,7 +104,12 @@ void AEnemigoJE::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 
 float AEnemigoJE::VidaMaxima() const
 {
-	return DatosEnUso ? DatosEnUso->VidaMax*DificultadJE::Actual().Vida*(1.f+DificultadJE::Actual().VidaPorNivel*(NivelVeta-1)) : 1.f;
+	return VidaMaximaCon(DificultadJE::Actual());
+}
+
+float AEnemigoJE::VidaMaximaCon(const FDificultadJE& Modo) const
+{
+	return DatosEnUso ? DatosEnUso->VidaMax*Modo.Vida*(1.f+Modo.VidaPorNivel*(NivelVeta-1)) : 1.f;
 }
 
 void AEnemigoJE::EscalarNivel(int32 Nuevo)
@@ -185,6 +190,7 @@ void AEnemigoJE::BeginPlay()
 	bFaunaLocal = bNavegaSiempre || Cast<APlanetaMinas>(GetOwner());
 	DestinoRonda = ControlAvance = Casa;
 	if(HasAuthority()) Vida = VidaMaxima();
+	DificultadVida=&DificultadJE::Actual();
 	AguanteActual = DatosEnUso->Aguante;
 	ListoEn.Init(0.f, DatosEnUso->Ataques.Num());
 	Reloj = FMath::FRandRange(0.f, 1.f);
@@ -597,6 +603,11 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if(const FDificultadJE* Modo=&DificultadJE::Actual(); Modo!=DificultadVida)
+	{
+		if(HasAuthority() && DificultadVida && EstaVivo()) Vida*=VidaMaximaCon(*Modo)/FMath::Max(1.f,VidaMaximaCon(*DificultadVida));
+		DificultadVida=Modo;
+	}
 	// Los que mueren siguen su curso, asi se puede pegar a uno quieto.
 	if(const bool Quieto=bTodosQuietos && Estado!=EEstadoEnemigoJE::Muerto; Quieto || bQuieto)
 	{
@@ -620,7 +631,13 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			PesoGolpe = FMath::Clamp((VidaVista-Vida)/70.f,.35f,1.f);
 			if(GetWorld()->GetTimeSeconds()-HoraImpacto>.3) DirGolpe = -GetActorForwardVector();
 		}
+		if(VidaVista>=0.f && Vida>0.f && Vida<VidaVista-.5f && Tiempo>=ProximaQueja)
+		{
+			EmitirVoz(DatosEnUso->SonidoHerida,.36f);
+			ProximaQueja=Tiempo+.105f;
+		}
 		VidaVista = Vida;
+		NotarCambio();
 		TextoFaseRestante = FMath::Max(0.f, TextoFaseRestante - DeltaSeconds);
 		if(Tipo()!=ETipoEnemigoJE::Normal)
 		{
@@ -833,7 +850,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		EsperaVoz=FMath::FRandRange(3.4f,6.7f);
 	}
 	if (Estado!=EEstadoEnemigoJE::Persiguiendo) UltimoApoyo=GetActorLocation();
-	else if (FVector::DistSquared2D(UltimoApoyo,GetActorLocation())>FMath::Square(85.f) || (EsVoladorVeta() && EsperaVoz<=0))
+	else if (!PisaConClip()) if (FVector::DistSquared2D(UltimoApoyo,GetActorLocation())>FMath::Square(85.f) || (EsVoladorVeta() && EsperaVoz<=0))
 	{
 		EmitirVoz(DatosEnUso->SonidoPaso,.23f);
 		UltimoApoyo=GetActorLocation();
@@ -1037,7 +1054,55 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		break;
 	}
 
+	NotarCambio();
 	ActualizarCuerpo(DeltaSeconds);
+}
+
+APawn* AEnemigoJE::PresaVisual() const
+{
+	if(APawn* P=Objetivo.Get()) return P;
+	APawn* Mejor=nullptr;
+	float Menor=FMath::Square(1600.f);
+	for(const UKitFilo* K:UKitFilo::Kits())
+		if(APawn* P=K ? Cast<APawn>(K->GetOwner()) : nullptr)
+			if(const float D=float(GetSquaredDistanceTo(P)); D<Menor) { Menor=D; Mejor=P; }
+	return Mejor;
+}
+
+void AEnemigoJE::NotarCambio()
+{
+	using E=EEstadoEnemigoJE;
+	if(Estado==EstadoNotado) return;
+	const E Antes=EstadoNotado;
+	EstadoNotado=Estado;
+	const FAtaqueEnemigoJE* A=AtaqueActual();
+	const bool Pega=Antes==E::Telegrafiando && (Estado==E::Atacando || Estado==E::Recuperando);
+	if(Antes==E::Quieto && Estado==E::Persiguiendo && Tiempo>=ProximoDescubre)
+	{
+		EmitirVoz(DatosEnUso->SonidoDescubre,Tipo()==ETipoEnemigoJE::Normal ? .5f : .8f);
+		ProximoDescubre=Tiempo+9.f;
+	}
+	// La caída de una embestida pesa en el suelo.
+	if(Antes==E::Atacando && Estado==E::Recuperando && !EnAire()) EmitirVoz(TEXT("Caida"),.6f);
+	// Un golpe de zona se ve llegar hasta donde de verdad alcanza.
+	if(Pega && A && !A->bLlama && A->Forma==EFormaAtaqueEnemigoJE::Area)
+	{
+		const FVector Suelo=GetActorLocation()+FVector(0,0,16);
+		const FLinearColor Tinta=A->ColorAviso*1.6f;
+		const float Giro=FMath::FRandRange(0.f,72.f);
+		for(int32 I=0;I<5;++I)
+		{
+			AEfectoTajo::Crear(GetWorld(),Suelo,FRotator(0,Giro+72*I,0),A->AlcanceGolpe*.94f,Tinta,.42f,I%2==0,5.f);
+			AEfectoTajo::Crear(GetWorld(),Suelo+FVector(0,0,10),FRotator(0,Giro+36+72*I,0),A->AlcanceGolpe*.55f,Tinta,.3f,I%2!=0,4.f);
+			const FVector Fuera=FRotator(0,Giro+72*I,0).Vector();
+			AEfectoNiebla::Crear(GetWorld(),Suelo+Fuera*A->AlcanceGolpe*.6f,.9f,.8f,5);
+		}
+	}
+	if(HasAuthority()) return;
+	// El anfitrión ya hace sonar esto en su lógica; los invitados solo ven el cambio de estado.
+	if(Pega && A) EmitirVoz(A->SonidoAtaque);
+	else if(Estado==E::Stagger || Estado==E::Aturdido) EmitirVoz(DatosEnUso->SonidoStagger);
+	else if(Estado==E::Muerto) EmitirVoz(DatosEnUso->SonidoMorir);
 }
 
 void AEnemigoJE::ActualizarCuerpo(float Dt)

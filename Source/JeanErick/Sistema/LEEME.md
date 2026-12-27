@@ -96,11 +96,17 @@ El panel también está en la versión de doble clic mientras el juego está en 
 ### Dificultad (`DificultadJE`)
 
 Los datos de los enemigos son los de **Normal**. `FDificultadJE` es una fila de multiplicadores (vida, daño, aviso, pausa, respiro del grupo, proyectil,
-puntería, crecimiento por nivel y oleadas); un modo nuevo es otra fila en `DificultadJE.cpp`. `je.Dificultad 1` (o `-dpcvars=je.Dificultad=1`)
-prueba *Dura*, parecida a la dificultad anterior. PROVISIONAL: falta elegirla en el menú y enviarla en patrulla.
+puntería, crecimiento por nivel y oleadas); un modo nuevo es otra fila en `DificultadJE.cpp` y el menú lo muestra solo.
+Hoy hay *Tranquila*, *Normal* y *Dura* (parecida a la dificultad anterior). Nombres, frases y números PROVISIONALES.
+
+Se elige al pulsar **Jugar**; queda marcada la última usada. Reiniciar la conserva y para cambiarla se vuelve al menú principal.
+En patrulla la elige el anfitrión (menú Multijugador o `JugarOnline.cmd`): viaja como `?Dificultad=` y llega al invitado por
+`AExploradorVeta::DificultadRed`. El HUD y los resúmenes de cierre muestran la que está en uso.
+Para probar sin menú: `je.Dificultad 0|1|2` (o `-dpcvars=je.Dificultad=2`); `-1` vuelve a la elegida.
+Prueba: `-PruebaInterfaz -PruebaDificultad -UserDir=<perfil>` y buscar `DIFICULTAD_FIN ok=1`.
 
 Medirla: `-SinMenu -PruebaPelea [-PeleaArcher] [-PeleaTorpe] [-PeleaNivel=N] [-PeleaParte=1|2] -UseFixedTimeStep -FPS=60 -UserDir=<perfil>`
-hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar.
+hace peleas con el equipo inicial y un jugador simulado que falla. Leer `PELEA_RESUMEN`; sirve para comparar, no sustituye jugar. No usar `-nullrhi`: sin animación los golpes de Filo no cuadran.
 
 Un ajuste nuevo es una entrada en `AjustesEnemigoJE::Parametros`; el panel lo muestra solo.
 Pruebas: `-PruebaInterfaz -PruebaDebugJE` (con `-UserDir=` y `-AjustesEnemigos=` aislados), `-PruebaFauna`, `-PruebaRutas`, `-PruebaGuardia`.

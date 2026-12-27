@@ -162,6 +162,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
 	FName SonidoReposo = TEXT("Reposo");
 
+	/** Al ver a alguien por primera vez. Una vez, no en cada ataque. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	FName SonidoDescubre = TEXT("Descubre");
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
 	FName SonidoHerida = TEXT("Herida");
 
@@ -409,6 +413,16 @@ protected:
 	virtual bool AcechaEnSima() const { return false; }
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
+	/** El cuerpo emite sus pasos cuando apoya el pie; si no, suenan por distancia recorrida. */
+	virtual bool PisaConClip() const { return false; }
+	/** A quién mira el cuerpo. En los invitados el objetivo no llega por red: el jugador más cercano. */
+	APawn* PresaVisual() const;
+	float AvisoTotal() const { return TelegrafoTotal; }
+	/** Lo que se ve y se oye al cambiar de estado, igual en el anfitrión y en los invitados. */
+	void NotarCambio();
+	EEstadoEnemigoJE EstadoNotado = EEstadoEnemigoJE::Quieto;
+	float ProximoDescubre = 0.f;
+	virtual bool EnAire() const { return EsVoladorVeta(); }
 	/** Los voladores: su sitio respecto al centro del jugador (cm). */
 	virtual float AlturaSobrePresa() const { return 57.f; }
 	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const { return true; }
@@ -527,6 +541,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDatosEnemigoJE> DatosEnUso;
 	UPROPERTY(Replicated) int32 NivelVeta=1;
+	/** Con que dificultad se calculo su vida (los de la mina aparecen antes de elegirla en el menu). */
+	const struct FDificultadJE* DificultadVida=nullptr;
+	float VidaMaximaCon(const struct FDificultadJE& Modo) const;
 	UPROPERTY(Replicated) float Vida = 300.f;
 	float AguanteActual = 0.f;
 	float SinDano = 0.f;

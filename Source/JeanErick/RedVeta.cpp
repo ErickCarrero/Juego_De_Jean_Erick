@@ -1,4 +1,5 @@
 #include "RedVeta.h"
+#include "Sistema/DificultadJE.h"
 #include "InternetVeta.h"
 #include "TimerManager.h"
 #include "Animation/AnimInstance.h"
@@ -910,6 +911,17 @@ APartidaVeta::APartidaVeta()
 		PlayerControllerClass=M->PlayerControllerClass;
 	}
 }
+void APartidaVeta::InitGame(const FString& Mapa,const FString& Opciones,FString& Error)
+{
+	Super::InitGame(Mapa,Opciones,Error);
+	// Antes de que aparezcan los enemigos. Sin opcion vale la ultima elegida en este equipo.
+	const FString D=UGameplayStatics::ParseOption(Opciones,TEXT("Dificultad"));
+	DificultadJE::FijarSala(D.IsNumeric()?FMath::Clamp(FCString::Atoi(*D),0,DificultadJE::Total()-1):DificultadJE::Elegida());
+}
+void AExploradorVeta::AlSaberDificultad()
+{
+	if(DificultadRed<DificultadJE::Total()) DificultadJE::FijarSala(DificultadRed);
+}
 void APartidaVeta::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage)
 {
 	Super::PreLogin(Options,Address,UniqueId,ErrorMessage);
@@ -949,6 +961,7 @@ void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 	Selecciones.RemoveAndCopyValue(NewPlayer,E->Arquero);
 	if(auto* Meta=IConsoleManager::Get().FindConsoleVariable(TEXT("je.CuotaInicial")))
 		E->MetaCuota=FMath::Clamp(Meta->GetInt(),1,1000000);
+	E->DificultadRed=uint8(DificultadJE::Indice());
 	E->AbrirCuentas();
 	UE_LOG(LogTemp,Display,TEXT("RED_VETA entrada=%d remoto=%d"),GetNumPlayers(),E->EsInvitado);
 }
@@ -978,6 +991,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,ZonaRed);
 	DOREPLIFETIME(AExploradorVeta,EnPuerto);
 	DOREPLIFETIME(AExploradorVeta,PacificoPatrulla);
+	DOREPLIFETIME(AExploradorVeta,DificultadRed);
 	DOREPLIFETIME(AExploradorVeta,PeligrosVeta);
 	DOREPLIFETIME(AExploradorVeta,SegundosViaje);
 	DOREPLIFETIME(AExploradorVeta,Ranura);
@@ -1906,7 +1920,7 @@ void AExploradorVeta::Tick(float Dt)
 		if(PasoQA==2 && K->VidaActual()<K->VidaMaxima())
 		{
 			for(TActorIterator<AAracnidoVeta> It(GetWorld());It;++It)
-				if(It->Casta==AAracnidoVeta::ECasta::Matriarca) It->Aturdir(30);
+				if(It->Casta==AAracnidoVeta::ECasta::Matriarca && !FParse::Param(FCommandLine::Get(),TEXT("VenenoLibreQA"))) It->Aturdir(30);
 			++PasoQA;
 		}
 		if(PasoQA==3 && K->VidaActual()<=82 && FParse::Param(FCommandLine::Get(),TEXT("SalirVenenoQA")))

@@ -120,12 +120,17 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 	const bool Volando=Reina && FaseJefe>0 && D() && D()->AlturaVuelo>0.f && EstaVivo() && !EstaAturdido() && !(Estado==E::Recuperando && A==3);
 	// Por encima de esta velocidad el paso se vuelve galope. Los límites se cruzan con holgura para no parpadear.
 	const float Corte=(Aire ? 120.f : Tira ? 125.f : Reina ? 150.f : 205.f)*(PoseFauna==Bestia::Marcha ? .8f : 1.f);
+	// Iria y su cría llevan sus propios tiempos.
+	const bool Propia=Reina || EsCria();
+	// La mordida y la tijera se cierran unas centésimas después de lanzarse: el clip arranca antes para que el daño caiga al cerrar.
+	const float Cierre=Tira || Propia || A!=0 ? 0.f : Guardian ? .08f : .07f;
+	const bool Cierra=Estado==E::Telegrafiando && Cierre>0.f && Reloj<=Cierre;
 	const int32 I=Despegando() ? int32(Bestia::Despegue) : Volando ? (Estado==E::Telegrafiando ? Bestia::VCarga+A :
 		(Estado==E::Atacando || Estado==E::Recuperando) ? Bestia::VAtaque+A :
 		FuerzaGolpeado()>.2f ? int32(Bestia::VGolpe) : V>(PoseFauna==Bestia::VMarcha ? 70.f : 100.f) ? int32(Bestia::VMarcha) : int32(Bestia::VReposo)) :
 		!EstaVivo() ? int32(Bestia::Muerte) : EstaAturdido() || Estado==E::Stagger ? int32(Bestia::Aturdido) :
-		Estado==E::Telegrafiando ? Bestia::Carga+A :
-		(Estado==E::Atacando || Estado==E::Recuperando) ? Bestia::Ataque+A :
+		Estado==E::Telegrafiando && !Cierra ? Bestia::Carga+A :
+		(Cierra || Estado==E::Atacando || Estado==E::Recuperando) ? Bestia::Ataque+A :
 		FuerzaGolpeado()>.14f ? int32(Bestia::Golpe) : V>Corte ? int32(Bestia::Marcha) : V>22.f && !Aire ? int32(Bestia::Paso) : int32(Bestia::Reposo);
 	if(I!=PoseFauna)
 	{
@@ -135,10 +140,38 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 		MenteFauna->Tocar(ClipsFauna[I],I<=Bestia::Marcha || I==Bestia::Aturdido || I==Bestia::VReposo || I==Bestia::VMarcha,Entrada);
 	}
 	if(I==Bestia::Despegue) MenteFauna->Situar(FMath::Clamp(1.f-Reloj/TiempoDespegue,0.f,1.f));
-	if((I>=Bestia::Carga && I<Bestia::Ataque) || (I>=Bestia::VCarga && I<Bestia::VAtaque)) MenteFauna->Situar(ProgresoTelegrafo());
+	if((I>=Bestia::Carga && I<Bestia::Ataque) || (I>=Bestia::VCarga && I<Bestia::VAtaque)) MenteFauna->Situar((AvisoTotal()-Reloj)/FMath::Max(.05f,AvisoTotal()-Cierre));
+	// Si la embestida choca antes de tiempo, el cuerpo aterriza ahí mismo en vez de seguir volando.
+	if(bEnSalto && !Propia && Estado==E::Recuperando && I>=Bestia::Ataque) MenteFauna->Adelantar(Guardian ? .3f : .32f,.07f);
+	bEnSalto=Estado==E::Atacando;
 	// Velocidad del suelo a la que cada ciclo apoya sin patinar (Arte/Bestias/animar.py).
 	if(I==Bestia::Paso) MenteFauna->Velocidad(FMath::Clamp(V/(Tira ? 51.f : Reina ? 91.f : Guardian ? 94.f : 84.f),.5f,2.4f));
 	else if(I==Bestia::Marcha) MenteFauna->Velocidad(Aire ? FMath::Clamp(V/330.f,.8f,1.3f) : FMath::Clamp(V/(Tira ? 211.f : Reina ? 229.f : Guardian ? 415.f : 467.f),.55f,1.7f));
+
+	// Pisadas en el momento en que el clip apoya cada pata.
+	if(I==Bestia::Paso || I==Bestia::Marcha)
+	{
+		const float F=MenteFauna->FraccionClip();
+		auto Cruza=[this,F](float C) { return FasePisada<=F ? FasePisada<C && C<=F : C>FasePisada || C<=F; };
+		if(!Aire && (Reina && I==Bestia::Marcha ? Cruza(.02f) || Cruza(.2f) || Cruza(.5f) || Cruza(.7f) : I==Bestia::Marcha ? Cruza(.45f) || Cruza(.95f) : Cruza(.02f) || Cruza(.25f) || Cruza(.5f) || Cruza(.75f)))
+			EmitirVoz(D()->SonidoPaso,Guardian ? .55f : .3f);
+		FasePisada=F;
+	}
+
+	// La boca llega al jugador sin atravesarlo: el cuerpo se adelanta al golpear y se aparta si ya está encima.
+	float Avance=0.f;
+	const bool Golpeando=I==Bestia::Ataque && MenteFauna->Momento()<.24f;
+	if(!Tira && !Propia && EstaVivo() && !EstaAturdido())
+		if(const APawn* P=PresaVisual())
+		{
+			const FVector L=GetActorTransform().InverseTransformPositionNoScale(P->GetActorLocation());
+			if(L.X>0. && FMath::Abs(L.Y)<L.X)
+			{
+				const float Hueco=float(L.Size2D())-40.f-(Guardian ? 118.f : 126.f);
+				Avance=FMath::Clamp(Hueco,-58.f,Golpeando ? 62.f : 0.f);
+			}
+		}
+	AvanceBestia=FMath::Lerp(AvanceBestia,Avance,1.f-FMath::Exp(-(Golpeando ? 42.f : Estado==E::Atacando ? 30.f : 11.f)*Dt));
 
 	// En rampas el cuerpo sigue la pendiente.
 	float Meta=0.f;
@@ -159,6 +192,7 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 	// La cría nace creciendo.
 	const float Escala=EsCria() ? .92f*FMath::SmoothStep(-.12f,.5f,Tiempo) : Aire ? .78f : Tira ? .92f : 1.f;
 	FVector Lugar=EsCria() ? DesplazamientoGolpe()*1.4f+FVector(0,0,-6+5*FMath::Sin(Tiempo*3.7f)) : Aire ? Cuerpo->GetRelativeLocation()-FVector(0,0,62) : DesplazamientoGolpe();
+	Lugar.X+=AvanceBestia;
 	FRotator Giro(InclinaBestia,0,0);
 	if(EstaVivo()) CaidaCria=-1.f;
 	if(!EstaVivo())
@@ -191,7 +225,42 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 	const float Brillo=!EstaVivo() ? .12f : Estado==E::Telegrafiando ? 1.f+2.2f*ProgresoTelegrafo() : 1.f+.14f*FaseJefe;
 	BrilloBestia=FMath::Lerp(BrilloBestia,Brillo,1.f-FMath::Exp(-(EstaVivo() ? 16.f : 2.2f)*Dt));
 	if(TintaBestia) TintaBestia->SetScalarParameterValue(TEXT("Brillo"),BrilloBestia);
+#if !UE_BUILD_SHIPPING
+	static const bool Ensayo=FParse::Param(FCommandLine::Get(),TEXT("PruebaPoses"));
+	if(Ensayo && !Propia) MedirContacto();
+#endif
 }
+
+#if !UE_BUILD_SHIPPING
+// Dónde está de verdad la parte que golpea (boca, hojas, aguijón) frente al jugador. Sale como SINCRO en el log.
+void AMonstruoPrueba::MedirContacto() const
+{
+	using E=EEstadoEnemigoJE;
+	if(Estado!=E::Telegrafiando && Estado!=E::Atacando && Estado!=E::Recuperando) return;
+	struct FParte { const TCHAR* Hueso; FVector Punta; };
+	// Puntas de Arte/Bestias/*.py (HUESOS), en los ejes de Unreal.
+	static const TArray<FParte> Partes[]={{{TEXT("Testa"),{0,122,90}},{TEXT("Mandibula"),{0,118,75}}},{{TEXT("Testa"),{0,88,54}},{TEXT("Mandibula"),{0,88,36}}},
+		{{TEXT("Aguijon"),{0,40,28}}},{{TEXT("HojaD"),{54,62,2}},{TEXT("HojaI"),{-54,62,2}},{TEXT("Testa"),{0,78,132}},{TEXT("Pecho"),{0,40,145}}}};
+	const int32 Tipo=RangoVeta==ETipoEnemigoJE::MiniJefe ? 3 : EsVoladorVeta() ? 2 : UsaProyectilVeta() ? 1 : 0;
+	const APawn* P=PresaVeta();
+	if(!P) return;
+	const FTransform Local=GetActorTransform();
+	const auto& Ref=PielFauna->GetSkeletalMeshAsset()->GetRefSkeleton();
+	FString Linea;
+	for(const auto& Parte:Partes[Tipo])
+	{
+		int32 H=Ref.FindBoneIndex(Parte.Hueso);
+		if(H==INDEX_NONE) continue;
+		FTransform Reposo=FTransform::Identity;
+		for(int32 I=H;I!=INDEX_NONE;I=Ref.GetParentIndex(I)) Reposo*=Ref.GetRefBonePose()[I];
+		const FVector Punta=PielFauna->GetSocketTransform(Parte.Hueso).TransformPosition(Reposo.InverseTransformPosition(Parte.Punta));
+		const FVector L=Local.InverseTransformPositionNoScale(Punta);
+		Linea+=FString::Printf(TEXT(" %s=%.0f,%.0f,%.0f/%.0f"),Parte.Hueso,L.X,L.Y,L.Z,FVector::Dist2D(Punta,P->GetActorLocation()));
+	}
+	UE_LOG(LogTemp,Display,TEXT("SINCRO t=%.3f especie=%d estado=%d ataque=%d T=%.2f reloj=%.3f dist=%.0f tiro=%d%s"),Tiempo,Tipo,int32(Estado),AtaqueElegido(),
+		ProgresoTelegrafo(),Reloj,FVector::Dist2D(GetActorLocation(),P->GetActorLocation()),int32(EnVuelo()),*Linea);
+}
+#endif
 
 void AMonstruoPrueba::VestirFauna()
 {
@@ -583,6 +652,7 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Dd->Ataques.Add(Golpe);
 	FAtaqueEnemigoJE Salto;
 	Salto.Nombre=TEXT("Arremetida");
+	Salto.SonidoAtaque=TEXT("Arremetida");
 	Salto.DistanciaMinima=220.f;
 	Salto.Forma=EFormaAtaqueEnemigoJE::Embestida;
 	Salto.DistanciaParaUsar=538.f;
@@ -672,7 +742,13 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 	Onda.bBloqueable=false;
 	Onda.ColorAviso=FLinearColor(.75f,.045f,1);
 	Dd->Ataques.Add(Onda);
-	if(!Reina) return;
+	if(!Reina)
+	{
+		Dd->BancoAudio=TEXT("Centinela");
+		const TCHAR* Voces[]={TEXT("Tijera"),TEXT("Carga"),TEXT("Salva"),TEXT("Pulso")};
+		for(int32 I=0;I<4;++I) Dd->Ataques[I].SonidoAtaque=Voces[I];
+		return;
+	}
 	// Siempre el último: los ajustes guardados van por el orden de los ataques.
 	FAtaqueEnemigoJE Llama;
 	Llama.Nombre=TEXT("Llamada de la colmena");
@@ -845,7 +921,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 				if(GetWorld()->SweepSingleByChannel(H,A,B,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(13),FCollisionQueryParams(NAME_None,false,this)))
 				{
 					Vuelo[I]=0;
-					AEfectoTajo::Crear(GetWorld(),H.Location,Dardo->GetComponentRotation(),48,FLinearColor(.7f,.05f,1));
+					Reventar(H.Location);
 					if(auto* P=Cast<APawn>(H.GetActor()); P && !SalvaAcerto && HasAuthority())
 					{
 						SalvaAcerto=true;
@@ -890,6 +966,7 @@ void AMonstruoPrueba::ActualizarCuerpo(float Dt)
 			if(GetWorld()->SweepSingleByChannel(H,Desde,Hasta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(13),Q))
 			{
 				VidaProyectil=0;
+				Reventar(H.Location);
 				if(auto* P=Cast<APawn>(H.GetActor()); P && HasAuthority()) ImpactarVeta(P);
 			}
 			else { VidaProyectil-=Dt; ProyectilVeta->SetWorldLocation(Hasta); }
@@ -1011,9 +1088,9 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 	if(A.bLlama) { LlamarCrias(); return; }
 	if(A.bEsquirla)
 	{
-		// Iria dispara desde el corazón, a la altura a la que esté volando.
-		const float Alto=EsReina() && bBestia ? 215.f+Altura : 126.f;
-		const FVector Boca=GetActorLocation()+GetActorForwardVector()*105+FVector(0,0,Alto);
+		// Iria dispara desde el corazón, a la altura a la que esté volando; el Centinela, desde el núcleo del pecho.
+		const float Alto=EsReina() && bBestia ? 215.f+Altura : bBestia ? 136.f : 126.f;
+		const FVector Boca=GetActorLocation()+GetActorForwardVector()*(bBestia && !EsReina() ? 74 : 105)+FVector(0,0,Alto);
 		if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,EsReina() ? Alto : 90.f),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
 		Salva=A;
 		SalvaAcerto=false;
@@ -1021,11 +1098,12 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 		const int32 Cuantos=FaseJefe==0 ? 1 : Dardos.Num();
 		IniciarSalva(Boca,BlancoVeta,Rapidez,A.AlcanceGolpe,Cuantos);
 		if(HasAuthority() && GetNetMode()!=NM_Standalone) MostrarSalva(Boca,BlancoVeta,Rapidez,A.AlcanceGolpe,uint8(Cuantos));
-		AudioJE::Mundo(this,TEXT("Fundidor_Proyectil"),Boca);
+		if(!bBestia || EsReina()) AudioJE::Mundo(this,TEXT("Fundidor_Proyectil"),Boca);
 		return;
 	}
 	if(!UsaProyectilVeta() || !ProyectilVeta) return;
-	const FVector Boca=GetActorTransform().TransformPosition(EsVoladorVeta() ? FVector(42,0,52) : FVector(73,0,72));
+	const FVector Boca=GetActorTransform().TransformPosition(bBestia ? (EsVoladorVeta() ? FVector(42,0,28) : FVector(82,0,50)) :
+		EsVoladorVeta() ? FVector(42,0,52) : FVector(73,0,72));
 	if(GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,60),Boca,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
 	const float Rapidez=FMath::Max(1.f,A.VelocidadProyectil*DificultadJE::Actual().Proyectil);
 	// Corregir solo al salir de la boca. Desde aquí la trayectoria queda fija y se puede esquivar.
@@ -1053,7 +1131,9 @@ void AMonstruoPrueba::MostrarDisparo_Implementation(FVector_NetQuantize10 Boca,F
 
 void AMonstruoPrueba::MostrarSalva_Implementation(FVector_NetQuantize10 Boca,FVector_NetQuantize10 Blanco,float Rapidez,float Alcance,uint8 Cuantos)
 {
-	if(!HasAuthority()) IniciarSalva(Boca,Blanco,Rapidez,Alcance,Cuantos);
+	if(HasAuthority()) return;
+	IniciarSalva(Boca,Blanco,Rapidez,Alcance,Cuantos);
+	if(!bBestia || EsReina()) AudioJE::Mundo(this,TEXT("Fundidor_Proyectil"),Boca);
 }
 
 void AMonstruoPrueba::IniciarSalva(FVector Boca,FVector Blanco,float Rapidez,float Alcance,int32 Cuantos)
@@ -1138,7 +1218,18 @@ void AMonstruoPrueba::EfectoFase()
 {
 	const FVector Punto=GetActorLocation()+FVector(0,0,EsReina() ? 230 : 135);
 	for(int I=0;I<4;++I) AEfectoTajo::Crear(GetWorld(),Punto,FRotator(0,I*90,24),175,FLinearColor(.76f,.12f,1),.45f);
-	AudioJE::Mundo(this,TEXT("Fundidor_Morir"),Punto,.78f);
+	if(bBestia && !EsReina()) EmitirVoz(D()->SonidoDescubre,.9f);
+	else AudioJE::Mundo(this,TEXT("Fundidor_Morir"),Punto,.78f);
+}
+
+void AMonstruoPrueba::Reventar(const FVector& Donde)
+{
+	const bool Cristal=!UsaProyectilVeta();
+	const FLinearColor Tinta=Cristal ? FLinearColor(.7f,.05f,1.f) : EsVoladorVeta() ? FLinearColor(.08f,.84f,1.5f) : FLinearColor(1.8f,.35f,.025f);
+	for(int32 I=0;I<3;++I)
+		AEfectoTajo::Crear(GetWorld(),Donde,FRotator(FMath::FRandRange(-50.f,50.f),I*120.f+FMath::FRandRange(0.f,60.f),FMath::FRandRange(-70.f,70.f)),
+			Cristal ? 48.f : 38.f,Tinta,.16f+.04f*I,I==1,4.f);
+	if(D()) AudioJE::Mundo(this,(Cristal ? FString(TEXT("Centinela")) : D()->BancoAudio.ToString())+TEXT("_Impacto"),Donde,.5f);
 }
 
 void AMonstruoPrueba::CancelarProyectil()

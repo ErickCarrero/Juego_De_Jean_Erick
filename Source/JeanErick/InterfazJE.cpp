@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "Sistema/DificultadJE.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
@@ -116,6 +117,7 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Ingles"),O.bIngles,GGameUserSettingsIni);
 			GConfig->GetFloat(SeccionOpciones,TEXT("TamanoTexto"),O.TamanoTexto,GGameUserSettingsIni);
+			GConfig->GetInt(SeccionOpciones,TEXT("Dificultad"),O.Dificultad,GGameUserSettingsIni);
 			O.TamanoTexto = FMath::Clamp(O.TamanoTexto, 1.f, 1.3f);
 			O.PerfilLuz = FMath::Clamp(O.PerfilLuz,0,2);
 			O.Volumen = FMath::Clamp(O.Volumen, 0.f, 1.f);
@@ -149,6 +151,7 @@ void FOpcionesJE::Guardar() const
 	GConfig->SetBool(SeccionOpciones,TEXT("Pasos"),bPasos,GGameUserSettingsIni);
 	GConfig->SetBool(SeccionOpciones,TEXT("Ingles"),bIngles,GGameUserSettingsIni);
 	GConfig->SetFloat(SeccionOpciones,TEXT("TamanoTexto"),TamanoTexto,GGameUserSettingsIni);
+	GConfig->SetInt(SeccionOpciones,TEXT("Dificultad"),Dificultad,GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -457,6 +460,8 @@ void UInterfazJE::AlEncontrarKit()
 		return;
 	}
 	if (EnPruebaInterfaz()) FOpcionesJE::Get().PerfilLuz=1;
+	// La de una patrulla anterior no sigue en la partida propia.
+	if (!HayParametro(TEXT("RedVeta"))) DificultadJE::FijarSala(-1);
 	AplicarOpciones();
 	const bool bSaltar = GSaltarMenuUnaVez || HayParametro(TEXT("SinMenu"));
 	GSaltarMenuUnaVez = false;
@@ -646,6 +651,29 @@ void UInterfazJE::PrepararPrueba()
 		En(5.f,[Foto](){Foto(TEXT("ENVIO_1"));});
 		En(17.f,[Foto](){UE_LOG(LogTemp,Display,TEXT("ENVIO_QA %s"),*Aj::EstadoEnvio(false));Foto(TEXT("ENVIO_2"));});
 		En(18.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
+	// -PruebaInterfaz -PruebaDificultad -UserDir=<perfil>: la elige con teclas. Busca DIFICULTAD_FIN ok=1.
+	if(HayParametro(TEXT("PruebaDificultad")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		static float Antes=0;
+		auto Vida=[this](){ for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) if(It->EstaVivo() && It->Tipo()==ETipoEnemigoJE::Normal) return FVector2f(It->VidaActual(),It->VidaMaxima()); return FVector2f(-1,-1); };
+		En(2.f,[Tecla,Vida](){ Antes=Vida().Y; DificultadJE::Elegir(DificultadJE::Normal); Tecla(EKeys::Enter); });
+		En(3.f,[Foto](){ Foto(TEXT("DIF_1_menu")); });
+		En(3.6f,[Tecla](){ Tecla(EKeys::Down); });
+		En(4.f,[Foto](){ Foto(TEXT("DIF_2_dura")); });
+		En(4.6f,[Tecla](){ Tecla(EKeys::Enter); });
+		En(7.f,[this,Foto,Vida]()
+		{
+			const FVector2f V=Vida();
+			const bool Ok=!Menu.IsValid() && DificultadJE::Indice()==2 && V.X>0 && FMath::IsNearlyEqual(V.X,V.Y,1.f) && V.Y>Antes*1.3f;
+			UE_LOG(LogTemp,Display,TEXT("DIFICULTAD_FIN ok=%d indice=%d vida=%.0f/%.0f antes=%.0f menu=%d"),Ok,DificultadJE::Indice(),V.X,V.Y,Antes,Menu.IsValid());
+			Foto(TEXT("DIF_3_jugando"));
+		});
+		En(7.6f,[this](){ PedirPausa(); });
+		En(8.f,[this](){ if(Menu.IsValid()) Menu->Mostrar(EPantallaMenu::Red); });
+		En(8.8f,[Foto](){ Foto(TEXT("DIF_4_red")); });
+		En(10.f,[this](){ GEngine->Exec(GetWorld(),TEXT("quit")); });
 		return;
 	}
 	if(HayParametro(TEXT("PruebaDebugJE")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))

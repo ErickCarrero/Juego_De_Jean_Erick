@@ -128,7 +128,7 @@ namespace AudioJE
 			const double Dist=Camara ? FVector::Dist(Camara->GetCameraLocation(),Punto) : 0.;
 			if(Dist>(Leve ? 1350. : 2340.)) return;
 			double& Anterior=Ultimo.FindOrAdd(Evento,-1.);
-			if(Ahora>=Anterior && Ahora-Anterior<(Paso?.128:Leve?.45:Mina?.015:.042)) return;
+			if(Ahora>=Anterior && Ahora-Anterior<(Paso?.128:Leve?.45:Evento.EndsWith(TEXT("_Descubre"))?.6:Mina?.015:.042)) return;
 			Anterior=Ahora;
 			if(Mina || Evento==TEXT("Jugador_Herida") || Evento==TEXT("Nido_Fase"))
 				PrioridadHasta=Ahora+(Mina?.78:.36);

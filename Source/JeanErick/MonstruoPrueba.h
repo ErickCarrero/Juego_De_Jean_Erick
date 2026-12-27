@@ -51,6 +51,10 @@ protected:
 	virtual void AlStagger() override;
 	void MostrarAturdimiento(float Altura);
 	float CaidaPolilla=0.f;
+	virtual bool PisaConClip() const override { return bBestia && !EsVoladorVeta(); }
+	/** Salpicadura y sonido de un proyectil al dar en algo. */
+	void Reventar(const FVector& Donde);
+	virtual bool EnAire() const override { return EsVoladorVeta() || Altura>30.f; }
 	virtual bool EnVuelo() const override { for(float V:Vuelo) if(V>0.f) return true; return VidaProyectil>0.f; }
 	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const override;
 	virtual bool Firme() const override { return Despegando(); }
@@ -80,8 +84,12 @@ private:
 	/** Modelos de Arte/Bestias: clips propios por ataque, sin patas procedurales. */
 	bool VestirBestia(const FString& Tipo);
 	void MostrarBestia(float Dt);
+#if !UE_BUILD_SHIPPING
+	void MedirContacto() const;
+#endif
 	bool bBestia=false;
-	float InclinaBestia=0.f, BrilloBestia=1.f;
+	float InclinaBestia=0.f, BrilloBestia=1.f, AvanceBestia=0.f, FasePisada=0.f;
+	bool bEnSalto=false;
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> TintaBestia;
 	void MostrarFauna(float Dt);

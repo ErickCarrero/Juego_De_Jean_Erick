@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "Sistema/DificultadJE.h"
 #include "IdiomaJE.h"
 #include "MenuCocina.h"
 #include "CarretillaJE.h"
@@ -1781,6 +1782,7 @@ void ANaveTiendaBlockout::FallarCuota(APawn* Peon)
 	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your arsenal."):
 		TEXT("La compañía retira su equipo y la cuota vuelve al inicio. Conservas los créditos, las mejoras y el arsenal.");
 	D.Boton=EN?TEXT("Start a new run"):TEXT("Empezar otra partida");
+	D.Filas.Emplace(EN?TEXT("Difficulty"):TEXT("Dificultad"),DificultadJE::Nombre(DificultadJE::Indice()));
 	D.Filas.Emplace(EN?TEXT("Sold this cycle"):TEXT("Vendido en este ciclo"),FString::Printf(TEXT("%d / %d cr"),VentasCiclo,MetaCiclo()));
 	D.Filas.Emplace(EN?TEXT("Cycle reached"):TEXT("Ciclo alcanzado"),FString::FromInt(Ciclo));
 	if(Partida)
@@ -1817,6 +1819,7 @@ void ANaveTiendaBlockout::CelebrarVeta()
 	D.Detalle=EN?TEXT("The queen has fallen and Mara's last message reached Puerto Madera. Her crew can finally rest. The shop stays open and the mine still holds loot, so you can keep playing."):
 		TEXT("La reina ha caído y el último mensaje de Mara llegó a Puerto Madera. Su cuadrilla por fin descansa. La tienda sigue abierta y en la mina queda botín, así que puedes seguir jugando.");
 	D.Boton=EN?TEXT("Keep playing"):TEXT("Seguir jugando");
+	D.Filas.Emplace(EN?TEXT("Difficulty"):TEXT("Dificultad"),DificultadJE::Nombre(DificultadJE::Indice()));
 	D.Filas.Emplace(EN?TEXT("Credits"):TEXT("Créditos"),FString::Printf(TEXT("%d cr"),Creditos));
 	D.Filas.Emplace(EN?TEXT("Quota cycle"):TEXT("Ciclo de cuota"),FString::FromInt(Ciclo));
 	D.Filas.Emplace(EN?TEXT("Dishes served"):TEXT("Platos servidos"),FString::FromInt(ServidosSolo));
