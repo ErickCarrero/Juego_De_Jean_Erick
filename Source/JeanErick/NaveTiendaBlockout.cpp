@@ -1779,7 +1779,7 @@ void ANaveTiendaBlockout::FallarCuota(APawn* Peon)
 	FCierreJE D;
 	D.bFallo=true;
 	D.Titulo=EN?TEXT("QUOTA NOT MET"):TEXT("CUOTA NO CUMPLIDA");
-	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your arsenal."):
+	D.Detalle=EN?TEXT("The company takes back its gear and the quota starts over. You keep your credits, your upgrades and your armory."):
 		TEXT("La compañía retira su equipo y la cuota vuelve al inicio. Conservas los créditos, las mejoras y el arsenal.");
 	D.Boton=EN?TEXT("Start a new run"):TEXT("Empezar otra partida");
 	D.Filas.Emplace(EN?TEXT("Difficulty"):TEXT("Dificultad"),DificultadJE::Nombre(DificultadJE::Indice()));

@@ -98,6 +98,9 @@ FOpcionesJE& FOpcionesJE::Get()
 	if (!bCargadas)
 	{
 		bCargadas = true;
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("IdiomaEN")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="))) O.bIngles=true;
+#endif
 		if (!EnPruebaAutomatica() && GConfig)
 		{
 			GConfig->GetFloat(SeccionOpciones, TEXT("Volumen"), O.Volumen, GGameUserSettingsIni);
@@ -116,9 +119,6 @@ FOpcionesJE& FOpcionesJE::Get()
 			GConfig->GetInt(SeccionOpciones,TEXT("PerfilLuz"),O.PerfilLuz,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Pasos"),O.bPasos,GGameUserSettingsIni);
 			GConfig->GetBool(SeccionOpciones,TEXT("Ingles"),O.bIngles,GGameUserSettingsIni);
-#if !UE_BUILD_SHIPPING
-			if(FParse::Param(FCommandLine::Get(),TEXT("IdiomaEN")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="))) O.bIngles=true;
-#endif
 			GConfig->GetFloat(SeccionOpciones,TEXT("TamanoTexto"),O.TamanoTexto,GGameUserSettingsIni);
 			GConfig->GetInt(SeccionOpciones,TEXT("Dificultad"),O.Dificultad,GGameUserSettingsIni);
 			O.TamanoTexto = FMath::Clamp(O.TamanoTexto, 1.f, 1.3f);
