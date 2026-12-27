@@ -296,6 +296,12 @@ void ANaveExterior::Vestir()
 {
 	for (auto& C : Pieles) if (C) C->DestroyComponent();
 	Pieles.Reset();
+	if (Techo)
+	{
+		Lotes.Remove(Techo);
+		Techo->DestroyComponent();
+		Techo = nullptr;
+	}
 	// Los mecanismos mantienen su pivote original. Solo se sustituyen sus superficies visibles.
 	// Primera nave: reparto oxidado (Arte/Restaurante). Alisio queda guardada como el nivel siguiente.
 	if (ARestauranteJE::NivelNave() == 0 && !FParse::Param(FCommandLine::Get(), TEXT("AlisioOriginal")) && !FParse::Param(FCommandLine::Get(), TEXT("AlisioArcher")) && ArmarReparto()) return;
@@ -375,6 +381,24 @@ bool ANaveExterior::ArmarReparto()
 	{
 		Mallas[i] = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Restaurante/Mallas/SM_L_%s.SM_L_%s"), Partes[i].Nombre, Partes[i].Nombre));
 		if (!Mallas[i]) return false;
+	}
+	if (!Techo)
+	{
+		// El casco oculto acaba en Z=500 y el techo visible llega a 618: sin esto los pies se hundían.
+		Techo = Lote(TEXT("TechoReparto"), MallaExterior(TEXT("Cube")), Cuerpo, FLinearColor::Black, 0.f, 0.f, 1.f);
+		const FVector2D Arco[] = { {392,556}, {383,574}, {321,596}, {196,611}, {0,618} };
+		for (int32 i = 0; i < 4; ++i)
+			for (float S : { -1.f, 1.f })
+				Placa(Techo, FVector2D(Arco[i].X * S, Arco[i].Y), FVector2D(Arco[i + 1].X * S, Arco[i + 1].Y), -369.f, 1338.f, 60.f);
+		CajaExterior(Techo, FVector(-375, 0, 520), FVector(1350, 784, 72));
+		CajaExterior(Techo, FVector(580, 0, 500), FVector(560, 640, 52));
+		CajaExterior(Techo, FVector(560, 0, 549), FVector(190, 260, 46));
+		CajaExterior(Techo, FVector(-300, 0, 720), FVector(520, 96, 160));
+		CajaExterior(Techo, FVector(-850, -130, 646), FVector(150, 170, 80));
+		CajaExterior(Techo, FVector(-870, 110, 662), FVector(120, 130, 104));
+		CajaExterior(Techo, FVector(-740, 170, 635), FVector(90, 110, 58));
+		Techo->SetCollisionProfileName(Casco->GetCollisionProfileName());
+		Techo->SetCollisionEnabled(Casco->GetCollisionEnabled());
 	}
 	for (UInstancedStaticMeshComponent* L : Lotes)
 	{
@@ -467,7 +491,7 @@ void ANaveExterior::FijarPatas(float Valor)
 
 void ANaveExterior::FijarColision(bool bSi)
 {
-	for (UInstancedStaticMeshComponent* L : { Casco.Get(), CascoClaro.Get(), Grafito.Get(), RampaCasco.Get(), PatasMetal.Get() })
+	for (UInstancedStaticMeshComponent* L : { Casco.Get(), CascoClaro.Get(), Grafito.Get(), RampaCasco.Get(), PatasMetal.Get(), Techo.Get() })
 	{
 		if (L)
 		{

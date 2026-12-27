@@ -53,6 +53,7 @@
 #include "JeanErickCharacter.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
+#include "NaveExterior.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -459,6 +460,10 @@ void UKitFilo::BeginPlay()
 	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaPicada")) || FParse::Param(FCommandLine::Get(), TEXT("PruebaCargaF")))
 	{
 		PrepararPruebaCombate();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaTecho")))
+	{
+		PrepararPruebaTecho();
 	}
 	else if (FParse::Param(FCommandLine::Get(), TEXT("PruebaEquipo")))
 	{

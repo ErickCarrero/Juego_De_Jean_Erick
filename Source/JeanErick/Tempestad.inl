@@ -190,7 +190,8 @@ bool UKitFilo::Blink()
 	if(Recorrido.Z<0)
 		if(const FVector Recto=Llegada(FVector(Recorrido.X,Recorrido.Y,0)); FVector::Dist2D(Inicio,Recto)>FVector::Dist2D(Inicio,Fin)) Fin=Recto;
 	if(FVector::Dist(Inicio,Fin)<40 || !C->SetActorLocation(Fin,false,nullptr,ETeleportType::TeleportPhysics)) return false;
-	Mov->Velocity.Z=0;
+	// Hacia arriba conserva lo que quedara de subida: pulsar pronto no resta altura. PROVISIONAL.
+	Mov->Velocity.Z=Recorrido.Z>0 ? FMath::Max(0.,Mov->Velocity.Z) : 0.;
 	if(BlinkRecobrado()) BlinkCargas=2;
 	BlinkCargas=FMath::Max(0,BlinkCargas-1);
 	UltimoBlink=Reloj;
@@ -223,6 +224,53 @@ void UKitFilo::EfectosBlink(FVector Inicio,FVector Fin)
 		Vibrar(.28f,.2f,.09f);
 	}
 	else AudioJE::Mundo(C,TEXT("Archer_Blink"),Fin,.7f);
+}
+
+// -PruebaTecho -ArcherQA: subir desde el muelle al techo de la nave con distintos ritmos de pulsación.
+void UKitFilo::PrepararPruebaTecho()
+{
+	bPrueba=true;
+	struct FIntento { const TCHAR* Nombre; float Arriba,Lado; };
+	static const FIntento Intentos[]={{TEXT("en_lo_alto"),.95f,1.2f},{TEXT("rapido"),.2f,1.1f},{TEXT("tarde"),1.2f,1.5f},{TEXT("sin_segundo"),.5f,-1.f}};
+	Despues(4.f,[this](){ if(!bArcher) ElegirArcher(true); });
+	for(int32 I=0;I<4;++I)
+	{
+		const float T=6.f+I*6.f;
+		const FIntento X=Intentos[I];
+		auto Local=[this](FVector& Donde)->ANaveExterior*
+		{
+			for(TActorIterator<ANaveExterior> N(GetWorld());N;++N)
+				if(!N->IsHidden()){ Donde=N->GetActorTransform().InverseTransformPosition(Personaje()->GetActorLocation()); return *N; }
+			return nullptr;
+		};
+		auto Tocar=[this](){ if(auto* J=Cast<AJeanErickCharacter>(Personaje())){ J->DoJumpStart(); Despues(.05f,[J](){J->DoJumpEnd();}); } };
+		Despues(T,[this,Local](){
+			FVector P;
+			auto* N=Local(P);
+			if(!N) return;
+			PruebaMover=FVector::ZeroVector;
+			const FTransform M=N->GetActorTransform();
+			Personaje()->GetCharacterMovement()->StopMovementImmediately();
+			Personaje()->SetActorLocation(M.TransformPosition(FVector(200,620,110)),false,nullptr,ETeleportType::TeleportPhysics);
+			if(auto* PC=Cast<APlayerController>(Personaje()->GetController())) PC->SetControlRotation(FRotator(-8,M.TransformVector(FVector(0,-1,0)).Rotation().Yaw,0));
+		});
+		Despues(T+.9f,[this,I](){Foto(FString::Printf(TEXT("techo_%d_a"),I));});
+		Despues(T+1.f,Tocar);
+		Despues(T+1.f+X.Arriba,Tocar);
+		const float Avanza=X.Lado>0 ? X.Lado : X.Arriba+.15f;
+		Despues(T+1.f+Avanza-.03f,[this,Local](){ FVector P; if(auto* N=Local(P)) PruebaMover=N->GetActorTransform().TransformVector(FVector(0,-1,0)); });
+		if(X.Lado>0) Despues(T+1.f+X.Lado,Tocar);
+		Despues(T+1.f+Avanza+.32f,[this](){PruebaMover=FVector::ZeroVector;});
+		for(float Paso=0;Paso<2.4f;Paso+=.2f)
+			Despues(T+1.f+Paso,[this,Local,X,Paso](){ FVector P; Local(P); UE_LOG(LogTemp,Display,TEXT("TECHO_PASO %s t=%.1f lado=%.0f pies=%.0f"),X.Nombre,Paso,P.Y,P.Z-96); });
+		Despues(T+4.6f,[this,Local,X,I](){
+			FVector P; Local(P);
+			const float Pies=P.Z-96;
+			UE_LOG(LogTemp,Display,TEXT("TECHO_PRUEBA %s ok=%d pies=%.0f lado=%.0f suelo=%d"),X.Nombre,Pies>700 && Personaje()->GetCharacterMovement()->IsMovingOnGround(),Pies,P.Y,Personaje()->GetCharacterMovement()->IsMovingOnGround());
+			Foto(FString::Printf(TEXT("techo_%d_b"),I));
+		});
+	}
+	Despues(31.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 }
 
 void UKitFilo::OcultarBlink(bool Fuera)
