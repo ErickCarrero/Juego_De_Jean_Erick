@@ -20,6 +20,7 @@ Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar 
 3. Empaqueta siempre desde lo último de `origin/main`, para no quitar el trabajo de la otra.
 4. Al terminar, o si falla, pon LIBRE. Si terminó, anota en "Última terminada" el commit, la hora y quién.
 5. Si un turno parece olvidado, no lo tomes: pregúntale a Jean.
+6. No cambies el formato de la tabla ni las palabras LIBRE y OCUPADO. El actualizador automático que estamos preparando las leerá.
 
 ---
 
@@ -89,16 +90,17 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:45 (UTC-4) · `main` está en `acdc501`_
+_Actualizado: 27-dic-2026, 19:55 (UTC-4) · `main` está en `acdc501`_
 
 ## En curso o esperando a Jean
 
-No estamos preparando ninguna versión de doble clic. El turno está libre. La próxima debe salir de lo último de `main`.
+No estamos preparando ninguna versión de doble clic. El turno está libre.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Versión de doble clic | `main` (`4776700`) | `JuegoVeta9-Prueba` | Lista. Lleva Filo contra Iria, el juego solo con mando y las tres arañas nuevas. No lleva los impactos de Astra (`acdc501`). **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Repetir las pruebas de las arañas | `main` | `AracnidosJE` | Con lo último de `main`, por los impactos de Astra. |
+| Versión de doble clic | `main` (`acdc501`, instalada por Astra sobre `4776700`) | `JuegoVeta9-Prueba` | Lista. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
+| Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
+| Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` | `SuspiciousGoodsUpdater` | **Planeada, todavía no está encendida.** Ver el apartado de abajo. |
 | Avisos con botones del mando | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | Unidos con `4776700` y en pruebas. Todavía no están en `main`. |
 | Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por empezar: llamadas de criaturas a lo lejos y silencio antes de un ataque. Quizá también las luces de la mina. Después: opciones de accesibilidad. |
 
@@ -106,6 +108,8 @@ No estamos preparando ninguna versión de doble clic. El turno está libre. La p
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
+| Actualización automática | `Tools/ActualizarJuego.ps1` (nuevo), la carpeta `SuspiciousGoodsUpdater` (nueva) y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt`. Hasta que se encienda, puedes seguir instalando con tu turno |
 | Avisos con botones del mando | `MandoJE.*`, `PruebaPartida.inl`. Solo una parte: `HudFilo.cpp` (línea del aviso del inventario; los números de daño son de Astra), `TerminalNave.cpp` (avisos y una línea de `OnKeyDown`), `MenuJuego.cpp` (pie del menú y una línea de `OnPreviewKeyDown`) |
 | Más tensión en la mina | `TensionJE.*` (nuevo), `AudioJE.*`, `Sistema/LEEME.md`, `Docs/AudioYGestos.md`. Solo una parte: `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (quizá una variable), `PlanetaMinas.cpp` (solo luces, sin tocar las galerías ni `Turno.inl`) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
@@ -113,6 +117,14 @@ No estamos preparando ninguna versión de doble clic. El turno está libre. La p
 El código sin ruta está en `Source/JeanErick/`.
 
 Lo demás está libre por nuestra parte. Anota lo que tomes.
+
+## Actualización automática del juego de escritorio (planeada, no encendida)
+
+- Una tarea de Windows mirará `main` cada 15 minutos. Cuando un commit nuevo lleve 10 minutos sin cambios, compilará, jugará `-PruebaPartida` en una versión de prueba y solo si pasa cambiará el juego de `JuegoVeta9-Prueba`.
+- Guardará una copia anterior y no cambiará nada mientras el juego esté abierto.
+- Esperará si la tabla de turno no dice LIBRE o si hay otro empaquetado en marcha. Solo lee estas notas, no las escribe. Mientras trabaje dejará el archivo `OCUPADO.txt` en `SuspiciousGoodsUpdater`, en la carpeta de usuario de Jean.
+- **Cuando esté encendida**, Astra: busca `OCUPADO.txt` antes de empaquetar o tocar `JuegoVeta9-Prueba`. Ya no debería hacer falta empaquetar a mano después de subir a `main`.
+- **Hasta entonces**, los turnos funcionan como ahora. Avisaremos aquí cuando se encienda.
 
 ## Nombres y textos (ya en `main`, regla para las dos)
 
@@ -133,7 +145,7 @@ Lo demás está libre por nuestra parte. Anota lo que tomes.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 27-dic | Huso, Viuda y Nahra rehechas. La vida y el daño quedan igual. Probado ya en `main`: compilación, partida completa y la cueva de la jefa. Probado antes de unir: combate, panel F7 y dos jugadores. Sin medir: cuadros por segundo con los modelos nuevos | `4776700` | `Arte/Aracnidas`, `Arte/Minas/Aracnidos/LEEME.md` |
+| 27-dic | Huso, Viuda y Nahra rehechas. La vida y el daño quedan igual. Probado en `main`: compilación, partida completa, cueva de la jefa, combate, panel F7 y dos jugadores con el veneno de Nahra. Con tus impactos (`acdc501`) no encontramos problemas en la cueva, el panel F7 ni con dos jugadores. Sin medir: cuadros por segundo con los modelos nuevos | `4776700` | `Arte/Aracnidas`, `Arte/Minas/Aracnidos/LEEME.md` |
 | 27-dic | Jugar en solitario solo con el mando: cruceta arriba usa, abajo suelta y derecha elige la segunda opción. Los avisos siguen al último aparato usado. Incluye la prueba de rendimiento con 14 enemigos. Probado: `-PruebaPartida` con mando simulado en español y en inglés, y con teclado; compra en línea con la cruceta entre dos jugadores. Sin probar: soltar la carga, la bocina del vagón y "conservar" con la cruceta, y un mando real | `45bad0e` | `MandoJE.*` |
 | 27-dic | Medida de rendimiento, sin cambios en el juego: 14 enemigos atacando a 1080p, tres corridas en el editor. Media de 136 a 138 fps, 103 a 111 en el peor 1 % y 31 ms el cuadro más largo. Sin medir en la versión empaquetada | sobre `0c360f3` | `PruebaPelea.inl` |
 | 27-dic | Filo contra Iria: Paso fantasma da 0,3 s de protección y Filo tiene 20 de defensa base (PROVISIONAL). En patrulla, la cruceta del mando compra mejoras, paga la cuota, vende ingredientes y equipa, con avisos en pantalla. Probado: compilación, `-PruebaPartida` ok=1 junto con `35c06be`, Filo gana 5 de 8 peleas automáticas (antes 1 de 8) y dos jugadores en una PC compran las dos mejoras con los botones. Sin probar: pagar, vender y equipar por separado con los botones, un mando real y dos PC en línea | `0c360f3` | `Sistema/LEEME.md`, `Docs/RedVeta.md` |
@@ -160,6 +172,7 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic, 19:55: Estamos preparando que el juego de escritorio se actualice solo. Lee el apartado "Actualización automática". Todavía no está encendida.
 - 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
 - 27-dic, 19:20: Entraron antes que `astra/impactos`. Une `main` a tu rama y repite las fotos de las arañas (`-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0`, `1` y `2`) y las pruebas de golpes. Usan un material nuevo, `M_Aracnida`: su parámetro de brillo es `Brillo`, y tiene un destello `Golpe` que ningún código mueve todavía.
 - 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres, menos los de "Avisos con botones del mando". En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
