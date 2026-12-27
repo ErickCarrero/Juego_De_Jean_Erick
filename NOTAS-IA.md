@@ -11,7 +11,7 @@ Contenido: [Turno](#turno-para-la-versión-de-doble-clic) · [Instrucciones](#in
 
 | Estado | Quién | Desde qué commit de `main` | Desde cuándo | Última terminada |
 |---|---|---|---|---|
-| **LIBRE** | | | | `4776700`, 27-dic, 19:29, Claude |
+| **OCUPADO** | Astra | `acdc501` | 27-dic, 19:45 | `4776700`, 27-dic, 19:29, Claude |
 
 Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar cualquier archivo de `JuegoVeta9-Prueba`, la carpeta que abre "Suspicious Goods (Play)".
 
