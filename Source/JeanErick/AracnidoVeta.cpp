@@ -50,8 +50,8 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	const bool Toxica=Casta==ECasta::Viuda;
 	Perfil->Nombre=FText::FromString(Jefa?TEXT("NAHRA · MATRIARCA DE LA SIMA"):Toxica?TEXT("Viuda de cobre"):TEXT("Huso"));
 	Perfil->Tipo=Jefa?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::Normal;
-	Perfil->VidaMax=Jefa?2500.f:Toxica?100.f:125.f;
-	Perfil->Velocidad=Jefa?395: Toxica?370:410;
+	Perfil->VidaMax=Jefa?2500.f:Toxica?95.f:110.f;
+	Perfil->Velocidad=Jefa?395: Toxica?340:355;
 	Perfil->RadioCuerpo=Jefa?145:42;
 	Perfil->AltoCuerpo=Jefa?316:91;
 	Perfil->AlturaBarra=Jefa?352:113;
@@ -67,7 +67,7 @@ void AAracnidoVeta::LlenarDatosPorDefecto(UDatosEnemigoJE* Perfil) const
 	Perfil->Territorio=Jefa?0:Toxica?4500:5500;
 	Perfil->Aguante=Jefa?480:54;
 	Perfil->ResistenciaEmpuje=Jefa?.94f:.32f;
-	Perfil->PausaEntreAtaques=FVector2D(.7,1.2);
+	Perfil->PausaEntreAtaques=Jefa ? FVector2D(.7,1.2) : FVector2D(1.1,1.8);
 	Perfil->ColorSangre=Jefa || Toxica ? FLinearColor(.2f,.62f,.03f) : FLinearColor(.03f,.34f,.5f);
 	auto& Mordida=Perfil->Ataques.AddDefaulted_GetRef();
 	Mordida.Nombre=TEXT("Quelíceros");
