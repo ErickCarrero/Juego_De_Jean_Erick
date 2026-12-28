@@ -1,4 +1,7 @@
 #include "CocinaViva.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 #include "AudioJE.h"
 #include "IdiomaJE.h"
@@ -170,6 +173,92 @@ void ACocinaViva::BeginPlay()
 	Resplandor->SetIntensity(0);
 	Resplandor->RegisterComponent();
 	UltimoPlato=GetActorTransform().TransformPosition(PlatoFogon);
+}
+
+void ACocinaViva::MontarDespiece()
+{
+	if(auto* Sala=FindComponentByClass<UBoxComponent>())
+	{
+		Sala->SetBoxExtent(FVector(1220,665,260));
+		Sala->SetRelativeLocation(FVector(85,-2040,235));
+	}
+	auto Colocar=[this](const TCHAR* Nombre,FVector Pos,float Giro,float Escala)
+	{
+		auto* C=Pieza(Nombre);
+		C->SetRelativeTransform(FTransform(FRotator(0,Giro,0),Pos,FVector(Escala)));
+		C->SetVisibility(true);
+		return C;
+	};
+	const TCHAR* Fundidor=TEXT("/Game/Distrito/Forja/SM_D_F9SiroFundidor.SM_D_F9SiroFundidor");
+	const TCHAR* Polilla=TEXT("/Game/Distrito/Forja/SM_D_F9SiroPolilla.SM_D_F9SiroPolilla");
+	for(int S:{-1,1})
+	{
+		const FVector P(-1040,-2070+S*313,2);
+		Colocar(TEXT("Incubadora"),P,-90,1.86f);
+		Colocar(TEXT("Cultivo"),FVector(-874,-2070+S*526,116),90*S,1.48f);
+		auto& Cuba=Cubas.AddDefaulted_GetRef();
+		Cuba.Centro=P+FVector(0,0,156);
+		Cuba.Aire=Colocar(TEXT("Esporas"),Cuba.Centro,-90,1.65f);
+		auto* C=Colocar(S<0?Fundidor:Polilla,Cuba.Centro,0,1);
+		Cuba.Muestra=C;
+		if(UStaticMesh* Modelo=C->GetStaticMesh())
+		{
+			const auto B=Modelo->GetBounds();
+			const double Tam=54./FMath::Max(.01,B.BoxExtent.Size2D());
+			const FQuat R=FRotator(-13,S*28,S*23).Quaternion();
+			C->SetRelativeTransform(FTransform(R,Cuba.Centro-R.RotateVector(B.Origin*Tam),FVector(Tam)));
+		}
+	}
+	auto* Especimen=Colocar(Fundidor,FVector::ZeroVector,0,1);
+	if(UStaticMesh* Modelo=Especimen->GetStaticMesh())
+	{
+		const FQuat R=FRotator(0,90,90).Quaternion();
+		const auto B=Modelo->GetBounds().TransformBy(FTransform(R));
+		const double Tam=FMath::Min(44./FMath::Max(.01,B.BoxExtent.X),87./FMath::Max(.01,B.BoxExtent.Y));
+		Especimen->SetRelativeTransform(FTransform(R,FVector(-678,-2059,105+B.BoxExtent.Z*Tam)-B.Origin*Tam,FVector(Tam)));
+	}
+#if !UE_BUILD_SHIPPING
+	if(FParse::Param(FCommandLine::Get(),TEXT("DespieceQA")))
+	{
+		for(int I=0;I<=6;++I)
+		{
+			FTimerHandle H;
+			GetWorldTimerManager().SetTimer(H,FTimerDelegate::CreateWeakLambda(this,[this,I]()
+			{
+				auto* PC=GetWorld()->GetFirstPlayerController();
+				if(!PC || !PC->GetPawn()) return;
+				if(I==6){ PC->ConsoleCommand(TEXT("quit")); return; }
+				if(I%2)
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Sala%d.png"),I),true,false);
+					return;
+				}
+				const FTransform T=GetActorTransform();
+				auto W=[T](FVector P){return T.TransformPosition(P);};
+				APawn* J=PC->GetPawn();
+				const FVector Pos=I==0?FVector(50,-2060,104):I==2?FVector(-394,-1850,104):FVector(-1990,-2420,104);
+				const FRotator Rot=T.Rotator()+FRotator(0,I==0?180:I==2?219:19,0);
+				J->SetActorLocationAndRotation(W(Pos),Rot,false,nullptr,ETeleportType::TeleportPhysics);
+				PC->SetControlRotation(Rot+FRotator(-9,0,0));
+				if(I==0)
+				{
+					const FVector Ruta[]={{430,-2070,104},{-395,-2070,104},{-395,-1780,104},{-879,-1780,104},{-879,-2360,104},{-395,-2360,104},{-395,-2070,104}};
+					int Fallos=0;
+					for(int K=1;K<(int)UE_ARRAY_COUNT(Ruta);++K)
+					{
+						FHitResult Hit;
+						if(GetWorld()->SweepSingleByChannel(Hit,W(Ruta[K-1]),W(Ruta[K]),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(42,90),FCollisionQueryParams(NAME_None,false,J)))
+						{
+							++Fallos;
+							UE_LOG(LogTemp,Warning,TEXT("DESPIECE tramo=%d %s %s"),K,*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()));
+						}
+					}
+					UE_LOG(LogTemp,Display,TEXT("DESPIECE_QA fallos=%d"),Fallos);
+				}
+			}),6.f+I*2.f,false);
+		}
+	}
+#endif
 }
 
 void ACocinaViva::EndPlay(const EEndPlayReason::Type Motivo)

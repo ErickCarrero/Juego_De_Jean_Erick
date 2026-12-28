@@ -18,6 +18,7 @@ class JEANERICK_API ACocinaViva : public AActor
 public:
 	ACocinaViva();
 	/** Fases: 0 libre, 1 preparado, 2 al fuego o batiendo, 4 espera el gesto, 5 segundo fuego, 6 por emplatar, 3 listo para servir. */
+	void MontarDespiece();
 	void Mostrar(int32 Fase,int32 Plato,ACharacter* Cocinero);
 	FVector LugarPlato() const { return UltimoPlato; }
 	static UStaticMesh* Comida(int32 Plato);

@@ -60,8 +60,9 @@ AMuestraVendible* ANaveTiendaBlockout::SacarDelMorral()
 	return M;
 }
 
-bool ANaveTiendaBlockout::EnSalaCocina(const FVector& Local)
+bool ANaveTiendaBlockout::EnSalaCocina(const FVector& Local) const
 {
+	if(Restaurante.IsValid() && Local.X>-1165 && Local.X<=-165 && Local.Y<-1470 && Local.Y>-2670) return true;
 	return Local.X>-165 && Local.X<1335 && Local.Y<-990 && Local.Y>-2700;
 }
 
