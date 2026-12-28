@@ -1,6 +1,10 @@
 #include "CocinaViva.h"
 
 #include "AudioJE.h"
+#include "IdiomaJE.h"
+#include "Components/BoxComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "KitFilo.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
@@ -54,6 +58,88 @@ UStaticMeshComponent* ACocinaViva::Pieza(const TCHAR* Nombre,UMaterialInterface*
 void ACocinaViva::BeginPlay()
 {
 	Super::BeginPlay();
+	// El volumen afecta a la cámara que cruza el umbral, nunca a la sala de clientes.
+	auto* Sala=NewObject<UBoxComponent>(this);
+	Sala->SetupAttachment(GetRootComponent());
+	Sala->InitBoxExtent(FVector(720,665,260));
+	Sala->SetRelativeLocation(FVector(585,-2040,235));
+	Sala->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Sala->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Sala->SetGenerateOverlapEvents(false);
+	Sala->SetCanEverAffectNavigation(false);
+	Sala->SetHiddenInGame(true);
+	Sala->RegisterComponent();
+	auto* Ambiente=NewObject<UPostProcessComponent>(this);
+	Ambiente->SetupAttachment(Sala);
+	Ambiente->bUnbound=false;
+	Ambiente->Priority=18.f;
+	Ambiente->BlendWeight=.42f;
+	Ambiente->BlendRadius=175.f;
+	auto& Lab=Ambiente->Settings;
+	Lab.bOverride_AutoExposureBias=true;
+	Lab.AutoExposureBias=-1.35f;
+	Lab.bOverride_SceneColorTint=true;
+	Lab.SceneColorTint=FLinearColor(.54f,.83f,.74f);
+	Lab.bOverride_ColorGainShadows=true;
+	Lab.ColorGainShadows=FVector4(.68,.94,1,.83);
+	Lab.bOverride_VignetteIntensity=true;
+	Lab.VignetteIntensity=.48f;
+	Ambiente->RegisterComponent();
+	auto Decorar=[this](const TCHAR* Nombre,FVector Pos,float Giro,float Escala)
+	{
+		auto* Objeto=Pieza(Nombre);
+		Objeto->SetRelativeTransform(FTransform(FRotator(0,Giro,0),Pos,FVector(Escala)));
+		Objeto->SetVisibility(true);
+		return Objeto;
+	};
+	Decorar(TEXT("Acceso"),FVector(585,-1203,391),0,.90f);
+	auto* Placa=NewObject<UTextRenderComponent>(this);
+	Placa->SetupAttachment(GetRootComponent());
+	Placa->SetRelativeLocationAndRotation(FVector(585,-1196,391),FRotator(0,90,0));
+	Placa->SetHorizontalAlignment(EHTA_Center);
+	Placa->SetVerticalAlignment(EVRTA_TextCenter);
+	Placa->SetText(FText::FromString(IdiomaJE::Ingles()?TEXT("STAFF ONLY"):TEXT("SOLO PERSONAL")));
+	Placa->SetTextRenderColor(FColor(255,172,87));
+	Placa->SetWorldSize(16);
+	Placa->RegisterComponent();
+	for(int I=0;I<2;++I)
+	{
+		const FVector P(1211,I?-1754:-2166,102.6);
+		Decorar(TEXT("Incubadora"),P,90,.88f);
+		Decorar(TEXT("Cultivo"),P+FVector(-13,I?65:-65,0),I?113:65,I?.93f:.76f);
+		auto& Cuba=Cubas.AddDefaulted_GetRef();
+		Cuba.Centro=P+FVector(0,0,74);
+		Cuba.Aire=Decorar(TEXT("Esporas"),P+FVector(0,0,37),90,.84f);
+		auto* C=Decorar(I?TEXT("/Game/Distrito/Forja/SM_D_F9SiroFundidor.SM_D_F9SiroFundidor"):
+			TEXT("/Game/Distrito/Forja/SM_D_F9SiroPolilla.SM_D_F9SiroPolilla"),Cuba.Centro,180,1);
+		Cuba.Muestra=C;
+		if(UStaticMesh* Modelo=C->GetStaticMesh())
+		{
+			const FBoxSphereBounds B=Modelo->GetBounds();
+			const double Tam=25./FMath::Max(0.01,B.BoxExtent.Size2D());
+			const FQuat R=FRotator(I?-12:8,160,I?-16:10).Quaternion();
+			C->SetRelativeTransform(FTransform(R,Cuba.Centro-R.RotateVector(B.Origin*Tam),FVector(Tam)));
+		}
+		auto* Luz=NewObject<UPointLightComponent>(this);
+		Luz->SetupAttachment(GetRootComponent());
+		Luz->SetRelativeLocation(P+FVector(-19,0,41));
+		Luz->SetIntensityUnits(ELightUnits::Candelas);
+		Luz->SetLightColor(I?FLinearColor(.66f,.035f,.48f):FLinearColor(.015f,1.f,.57f));
+		Luz->SetAttenuationRadius(230);
+		Luz->SetCastShadows(false);
+		Luz->SetIntensity(2.3f);
+		Luz->RegisterComponent();
+		// Luces de lectura: alcance corto para no lavar el fondo de las cubas.
+		auto* Lector=NewObject<UPointLightComponent>(this);
+		Lector->SetupAttachment(GetRootComponent());
+		Lector->SetRelativeLocation(FVector(1195,I?-1570:-2350,236));
+		Lector->SetIntensityUnits(ELightUnits::Candelas);
+		Lector->SetLightColor(FLinearColor(.68f,1.f,.93f));
+		Lector->SetAttenuationRadius(145);
+		Lector->SetCastShadows(false);
+		Lector->SetIntensity(4.5f);
+		Lector->RegisterComponent();
+	}
 	for(const TCHAR* N:{TEXT("Tabla"),TEXT("Cuchillo"),TEXT("Parrilla"),TEXT("Olla"),TEXT("Sarten"),TEXT("Cuchara"),TEXT("Espatula"),TEXT("Jarra"),TEXT("Tapa"),TEXT("Aspas"),
 		TEXT("Hongo"),TEXT("Huevo"),TEXT("Brasa"),TEXT("Caldo"),TEXT("Revuelto"),TEXT("Asado"),TEXT("Jugo0"),TEXT("Jugo1"),TEXT("Jugo3")}) Cosas.Add(N,Pieza(N));
 	auto* Vapor=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Cocina/M_Vapor.M_Vapor"));
@@ -217,6 +303,19 @@ void ACocinaViva::Acomodar(float Dt)
 void ACocinaViva::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	for(int I=0;I<Cubas.Num();++I)
+	{
+		const auto& Cuba=Cubas[I];
+		if(!Cuba.Aire->WasRecentlyRendered(.3f) && !Cuba.Muestra->WasRecentlyRendered(.3f)) continue;
+		const float TiempoCuba=GetWorld()->GetTimeSeconds()+I*2.6f;
+		const float Ciclo=FMath::Frac(TiempoCuba*.32f);
+		Cuba.Aire->SetRelativeLocation(Cuba.Centro+FVector(0,0,-44+32*Ciclo));
+		if(UStaticMesh* Modelo=Cuba.Muestra->GetStaticMesh())
+		{
+			const FVector Centro=Cuba.Centro+FVector(0,0,3.2*FMath::Sin(TiempoCuba*1.7f));
+			Cuba.Muestra->SetRelativeLocation(Centro-Cuba.Muestra->GetRelativeTransform().TransformVector(Modelo->GetBounds().Origin));
+		}
+	}
 	if(FaseActual<0) return;
 	Antes=T;
 	T+=Dt;
