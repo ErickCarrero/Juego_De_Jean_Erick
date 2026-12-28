@@ -2733,7 +2733,7 @@ void AExploradorVeta::Tick(float Dt)
 			{
 				if(Desfase>600)
 				{
-					Cuerpo->SetBase(static_cast<UPrimitiveComponent*>(nullptr));
+					Cuerpo->SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
 					Cuerpo->GetCharacterMovement()->StopMovementImmediately();
 				}
 				Cuerpo->SetActorLocation(UbicacionFilo,false,nullptr,ETeleportType::TeleportPhysics);
