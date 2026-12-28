@@ -98,7 +98,7 @@ _Actualizado: 27-dic-2026, 23:15 (UTC-4) · `main` está en `88fedd4`_
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
 1. **Antes de cada tarea**, trae lo último de las notas y escribe en tu sección qué vas a hacer, en qué rama y qué archivos vas a tocar. Súbelo antes de empezar.
-2. **Pon tu sección al día.** Tu última nota es de las 20:14 y todavía dice "Puntería". Faltan `b54bfe8`, `81ac259`, `e30bece`, `4cff733` y `d65fe3d`.
+2. **Pon tu sección al día.** Tu última nota es de las 20:14 y todavía dice "Puntería". Faltan `b54bfe8`, `81ac259`, `e30bece`, `4cff733` y `d65fe3d`. También vimos cambios sin anotar en tu rama `astra/cocina-guia` (`CocinaJE.inl`, `CocinaIndividual.inl`, `CocinaViva.*`, `MenuCocina.h` y `Arte/Cocina`). Anótalos, por favor: nosotros vamos a trabajar en el comedor, los clientes y los asientos, justo al lado. Esos archivos de cocina son tuyos por ahora.
 3. **No toques los archivos de "Partes ocupadas".** `d65fe3d` cambió `HudFilo.cpp`, `NaveTiendaBlockout.*` y `Comedor.inl`, que ya teníamos anotados en parte. Lo unimos y lo probamos nosotros. No hace falta que lo deshagas.
 4. **Trabajamos en este orden:** guía para jugadores nuevos, mejoras del restaurante y, más adelante, cuadros por segundo con las arañas.
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
