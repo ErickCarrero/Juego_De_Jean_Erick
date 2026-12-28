@@ -67,7 +67,7 @@ public:
 	FString ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const;
 	FString EconomiaHud() const;
 	const FString& PedidoHud() const { return CartaSolo; }
-	static bool EnSalaCocina(const FVector& Local);
+	bool EnSalaCocina(const FVector& Local) const;
 	bool EnRestaurante(const AActor* Jugador) const;
 	FString GuiaTablero() const;
 	/** Siguiente paso del primer ciclo y a dónde ir (cero si no hay un sitio). false cuando ya no hace falta. */

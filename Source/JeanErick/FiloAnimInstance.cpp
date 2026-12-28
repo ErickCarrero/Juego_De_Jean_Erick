@@ -420,10 +420,10 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	bRaizMontaje = RootMotionMode == ERootMotionMode::RootMotionFromMontagesOnly && GetRootMotionMontageInstance() != nullptr;
 	const UKitFilo* Kit = C->FindComponentByClass<UKitFilo>();
 	// Con la hoja fuera Filo corre rápido con la espada atrás. La postura ninja entera es solo con la katana guardada.
-	const auto* EquipoNinja = Kit && !Kit->EsArcher() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+	const auto* EquipoNinja = Kit && Kit->EsFilo() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
 	const bool bNinja = EquipoNinja && EquipoNinja->EstaEnvainada() && !Kit->Trabajo.bPlato;
 	PesoNinja = FMath::Lerp(PesoNinja, bNinja ? 1.f : 0.f, 1.f-FMath::Exp(-9.f*Dt));
-	const bool bFilo = Kit && !Kit->EsArcher();
+	const bool bFilo = Kit && Kit->EsFilo();
 	// Filo corre con sus dos carreras completas (ninja o katana en la mano). Archer conserva la busqueda.
 	bBusquedaSprint = bBusquedaActiva && !bFilo;
 	PesoDosManos = bFilo ? 1.f : 0.f;
@@ -438,7 +438,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Vaina = Kit ? Kit->GestoVaina() : 0.f;
 	// Base del torso antes de los slots. Los montajes entran y salen sobre
 	// la carrera sin obligar al brazo a pasar por la pose desarmada.
-	const auto* Equipo=Kit && !Kit->EsArcher() && Kit->EnArmas() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
+	const auto* Equipo=Kit && Kit->EsFilo() && Kit->EnArmas() ? C->FindComponentByClass<UComponenteEquipoJE>() : nullptr;
 	const bool PuedeLlevar=Equipo && !Equipo->EstaEnvainada() && !Kit->bEmpujaCarga && !Kit->ManosOcupadas()
 		&& !Kit->EnGuardia() && !Kit->EnCirculo();
 	const float Frente=FVector::DotProduct(V.GetSafeNormal2D(),C->GetActorForwardVector());
@@ -453,7 +453,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	// Al soltar el control durante un corte, terminar de frenar antes de plantar los pies.
 	const float PesoObj = bRaizMontaje ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
 	// Liberar las piernas antes del primer contacto al arrancar durante un corte.
-	const bool bCorteMovil=bMontaje && !bRaizMontaje && Kit && !Kit->EsArcher();
+	const bool bCorteMovil=bMontaje && !bRaizMontaje && Kit && Kit->EsFilo();
 	const float Respuesta=PesoObj>PesoSoloTorso ? (bCorteMovil ? 32.f : 17.f) : (bCorteMovil ? 14.f : 10.f);
 	PesoSoloTorso=FMath::Lerp(PesoSoloTorso,PesoObj,1.f-FMath::Exp(-Respuesta*Dt));
 
@@ -500,7 +500,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		const float VelMano = FMath::Min(3000.f,float(FVector::Dist(ManoArma,ManoPrevia))/Dt);
 		ManoPrevia = ManoArma;
 		const UAnimMontage* Golpe = GetCurrentActiveMontage();
-		const bool bCorte = bEnSuelo && Golpe && Kit && Kit->EnArmas() && (!Kit->EsArcher() || Golpe->GetName().Contains(TEXT("Daga")));
+		const bool bCorte = bEnSuelo && Golpe && Kit && Kit->EnArmas() && (Kit->EsFilo() || Golpe->GetName().Contains(TEXT("Daga")));
 		// Los clips de Arte/Katana ya traen la cadera baja en el contacto.
 		const float MetaGolpe = bCorte && !bRaizMontaje ? FMath::SmoothStep(260.f,1050.f,VelMano)*(1.f-.5f*FMath::SmoothStep(60.f,300.f,Velocidad)) : 0.f;
 		PesoGolpe = FMath::Lerp(PesoGolpe,MetaGolpe,1.f-FMath::Exp(-(MetaGolpe>PesoGolpe ? 24.f : 5.5f)*Dt));

@@ -217,11 +217,21 @@ public:
 	/** 1 al recibir un golpe y baja a 0. */
 	float DestelloDano() const { return Destello; }
 	// Estados que el HUD muestra como efectos activos.
-	bool ElegirArcher(bool Nuevo);
+	bool ElegirArcher(bool Nuevo) { return ElegirPersonaje(Nuevo ? 1 : 0); }
+	/** 0 Filo, 1 Archer, 2 Vado (PROVISIONAL, fuera de la patrulla online). */
+	bool ElegirPersonaje(int32 Cual);
+	int32 IdPersonaje() const { return bArcher ? 1 : bVado ? 2 : 0; }
+	bool EsVado() const { return bVado; }
+	bool EsFilo() const { return !bArcher && !bVado; }
+	/** Rumbo, la pasiva de Vado. Clase: 0 companero, 1 carga, 2 salida. */
+	struct FMarcaRumbo { FVector Sitio; int32 Clase; const TCHAR* Nombre; };
+	void RumboVado(TArray<FMarcaRumbo>& Salida) const;
+	bool DesvioAbierto() const;
+	int32 DevueltasQA() const;
 	static constexpr float PotenciaFilo = 2.8f;
 	static constexpr float CorteBase = 20.f;
 	static constexpr float FlechaBase = 32.f;
-	float AtaquePrimario() const { return bArcher ? FlechaBase : PotenciaFilo * CorteBase; }
+	float AtaquePrimario() const { return bArcher ? FlechaBase : bVado ? 40.f : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
 	// El arco pasa a la espalda cuando la izquierda hace otra cosa.
 	bool ArcoGuardado() const;
@@ -275,6 +285,9 @@ private:
 	bool BAnterior=false;
 	uint32 UltimosGolpesSocial=0;
 	TWeakObjectPtr<class UAudioComponent> CuerdaArco;
+	bool bVado=false;
+	TSharedPtr<struct FEstadoVado> Vado;
+	friend struct FEstadoVado;
 	bool bArcher=false, Tensando=false;
 	float CargaArco=0, HastaDaga=0, DuracionArco=0;
 	float FinSueltaVisual=-1.f;

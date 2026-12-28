@@ -51,6 +51,10 @@ namespace
 
 	UStaticMesh* Malla(const TCHAR* Nombre)
 	{
+		if (!FCString::Strcmp(Nombre, TEXT("Edificio")))
+			return LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Nave/Cocina/SM_L_Anexo.SM_L_Anexo"));
+		if (!FCString::Strcmp(Nombre, TEXT("Despiece")))
+			return LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Nave/Cocina/SM_L_Despiece.SM_L_Despiece"));
 		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Restaurante/Mallas/SM_L_%s.SM_L_%s"), Nombre, Nombre));
 	}
 }
@@ -130,7 +134,7 @@ ARestauranteJE* ARestauranteJE::Crear(ANaveTiendaBlockout* Tienda)
 	// Cada partida empieza sin compras; luego se aplican las guardadas.
 	CompradoLocal = CompradoNave = 0;
 	if (!Tienda || FParse::Param(FCommandLine::Get(), TEXT("TiendaSinPlataforma"))) return nullptr;
-	for (const TCHAR* N : { TEXT("Edificio"), TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta"), TEXT("Bajos"), TEXT("Baranda") })
+	for (const TCHAR* N : { TEXT("Edificio"), TEXT("Despiece"), TEXT("Letrero"), TEXT("Autoservicio"), TEXT("Cubierta"), TEXT("Bajos"), TEXT("Baranda") })
 		if (!Malla(N)) return nullptr;
 	FActorSpawnParameters P;
 	P.Owner = Tienda;
@@ -227,6 +231,24 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	}
 
 	Poner(TEXT("Edificio"), FVector::ZeroVector);
+	Poner(TEXT("Despiece"), FVector::ZeroVector);
+	// Anexo oeste: suelo continuo con el pase y un pasillo a cada lado de la mesa.
+	Forja::Limite(this, FVector(-665,-2070,-10), FVector(1000,1240,24));
+	Forja::Limite(this, FVector(-665,-2070,524), FVector(1000,1240,24));
+	Forja::Limite(this, FVector(-665,-2070,52), FVector(166,322,104));
+	Forja::Limite(this, FVector(-200,-2070,450), FVector(67,640,125));
+	Forja::Limite(this, FVector(-665,-2070,400), FVector(170,170,220));
+	Luz(FVector(-665,-2070,255), FLinearColor(.55f,1.f,.9f), 55, 425);
+	Luz(FVector(-943,-2070,332), FLinearColor(1,.018f,.035f), 64, 513);
+	for (int S : {-1,1})
+	{
+		Forja::Limite(this, FVector(-200,-2070+S*460,254), FVector(62,312,508));
+		Forja::Limite(this, FVector(-665,-2070+S*535,58), FVector(594,132,116));
+		Forja::Limite(this, FVector(-1040,-2070+S*313,174), FVector(162,209,348));
+		Forja::Limite(this, FVector(-665,-2070+S*608,254), FVector(1000,38,508));
+		Luz(FVector(-665,-2070+S*420,245), FLinearColor(.26f,.64f,.82f), 24, 335);
+		Luz(FVector(-942,-2070+S*313,160), S<0?FLinearColor(.06f,1,.66f):FLinearColor(.8f,.06f,.35f), 32, 320);
+	}
 	Poner(TEXT("Letrero"), FVector::ZeroVector);
 	Poner(TEXT("Autoservicio"), FVector::ZeroVector);
 	Poner(TEXT("Cubierta"), FVector::ZeroVector, 0, false);
@@ -241,7 +263,7 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	Poner(TEXT("MesaPatio"), FVector(-3340, 860, 0));
 	Poner(TEXT("MesaPatio"), FVector(-3010, 1230, 0), 25);
 	Poner(TEXT("MesaPatio"), FVector(-3420, 1340, 0), 50);
-	Poner(TEXT("Trastos"), FVector(-420, -1790, 0));
+	Poner(TEXT("Trastos"), FVector(-1420, -1790, 0));
 	struct FFarola { FVector P; float G; };
 	for (const FFarola& F : { FFarola{ FVector(-4150, 600, 0), 180 }, FFarola{ FVector(-4150, -600, 0), 180 }, FFarola{ FVector(-2700, 2450, 0), -90 }, FFarola{ FVector(-6350, 1500, 0), 0 }, FFarola{ FVector(1900, 2450, 0), -90 } })
 	{
@@ -259,13 +281,13 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	Muro(-2540, -2420, 215, 1450); Muro(-2540, -2420, -1450, -215);
 	Muro(-2500, 2500, 1370, 1460); Muro(2440, 2520, -1450, 1450);
 	Muro(-2500, -260, -1460, -1370); Muro(1430, 2500, -1460, -1370);
-	Muro(-275, -180, -2800, -1400); Muro(1350, 1440, -2800, -1400); Muro(-260, 1430, -2812, -2700);
+	Muro(-1275, -1165, -2800, -1400); Muro(1350, 1440, -2800, -1400); Muro(-1260, 1430, -2812, -2700);
 	Forja::Limite(this, FVector(-2480, 0, 560), FVector(130, 460, 290));
 	Forja::Limite(this, FVector(0, 0, 680), FVector(5000, 2900, 60));
-	Forja::Limite(this, FVector(585, -2100, 680), FVector(1690, 1400, 60));
+	Forja::Limite(this, FVector(85, -2100, 680), FVector(2690, 1400, 60));
 	for (const FVector& P : { FVector(-3340, 860, 0), FVector(-3010, 1230, 0), FVector(-3420, 1340, 0) }) Forja::Limite(this, P + FVector(0, 0, 40), FVector(110, 110, 80));
 	for (float X : { -520.f, 520.f }) for (float Y : { -520.f, 520.f }) Forja::Limite(this, Terraza + FVector(X, Y, 60), FVector(80, 80, 120));
-	Forja::Limite(this, FVector(-420, -1810, 60), FVector(150, 560, 130));
+	Forja::Limite(this, FVector(-1420, -1810, 60), FVector(150, 560, 130));
 	Forja::Limite(this, FVector(1790, -2830, 170), FVector(270, 170, 340));
 	Forja::Limite(this, FVector(585, -2870, 40), FVector(880, 50, 80));
 	// Borde: la baranda se ve, el muro invisible llega más alto que un doble Blink desde el techo de la nave. Las esquinas van a 45 grados.

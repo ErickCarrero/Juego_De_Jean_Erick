@@ -19,7 +19,7 @@ FInfoDanoJE ULibreriaCombateJE::CalcularDano(AActor* Atacante, float DanoBase, F
 		if(auto* Equipo=Atacante->FindComponentByClass<UComponenteEquipoJE>();Equipo && Equipo->Lleva(4))
 			Info.Cantidad*=1.20f;
 	// Una sola vez para katana, habilidades y contraataques, antes de equipo y críticos.
-	if (const auto* Kit = Atacante ? Atacante->FindComponentByClass<UKitFilo>() : nullptr; Kit && !Kit->EsArcher())
+	if (const auto* Kit = Atacante ? Atacante->FindComponentByClass<UKitFilo>() : nullptr; Kit && Kit->EsFilo())
 	{
 		Info.Cantidad *= UKitFilo::PotenciaFilo;
 	}
