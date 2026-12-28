@@ -29,7 +29,7 @@ namespace
 			 TEXT("2 s   /   oculto"),TEXT("INVISIBILIDAD"),
 			 TEXT("Arroja un frasco a tus pies. El velo comienza al estallar el humo, medio segundo después de pulsar. Los enemigos pierden tu rastro."),
 			 TEXT("Sigues recibiendo daño de proyectiles en vuelo y zonas peligrosas. Sal de la línea de fuego.")},
-			{TEXT("U_Arco"),TEXT("Carcaj elemental"),TEXT("Alterna entre rayo y fuego."),TEXT("Libre"),
+			{TEXT("U_Carcaj"),TEXT("Carcaj elemental"),TEXT("Alterna entre rayo y fuego."),TEXT("Libre"),
 			 JE_FORMATO("%d saltos   /   %.0f%%", "%d jumps   /   %.0f%%",Saltos,100*Fraccion),TEXT("RAYO   +   FUEGO"),
 			 JE_FORMATO("Cada rayo salta hasta 6,5 m al rival visible más cercano sin repetir blanco. El fuego causa %.0f de daño cada 0,5 s durante 3 s.", "Lightning jumps up to 6.5 m to the nearest visible enemy without hitting anyone twice. Fire deals %.0f damage every 0.5 s for 3 s.",Quemadura),
 			 TEXT("La flecha cambia de color. El fuego renueva la quemadura del mismo rival.")},
@@ -45,7 +45,7 @@ namespace
 			 TEXT("125 máx.   /   52 m"),TEXT("EXPLOSIÓN   ·   3,2 m"),
 			 TEXT("Quedas suspendido hasta 5 s. Suelta para disparar o espera al límite. El daño disminuye hacia el borde de la explosión y la cobertura lo bloquea."),
 			 TEXT("Apunta a los pies del grupo. Esta flecha explosiva es independiente del elemento de tu carcaj.")},
-			{TEXT("U_Paso"),TEXT("Blink"),TEXT("En el aire · salta otra vez."),TEXT("2,2 s"),
+			{TEXT("U_Rodar"),TEXT("Blink"),TEXT("En el aire · salta otra vez."),TEXT("2,2 s"),
 			 TEXT("2 usos   /   5,25 m"),TEXT("SUSTITUYE AL DOBLE SALTO"),
 			 TEXT("Te teletransportas hacia donde te mueves, o hacia arriba si no te mueves. La mira lo sube hasta 5,25 m o lo baja hasta 2,5 m. Corta la caída."),
 			 TEXT("Los dos usos vuelven a la vez 2,2 s después del último. Un obstáculo te detiene antes.")}
