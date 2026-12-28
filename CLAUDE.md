@@ -264,3 +264,11 @@ La cuota fallida y el final de Veta-9 muestran un resumen. Detalles y `-PruebaCi
 ## Versión de doble clic que se actualiza sola
 
 En el PC de Jean, la tarea de Windows "Suspicious Goods - Actualizar" corre `Tools/ActualizarJuego.ps1` cada 15 minutos: cuando `main` cambia, compila, empaqueta, juega `-PruebaPartida` y solo entonces cambia `JuegoVeta9-Prueba\Windows`. Guarda una copia en `Anterior`. Espera si el juego está abierto, si el turno de las notas no está libre o si hay otro empaquetado. Trabaja en `C:\Users\jeank\SuspiciousGoodsUpdater`: mira `actualizador.log`, crea `PAUSA.txt` para pausarla y no toques la carpeta del juego mientras exista `OCUPADO.txt`. Si cambias el script, vuelve a correrlo con `-Instalar`.
+
+## Vado · tercer personaje
+
+[Vado](Docs/Vado.md) explica el concepto, las habilidades y qué falta (PROVISIONAL). El aspecto válido es `Arte/Vado/Vado_lamina.jpg`.
+
+## Notas compartidas entre las IA
+
+Antes de cada cambio lee `NOTAS-IA.md`, en la rama `claude/project-thread-dv8css`, y respeta las partes ocupadas. Al terminar, anota en tu sección qué cambió, por qué, qué probaste y qué falta (pedido por Jean y por Fred).

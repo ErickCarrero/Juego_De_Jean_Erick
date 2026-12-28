@@ -13,10 +13,48 @@ namespace
 		const TCHAR* Consejo;
 	};
 
-	TArray<FFichaJE> FichasJE(bool Arco)
+	TArray<FFichaJE> FichasJE(int32 Quien)
 	{
+		if(Quien==2)
+		{
+			using namespace VadoJE;
+			return {
+			{TEXT("V_Golpe"),TEXT("Golpe lejano"),TEXT("El puño sale por otro aro junto al rival."),TEXT("Libre"),
+			 FString::Printf(TEXT("%.0f   +   %.0f   +   %.0f"),Golpe[0],Golpe[1],Golpe[2]),TEXT("ALCANCE   ·   9 m"),
+			 TEXT("Golpea su propio aro y el puño aparece por otro, pegado al enemigo de la mira. Pulsa varias veces o mantén el ataque. El tercero sale más grande y aturde 1 s."),
+			 TEXT("Alcanza a un rival que se cubre de frente. Si no hay sitio a un lado, el aro busca otro.")},
+			{TEXT("V_Cierre"),TEXT("Cierre"),TEXT("Junta los dos aros sobre un enemigo."),FString::Printf(TEXT("%.0f s"),RecargaCierre),
+			 FString::Printf(TEXT("%.0f   /   %.0f m"),DanoCierre,AlcanceCierre/100),TEXT("ATURDIMIENTO   ·   1,6 s"),
+			 TEXT("En tierra. Un aro nace a cada lado del enemigo de la mira y se cierran sobre él. Lo daña y lo deja aturdido."),
+			 TEXT("Úsalo con el rival que más molesta y remátalo con tu equipo. Comparte recarga con Caída.")},
+			{TEXT("V_Desvio"),TEXT("Desvío"),TEXT("El disparo entra por un aro y vuelve."),FString::Printf(TEXT("%.0f s"),RecargaDesvio),
+			 TEXT("1,5 s   /   daño del disparo"),TEXT("DEVOLUCIÓN"),
+			 TEXT("Sostiene un aro delante. Cada proyectil que entra sale por el segundo aro contra quien lo disparó. Te mueves más despacio mientras está abierto."),
+			 TEXT("No detiene golpes cuerpo a cuerpo. Atacar o usar otra habilidad lo cierra antes.")},
+			{TEXT("V_Niebla"),TEXT("Niebla"),TEXT("Se deshace un instante y esquiva."),FString::Printf(TEXT("%.0f s"),RecargaNiebla),
+			 TEXT("0,42 s   /   evasión"),TEXT("INVULNERABILIDAD"),
+			 TEXT("En tierra. El cuerpo se vuelve niebla y se desliza hacia donde te mueves. No atraviesa enemigos ni paredes."),
+			 TEXT("Guárdala para los ataques imparables o para salir de una zona peligrosa.")},
+			{TEXT("V_Paso"),TEXT("Paso doble"),TEXT("Dos puertas para todo el equipo."),FString::Printf(TEXT("%.0f s"),RecargaPuerta),
+			 FString::Printf(TEXT("%.0f m   /   %.0f s"),LargoPuerta/100,VidaPuerta),TEXT("PASO DE IDA Y VUELTA"),
+			 TEXT("Abre una puerta delante de ti y otra donde apuntas. Cualquier jugador puede cruzarlas en los dos sentidos mientras sigan abiertas. Los enemigos no entran."),
+			 TEXT("Necesita suelo firme y vista despejada en los dos lados. Si no cabe, no gastas la recarga.")},
+			{TEXT("V_Cruce"),TEXT("Encrucijada"),TEXT("Seis aros golpean la zona a la vez."),FString::Printf(TEXT("%.0f s"),RecargaCruce),
+			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoCruce,RadioCruce/100),TEXT("ATURDIMIENTO   ·   1,2 s"),
+			 TEXT("Seis aros rodean la zona de la mira, hasta a 14 m, y de cada uno sale un puño. Golpean juntos medio segundo después de pulsar."),
+			 TEXT("Lánzala cuando varios rivales estén juntos o después de un Cierre.")},
+			{TEXT("V_Caida"),TEXT("Caída"),TEXT("En el aire · cae sobre la zona."),FString::Printf(TEXT("%.0f s"),RecargaCaida),
+			 FString::Printf(TEXT("%.0f   /   %.0f m"),DanoCaida,RadioCaida/100),TEXT("ATURDIMIENTO   ·   0,8 s"),
+			 TEXT("Entra por un aro bajo sus pies y sale por otro encima del punto de la mira, hasta a 14 m. Golpea a los enemigos al aterrizar."),
+			 TEXT("Sirve para entrar en un grupo o para cruzar un hueco. Si no hay sitio, no gastas la recarga.")},
+			{TEXT("V_Rumbo"),TEXT("Rumbo"),TEXT("Ve el equipo, la carga y la salida."),TEXT("Siempre"),
+			 FString::Printf(TEXT("%.0f m"),Rumbo/100),TEXT("A TRAVÉS DE LAS PAREDES"),
+			 TEXT("Marca a tus compañeros, el vagón, las tres cargas sueltas más cercanas y la salida, aunque haya paredes en medio. La aguja del casco señala la salida."),
+			 TEXT("Avisa a tu equipo por dónde volver cuando la mina se complique.")}
+			};
+		}
 		using namespace Tempestad;
-		if(Arco) return {
+		if(Quien==1) return {
 			{TEXT("U_Arco"),TEXT("Flecha umbral"),TEXT("Tensa y suelta para disparar."),TEXT("Libre"),
 			 TEXT("32 – 90   /   62 m"),TEXT("CARGA   ·   0,72 s"),
 			 TEXT("Mantén el disparo para aumentar el daño y la velocidad. El elemento queda fijado al soltar la cuerda."),
@@ -86,19 +124,22 @@ namespace
 TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 {
 	auto* K=Interfaz.IsValid() ? Interfaz->Kit() : nullptr;
-	const bool Equipado=K && K->EsArcher();
-	const bool Arco=VistaPersonaje==INDEX_NONE ? Equipado : VistaPersonaje==1;
-	const FLinearColor Tinta=Arco ? FLinearColor(.79f,.56f,1) : EstiloUI::Ambar;
-	const FLinearColor Fondo=Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
+	const int32 Equipado=K ? K->IdPersonaje() : 0;
+	const int32 Quien=VistaPersonaje==INDEX_NONE ? Equipado : VistaPersonaje;
+	const bool Arco=Quien==1;
+	static const FLinearColor Tintas[]={EstiloUI::Ambar,FLinearColor(.79f,.56f,1),FLinearColor(.22f,.92f,.82f)};
+	const FLinearColor Tinta=Tintas[Quien];
+	const FLinearColor Fondo=Quien==2 ? FLinearColor(.010f,.105f,.098f,.97f) : Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
 	const FLinearColor Reposo(.006f,.011f,.022f,.45f);
 	const FLinearColor Panel(.004f,.009f,.023f,.90f);
-	const auto Datos=FichasJE(Arco);
+	const auto Datos=FichasJE(Quien);
 	auto Cabecera=SNew(SHorizontalBox);
-	for(int32 I=0;I<2;++I)
+	static const TCHAR* Nombres[]={TEXT("FILO"),TEXT("ARCHER"),TEXT("VADO")};
+	static const TCHAR* Oficios[]={TEXT("RONIN"),TEXT("UMBRAL"),TEXT("NIEBLA")};
+	for(int32 I=0;I<3;++I)
 	{
-		const bool B=I==1;
-		const bool Vista=Arco==B;
-		const FLinearColor Color=B ? FLinearColor(.79f,.56f,1.f) : EstiloUI::Ambar;
+		const bool Vista=Quien==I;
+		const FLinearColor Color=Tintas[I];
 		auto Tab=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0)
 			.OnClicked_Lambda([this,I](){
 				if(VistaPersonaje==I) return FReply::Handled();
@@ -114,15 +155,15 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 				auto W=Debil.Pin();
 				return Vista ? Color : W && (W->IsHovered() || W->HasKeyboardFocus()) ? EstiloUI::Ambar : FLinearColor(.07f,.1f,.14f);
 			})
-			[SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(Vista ? Fondo:Reposo).Padding(4,4,16,4)
+			[SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(Vista ? Fondo:Reposo).Padding(4,4,7,4)
 			[SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0,0,12,0)[SNew(SBox).WidthOverride(64).HeightOverride(64)[SNew(SRostroJE,B)]]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[SNew(SBox).WidthOverride(54).HeightOverride(54)[SNew(SRostroJE,I)]]
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(B?TEXT("ARCHER"):TEXT("FILO"),18,Color)]
-				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(B?TEXT("UMBRAL"):TEXT("RONIN"),11,EstiloUI::Suave)]]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[EstiloUI::Texto(Equipado==B ? TEXT("◆"):TEXT(""),12,Color)]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[EstiloUI::Texto(Nombres[I],16,Color)]]
+				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(Oficios[I],11,EstiloUI::Suave)]]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[EstiloUI::Texto(Equipado==I ? TEXT("◆"):TEXT(""),12,Color)]
 			]]);
-		Cabecera->AddSlot().FillWidth(1).Padding(B ? 6 : 0,0,B ? 0 : 6,0)[Tab];
+		Cabecera->AddSlot().FillWidth(1).Padding(I ? 4 : 0,0,I<2 ? 4 : 0,0)[Tab];
 	}
 
 	auto Lista=SNew(SVerticalBox);
@@ -139,12 +180,13 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		int32 Separador=0;
 		if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
 		if(Tecla.IsEmpty()) Tecla=TEXT("—");
-		if(I==7)
+		if(I==7 && Quien!=2)
 		{
 			Tecla=TeclasDeAccionJE(PC,UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")),false);
 			if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
 		}
-		if(I>=6) Tecla=IdiomaJE::Tr(TEXT("Aire  "))+Tecla;
+		if(Quien==2 && I==7) Tecla=IdiomaJE::Tr(TEXT("Pasiva"));
+		else if(I>=6) Tecla=IdiomaJE::Tr(TEXT("Aire  "))+Tecla;
 		auto Inspeccionar=[I,F,Detalle,Actual,Tinta,Fondo](){
 			if(*Actual==I) return;
 			*Actual=I;
@@ -190,18 +232,18 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		Lista->AddSlot().AutoHeight().Padding(0,3)[Fila];
 	}
 
-	const bool Cambiar=Arco!=Equipado;
+	const bool Cambiar=Quien!=Equipado;
 	const bool EnRed=K && K->GetWorld()->GetNetMode()!=NM_Standalone;
-	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
+	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Quien==2 ? TEXT("Elegir Vado") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
 	auto Accion=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0)
-		.OnClicked_Lambda([this,Arco,Cambiar,EnRed](){
+		.OnClicked_Lambda([this,Quien,Cambiar,EnRed](){
 			if(!Interfaz.IsValid()) return FReply::Handled();
 			Interfaz->Sonar(TEXT("Confirmar"));
 			if(!Cambiar || EnRed) Interfaz->PedirJugar();
 			else
 			{
 				auto* KitActual=Interfaz->Kit();
-				AvisoPersonaje=KitActual && KitActual->ElegirArcher(Arco) ? TEXT("") : TEXT("Suelta la carga y termina tu acción.");
+				AvisoPersonaje=KitActual && KitActual->ElegirPersonaje(Quien) ? TEXT("") : TEXT("Suelta la carga y termina tu acción.");
 				Mostrar(EPantallaMenu::Personajes);
 			}
 			return FReply::Handled();
@@ -218,27 +260,31 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,16)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("PERSONAJES"),17,EstiloUI::Claro)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Arco?TEXT("02   /   02"):TEXT("01   /   02"),13,Tinta)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("%02d   /   03"),Quien+1),13,Tinta)]]
 			+ SVerticalBox::Slot().AutoHeight()[Cabecera]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,20,0,5)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("HABILIDADES"),15,Tinta)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Quien==2?TEXT("CONTROL"):Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
 			+ SVerticalBox::Slot().AutoHeight()[Lista]];
 	auto Derecha=SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(4)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(Tinta)]]
 		+ SVerticalBox::Slot().AutoHeight()[Detalle]
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(Fondo).Padding(20,12)
 			[EstiloUI::Texto(TEXT("DAÑO Y RECARGA BASE   ·   SIN EQUIPO"),12,Tinta)]];
+	// Vado todavia no viaja por red: se avisa en su ficha, antes de elegirlo.
+	if(Quien==2) Derecha->AddSlot().AutoHeight().Padding(0,8,0,0)[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.16f,.065f,.012f,.97f)).Padding(20,12)
+		[SNew(STextBlock).Text(IdiomaJE::Texto(TEXT("NO DISPONIBLE EN LA PATRULLA ONLINE. Úsalo en solitario o en el dúo local."))).WrapTextAt(346.f)
+			.Font(EstiloUI::Letra(14,true)).ColorAndOpacity(EstiloUI::Ambar)]];
 	return SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
 		[SNew(SBox).WidthOverride(1600.f).HeightOverride(900.f).Clipping(EWidgetClipping::ClipToBounds)
 		[SNew(SOverlay)
-			+ SOverlay::Slot()[SNew(SEscenarioJE,K,Arco)]
+			+ SOverlay::Slot()[SNew(SEscenarioJE,K,Quien)]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(26,37,0,0)[SNew(SBox).WidthOverride(488)[Izquierda]]
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0,104,26,0)[SNew(SBox).WidthOverride(390)[Derecha]]
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(64,0,0,22)
 			[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0,0,0,12)
-					[EstiloUI::Texto(EnRed && Cambiar ? FString(TEXT("Vista previa · rol de red fijo")) : AvisoPersonaje.IsEmpty()?FString(TEXT("Arrastra para girar")):AvisoPersonaje,14,EstiloUI::Claro)]
+					[EstiloUI::Texto(EnRed && Quien==2 ? FString(TEXT("Vista previa · Vado no está disponible online")) : EnRed && Cambiar ? FString(TEXT("Vista previa · rol de red fijo")) : AvisoPersonaje.IsEmpty()?FString(TEXT("Arrastra para girar")):AvisoPersonaje,14,EstiloUI::Claro)]
 				+ SVerticalBox::Slot().AutoHeight()[Accion]]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(26,0,0,22)
 				[Boton(TEXT("Volver"),[this](){Volver();})]]];

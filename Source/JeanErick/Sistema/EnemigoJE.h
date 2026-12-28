@@ -368,6 +368,8 @@ public:
 	bool TurnoLibre(APawn* Jugador) const;
 	virtual bool EnVuelo() const { return false; }
 	virtual void CancelarProyectil() {}
+	/** Quita los disparos propios que entran en un disco y devuelve cuantos eran (Boca de niebla de Vado). */
+	virtual int32 TragarDisparos(const FVector& Centro,const FVector& Frente,float Radio,float& Dano) { return 0; }
 	void PausarHostilidad(bool Si);
 	/** Panel de pruebas: los enemigos se quedan clavados y el jugador sigue. */
 	static inline bool bTodosQuietos=false;

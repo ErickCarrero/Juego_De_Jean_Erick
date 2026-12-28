@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "KitFilo.h"
+#include "Vado.h"
 #include "InterfazEstilo.h"
 #include "Widgets/SOverlay.h"
 #include "Distrito.h"
@@ -29,9 +30,9 @@ class SRostroJE final : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SRostroJE) {} SLATE_END_ARGS()
-	void Construct(const FArguments&,bool Archer)
+	void Construct(const FArguments&,int32 Quien)
 	{
-		const TCHAR* Archivo=Archer ? TEXT("Slate/Patrulla_Archer.png") : TEXT("Slate/Patrulla_Filo.png");
+		const TCHAR* Archivo=Quien==2 ? TEXT("Slate/Patrulla_Vado.png") : Quien==1 ? TEXT("Slate/Patrulla_Archer.png") : TEXT("Slate/Patrulla_Filo.png");
 		Textura.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/Archivo));
 		if(!Textura.IsValid()) return;
 		Imagen.SetResourceObject(Textura.Get());
@@ -47,16 +48,17 @@ class SModeloJE final : public SLeafWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SModeloJE) {} SLATE_END_ARGS()
-	void Construct(const FArguments&,bool Archer,int32 Plaza)
+	void Construct(const FArguments&,int32 Quien,int32 Plaza)
 	{
+		const bool Archer=Quien==1, EsVado=Quien==2;
 		SetCanTick(false);
 		EsArcher=Archer;
 		Retardo=Plaza*.073f;
 		if (!FApp::CanEverRender()) return;
-		auto* Malla=LoadObject<USkeletalMesh>(nullptr,Archer ?
+		auto* Malla=LoadObject<USkeletalMesh>(nullptr,EsVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Archer ?
 			TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 			TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
-		auto* Pose=LoadObject<UAnimSequence>(nullptr,Archer ?
+		auto* Pose=LoadObject<UAnimSequence>(nullptr,EsVado ? TEXT("/Game/Personajes/Vado/Vado_Reposo.Vado_Reposo") : Archer ?
 			TEXT("/Game/Personajes/Siro/Siro_Reposo.Siro_Reposo") :
 			TEXT("/Game/Personajes/Filo/Anims/Filo_Idle.Filo_Idle"));
 		if(!Malla || !Pose) return;
@@ -74,7 +76,7 @@ public:
 		Modelo->PlayAnimation(Pose,true);
 		Modelo->SetPosition(.31f*Plaza,false);
 		Modelo->SetPlayRate(.78f);
-		Entrada.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Aterrizar.Filo_Aterrizar")));
+		if(!EsVado) Entrada.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Aterrizar.Filo_Aterrizar")));
 		Espera.Reset(Pose);
 		if(Entrada.IsValid()) Modelo->PlayAnimation(Entrada.Get(),false);
 		if(Archer)
@@ -93,6 +95,22 @@ public:
 				}
 			}
 		}
+		else if(EsVado)
+		{
+			// La pose de la lamina: el Aro apoyado en el suelo bajo la mano y la aguja en el visor.
+			auto Pieza=[this](const TCHAR* Nombre)
+			{
+				auto* P=NewObject<UStaticMeshComponent>();
+				P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				P->SetStaticMesh(VadoJE::Malla(Nombre));
+				P->SetCastShadow(false);
+				Estudio->AddComponent(P,FTransform::Identity);
+				return P;
+			};
+			Pieza(TEXT("SM_VadoAro"))->SetWorldTransform(VadoJE::EnSuelo()*Modelo->GetComponentTransform());
+			AgujaVado=Pieza(TEXT("SM_VadoAguja"));
+			EnCabeza=FTransform(FRotator(0,25,0))*VadoJE::EnHueso(Malla,TEXT("head"),VadoJE::Visor());
+		}
 		else if(auto* Hoja=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana")))
 		{
 			auto* Katana=NewObject<USkeletalMeshComponent>();
@@ -104,8 +122,8 @@ public:
 		}
 		Luz(FVector(160,-120,245),FLinearColor(1,.87f,.74f),14.f);
 		Luz(FVector(130,110,122),FLinearColor(.48f,.64f,1),5.f);
-		Luz(FVector(-85,100,177),Archer?FLinearColor(.59f,.19f,1):FLinearColor(1,.36f,.07f),16.f);
-		Luz(FVector(-65,-95,118),Archer?FLinearColor(.27f,.40f,1):FLinearColor(.21f,.91f,1),7.f);
+		Luz(FVector(-85,100,177),EsVado?FLinearColor(.10f,.95f,.82f):Archer?FLinearColor(.59f,.19f,1):FLinearColor(1,.36f,.07f),16.f);
+		Luz(FVector(-65,-95,118),EsVado?FLinearColor(1,.55f,.16f):Archer?FLinearColor(.27f,.40f,1):FLinearColor(.21f,.91f,1),7.f);
 
 		Salida.Reset(NewObject<UTextureRenderTarget2D>());
 		Salida->ClearColor=FLinearColor(0,0,0,1);
@@ -184,6 +202,7 @@ public:
 		Proxima=Ahora+(HasMouseCapture() || Tiempo<1.f ? 0. : 1./24.);
 		Modelo->TickAnimation(Entrada.IsValid()?0.f:Paso,false);
 		Modelo->RefreshBoneTransforms();
+		if(AgujaVado) AgujaVado->SetWorldTransform(EnCabeza*Modelo->GetSocketTransform(TEXT("head")));
 		if(Arco)
 		{
 			SujetarArco();
@@ -202,7 +221,7 @@ public:
 			}
 		}
 		const FVector Centro(0,0,94-Caida*16);
-		const FVector Pos=Centro+FVector(385+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
+		const FVector Pos=Centro+FVector((AgujaVado ? 440 : 385)+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
 		Camara->SetWorldLocationAndRotation(Pos,(Centro-Pos).Rotation());
 		Camara->CaptureScene();
 		Invalidate(EInvalidateWidgetReason::Paint);
@@ -278,6 +297,8 @@ private:
 	UStaticMeshComponent* Arco=nullptr;
 	UStaticMeshComponent* Cuerdas[2]={};
 	UStaticMeshComponent* Daga=nullptr;
+	UStaticMeshComponent* AgujaVado=nullptr;
+	FTransform EnCabeza;
 	double Angulo=0, Ultima=0, Proxima=0;
 };
 
@@ -285,10 +306,10 @@ class SEscenarioJE final : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SEscenarioJE) {} SLATE_END_ARGS()
-	void Construct(const FArguments&,UKitFilo* Kit,bool Archer)
+	void Construct(const FArguments&,UKitFilo* Kit,int32 Cual)
 	{
 		Local=Kit;
-		EsArcher=Archer;
+		Quien=Cual;
 		Fondo.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("Slate/Anden.png")));
 		if(Fondo.IsValid())
 		{
@@ -310,15 +331,15 @@ public:
 private:
 	void Actualizar()
 	{
-		TArray<bool> Grupo{EsArcher};
+		TArray<int32> Grupo{Quien};
 		if(Local.IsValid() && Local->GetWorld() && Local->GetWorld()->GetNetMode()!=NM_Standalone)
 		{
 			for(TActorIterator<AExploradorVeta> It(Local->GetWorld());It && Grupo.Num()<4;++It)
-				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Arquero);
+				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Arquero ? 1 : 0);
 		}
 #if WITH_EDITOR
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIdioma")) && FParse::Param(FCommandLine::Get(),TEXT("SelectorCuatro")))
-			Grupo={EsArcher,!EsArcher,EsArcher,!EsArcher};
+			Grupo={Quien,Quien==1?0:1,Quien,Quien==1?0:1};
 #endif
 		if(Grupo==Anterior) return;
 #if WITH_EDITOR
@@ -344,10 +365,10 @@ private:
 		}
 	}
 	TWeakObjectPtr<UKitFilo> Local;
-	bool EsArcher=false;
+	int32 Quien=0;
 	TStrongObjectPtr<UTexture2D> Fondo;
 	FSlateBrush Imagen;
 	TSharedPtr<SOverlay> Modelos;
-	TArray<bool> Anterior;
+	TArray<int32> Anterior;
 	double Proxima=0;
 };

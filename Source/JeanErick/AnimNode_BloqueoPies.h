@@ -12,6 +12,7 @@
 #include "CoreMinimal.h"
 #include "BoneContainer.h"
 #include "BoneControllers/AnimNode_SkeletalControlBase.h"
+#include "PoseVado.h"
 #include "AnimNode_BloqueoPies.generated.h"
 
 USTRUCT(BlueprintInternalUseOnly)
@@ -58,6 +59,7 @@ struct JEANERICK_API FAnimNode_BloqueoPies : public FAnimNode_SkeletalControlBas
 	virtual void PreUpdate(const UAnimInstance* Instancia) override;
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual void EvaluateComponentPose_AnyThread(FComponentSpacePoseContext& Output) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
 
 private:
@@ -76,6 +78,7 @@ private:
 		FVector DesfaseAlSoltar = FVector::ZeroVector;
 	};
 	FPie Pies[2];
+	FPoseVado Vado;
 	int32 PieEnPaso = INDEX_NONE;
 	float TiempoPaso = 0.f;
 	float DuracionPaso = .205f;

@@ -31,6 +31,7 @@
 #include "HudFilo.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "PoseVado.h"
 #include "KitFilo.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Components/CapsuleComponent.h"
@@ -1359,6 +1360,9 @@ void UInterfazJE::PrepararPrueba()
 		En(8.6f,[this](){ PedirSalir(); });
 		return;
 	}
+#endif
+#if !UE_BUILD_SHIPPING
+#include "PruebaVado.inl"
 #endif
 	if(HayParametro(TEXT("PruebaArcher")))
 	{
