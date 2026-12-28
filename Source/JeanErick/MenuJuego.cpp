@@ -1,4 +1,5 @@
 #include "MenuJuego.h"
+#include "MandoJE.h"
 #include "Sistema/DificultadJE.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Kismet/GameplayStatics.h"
@@ -404,6 +405,7 @@ FReply SMenuJuego::OnMouseButtonDown(const FGeometry&, const FPointerEvent&)
 FReply SMenuJuego::OnPreviewKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 {
 	const FKey K = Tecla.GetKey();
+	MandoJE::AnotarMenu(K);
 	if (Editando!=INDEX_NONE) return Tecla.IsRepeat() ? FReply::Handled() : CapturarControl(K);
 	#if JE_PANEL_PRUEBAS
 	if (bLab)
@@ -816,7 +818,8 @@ TSharedRef<SWidget> SMenuJuego::CrearPrincipal()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(114.f, 0.f, 0.f, 36.f))
 		[
-			EstiloUI::Texto(TEXT("↑  ↓    Navegar         Enter    Seleccionar         Esc    Volver"), 12, EstiloUI::Suave, false)
+			SNew(STextBlock).Font(EstiloUI::Letra(12,false)).ColorAndOpacity(EstiloUI::Suave)
+			.Text_Lambda([](){return FText::FromString(MandoJE::AyudaMenu(TEXT("↑  ↓    Navegar         Enter    Seleccionar         Esc    Volver")));})
 		];
 }
 

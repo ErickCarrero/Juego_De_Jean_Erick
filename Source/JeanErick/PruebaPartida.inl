@@ -8,7 +8,7 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 {
 	const FString Cmd=FCommandLine::Get();
 	if(!FParse::Param(*Cmd,TEXT("PruebaPartida")) || !Cmd.Contains(TEXT("-UserDir="))) return;
-	struct FEstado { int Paso=0,Punto=0,Veces=0,Quieto=0; double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0; bool W=false; FVector Antes=FVector::ZeroVector; FString Aviso; TWeakObjectPtr<AMuestraVendible> Meta; };
+	struct FEstado { int Paso=0,Punto=0,Veces=0,Quieto=0; double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0; bool W=false,Abajo=false,Soltado=false; FVector Antes=FVector::ZeroVector; FString Aviso; TWeakObjectPtr<AMuestraVendible> Meta; };
 	auto E=MakeShared<FEstado>();
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 	const bool Mando=FParse::Param(*Cmd,TEXT("PartidaMando"));
@@ -79,7 +79,8 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 			{
 				if(Ahora<E->Tecla) return;
 				E->Tecla=Ahora+.7;
-				if(!E->Veces++) { Foto(TEXT("Terminal")); return; }
+				if(!E->Veces++) return;
+				if(E->Veces==3) Foto(TEXT("Terminal"));
 				Menu(T->Base->Rumbo()==Destino || E->Veces%2==0 ? EKeys::Enter : Destino<T->Base->MundoActual() ? EKeys::Up : EKeys::Down);
 				return;
 			}
@@ -93,6 +94,13 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 		case 2: Mandos(ANaveBase::MundoMinas,TEXT("despegar")); break;
 		case 3: if(!T->Viajando() && T->Base->MundoActual()==ANaveBase::MundoMinas && !EnNave && Reloj>1) Listo(TEXT("llegar_a_veta")); break;
 		case 4:
+			// Con mando, la primera vez lo suelta con la cruceta y lo vuelve a recoger.
+			if(T->Cargada.IsValid() && Mando && !E->Soltado)
+			{
+				if(E->Suelta==0 && Ahora>E->Tecla){ E->Tecla=Ahora+.9; if(!E->Abajo){ Juego(EKeys::Gamepad_DPad_Down,IE_Pressed); E->Abajo=true; } else { Juego(EKeys::Gamepad_DPad_Down,IE_Released); E->Abajo=false; } }
+				break;
+			}
+			if(E->Abajo){ Juego(EKeys::Gamepad_DPad_Down,IE_Released); E->Abajo=false; E->Soltado=true; E->Tecla=Ahora+.9; UE_LOG(LogTemp,Display,TEXT("PARTIDA_SOLTAR ok=1")); }
 			if(T->Cargada.IsValid()){ Listo(TEXT("recoger")); break; }
 			if(!E->Meta.IsValid())
 			{

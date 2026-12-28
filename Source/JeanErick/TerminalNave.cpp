@@ -1,4 +1,5 @@
 #include "TerminalNave.h"
+#include "MandoJE.h"
 #include "IdiomaJE.h"
 #include "NaveBase.h"
 
@@ -297,7 +298,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text_Lambda([this]() { return IdiomaJE::Texto(Subtitulo()); })
+								.Text_Lambda([this]() { return FText::FromString(MandoJE::AyudaMenu(Subtitulo())); })
 								.Font(Fuente(12))
 								.ColorAndOpacity(TextoSuave)
 							]
@@ -357,7 +358,7 @@ TSharedRef<SWidget> STerminalNave::CrearMarco()
 								.Padding(16.f, 0.f, 0.f, 0.f)
 								[
 									SNew(STextBlock)
-									.Text_Lambda([this]() { return IdiomaJE::Texto(Teclas()); })
+									.Text_Lambda([this]() { return FText::FromString(MandoJE::AyudaMenu(Teclas())); })
 									.Font(Fuente(11))
 									.ColorAndOpacity(TextoSuave)
 								]
@@ -543,7 +544,7 @@ TSharedRef<SWidget> STerminalNave::CrearRumbo()
 								.Text_Lambda([Elegido]()
 								{
 									const FTarjetaMundoNave* M = Elegido();
-									return IdiomaJE::Texto(!M || !M->bJugable ? TEXT("Próximamente") : M->bAqui ? TEXT("Aquí estás") : M->bRumbo ? TEXT("DESPEGAR   [Enter]") : TEXT("FIJAR RUMBO   [Enter]"));
+									return FText::FromString(MandoJE::AyudaMenu(!M || !M->bJugable ? TEXT("Próximamente") : M->bAqui ? TEXT("Aquí estás") : M->bRumbo ? TEXT("DESPEGAR   [Enter]") : TEXT("FIJAR RUMBO   [Enter]")));
 								})
 								.Font(Fuente(16, true))
 								.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
@@ -899,7 +900,7 @@ TSharedRef<SWidget> STerminalNave::CrearDetalle()
 							const FTarjetaMejoraNave* T = Elegida();
 							if (T && T->bInstalada) { return IdiomaJE::Texto(TEXT("YA INSTALADA")); }
 							if (T && Creditos < T->Precio) { return IdiomaJE::Texto(TEXT("CREDITOS INSUFICIENTES")); }
-							return IdiomaJE::Texto(TEXT("INSTALAR   [Enter]"));
+							return FText::FromString(MandoJE::AyudaMenu(TEXT("INSTALAR   [Enter]")));
 						})
 						.Font(Fuente(16, true))
 						.ColorAndOpacity_Lambda([Puede]() { return FSlateColor(Puede() ? Fondo : TextoSuave); })
@@ -1175,6 +1176,7 @@ void STerminalNave::Tick(const FGeometry& Geometria, const double TiempoActual, 
 FReply STerminalNave::OnKeyDown(const FGeometry& Geometria, const FKeyEvent& Tecla)
 {
 	const FKey K = Tecla.GetKey();
+	MandoJE::AnotarMenu(K);
 	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right)
 	{
 		if (AlCerrar)

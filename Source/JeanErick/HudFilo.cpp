@@ -1325,7 +1325,7 @@ void SHudFilo::RefrescarObjetivos()
 		if(Lista.Num()>3) Lista.SetNum(3);
 		Ocultos=Todos-Lista.Num();
 	}
-	const FString Pie=Ocultos ? JE_FORMATO("TAB  Inventario y %d más", "TAB  Inventory and %d more",Ocultos) : IdiomaJE::Tr(TEXT("TAB  Inventario"));
+	const FString Pie=Ocultos ? MandoJE::AyudaMenu(JE_FORMATO("TAB  Inventario y %d más", "TAB  Inventory and %d more",Ocultos)) : MandoJE::AyudaMenu(TEXT("TAB  Inventario"));
 
 	FString Clave=Mapa+Cuenta+EstadoCuota+Recibo+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
 	for (const FObjetivo& O : Lista)
