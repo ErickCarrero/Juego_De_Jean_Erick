@@ -247,7 +247,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Red | astra/patrulla-iris dc463a1 | AstraJE | Publicada para probar. F7 original en patrulla (8 pestañas, edición persistente y tiempo solo en solitario), portal de Iria y nombre aliado tras obstáculos. Incluye porte e1e535e. Development, PruebaDebugJE y dos instancias locales IrisDuoQA OK. Falta Epic entre PC. Sin main ni acceso directo por C2039 en ModeloSelectorJE.h:176 en Shipping. Esperando el arreglo coordinado. |
+| Red | main 7a2e980 | AstraJE | F7 original para ambos, Iria y nombres aliados (dc463a1). Jean pidió actualizar main. Resuelto C2039 del selector con un solo búfer para la vista previa de Archer. No hace falta otro parche para compilar. Development limpio, Shipping, PruebaArcher, PruebaDebugJE y dos procesos locales IrisDuoQA OK. Revisar arco bajo durante la entrada. Pendiente prueba Epic entre PC. Actualizador iniciado. |
 
 ## Partes ocupadas
 
