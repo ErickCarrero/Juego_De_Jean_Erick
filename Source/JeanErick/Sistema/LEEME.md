@@ -274,3 +274,15 @@ El daño de los enemigos crece un 4 % por nivel hasta el 14 y ahí se detiene. P
 En Opciones, *Tamaño del texto* agranda toda la interfaz (100, 115 y 130 %). No actúa dentro del editor.
 
 Prueba: `-SinMenu -PruebaCierre -UserDir=<perfil>`, con `-CierreEN` en inglés. Buscar CIERRE_AVISO, CIERRE_FALLO y CIERRE_FINAL con ok=1 y CIERRE_FIN libre=1. Fotos Cierre* en Saved/FotosNave. También muestra las tres jaulas con la criatura viva.
+
+## Tensión en la mina
+
+`FTensionJE` (`TensionJE.*`) decide lo que se oye antes del peligro y `UInterfazJE::ActualizarMusica` lo aplica. Cifras PROVISIONALES:
+
+- **Llamadas lejanas:** cada 16 a 38 s, con calma, suena una criatura real que está entre 15 y 52 m (`AudioJE::Lejano`). Nunca es una voz falsa.
+- **La mina se calla:** el ambiente baja al acercarse a menos de 15 m de un enemigo que aún no ha visto al jugador.
+- **Silencio antes del ataque:** tras 12 s de calma, el primer enemigo que va por el jugador corta el ambiente 1,1 s y retrasa la música de combate.
+
+No se oscureció ningún tramo: desde el pozo hacia abajo la mina ya es oscura y los enemigos se leen justo lo necesario.
+
+Prueba: `-SinMenu -ValidarVeta -PruebaTension -UserDir=<perfil>`. Buscar TENSION_JE aire, llamada y silencio, y TENSION_QA_FIN. El volumen hay que juzgarlo de oído.

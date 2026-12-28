@@ -4686,6 +4686,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		}
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
+#include "PruebaTension.inl"
 #if !UE_BUILD_SHIPPING
 		if(FParse::Param(FCommandLine::Get(),TEXT("FotosFaro")))
 		{

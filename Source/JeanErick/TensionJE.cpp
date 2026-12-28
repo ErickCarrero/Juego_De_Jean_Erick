@@ -12,6 +12,8 @@ namespace
 	// Sin enemigos encima durante este tiempo, el siguiente encuentro vuelve a empezar en silencio.
 	constexpr float CalmaParaSusto=12.f;
 	constexpr float DuraSilencio=1.1f;
+	// En plena pelea los enemigos sueltan al jugador un momento: no es calma todavía.
+	constexpr float TrasPelea=4.f;
 
 	// El objetivo de un enemigo solo existe en el anfitrión. El invitado mira su estado: si está cerca y ya no está quieto, va por alguien.
 	bool VaPor(const AEnemigoJE* E, APawn* Oyente, float Dist)
@@ -60,10 +62,16 @@ void FTensionJE::Escuchar(APawn* Oyente, float Paso)
 	}
 
 	// La mina se calla alrededor de quien acecha: es una pista, no un truco.
-	Aire=Silencio>0.f ? 0.f : bEncima ? 1.f : FMath::GetMappedRangeValueClamped(FVector2f(CercaMin,CercaMax),FVector2f(.16f,1.f),Cercano);
+	Aire=Silencio>0.f ? 0.f : bEncima || Calma<TrasPelea ? 1.f : FMath::GetMappedRangeValueClamped(FVector2f(CercaMin,CercaMax),FVector2f(.16f,1.f),Cercano);
 
+	static float Anotado=1.f;
+	if(FMath::Abs(Aire-Anotado)>.2f)
+	{
+		Anotado=Aire;
+		UE_LOG(LogTemp,Display,TEXT("TENSION_JE aire=%.2f cercano=%.0f perseguido=%d"),Aire,Cercano,bEncima);
+	}
 	ProximaLlamada-=Paso;
-	if(ProximaLlamada>0.f || bEncima || Lejos.IsEmpty()) return;
+	if(ProximaLlamada>0.f || Calma<TrasPelea || Lejos.IsEmpty()) return;
 	const AEnemigoJE* Quien=Lejos[FMath::RandHelper(Lejos.Num())];
 	const float Dist=float(FVector::Dist(Quien->GetActorLocation(),Oido));
 	const auto* Datos=Quien->DatosVivos();
