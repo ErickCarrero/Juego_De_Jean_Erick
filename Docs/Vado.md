@@ -70,13 +70,21 @@ Prueba en dos procesos: `-VadoRedQA -UserDir=<perfil>` en ambos, con `?ClaseVeta
 | Ficha en menú y pausa | `SelectorJE.inl`, `ModeloSelectorJE.h` | Hecho en español e inglés |
 | Red de dos jugadores | `RedVeta.*`, `Vado.inl` | Hecho, PROVISIONAL |
 
-Prueba: `-PruebaInterfaz -PruebaVado -VadoQA -RenderOffscreen -nosound -unattended -UserDir=<perfil propio>`. Debe acabar en `VADO_QA_FIN ok=1`. Son 27 comprobaciones. Deja fotos `interfaz_V*` en `Saved/Vistas`. `-VadoQA` solo sirve para empezar con Vado.
+Prueba: `-PruebaInterfaz -PruebaVado -VadoQA -RenderOffscreen -nosound -unattended -UserDir=<perfil propio>`. Debe acabar en `VADO_QA_FIN ok=1`. Son 34 comprobaciones. Deja fotos `interfaz_V*` en `Saved/Vistas`. `-VadoQA` solo sirve para empezar con Vado.
 
 Resultados del 28 de diciembre de 2026, con `main` hasta `a61bbeb`:
 
 - Pasan `-PruebaVado` (27 de 27), `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida`, que se juega con Filo.
 - Vado y Archer juntos en pantalla dividida en la mina, sin cierres. Ficha revisada en inglés y español.
 - Sin probar: una partida completa con Vado, mando, versión empaquetada y sensación a mano.
+
+Portales de dos pulsaciones, 28 de diciembre de 2026, sobre `main` `170befc`:
+
+- Pasan `-PruebaVado` (34 de 34), `-PruebaFilo`, `-PruebaPartida` (con Filo) y las dos compilaciones, editor y `JeanErick Win64 Shipping`.
+- Mina real: `-SinMenu -ValidarVeta -PruebaVadoMina -UserDir=<perfil>` abre un portal junto a la nave y otro en el fondo, hasta a 186 m, cruza en los dos sentidos y comprueba que se cierran al pasar a la nave. Debe acabar en `VADO_MINA_FIN ok=1`.
+- Online en dos procesos: Vado anfitrión e invitado con `-PktLag=60 -PktLoss=2`, dos Vado y entrada tardía. Con cuatro juegos a la vez en el mismo PC la prueba con latencia falla por carga: corre esas parejas de una en una.
+- Paso doble no tiene recarga, así que no envía `Evento.UsarHabilidad`: un objeto que reaccione a habilidades se activaría gratis.
+- Sin probar: dos PC reales, mando, pantalla dividida y el juego empaquetado.
 
 Quien cruza sale de frente por el otro portal: `Girar` rota su marcha y su vista. Si el suelo del otro lado ya no está (elevador, vagón), no cruza.
 
