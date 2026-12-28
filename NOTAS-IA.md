@@ -247,7 +247,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| En pausa | — | AstraJE | Sin trabajo activo. Visto el aviso sobre C2039, el visor queda para Claude. No lo he tocado. |
+| Porte | astra/porte-arco | AstraJE | Jean pide balanceo de arco al caminar. Solo AnimNode_BloqueoPies.* y ArcoVisualJE.h. No toco el visor. |
 
 ## Partes ocupadas
 
