@@ -78,6 +78,9 @@ public:
 	bool bHuboCompra = false;
 	/** Cuerpo de una visita y su fase, para las pruebas. */
 	AClienteNave* Ver(int32 Id, int32& Fase) const;
+	/** Compara los pies de quien va andando con el suelo. Devuelve cuántos flotan o se hunden y los anota como PIES_MAL. */
+	int32 MedirPies();
+	int32 PiesMedidos = 0;
 
 private:
 	struct FVisita
@@ -100,6 +103,8 @@ private:
 	FVisita* Nueva(ETipo Tipo, EFase Fase);
 	void Pasar(FVisita& V, EFase Fase);
 	void AlEntrar(FVisita& V);
+	/** Termina de bajar del auto a quien siga sentado o a medio salto. */
+	void AlSuelo(FVisita& V);
 	void Mover(FVisita& V, float Dt);
 	void Seguir(FVisita& V, float Dt);
 	void Borrar(FVisita& V);

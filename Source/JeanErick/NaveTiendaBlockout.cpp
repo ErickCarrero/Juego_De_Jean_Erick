@@ -2372,6 +2372,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 				CocinaJE::Despachar(FilaSolo);
 			}
 			for(const auto& C:Clientes) if(C.IsValid() && C->EsperandoCobro()) { Cobrar(); break; }
+			static int32 EnAire=0;
+			EnAire+=VQ->MedirPies();
 			// -SeguirVisita=<id> (0: el autoservicio) -Lado=<grados> -Lejos=<cm>: cámara al hombro y una foto cada segundo y medio.
 			static int32 Sigue=-1;
 			static float Foto=0,Lado=-35,Lejos=330;
@@ -2398,7 +2400,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			}
 			if(VQ->Terminadas>=9 || World->GetTimeSeconds()>Limite)
 			{
-				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());
+				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d aire=%d pies=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9 && !EnAire && VQ->PiesMedidos,EnAire,VQ->PiesMedidos,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());
 				GEngine->Exec(World,TEXT("quit"));
 			}
 		}
@@ -2812,11 +2814,14 @@ void ANaveTiendaBlockout::ColocarHojas()
 	for (int32 i = 0; i < Hojas.Num(); ++i)
 	{
 		const float X = (i - (Hojas.Num() - 1) * 0.5f) * 160.f;
-		Hojas[i]->SetRelativeLocation(FVector(X, YT + 13.f, 225.f));
-		Hojas[i]->SetRelativeRotation(FRotator(0.f, (i - 1) * 2.f, (i % 2 ? 2.f : -1.5f)));
+		// Papel y texto comparten el mismo giro: se ladean sobre la pared, sin que una orilla se hunda en ella ni tape las letras.
+		const FQuat Frente = FRotator(0.f, 90.f, i % 2 ? 2.f : -1.5f).Quaternion();
+		const FVector Donde(X, YT + 36.f, 225.f);
+		Hojas[i]->SetRelativeLocation(Donde);
+		Hojas[i]->SetRelativeRotation(Frente * FRotator(0.f, -90.f, 0.f).Quaternion());
 		Hojas[i]->SetRelativeScale3D(FVector(1.30f, 0.02f, 1.60f));
-		TextosHojas[i]->SetRelativeLocation(FVector(X, YT + 15.f, 225.f));
-		TextosHojas[i]->SetRelativeRotation(FRotator(0.f, 90.f, (i % 2 ? 2.f : -1.5f)));
+		TextosHojas[i]->SetRelativeLocation(Donde + FVector(0.f, 2.f, 0.f));
+		TextosHojas[i]->SetRelativeRotation(Frente);
 		TextosHojas[i]->SetRelativeScale3D(FVector(1.f));
 		Hojas[i]->SetVisibility(bDecoracion);
 		TextosHojas[i]->SetVisibility(bDecoracion);
