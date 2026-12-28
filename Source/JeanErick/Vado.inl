@@ -807,8 +807,8 @@ struct FEstadoVado
 		auto* C=K->Personaje();
 		auto Listo=[&]()
 		{
+			// Sin recarga: no avisa a los objetos, o pulsar C sin parar los activaria gratis.
 			K->CdPaso=VadoJE::PausaPuerta;
-			K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 			return true;
 		};
 		if(Abiertas>=2)
