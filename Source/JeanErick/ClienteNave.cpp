@@ -81,7 +81,7 @@ void AClienteNave::Recursos(const FString& Quien,TArray<FSoftObjectPath>& Rutas)
 		auto Pon=[&](const FString& N) { Rutas.AddUnique(FSoftObjectPath(Carpeta+N+TEXT(".")+N)); };
 		Pon(TEXT("SKM_")+Tipo+D.Nombre);
 		const bool bAnimal=D.Carga.IsZero();
-		for(const TCHAR* C:{TEXT("Reposo"),TEXT("Caminar"),TEXT("Conducir"),TEXT("Comer"),TEXT("Llevar"),TEXT("Feliz"),TEXT("Impaciente"),TEXT("Enojo"),TEXT("Moto")})
+		for(const TCHAR* C:{TEXT("Reposo"),TEXT("Caminar"),TEXT("Conducir"),TEXT("Comer"),TEXT("Beber"),TEXT("Llevar"),TEXT("Feliz"),TEXT("Impaciente"),TEXT("Enojo"),TEXT("Moto")})
 		{
 			if((bAnimal && FCString::Strcmp(C,TEXT("Caminar")) && FCString::Strcmp(C,TEXT("Reposo"))) || (!D.bVisita && !FCString::Strcmp(C,TEXT("Moto")))) continue;
 			Pon(TEXT("AN_")+Tipo+D.Nombre+TEXT("_")+C);
@@ -197,6 +197,16 @@ void AClienteNave::Animar(float Dt)
 		}
 		if(Fiesta<=0.f) { EdadPedido=0; if(!bGuiado) SalirDeCocina(); }
 	}
+	else if(Plato && ClipActual==TEXT("Beber") && !Anim->Capas.IsEmpty())
+	{
+		// La mano no suelta el vaso en toda la vuelta: al empezar cada una se mide el agarre y luego sube con ella.
+		const FVector Mano=Malla->GetSocketLocation(TEXT("ManoD"));
+		const float T=FMath::Fmod(Anim->Capas.Last().T,4.f)/4.f;
+		if(T<.14f || Agarre.IsZero()) Agarre=Mano;
+		const float Sube=FMath::SmoothStep(.16f,.29f,T)*(1.f-FMath::SmoothStep(.56f,.69f,T));
+		const float Traga=FMath::SmoothStep(.32f,.37f,T)*(1.f-FMath::SmoothStep(.54f,.59f,T));
+		Plato->SetWorldLocationAndRotation(Mesa+(Mano-Agarre)*FMath::Min(1.f,Sube*8.f),FRotator(9.f*Traga,GetActorRotation().Yaw,0));
+	}
 	else if(Plato && !bPlatoEnMesa)
 	{
 		Plato->SetWorldLocation(Malla->GetSocketLocation(TEXT("Carga")));
@@ -274,6 +284,21 @@ void AClienteNave::FinPedido()
 	if(TiempoGlobo<=0.f) Globo->SetVisibility(false);
 }
 
+void AClienteNave::Llevar(UStaticMesh* Cosa)
+{
+	SoltarPlato();
+	if(!Cosa) return;
+	Plato=NewObject<UStaticMeshComponent>(this);
+	Plato->SetupAttachment(Raiz);
+	Plato->SetUsingAbsoluteLocation(true);
+	Plato->SetUsingAbsoluteRotation(true);
+	Plato->SetUsingAbsoluteScale(true);
+	Plato->SetStaticMesh(Cosa);
+	Plato->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Plato->SetWorldLocation(Malla->GetSocketLocation(TEXT("Carga")));
+	Plato->RegisterComponent();
+}
+
 void AClienteNave::PonerEnMesa(UStaticMesh* Comida,const FVector& Donde)
 {
 	if(!Plato && Comida)
@@ -287,6 +312,8 @@ void AClienteNave::PonerEnMesa(UStaticMesh* Comida,const FVector& Donde)
 		Plato->RegisterComponent();
 	}
 	bPlatoEnMesa=true;
+	Mesa=Donde;
+	Agarre=FVector::ZeroVector;
 	if(Plato) Plato->SetWorldLocationAndRotation(Donde,FRotator(0,GetActorRotation().Yaw,0));
 }
 
@@ -406,6 +433,8 @@ void AClienteNave::Tick(float DeltaSeconds)
 		}
 	}
 	Animar(DeltaSeconds);
+	// Lo que va a pagar viaja en sus manos, no flotando delante.
+	if(AMuestraVendible* M=Compra.Get()) M->SetActorLocation(Malla->GetSocketLocation(TEXT("Carga")));
 }
 
 void AClienteNave::SeguirPedido(FVector Destino,int Puesto,int Edad,const TCHAR* Producto,float Dt)
@@ -573,7 +602,14 @@ void AClienteNave::Cobrado()
 	}
 	if (AMuestraVendible* Muestra = Compra.Get())
 	{
-		// Se guarda la compra (desaparece de la mano).
+		// Ya es suya: se va con ella en las manos. La muestra de la tienda se borra para que no cuente dos veces.
+		const auto* De=Muestra->Malla.Get();
+		Llevar(De->GetStaticMesh());
+		if(Plato)
+		{
+			Plato->SetWorldScale3D(De->GetComponentScale());
+			for(int32 I=0;I<De->GetNumMaterials();++I) Plato->SetMaterial(I,De->GetMaterial(I));
+		}
 		Muestra->Destroy();
 	}
 	Compra = nullptr;

@@ -112,6 +112,12 @@ public:
 	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos,bool Interfaz);
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
+	/** Silla del restaurante: 0 de pie, o el número de sitio más uno. */
+	UPROPERTY(Replicated) uint8 Silla=0;
+	uint8 SillaVista=0;
+	UFUNCTION(Server,Reliable) void PedirSilla(uint8 Sitio);
+	void CuidarSilla();
+	class AVisitasJE* Salon() const;
 	UFUNCTION(Client,Reliable) void AvisarBajadaBloqueada();
 	float HastaBajadaBloqueada=0;
 	UFUNCTION(Server,Unreliable) void PedirBocina();

@@ -30,6 +30,7 @@
 {TEXT("[E] Retirar muestra del vagón"), TEXT("[E] Take sample from the cart")},
 {TEXT("[E] Salir a la mina"), TEXT("[E] Exit to mine")},
 {TEXT("[E] Sentarse"), TEXT("[E] Sit")},
+{TEXT("[E] Levantarse"), TEXT("[E] Stand up")},
 {TEXT("[E] Soltar"), TEXT("[E] Drop")},
 {TEXT("[E] Subir a la nave"), TEXT("[E] Board ship")},
 {TEXT("[E] Tocar el gong (monstruos nuevos)"), TEXT("[E] Ring the gong (new monsters)")},
