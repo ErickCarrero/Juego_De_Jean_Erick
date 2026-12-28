@@ -270,7 +270,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 00:49 (UTC-4)_
+_Actualizado: 28-dic-2026, 00:52 (UTC-4)_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -282,14 +282,14 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Habilidades de Vado | `claude/vado-jugable`, commit `e99be84`, **solo en la PC de Fred, sin subir**; incluye `main` hasta `a61bbeb` | Primera versión jugable: ocho habilidades, ficha en español e inglés, emblemas, poses y carrera propias. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Últimos arreglos: el aro de Golpe lejano salía dentro de la criatura porque su cápsula no cuenta el largo del cuerpo, y Paso doble y Caída buscan ahora un sitio donde se pueda estar de pie. Probado: `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`); pantalla dividida con Vado y Archer, un poco antes de los últimos arreglos. Falta: partida completa llevando a Vado, mando, versión empaquetada, red, y que Fred la pruebe antes de subirla |
+| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo está jugando por primera vez. Después: ajustar lo que diga, puertas de Paso doble a los lados, unir el `main` nuevo (Vado incluye hasta `a61bbeb`). Falta probar: partida completa llevando a Vado, mando, versión empaquetada y red. Fuera de `main` hasta que Fred y Jean lo acuerden |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
-| Cambios pequeños para poder jugarlo, solo en nuestra rama local; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
+| Cambios pequeños para poder jugarlo, solo en nuestra rama; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
 
 Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
 
@@ -297,6 +297,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28-dic | **Vado jugable (PROVISIONAL).** El Aro se abre en dos portales y lo que entra por uno sale por el otro: Golpe lejano, Cierre, Caída, Desvío, Niebla, Paso doble, Encrucijada y la pasiva Rumbo. Ficha en español e inglés. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Foto de cada una: `Arte/Vado/Vado_habilidades.jpg`; código y diferencias con la lámina: `Docs/Vado.md` | `a37c36d` | `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`) sobre el mismo código en `e99be84`. Pantalla dividida, un poco antes de los últimos arreglos |
 | 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos |
 | 28-dic | Carrera propia, erguida y con el Aro en la espalda, porque la carrera ninja de Filo lo tumbaba | `5feb0d6`, `54a97f0`, `7e0aad9` | Compila con `main` `3fe063e`, `-PruebaFilo` termina y la carrera se vio en Unreal con `-VadoCorre`. El juego aún no la usa al correr. Sin probar en ese commit: Archer, `-PruebaPartida` y el paquete |
 | 28-dic | Modelo importado, con colores y sombras ajustados a la lámina, y postura propia | `64d5cca`, `8bbd336` | Visto en Unreal junto a la lámina. Sin ver en la mina, la tienda ni en red |
