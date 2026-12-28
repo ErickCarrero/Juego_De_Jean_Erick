@@ -102,7 +102,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 | Versión de doble clic | `main` (`4cff733`) | `JuegoVeta9-Prueba` | Lista, instalada por el actualizador a las 21:27. Lleva el sonido de la mina. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
 | Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | Midiendo ahora. El actualizador está en pausa con `PAUSA.txt`, que se borra solo al terminar. No borres ese archivo. |
-| Arco de Archer | `claude/project-thread-vus4lw` | (copia propia) | En curso, pedido por Jean: la cuerda en reposo atraviesa la madera. |
+| Arco de Archer | `claude/project-thread-vus4lw` | `Juego_De_Jean_Erick` del Escritorio | En curso, pedido por Jean: la cuerda en reposo atraviesa la madera. |
 | Actualización automática del juego de escritorio | en `main` (`Tools/ActualizarJuego.ps1`) | `SuspiciousGoodsUpdater` | **Encendida.** Ya instaló en la carpeta real. Falta ver una actualización completa iniciada por el horario y no a mano. Ver el apartado de abajo. |
 
 ## Partes ocupadas: por favor, no las toques
