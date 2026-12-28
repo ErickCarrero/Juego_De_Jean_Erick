@@ -3444,6 +3444,77 @@ void UKitFilo::PrepararVistas()
 		Despues(9.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
 		return;
 	}
+	// -PruebaVistas -PruebaAgarre -ArcherQA: cada pose del arco de frente, desde su izquierda, por detrás y la mano de cerca.
+	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaAgarre")))
+	{
+		YawVista = 0.f;
+		Movimiento->bPruebaOrientar = false;
+		auto Mirar = [this](int32 V)
+		{
+			if (auto* Camara = Personaje()->FindComponentByClass<USpringArmComponent>())
+			{
+				static const float Giro[4]={180.f,90.f,-14.f,138.f};
+				Camara->TargetArmLength = V==3 ? 115.f : 400.f;
+				Camara->TargetOffset = V==3 ? Personaje()->GetMesh()->GetSocketLocation(TEXT("hand_l"))-Camara->GetComponentLocation() : FVector(0,0,12);
+				Camara->SocketOffset = FVector::ZeroVector;
+				Camara->bDoCollisionTest = false;
+				Camara->bUsePawnControlRotation = false;
+				Camara->SetUsingAbsoluteRotation(true);
+				Camara->SetWorldRotation(FRotator(-6.f,Giro[V],0.f));
+			}
+		};
+		auto Tecla = [this](FKey K,bool Abajo)
+		{
+			if (auto* PC=Cast<APlayerController>(Personaje()->GetController()))
+				PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),K,
+					Abajo ? IE_Pressed : IE_Released,Abajo ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+		};
+		auto Pulsar = [this,Tecla](float T,FKey K,float Largo=.1f)
+		{
+			Despues(T,[Tecla,K](){Tecla(K,true);});
+			Despues(T+Largo,[Tecla,K](){Tecla(K,false);});
+		};
+		// Una pasada por vista: la acción se repite y la cámara cambia.
+		for (int32 V=0;V<4;++V)
+		{
+			const float T=1.f+V*13.f;
+			auto Sacar = [this,Mirar,V](float Cuando,const TCHAR* Que)
+			{
+				Despues(Cuando-.02f,[Mirar,V](){Mirar(V);});
+				Despues(Cuando,[this,V,Que](){Foto(FString::Printf(TEXT("agarre_%s_%d"),Que,V));});
+			};
+			Despues(T,[this,Mirar,V](){PruebaMover=FVector::ZeroVector;Movimiento->bPruebaSprint=false;Personaje()->SetActorRotation(FRotator::ZeroRotator);Mirar(V);});
+			Sacar(T+.8f,TEXT("01quieto"));
+			Pulsar(T+1.f,EKeys::LeftMouseButton,1.3f);
+			Sacar(T+1.2f,TEXT("02alza"));
+			Sacar(T+2.1f,TEXT("03tensa"));
+			Sacar(T+2.37f,TEXT("04suelta"));
+			Sacar(T+2.58f,TEXT("05baja"));
+			Sacar(T+3.2f,TEXT("06despues"));
+			Pulsar(T+3.5f,EKeys::F);
+			Sacar(T+3.6f,TEXT("07daga"));
+			Sacar(T+3.68f,TEXT("08daga"));
+			Sacar(T+3.8f,TEXT("09daga"));
+			Sacar(T+4.4f,TEXT("10daga_fin"));
+			Despues(T+4.8f,[this](){PruebaMover=FVector::ForwardVector*.35;});
+			Sacar(T+5.7f,TEXT("11anda"));
+			Sacar(T+5.95f,TEXT("12anda"));
+			Despues(T+6.f,[this](){PruebaMover=FVector::ForwardVector;});
+			Sacar(T+6.8f,TEXT("13corre"));
+			Sacar(T+6.95f,TEXT("14corre"));
+			Despues(T+7.f,[this](){Movimiento->bPruebaSprint=true;});
+			Sacar(T+7.9f,TEXT("15sprint"));
+			Sacar(T+8.05f,TEXT("16sprint"));
+			Despues(T+8.1f,[this](){PruebaMover=FVector::ZeroVector;Movimiento->bPruebaSprint=false;});
+			Pulsar(T+9.4f,EKeys::SpaceBar);
+			Sacar(T+9.62f,TEXT("17salto"));
+			Pulsar(T+9.66f,EKeys::F,.75f);
+			Sacar(T+10.25f,TEXT("18cenit"));
+			Sacar(T+12.6f,TEXT("19final"));
+		}
+		Despues(54.f,[this](){GEngine->Exec(GetWorld(),TEXT("quit"));});
+		return;
+	}
 	// -PruebaVistas -PruebaBusqueda. Mismo suelo, orientación fija para comprobar las ocho direcciones.
 	if (FParse::Param(FCommandLine::Get(),TEXT("PruebaPostura")))
 	{
@@ -4112,15 +4183,16 @@ void UKitFilo::ColocarArco()
 	const FVector Izquierda=-C->GetActorRightVector();
 	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
 	const double Retorno=(!Tensando && !GuardarArco) ? FMath::SmoothStep(0.,.19,double(FinSueltaVisual-Reloj)) : 0.;
-	const FVector EjeTiro=FMath::Lerp(Direccion,(R.Vector()+Izquierda*.35).GetSafeNormal(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
-	const FQuat Tiro=FRotationMatrix::MakeFromXZ(EjeTiro,Arriba+Izquierda*(.045+.09*Retorno)).ToQuat();
+	const FQuat Tiro=FRotationMatrix::MakeFromXZ(Direccion,Arriba+Izquierda*.045).ToQuat();
 	// No tensar la cuerda a través del pecho mientras se levantan los brazos.
 	const double Apertura=FVector::Distance(Mano,Pecho);
 	const bool Cenit=FinCenit>0;
 	const bool Apuntando=Tensando || Cenit;
 	const double Tension=Apuntando && !GuardarArco ? FMath::SmoothStep(24.,47.,Apertura) : 0.;
 	ArcoApuntado=GuardarArco ? 0.f : float(FMath::Max(Tension,Retorno));
-	const FQuat EnMano=FQuat::Slerp(Agarrado.GetRotation(),Tiro,ArcoApuntado);
+	// Al soltar, el arco vuelve al puño desde la última puntería sin perseguir la mano derecha.
+	if(Tension>0.) GiroSuelta=Agarrado.GetRotation().Inverse()*Tiro;
+	const FQuat EnMano=Agarrado.GetRotation()*FQuat::Slerp(FQuat::Identity,GiroSuelta,ArcoApuntado);
 	const FVector Cadera=M->GetSocketLocation(TEXT("pelvis"));
 	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
 	const FVector Atras=FVector::CrossProduct(Espina,C->GetActorRightVector()).GetSafeNormal();

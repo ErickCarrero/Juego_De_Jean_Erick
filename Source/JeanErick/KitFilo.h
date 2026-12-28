@@ -227,6 +227,7 @@ public:
 	bool ArcoGuardado() const;
 	// 0 en reposo, 1 con el arco orientado al blanco.
 	float ArcoApuntado=0.f;
+	FQuat GiroSuelta=FQuat::Identity;
 	bool UsaFuego() const { return bFuego; }
 	FImpactosArcherJE ImpactosArcher() const;
 	bool EnHumo() const { return bArcher && HumoRestante>0.f && !EstaMuerto(); }

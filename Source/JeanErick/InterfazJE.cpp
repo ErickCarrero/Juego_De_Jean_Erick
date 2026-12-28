@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "ArcoVisualJE.h"
 #include "Sistema/DificultadJE.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/DirectionalLight.h"
