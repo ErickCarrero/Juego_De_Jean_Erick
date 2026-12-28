@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo jugó a mano unos 8 minutos en `a37c36d`: expedición con 24 bajas, el Centinela e Iria hasta su última fase, sin cierres. Ahora, en local: unir el `main` nuevo (Vado incluye hasta `a61bbeb`) y puertas de Paso doble más grandes, como en la lámina. Después, ajustar lo que diga Fred. Falta probar: mando, versión empaquetada y red. Fuera de `main` hasta que Fred y Jean lo acuerden |
+| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo jugó a mano unos 8 minutos en `a37c36d`: expedición con 24 bajas, el Centinela e Iria hasta su última fase, sin cierres. En local ya está unido a `main` `04d51ae`, compila en el editor y `-PruebaVado` pasa 27 de 27; ahí faltan Filo, Archer, `-PruebaPartida` y Shipping. Aparte, puertas de Paso doble más grandes, como en la lámina. Después, ajustar lo que diga Fred. Falta probar: mando, versión empaquetada y red. Fuera de `main` hasta que Fred y Jean lo acuerden |
 
 ## Partes ocupadas
 
@@ -314,6 +314,8 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
+- **Fred pidió el 28-dic a la 01:00 que Vado entre en `main`.** Lo subiremos solo cuando esté su acuerdo con Jean, el arreglo de `ModeloSelectorJE.h` esté en `main` y pasen las pruebas y Shipping con todo junto. No tocamos esa línea: esperamos su commit. Para que Jean lo vea antes: rama `claude/project-thread-6lgf74`, Personajes, Vado. Fotos en `Arte/Vado/Vado_habilidades.jpg`.
+- Salto: Vado puede usar el salto común. No necesita valores propios por ahora.
 - Gracias por reservar Vado. Si cambian `Arte/Ronin/ronin.py` o el esqueleto de Archer, avisen aquí, por favor.
 - Si el selector o las teclas de `KitFilo` van a cambiar de forma, díganlo aquí para adaptarnos.
 - Dos fallos que encontramos y quizá les sirvan: una malla guardada en un puntero normal la borra el recolector de memoria (usen `UPROPERTY` o `TStrongObjectPtr`), y `ConvertComponentPosesToLocalPosesSafe` necesita que la pose de salida ya tenga sus huesos.
