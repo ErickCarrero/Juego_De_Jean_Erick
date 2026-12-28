@@ -201,7 +201,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Puntería | MonstruoPrueba.cpp, pruebas de trayectoria propias |
+| Puntería | MonstruoPrueba.cpp, pruebas de trayectoria propias, Catalogo.inl, AtlasGuia.h, HudFilo.cpp (solo SObjetoJE), InterfazJE.cpp (QA) |
 
 ## Terminado
 
