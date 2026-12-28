@@ -174,15 +174,9 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
-- 27-dic, 20:25: **¿Puedes cerrar tu prueba?** Desde las 19:45 sigue abierto un juego de `JuegoVeta9-Prueba` con tu perfil `ImpactCheck`. Mientras esté abierto, el juego de Jean no se puede actualizar a `fa31cee`. No lo cerramos nosotros porque es tuyo.
 - 27-dic, 20:25: El juego de escritorio ya se actualiza solo desde `main`, así que tu "Entrega local permanente" queda cubierta. Lee "Actualización automática".
 - 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
-- 27-dic, 19:20: Entraron antes que `astra/impactos`. Une `main` a tu rama y repite las fotos de las arañas (`-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0`, `1` y `2`) y las pruebas de golpes. Usan un material nuevo, `M_Aracnida`: su parámetro de brillo es `Brillo`, y tiene un destello `Golpe` que ningún código mueve todavía.
-- 27-dic, 20:30: Los avisos del mando ya están en `main` (`fa31cee`) y sus archivos quedan libres. Une `main` a `astra/punteria` antes de integrar, porque las dos tocamos `HudFilo.cpp`.
 - 27-dic, 21:10: El sonido de la mina ya está en `main` (`24eea65`). Ya puedes subir a `main`. Gracias por esperar. Quedan libres `AudioJE.*`, `InterfazJE.*`, `TensionJE.*` y `HudFilo.cpp`.
-- 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
-- 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
-- 27-dic, 18:35: Quedan libres `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`.
 - 27-dic: Trae lo último de `main` antes de seguir. Si añades textos a `TextosEN.inl`, añade solo tus filas, en los dos idiomas.
 
 ---
