@@ -35,7 +35,7 @@ struct FEstadoGiro
 	float Ventana=0;
 	bool Pedido=false, Serie=false;
 	int32 Quiebros=2;
-	float Repone=0;
+	float Repone=0, FinQuiebro=0;
 	// A fondo.
 	float RestaFondo=0;
 	TMap<TWeakObjectPtr<AEnemigoJE>,float> Rozados;
@@ -291,8 +291,10 @@ struct FEstadoGiro
 		T->Duration=Dura;
 		T->Force=Hacia*Velocidad;
 		T->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
-		T->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::ClampVelocity;
-		T->FinishVelocityParams.ClampVelocity=Sale;
+		// Sin esto el ultimo cuadro va entero a toda velocidad y a pocos fps se pasa metros. Al frenar justo, la salida se fija aparte.
+		T->Settings.UnSetFlag(ERootMotionSourceSettingsFlags::DisablePartialEndTick);
+		T->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
+		T->FinishVelocityParams.SetVelocity=Hacia*Sale;
 		Yo()->GetCharacterMovement()->ApplyRootMotionSource(T);
 	}
 
@@ -370,6 +372,7 @@ struct FEstadoGiro
 		K->bPremioEsquiva=false;
 		K->CdEsquivar=Quiebros>0 ? .06f : Repone;
 		K->Ocupado=GiroJE::Quiebro;
+		FinQuiebro=K->Reloj+GiroJE::Quiebro+.04f;
 		K->Avisar(EtiquetasJE::Evento_Esquivar);
 		Carga=FMath::Min(GiroJE::Tambores,Carga+.5f);
 		Sonar(TEXT("Archer_Blink"),Antes,.4f);
@@ -491,7 +494,9 @@ struct FEstadoGiro
 		}
 		Rayo(PuntoLanza,Ahora,2.4f,.24f);
 		PuntoLanza=Ahora;
-		if(TiempoLanza>=Espera+Dura+.02f) FinLanza();
+		// Termina cuando acaba el tramo, no por reloj: en un cuadro largo volveria a chocar con quien esta atravesando.
+		const bool Sigue=C->GetCharacterMovement()->GetRootMotionSource(TEXT("GiroLanza")).IsValid() && TiempoLanza<Espera+Dura+.6f;
+		if(!Sigue && TiempoLanza>=Espera+Dura) FinLanza();
 	}
 	void FinLanza()
 	{
@@ -771,4 +776,5 @@ struct FEstadoGiro
 	}
 };
 
+bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro); }
 float UKitFilo::TamboresGiro() const { return bGiro && EstadoGiro ? EstadoGiro->Carga : 0.f; }

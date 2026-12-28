@@ -451,10 +451,11 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Libre = bEnSuelo ? FMath::SmoothStep(340.f,735.f,Velocidad)*(1.f-PesoVaina) : 0.f;
 	ManosLibres = bOcupadas ? 0.f : FMath::Lerp(ManosLibres,Libre,1.f-FMath::Exp(-18.f*Dt));
 	// Al soltar el control durante un corte, terminar de frenar antes de plantar los pies.
-	const float PesoObj = bRaizMontaje ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
+	const bool bEnteroGiro = Kit && Kit->CuerpoEnteroGiro();
+	const float PesoObj = bRaizMontaje || bEnteroGiro ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
 	// Liberar las piernas antes del primer contacto al arrancar durante un corte.
 	const bool bCorteMovil=bMontaje && !bRaizMontaje && Kit && Kit->EsFilo();
-	const float Respuesta=PesoObj>PesoSoloTorso ? (bCorteMovil ? 32.f : 17.f) : (bCorteMovil ? 14.f : 10.f);
+	const float Respuesta=bEnteroGiro ? 45.f : PesoObj>PesoSoloTorso ? (bCorteMovil ? 32.f : 17.f) : (bCorteMovil ? 14.f : 10.f);
 	PesoSoloTorso=FMath::Lerp(PesoSoloTorso,PesoObj,1.f-FMath::Exp(-Respuesta*Dt));
 
 	// ---------------------------------------------------------------- Foot IK

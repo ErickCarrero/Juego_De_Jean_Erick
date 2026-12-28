@@ -109,7 +109,7 @@ public:
 		}
 		else
 		{
-			const FString Clase=Niebla?(Alias?TEXT("VADO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("NIEBLA")):FString(Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN")));
+			const FString Clase=Rayo?(Alias?TEXT("GIRO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("TORMENTA")):Niebla?(Alias?TEXT("VADO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("NIEBLA")):FString(Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN")));
 			const float Ancho=Alias?133.f:94.f;
 			Texto(X,20,W-Ancho-6,Alias?Nombre:Nombre.ToUpper(),18,FLinearColor::White,0);
 			Texto(X+W-Ancho,20,Ancho,Clase,12,Acento,1);

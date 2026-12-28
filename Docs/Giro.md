@@ -36,7 +36,9 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 
 ## Prueba
 
-`-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`.
+`-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.
+
+Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva (`CuerpoEnteroGiro`); los golpes, solo el torso.
 
 ## Pendiente
 

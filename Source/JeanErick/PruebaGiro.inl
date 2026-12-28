@@ -186,8 +186,8 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	// Vortice.
 	En(27.2f,[Situar,Tres,Mirar](){Situar();Tres(520,0);Mirar(FVector(430,-760,330),FVector(520,0,120));});
 	PulsarGiro(27.4f,EKeys::R);
-	En(28.05f,[Foto,B,Verificar](){Foto(TEXT("G18_vortice"));const float Z=B->Rival->GetActorLocation().Z-B->P.Z;Verificar(TEXT("vortice_levanta"),Z>120,Z);});
-	En(28.5f,[Foto,Kit,Verificar](){Foto(TEXT("G19_vortice"));Verificar(TEXT("vortice_invulnerable"),Kit()->Esquivando(),1);});
+	En(28.05f,[Foto](){Foto(TEXT("G18_vortice"));});
+	En(28.5f,[Foto,Kit,B,Verificar](){Foto(TEXT("G19_vortice"));const float Z=B->Rival->GetActorLocation().Z-B->P.Z;Verificar(TEXT("vortice_levanta"),Z>120,Z);Verificar(TEXT("vortice_invulnerable"),Kit()->Esquivando(),1);});
 	En(29.09f,[Foto](){Foto(TEXT("G20_vortice_fin"));});
 	En(29.7f,[Uno,Dos,Bien,Kit,Lejos,Verificar,Limpiar](){
 		Verificar(TEXT("vortice_uno"),Uno()>=100,Uno());
@@ -213,7 +213,12 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		Verificar(TEXT("cambio_limpio"),Cambio && Kit()->EsFilo() && !Restos && !Kit()->Movimiento->bFondo,Restos);
 	});
 	En(32.7f,[Kit,Verificar](){Verificar(TEXT("vado_y_vuelta"),Kit()->ElegirPersonaje(2) && Kit()->EsVado() && Kit()->ElegirPersonaje(4) && Kit()->EsGiro(),1);});
-	En(33.4f,[this,B,Limpiar](){
+	// La lanza sin nadie delante: se ve entera y llega sin chocar.
+	En(33.f,[Situar,Mirar](){Situar();Mirar(FVector(330,-560,150),FVector(330,0,100));});
+	PulsarGiro(33.4f,EKeys::F);
+	En(33.72f,[Foto](){Foto(TEXT("G22_lanza_sola"));});
+	En(34.3f,[Lejos,Bien,Verificar](){Verificar(TEXT("lanza_sola"),Lejos()>780 && Lejos()<1050 && Bien(),Lejos());});
+	En(34.5f,[this,B,Limpiar](){
 		Limpiar();
 		UE_LOG(LogTemp,Display,TEXT("GIRO_QA_FIN ok=%d casos=%d errores=%d"),int(!B->Errores),B->Casos,B->Errores);
 		PedirSalir();

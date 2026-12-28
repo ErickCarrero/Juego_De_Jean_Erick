@@ -225,6 +225,8 @@ public:
 	bool EsGiro() const { return bGiro; }
 	/** Tambores encendidos de Giro, 0 a 6. */
 	float TamboresGiro() const;
+	/** Lanza, quiebro, taladro y vortice de Giro usan el clip de cuerpo entero aunque se mueva. */
+	bool CuerpoEnteroGiro() const;
 	bool EsFilo() const { return !bArcher && !bVado && !bGiro; }
 	/** Rumbo, la pasiva de Vado. Clase: 0 companero, 1 carga, 2 salida. */
 	struct FMarcaRumbo { FVector Sitio; int32 Clase; const TCHAR* Nombre; };
