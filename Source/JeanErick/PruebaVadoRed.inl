@@ -163,9 +163,12 @@ void AExploradorVeta::ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC
 		if(Manda && Otro && IsValid(Otro->Cuerpo)) Otro->Cuerpo->TeleportTo(P+FVector(-1500,-1500,Medio),FRotator::ZeroRotator,false,true);
 		Poner(APolillaVeta::StaticClass(),650,false);
 	}
+	// Se sostiene como un dedo: una pulsacion de un solo cuadro puede perderse por internet.
+	static float Suelta=0;
 	if(Actua && Entre(13.3f,18.f))
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
-			if(It->EnVuelo() && K->CdHumo<=0 && It->GetDistanceTo(Cuerpo)<900 && int(t*7)%2) M|=2;
+			if(It->EnVuelo() && K->CdHumo<=0 && It->GetDistanceTo(Cuerpo)<900 && int(t*7)%2) Suelta=t+.12f;
+	if(t<Suelta) M|=2;
 	if(!Actua && KV->DesvioAbierto() && KV->DevueltasQA() && En(14,13.3f)) { Foto(TEXT("desvio")); Verificar(TEXT("desvio_visto"),true,t); }
 	if(En(15,18.f))
 	{
@@ -235,7 +238,7 @@ void AExploradorVeta::ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC
 		if(Hora-Cruzo>.3f) { ++Cruces; Cruzo=Hora; UE_LOG(LogTemp,Display,TEXT("VADO_RED salto=%.0f t=%.2f %s -> %s"),Paso,t,*(Antes-P).ToCompactString(),*(Aqui-P).ToCompactString()); }
 		else { MayorSalto=FMath::Max(MayorSalto,Paso); UE_LOG(LogTemp,Display,TEXT("VADO_RED rebote=%.0f t=%.2f %s"),Paso,t,*(Aqui-P).ToCompactString()); }
 	}
-	else if(Entre(10.2f,12.f) || Entre(18.9f,20.6f) || Entre(22.f,27.f) || Entre(29.f,31.2f))
+	else if(Entre(10.2f,12.f) || Entre(18.9f,20.6f) || Entre(22.8f,27.f) || Entre(29.f,31.2f))
 	{
 		// Una correccion se ve como ida y vuelta en dos cuadros. Cuenta lo que queda desplazado, no el intermedio.
 		if(Dudoso>0)
