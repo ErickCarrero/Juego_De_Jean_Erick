@@ -380,8 +380,58 @@ FTransform AVisitasJE::Vuelo(const FVisita& V, float T, bool bLlega, float& Gas)
 	return FTransform(FRotator(Pend, 90.f + Falta * W, Banca), P, FVector(FMath::Clamp(1.0 - (S - 50000) / 10000, .01, 1.)));
 }
 
+void AVisitasJE::AlSuelo(FVisita& V)
+{
+	const FTransform Marco = GetActorTransform();
+	for (int32 I = 0; I < 2; ++I)
+	{
+		AClienteNave* Q = I ? V.Animal.Get() : V.Cuerpo.Get();
+		if (!Q) continue;
+		if (Q->GetAttachParentActor()) Q->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		Q->Posar(nullptr);
+		// El auto se encoge a lo lejos y se inclina: quien baja recupera su tamaño y queda derecho.
+		Q->SetActorScale3D(FVector::OneVector);
+		Q->SetActorLocationAndRotation(Marco.TransformPosition(LugarPlaza(V.Plaza) + FRotator(0, 90, 0).RotateVector(V.Coche.Bajada(I == 1))),
+			FRotator(0, Q->GetActorRotation().Yaw, 0));
+	}
+}
+
+int32 AVisitasJE::MedirPies()
+{
+	int32 Malos = 0;
+#if !UE_BUILD_SHIPPING
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(PiesVisita), false, this);
+	for (const FVisita& V : Visitas) for (AActor* A : { (AActor*)V.Cuerpo.Get(), (AActor*)V.Animal.Get() }) if (A) Q.AddIgnoredActor(A);
+	for (const FVisita& V : Visitas)
+	{
+		// En el auto, a medio salto o en su asiento los pies no tocan el suelo.
+		if (V.Vista != int32(V.Fase) || V.Fase <= EFase::Baja || V.Fase == EFase::Come || V.Fase == EFase::Sube || V.Fase == EFase::Sale) continue;
+		if (Hora() - V.Inicio < .6) continue;
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const AClienteNave* C = I ? V.Animal.Get() : V.Cuerpo.Get();
+			if (!C) continue;
+			const FVector P = C->GetActorLocation();
+			FHitResult H;
+			if (!GetWorld()->LineTraceSingleByObjectType(H, P + FVector(0, 0, 40), P - FVector(0, 0, 400), FCollisionObjectQueryParams(ECC_WorldStatic), Q) || H.bStartPenetrating) continue;
+			++PiesMedidos;
+			const float Hueco = P.Z - H.ImpactPoint.Z;
+			if (FMath::Abs(Hueco) < 8.f && !C->GetAttachParentActor()) continue;
+			++Malos;
+			static TSet<int32> Anotados;
+			bool bYa = false;
+			Anotados.Add(V.Id * 64 + V.Vista * 2 + I, &bYa);
+			if (!bYa) UE_LOG(LogTemp, Display, TEXT("PIES_MAL id=%d quien=%s mascota=%d fase=%d hueco=%.1f unido=%d en=%s suelo=%s"), V.Id, Nombre(V.Quien), I, V.Vista, Hueco,
+				C->GetAttachParentActor() != nullptr, *GetActorTransform().InverseTransformPosition(P).ToCompactString(), *GetNameSafe(H.GetComponent()));
+		}
+	}
+#endif
+	return Malos;
+}
+
 void AVisitasJE::AlEntrar(FVisita& V)
 {
+	const int32 Antes = V.Vista;
 	V.Vista = int32(V.Fase);
 	const bool EN = IdiomaJE::Ingles();
 	const FVector Plaza = LugarPlaza(V.Plaza);
@@ -401,6 +451,9 @@ void AVisitasJE::AlEntrar(FVisita& V)
 	AClienteNave* C = V.Cuerpo.Get();
 	if (!C) return;
 	if (bRegistro) UE_LOG(LogTemp, Display, TEXT("VISITA_FASE id=%d quien=%s tipo=%d fase=%d plaza=%d sitio=%d hora=%.1f"), V.Id, Nombre(V.Quien), int32(V.Tipo), V.Vista, V.Plaza, V.Sitio, Hora());
+	// Con un tirón de la imagen, o si nadie miraba, la bajada pudo quedar a medias.
+	const bool bAPie = V.Fase > EFase::Baja && V.Fase != EFase::Sube && V.Fase != EFase::Sale;
+	if (bAPie && !bNuevo && (Antes <= int32(EFase::Baja) || C->GetAttachParentActor())) AlSuelo(V);
 	auto Aqui = [this, C]() { return GetActorTransform().InverseTransformPosition(C->GetActorLocation()); };
 	const FVector Sonido = GetActorTransform().TransformPosition(Plaza + FVector(0, 0, 100));
 	if (V.Fase > EFase::Cola) C->FinPedido();
@@ -699,6 +752,12 @@ void AVisitasJE::Actualizar(float Dt, bool bDecide, bool bAbierto)
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const bool Cerca = Cam && FVector::DistSquared(GetActorTransform().InverseTransformPosition(Cam->GetCameraLocation()), FVector(-1900, -500, 0)) < FMath::Square(8200.);
 	if (!Cerca && Pendiente < .2f) return;
+#if !UE_BUILD_SHIPPING
+	// -VisitasSalto=<segundos>: solo una actualización cada tanto, como con tirones largos o el jugador lejos.
+	static float Salto = -1;
+	if (Salto < 0) { Salto = 0; FParse::Value(FCommandLine::Get(), TEXT("VisitasSalto="), Salto); }
+	if (Pendiente < Salto) return;
+#endif
 	Dt = Pendiente;
 	Pendiente = 0;
 	if (bDecide) Decidir(Dt, bAbierto);

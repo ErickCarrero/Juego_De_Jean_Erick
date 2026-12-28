@@ -379,6 +379,10 @@ void AClienteNave::Tick(float DeltaSeconds)
 	// Caminar: en linea recta al siguiente punto, girando hacia donde va.
 	if (bMoverse)
 	{
+		// Los pies siguen la altura del camino: nadie se queda andando a la altura de donde empezó.
+		FVector Suelo = GetActorLocation();
+		Suelo.Z = FMath::FInterpConstantTo(Suelo.Z, Destino.Z, DeltaSeconds, 400.f);
+		SetActorLocation(Suelo);
 		FVector Hacia = Destino - GetActorLocation();
 		Hacia.Z = 0.f;
 		const float Dist = Hacia.Size();
