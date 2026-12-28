@@ -159,6 +159,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-FotosNave -windowed -ResX=1920 -ResY=1080` | Capturas de la nave | fotos en `Saved/FotosNave` |
 | `-PruebaInterfaz -PruebaArcher` | Archer, disparos y habilidades | PRUEBA_ARCHER_FIN, Saved/Vistas/interfaz_A* |
 | `-PruebaVistas -PruebaBlink -ArcherQA` | Blink de Archer (sin `-ArcherQA`, doble salto de Filo) | `BLINK_PRUEBA`, ok=1 |
+| `-PruebaVistas -PruebaAgarre -ArcherQA` | Cómo sujeta Archer el arco, 19 poses y 4 vistas | fotos `agarre_*` en `Saved/Vistas` |
 | `-PruebaInterfaz` | Menús, pausa y reinicio | INTERFAZ_FIN |
 | `-FotosViaje` | Viaje y Veta-9 | Saved/FotosNave |
 | `-FotosNave -FotosDistrito` | Forja, cabina y sala | DISTRITO_FOTOS_FIN |
