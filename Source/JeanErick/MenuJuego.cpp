@@ -883,7 +883,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	const auto I=Interfaz;
 	const bool EN=IdiomaJE::Ingles();
 	const bool Solo=I.IsValid() && I->GetWorld()->GetNetMode()==NM_Standalone;
-	const L Pag=Solo?static_cast<L>(I->PaginaLab):L::Campo;
+	const L Pag=static_cast<L>(I->PaginaLab);
 	const FLinearColor Fondo(.008f,.016f,.029f,.975f), Panel(.016f,.032f,.052f), Fila(.029f,.055f,.082f,.96f),
 		Seleccion(.027f,.16f,.172f), Luz(.055f,.103f,.146f), Hueco(.006f,.012f,.022f);
 	EstiloNumeroLab=FSpinBoxStyle()
@@ -969,12 +969,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	};
 
 	auto Fijo=SNew(SVerticalBox); // debajo de la lista, siempre a la vista
-	if(!Solo)
-	{
-		Seccion(T(TEXT("En red · Solo diagnóstico local"),TEXT("Online · Local diagnostics only")));
-		Donde->AddSlot().AutoHeight()[BotT(T(TEXT("Mostrar / ocultar FPS"),TEXT("Toggle FPS")),Bas(A::FPS))];
-	}
-	else if(Pag==L::Fauna)
+	if(Pag==L::Fauna)
 	{
 		namespace Aj=AjustesEnemigoJE;
 		if(!Aj::Tipos().ContainsByPredicate([&](const auto& X){return X.Clave==I->EnemigoLab;})) I->EnemigoLab=Aj::Tipos()[0].Clave;
@@ -1014,12 +1009,15 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Donde->AddSlot().AutoHeight().Padding(0,2)[BotT(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar))];
 		Par(T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8),T(TEXT("Quitar todos del mapa"),TEXT("Clear all enemies")),Act(11));
 		Interruptor(T(TEXT("Llegan enemigos nuevos a la mina"),TEXT("New enemies arrive in the mine")),[I](){
+			if(I->GetWorld()->GetNetMode()!=NM_Standalone){I->ProbarCatalogo(L::Fauna,13);return;}
 			for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) M->bSinNuevos=!M->bSinNuevos;
 		},[I](){
 			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return !M->bSinNuevos;
 			return false;});
 		Interruptor(T(TEXT("Ver los radios de todos los enemigos"),TEXT("Show every enemy's ranges")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
 		Numero(T(TEXT("Nivel al aparecer"),TEXT("Spawn level")),0,1,50,1);
+		if(Solo) // Edición y publicación de parámetros locales.
+		{
 		FString Grupo;
 		int32 NumGrupo=0;
 		for(const FParametroEnemigoJE& P:Aj::Parametros(Clave))
@@ -1080,6 +1078,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Fijo->AddSlot().AutoHeight()[SNew(STextBlock).Font(Letra(12,false)).ColorAndOpacity(Cian).AutoWrapText(true).Margin(FMargin(2,5,0,0))
 			.Text_Lambda([EN](){return FText::FromString(AjustesEnemigoJE::EstadoEnvio(EN));})
 			.Visibility_Lambda([EN](){return AjustesEnemigoJE::EstadoEnvio(EN).IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})];
+		}
 	}
 	else if(Pag==L::Campo)
 	{
@@ -1100,12 +1099,13 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Interruptor(T(TEXT("Vuelo    /    F9"),TEXT("Flight    /    F9")),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
 		Nota(T(TEXT("WASD   Mover     Re Pág / Av Pág   Altura     F10   Velocidad"),TEXT("WASD   Move     PgUp / PgDn   Altitude     F10   Speed")));
 		Seccion(T(TEXT("Navegación"),TEXT("Navigation")));
+		if(!Solo) Donde->AddSlot().AutoHeight()[BotT(T(TEXT("Portal de Iria"),TEXT("Iria portal")),Act(10))];
 		Par(T(TEXT("Regresar al despegue"),TEXT("Return to takeoff")),Act(1),T(TEXT("Ir a la mira"),TEXT("Warp to crosshair")),Act(7));
 		Par(T(TEXT("Marcar suelo"),TEXT("Mark ground")),Act(8),T(TEXT("Volver a la marca"),TEXT("Return to mark")),Act(9));
 	}
 	else if(Pag==L::Monitor)
 	{
-		Numero(T(TEXT("Velocidad del tiempo"),TEXT("World speed")),0,.25f,2.f,.05f,TEXT("×"));
+		if(Solo) Numero(T(TEXT("Velocidad del tiempo"),TEXT("World speed")),0,.25f,2.f,.05f,TEXT("×"));
 		Interruptor(T(TEXT("Sin recargas"),TEXT("Instant cooldowns")),Act(1),[I](){return I.IsValid() && I->Kit() && I->Kit()->SinRecargaLab;});
 		Interruptor(T(TEXT("Telemetría"),TEXT("Telemetry")),Act(6),[I](){return I.IsValid() && I->TelemetriaLab;});
 		Interruptor(T(TEXT("Ver colisiones"),TEXT("Collision view")),Act(8),[I](){return I.IsValid() && I->ColisionLab;});
@@ -1113,11 +1113,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	}
 	else if(Pag==L::Llaves)
 	{
-		Seccion(T(TEXT("Llaves temporales · se consumen primero"),TEXT("Temporary keys · used first")));
+		Seccion(Solo?T(TEXT("Llaves temporales · se consumen primero"),TEXT("Temporary keys · used first")):T(TEXT("Tus llaves"),TEXT("Your keys")));
 		Numero(T(TEXT("Común"),TEXT("Common")),0,0,999,1);
 		Numero(T(TEXT("Rara"),TEXT("Rare")),1,0,999,1);
 		Numero(T(TEXT("Épica"),TEXT("Epic")),2,0,999,1);
-		Par(T(TEXT("Todas +5"),TEXT("All +5")),Act(3),T(TEXT("Retirar temporales"),TEXT("Clear temporary keys")),Act(4));
+		Par(T(TEXT("Todas +5"),TEXT("All +5")),Act(3),Solo?T(TEXT("Retirar temporales"),TEXT("Clear temporary keys")):T(TEXT("Quitar mis llaves"),TEXT("Clear my keys")),Act(4));
 	}
 	else if(Pag==L::Atributos)
 	{
@@ -1155,7 +1155,6 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	auto Pestanas=SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4,4));
 	for(int32 J:{5,0,4,7,6,1,2,3})
 	{
-		if(!Solo && J) continue;
 		Pestanas->AddSlot()[BotT(EN?US[J]:ES[J],[this,I,J](){I->PaginaLab=J;I->ResultadoPrueba.Reset();Mostrar(EPantallaMenu::Pruebas);},
 			[Pag,J](){return J==int32(Pag);})];
 	}

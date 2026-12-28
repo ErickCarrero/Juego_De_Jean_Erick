@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "RedVeta.h"
 #include "ArcoVisualJE.h"
 #include "Sistema/DificultadJE.h"
 #include "HAL/IConsoleManager.h"
@@ -452,7 +453,7 @@ void UInterfazJE::Tick(float DeltaTime)
 	const APlayerController* PC = Jugador();
 	// Con la terminal de la nave abierta, Esc es de la terminal.
 	#if JE_PANEL_PRUEBAS
-	if(PC && GetWorld()->GetNetMode()==NM_Standalone) TickLab();
+	if(PC) TickLab();
 	// La terminal y otras pantallas ponen su propio modo de entrada: el panel se aparta.
 	if(PanelLab.IsValid() && KitActual->ControlBloqueado())
 	{
@@ -1804,7 +1805,7 @@ void UInterfazJE::AbrirLab()
 	GEngine->GameViewport->AddViewportWidgetContent(PanelLabEnPantalla.ToSharedRef(),90);
 	Sonar(TEXT("S_Nave_Abrir"));
 	CursorLab(true);
-	AEnemigoJE::bTodosQuietos=GetWorld()->GetNetMode()==NM_Standalone;
+	if(GetWorld()->GetNetMode()==NM_Standalone) AEnemigoJE::bTodosQuietos=true;
 	UE_LOG(LogTemp,Display,TEXT("LAB abierto pausado=%d"),GetWorld()->IsPaused());
 }
 
@@ -1834,6 +1835,7 @@ void UInterfazJE::CursorLab(bool Si)
 void UInterfazJE::CongelarLab()
 {
 	if(GetWorld()->GetNetMode()==NM_Standalone) AEnemigoJE::bTodosQuietos=!AEnemigoJE::bTodosQuietos;
+	else if(auto* K=Kit(); K && K->Explorador.IsValid()) K->Explorador->ProbarRed(ELabRed::Congelar,0,NAME_None);
 }
 
 void UInterfazJE::CerrarLab()
@@ -1845,7 +1847,7 @@ void UInterfazJE::CerrarLab()
 	PanelLabEnPantalla.Reset();
 	PanelLab.Reset();
 	bLabCursor=false;
-	AEnemigoJE::bTodosQuietos=false;
+	if(GetWorld()->GetNetMode()==NM_Standalone) AEnemigoJE::bTodosQuietos=false;
 	// Lo visual (radios, telemetria, colisiones, FPS) se queda como lo dejo el jugador.
 	EsperaTecla=.2f;
 }
@@ -1873,7 +1875,7 @@ void UInterfazJE::TickLab()
 	if(VerPercepcion)
 		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 			It->DibujarPercepcion();
-	if(K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
+	if(!K->EnPatrulla() && K->VueloLab && (K->EstaMuerto() || K->bPasajero || !C->GetCharacterMovement()->IsFlying() || (K->Zona && int32(K->Zona())!=ZonaDespegue))) FinVueloLab();
 	if(K->ControlBloqueado() || K->EstaMuerto()) return;
 	const bool F9=PC->WasInputKeyJustPressed(EKeys::F9);
 	const bool F10=PC->WasInputKeyJustPressed(EKeys::F10);
@@ -1997,7 +1999,7 @@ static const auto& TablaLab()
 float UInterfazJE::ValorLab(ELab Pag,int32 Id,bool Original) const
 {
 	auto* K=Kit();
-	if(!K || GetWorld()->GetNetMode()!=NM_Standalone) return 0;
+	if(!K) return 0;
 	switch(Pag)
 	{
 	case ELab::Viaje: return Original?1.f:K->RapidezLab;
@@ -2005,12 +2007,14 @@ float UInterfazJE::ValorLab(ELab Pag,int32 Id,bool Original) const
 	case ELab::Fauna: return Original?1.f:NivelPrueba;
 	case ELab::Campo: return Original?100.f:100.f*K->VidaActual()/FMath::Max(1.f,K->VidaMaxima());
 	case ELab::Llaves:
+		if(!Original && K->Explorador.IsValid() && Id>=0 && Id<3) return K->Explorador->Claves[Id];
 		if(!Original && Id>=0 && Id<3)
 			for(TActorIterator<APlanetaMinas> M(GetWorld());M;++M) return M->LlavesPrueba[Id];
 		break;
 	case ELab::Atributos:
 		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
 		{
+			if(Original && K->Explorador.IsValid() && K->Explorador->BasesLab.Contains(Id)) return K->Explorador->BasesLab[Id];
 			if(Original && BasesPrueba.Contains(Id)) return BasesPrueba[Id];
 			return G->Base(TablaLab()[Id].Campo);
 		}
@@ -2024,9 +2028,24 @@ void UInterfazJE::AjustarLab(ELab Pag,int32 Id,float Valor)
 {
 	auto* K=Kit();
 	auto* PC=Jugador();
-	if(!FMath::IsFinite(Valor) || GetWorld()->GetNetMode()!=NM_Standalone || !PC || !PC->IsLocalController() ||
+	if(!FMath::IsFinite(Valor) || !PC || !PC->IsLocalController() ||
 		!K || K->EstaMuerto() || !K->Personaje() || K->Personaje()!=PC->GetPawn()) return;
 	ResultadoPrueba.Reset();
+	if(GetWorld()->GetNetMode()!=NM_Standalone && Pag!=ELab::Fauna)
+	{
+		auto* R=K->Explorador.Get();
+		if(!R) return;
+		const int32 V=FMath::RoundToInt(FMath::Clamp(Valor,0.f,5000.f)*100);
+		switch(Pag)
+		{
+		case ELab::Viaje: R->ProbarRed(ELabRed::Rapidez,V,NAME_None);break;
+		case ELab::Campo: R->ProbarRed(ELabRed::Vida,V,NAME_None);break;
+		case ELab::Llaves: R->ProbarRed(ELabRed::FijarLlave,Id*1000+FMath::Clamp(FMath::RoundToInt(V*.01f),0,999),NAME_None);break;
+		case ELab::Atributos: R->ProbarRed(ELabRed::Atributo,Id*1000000+V,NAME_None);break;
+		default: break;
+		}
+		return;
+	}
 	switch(Pag)
 	{
 	case ELab::Viaje: K->RapidezLab=FMath::Clamp(Valor,.5f,8.f);break;
@@ -2043,31 +2062,66 @@ void UInterfazJE::AjustarLab(ELab Pag,int32 Id,float Valor)
 		}
 		ResultadoPrueba=IdiomaJE::Ingles()?TEXT("Load Nadir first"):TEXT("Primero carga Nadir");
 		break;
-	case ELab::Atributos:
-		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
-		{
-			const auto& T=TablaLab()[Id];
-			const float Base=ValorLab(Pag,Id,true);
-			const float Min=Id==0?1.f:(Id==1 || (Id>=4 && Id<=6))?.1f:0.f;
-			const float V=FMath::Clamp(Valor,FMath::Min(Min,Base),FMath::Max(T.Tope,Base));
-			if(!BasesPrueba.Contains(Id)) BasesPrueba.Add(Id,Base);
-			G->FijarBase(T.Campo,V);
-			if(FMath::IsNearlyEqual(V,Base)) BasesPrueba.Remove(Id);
-		}
+	case ELab::Atributos: AjustarBaseLab(K,BasesPrueba,Id,Valor);
 		break;
 	default: break;
 	}
+}
+
+void UInterfazJE::AjustarBaseLab(UKitFilo* K,TMap<int32,float>& Bases,int32 Id,float Valor)
+{
+	if(Id==9)
+	{
+		if(auto* G=K->DatosProgresion()) for(const auto& Par:Bases) G->FijarBase(TablaLab()[Par.Key].Campo,Par.Value);
+		Bases.Reset();
+		return;
+	}
+		if(auto* G=K->DatosProgresion(); G && Id>=0 && Id<9)
+		{
+			const auto& T=TablaLab()[Id];
+			const float Base=Bases.Contains(Id)?Bases[Id]:G->Base(T.Campo);
+			const float Min=Id==0?1.f:(Id==1 || (Id>=4 && Id<=6))?.1f:0.f;
+			const float V=FMath::Clamp(Valor,FMath::Min(Min,Base),FMath::Max(T.Tope,Base));
+			if(!Bases.Contains(Id)) Bases.Add(Id,Base);
+			G->FijarBase(T.Campo,V);
+			if(FMath::IsNearlyEqual(V,Base)) Bases.Remove(Id);
+		}
 }
 
 void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 {
 	auto* K=Kit();
 	auto* PC=Jugador();
-	if(GetWorld()->GetNetMode()!=NM_Standalone || !PC || !PC->IsLocalController() || !K) return;
+	if(!PC || !PC->IsLocalController() || !K) return;
 	const bool EN=IdiomaJE::Ingles();
 	ResultadoPrueba=EN?TEXT("Unavailable right now"):TEXT("No disponible ahora");
 	auto* C=K->Personaje();
 	if(!C || C!=PC->GetPawn() || K->EstaMuerto()) return;
+	if(GetWorld()->GetNetMode()!=NM_Standalone)
+	{
+		auto* R=K->Explorador.Get();
+		if(!R) return;
+		using B=ELabRed;
+		switch(Tipo)
+		{
+		case ELab::Monitor:
+			if(Id==0 || Id==1) R->ProbarRed(Id?B::Recargas:B::Inmortal,0,NAME_None);
+			if(Id>=6 && Id<=8) HerramientaLab(Tipo,Id);
+			if(Id==9){TelemetriaLab=false;if(ColisionLab) HerramientaLab(Tipo,8);R->ProbarRed(B::Reset,0,NAME_None);}
+			break;
+		case ELab::Viaje:
+			if(Id>=2 && Id<=6) AjustarLab(Tipo,0,.5f*(1<<(Id-2)));
+			else R->ProbarRed(Id==10?B::Iris:B::Viajar,Id,NAME_None);
+			break;
+		case ELab::Equipo:
+		case ELab::Reliquias: if(IsValid(Objeto)) R->ProbarRed(B::Premio,0,Objeto->GetFName()); break;
+		case ELab::Llaves: R->ProbarRed(B::Llaves,Id,NAME_None); break;
+		case ELab::Fauna: R->ProbarRed(Id==13?B::Oleadas:B::Crear,NivelPrueba*100+Id,NAME_None); break;
+		case ELab::Atributos: if(Id==9) R->ProbarRed(B::Atributo,9000000,NAME_None); break;
+		default: break;
+		}
+		return;
+	}
 	if(Tipo==ELab::Viaje || Tipo==ELab::Monitor){HerramientaLab(Tipo,Id);return;}
 	auto* P=K->DatosPartida();
 	auto* G=K->DatosProgresion();
@@ -2105,32 +2159,34 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		ResultadoPrueba=FString::Printf(TEXT("Base   %.2f   >   %.2f      /      Total   %.2f"),Base,G->Base(T.Campo),G->Valor(T.Campo));
 	}
 	if(Tipo!=ELab::Fauna || Id<0 || Id>12) return;
+	if(Id==6 || Id==7){NivelPrueba=FMath::Clamp(NivelPrueba+(Id==6?-1:1),1,50);return;}
+	FaunaLab(GetWorld(),C,PC,Id,NivelPrueba,FaunaPrueba,ResultadoPrueba);
+}
+
+void UInterfazJE::FaunaLab(UWorld* Mundo,ACharacter* C,APlayerController* PC,int32 Id,int32 Nivel,TArray<TWeakObjectPtr<AEnemigoJE>>& Lista,FString& Mensaje)
+{
+	const bool EN=IdiomaJE::Ingles();
+	TActorIterator<APlanetaMinas> Mina(Mundo);
 	const bool Coloso=Id==9 || Id==10; // 9 Centinela, 10 Iria
-	FaunaPrueba.RemoveAll([](const auto& E){return !E.IsValid();});
+	Lista.RemoveAll([](const auto& E){return !E.IsValid();});
 	if(Id==11)
 	{
 		// Se quitan sin premio. Las oleadas se cortan para que el mapa siga vacio.
 		int32 N=0;
-		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It) { It->Destroy(); ++N; }
-		FaunaPrueba.Reset();
+		for(TActorIterator<AEnemigoJE> It(Mundo);It;++It) { It->Destroy(); ++N; }
+		Lista.Reset();
 		if(Mina) Mina->bSinNuevos=true;
-		ResultadoPrueba=JE_FORMATO("%d enemigos quitados del mapa","%d enemies cleared from the map",N);
+		Mensaje=JE_FORMATO("%d enemigos quitados del mapa","%d enemies cleared from the map",N);
 		return;
 	}
 	if(Id==8)
 	{
-		for(auto& E:FaunaPrueba) if(E.IsValid()) E->Destroy();
-		FaunaPrueba.Reset();
-		ResultadoPrueba=EN?TEXT("Test enemies cleared"):TEXT("Enemigos de prueba retirados");
+		for(auto& E:Lista) if(E.IsValid()) E->Destroy();
+		Lista.Reset();
+		Mensaje=EN?TEXT("Test enemies cleared"):TEXT("Enemigos de prueba retirados");
 		return;
 	}
-	if(Id==6 || Id==7)
-	{
-		NivelPrueba=FMath::Clamp(NivelPrueba+(Id==6?-1:1),1,50);
-		ResultadoPrueba=JE_FORMATO("Nivel de aparición   %d","Spawn level   %d",NivelPrueba);
-		return;
-	}
-	if(FaunaPrueba.Num()>=12){ResultadoPrueba=EN?TEXT("Clear test enemies first"):TEXT("Retira primero los enemigos de prueba");return;}
+	if(Lista.Num()>=12){Mensaje=EN?TEXT("Clear test enemies first"):TEXT("Retira primero los enemigos de prueba");return;}
 	const FVector Origen=C->GetActorLocation();
 	const FVector Eje=FRotator(0,PC->GetControlRotation().Yaw,0).Vector();
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(LaboratorioJE),false,C);
@@ -2141,14 +2197,14 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 	{
 		const FVector Destino=Origen+Eje.RotateAngleAxis(Angulo,FVector::UpVector)*(Id==5?760:450)*Lejos;
 		FHitResult H;
-		if(GetWorld()->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
-			!GetWorld()->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
+		if(Mundo->LineTraceTestByChannel(Origen,Destino,ECC_Visibility,Q) ||
+			!Mundo->LineTraceSingleByChannel(H,Destino+FVector(0,0,60),Destino-FVector(0,0,220),ECC_Visibility,Q) || H.ImpactNormal.Z<.75f) continue;
 		const FVector Suelo=H.ImpactPoint;
 		const float Alto=Id==5?200.f:Id==10?165.f:Id==2?155.f:Coloso?145.f:100.f;
-		if(GetWorld()->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
+		if(Mundo->OverlapBlockingTestByChannel(Suelo+FVector(0,0,Alto+6),FQuat::Identity,ECC_Visibility,FCollisionShape::MakeCapsule(Radio,Alto),Q)) continue;
 		const FTransform T(FRotator(0,(Origen-Suelo).Rotation().Yaw,0),Suelo+FVector(0,0,40),FVector(Id==10?1.85f:Id==9?1.45f:1.f)); // los guardianes miden lo mismo que en la mina
 		UClass* Clases[]={AMonstruoPrueba::StaticClass(),AFundidorVeta::StaticClass(),APolillaVeta::StaticClass(),AAracnidoVeta::StaticClass(),ACriaIria::StaticClass()};
-		auto* E=GetWorld()->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : Id==12 ? 4 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		auto* E=Mundo->SpawnActorDeferred<AEnemigoJE>(Clases[Coloso ? 0 : Id==12 ? 4 : FMath::Min(Id,3)],T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if(!E) continue;
 		if(auto* Ara=Cast<AAracnidoVeta>(E)) Ara->Casta=static_cast<AAracnidoVeta::ECasta>(Id-3);
 		if(Coloso) CastChecked<AMonstruoPrueba>(E)->RangoVeta=Id==10?ETipoEnemigoJE::Jefe:ETipoEnemigoJE::MiniJefe;
@@ -2156,13 +2212,13 @@ void UInterfazJE::ProbarCatalogo(ELab Tipo,int32 Id,UDatosObjetoJE* Objeto)
 		E->bUnaVida=true;
 		E->FinishSpawning(T);
 		if(!IsValid(E)) continue;
-		E->EscalarNivel(NivelPrueba);
+		E->EscalarNivel(Nivel);
 		if(Mina && Mina->Pacifico()) E->PausarHostilidad(true);
-		FaunaPrueba.Add(E);
-		ResultadoPrueba=JE_FORMATO("Nivel %d    /    Enemigos de prueba %d de 12","Level %d    /    Test enemies %d of 12",NivelPrueba,FaunaPrueba.Num());
+		Lista.Add(E);
+		Mensaje=JE_FORMATO("Nivel %d    /    Enemigos de prueba %d de 12","Level %d    /    Test enemies %d of 12",Nivel,Lista.Num());
 		return;
 	}
-	ResultadoPrueba=EN?TEXT("Find more open ground"):TEXT("Busca un espacio más amplio");
+	Mensaje=EN?TEXT("Find more open ground"):TEXT("Busca un espacio más amplio");
 }
 
 FText UInterfazJE::Diagnostico() const
@@ -2191,8 +2247,16 @@ void UInterfazJE::Probar(EPrueba Accion)
 	auto* PC=Jugador();
 	if(!PC || !PC->IsLocalController()) return;
 	if(Accion==EPrueba::FPS){PC->ConsoleCommand(TEXT("stat fps"));ResultadoPrueba.Reset();return;}
-	if(GetWorld()->GetNetMode()!=NM_Standalone) return;
 	auto* K=Kit();
+	if(GetWorld()->GetNetMode()!=NM_Standalone)
+	{
+		if(!K || !K->Explorador.IsValid()) return;
+		using B=ELabRed;
+		const auto Orden=Accion==EPrueba::Recargar?B::Recargar:Accion==EPrueba::Pacifico?B::Paz:
+			Accion==EPrueba::Herir?B::Herir:Accion==EPrueba::Curar?B::Curar:B::Viajar;
+		K->Explorador->ProbarRed(Orden,Accion==EPrueba::Marcar?8:Accion==EPrueba::Volver?9:11,NAME_None);
+		return;
+	}
 	auto* C=Cast<ACharacter>(PC->GetPawn());
 	const bool EN=IdiomaJE::Ingles();
 	ResultadoPrueba=EN?TEXT("Unavailable right now"):TEXT("No disponible en este momento");
