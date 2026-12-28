@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 17:00 (UTC-4) · Giro importado en Unreal en `claude/project-thread-6lgf74`_
+_Actualizado: 28-dic-2026, 16:41 (UTC-4) · habilidades de Giro escritas en `claude/project-thread-6lgf74`, compilando_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -296,7 +296,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Giro | `Arte/Giro` y, más adelante, `Content/Personajes/Giro` y archivos nuevos con "Giro" en el nombre. Usará `Papel` 4 (el 3 queda para Brasa) |
+| Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Docs/Giro.md` y archivos con "Giro" en el nombre. Usará `Papel` 4 (el 3 queda para Brasa). Cambia además, solo en nuestra rama: `KitFilo.*`, `PoseVado.*`, `MovimientoFilo.*` (`bFondo`; no el salto), `Sistema/EnemigoJE.*` (`Arrastrar`, `Despistar`), `EtiquetasJE.*`, `SelectorJE.inl`, `ModeloSelectorJE.h` (no `SujetarArco`), `HudFilo.*`, `PatrullaHud.inl`, `MenuJuego.*`, `EstadisticasJE.h`, `InterfazJE.cpp` (una línea), `TextosEN.inl` (filas nuevas) y `DefaultGame.ini` |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
 | Red de Vado (rama local `claude/vado-online`) | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `KitFilo.*`, `Vado.*`, `MenuJuego.*`, `InternetVeta.*`, `SelectorJE.inl`, `PatrullaHud.inl`, `JeanErick.cpp`, `Tools/RedVeta.mjs` y **una línea** de `ModeloSelectorJE.h` (cerca de la 339, `It->Arquero ? 1 : 0`), lejos de su arreglo del arco |
 | Cambios pequeños para poder jugarlo, solo en nuestra rama; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
@@ -318,6 +318,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
+- **Habilidades de Giro (`a437179`, solo en nuestra rama, sin compilar todavía).** Correr enciende sus seis tambores y cada uno sube su daño un 5 %. Clic izq. Redoble, F Punta de lanza, F en el aire Taladro, clic der. Imagen, Q Doble quiebro, C A fondo, R Vórtice. Concepto y cómo está hecho: `Docs/Giro.md`. Solo en solitario y pantalla dividida. En el selector la ficha de Brasa ya tiene hueco: posición 3 de las listas.
 - **`VersionPatrulla` es ahora 3 (`6e4a00e`):** Fred y Jean necesitan los dos esta versión para jugar en línea.
 - `FPuertasVado` ya no tiene `Fin`: usa `Abiertas` (0, 1 o 2) y un frente por portal. `LlevarVado` y `Trasladar` llevan un giro.
 - Paso doble no envía `Evento.UsarHabilidad`: sin recarga activaría gratis los objetos que reaccionen a ese evento. Si hacen uno, ténganlo en cuenta.
