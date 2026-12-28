@@ -370,13 +370,14 @@ void UCreativoJE::Buscar()
 int32 UCreativoJE::IslaDe(const FIslasMalla& I, const FCambioJE& C, const TSet<int32>* Usadas) const
 {
 	int32 Mejor = INDEX_NONE;
-	double Nota = 12.;
+	// Tiene que ser la misma: ante la duda no se toca ninguna.
+	double Nota = 1.5;
 	for (int32 K = 0; K < I.Num(); ++K)
 	{
 		const FVector Centro(I.Cajas[K].GetCenter());
-		if (FMath::Abs(Centro.X - C.IslaCentro.X) > 6. || (Usadas && Usadas->Contains(K))) continue;
+		if (FMath::Abs(Centro.X - C.IslaCentro.X) > 2. || (Usadas && Usadas->Contains(K))) continue;
 		const double N = FVector::Dist(Centro, C.IslaCentro) + FVector::Dist(FVector(I.Cajas[K].GetSize()), C.IslaTamano)
-			+ (I.Tris(K) == C.Tris ? 0. : 4.);
+			+ (I.Tris(K) == C.Tris ? 0. : 1.);
 		if (N < Nota) { Nota = N; Mejor = K; }
 	}
 	return Mejor;
@@ -457,7 +458,10 @@ void UCreativoJE::Aplicar(const TSet<FString>& Claves)
 		if (const auto* L = Listas.Find(Clave))
 			for (const FCambioJE* C : *L)
 			{
-				if (!C->bCopia && C->Tris == 0) Entera = C;
+				SinPieza.Remove(C->Id);
+				// El modelo entero se rehizo con otra forma: el cambio era para el anterior.
+				if (!C->Tris && !C->Clase.IsEmpty() && !C->IslaTamano.Equals(F->Malla->GetBoundingBox().GetSize(), 1.)) SinPieza.Add(C->Id);
+				else if (!C->bCopia && C->Tris == 0) Entera = C;
 				else Piezas.Add(C);
 			}
 		if (F->Comp.IsValid())
@@ -548,7 +552,7 @@ void UCreativoJE::AplicarTrozos(FFuente& F, const TArray<const FCambioJE*>& List
 		if (C->Tris > 0)
 		{
 			Isla = F.Islas ? IslaDe(*F.Islas, *C, C->bCopia ? nullptr : &Ocultas) : INDEX_NONE;
-			if (Isla == INDEX_NONE) continue;
+			if (Isla == INDEX_NONE) { SinPieza.Add(C->Id); continue; }
 			if (!C->bCopia) Ocultas.Add(Isla);
 		}
 		if (C->bBorrado) continue;
@@ -860,13 +864,14 @@ FCambioJE UCreativoJE::Describir(UStaticMeshComponent* C, int32 Instancia, int32
 	// Se guarda redondeada: la clave tiene que salir igual al leerla del archivo.
 	Leer(Num(D.Base), D.Base);
 	Leer(Num(D.PosDueno, 0), D.PosDueno);
-	if (Isla != INDEX_NONE)
-		if (const auto I = IslasJE::De(C->GetStaticMesh()))
-		{
-			D.IslaCentro = FVector(I->Cajas[Isla].GetCenter());
-			D.IslaTamano = FVector(I->Cajas[Isla].GetSize());
-			D.Tris = I->Tris(Isla);
-		}
+	if (const auto I = Isla != INDEX_NONE ? IslasJE::De(C->GetStaticMesh()) : nullptr)
+	{
+		// Redondeado como en el archivo, para que se compare igual.
+		Leer(Num(FVector(I->Cajas[Isla].GetCenter())), D.IslaCentro);
+		Leer(Num(FVector(I->Cajas[Isla].GetSize())), D.IslaTamano);
+		D.Tris = I->Tris(Isla);
+	}
+	else Leer(Num(C->GetStaticMesh()->GetBoundingBox().GetSize()), D.IslaTamano);
 	D.Pose = D.Base;
 	D.Id = FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%d"), *D.Fuente(), *Num(D.IslaCentro), *Num(D.IslaTamano), D.Tris)).Left(16);
 	return D;
@@ -1080,7 +1085,11 @@ void UCreativoJE::Poner(const FString& Id, const TOptional<FCambioJE>& C, TSet<F
 		Conocidos.Add(Id, *Antes);
 	}
 	if (C && !C->Nulo()) Diseno.Add(Id, *C);
-	else Diseno.Remove(Id);
+	else
+	{
+		Diseno.Remove(Id);
+		SinPieza.Remove(Id);
+	}
 	if (C)
 	{
 		Claves.Add(C->Fuente());

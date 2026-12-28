@@ -42,8 +42,8 @@ void UCreativoJE::Prueba()
 		Ver_(TEXT("entrar"), Entrar());
 		if (bVerifica)
 		{
-			Ver_(TEXT("cargado"), Diseno.Num() > 0 && Perdidos == 0);
-			UE_LOG(LogTemp, Display, TEXT("CREATIVO_CARGADO cambios=%d perdidos=%d"), Diseno.Num(), Perdidos);
+			Ver_(TEXT("cargado"), Diseno.Num() > 0 && SinSitio() == 0);
+			UE_LOG(LogTemp, Display, TEXT("CREATIVO_CARGADO cambios=%d perdidos=%d"), Diseno.Num(), SinSitio());
 			PasoPrueba = 20;
 		}
 		break;
@@ -153,6 +153,30 @@ void UCreativoJE::Prueba()
 			FinAgarre(true);
 			Ver_(TEXT("colocar"), bPuesto && Diseno.Num() == N + 1 && Elegida() && !CajaElegida().GetSize().IsNearlyZero());
 			Seleccion.Reset();
+			{
+				// Cambios cuya pieza ya no esta: se saltan, se cuentan y no tocan otra.
+				auto Huella = [&]() { FString H; for (const auto& P : Fuentes) if (!P.Value.Ocultas.IsEmpty() || P.Value.Trozos.Num() || P.Value.bEntera) { TArray<int32> O = P.Value.Ocultas.Array(); O.Sort(); H += FString::Printf(TEXT("%s %d %d;"), *P.Key, P.Value.Trozos.Num(), P.Value.bEntera) + FString::JoinBy(O, TEXT(","), [](int32 X) { return FString::FromInt(X); }); } return H; };
+				const FString Antes = Huella();
+				const int32 Saltados = SinSitio();
+				TArray<FCambioJE> L;
+				for (int32 K = 0; K < 5; ++K)
+				{
+					FCambioJE X = Pieza;
+					X.Id = FString::Printf(TEXT("falsa%d"), K);
+					X.bBorrado = true;
+					if (K == 0) X.IslaCentro.X += 8.;
+					if (K == 1) X.IslaTamano.Z += 20.;
+					if (K == 2) { X.Tris = 0; X.IslaTamano = FVector(123.); }
+					if (K == 3) X.Malla = TEXT("/Game/Restaurante/Mallas/SM_NoExiste.SM_NoExiste");
+					if (K == 4) X.Base.AddToTranslation(FVector(0, 0, 700));
+					L.Add(X);
+				}
+				Cambiar(L);
+				Ver_(TEXT("pieza_que_ya_no_esta"), SinSitio() == Saltados + 5 && Huella() == Antes);
+				UE_LOG(LogTemp, Display, TEXT("CREATIVO_SALTADOS %d de 5, otras_intactas=%d"), SinSitio() - Saltados, Huella() == Antes);
+				Deshacer();
+				Ver_(TEXT("pieza_que_ya_no_esta_limpia"), SinSitio() == Saltados);
+			}
 		}
 		Ver_(TEXT("guardar"), Guardar(true));
 		DisenoJE::FMapa Leido;

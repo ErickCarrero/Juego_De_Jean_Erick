@@ -30,7 +30,7 @@ struct FCambioJE
 	FVector PosDueno = FVector::ZeroVector;
 	FString Malla;
 	FTransform Base;
-	/** Isla de la malla (ver IslasJE). Tris = 0: la pieza entera. */
+	/** Isla de la malla (ver IslasJE). Tris = 0: la pieza entera, y el tamaño sirve para notar si cambiaron el modelo. */
 	FVector IslaCentro = FVector::ZeroVector, IslaTamano = FVector::ZeroVector;
 	int32 Tris = 0;
 	// Que se le hizo.
@@ -118,7 +118,8 @@ public:
 	bool Agarrado() const { return bAgarre; }
 	int32 NumElegidas() const { return Seleccion.Num(); }
 	int32 NumCambios() const { return Diseno.Num(); }
-	int32 SinSitio() const { return Perdidos; }
+	/** Cambios saltados porque su pieza ya no existe o es otra. */
+	int32 SinSitio() const { return Perdidos + SinPieza.Num(); }
 	bool HayDeshacer() const { return Pasos.Num() > 0; }
 	bool HayRehacer() const { return Rehechos.Num() > 0; }
 	bool SinGuardar() const { return bSucio; }
@@ -241,6 +242,7 @@ private:
 	TMap<TWeakObjectPtr<UStaticMesh>, TSet<int32>> SinChoque;
 	TSet<FString> ConGemela;
 	int32 Perdidos = 0;
+	TSet<FString> SinPieza;
 
 	UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> Extraidas;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Tintes;

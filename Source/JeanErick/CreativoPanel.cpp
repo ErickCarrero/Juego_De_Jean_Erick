@@ -205,7 +205,7 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 				if (!I.IsValid()) return FText::GetEmpty();
 				if (!I->Mensaje.IsEmpty()) return FText::FromString(I->Mensaje);
 				FString S = JE_FORMATO("%d cambios. Se guarda solo en esta PC.", "%d changes. Saves by itself on this PC.", I->NumCambios());
-				if (I->SinSitio()) S += TEXT(" ") + JE_FORMATO("%d no encuentran su pieza en esta versión.", "%d no longer match a part in this version.", I->SinSitio());
+				if (I->SinSitio()) S += TEXT(" ") + JE_FORMATO("%d no se aplican: su pieza cambió o ya no está.", "%d are skipped: their part changed or is gone.", I->SinSitio());
 				return FText::FromString(S); })];
 
 	auto Ayuda = SNew(STextBlock).Font(Letra(12, false)).ColorAndOpacity(Claro).Justification(ETextJustify::Center)

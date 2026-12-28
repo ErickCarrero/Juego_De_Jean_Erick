@@ -21,8 +21,8 @@ copiarlas o quitarlas. Solo en solitario. Se guarda solo en la PC mientras se tr
   (`Base.txt` recuerda desde dónde partió). `Saved/Diseno/Historia` guarda las últimas 30 versiones. En patrulla cuenta solo el del juego.
 - Las mallas grandes juntan cientos de objetos. `IslasJE` las separa en grupos de triángulos que se tocan. La malla original deja de dibujar esos
   triángulos y un componente propio los dibuja en su sitio nuevo.
-- La pieza se reconoce por el actor, la malla, su posición original y la caja de la isla. Si una versión nueva cambia esa pieza, el cambio se
-  salta y el panel dice cuántos no encontraron su sitio.
+- La pieza se reconoce por el actor, la malla, su posición original y la caja de la isla. Si una versión nueva cambia o quita esa pieza, el cambio
+  se salta sin tocar otra (se exige la misma caja, con 1,5 cm de margen en total) y el panel dice cuántos no se aplican. No se borran del archivo.
 - El choque se rehace sin las piezas movidas, también en las mallas invisibles que llevan la colisión de la mina (busca la parte con la misma caja).
 - En el juego empaquetado hacen falta los triángulos en memoria: `JeanErickHerramientas` marca `bAllowCPUAccess` al cocinar las carpetas del escenario.
 - `Tools/CrearMaterialesCreativo.py` crea los dos materiales de `Content/Creativo`.
