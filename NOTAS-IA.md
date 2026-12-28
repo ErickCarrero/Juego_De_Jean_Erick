@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 20:30 (UTC-4) · `main` está en `fa31cee`_
+_Actualizado: 27-dic-2026, 20:35 (UTC-4) · `main` está en `fa31cee`_
 
 ## En curso o esperando a Jean
 
@@ -102,7 +102,7 @@ No estamos empaquetando nada a mano. El juego de escritorio se actualiza solo.
 | Versión de doble clic | `main` (`acdc501`, instalada por Astra sobre `4776700`) | `JuegoVeta9-Prueba` | Lista. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
 | Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` (script solo local por ahora) | `SuspiciousGoodsUpdater` | **Encendida.** Falta ver la primera actualización programada en la carpeta real. Ver el apartado de abajo. |
-| Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por empezar: llamadas de criaturas a lo lejos y silencio antes de un ataque. Quizá también las luces de la mina. Después: opciones de accesibilidad. |
+| Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: llamadas de criaturas a lo lejos y silencio antes de un ataque. Las luces de la mina no cambian. Después: opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -110,7 +110,7 @@ No estamos empaquetando nada a mano. El juego de escritorio se actualiza solo.
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1` (nuevo), la carpeta `SuspiciousGoodsUpdater` (nueva) y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
-| Más tensión en la mina | `TensionJE.*` (nuevo), `AudioJE.*`, `Sistema/LEEME.md`, `Docs/AudioYGestos.md`. Solo una parte: `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (quizá una variable), `PlanetaMinas.cpp` (solo luces, sin tocar las galerías ni `Turno.inl`) |
+| Más tensión en la mina | `TensionJE.*` y `PruebaTension.inl` (nuevos), `Sistema/LEEME.md`. Solo una parte: `AudioJE.*` (una función nueva), `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (sus variables), `NaveTiendaBlockout.cpp` (una línea de `#include`) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
