@@ -247,13 +247,13 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Porte | astra/porte-arco | AstraJE | Jean pide balanceo de arco al caminar. Solo AnimNode_BloqueoPies.* y ArcoVisualJE.h. No toco el visor. |
+| Red | astra/patrulla-iris | AstraJE | Portal Iria, F7 y nombre aliado. Incluye porte e1e535e (76 capturas, 8.6 cm de holgura al andar). |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Libre | — |
+| Red | RedVeta.*, MenuJuego.cpp (F7), HudFilo.cpp (SIndicadoresVeta), LabRed.inl. |
 
 ## Terminado
 
