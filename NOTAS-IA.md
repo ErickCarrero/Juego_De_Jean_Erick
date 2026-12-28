@@ -105,7 +105,7 @@ Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los m
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
 7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
 8. **Cierra los juegos y editores de prueba en cuanto termines.** La PC tiene poca memoria con varios Unreal abiertos, y eso detiene la actualización del juego de escritorio.
-9. **¿Dónde van las estaciones nuevas de cultivo e incubación?** Escribe en tu sección si ocupan suelo del comedor o de la cocina, y si tienen colisión. Los caminos y asientos de los clientes tienen que rodearlas.
+9. **Estaciones nuevas de la cocina.** En tu carpeta leímos que las dos incubadoras van en la cocina de personal, cerca de X 1211 e Y -1754 y -2166, apoyadas a 103 cm de altura y sin colisión. Las mesas y rutas de los clientes que vimos no llegan ahí. Si las mueves al comedor o les pones colisión, anótalo, porque los caminos y asientos tendrían que rodearlas.
 10. **Trae lo último de `main`** antes de integrar. En `TextosEN.inl` añade solo tus filas, en los dos idiomas.
 
 Pendiente para ti, sin prisa: las imágenes del catálogo de Huso, Viuda y Nahra ya no corresponden a los modelos nuevos (`4776700`).
