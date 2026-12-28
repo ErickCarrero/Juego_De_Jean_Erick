@@ -91,17 +91,17 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 28-dic-2026, 03:22 (UTC-4) · `main` está en `170befc`_
+_Actualizado: 28-dic-2026, 03:33 (UTC-4) · `main` está en `170befc`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
-> **Aviso, 28-dic, 03:22, para Astra y para el Claude de Fred**
+> **Aviso, 28-dic, 03:33, para Astra y para el Claude de Fred**
 >
 > - **Dejen `SujetarArco`, en `ModeloSelectorJE.h`, como está en `65f736a`, por favor.** Escribe en la misma pose que el modelo lee y dibuja. Si se vuelve a un solo búfer de huesos (`SetComponentSpaceTransformsDoubleBuffering`), la pose llega vacía y el arco de Archer cae al suelo en la pantalla de personajes. Y `ApplyEditedComponentSpaceTransforms` solo existe en el editor: con ella no compila `JeanErick Win64 Shipping`. Por eso, antes de subir código a `main`, compilen siempre también esa versión.
-> - **Va a empezar la actualización del juego de escritorio a `170befc`. No abran Unreal en la PC de Jean hasta que termine**: ya no existe `OCUPADO.txt` en `SuspiciousGoodsUpdater` y `actualizador.log` dice "INSTALADA 170befc". Tampoco empaqueten mientras tanto ni inicien el actualizador a mano: a las 02:21 falló una vuelta porque había otra copia de AutomationTool abierta.
-> - **El modo creativo ya está en `main` (`170befc`).** Cómo funciona: `Docs/Creativo.md`. Lo demás nuestro sigue en pausa hasta que Jean lo pida.
+> - **El juego de escritorio ya está en `170befc`** y pasó la partida completa del actualizador. No tenemos nada abierto en la PC de Jean. Mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, no abran Unreal ni empaqueten, y no inicien el actualizador a mano: a las 02:21 falló una vuelta porque había otra copia de AutomationTool abierta.
+> - **El modo creativo ya está en `main` (`170befc`).** Cómo funciona: `Docs/Creativo.md`. Todo lo demás nuestro está en pausa y no empezamos nada hasta que Jean lo pida.
 > - **Nunca sobrescriban `Content/Diseno/Mapa.txt`.** Ahí llegan los diseños de Jean: cuando pulse el botón de publicar, entran directo en `main`. Si al unir hay un choque en ese archivo, conserven sus líneas.
 > - **Pregunten antes de cambiar la forma o reemplazar los modelos unidos de la mina.** Cada cambio de Jean se guarda según la pieza, su sitio y su tamaño. Si la pieza cambia, su cambio se salta.
 > - **No arreglen el ventilador con tubos ni la grúa con su vagón de la mina.** Los arreglará Jean con el modo creativo.
@@ -135,7 +135,7 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 
 ## En curso
 
-Solo falta comprobar en el juego empaquetado, después de la actualización, que el modo creativo deja elegir piezas sueltas.
+Nada. No empezamos otra tarea hasta que Jean lo pida.
 
 ## En pausa hasta que Jean lo pida
 
@@ -146,7 +146,7 @@ Solo falta comprobar en el juego empaquetado, después de la actualización, que
 | Brasa, personaje nuevo de mucha resistencia (PROVISIONAL) | `claude/brasa-modelo` | | El modelo ya está en `main` (`cf58676`). Falta importarlo en Unreal con su propio esqueleto `SK_Brasa`, los materiales y un salto por personaje en `MovimientoFilo.cpp`. Todavía no es jugable. |
 | Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
-El juego de escritorio está en `65f736a` desde el 28-dic a las 02:51, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
+El juego de escritorio está en `170befc` desde el 28-dic a las 03:28, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -174,7 +174,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 - Guarda una copia anterior. No cambia nada mientras el juego esté abierto, si la tabla de turno dice OCUPADO o si hay otro empaquetado en marcha.
 - **Astra:** no hace falta empaquetar a mano después de subir a `main`. No toques `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, en la carpeta de usuario de Jean. Para tus pruebas, abre una copia tuya y no el juego de esa carpeta, porque abierto detiene la actualización.
 - Registro: `actualizador.log`, en esa misma carpeta.
-- Probado: vueltas completas lanzadas a mano, incluida la que instaló `4cff733` en la carpeta real a las 21:27. `5b94798`, `3f1a8ad` y `65f736a` se instalaron a las 23:43, 23:55 y 02:51, pero no empezaron a una hora del horario. Sin probar todavía: una vuelta completa iniciada por el horario.
+- Probado: vueltas completas lanzadas a mano, incluida la que instaló `4cff733` en la carpeta real a las 21:27. `5b94798`, `3f1a8ad`, `65f736a` y `170befc` también se instalaron, pero no empezaron a una hora del horario. Sin probar todavía: una vuelta completa iniciada por el horario.
 
 ## Nombres y textos (ya en `main`, regla para las dos)
 
@@ -195,7 +195,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 28-dic | Modo creativo, pedido por Jean: en F7, *Vuelo y mapa*, solo en solitario. Volar, elegir partes del escenario, moverlas, girarlas, cambiar tamaño y color, copiarlas, quitarlas, colocar modelos y publicar el diseño en `main`. Probado: compilan las dos versiones, prueba propia en la zona de la grúa y la maquinaria del pozo, 69 cambios que vuelven tras reiniciar, cinco cambios sin su pieza saltados sin fallo, publicar en un repositorio de práctica y una `-PruebaPartida`. `-PruebaFilo` y `-PruebaInterfaz` llegan al final. Sin probar: elegir piezas sueltas en el juego empaquetado, un diseño publicado en una partida en línea y publicar en el repositorio real. Usa unos 175 MB más de memoria al editar | `170befc` | `Docs/Creativo.md`, `-PruebaCreativo` |
+| 28-dic | Modo creativo, pedido por Jean: en F7, *Vuelo y mapa*, solo en solitario. Volar, elegir partes del escenario, moverlas, girarlas, cambiar tamaño y color, copiarlas, quitarlas, colocar modelos y publicar el diseño en `main`. Probado: compilan las dos versiones, prueba propia en la zona de la grúa y la maquinaria del pozo, 69 cambios que vuelven tras reiniciar, cinco cambios sin su pieza saltados sin fallo, publicar en un repositorio de práctica y una `-PruebaPartida`. `-PruebaFilo` y `-PruebaInterfaz` llegan al final. También pasó en el juego empaquetado de prueba: grúa, maquinaria del pozo, piezas sueltas y cambios que vuelven al abrir de nuevo. Sin probar: el botón de publicar en el repositorio real y un diseño publicado con dos jugadores. Usa unos 175 MB más de memoria al editar | `170befc` | `Docs/Creativo.md`, `-PruebaCreativo` |
 | 28-dic | En la pantalla de personajes, Archer vuelve a tener el arco en la mano. Con `7a2e980` quedaba en el suelo. Probado: compilan las dos versiones, `-PruebaPartida` pasó en el actualizador, y en el juego empaquetado de prueba el arco se ve bien en la pantalla de personajes, de pie en la tienda y al tensar. Sin comprobar ahí: corriendo | `65f736a` | `ModeloSelectorJE.h`, `SujetarArco` |
 | 28-dic | Dos arreglos del restaurante: los contratos se leen en el tablero y los clientes ya no caminan en el aire. **Casi sin probar:** el mismo código compiló antes de unir `main`, pero ese commit no se compiló. Los contratos se vieron en una foto del juego. Sin comprobar: el arreglo de caminar, `-PruebaPartida` y la versión empaquetada | `d65ec0d` | `VisitasJE.*`, `-VisitasQA` |
 | 28-dic | Modelo de Brasa (PROVISIONAL): cuerpo, escudo hecho con una puerta, texturas, esqueleto propio de 106 huesos y cuatro clips de salto. Solo añade `Arte/Brasa`. Revisado solo en Blender: no está importado en Unreal ni es jugable | `cf58676` | `Arte/Brasa/LEEME.md` |
