@@ -3031,6 +3031,8 @@ FString ANaveTiendaBlockout::GuiaTablero() const
 		: TEXT("Abre la puerta de la tienda para recibir encargos");
 }
 
+#include "GuiaInicio.inl"
+
 bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const
 {
 	if (!Contratos.IsValidIndex(ContratoActivo))

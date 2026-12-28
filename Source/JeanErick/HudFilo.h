@@ -120,6 +120,8 @@ private:
 	FString ClaveObjetivos;
 	/** Momento en que cada objetivo apareció cumplido: se queda unos segundos con su marca y sale. */
 	TMap<FString,double> CumplidosHud;
+	/** Sitio del siguiente paso para quien empieza. Cero si no hay marca. */
+	FVector MarcaGuia=FVector::ZeroVector;
 	TSharedPtr<class STextBlock> PieObjetivos;
 	float RefrescoEfectos = 0.f;
 	/** Registro de la izquierda: "Conseguiste Botas (2)". */
