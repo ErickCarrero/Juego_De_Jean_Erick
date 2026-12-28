@@ -228,7 +228,7 @@ El historial completo está en `git log origin/main`.
 
 # Astra
 
-_Actualizado: 27 dic_
+_Actualizado: 28 dic_
 
 ## Entrega local permanente
 
@@ -238,18 +238,19 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Despiece | astra/sala-despiece | AstraJE | Ampliar 10 m hacia el contenedor, sin mover el comedor ni la ventanilla |
+| En pausa | — | AstraJE | Sin trabajo activo |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Despiece | CocinaViva, CocinaIndividual, Arte/Cocina/Despiece, solo pared oeste y caja en NaveTiendaBlockout.cpp, solo contorno de cocina y Trastos en RestauranteJE.cpp. Mallas nuevas, sin editar las compartidas. |
+| Libre | — |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28 dic | Cocina ampliada 10 m al oeste con cubas, sala de despiece ambiental y nueva fachada. Mesa sin interacción. | astra/sala-despiece → main · 04d51ae | Editor OK, DespieceQA 0 bloqueos, CocinaTeclasQA + DespensaQA 5 pedidos. RestauranteQA tardó demasiado al caminar con pocos FPS, repetición sin cambios 12,5 s hasta la ventanilla y cero fallos. Pendiente confirmar empaquetado automático y probar en red. |
 | 28 dic | Base móvil de los jugadores remotos actualizada a la API de UE 5.9 | astra/base-movil-59 → main · 3fe063e | Compilación sin C4996 en SetBase. RedCargaQA en dos procesos locales, vagón, elevador y sondeo. Falta probar reconexión con latencia en dos PC. |
 | 27 dic | Laboratorio de cocina, incubadoras, cultivos, guía de pasos y vista previa al pasar pedidos | astra/cocina-guia → main · 5f5e46c y 3f1a8ad | CocinaTeclasQA con DespensaQA completó cinco pedidos. CocinaSoloQA y CocinaQA en dos procesos, seis ventas y 1104 cr. PruebaPartida empaquetada aprobada. Revisar dos errores de ShaderMap al cargar el espacio y probar por Internet. |
 | 27 dic | Pedidos encima de objetivos y receta visible en ventanilla | astra/pedidos-hud → main · d65fe3d | RestauranteQA ES y EN sin fallos. Revisar con dos jugadores en salas distintas. |
