@@ -1,5 +1,5 @@
 // -SinMenu -PruebaCreativo -UserDir=<perfil>: entra al modo, elige, mueve, gira, pinta, copia, quita, deshace y guarda.
-//   -CreativoMallas=SM_M_Frentes,SM_M_V9Patio   mallas donde probar
+//   -CreativoMallas=SM_M_Frentes,SM_M_V9Motor   mallas donde probar
 //   -CreativoVerifica                           segunda vuelta con el mismo perfil: lo guardado aparece solo
 // Registro CREATIVO_*, fotos en Saved/Creativo.
 void UCreativoJE::Prueba()
@@ -34,7 +34,7 @@ void UCreativoJE::Prueba()
 		if (!Pasa(8.f)) return;
 		Fallos = Cual = 0;
 		{
-			FString L = TEXT("SM_M_Frentes,SM_M_V9Patio");
+			FString L = TEXT("SM_M_Frentes,SM_M_V9Motor");
 			FParse::Value(FCommandLine::Get(), TEXT("CreativoMallas="), L, false);
 			L.ParseIntoArray(Mallas, TEXT(","));
 		}
@@ -51,14 +51,25 @@ void UCreativoJE::Prueba()
 	{
 		if (!Pasa(.5f)) return;
 		if (!Mallas.IsValidIndex(Cual)) { PasoPrueba = 10; return; }
+		static int32 Cerca = INDEX_NONE;
 		UStaticMeshComponent* C = nullptr;
 		for (TActorIterator<AActor> A(GetWorld()); A && !C; ++A)
 			A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* X) { if (X->GetStaticMesh() && X->GetStaticMesh()->GetName() == Mallas[Cual] && !X->ComponentHasTag(MarcaCreativo)) C = X; });
+		// Desde la tienda el juego esconde las mallas grandes de la mina: primero la camara va alla.
+		if (C && Cerca != Cual)
+		{
+			Cerca = Cual;
+			Lugar = C->Bounds.Origin;
+			PasoPrueba = 1;
+			RelojPrueba = -1.5f;
+			return;
+		}
 		const double T0 = FPlatformTime::Seconds();
 		const auto I = C ? IslasJE::De(C->GetStaticMesh()) : nullptr;
 		Ver_(TEXT("separar"), I.IsValid());
 		if (!I) { ++Cual; PasoPrueba = 1; return; }
 		UE_LOG(LogTemp, Display, TEXT("CREATIVO_ISLAS %s islas=%d tris=%d ms=%.0f usos=%d visible=%d nanite=%d"), *Mallas[Cual], I->Num(), I->Triangulos.Num(), (FPlatformTime::Seconds() - T0) * 1000., Usos.FindRef(C->GetStaticMesh()), C->IsVisible(), C->GetStaticMesh()->HasValidNaniteData());
+		UE_LOG(LogTemp, Display, TEXT("CREATIVO_DONDE %s de %s visible=%d oculto=%d padre=%s duenoOculto=%d lugar=%s"), *C->GetName(), *C->GetOwner()->GetName(), C->GetVisibleFlag(), C->bHiddenInGame, *GetNameSafe(C->GetAttachParent()), C->GetOwner()->IsHidden(), *C->Bounds.Origin.ToCompactString());
 		bool bHay = false;
 		bPieza = true;
 		for (int32 K = 0; K < I->Num() && !bHay; ++K)
@@ -112,7 +123,7 @@ void UCreativoJE::Prueba()
 	}
 	case 6:
 	{
-		if (!Pasa(2.f)) return;
+		if (!Pasa(1.6f)) return; // aun sin marca: se ve el color
 		Foto(FString::Printf(TEXT("%d_c_movido"), Cual));
 		const FCambioJE* N = Ver(Pieza.Id);
 		const bool bNuevo = N && Choca(Caja(*N).GetCenter(), Caja(*N).GetSize().GetMax() * .5);

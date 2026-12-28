@@ -114,8 +114,8 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 	const TCHAR* EjesES[] = { TEXT("Volcar"), TEXT("Inclinar"), TEXT("Girar") };
 	const TCHAR* EjesEN[] = { TEXT("Roll"), TEXT("Tilt"), TEXT("Turn") };
 	for (int32 E : { 2, 0, 1 })
-		Fila3({ Bot(FText::FromString(FString(TEXT("⟲  ")) + (EN ? EjesEN[E] : EjesES[E])), [I, E]() { I->EjeGiro = E; I->Girar(E, -I->PasoGiro); }),
-			Bot(FText::FromString(FString(EN ? EjesEN[E] : EjesES[E]) + TEXT("  ⟳")), [I, E]() { I->EjeGiro = E; I->Girar(E, I->PasoGiro); }, [I, E]() { return I.IsValid() && I->EjeGiro == E; }) });
+		Fila3({ Bot(FText::FromString(FString(TEXT("‹  ")) + (EN ? EjesEN[E] : EjesES[E])), [I, E]() { I->EjeGiro = E; I->Girar(E, -I->PasoGiro); }),
+			Bot(FText::FromString(FString(EN ? EjesEN[E] : EjesES[E]) + TEXT("  ›")), [I, E]() { I->EjeGiro = E; I->Girar(E, I->PasoGiro); }, [I, E]() { return I.IsValid() && I->EjeGiro == E; }) });
 	Fila3({ Bot(T(TEXT("Más chico  −"), TEXT("Smaller  −")), [I]() { I->Escalar(1.f / 1.1f); }), Bot(T(TEXT("Más grande  +"), TEXT("Bigger  +")), [I]() { I->Escalar(1.1f); }) });
 	Fila3({ Bot(T(TEXT("Enderezar"), TEXT("Straighten")), [I]() { I->Enderezar(); }), Bot(T(TEXT("Como era"), TEXT("Back to original")), [I]() { I->Original(); }) });
 
@@ -151,7 +151,7 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 	auto Solido = [I](int32 V) { return [I, V]() { const FCambioJE* C = I.IsValid() ? I->Elegida() : nullptr; return C && C->Solido == V; }; };
 	Fila3({ Bot(T(TEXT("Automático"), TEXT("Automatic")), [I]() { I->PonerSolido(-1); }, Solido(-1)),
 		Bot(T(TEXT("Choca"), TEXT("Solid")), [I]() { I->PonerSolido(1); }, Solido(1)),
-		Bot(T(TEXT("Se atraviesa"), TEXT("Walk-through")), [I]() { I->PonerSolido(0); }, Solido(0)) });
+		Bot(T(TEXT("No choca"), TEXT("Not solid")), [I]() { I->PonerSolido(0); }, Solido(0)) });
 	Fila3({ Bot(T(TEXT("Elegir también paredes invisibles"), TEXT("Also select invisible walls")), [I]() { I->bInvisibles = !I->bInvisibles; }, [I]() { return I.IsValid() && I->bInvisibles; }) });
 
 	Seccion(TEXT("Ajustar a la cuadrícula (cm)"), TEXT("Snap to grid (cm)"));

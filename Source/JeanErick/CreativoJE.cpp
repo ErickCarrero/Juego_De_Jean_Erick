@@ -1257,6 +1257,7 @@ void UCreativoJE::Pintar(const FLinearColor* Color)
 			if (Color) L.Last().Color = *Color;
 		}
 	Cambiar(L);
+	VerColor = 2.5f;
 }
 
 void UCreativoJE::PonerSolido(int32 Valor)
@@ -1854,7 +1855,8 @@ void UCreativoJE::Tick(float)
 		if (!bAgarre && Velocidad.Size() < 2500. && Apuntar(G)) Senalada = Objeto(G);
 		Senalada.RemoveAll([this](const FString& Id) { return Seleccion.Contains(Id); });
 	}
-	Marcar(MarcasElegidas, Seleccion, FLinearColor(.1f, 1.f, .7f, .34f));
+	VerColor = FMath::Max(0.f, VerColor - (float)FApp::GetDeltaTime());
+	Marcar(MarcasElegidas, VerColor > 0.f ? TArray<FString>() : Seleccion, FLinearColor(.1f, 1.f, .7f, .34f));
 	Marcar(MarcasMira, Senalada, FLinearColor(1.f, .75f, .3f, .16f));
 	if (bSucio && !bAgarre && (EsperaGuardar -= Dt) <= 0.f) Guardar(false);
 }

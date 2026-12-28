@@ -274,6 +274,8 @@ private:
 
 	float EsperaBuscar = 0.f, EsperaVigilar = 0.f, EsperaGuardar = 0.f, EsperaChoque = -1.f, EsperaMira = 0.f;
 	bool bBuscar = false;
+	/** Mientras se pinta no se marca lo elegido: el color tiene que verse. */
+	float VerColor = 0.f;
 	float RelojPrueba = 0.f;
 	int32 PasoPrueba = -1;
 };

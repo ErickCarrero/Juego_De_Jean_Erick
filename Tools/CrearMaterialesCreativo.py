@@ -48,19 +48,30 @@ m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
 m.set_editor_property("disable_depth_test", True)
 m.set_editor_property("two_sided", False)
 c = crear(m, unreal.MaterialExpressionVectorParameter, -500, 0, parameter_name="Color", default_value=unreal.LinearColor(.1, 1, .7, .3))
-poner(c, "", P.MP_EMISSIVE_COLOR)
-poner(c, "A", P.MP_OPACITY)
+# Borde marcado y centro suave, para que siga viendose la textura. Sin la exposicion del mapa, que lo volvia opaco.
+e = crear(m, unreal.MaterialExpressionEyeAdaptationInverse, -300, -120)
+unir(c, "", e, "")
+poner(e, "", P.MP_EMISSIVE_COLOR)
+f = crear(m, unreal.MaterialExpressionFresnel, -700, 260, exponent=2.2, base_reflect_fraction=.35)
+x = crear(m, unreal.MaterialExpressionMultiply, -250, 200)
+unir(c, "A", x, "A")
+unir(f, "", x, "B")
+s = crear(m, unreal.MaterialExpressionMultiply, -100, 200, const_b=2.)
+unir(x, "", s, "A")
+poner(s, "", P.MP_OPACITY)
 cerrar(m)
 
 m = nuevo("M_CreativoTinte")
 T = unreal.MaterialSamplerType
 texturas = [("Base", T.SAMPLERTYPE_COLOR, "/Engine/EngineResources/WhiteSquareTexture"),
-            ("Normal", T.SAMPLERTYPE_NORMAL, "/Engine/EngineMaterials/DefaultNormal"),
+            ("Normal", T.SAMPLERTYPE_NORMAL, "/Engine/EngineMaterials/FlatNormal"),
             ("ORM", T.SAMPLERTYPE_LINEAR_COLOR, "/Engine/EngineMaterials/DefaultWhiteGrid_Low"),
             ("Luz", T.SAMPLERTYPE_COLOR, "/Engine/EngineResources/WhiteSquareTexture")]
 nodos = {}
 for i, (nombre, tipo, defecto) in enumerate(texturas):
-    tex = eal.load_asset(defecto)
+    # Las texturas del motor no siempre estan en el registro de recursos al correr sin ventana.
+    tex = unreal.load_object(None, defecto + "." + defecto.split("/")[-1])
+    assert tex or nombre == "ORM", defecto
     if nombre == "ORM":
         # Sirve cualquiera sin sRGB del propio juego; cada pieza pone la suya.
         filtro = [a for a in eal.list_assets("/Game/Minas", recursive=True) if a.split(".")[-1].endswith("_ORM")]
