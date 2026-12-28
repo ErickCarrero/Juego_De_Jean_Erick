@@ -49,9 +49,9 @@ async function main(){
  try{
   console.log('SUSPICIOUS GOODS     Patrulla cooperativa para dos\n1  Crear partida\n2  Unirse a partida');
   const modo=(await io.question('Elige 1 o 2 > ')).trim();
-  const clase=(await io.question('Personaje: 1 Filo / 2 Archer > ')).trim()||modo;
-  if(!['1','2'].includes(clase))throw Error('Personaje inválido.');
-  const base=clase==='1'?'Filo':'Archer';
+  const clase=(await io.question('Personaje: 1 Filo / 2 Archer / 3 Vado > ')).trim()||modo;
+  if(!['1','2','3'].includes(clase))throw Error('Personaje inválido.');
+  const base=['Filo','Archer','Vado'][clase-1];
   const nombre=piloto(await io.question('Nombre de juego (Enter = '+base+') > '),base)+'?ClaseVeta='+base;
   if(modo==='1'){
    const redes=Object.entries(networkInterfaces()).flatMap(([nombre,ips])=>ips.filter(x=>!x.internal&&priv(x.address)).map(x=>({nombre,ip:x.address})));

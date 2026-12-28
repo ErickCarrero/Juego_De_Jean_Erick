@@ -227,6 +227,10 @@ public:
 	struct FMarcaRumbo { FVector Sitio; int32 Clase; const TCHAR* Nombre; };
 	void RumboVado(TArray<FMarcaRumbo>& Salida) const;
 	bool DesvioAbierto() const;
+	/** Patrulla online: lo que llega del anfitrion. */
+	void VerTrazosVado(const TArray<struct FTrazoVado>& Trazos);
+	void VerPuertasVado(const struct FPuertasVado& Puertas);
+	void LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caida);
 	int32 DevueltasQA() const;
 	static constexpr float PotenciaFilo = 2.8f;
 	static constexpr float CorteBase = 20.f;

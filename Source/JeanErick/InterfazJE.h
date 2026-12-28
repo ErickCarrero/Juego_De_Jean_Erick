@@ -110,6 +110,8 @@ public:
 	void HerramientaLab(ELab Tipo,int32 Id);
 	int32 PaginaLab=int32(ELab::Fauna);
 	float ValorLab(ELab Pag,int32 Id,bool Original=false) const;
+	static void AjustarBaseLab(class UKitFilo* K,TMap<int32,float>& Bases,int32 Id,float Valor);
+	static void FaunaLab(UWorld* Mundo,ACharacter* C,APlayerController* PC,int32 Id,int32 Nivel,TArray<TWeakObjectPtr<AEnemigoJE>>& Lista,FString& Mensaje);
 	void AjustarLab(ELab Pag,int32 Id,float Valor);
 	void ProbarCatalogo(ELab Tipo,int32 Id,class UDatosObjetoJE* Objeto=nullptr);
 	TMap<int32,float> BasesPrueba;

@@ -188,6 +188,8 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	En(19.25f,[Mirar](){Mirar(FVector(-330,-330,200),FVector(160,0,105));});
 	En(19.5f,[Foto](){Foto(TEXT("V13_paso"));});
 	En(19.55f,Jugador);
+	// La puerta cercana queda a su lado: camina hacia ella.
+	En(19.62f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,-71.4,0));});
 	PulsarVado(19.7f,EKeys::W,.75f);
 	En(20.5f,[Lejos,Bien,Verificar,Foto](){Verificar(TEXT("paso_ida"),Lejos()>1300 && Bien(),Lejos());Foto(TEXT("V14_salida"));});
 	PulsarVado(20.6f,EKeys::S,1.1f);
@@ -195,6 +197,7 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	// Contra un muro la puerta lejana queda antes de el, y al borde del suelo no sale al vacio.
 	En(25.2f,[Situar,B,Bloque,Kit](){Situar();B->Muro=Bloque(B->P+FVector(900,0,250),FVector(15,900,250),true);Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,0,0));});
 	PulsarVado(25.4f,EKeys::C);
+	En(25.82f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,-71.4,0));});
 	PulsarVado(25.9f,EKeys::W,.6f);
 	En(26.6f,[Lejos,Bien,Verificar,Limpiar](){Verificar(TEXT("paso_muro"),Lejos()>400 && Lejos()<870 && Bien(),Lejos());Limpiar();});
 	En(26.8f,[Situar,Kit,B](){
@@ -272,8 +275,8 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	En(37.6f,[Situar,Kit,Mirar](){
 		Situar();
 		Kit()->CdPaso=0;
-		Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-9,0,0));
-		Mirar(FVector(-250,-430,190),FVector(330,0,110));
+		Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-9,17,0));
+		Mirar(FVector(-400,-90,190),FVector(300,-10,125));
 	});
 	PulsarVado(37.8f,EKeys::C);
 	En(38.25f,[Foto,Kit,Verificar](){Foto(TEXT("V21_paso_doble"));Verificar(TEXT("paso_al_suelo"),Kit()->CdPaso>0,Kit()->CdPaso);});

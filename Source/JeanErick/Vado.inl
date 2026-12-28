@@ -1,5 +1,6 @@
 // Vado, el navegante de niebla (PROVISIONAL). Lo incluye KitFilo.cpp. Las habilidades son las de la lamina 2 (Docs/Vado.md).
-// Solo para un jugador y el duo local: la patrulla online sigue con Filo y Archer.
+// En la patrulla online el anfitrion decide dano, puertas, saltos y esperas. El invitado que juega a Vado adelanta gestos y
+// aros; al companero le llegan los efectos ya confirmados (Emitir y VerTrazos). Las puertas van como estado en AExploradorVeta.
 struct FEstadoVado
 {
 	/** Medio Aro con su fondo turquesa y los jirones cobrizos del borde. */
@@ -25,6 +26,8 @@ struct FEstadoVado
 		FVector P, V;
 		float Dano=0, Vida=2.f, Espera=.16f;
 	};
+	/** Lo que se cuenta al companero. Aro y Puno son el efecto tal cual; el resto lo termina su propia copia. */
+	enum class ETrazo : uint8 { Aro, Puno, Gesto, Nube, Sonido, Cierre, Escudo, FinEscudo, Niebla, Devuelta, Impacto, Cruceta, Cruce };
 	struct FCruce
 	{
 		TWeakObjectPtr<UKitFilo> Quien;
@@ -58,6 +61,61 @@ struct FEstadoVado
 	TArray<FCruce> Cruces;
 	FVector CentroPuerta[2]={FVector::ZeroVector,FVector::ZeroVector};
 	FVector FrentePuerta=FVector::ForwardVector;
+	// Patrulla online.
+	int32 ZonaVista=-1;
+	float EsperaVista[4]={0,0,0,0}, Adelantada[4]={-10,-10,-10,-10};
+
+	AExploradorVeta* Red() const { return K->Explorador.Get(); }
+	bool Manda() const { return K->Personaje()->HasAuthority(); }
+	/** El invitado que juega a Vado: adelanta gestos, pero no pone puertas ni se teletransporta solo. */
+	bool Invitado() const { return Red() && !Manda(); }
+	/** Vado de otro jugador visto desde el invitado: solo dibuja. */
+	bool Ajeno() const { return K->Personaje()->GetLocalRole()==ROLE_SimulatedProxy; }
+	/** Al que juega en otro equipo hay que avisarle cuando se le mueve. */
+	static bool EnOtroEquipo(const UKitFilo* Kit)
+	{
+		const auto* C=Kit->Personaje();
+		return Kit->Explorador.IsValid() && C->HasAuthority() && !C->IsLocallyControlled();
+	}
+	static const TCHAR* Gesto(int32 I)
+	{
+		static const TCHAR* Nombres[]={TEXT("Vado_Golpe"),TEXT("Vado_GolpeIzq"),TEXT("Vado_Cierre"),TEXT("Vado_Caida"),TEXT("Vado_Impacto"),
+			TEXT("Vado_Escudo"),TEXT("Vado_Niebla"),TEXT("Vado_Abre"),TEXT("Vado_Encrucijada")};
+		return I>=0 && I<UE_ARRAY_COUNT(Nombres) ? Nombres[I] : nullptr;
+	}
+	static const TCHAR* Ruido(int32 I)
+	{
+		static const TCHAR* Nombres[]={TEXT("Filo_Barrido"),TEXT("Filo_Ligero"),TEXT("Eclipse_Silbido"),TEXT("Eclipse_Cortina"),TEXT("Eclipse_Retorno"),
+			TEXT("Eclipse_Raudal"),TEXT("Eclipse_Seda"),TEXT("Filo_Martillo")};
+		return I>=0 && I<UE_ARRAY_COUNT(Nombres) ? Nombres[I] : nullptr;
+	}
+	static uint8 Indice(const TCHAR* (*Lista)(int32),const TCHAR* Nombre)
+	{
+		for(int32 I=0;Lista(I);++I) if(!FCString::Strcmp(Lista(I),Nombre)) return uint8(I);
+		return 255;
+	}
+	void Emitir(ETrazo Tipo,int32 Cual,const FVector& Lugar,const FVector& Frente=FVector::ForwardVector,float A=0,float B=0,float C=0,AActor* Quien=nullptr) const
+	{
+		auto* R=Red();
+		if(!R || !Manda() || R->TrazosVado.Num()>=48) return;
+		auto& T=R->TrazosVado.AddDefaulted_GetRef();
+		T.Tipo=uint8(Tipo);
+		T.Cual=uint8(Cual);
+		T.Lugar=Lugar;
+		T.Frente=Frente;
+		T.A=A; T.B=B; T.C=C;
+		T.Quien=Quien;
+	}
+	void Nube(const FVector& P,float Tam,float Vida,int32 N) const
+	{
+		Bruma(P,Tam,Vida,N);
+		Emitir(ETrazo::Nube,N,P,FVector::ForwardVector,Tam,Vida);
+	}
+	void Sonar(const TCHAR* Nombre,const FVector& P,float Volumen) const
+	{
+		AudioJE::Mundo(K->Personaje(),Nombre,P,Volumen);
+		Emitir(ETrazo::Sonido,Indice(&Ruido,Nombre),P,FVector::ForwardVector,Volumen);
+	}
 
 	UWorld* Mundo() const { return K->GetWorld(); }
 	FVector Pecho() const { return K->Personaje()->GetActorLocation()+FVector(0,0,34); }
@@ -88,6 +146,7 @@ struct FEstadoVado
 	}
 	bool Tocar(const TCHAR* Nombre,float Velocidad=1.f,float Entrada=.05f,float Salida=.16f)
 	{
+		Emitir(ETrazo::Gesto,Indice(&Gesto,Nombre),FVector::ZeroVector,FVector::ForwardVector,Velocidad,Entrada,Salida);
 		auto& Clip=Clips.FindOrAdd(Nombre);
 		if(!Clip.IsValid()) Clip.Reset(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Vado/%s.%s"),Nombre,Nombre)));
 		return K->TocarAnim(Clip.Get(),Velocidad,Entrada,Salida);
@@ -135,13 +194,18 @@ struct FEstadoVado
 		Colgar(AroEspalda,TEXT("SM_VadoAro"),TEXT("spine_04"),VadoJE::EnHueso(Cuerpo->GetSkeletalMeshAsset(),TEXT("spine_04"),VadoJE::EnEspalda()));
 	}
 
-	void Abrir(int32 Cual,const FVector& Lugar,const FVector& Frente,float Tam,float Vida)
+	void Abrir(int32 Cual,const FVector& Lugar,const FVector& Frente,float Tam,float Vida,float Edad=0)
+	{
+		Colocar(Cual,Lugar,Frente,Tam,Vida,Edad);
+		Emitir(ETrazo::Aro,Cual,Lugar,Frente,Tam,Vida,Edad);
+	}
+	void Colocar(int32 Cual,const FVector& Lugar,const FVector& Frente,float Tam,float Vida,float Edad=0)
 	{
 		auto& P=Portales[Cual];
 		P.Lugar=Lugar;
 		P.Frente=Frente.GetSafeNormal();
 		P.Tam=Tam;
-		P.Edad=0;
+		P.Edad=Edad;
 		P.Vida=Vida;
 	}
 	void Cerrar(int32 Cual)
@@ -151,6 +215,7 @@ struct FEstadoVado
 	}
 	void Asomar(const FVector& Lugar,const FVector& Hacia,float Tam,float Golpe,float Vida,bool Izquierdo=false)
 	{
+		Emitir(ETrazo::Puno,Izquierdo ? 1 : 0,Lugar,Hacia,Tam,Golpe,Vida);
 		int32 Libre=0;
 		for(int32 I=0;I<UE_ARRAY_COUNT(Brazos);++I) if(Brazos[I].Vida<=0) { Libre=I; break; }
 		auto& B=Brazos[Libre];
@@ -228,7 +293,7 @@ struct FEstadoVado
 	static void Anotar(const TCHAR* Que,float Valor)
 	{
 #if !UE_BUILD_SHIPPING
-		static const bool Prueba=FParse::Param(FCommandLine::Get(),TEXT("VadoQA"));
+		static const bool Prueba=FParse::Param(FCommandLine::Get(),TEXT("VadoQA")) || FParse::Param(FCommandLine::Get(),TEXT("VadoRedQA"));
 		if(Prueba) UE_LOG(LogTemp,Display,TEXT("VADO %s valor=%.2f"),Que,Valor);
 #endif
 	}
@@ -303,9 +368,9 @@ struct FEstadoVado
 		}
 		Abrir(Lejos,Lugar,Hacia,Remate ? .86f : .66f,Contacto+.30f);
 		Asomar(Lugar,Hacia,FMath::Clamp((Mejor-Borde+16.f)/46.f,.7f,Remate ? 2.9f : 2.4f),Contacto,Contacto+.24f,Izquierdo);
-		Bruma(Lugar,.32f,.4f,3);
-		AudioJE::Mundo(C,Remate ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Yo,.5f);
-		AudioJE::Mundo(C,TEXT("Eclipse_Silbido"),Lugar,.45f);
+		Nube(Lugar,.32f,.4f,3);
+		Sonar(Remate ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Yo,.5f);
+		Sonar(TEXT("Eclipse_Silbido"),Lugar,.45f);
 		TWeakObjectPtr<AEnemigoJE> Quien(Blanco);
 		K->Despues(Contacto,[Kit=K,Quien,Centro,Lugar,Golpe]()
 		{
@@ -400,7 +465,8 @@ struct FEstadoVado
 		Abrir(Mano,P,LadoPresa,Tam,.62f);
 		Abrir(Lejos,P,-LadoPresa,Tam,.62f);
 		ColocarCierre();
-		AudioJE::Mundo(K->Personaje(),TEXT("Eclipse_Cortina"),P,.7f);
+		Emitir(ETrazo::Cierre,0,P,LadoPresa,R,0,0,E);
+		Sonar(TEXT("Eclipse_Cortina"),P,.7f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		return true;
 	}
@@ -446,6 +512,8 @@ struct FEstadoVado
 		Aterriza=Suelo;
 		Boquete=Arriba;
 		Caida=ECaida::Entrando;
+		// El invitado empezo antes: hasta llevarlo al aro de arriba no se le corrige el salto.
+		if(EnOtroEquipo(K)) Red()->Holgar(.6f,true);
 		TiempoCaida=0;
 		K->MirarHacia(Suelo);
 		Tocar(TEXT("Vado_Caida"),1.f,.06f,.1f);
@@ -455,8 +523,8 @@ struct FEstadoVado
 		const FVector Pie=C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight());
 		Abrir(CaeA,Pie-FVector(0,0,14),FVector::UpVector,1.5f,.42f);
 		Abrir(CaeB,Boquete+FVector(0,0,C->GetSimpleCollisionHalfHeight()+20),FVector::DownVector,1.5f,.7f);
-		AudioJE::Mundo(C,TEXT("Eclipse_Retorno"),Pie,.7f);
-		AudioJE::Mundo(C,TEXT("Eclipse_Raudal"),Aterriza,.6f);
+		Sonar(TEXT("Eclipse_Retorno"),Pie,.7f);
+		Sonar(TEXT("Eclipse_Raudal"),Aterriza,.6f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		return true;
 	}
@@ -477,6 +545,8 @@ struct FEstadoVado
 		{
 			Mov->Velocity=FVector(0,0,-120);
 			if(TiempoCaida<.13f) return;
+			// El invitado espera a que el anfitrion lo lleve al aro de arriba (Llevado).
+			if(Invitado()) { if(TiempoCaida>1.f) TerminarCaida(); return; }
 			const auto* Capsula=C->GetCapsuleComponent();
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(VadoCaida),false,C);
 			// Algo pudo moverse al sitio mientras entraba: entonces no viaja.
@@ -484,7 +554,8 @@ struct FEstadoVado
 				FCollisionResponseParams(Capsula->GetCollisionResponseToChannels())) || !C->SetActorLocation(Boquete,false,nullptr,ETeleportType::TeleportPhysics)) { TerminarCaida(); return; }
 			if(auto* PC=Cast<APlayerController>(C->GetController()); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 			Mov->SetMovementMode(MOVE_Falling);
-			Bruma(Boquete,.8f,.5f,6);
+			if(EnOtroEquipo(K)) K->Explorador->Trasladar(Boquete,Aterriza,true);
+			Nube(Boquete,.8f,.5f,6);
 			Caida=ECaida::Cayendo;
 			TiempoCaida=0;
 			return;
@@ -497,15 +568,32 @@ struct FEstadoVado
 			Tocar(TEXT("Vado_Impacto"),1.f,.03f,.2f);
 			const FVector Pie=C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight());
 			Anotar(TEXT("caida"),Barrer(Pie,VadoJE::RadioCaida,VadoJE::DanoCaida,.8f));
-			for(int32 I=0;I<6;++I) Bruma(Pie+FVector(120,0,20).RotateAngleAxis(60*I,FVector::UpVector),.75f,.6f,3);
-			K->Orla(Pie+FVector(0,0,6),FVector::UpVector,VadoJE::RadioCaida,.3f);
-			AudioJE::Mundo(C,TEXT("Filo_Martillo"),Pie,.8f);
+			Impactar(Pie);
+			Emitir(ETrazo::Impacto,0,Pie);
 			return;
 		}
 		if(TiempoCaida>1.6f) { TerminarCaida(); return; }
 		K->Invulnerable=FMath::Max(K->Invulnerable,.12f);
 		const FVector Falta=Aterriza-C->GetActorLocation();
 		Mov->Velocity=FVector(FMath::Clamp(Falta.X*6.,-300.,300.),FMath::Clamp(Falta.Y*6.,-300.,300.),-2100);
+	}
+	void Impactar(const FVector& Pie) const
+	{
+		for(int32 I=0;I<6;++I) Bruma(Pie+FVector(120,0,20).RotateAngleAxis(60*I,FVector::UpVector),.75f,.6f,3);
+		K->Orla(Pie+FVector(0,0,6),FVector::UpVector,VadoJE::RadioCaida,.3f);
+		AudioJE::Mundo(K->Personaje(),TEXT("Filo_Martillo"),Pie,.8f);
+	}
+	/** El anfitrion ya puso a este jugador en otro sitio. */
+	void Llevado(const FVector& Suelo)
+	{
+		auto* C=K->Personaje();
+		Boquete=C->GetActorLocation();
+		Aterriza=Suelo;
+		Caida=ECaida::Cayendo;
+		TiempoCaida=0;
+		K->Ocupado=2.f;
+		C->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+		Bruma(Boquete,.8f,.5f,6);
 	}
 	/** Dana y aturde a los que haya en una zona del suelo. */
 	int32 Barrer(const FVector& Suelo,float Radio,float Dano,float Aturde) const
@@ -533,54 +621,68 @@ struct FEstadoVado
 		K->MirarComoLaCamara();
 		Tocar(TEXT("Vado_Escudo"),1.f,.07f,.15f);
 		Abrir(EscudoA,Pecho(),K->Personaje()->GetActorForwardVector(),1.05f,VadoJE::Desvio);
-		AudioJE::Mundo(K->Personaje(),TEXT("Eclipse_Cortina"),Pecho(),.7f);
+		Emitir(ETrazo::Escudo,0,Pecho());
+		Sonar(TEXT("Eclipse_Cortina"),Pecho(),.7f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 	}
 	void CerrarDesvio()
 	{
 		if(FinDesvio<=0) return;
 		FinDesvio=-1.f;
+		Emitir(ETrazo::FinEscudo,0,FVector::ZeroVector);
 		Cerrar(EscudoA);
 		Soltar(.12f);
 	}
+	/** Lo tragado sale por el otro aro, a un lado y mas alto, ya mirando a quien lo disparo. */
+	void Devolver(AEnemigoJE* Quien,const FVector& Sale,const FVector& Hacia,float Dano,float Espera)
+	{
+		auto& D=Devueltas.AddDefaulted_GetRef();
+		D.Marca=Quien;
+		D.Dano=Dano;
+		D.P=Sale;
+		D.V=Hacia*2100.f;
+		D.Espera=Espera;
+		auto Fuego=[&](const TCHAR* Forma)
+		{
+			auto* B=Nueva(LoadObject<UStaticMesh>(nullptr,Forma));
+			if(auto* M=B->CreateDynamicMaterialInstance(0,Portales[0].Fondo->GetMaterial(0)))
+				for(const TCHAR* Tono:{TEXT("Honda"),TEXT("Media"),TEXT("Base"),TEXT("Clara")}) M->SetVectorParameterValue(Tono,FLinearColor(1.f,.42f,.055f));
+			return B;
+		};
+		D.Bola=Fuego(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		D.Cola=Fuego(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	}
+	void Cubrir(const FVector& Mira)
+	{
+		auto& P=Portales[EscudoA];
+		P.Lugar=Pecho()+Mira*70.-FVector(0,0,14);
+		P.Frente=Mira;
+	}
 	void Tragar()
 	{
+		// Al Vado de otro equipo solo se le ve el aro delante.
+		if(Ajeno()) { Cubrir(K->Personaje()->GetBaseAimRotation().Vector()); return; }
 		FVector Ojo,Mira;
 		Camara(Ojo,Mira);
 		K->MirarComoLaCamara();
 		auto& P=Portales[EscudoA];
-		P.Lugar=Pecho()+Mira*70.-FVector(0,0,14);
-		P.Frente=Mira;
+		Cubrir(Mira);
 		for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
 		{
 			float Dano=0;
 			const int32 N=It->TragarDisparos(P.Lugar,Mira,105.f,Dano);
 			for(int32 I=0;I<N;++I)
 			{
-				// Sale por el otro aro, a un lado y mas alto, ya mirando a quien lo disparo.
 				const FVector Lado=FVector::CrossProduct(FVector::UpVector,Mira).GetSafeNormal();
 				const FVector Yo=Pecho(), Sale=AntesDePared(Yo,Yo+Lado*118.+Mira*62.+FVector(0,0,66),20.f);
 				FVector Centro;
 				float R;
 				const FVector Hacia=Cuerpo(*It,Centro,R) ? (Centro-Sale).GetSafeNormal() : Mira;
 				Abrir(EscudoB,Sale,Hacia,.8f,.62f);
-				auto& D=Devueltas.AddDefaulted_GetRef();
-				D.Marca=*It;
-				D.Dano=Dano;
-				D.P=Sale;
-				D.V=Hacia*2100.f;
-				D.Espera=.16f+.07f*I;
-				auto Fuego=[&](const TCHAR* Forma)
-				{
-					auto* B=Nueva(LoadObject<UStaticMesh>(nullptr,Forma));
-					if(auto* M=B->CreateDynamicMaterialInstance(0,Portales[0].Fondo->GetMaterial(0)))
-						for(const TCHAR* Tono:{TEXT("Honda"),TEXT("Media"),TEXT("Base"),TEXT("Clara")}) M->SetVectorParameterValue(Tono,FLinearColor(1.f,.42f,.055f));
-					return B;
-				};
-				D.Bola=Fuego(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-				D.Cola=Fuego(TEXT("/Engine/BasicShapes/Cone.Cone"));
-				AudioJE::Mundo(K->Personaje(),TEXT("Eclipse_Seda"),P.Lugar,.7f);
-				Bruma(P.Lugar,.3f,.35f,3);
+				Devolver(*It,Sale,Hacia,Dano,.16f+.07f*I);
+				Emitir(ETrazo::Devuelta,I,Sale,Hacia,0,0,0,*It);
+				Sonar(TEXT("Eclipse_Seda"),P.Lugar,.7f);
+				Nube(P.Lugar,.3f,.35f,3);
 				Anotar(TEXT("tragado"),Dano);
 			}
 		}
@@ -626,9 +728,32 @@ struct FEstadoVado
 	void Deshacerse(const FVector& Hacia)
 	{
 		auto* C=K->Personaje();
+		auto* Mov=C->GetCharacterMovement();
 		CerrarDesvio();
 		Huida=Hacia.GetSafeNormal2D();
+		// La direccion pedida no viaja: el anfitrion usa la aceleracion con que se mueve el invitado.
+		if(EnOtroEquipo(K)) if(const FVector A=Mov->GetCurrentAcceleration().GetSafeNormal2D(); !A.IsNearlyZero()) Huida=A;
 		TiempoNiebla=VadoJE::Niebla;
+		if(Red())
+		{
+			// Por red el tramo va dentro del movimiento: al corregir una posicion el invitado lo vuelve a recorrer entero.
+			auto Tramo=MakeShared<FRootMotionSource_ConstantForce>();
+			Tramo->InstanceName=TEXT("VadoNiebla");
+			Tramo->AccumulateMode=ERootMotionAccumulateMode::Override;
+			Tramo->Priority=650;
+			Tramo->Duration=VadoJE::Niebla;
+			Tramo->Force=Huida*1500.;
+			Tramo->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
+			auto* Freno=NewObject<UCurveFloat>(C);
+			Freno->FloatCurve.AddKey(0.f,1.f);
+			Freno->FloatCurve.AddKey(1.f,520.f/1500.f);
+			Tramo->StrengthOverTime=Freno;
+			Tramo->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::ClampVelocity;
+			Tramo->FinishVelocityParams.ClampVelocity=520.f;
+			Mov->ApplyRootMotionSource(Tramo);
+			// El aviso y los pasos no llegan a la vez: durante el tramo vale la posicion del invitado.
+			if(EnOtroEquipo(K)) Red()->Holgar(VadoJE::Niebla+.45f,true);
+		}
 		if(K->Movimiento) { K->Movimiento->CortarSprint(); K->Movimiento->BloquearGiro(.35f); }
 		C->SetActorRotation(FRotator(0,Huida.Rotation().Yaw,0));
 		Tocar(TEXT("Vado_Niebla"),1.f,.03f,.16f);
@@ -638,8 +763,9 @@ struct FEstadoVado
 		K->CdEsquivar=VadoJE::RecargaNiebla;
 		K->Ocupado=.32f;
 		K->Avisar(EtiquetasJE::Evento_Esquivar);
-		Bruma(C->GetActorLocation(),1.25f,.6f,11);
-		AudioJE::Local(C,TEXT("Eclipse_Seda"),.6f);
+		Nube(C->GetActorLocation(),1.25f,.6f,11);
+		Emitir(ETrazo::Niebla,0,C->GetActorLocation(),Huida);
+		Sonar(TEXT("Eclipse_Seda"),C->GetActorLocation(),.6f);
 	}
 	void MostrarCuerpo(bool Si)
 	{
@@ -653,7 +779,12 @@ struct FEstadoVado
 		if(TiempoNiebla<=0) { MostrarCuerpo(true); return; }
 		auto* C=K->Personaje();
 		TiempoNiebla-=Dt;
-		if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga) TiempoNiebla=0;
+		if(K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga)
+		{
+			TiempoNiebla=0;
+			if(Red() && !Ajeno()) C->GetCharacterMovement()->RemoveRootMotionSource(TEXT("VadoNiebla"));
+		}
+		else if(Red()) Bruma(C->GetActorLocation()+FVector(0,0,FMath::FRandRange(-45.f,45.f)),.75f,.42f,4);
 		else
 		{
 			// Movimiento normal del personaje: choca con paredes y enemigos y no salta barrancos.
@@ -680,32 +811,81 @@ struct FEstadoVado
 		const FVector Yo=Pecho();
 		FVector A,B;
 		const bool Lejana=Hallar(VadoJE::LargoPuerta,350.f,B);
+#if !UE_BUILD_SHIPPING
+		if(FParse::Param(FCommandLine::Get(),TEXT("VadoRedQA"))) UE_LOG(LogTemp,Display,TEXT("VADO_RED puertas ojo=%s mira=%s control=%s"),*(Ojo-C->GetActorLocation()).ToCompactString(),*Mira.Rotation().ToCompactString(),*C->GetControlRotation().ToCompactString());
+#endif
 		bool Aqui=false;
-		for(float L : {175.f,135.f,95.f})
-			if(!Aqui) Aqui=Cabe(Pie+Rumbo*L,A,130.f) && !Tapado(Yo,A);
+		// La primera se abre a su lado, como en la lamina. Si ahi no cabe, delante.
+		const FVector Derecha=FVector::CrossProduct(FVector::UpVector,Rumbo);
+		for(const FVector2D& L : {FVector2D(60,-178),FVector2D(60,178),FVector2D(175,0),FVector2D(135,0),FVector2D(95,0)})
+			if(!Aqui) Aqui=Cabe(Pie+Rumbo*L.X+Derecha*L.Y,A,130.f) && !Tapado(Yo,A);
 		if(!Lejana || !Aqui) return SinSitio();
-		const FVector Baja(0,0,VadoJE::TamPuerta*53.f-Media-4.f);
-		Abrir(PuertaA,A+Baja,-Rumbo,VadoJE::TamPuerta,VadoJE::VidaPuerta);
-		Abrir(PuertaB,B+Baja,Rumbo,VadoJE::TamPuerta,VadoJE::VidaPuerta);
-		CentroPuerta[0]=A;
-		CentroPuerta[1]=B;
-		FrentePuerta=Rumbo;
-		Cruces.Reset();
+		// Apoyada en el suelo. Bajo un techo bajo la puerta se encoge: no lo atraviesa.
+		auto Poner=[&](const FVector& Centro,float& Tam)
+		{
+			FHitResult H;
+			Tam=VadoJE::TamPuerta;
+			const FCollisionQueryParams Q(SCENE_QUERY_STAT(VadoTecho),false,C);
+			if(Mundo()->LineTraceSingleByChannel(H,Centro,Centro+FVector(0,0,Tam*106.f-Media),ECC_Visibility,Q))
+				Tam=FMath::Clamp((H.Distance+Media-4.f)/106.f,1.7f,Tam);
+			return Centro+FVector(0,0,Tam*53.f-Media-4.f);
+		};
 		Tocar(TEXT("Vado_Abre"),1.15f);
-		Bruma(A,.8f,.7f,8);
-		Bruma(B,.8f,.7f,8);
-		AudioJE::Mundo(C,TEXT("Eclipse_Cortina"),A,.7f);
-		AudioJE::Mundo(C,TEXT("Eclipse_Retorno"),B,.8f);
+		// Al invitado las puertas le llegan del anfitrion: aqui solo adelanta el gesto y la espera.
+		if(!Invitado())
+		{
+			FPuertasVado P;
+			P.Cerca=Poner(A,P.TamCerca);
+			P.Lejos=Poner(B,P.TamLejos);
+			P.Frente=Rumbo;
+			CentroPuerta[0]=A;
+			CentroPuerta[1]=B;
+			FrentePuerta=Rumbo;
+			Cruces.Reset();
+			VerPuertas(P,VadoJE::VidaPuerta);
+			if(auto* R=Red())
+			{
+				P.Fin=R->HoraServidor()+VadoJE::VidaPuerta;
+				P.Numero=NumeroPuertas(R);
+				R->PuertasVado=P;
+				R->ForceNetUpdate();
+			}
+		}
 		K->CdPaso=K->Enfriamiento(VadoJE::RecargaPuerta);
 		K->Ocupado=.3f;
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		Anotar(TEXT("puerta"),FVector::Dist(A,B));
 		return true;
 	}
+	static uint8 NumeroPuertas(const AExploradorVeta* R) { return R->PuertasVado.Numero==255 ? 1 : R->PuertasVado.Numero+1; }
+	void VerPuertas(const FPuertasVado& P,float Resta)
+	{
+		const float Edad=FMath::Max(0.f,VadoJE::VidaPuerta-Resta);
+		Colocar(PuertaA,P.Cerca,-P.Frente,P.TamCerca,VadoJE::VidaPuerta,Edad);
+		Colocar(PuertaB,P.Lejos,P.Frente,P.TamLejos,VadoJE::VidaPuerta,Edad);
+		// Quien entra tarde las encuentra ya abiertas, sin el ruido de abrirse.
+		if(Edad>1.f) return;
+		for(const FVector& X:{FVector(P.Cerca),FVector(P.Lejos)}) Bruma(X,.8f,.7f,8);
+		AudioJE::Mundo(K->Personaje(),TEXT("Eclipse_Cortina"),P.Cerca,.7f);
+		AudioJE::Mundo(K->Personaje(),TEXT("Eclipse_Retorno"),P.Lejos,.8f);
+	}
+	void CerrarPuertas()
+	{
+		if(!PuertaAbierta()) return;
+		Cerrar(PuertaA);
+		Cerrar(PuertaB);
+		if(auto* R=Red(); R && Manda())
+		{
+			R->PuertasVado.Fin=0;
+			R->PuertasVado.Numero=NumeroPuertas(R);
+			R->ForceNetUpdate();
+		}
+	}
 	bool PuertaAbierta() const { return Portales[PuertaA].Vida>0 && Portales[PuertaA].Edad<Portales[PuertaA].Vida-.16f; }
 	void Cruzar()
 	{
-		if(!PuertaAbierta()) return;
+		// Solo mueve quien manda. Al invitado le avisa LlevarVado.
+		if(!PuertaAbierta() || !Manda()) return;
 		const FVector Ancho=FVector::CrossProduct(FVector::UpVector,FrentePuerta);
 		for(UKitFilo* Otro:UKitFilo::Kits())
 		{
@@ -715,11 +895,12 @@ struct FEstadoVado
 			for(int32 I=0;I<2;++I)
 			{
 				const FVector D=C->GetActorLocation()-CentroPuerta[I];
-				if(FMath::Abs(D|FrentePuerta)<42. && FMath::Abs(D|Ancho)<72. && FMath::Abs(D.Z)<120.) En=I;
+				if(FMath::Abs(D|FrentePuerta)<42. && FMath::Abs(D|Ancho)<84. && FMath::Abs(D.Z)<120.) En=I;
 			}
 			FCruce* Marca=Cruces.FindByPredicate([Otro](const FCruce& X){return X.Quien.Get()==Otro;});
 			// Quien acaba de cruzar tiene que salir del marco antes de poder volver.
-			if(En==INDEX_NONE) { if(Marca) Marca->Dentro=false; continue; }
+			// Por red su posicion aun se esta poniendo al dia tras el salto: todavia no cuenta como salir.
+			if(En==INDEX_NONE) { if(Marca && !(Otro->Explorador.IsValid() && Otro->Explorador->FinHolgura>0)) Marca->Dentro=false; continue; }
 			if(Marca && Marca->Dentro) continue;
 			const FVector Otra=CentroPuerta[1-En], Antes=C->GetActorLocation();
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(VadoCruce),false,C);
@@ -730,10 +911,14 @@ struct FEstadoVado
 			if(Marca) Marca->Dentro=true;
 			else Cruces.Add({Otro,true});
 			if(auto* PC=Cast<APlayerController>(C->GetController()); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
-			Bruma(Antes,.7f,.6f,7);
-			Bruma(Otra,.7f,.6f,7);
+			if(EnOtroEquipo(Otro)) Otro->Explorador->Trasladar(Otra,FVector::ZeroVector,false);
+			for(const FVector& X:{Antes,Otra})
+			{
+				Bruma(X,.7f,.6f,7);
+				Emitir(ETrazo::Cruce,0,X);
+			}
 			AudioJE::Local(C,TEXT("Eclipse_Retorno"),.55f);
-			Anotar(TEXT("cruce"),FVector::Dist(Antes,Otra));
+			Anotar(En ? TEXT("cruce_vuelta") : TEXT("cruce_ida"),FVector::Dist(Antes,Otra));
 		}
 	}
 
@@ -770,22 +955,91 @@ struct FEstadoVado
 			const float A=FMath::DegreesToRadians(I*36.f);
 			const FVector X=AntesDePared(Medio,Medio-Lado*FMath::Cos(A)*Arco+FVector(0,0,FMath::Sin(A)*Arco),22.f);
 			const FVector D=(Medio-X).GetSafeNormal();
-			Abrir(Cruce0+I,X,D,.95f,.95f);
-			Portales[Cruce0+I].Edad=-.05f*I;
+			Abrir(Cruce0+I,X,D,.95f,.95f,-.05f*I);
 			Asomar(X,D,FMath::Clamp(float((Medio-X).Size()-R*.6f)/46.f,.9f,3.2f),.56f,.80f);
 		}
-		AudioJE::Mundo(C,TEXT("Eclipse_Raudal"),Suelo,.8f);
+		Sonar(TEXT("Eclipse_Raudal"),Suelo,.8f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		K->Despues(.56f,[Kit=K,Suelo,Medio]()
 		{
 			if(!Kit->bVado || Kit->EstaMuerto()) return;
 			auto& V=*Kit->Vado;
 			Anotar(TEXT("encrucijada"),V.Barrer(Suelo,VadoJE::RadioCruce,VadoJE::DanoCruce,1.2f));
-			V.Bruma(Medio,1.2f,.6f,10);
-			Kit->Orla(Suelo+FVector(0,0,6),FVector::UpVector,VadoJE::RadioCruce,.32f);
-			AudioJE::Mundo(Kit->Personaje(),TEXT("Filo_Martillo"),Suelo,.9f);
+			V.Estallar(Suelo,Medio);
+			V.Emitir(ETrazo::Cruceta,0,Suelo,FVector::UpVector,Medio.Z-Suelo.Z);
 		});
 		return true;
+	}
+
+	void Estallar(const FVector& Suelo,const FVector& Medio) const
+	{
+		Bruma(Medio,1.2f,.6f,10);
+		K->Orla(Suelo+FVector(0,0,6),FVector::UpVector,VadoJE::RadioCruce,.32f);
+		AudioJE::Mundo(K->Personaje(),TEXT("Filo_Martillo"),Suelo,.9f);
+	}
+
+	// ---------- Patrulla online ----------
+	void VerTrazos(const TArray<FTrazoVado>& Trazos)
+	{
+		auto* C=K->Personaje();
+		for(const auto& T:Trazos)
+		{
+			const auto Tipo=ETrazo(T.Tipo);
+			// Al dueno le basta con ver pasar a los demas: lo suyo ya lo adelanto.
+			if(!Ajeno() && Tipo!=ETrazo::Cruce) continue;
+			switch(Tipo)
+			{
+			case ETrazo::Aro: if(T.Cual<NumPortales) Colocar(T.Cual,T.Lugar,T.Frente,T.A,T.B,T.C); break;
+			case ETrazo::Puno: Asomar(T.Lugar,T.Frente,T.A,T.B,T.C,T.Cual==1); break;
+			case ETrazo::Gesto: if(const TCHAR* N=Gesto(T.Cual)) Tocar(N,T.A,T.B,T.C); break;
+			case ETrazo::Nube: Bruma(T.Lugar,T.A,T.B,FMath::Min<int32>(T.Cual,12)); break;
+			case ETrazo::Sonido: if(const TCHAR* N=Ruido(T.Cual)) AudioJE::Mundo(C,N,T.Lugar,T.A); break;
+			case ETrazo::Cierre:
+				Presa=Cast<AEnemigoJE>(T.Quien);
+				CentroPresa=T.Lugar;
+				LadoPresa=T.Frente;
+				RadioPresa=T.A;
+				TiempoCierre=0;
+				break;
+			case ETrazo::Escudo: FinDesvio=K->Reloj+VadoJE::Desvio+.2f; break;
+			case ETrazo::FinEscudo: CerrarDesvio(); break;
+			case ETrazo::Niebla: Huida=T.Frente; TiempoNiebla=VadoJE::Niebla; break;
+			case ETrazo::Devuelta:
+				if(auto* E=Cast<AEnemigoJE>(T.Quien))
+				{
+					// Quitar de la vista el disparo que el aro ya se trago.
+					float Dano=0;
+					if(T.Cual==0) E->TragarDisparos(Portales[EscudoA].Lugar,Portales[EscudoA].Frente,260.f,Dano);
+					Devolver(E,T.Lugar,T.Frente,0,.16f+.07f*T.Cual);
+				}
+				break;
+			case ETrazo::Impacto: Impactar(T.Lugar); break;
+			case ETrazo::Cruceta: Estallar(T.Lugar,T.Lugar+FVector(0,0,T.A)); break;
+			case ETrazo::Cruce: Bruma(T.Lugar,.7f,.6f,7); break;
+			}
+		}
+	}
+	/** Las esperas las cuenta el anfitrion. El invitado adelanta la suya y a los 0,7 s se queda con la del anfitrion. */
+	void Conciliar()
+	{
+		auto* R=Red();
+		if(!R || Ajeno()) return;
+		float* Esperas[]={&K->CdPaso,&K->CdPicada,&K->CdHumo,&K->CdCirculo};
+		const float Ahora=R->HoraServidor();
+		for(int32 I=0;I<4;++I)
+		{
+			float& Cd=*Esperas[I];
+			if(Manda())
+			{
+				const float Fin=Cd>0 ? Ahora+Cd : 0.f;
+				if(FMath::Abs(Fin-R->EsperasVado[I])>.25f && (Cd>0 || R->EsperasVado[I]>Ahora)) R->EsperasVado[I]=Fin;
+				continue;
+			}
+			if(Cd>EsperaVista[I]+.05f) Adelantada[I]=K->Reloj;
+			const float Resta=FMath::Max(0.f,R->EsperasVado[I]-Ahora);
+			if(K->Reloj-Adelantada[I]>.7f && FMath::Abs(Cd-Resta)>.2f) Cd=Resta;
+			EsperaVista[I]=Cd;
+		}
 	}
 
 	// ---------- Cada cuadro ----------
@@ -794,8 +1048,12 @@ struct FEstadoVado
 		bool Fuera=false;
 		// Al salir por una puerta la camara queda detras: ese aro no debe tapar la vista.
 		FVector Vista=FVector::ZeroVector;
-		const FVector Cabeza=Pecho();
-		if(const auto* PC=Cast<APlayerController>(K->Personaje()->GetController()); PC && PC->GetViewTarget()==K->Personaje())
+		FVector Cabeza=Pecho();
+		// En la patrulla mira quien juega en este equipo, que tambien puede salir por la puerta de su companero.
+		const auto* PC=Red() ? Mundo()->GetFirstPlayerController() : Cast<APlayerController>(K->Personaje()->GetController());
+		const APawn* Mio=PC ? PC->GetPawn() : nullptr;
+		if(Mio) Cabeza=Mio->GetActorLocation()+FVector(0,0,34);
+		if(Mio && PC->GetViewTarget()==Mio)
 		{
 			FRotator R;
 			PC->GetPlayerViewPoint(Vista,R);
@@ -867,6 +1125,7 @@ struct FEstadoVado
 		if(Ventana<=0) Paso=0;
 		if(K->EstaMuerto())
 		{
+			CerrarPuertas();
 			if(FinDesvio>0) CerrarDesvio();
 			Serie=Pedido=false;
 		}
@@ -874,6 +1133,12 @@ struct FEstadoVado
 		{
 			if(K->Reloj>=FinDesvio || K->bPasajero || K->bEmpujaCarga) CerrarDesvio();
 			else Tragar();
+		}
+		// Por red la zona cambia al viajar o al pasar por la escotilla: las puertas no siguen al otro lado.
+		if(const int32 Z=Red() && K->Zona ? int32(K->Zona()) : ZonaVista; Z!=ZonaVista)
+		{
+			if(ZonaVista>=0 && Manda()) CerrarPuertas();
+			ZonaVista=Z;
 		}
 		Cerrarse(Dt);
 		Descender(Dt);
@@ -886,6 +1151,12 @@ struct FEstadoVado
 			// Al correr deja niebla del casco atras.
 			ProximaBruma=K->Reloj+.16f;
 			Bruma(C->GetActorLocation()-C->GetActorForwardVector()*46.+FVector(0,0,104),.22f,.6f,2);
+		}
+		Conciliar();
+		if(auto* R=Red(); R && Manda() && !R->TrazosVado.IsEmpty())
+		{
+			R->VerVado(R->TrazosVado);
+			R->TrazosVado.Reset();
 		}
 	}
 	void Acciones(bool Libre,int32 Manos,bool Golpe,bool NuevoGolpe,bool Fuerte,bool Tapa,bool Puerta,bool Cruz)
@@ -907,6 +1178,7 @@ struct FEstadoVado
 	/** Al cambiar de personaje o al terminar no queda nada de Vado en el mundo. */
 	void Recoger()
 	{
+		if(K->Personaje()) CerrarPuertas();
 		for(auto& D:Devueltas)
 		{
 			if(D.Bola.IsValid()) D.Bola->DestroyComponent();
@@ -933,6 +1205,31 @@ struct FEstadoVado
 };
 
 bool UKitFilo::DesvioAbierto() const { return bVado && Vado && Vado->FinDesvio>0; }
+void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos) { if(bVado && Vado) Vado->VerTrazos(Trazos); }
+void UKitFilo::VerPuertasVado(const FPuertasVado& P)
+{
+	if(!bVado || !Vado || !Explorador.IsValid()) return;
+	const float Resta=P.Fin-Explorador->HoraServidor();
+	if(Resta>.2f) Vado->VerPuertas(P,FMath::Min(Resta,VadoJE::VidaPuerta));
+	else Vado->CerrarPuertas();
+}
+void UKitFilo::LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caida)
+{
+	auto* C=Personaje();
+	if(!C) return;
+	// Los pasos dados antes del salto ya no valen: repetirlos al otro lado daria un tiron.
+	if(auto* D=C->GetCharacterMovement()->GetPredictionData_Client_Character())
+	{
+		D->SavedMoves.Reset();
+		D->PendingMove=nullptr;
+		D->LastAckedMove=nullptr;
+	}
+	// La correccion del movimiento puede llegar antes que este aviso: entonces ya esta alli.
+	if(FVector::Dist(C->GetActorLocation(),Destino)>(Caida ? 520. : 260.)) C->SetActorLocation(Destino,false,nullptr,ETeleportType::TeleportPhysics);
+	if(auto* PC=Cast<APlayerController>(C->GetController()); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+	if(Caida) { if(bVado && Vado) Vado->Llevado(Suelo); }
+	else AudioJE::Local(C,TEXT("Eclipse_Retorno"),.55f);
+}
 int32 UKitFilo::DevueltasQA() const { return Vado ? Vado->Devueltas.Num() : 0; }
 
 void UKitFilo::RumboVado(TArray<FMarcaRumbo>& Salida) const
@@ -949,6 +1246,15 @@ void UKitFilo::RumboVado(TArray<FMarcaRumbo>& Salida) const
 		if(!Zona || Zona()!=EZona::Veta) break;
 		if(It->Carretilla.IsValid() && Cerca(It->Carretilla->GetActorLocation())) Salida.Add({It->Carretilla->GetActorLocation()+FVector(0,0,90),1,TEXT("Vagón")});
 		TArray<const AMuestraVendible*> Sueltas;
+		if(Explorador.IsValid())
+		{
+			// En la patrulla las muestras viven en el anfitrion: aqui se marcan las que llegan por red.
+			TArray<const ACargaPatrulla*> Cargas;
+			for(TActorIterator<ACargaPatrulla> G(GetWorld());G;++G) if(!G->Mano && !G->EnVagon && Cerca(G->Lugar)) Cargas.Add(*G);
+			Cargas.Sort([&](const ACargaPatrulla& A,const ACargaPatrulla& B){ return FVector::DistSquared(A.Lugar,Aqui)<FVector::DistSquared(B.Lugar,Aqui); });
+			for(int32 I=0;I<FMath::Min(3,Cargas.Num());++I) Salida.Add({Cargas[I]->Lugar+FVector(0,0,20),1,TEXT("Carga")});
+		}
+		else
 		for(const auto& M:It->RecursosVeta) if(M.IsValid() && !M->EstaCargada() && !M->bEnJaula && !M->IsHidden() && Cerca(M->GetActorLocation())) Sueltas.Add(M.Get());
 		Sueltas.Sort([&](const AMuestraVendible& A,const AMuestraVendible& B){ return FVector::DistSquared(A.GetActorLocation(),Aqui)<FVector::DistSquared(B.GetActorLocation(),Aqui); });
 		for(int32 I=0;I<FMath::Min(3,Sueltas.Num());++I) Salida.Add({Sueltas[I]->GetActorLocation()+FVector(0,0,20),1,TEXT("Carga")});

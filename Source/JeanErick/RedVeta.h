@@ -4,13 +4,43 @@
 #include "ImpactosArcher.h"
 #include "RedVeta.generated.h"
 
+/** Un efecto de Vado que el anfitrion ya confirmo. El companero solo lo dibuja. Ver FEstadoVado::Emitir. */
+USTRUCT()
+struct FTrazoVado
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Tipo=0;
+	UPROPERTY() uint8 Cual=0;
+	UPROPERTY() FVector_NetQuantize10 Lugar=FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantizeNormal Frente=FVector::ForwardVector;
+	UPROPERTY() float A=0;
+	UPROPERTY() float B=0;
+	UPROPERTY() float C=0;
+	UPROPERTY() TObjectPtr<AActor> Quien;
+};
+
+/** Puertas de Paso doble. Es estado y no un aviso: quien entra tarde tambien las ve. */
+USTRUCT()
+struct FPuertasVado
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Numero=0;
+	UPROPERTY() FVector_NetQuantize10 Cerca=FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 Lejos=FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantizeNormal Frente=FVector::ForwardVector;
+	UPROPERTY() float TamCerca=1;
+	UPROPERTY() float TamLejos=1;
+	/** Hora del servidor en que se cierran. */
+	UPROPERTY() float Fin=0;
+};
+
 UCLASS()
 class APartidaVeta : public AGameModeBase
 {
 	GENERATED_BODY()
 public:
 	APartidaVeta();
-	TMap<TWeakObjectPtr<APlayerController>,bool> Selecciones;
+	TMap<TWeakObjectPtr<APlayerController>,uint8> Selecciones;
 	virtual void InitGame(const FString& Mapa,const FString& Opciones,FString& Error) override;
 	virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
 	virtual FString InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal) override;
@@ -57,6 +87,12 @@ public:
 	bool Cerca(ACharacter* P) const;
 };
 
+UENUM()
+enum class ELabRed : uint8
+{
+	Curar, Herir, Inmortal, Recargas, Rapidez, Llaves, Premio, Iris, Paz, Crear, Vida, FijarLlave, Atributo, Reset, Recargar, Viajar, Congelar, Oleadas
+};
+
 UCLASS()
 class AExploradorVeta : public AActor
 {
@@ -68,12 +104,57 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
 	UPROPERTY(Replicated) bool EsInvitado=false;
 	UPROPERTY(Replicated) bool Arquero=false;
+	/** 0 Filo, 1 Archer, 2 Vado. Arquero es Papel==1. La plaza y las cuentas van por EsInvitado. */
+	UPROPERTY(Replicated) uint8 Papel=0;
+	bool EsFilo() const { return Papel==0; }
+	static const TCHAR* NombreClase(int32 Cual) { return Cual==2 ? TEXT("Vado") : Cual==1 ? TEXT("Archer") : TEXT("Filo"); }
+	UPROPERTY(Replicated) FPuertasVado PuertasVado;
+	uint8 PuertasVistas=0;
+	/** Hora del servidor en que vuelven Paso doble, Cierre/Caida, Desvio y Encrucijada. */
+	UPROPERTY(Replicated) FVector4f EsperasVado=FVector4f(0,0,0,0);
+	TArray<FTrazoVado> TrazosVado;
+	float HoraServidor() const;
+	/** Pulso de la hora del anfitrion. La media de GameState llega segundos tarde a quien acaba de cargar el mapa. */
+	UPROPERTY(ReplicatedUsing=VerLatido) float Latido=0;
+	UFUNCTION() void VerLatido();
+	float DesfaseHora=0;
+	int32 Latidos=0;
+	UFUNCTION(NetMulticast,Unreliable) void VerVado(const TArray<FTrazoVado>& Trazos);
+	/** El anfitrion ya movio a este jugador: por una puerta, o al aro alto de Caida. */
+	UFUNCTION(Client,Reliable) void LlevarVado(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto);
+	/** El invitado ya esta en el sitio de ese salto: sus pasos vuelven a valer. */
+	UFUNCTION(Server,Reliable) void LlegoVado(uint8 Salto);
+	/** Solo el anfitrion. Mueve a este jugador en su equipo sin que las correcciones lo devuelvan a la puerta. */
+	void Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida);
+	/** Solo el anfitrion. Durante un momento no corrige la posicion del invitado; con Creer, ademas la toma por buena. */
+	void Holgar(float Segundos,bool Creer);
+	float FinHolgura=0;
+	uint8 SaltoVado=0;
+	bool EsperaSalto=false;
 	UPROPERTY(ReplicatedUsing=AlCambiarSalud) float Salud=100;
 	UFUNCTION() void AlCambiarSalud(float AnteriorSalud);
 	UPROPERTY(Replicated) float SaludMaxima=100;
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
+	UFUNCTION(Server,Reliable) void ProbarRed(ELabRed Orden,int32 Valor,FName Objeto);
+	UFUNCTION(Client,Reliable) void RespuestaLab(bool Exito);
+	TOptional<FVector> DespegueRed;
+	int32 ZonaVuelo=-1;
+	UPROPERTY(Replicated) uint8 VentajasLab=0;
+	UPROPERTY(Replicated) float RitmoLab=1;
+	UPROPERTY(Replicated) bool QuietosLab=false;
+	UPROPERTY(Replicated) bool SinNuevosLab=false;
+	TMap<int32,float> BasesLab;
+	TOptional<FTransform> MarcaLab;
+	int32 ZonaMarcaLab=-1;
+	UFUNCTION(Client,Reliable) void AplicarLab(ELabRed Orden,int32 Valor);
+	UPROPERTY(Replicated) FVector_NetQuantize10 CentroIris=FVector::ZeroVector;
+	UPROPERTY(Replicated) bool IrisListo=false;
+	double SiguienteLab=0;
+	float TiempoIrisQA=0.f;
+	TArray<TWeakObjectPtr<class AEnemigoJE>> PruebasLab;
+
 	UFUNCTION(NetMulticast,Unreliable) void VerDesplazamiento(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin);
 	UFUNCTION(NetMulticast,Unreliable) void VerBlink(FVector_NetQuantize Inicio,FVector_NetQuantize Fin);
 	UFUNCTION(NetMulticast,Unreliable) void VerBloqueo(bool Perfecta,FVector_NetQuantize Enemigo);
@@ -187,6 +268,7 @@ private:
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);
 	void ProbarAPie();
+	void ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarAspectos(float Hora);
 	int32 ComprasQA=0;
 	float HoraQA=0;
