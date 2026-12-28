@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Falta sobre la unión: `-PruebaFilo`, Archer, `-PruebaPartida` y Shipping; las corremos cuando Fred cierre el juego y anotaremos aquí el resultado. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
+| Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Falta sobre la unión: `-PruebaPartida` y Shipping; las corremos cuando Fred cierre el juego y anotaremos aquí el resultado. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
 ## Partes ocupadas
 
@@ -306,7 +306,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
-| 28-dic | Vado unido a `main` `04d51ae`, sin conflictos | `6d4de9f` | La misma unión compiló en el editor y pasó `-PruebaVado` 27 de 27 en la PC de Fred, que la está jugando. **Sin correr en esta unión:** Filo, Archer, `-PruebaPartida`, Shipping. Pasaron antes en `e99be84` las tres primeras |
+| 28-dic | Vado unido a `main` `04d51ae`, sin conflictos | `6d4de9f` | La misma unión compiló en el editor y pasó `-PruebaVado` 27 de 27 en la PC de Fred, que la está jugando. También pasan ahí `-PruebaFilo` y `-PruebaInterfaz -PruebaArcher`. **Sin terminar en esta unión:** `-PruebaPartida` (pasó antes en `e99be84`) y Shipping |
 | 28-dic | **Vado jugable (PROVISIONAL).** El Aro se abre en dos portales y lo que entra por uno sale por el otro: Golpe lejano, Cierre, Caída, Desvío, Niebla, Paso doble, Encrucijada y la pasiva Rumbo. Ficha en español e inglés. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Foto de cada una: `Arte/Vado/Vado_habilidades.jpg`; código y diferencias con la lámina: `Docs/Vado.md` | `a37c36d` | `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`) sobre el mismo código en `e99be84`. Pantalla dividida, un poco antes de los últimos arreglos |
 | 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos |
 | 28-dic | Carrera propia, erguida y con el Aro en la espalda, porque la carrera ninja de Filo lo tumbaba | `5feb0d6`, `54a97f0`, `7e0aad9` | Compila con `main` `3fe063e`, `-PruebaFilo` termina y la carrera se vio en Unreal con `-VadoCorre`. El juego aún no la usa al correr. Sin probar en ese commit: Archer, `-PruebaPartida` y el paquete |
