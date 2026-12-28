@@ -288,6 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | En curso: solo el modelo en Blender (malla, texturas, esqueleto común). Todavía nada de código ni de Unreal |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
@@ -295,6 +296,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Giro | `Arte/Giro` y, más adelante, `Content/Personajes/Giro` y archivos nuevos con "Giro" en el nombre. Usará `Papel` 4 (el 3 queda para Brasa) |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
 | Red de Vado (rama local `claude/vado-online`) | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `KitFilo.*`, `Vado.*`, `MenuJuego.*`, `InternetVeta.*`, `SelectorJE.inl`, `PatrullaHud.inl`, `JeanErick.cpp`, `Tools/RedVeta.mjs` y **una línea** de `ModeloSelectorJE.h` (cerca de la 339, `It->Arquero ? 1 : 0`), lejos de su arreglo del arco |
 | Cambios pequeños para poder jugarlo, solo en nuestra rama; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
