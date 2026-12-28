@@ -111,4 +111,7 @@ if 'gente' in QUE:
 if 'clientes' in QUE:
     for n in ('Lumbrea', 'Bruk', 'Vexi', 'Glorp'):
         if not SOLO or n in SOLO: clips(n, 'Arte/Clientes/Acciones', 'AN_Cli_', IP.GENTE, u.load_asset(IP.GENTE + '/SKM_Cli_%s' % n).get_editor_property('skeleton'), ('Comer', 'Beber', 'Conducir'))
+if 'beber' in QUE:      # solo el clip de beber, sin tocar mallas ni los demas clips
+    for n in ('Rosa', 'Ramon', 'Pia', 'Noa'): clips(n, 'Arte/Visitantes/Acciones', 'AN_Vis_', GENTE, u.load_asset(GENTE + '/SKM_Vis_%s' % n).get_editor_property('skeleton'), ('Beber',))
+    for n in ('Lumbrea', 'Bruk', 'Vexi', 'Glorp'): clips(n, 'Arte/Clientes/Acciones', 'AN_Cli_', IP.GENTE, u.load_asset(IP.GENTE + '/SKM_Cli_%s' % n).get_editor_property('skeleton'), ('Beber',))
 u.log('VISITAS_IMPORT_OK')

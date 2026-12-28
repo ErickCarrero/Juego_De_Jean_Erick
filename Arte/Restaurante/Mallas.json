@@ -1,4 +1,22 @@
 {
+ "SM_L_Abierto": {
+  "ranuras": [
+   "NeonVerde"
+  ],
+  "tris": 336
+ },
+ "SM_L_AbiertoEN": {
+  "ranuras": [
+   "NeonVerde"
+  ],
+  "tris": 16188
+ },
+ "SM_L_AbiertoES": {
+  "ranuras": [
+   "NeonVerde"
+  ],
+  "tris": 22716
+ },
  "SM_L_Auto": {
   "ranuras": [
    "Carroceria",
@@ -72,6 +90,24 @@
    "Rojo"
   ],
   "tris": 61184
+ },
+ "SM_L_Cerrado": {
+  "ranuras": [
+   "NeonRojo"
+  ],
+  "tris": 336
+ },
+ "SM_L_CerradoEN": {
+  "ranuras": [
+   "NeonRojo"
+  ],
+  "tris": 30936
+ },
+ "SM_L_CerradoES": {
+  "ranuras": [
+   "NeonRojo"
+  ],
+  "tris": 31014
  },
  "SM_L_Cubierta": {
   "ranuras": [
@@ -177,19 +213,19 @@
    "Teal",
    "TelaClara"
   ],
-  "tris": 25202
+  "tris": 25638
  },
  "SM_L_LetreroEN": {
   "ranuras": [
    "Rotulo"
   ],
-  "tris": 17686
+  "tris": 33926
  },
  "SM_L_LetreroES": {
   "ranuras": [
    "Rotulo"
   ],
-  "tris": 19034
+  "tris": 43396
  },
  "SM_L_MesaPatio": {
   "ranuras": [
@@ -285,6 +321,31 @@
    "Vinilo"
   ],
   "tris": 1268
+ },
+ "SM_L_Totem": {
+  "ranuras": [
+   "Gris",
+   "Mostaza",
+   "Teal",
+   "Metal",
+   "Negro",
+   "Crema",
+   "Rojo",
+   "LuzCalida"
+  ],
+  "tris": 11044
+ },
+ "SM_L_TotemEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 32496
+ },
+ "SM_L_TotemES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 48732
  },
  "SM_L_Trastos": {
   "ranuras": [
