@@ -2,11 +2,13 @@
 
 Las criaturas normales patrullan cerca del punto de aparición cuando hay un jugador a menos de 32,5 m. Durante la búsqueda conservan la última posición visible. El rastreo por sí solo no autoriza ataques nuevos. Los tiradores comprueban la cobertura mientras preparan su disparo y durante la recuperación. Los proyectiles en vuelo siguen su trayectoria. El dojo usa los mismos perfiles de combate. Se conserva la prioridad del saqueo de la carretilla.
 
+El límite territorial se mide en horizontal desde el nido y se suspende durante la provocación por daño. La memoria empieza cuando termina el rastreo.
+
 | Criatura | Radio de ronda | Límite del objetivo desde el nido | Memoria |
 |---|---:|---:|---:|
-| Acechador | 2,30 m | 26,50 m | 3,4 s |
-| Fundidor | 0,85 m | 14,60 m | 1,6 s |
-| Polilla | 2,75 m | 24,50 m | 2,6 s |
+| Acechador | 2,30 m | 65 m | 8 s |
+| Fundidor | 0,85 m | 42 m | 6 s |
+| Polilla | 2,75 m | 60 m | 7 s |
 
 Con -game -SinMenu -PruebaFauna, una pista aislada usa una pared móvil que bloquea Visibility. Se mide desplazamiento sin objetivo, detección con la vía despejada, pérdida del objetivo con avance hacia la última posición y regreso a menos de 3,15 m del origen. La salida esperada es FAUNA_FIN ok=1 patrulla=3 deteccion=3 rastro=3 regreso=3.
 
@@ -29,15 +31,24 @@ En la mina, corta la línea de visión detrás de un pilar, cambia de dirección
 
 ## Presión en combate
 
-Los valores siguientes son de nivel 1. La velocidad es la de desplazamiento, en metros por segundo. La distancia es la máxima para iniciar un ataque en el plano horizontal. El impacto sigue dependiendo del contacto o del recorrido del proyectil.
+Los valores siguientes corresponden a los perfiles de código de nivel 1 en dificultad Normal, antes de aplicar defensa o cambios del panel de pruebas. La velocidad es la de desplazamiento, en metros por segundo. La distancia es la máxima para iniciar un ataque en el plano horizontal. El impacto sigue dependiendo del contacto o del recorrido del proyectil.
 
 | Criatura | Velocidad | Ataque | Distancia | Preparación | Daño base |
 |---|---:|---|---:|---:|---:|
-| Acechador | 3,73 | Mordida | 1,83 m | 0,35 s | 21,6 |
-| Acechador | 3,73 | Arremetida | 5,38 m | 0,56 s | 24,48 |
-| Polilla | 3,62 | Aguja | 13,2 m | 0,42 s | 13 |
-| Fundidor | 2,65 | Escoria | 10,9 m | 0,62 s | 20 |
-| Huso | 4,42 | Mordida | 1,85 m | 0,34 s | 14 |
-| Viuda | 3,92 | Mordida | 1,85 m | 0,34 s | 9 |
+| Acechador | 3,45 | Mordida | 1,83 m | 0,55 s | 12 |
+| Acechador | 3,45 | Arremetida | 5,38 m | 0,75 s | 13,6 |
+| Polilla | 3,62 | Aguja | 13,2 m | 0,70 s | 9 |
+| Fundidor | 2,65 | Escoria | 10,9 m | 0,85 s | 14 |
+| Huso | 3,55 | Mordida | 1,58 m | 0,55 s | 10 |
+| Viuda | 3,40 | Mordida | 1,58 m | 0,55 s | 7 |
 
-Los perseguidores intentan cortar el paso. Los tiradores se apartan de la mira y anticipan el movimiento al soltar el disparo. La aguja viaja a 15 m/s y la escoria a 11,3 m/s. El servidor resuelve el primer choque de la esfera, incluidos los obstáculos. La altura de la criatura solo restringe un golpe de contacto. Para probar el disparo desde arriba y la cobertura, ver [Archer](Archer.md).
+Los perseguidores intentan cortar el paso. Los tiradores se apartan de la mira y anticipan el movimiento al soltar el disparo. La aguja viaja a 9,5 m/s y la escoria a 8,5 m/s. El servidor resuelve el primer choque de la esfera, incluidos los obstáculos. La altura de la criatura solo restringe un golpe de contacto. Para probar el disparo desde arriba y la cobertura, ver [Archer](Archer.md).
+
+## Probar puntería y cobertura
+
+La Polilla y el Fundidor estiman dónde estará el objetivo al llegar el proyectil. Solo cuentan la velocidad horizontal, hasta 6 m/s. En Normal la Polilla aplica el 95 % del adelanto y el Fundidor el 91 %. Esos porcentajes describen distancia anticipada, no probabilidad de acierto. Si una pared corta la anticipación, prueban la mitad, luego un cuarto y por último la posición actual. Una vez disparado, el proyectil viaja en línea recta.
+
+En desarrollo, usa una carpeta de perfil separada por prueba.
+
+- Con `-game -SinMenu -PruebaPelea -PeleaTiro -PruebaTrayectoria -UseFixedTimeStep -FPS=60 -UserDir=<perfil>`, Filo se desplaza lateralmente sin atacar en tres rondas de 22 s por tirador. Repite con `-PeleaArcher`. Comprueba `TRAYECTORIA_QA fallos=0` y revisa tiros, golpes y daño en `PELEA_RESUMEN`. No se espera derrotar al enemigo en este ejercicio.
+- Sustituye `-PeleaTiro` por `-PeleaParte=2` para incluir cinco grupos y dos duelos con el Centinela. Archer prioriza blancos visibles. Si una pelea con ataques agota el tiempo, revisa la imagen `Limite_*` en `Saved/FotosViaje` del perfil antes de atribuir la demora al enemigo. Los golpes de un grupo pueden incluir ataques cuerpo a cuerpo.

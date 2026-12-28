@@ -1,5 +1,7 @@
 # Archer en combate
 
+Al tensar el arco, la mira cambia a una **X naranja** si la flecha va a chocar contra una pared cercana o si hay cobertura entre la mano y el enemigo apuntado. Da un paso lateral hasta recuperar la mira blanca o dorada. Puedes soltar la flecha en todo momento. El aviso también funciona durante Cénit.
+
 Sobre las habilidades aparecen los efectos confirmados. **Espalda ×2** indica daño doble y **Rebote** indica que el rayo dañó a otro enemigo. **Quemadura** y **Sangrado** cuentan enemigos afectados por cada efecto, incluso si varias dagas alcanzaron al mismo blanco. **Aturdido** dura mientras siga el aturdimiento de la daga. En patrulla, el servidor confirma estos resultados.
 
 En **Personajes**, elige una pestaña y pasa el cursor o pulsa una habilidad para consultar el detalle. Usa **Elegir** para cambiar de personaje. Las cifras de la ficha son anteriores al equipo, críticos, defensa y resistencias. Las teclas indicadas aquí son las predeterminadas.
@@ -36,3 +38,5 @@ Ejecutar con el editor de desarrollo en modo `-game` y un directorio `-UserDir=`
 - `-PruebaVistas -PruebaBlink -ArcherQA` comprueba dos Blink, el tercero sin usos, la recarga, la subida y un muro. Buscar seis líneas `BLINK_PRUEBA` con ok=1. Sin `-ArcherQA` comprueba el doble salto de Filo.
 - En patrulla, `-RedQA -RedBlinkQA -Pacifico` en los dos procesos. El anfitrión y el invitado deben registrar los mismos cuatro `BLINK`. Añadir `-PktLag=80` para simular retraso. `-BlinkFotos` guarda capturas, pero congela al invitado casi un segundo y el anfitrión descarta esos Blink: no usarlo para comparar.
 - `-SinMenu -PruebaTecho -ArcherQA` sube desde el muelle al techo de la nave con cuatro ritmos. Buscar cuatro `TECHO_PRUEBA` con ok=1.
+- Con los controles predeterminados, usa `-PruebaInterfaz -PruebaArcher -PruebaCarcaj -UserDir=<perfil>`. Comprueba que Q tenga su propio icono y que el registro `CARCAJ_QA` muestre fuego 0, 1, 0. Añade `-IdiomaEN` para la versión en inglés.
+- Sustituye `-PruebaCarcaj` por `-PruebaLineaArcher`. Comprueba dos resultados `LINEA_QA` con `ok=1`. En `Saved/Vistas` del perfil, la imagen Poste debe mostrar la X y Libre debe recuperar el punto central. La caja de colisión de la prueba es invisible.

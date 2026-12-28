@@ -55,7 +55,13 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 		En(T+Duracion,[Entrada,TeclaPrueba](){Entrada(TeclaPrueba,false);});
 	};
 	auto Objetivo=[this,B](float X,float Y,float Giro){
-		auto* M=GetWorld()->SpawnActor<AMonstruoPrueba>(B->P+FVector(X,Y,0),FRotator(0,Giro,0));
+		// Las dos dagas, la cadena y la flecha de fuego comparten blanco.
+		// Con 200 de vida moría antes de medir la quemadura. La lluvia también
+		// puede matarlo antes del último pulso, especialmente con un crítico.
+		const FTransform Lugar(FRotator(0,Giro,0),B->P+FVector(X,Y,0));
+		auto* M=GetWorld()->SpawnActorDeferred<AMonstruoPrueba>(AMonstruoPrueba::StaticClass(),Lugar,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		M->VidaMax=1500.f;
+		M->FinishSpawning(Lugar);
 		M->SetActorTickEnabled(false);
 		return M;
 	};
@@ -103,6 +109,7 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 	});
 	Pulsar(14.1f,EKeys::LeftMouseButton,.24f);
 	En(14.85f,[Kit,B,Verificar](){
+		Verificar(TEXT("vivo_fuego"),B->Rival->EstaVivo(),B->Rival->VidaActual());
 		Verificar(TEXT("hud_fuego"),Kit()->ImpactosArcher().Fuego==1,Kit()->Heridas.Num());
 		Verificar(TEXT("fuego"),Kit()->Heridas.Num()==1 && Kit()->Heridas[0].Fuego,Kit()->Heridas.Num());
 		B->Vida=B->Rival->VidaActual();
@@ -169,6 +176,7 @@ if(HayParametro(TEXT("PruebaTempestad")) && FString(FCommandLine::Get()).Contain
 		Verificar(TEXT("recarga"),FMath::IsNearlyEqual(Kit()->CdCirculo,4.8f,.08f),Kit()->CdCirculo);
 	});
 	En(24.52f,[Verificar,B,Kit](){
+		Verificar(TEXT("vivo_lluvia"),B->Rival->EstaVivo(),B->Rival->VidaActual());
 		Verificar(TEXT("hud_lluvia"),Kit()->ImpactosArcher().Sangrado==1,Kit()->Heridas.Num());
 		Verificar(TEXT("lluvia"),Kit()->Heridas.Num()==1 && !Kit()->Heridas[0].Fuego,B->Vida-B->Rival->VidaActual());
 	});
