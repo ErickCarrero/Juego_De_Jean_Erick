@@ -8,7 +8,7 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 {
 	const FString Cmd=FCommandLine::Get();
 	if(!FParse::Param(*Cmd,TEXT("PruebaPartida")) || !Cmd.Contains(TEXT("-UserDir="))) return;
-	struct FEstado { int Paso=0,Punto=0,Veces=0,Quieto=0; double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0; bool W=false,Abajo=false,Soltado=false; FVector Antes=FVector::ZeroVector; FString Aviso; TWeakObjectPtr<AMuestraVendible> Meta; };
+	struct FEstado { int Paso=0,Punto=0,Veces=0,Quieto=0; double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0; bool W=false,Abajo=false,Soltado=false,Guia=false; FVector Antes=FVector::ZeroVector; FString Aviso; TWeakObjectPtr<AMuestraVendible> Meta; };
 	auto E=MakeShared<FEstado>();
 	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
 	const bool Mando=FParse::Param(*Cmd,TEXT("PartidaMando"));
@@ -41,7 +41,7 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 			UE_LOG(LogTemp,Display,TEXT("PARTIDA_QA %s ok=%d t=%.1f pulsaciones=%d tienda=%s mina=%s creditos=%d"),N,Ok,Reloj,E->Veces,*L.ToCompactString(),*M.ToCompactString(),T->Creditos);
 			Foto(N);
 			Caminar(false);
-			++E->Paso; E->Punto=E->Veces=E->Quieto=0; E->Desde=Ahora; E->Tecla=Ahora+.4;
+			++E->Paso; E->Punto=E->Veces=E->Quieto=0; E->Guia=false; E->Desde=Ahora; E->Tecla=Ahora+.4;
 			if(!Ok){ UE_LOG(LogTemp,Display,TEXT("PARTIDA_FIN ok=0 paso=%s"),N); E->Paso=100; }
 		};
 		// Mira hacia el punto y mantiene W. Devuelve true al llegar al último.
@@ -86,6 +86,8 @@ void ANaveTiendaBlockout::PrepararPartidaQA()
 			}
 			if(Ir({T->Base->PosicionConsolaCentral()},185)) { Usar(); if(T->Terminal.IsValid()) E->Veces=0; }
 		};
+		// A mitad de camino: el paso de la guía y su marca.
+		if((E->Paso==1 || E->Paso==4 || E->Paso==5 || E->Paso==9) && !E->Guia && Reloj>1.6){ E->Guia=true; Foto(TEXT("Guia")); }
 		if(E->Paso<100 && Reloj>(E->Paso==11?170:45)){ Listo(TEXT("tiempo"),false); }
 		switch(E->Paso)
 		{

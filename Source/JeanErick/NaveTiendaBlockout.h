@@ -70,6 +70,9 @@ public:
 	static bool EnSalaCocina(const FVector& Local);
 	bool EnRestaurante(const AActor* Jugador) const;
 	FString GuiaTablero() const;
+	/** Siguiente paso del primer ciclo y a dónde ir (cero si no hay un sitio). false cuando ya no hace falta. */
+	bool GuiaInicio(FString& Texto, FVector& Donde) const;
+	FString GuiaCuota() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
 
 	// ---------- Medidas generales ----------

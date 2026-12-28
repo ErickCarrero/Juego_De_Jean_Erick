@@ -286,3 +286,9 @@ Prueba: `-SinMenu -PruebaCierre -UserDir=<perfil>`, con `-CierreEN` en inglés. 
 No se oscureció ningún tramo: desde el pozo hacia abajo la mina ya es oscura y los enemigos se leen justo lo necesario.
 
 Prueba: `-SinMenu -ValidarVeta -PruebaTension -UserDir=<perfil>`. Buscar TENSION_JE aire, llamada y silencio, y TENSION_QA_FIN. El volumen hay que juzgarlo de oído.
+
+## Guía del primer ciclo
+
+Durante la primera cuota, en solitario, `GuiaInicio` (`GuiaInicio.inl`) elige un único paso según lo que llevas, lo expuesto y dónde estás, y el HUD lo pone el primero de los objetivos con la cuota pendiente debajo. `SMarcaGuia` (`HudFilo.cpp`) marca el sitio con un rombo y la distancia. Si queda fuera de la vista, se pega al borde con una flecha. Desaparece al cumplir la primera cuota y la marca se oculta mientras atiendes un pedido en la cocina.
+
+Prueba: `-PruebaPartida` con `-ResX/-ResY`. `GUIA_JE` escribe cada cambio de paso y las fotos de `Saved/Partida` muestran la marca.
