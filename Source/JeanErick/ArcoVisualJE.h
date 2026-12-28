@@ -42,7 +42,8 @@ namespace ArcoVisualJE
 	 * Porte sujeta el brazo junto a la cadera al andar, Mano cierra la muñeca sobre el arco y Dedos cierra el puño.
 	 */
 	template<class TPose,class TActual,class TRef,class TEscribir>
-	void Sujetar(TPose Pose,TActual Actual,TRef Ref,TEscribir Escribir,double Porte,double Mano,double Dedos)
+	void Sujetar(TPose Pose,TActual Actual,TRef Ref,TEscribir Escribir,double Porte,double Mano,double Dedos,
+		double Paso=0.,double Arrastre=0.,double Respirar=0.)
 	{
 		FTransform S=Actual(TEXT("upperarm_l")), C=Actual(TEXT("lowerarm_l")), M=Actual(TEXT("hand_l"));
 		const FTransform M0=Pose(TEXT("hand_l")), C0=Pose(TEXT("lowerarm_l"));
@@ -51,7 +52,11 @@ namespace ArcoVisualJE
 		{
 			const FVector O=S.GetLocation(), U=C.GetLocation()-O, V=M.GetLocation()-C.GetLocation();
 			const double A=U.Size(), B=V.Size();
-			const FVector Meta=FMath::Lerp(M.GetLocation(),O+FVector(27,21,-40),Porte)-O;
+			// Péndulo desde el hombro. La mano sube al final del arco, sin estirar el codo.
+			const double Angulo=FMath::DegreesToRadians(30.*Paso+2.8*Respirar);
+			const FVector Reposo(27,21,-40);
+			const FVector DestinoMano=FQuat(FVector::ForwardVector,Angulo).RotateVector(Reposo);
+			const FVector Meta=FMath::Lerp(M.GetLocation(),O+DestinoMano,Porte)-O;
 			if(A>1. && B>1. && Meta.Size()>1.)
 			{
 				const FVector Dir=Meta.GetSafeNormal();
@@ -77,7 +82,8 @@ namespace ArcoVisualJE
 				M0.InverseTransformPosition(Pose(TEXT("pinky_01_l")).GetLocation()));
 			// Dedos en línea con el antebrazo y pulgar hacia arriba y al frente. La muñeca solo añade 28 grados.
 			const FVector Brazo=(M.GetLocation()-C.GetLocation()).GetSafeNormal(UE_SMALL_NUMBER,-FVector::UpVector);
-			const FVector Alza=FVector(0,.75,1).GetSafeNormal();
+			const double Pendulo=FMath::DegreesToRadians(Porte*(16.*Arrastre+1.8*Respirar));
+			const FVector Alza=FQuat(FVector::ForwardVector,Pendulo).RotateVector(FVector(0,.75,1).GetSafeNormal());
 			const FVector Z=FVector::VectorPlaneProject(Alza,Brazo).GetSafeNormal(UE_SMALL_NUMBER,FVector(0,1,0));
 			const double Falta=FMath::Acos(FMath::Clamp(Z|Alza,-1.,1.));
 			const FQuat Muneca=FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(Z,Alza),FMath::Min(1.,FMath::DegreesToRadians(28.)/FMath::Max(.001,Falta)));

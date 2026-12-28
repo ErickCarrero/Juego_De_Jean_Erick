@@ -28,10 +28,10 @@ Abre Pausa → Personajes para ver a la patrulla. El rol de la sesión permanece
 
 ## Entrar
 
-1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar. Tras elegir el rol, escribe un nombre de hasta 16 letras, números, guiones o guiones bajos. Enter usa Filo o Archer. El nombre solo afecta a la ficha.
-2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca Filo en la mina.
+1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar. Tras elegir el rol, escribe un nombre de hasta 16 letras, números, guiones o guiones bajos. Elige Filo, Archer o Vado; los dos pueden llevar el mismo. Enter usa el nombre del personaje. El nombre solo afecta a la ficha.
+2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca su personaje en la mina.
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
-4. El invitado pulsa **2** y pega la línea. Aparecerá como Archer. Comprueba la ficha del compañero bajo las llaves.
+4. El invitado pulsa **2** y pega la línea. Aparecerá con el personaje que eligió. Comprueba la ficha del compañero bajo las llaves.
 5. Los dos usan sus controles normales de movimiento y combate. Filo usa **E** en el mango y **W/S** para empujar. Salta encima y pulsa **E** para sentarte. Pulsa **E** otra vez para bajar. Si falla el asiento, detened el vagón y comprobad que queda espacio alrededor.
 6. Las llaves que sueltan los enemigos se recogen al acercarse. Cada jugador lleva las suyas y pierde las que conserva al morir. Mira los tres contadores bajo tu nivel. Para abrir un cofre, acércate a pie con una llave del mismo grado y pulsa **E**. El servidor consume una llave de quien abre y sortea una reliquia temporal para cada jugador vivo con una recompensa disponible. Los cofres abiertos quedan abiertos para el equipo. Las reliquias y llaves de patrulla no se transfieren al arsenal de campaña ni se recuperan al desconectarse.
 7. Pulsa **E** cerca de una muestra del terreno para recogerla, **E** junto al vagón para guardarla y **E** en terreno libre para soltarla. Con las manos libres, **E** al costado retira la última muestra fuera del apartadero. G se conserva como atajo. La capacidad es de seis. Suelta el manillar antes de manipular la carga.

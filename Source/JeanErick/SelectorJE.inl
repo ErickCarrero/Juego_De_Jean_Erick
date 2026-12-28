@@ -271,10 +271,6 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		+ SVerticalBox::Slot().AutoHeight()[Detalle]
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(Fondo).Padding(20,12)
 			[EstiloUI::Texto(TEXT("DAÑO Y RECARGA BASE   ·   SIN EQUIPO"),12,Tinta)]];
-	// Vado todavia no viaja por red: se avisa en su ficha, antes de elegirlo.
-	if(Quien==2) Derecha->AddSlot().AutoHeight().Padding(0,8,0,0)[SNew(SBorder).BorderImage(EstiloUI::RedondoChico()).BorderBackgroundColor(FLinearColor(.16f,.065f,.012f,.97f)).Padding(20,12)
-		[SNew(STextBlock).Text(IdiomaJE::Texto(TEXT("NO DISPONIBLE EN LA PATRULLA ONLINE. Úsalo en solitario o en el dúo local."))).WrapTextAt(346.f)
-			.Font(EstiloUI::Letra(14,true)).ColorAndOpacity(EstiloUI::Ambar)]];
 	return SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
 		[SNew(SBox).WidthOverride(1600.f).HeightOverride(900.f).Clipping(EWidgetClipping::ClipToBounds)
 		[SNew(SOverlay)
@@ -284,7 +280,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(64,0,0,22)
 			[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0,0,0,12)
-					[EstiloUI::Texto(EnRed && Quien==2 ? FString(TEXT("Vista previa · Vado no está disponible online")) : EnRed && Cambiar ? FString(TEXT("Vista previa · rol de red fijo")) : AvisoPersonaje.IsEmpty()?FString(TEXT("Arrastra para girar")):AvisoPersonaje,14,EstiloUI::Claro)]
+					[EstiloUI::Texto(EnRed && Cambiar ? FString(TEXT("Vista previa · rol de red fijo")) : AvisoPersonaje.IsEmpty()?FString(TEXT("Arrastra para girar")):AvisoPersonaje,14,EstiloUI::Claro)]
 				+ SVerticalBox::Slot().AutoHeight()[Accion]]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(26,0,0,22)
 				[Boton(TEXT("Volver"),[this](){Volver();})]]];

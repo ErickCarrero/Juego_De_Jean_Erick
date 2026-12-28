@@ -161,7 +161,8 @@ public:
 	{
 		const TArray<FTransform> Antes=Modelo->GetComponentSpaceTransforms();
 		const auto& Esqueleto=Modelo->GetSkeletalMeshAsset()->GetRefSkeleton();
-		// Escribir en la pose que se lee y se dibuja. ApplyEditedComponentSpaceTransforms solo existe en el editor y no compila en el juego.
+		// Escribir en la pose que se lee y se dibuja. ApplyEditedComponentSpaceTransforms solo existe en el editor, y con un
+		// solo búfer de huesos (SetComponentSpaceTransformsDoubleBuffering) la pose llega vacía y el arco cae al suelo.
 		TArray<FTransform>& Pose=const_cast<TArray<FTransform>&>(Modelo->GetComponentSpaceTransforms());
 		if(Antes.Num()!=Esqueleto.GetNum()) return;
 		TBitArray<> Escrito(false,Antes.Num());
@@ -173,6 +174,9 @@ public:
 		for(int32 I=1;I<Antes.Num();++I)
 			if(const int32 Padre=Esqueleto.GetParentIndex(I);!Escrito[I] && Padre!=INDEX_NONE)
 				Pose[I]=Antes[I].GetRelativeTransform(Antes[Padre])*Pose[Padre];
+		Modelo->InvalidateCachedBounds();
+		Modelo->UpdateBounds();
+		Modelo->MarkRenderTransformDirty();
 		Modelo->MarkRenderDynamicDataDirty();
 	}
 
@@ -335,7 +339,7 @@ private:
 		if(Local.IsValid() && Local->GetWorld() && Local->GetWorld()->GetNetMode()!=NM_Standalone)
 		{
 			for(TActorIterator<AExploradorVeta> It(Local->GetWorld());It && Grupo.Num()<4;++It)
-				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Arquero ? 1 : 0);
+				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Papel);
 		}
 #if WITH_EDITOR
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIdioma")) && FParse::Param(FCommandLine::Get(),TEXT("SelectorCuatro")))

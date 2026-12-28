@@ -46,7 +46,16 @@ Ningún enemigo entra en un portal, tampoco los jefes. Las puertas y la Caída c
 
 **Rumbo muestra señales sobre la pantalla (un aro con el nombre y los metros), no la silueta entera.** Es la única diferencia de función con la lámina 2.
 
-**Vado no se puede elegir en la patrulla online.** Su ficha lo dice en los dos idiomas.
+**Patrulla online (PROVISIONAL).** Se elige en el menú, como anfitrión o invitado, y los dos jugadores pueden llevar a Vado.
+
+- El anfitrión decide daño, aturdimiento, disparos devueltos, puertas, teletransporte y esperas. El invitado que juega a Vado adelanta gestos, aros y Niebla; nunca hace daño por su cuenta.
+- Las puertas son estado replicado (`AExploradorVeta::PuertasVado`), con la hora del anfitrión en que se cierran: quien entra tarde también las ve. Sirven a los dos jugadores, pero no a quien empuja o viaja en el vagón ni a los enemigos. Se cierran al morir, al cambiar de zona y al desconectarse Vado.
+- El resto de efectos llega al compañero con `VerVado`, por canal no fiable: con pérdida de paquetes puede faltar algún adorno, no el golpe.
+- `HoraServidor()` usa un pulso propio. La hora media de `GameState` llegaba hasta 2,8 s tarde a quien acababa de cargar el mapa.
+- Al teletransportar a un invitado el anfitrión deja de corregir su posición hasta que avisa de que llegó, y la acepta 0,4 s. También la acepta durante Niebla. Así no hay rebotes con latencia (`Trasladar`, `Holgar`).
+- Los dos juegos deben ser el mismo commit. Si cambias lo que se replica, sube `VersionPatrulla` en `JeanErick.cpp`: el juego rechaza al que tenga otro número y lo explica.
+
+Prueba en dos procesos: `-VadoRedQA -UserDir=<perfil>` en ambos, con `?ClaseVeta=Vado` en uno o en los dos; busca `VADO_RED_FIN ok=1` en los dos registros. Añade `-VadoRedInvitado` si actúa el Vado invitado, `-VadoTardeQA` para la entrada tardía y `-PktLag=60 -PktLoss=2` para simular internet.
 
 ## Qué hay hecho
 

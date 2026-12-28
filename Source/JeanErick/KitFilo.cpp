@@ -449,7 +449,7 @@ void UKitFilo::BeginPlay()
 	if(!Isamu && !FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaCombate"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirArcher(true);
 	Preferencia=false;
-	if(!Isamu && !bArcher && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba"))
+	if(!Isamu && !bArcher && GetNetMode()==NM_Standalone && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Vado"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirPersonaje(2);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("ArcherQA"))) ElegirArcher(true);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("VadoQA"))) ElegirPersonaje(2);
@@ -506,6 +506,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
 	if (!PC)
 	{
+		// El companero que se ve desde el invitado no tiene control: aqui solo avanzan los efectos de Vado.
+		if(bVado && Vado && Explorador.IsValid() && C && C->GetLocalRole()==ROLE_SimulatedProxy)
+		{
+			Reloj+=DeltaTime;
+			Vado->Avanzar(DeltaTime);
+		}
 		TerminarCenit(false);
 		return;
 	}
@@ -3879,8 +3885,7 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 	ACharacter* C=Personaje();
 	if (bPasajero || bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || FinCenit>0 || (Combate && Combate->Ocupado())) return false;
 	if (Cual==IdPersonaje()) return true;
-	// La patrulla online reparte dos papeles fijos: Vado todavía no viaja por red.
-	if (NuevoVado && (GetNetMode()!=NM_Standalone || Explorador.IsValid() || Isamu)) return false;
+	if (NuevoVado && Isamu) return false;
 	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,NuevoVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
 	if (!Modelo) return false;

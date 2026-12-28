@@ -1,4 +1,5 @@
 #include "RedVeta.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "MandoJE.h"
 #include "JeanErickCharacter.h"
 #include "Sistema/DificultadJE.h"
@@ -29,6 +30,7 @@
 #include "PlanetaMinas.h"
 #include "CarretillaJE.h"
 #include "InterfazJE.h"
+#include "Components/CapsuleComponent.h"
 #include "IdiomaJE.h"
 #include "MovimientoFilo.h"
 #include "EngineUtils.h"
@@ -132,6 +134,7 @@ namespace Patrulla
 #include "CocinaJE.inl"
 #include "RendimientoQA.inl"
 #include "PruebaPartidaRed.inl"
+#include "PruebaVadoRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -559,6 +562,7 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(Accion==Mecanismo)
 	{
 		FString A;
+		if(Mina->ActivarArena(Cuerpo,true)) return;
 		if(!Mina->UsarPalanca(Cuerpo,true,A) && !Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
 	}
 	else if(Accion==Tomar && !M && IsValid(Objetivo))
@@ -764,7 +768,9 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	if(!Lleva) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It)
 		if(It->Cerca(Cuerpo) && (!Mejor || It->Pieza->GetDistanceTo(Cuerpo)<Mejor->Pieza->GetDistanceTo(Cuerpo))) Mejor=*It;
 	FString Texto;
-	const bool Maquina=Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
+	const bool Iris=Mina->ActivarArena(Cuerpo,false);
+	if(Iris) Texto=IdiomaJE::Ingles()?TEXT("[E] Awaken Iria"):TEXT("[E] Despertar a Iria");
+	const bool Maquina=Iris || Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
 	const bool Mango=Carro && !EsInvitado && !Lleva && V->EnMango(Cuerpo);
 	// Un cofre cerrado sin llave no debe interceptar la recogida ni la rampa.
 	const int32 GradoCofre=Cercano.IsValid()?Cercano->Tipo%3:INDEX_NONE;
@@ -950,9 +956,9 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 		if(Alias.Len()>=16) break;
 	}
 	const FString Clase=UGameplayStatics::ParseOption(Options,TEXT("ClaseVeta"));
-	const bool Archer=Clase.IsEmpty() ? !PC->IsLocalController() : Clase==TEXT("Archer");
-	Selecciones.Add(PC,Archer);
-	if(Alias.IsEmpty()) Alias=Archer?TEXT("Archer"):TEXT("Filo");
+	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : 0;
+	Selecciones.Add(PC,Cual);
+	if(Alias.IsEmpty()) Alias=AExploradorVeta::NombreClase(Cual);
 	ChangeName(PC,Alias,false);
 	return Error;
 }
@@ -966,8 +972,9 @@ void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 	Datos.Owner=NewPlayer;
 	auto* E=GetWorld()->SpawnActor<AExploradorVeta>(Datos);
 	E->EsInvitado=!NewPlayer->IsLocalController();
-	E->Arquero=E->EsInvitado;
-	Selecciones.RemoveAndCopyValue(NewPlayer,E->Arquero);
+	E->Papel=E->EsInvitado ? 1 : 0;
+	Selecciones.RemoveAndCopyValue(NewPlayer,E->Papel);
+	E->Arquero=E->Papel==1;
 	if(auto* Meta=IConsoleManager::Get().FindConsoleVariable(TEXT("je.CuotaInicial")))
 		E->MetaCuota=FMath::Clamp(Meta->GetInt(),1,1000000);
 	E->DificultadRed=uint8(DificultadJE::Indice());
@@ -994,6 +1001,10 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,EsInvitado);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
+	DOREPLIFETIME(AExploradorVeta,Papel);
+	DOREPLIFETIME(AExploradorVeta,PuertasVado);
+	DOREPLIFETIME(AExploradorVeta,Latido);
+	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
 	DOREPLIFETIME(AExploradorVeta,SaludMaxima);
 	DOREPLIFETIME(AExploradorVeta,EnRampaInicial);
@@ -1027,6 +1038,12 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,ValorBodega);
 	DOREPLIFETIME(AExploradorVeta,EnCarro);
 	DOREPLIFETIME(AExploradorVeta,Maquinas);
+	DOREPLIFETIME(AExploradorVeta,CentroIris);
+	DOREPLIFETIME(AExploradorVeta,IrisListo);
+	DOREPLIFETIME(AExploradorVeta,VentajasLab);
+	DOREPLIFETIME(AExploradorVeta,RitmoLab);
+	DOREPLIFETIME(AExploradorVeta,QuietosLab);
+	DOREPLIFETIME(AExploradorVeta,SinNuevosLab);
 	DOREPLIFETIME(AExploradorVeta,Bajas);
 	DOREPLIFETIME(AExploradorVeta,Acciones);
 	DOREPLIFETIME(AExploradorVeta,GestoRed);
@@ -1070,7 +1087,7 @@ void AExploradorVeta::VerBlink_Implementation(FVector_NetQuantize Inicio,FVector
 
 void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin)
 {
-	if(!IsValid(Cuerpo) || Arquero) return;
+	if(!IsValid(Cuerpo) || !EsFilo()) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K) return;
 #if !UE_BUILD_SHIPPING
@@ -1114,9 +1131,60 @@ void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlan
 	K->CortePasoVisual(1.32f);
 }
 
+float AExploradorVeta::HoraServidor() const
+{
+	return GetWorld()->GetTimeSeconds()+(HasAuthority() ? 0.f : DesfaseHora);
+}
+
+void AExploradorVeta::VerLatido()
+{
+	// El pulso que menos tardo es el mas fiel: sube al instante y baja despacio.
+	const float D=Latido-GetWorld()->GetTimeSeconds();
+	DesfaseHora=!Latidos || D>DesfaseHora ? D : FMath::Lerp(DesfaseHora,D,.03f);
+	++Latidos;
+}
+
+void AExploradorVeta::VerVado_Implementation(const TArray<FTrazoVado>& Trazos)
+{
+	if(HasAuthority() || !Iniciado || !IsValid(Cuerpo)) return;
+	if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>()) K->VerTrazosVado(Trazos);
+}
+
+void AExploradorVeta::LlevarVado_Implementation(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto)
+{
+	if(HasAuthority()) return;
+	if(auto* K=IsValid(Cuerpo) ? Cuerpo->FindComponentByClass<UKitFilo>() : nullptr) K->LlevadoVado(Destino,Suelo,Caida);
+	LlegoVado(Salto);
+}
+
+void AExploradorVeta::LlegoVado_Implementation(uint8 Salto)
+{
+	if(!EsperaSalto || Salto!=SaltoVado) return;
+	EsperaSalto=false;
+	Holgar(.4f,true);
+}
+
+void AExploradorVeta::Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida)
+{
+	++SaltoVado;
+	EsperaSalto=true;
+	// Hasta que avise que llego, sus pasos son de antes del salto: ni se corrigen ni se creen.
+	Holgar(1.5f,false);
+	LlevarVado(Destino,Suelo,Caida,SaltoVado);
+}
+
+void AExploradorVeta::Holgar(float Segundos,bool Creer)
+{
+	auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr;
+	if(!M || !HasAuthority()) return;
+	FinHolgura=FMath::Max(FinHolgura*(Creer && !EsperaSalto ? 0.f : 1.f),GetWorld()->GetTimeSeconds()+Segundos);
+	M->bIgnoreClientMovementErrorChecksAndCorrection=true;
+	M->bServerAcceptClientAuthoritativePosition=Creer && !EsperaSalto;
+}
+
 void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)
 {
-	if(HasAuthority() || !IsValid(Cuerpo) || Arquero || Salud<=0) return;
+	if(HasAuthority() || !IsValid(Cuerpo) || !EsFilo() || Salud<=0) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K) return;
 	const FVector Choque=K->PuntoDeGuardia();
@@ -1213,6 +1281,10 @@ void AExploradorVeta::Premiar_Implementation(const FString& Id)
 	if(!Cuerpo) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	auto* R=ULibreriaPartidaJE::Buscar(Id);
+#if JE_PANEL_PRUEBAS
+	for(int J=0;!R && J<UComponenteEquipoJE::TotalVeta;++J)
+		if(auto* Pieza=UComponenteEquipoJE::PiezaVeta(J); Pieza && Pieza->GetName()==Id) R=Pieza;
+#endif
 	if(!K || !K->DatosPartida() || !R) return;
 	if(!HasAuthority() && !K->DatosPartida()->Ganar(R)) return;
 	// AlGanar ya presenta el premio. La guía debe seguir mostrando la acción real de E.
@@ -1513,7 +1585,8 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	if(ConRumbo && !Arquero && !K->EnCirculo() && !K->bPasajero)
 	{
 		if(K->Combate) K->Combate->Interrumpir();
-		K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
+		if(EsFilo()) K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
+		else K->TocarMontaje(K->AMGolpe,1.f);
 	}
 	K->Destello=1.f;
 	K->SinDano=0.f;
@@ -1526,6 +1599,8 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 		UE_LOG(LogTemp,Display,TEXT("HERIDA_QA rumbo=%.1f pulso=%.2f"),Rumbo,K->PulsoHerida());
 #endif
 }
+
+#include "LabRed.inl"
 
 void AExploradorVeta::IniciarMarcha()
 {
@@ -1618,7 +1693,7 @@ void AExploradorVeta::Tick(float Dt)
 			Mov->ListenServerNetworkSimulatedSmoothLocationTime=.09f;
 			Mov->ListenServerNetworkSimulatedSmoothRotationTime=.06f;
 		}
-		if(!K->ElegirArcher(Arquero)) return;
+		if(!K->ElegirPersonaje(Papel)) return;
 		if(!HasAuthority() && !Local && !EsInvitado)
 			AddTickPrerequisiteComponent(Cuerpo->GetCharacterMovement());
 		if(Local && PC && !UInterfazJE::HayMenu(this))
@@ -1628,7 +1703,7 @@ void AExploradorVeta::Tick(float Dt)
 			PC->FlushPressedKeys();
 		}
 		Iniciado=true;
-		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d"),HasAuthority(),Local,Arquero);
+		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d clase=%s"),HasAuthority(),Local,Arquero,NombreClase(Papel));
 	}
 	if(!K) return;
 	if(!HasAuthority() && K->Equipo && ArsenalAplicado!=ArsenalNahra)
@@ -1667,6 +1742,14 @@ void AExploradorVeta::Tick(float Dt)
 			K->GestoActual.Reset();
 	}
 	const float Hora=GetWorld()->GetTimeSeconds();
+	if(HasAuthority() && Hora-Latido>.2f) Latido=Hora;
+	if(FinHolgura>0 && Hora>FinHolgura)
+	{
+		FinHolgura=0;
+		EsperaSalto=false;
+		if(auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr)
+			M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=false;
+	}
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PatrullaPoseQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
 		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -1739,7 +1822,56 @@ void AExploradorVeta::Tick(float Dt)
 			K->EstaMuerto() || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas())
 			IniciarMarcha();
 	}
-	// La nave individual no procesa entradas en red. Solo el anfitrion decide el modo.
+	// Los lotes del iris son geometría local. El anfitrión decide el lugar y consume la activación.
+	if(!EsInvitado && Mina->EncuentrosListos && Mina->PisoArena.M)
+	{
+		if(HasAuthority())
+		{
+			if(!CentroIris.Equals(Mina->ArenaIria,.1) || IrisListo!=Mina->bDormida)
+			{
+				CentroIris=Mina->ArenaIria;
+				IrisListo=Mina->bDormida;
+				ForceNetUpdate();
+			}
+		}
+		else if(!CentroIris.IsZero() && (!Mina->ArenaIria.Equals(CentroIris,.1) || Mina->bDormida!=IrisListo))
+		{
+			const bool Cambio=!Mina->ArenaIria.Equals(CentroIris,.1);
+			Mina->ArenaIria=CentroIris;
+			Mina->bDormida=IrisListo;
+			if(Cambio || IrisListo) Mina->MontarArena();
+			if(!IrisListo && Mina->PulsoArena.Mat)
+			{
+				Mina->PulsoArena.Mat->SetVectorParameterValue(TEXT("EmissiveColor"),FLinearColor(1,.045f,.008f));
+				Mina->PulsoArena.Mat->SetScalarParameterValue(TEXT("EmissiveStrength"),2);
+				if(!Cambio) AudioJE::Mundo(this,TEXT("Mina_Estallido"),T.TransformPosition(CentroIris),.56f);
+			}
+		}
+	}
+#if JE_PANEL_PRUEBAS
+	if(K && (Local || HasAuthority()))
+	{
+		K->InmortalLab=(VentajasLab&1)!=0;
+		K->SinRecargaLab=(VentajasLab&2)!=0;
+		K->RapidezLab=RitmoLab;
+		if(HasAuthority() && (VentajasLab&4) && (ZonaRed!=ZonaVuelo || K->EstaMuerto() || K->bPasajero))
+			VentajasLab&=~4;
+		const bool Volar=(VentajasLab&4)!=0;
+		if(K->VueloLab!=Volar)
+		{
+			K->VueloLab=Volar;
+			auto* Mov=Cuerpo->GetCharacterMovement();
+			if(Volar || Mov->IsFlying()) Mov->SetMovementMode(Volar?MOVE_Flying:MOVE_Falling);
+		}
+	}
+	if(!EsInvitado)
+	{
+		AEnemigoJE::bTodosQuietos=QuietosLab;
+		if(HasAuthority()) SinNuevosLab=Mina->bSinNuevos;
+		else Mina->bSinNuevos=SinNuevosLab;
+	}
+#endif
+	// F6 es del anfitrión. F7 permite a ambos probar el modo pacífico en la sesión.
 	if(!EsInvitado)
 	{
 		if(HasAuthority())
@@ -1800,6 +1932,95 @@ void AExploradorVeta::Tick(float Dt)
 	if(Local && PC) Interacciones(Hora,K,PC);
 #if !UE_BUILD_SHIPPING
 	if(Local && PC) ProbarAPie();
+#if JE_PANEL_PRUEBAS
+	if(Local && PC && FParse::Param(FCommandLine::Get(),TEXT("IrisDuoQA")) &&
+		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+	{
+		if(!InicioQA && (EsInvitado || GetWorld()->GetNumPlayerControllers()==2)) InicioQA=Hora;
+		if(InicioQA) TiempoIrisQA+=FMath::Min(Dt,.1f);
+		const float RelojIris=TiempoIrisQA;
+		if(RelojIris>1.5f && RelojIris-Dt<=1.5f && !IsRunningCommandlet())
+			if(auto* UI=GetWorld()->GetSubsystem<UInterfazJE>()) UI->PedirLab();
+		if(RelojIris>2.3f && RelojIris-Dt<=2.3f && !GUsingNullRHI)
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Lab.png"),true,false);
+		if(RelojIris>3.f && RelojIris-Dt<=3.f)
+			if(auto* UI=GetWorld()->GetSubsystem<UInterfazJE>()) UI->PedirCerrarLab();
+		if(RelojIris>6.f && RelojIris-Dt<=6.f && !GUsingNullRHI)
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Portal.png"),true,false);
+		if(!EsInvitado && RelojIris>1 && PasoQA==0)
+		{
+			UE_LOG(LogTemp,Display,TEXT("IRIS_DUO inicio listo=%d paz=%d"),Mina->bDormida,Mina->Pacifico());
+			if(Mina->Pacifico()) Mina->FijarPacifico(false);
+			GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Llaves,1);
+			++PasoQA;
+		}
+		if(EsInvitado && PasoQA==0 && RelojIris>1.f)
+		{
+			UE_LOG(LogTemp,Display,TEXT("IRIS_DUO previo claves=%d listo=%d centro=%s"),Claves.Z,Mina->bDormida,*Mina->ArenaIria.ToString());
+			GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Llaves,3);
+			PasoQA=2;
+		}
+		if(EsInvitado && PasoQA==2 && Claves.Z>=5 && RelojIris>2){GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Monitor,0); ++PasoQA;}
+		if(EsInvitado && PasoQA==3 && K->InmortalLab && RelojIris>4){GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Viaje,10); ++PasoQA;}
+		if(EsInvitado && PasoQA==4 && RelojIris>6.6 && Mina->ActivarArena(Cuerpo,false))
+		{
+			UE_LOG(LogTemp,Display,TEXT("IRIS_DUO invitado E claves=%d inmortal=%d ayuda=%s"),Claves.Z,K->InmortalLab,*Ayuda);
+			Operar(Patrulla::Mecanismo,nullptr); ++PasoQA;
+		}
+		if(!EsInvitado && RelojIris>9 && !Mina->bDormida && PasoQA==1)
+		{
+			UE_LOG(LogTemp,Display,TEXT("IRIS_DUO jefe confirmado claves=%d"),Claves.Y);
+			++PasoQA;
+		}
+		if(RelojIris>7 && RelojIris<15 && int(RelojIris)!=int(RelojIris-Dt))
+		{
+			int32 Jefes=0;
+			for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+				if(It->Tipo()==ETipoEnemigoJE::Jefe && FVector::Dist2D(It->GetActorLocation(),T.TransformPosition(Mina->ArenaIria))<2500) ++Jefes;
+			UE_LOG(LogTemp,Display,TEXT("IRIS_DUO invitado=%d paso=%d listo=%d jefes=%d centro=%s"),EsInvitado,PasoQA,Mina->bDormida,Jefes,*Mina->ArenaIria.ToString());
+		}
+		if(EsInvitado && PasoQA==5 && RelojIris>7.4f && !Mina->bDormida)
+		{
+			Operar(Patrulla::Mecanismo,nullptr); // reintento sobre un núcleo gastado
+			GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Monitor,1);
+			++PasoQA;
+		}
+		if(EsInvitado && PasoQA==6 && RelojIris>8 && K->SinRecargaLab)
+		{
+			GetWorld()->GetSubsystem<UInterfazJE>()->AjustarLab(UInterfazJE::ELab::Viaje,0,2.f);
+			++PasoQA;
+		}
+		if(EsInvitado && PasoQA==7 && RelojIris>8.6 && K->RapidezLab==2)
+		{
+			GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Fauna,1);
+			++PasoQA;
+		}
+		if(EsInvitado && PasoQA==8 && RelojIris>9.3)
+		{
+			GetWorld()->GetSubsystem<UInterfazJE>()->ProbarCatalogo(UInterfazJE::ELab::Fauna,8);
+			++PasoQA;
+		}
+		if(EsInvitado && RelojIris>9.6 && RelojIris<12)
+		{
+			auto* Lider=Capitan();
+			if(Lider && Lider->Cuerpo)
+			{
+				const FVector Meta=Lider->Cuerpo->GetActorLocation()+FVector(0,0,132);
+				PC->SetControlRotation((Meta-Cuerpo->GetActorLocation()).Rotation()+FRotator(-6,11,0));
+				if(RelojIris-Dt<=11.f && RelojIris>11.f)
+				{
+					FVector Ojo; FRotator Vista;
+					PC->GetPlayerViewPoint(Ojo,Vista);
+					FCollisionQueryParams Q(NAME_None,false,Cuerpo);
+					Q.AddIgnoredActor(Lider->Cuerpo);
+					UE_LOG(LogTemp,Display,TEXT("IRIS_DUO ocluido=%d"),GetWorld()->LineTraceTestByChannel(Ojo,Meta,ECC_Visibility,Q));
+					if(!GUsingNullRHI) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Socio.png"),true,false);
+				}
+			}
+		}
+		if(RelojIris>(EsInvitado?13:30) || Hora>75) GEngine->Exec(GetWorld(),TEXT("quit"));
+	}
+#endif
 	if(HasAuthority() && EsInvitado && V && K->ManosOcupadas()==2 && V->EnRampa() &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && FParse::Param(FCommandLine::Get(),TEXT("FueraRampaQA")))
@@ -2087,7 +2308,7 @@ void AExploradorVeta::Tick(float Dt)
 			CarroRodaje=V->RodajeRed();
 		}
 #if !UE_BUILD_SHIPPING
-		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		if(FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && !FParse::Param(FCommandLine::Get(),TEXT("IrisDuoQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			if(FParse::Param(FCommandLine::Get(),TEXT("CocinaQA")) && Puerto.IsValid() && Capitan())
 			{
@@ -2632,6 +2853,9 @@ void AExploradorVeta::Tick(float Dt)
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Hora<7?TEXT("Carga.png"):TEXT("Nueva.png")),true,false);
 		}
 #endif
+#if !UE_BUILD_SHIPPING
+		ProbarVadoRed(Hora,K,PC,M);
+#endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
 		// Conservar sprint, dirección y la selección elemental persistente de Archer.
@@ -2678,7 +2902,7 @@ void AExploradorVeta::Tick(float Dt)
 			Bajas=K->DatosPartida()->Bajas();
 			RelojEquipo=FMath::FloorToFloat(K->DatosPartida()->Tiempo());
 			UbicacionFilo=Cuerpo->GetActorLocation();
-			if(!Arquero)
+			if(EsFilo())
 			{
 				PosturaRed=(K->EnGuardia()?1:0) | (K->Equipo && !K->Equipo->EstaEnvainada()?2:0);
 				const auto* Ataque=K->Combate.Get();
@@ -2703,7 +2927,7 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				CirculoRed=K->EnCirculo() ? FMath::Clamp(FMath::RoundToInt(K->TiempoCirculo*10.f)+1,1,255) : 0;
 			}
-			else
+			else if(Arquero)
 			{
 				Impactos=K->ImpactosArcher();
 				auto* Anim=Cuerpo->GetMesh()->GetAnimInstance();
@@ -2770,7 +2994,12 @@ void AExploradorVeta::Tick(float Dt)
 				if(ArcoVisto==5) K->TocarAnim(K->AnimDaga,1.65f,.035f,.115f);
 			}
 		}
-		if(!Local && !Arquero)
+		if(Papel==2 && Latidos>1 && PuertasVistas!=PuertasVado.Numero)
+		{
+			PuertasVistas=PuertasVado.Numero;
+			K->VerPuertasVado(PuertasVado);
+		}
+		if(!Local && EsFilo())
 		{
 			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
 			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.

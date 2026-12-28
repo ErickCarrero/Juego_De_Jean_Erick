@@ -601,21 +601,23 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	if(FParse::Param(FCommandLine::Get(),TEXT("MenuRedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-SalaLocalQA="))) PorEpic=false;
 #endif
 	// Ambos destinos permanecen visibles. El estado seleccionado no depende del foco.
-	auto Opciones=[this,&Fila](int Tipo,bool Izquierda,const TCHAR* A,const TCHAR* B)
+	auto Opciones=[this,&Fila](int Tipo,int32 Elegida,std::initializer_list<const TCHAR*> Textos)
 	{
-		auto Opcion=[this,Tipo,Izquierda](bool L,const TCHAR* Texto)
+		auto Opcion=[this,Tipo,Elegida](int32 L,const TCHAR* Texto)
 		{
-			const bool Activa=L==Izquierda;
+			const bool Activa=L==Elegida;
 			auto Btn=SNew(SButton).ButtonStyle(&EstiloLimpio)
 				.OnClicked_Lambda([this,Tipo,L]()
 				{
-					bool& Valor=Tipo==0?PorEpic:(Tipo==1?Anfitrion:ArcherRed);
 					if(Tipo==2) ClaseManual=true;
-					if(Valor!=L)
+					const int32 Antes=Tipo==0?!PorEpic:Tipo==1?!Anfitrion:ClaseRed;
+					if(Antes!=L)
 					{
-						Valor=L;
+						if(Tipo==0) PorEpic=!L;
+						else if(Tipo==1) Anfitrion=!L;
+						else ClaseRed=L;
 						if(Tipo==0) CodigoRed.Reset();
-						if(Tipo==1 && !ClaseManual) ArcherRed=!Anfitrion;
+						if(Tipo==1 && !ClaseManual) ClaseRed=Anfitrion?0:1;
 						Mostrar(EPantallaMenu::Red);
 					}
 					return FReply::Handled();
@@ -633,11 +635,16 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 #endif
 			return Btn;
 		};
-		Fila(SNew(SHorizontalBox)
-			+SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0)[Opcion(true,A)]
-			+SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0)[Opcion(false,B)]);
+		auto Tira=SNew(SHorizontalBox);
+		int32 N=0;
+		for(const TCHAR* Texto:Textos)
+		{
+			Tira->AddSlot().FillWidth(1).Padding(N?4.f:0.f,0,N+1<int32(Textos.size())?4.f:0.f,0)[Opcion(N,Texto)];
+			++N;
+		}
+		Fila(Tira);
 	};
-	Opciones(0,PorEpic,TEXT("Internet / Epic"),TEXT("LAN / VPN"));
+	Opciones(0,!PorEpic,{TEXT("Internet / Epic"),TEXT("LAN / VPN")});
 	Fila(EstiloUI::Texto(PorEpic?(EN?TEXT("2 players   /   Epic account"):TEXT("2 jugadores   /   Cuenta de Epic")):
 		(EN?TEXT("2 players   /   Shared network"):TEXT("2 jugadores   /   Red compartida")),15,EstiloUI::Cian));
 	auto Campo=[&](FString Valor,const TCHAR* Pista,bool EsNombre)
@@ -647,8 +654,8 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			.OnTextChanged_Lambda([this,EsNombre](const FText& T){(EsNombre?AliasRed:CodigoRed)=T.ToString();}));
 	};
 	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
-	Opciones(1,Anfitrion,EN?TEXT("Host"):TEXT("Anfitrión"),EN?TEXT("Guest"):TEXT("Invitado"));
-	Opciones(2,ArcherRed,TEXT("Archer"),TEXT("Filo"));
+	Opciones(1,!Anfitrion,{EN?TEXT("Host"):TEXT("Anfitrión"),EN?TEXT("Guest"):TEXT("Invitado")});
+	Opciones(2,ClaseRed,{TEXT("Filo"),TEXT("Archer"),TEXT("Vado")});
 	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
 #if !UE_BUILD_SHIPPING
 	FString Prueba;
@@ -692,7 +699,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 		{
 			auto Error=[Aviso](const TCHAR* T){Aviso->SetText(FText::FromString(T));};
 			FString Nombre=AliasRed.TrimStartAndEnd();
-			const FString Clase=ArcherRed?TEXT("Archer"):TEXT("Filo");
+			const FString Clase=AExploradorVeta::NombreClase(ClaseRed);
 			if(Nombre.IsEmpty()) Nombre=Clase;
 			for(TCHAR L:Nombre)
 				if(Nombre.Len()>16 || !FString(TEXT("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_ÁÉÍÓÚÜÑáéíóúüñ-")).Contains(FString::Chr(L),ESearchCase::CaseSensitive))
@@ -700,7 +707,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 			if(PorEpic)
 			{
 				auto* PC=Interfaz.IsValid()?Interfaz->GetWorld()->GetFirstPlayerController():nullptr;
-				InternetVeta::Conectar(PC,Aviso,EN,Anfitrion,Nombre,CodigoRed,SlotRed,ArcherRed);
+				InternetVeta::Conectar(PC,Aviso,EN,Anfitrion,Nombre,CodigoRed,SlotRed,Clase);
 				if(InternetVeta::Esperando())
 				{
 					auto Libre=TAttribute<bool>::CreateLambda([](){return !InternetVeta::Esperando();});
@@ -883,7 +890,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	const auto I=Interfaz;
 	const bool EN=IdiomaJE::Ingles();
 	const bool Solo=I.IsValid() && I->GetWorld()->GetNetMode()==NM_Standalone;
-	const L Pag=Solo?static_cast<L>(I->PaginaLab):L::Campo;
+	const L Pag=static_cast<L>(I->PaginaLab);
 	const FLinearColor Fondo(.008f,.016f,.029f,.975f), Panel(.016f,.032f,.052f), Fila(.029f,.055f,.082f,.96f),
 		Seleccion(.027f,.16f,.172f), Luz(.055f,.103f,.146f), Hueco(.006f,.012f,.022f);
 	EstiloNumeroLab=FSpinBoxStyle()
@@ -969,12 +976,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	};
 
 	auto Fijo=SNew(SVerticalBox); // debajo de la lista, siempre a la vista
-	if(!Solo)
-	{
-		Seccion(T(TEXT("En red · Solo diagnóstico local"),TEXT("Online · Local diagnostics only")));
-		Donde->AddSlot().AutoHeight()[BotT(T(TEXT("Mostrar / ocultar FPS"),TEXT("Toggle FPS")),Bas(A::FPS))];
-	}
-	else if(Pag==L::Fauna)
+	if(Pag==L::Fauna)
 	{
 		namespace Aj=AjustesEnemigoJE;
 		if(!Aj::Tipos().ContainsByPredicate([&](const auto& X){return X.Clave==I->EnemigoLab;})) I->EnemigoLab=Aj::Tipos()[0].Clave;
@@ -1014,12 +1016,15 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Donde->AddSlot().AutoHeight().Padding(0,2)[BotT(T(TEXT("Hacer aparecer uno"),TEXT("Spawn one")),Act(Tipo.Invocar))];
 		Par(T(TEXT("Retirar invocados"),TEXT("Clear spawns")),Act(8),T(TEXT("Quitar todos del mapa"),TEXT("Clear all enemies")),Act(11));
 		Interruptor(T(TEXT("Llegan enemigos nuevos a la mina"),TEXT("New enemies arrive in the mine")),[I](){
+			if(I->GetWorld()->GetNetMode()!=NM_Standalone){I->ProbarCatalogo(L::Fauna,13);return;}
 			for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) M->bSinNuevos=!M->bSinNuevos;
 		},[I](){
 			if(I.IsValid()) for(TActorIterator<APlanetaMinas> M(I->GetWorld());M;++M) return !M->bSinNuevos;
 			return false;});
 		Interruptor(T(TEXT("Ver los radios de todos los enemigos"),TEXT("Show every enemy's ranges")),[I](){I->VerPercepcion=!I->VerPercepcion;},[I](){return I.IsValid() && I->VerPercepcion;});
 		Numero(T(TEXT("Nivel al aparecer"),TEXT("Spawn level")),0,1,50,1);
+		if(Solo) // Edición y publicación de parámetros locales.
+		{
 		FString Grupo;
 		int32 NumGrupo=0;
 		for(const FParametroEnemigoJE& P:Aj::Parametros(Clave))
@@ -1080,6 +1085,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Fijo->AddSlot().AutoHeight()[SNew(STextBlock).Font(Letra(12,false)).ColorAndOpacity(Cian).AutoWrapText(true).Margin(FMargin(2,5,0,0))
 			.Text_Lambda([EN](){return FText::FromString(AjustesEnemigoJE::EstadoEnvio(EN));})
 			.Visibility_Lambda([EN](){return AjustesEnemigoJE::EstadoEnvio(EN).IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})];
+		}
 	}
 	else if(Pag==L::Campo)
 	{
@@ -1100,12 +1106,13 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 		Interruptor(T(TEXT("Vuelo    /    F9"),TEXT("Flight    /    F9")),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
 		Nota(T(TEXT("WASD   Mover     Re Pág / Av Pág   Altura     F10   Velocidad"),TEXT("WASD   Move     PgUp / PgDn   Altitude     F10   Speed")));
 		Seccion(T(TEXT("Navegación"),TEXT("Navigation")));
+		if(!Solo) Donde->AddSlot().AutoHeight()[BotT(T(TEXT("Portal de Iria"),TEXT("Iria portal")),Act(10))];
 		Par(T(TEXT("Regresar al despegue"),TEXT("Return to takeoff")),Act(1),T(TEXT("Ir a la mira"),TEXT("Warp to crosshair")),Act(7));
 		Par(T(TEXT("Marcar suelo"),TEXT("Mark ground")),Act(8),T(TEXT("Volver a la marca"),TEXT("Return to mark")),Act(9));
 	}
 	else if(Pag==L::Monitor)
 	{
-		Numero(T(TEXT("Velocidad del tiempo"),TEXT("World speed")),0,.25f,2.f,.05f,TEXT("×"));
+		if(Solo) Numero(T(TEXT("Velocidad del tiempo"),TEXT("World speed")),0,.25f,2.f,.05f,TEXT("×"));
 		Interruptor(T(TEXT("Sin recargas"),TEXT("Instant cooldowns")),Act(1),[I](){return I.IsValid() && I->Kit() && I->Kit()->SinRecargaLab;});
 		Interruptor(T(TEXT("Telemetría"),TEXT("Telemetry")),Act(6),[I](){return I.IsValid() && I->TelemetriaLab;});
 		Interruptor(T(TEXT("Ver colisiones"),TEXT("Collision view")),Act(8),[I](){return I.IsValid() && I->ColisionLab;});
@@ -1113,11 +1120,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	}
 	else if(Pag==L::Llaves)
 	{
-		Seccion(T(TEXT("Llaves temporales · se consumen primero"),TEXT("Temporary keys · used first")));
+		Seccion(Solo?T(TEXT("Llaves temporales · se consumen primero"),TEXT("Temporary keys · used first")):T(TEXT("Tus llaves"),TEXT("Your keys")));
 		Numero(T(TEXT("Común"),TEXT("Common")),0,0,999,1);
 		Numero(T(TEXT("Rara"),TEXT("Rare")),1,0,999,1);
 		Numero(T(TEXT("Épica"),TEXT("Epic")),2,0,999,1);
-		Par(T(TEXT("Todas +5"),TEXT("All +5")),Act(3),T(TEXT("Retirar temporales"),TEXT("Clear temporary keys")),Act(4));
+		Par(T(TEXT("Todas +5"),TEXT("All +5")),Act(3),Solo?T(TEXT("Retirar temporales"),TEXT("Clear temporary keys")):T(TEXT("Quitar mis llaves"),TEXT("Clear my keys")),Act(4));
 	}
 	else if(Pag==L::Atributos)
 	{
@@ -1155,7 +1162,6 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	auto Pestanas=SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4,4));
 	for(int32 J:{5,0,4,7,6,1,2,3})
 	{
-		if(!Solo && J) continue;
 		Pestanas->AddSlot()[BotT(EN?US[J]:ES[J],[this,I,J](){I->PaginaLab=J;I->ResultadoPrueba.Reset();Mostrar(EPantallaMenu::Pruebas);},
 			[Pag,J](){return J==int32(Pag);})];
 	}
