@@ -65,7 +65,7 @@ private:
 	TSharedRef<SWidget> CrearRed();
 	TSharedRef<SWidget> CrearDificultad();
 	bool Anfitrion=true,PorEpic=true,ClaseManual=false;
-	/** 0 Filo, 1 Archer, 2 Vado. */
+	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro. */
 	int32 ClaseRed=0;
 	int32 IndiceRed=0, SlotRed=1;
 	FString CodigoRed,AliasRed;

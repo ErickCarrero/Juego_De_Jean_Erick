@@ -53,6 +53,44 @@ namespace
 			 TEXT("Avisa a tu equipo por dónde volver cuando la mina se complique.")}
 			};
 		}
+		if(Quien==4)
+		{
+			using namespace GiroJE;
+			return {
+			{TEXT("G_Redoble"),TEXT("Redoble"),TEXT("Cada golpe suelta un rayo."),TEXT("Libre"),
+			 FString::Printf(TEXT("%.0f   +   %.0f   +   %.0f"),Redoble[0],Redoble[1],Redoble[2]),TEXT("ATURDIMIENTO   ·   0,7 s"),
+			 TEXT("Golpea con las dos varas y el rayo alcanza al enemigo de la mira hasta a 4,8 m. El tercer golpe salta a dos enemigos más y los aturde."),
+			 TEXT("Corre antes de pegar. Cada tambor encendido sube el daño de todos tus golpes.")},
+			{TEXT("G_Lanza"),TEXT("Punta de lanza"),TEXT("Une las varas y atraviesa la fila."),FString::Printf(TEXT("%.0f s"),RecargaLanza),
+			 FString::Printf(TEXT("%.0f – %.0f   /   %.0f m"),DanoLanza,DanoLanza+Tambores*LanzaPorTambor,LargoLanza/100),TEXT("HASTA 5 ENEMIGOS"),
+			 TEXT("En tierra. Se lanza hacia la mira y golpea a cada enemigo que cruza. Gasta todos los tambores y cada uno suma daño. Nada te golpea mientras cruzas."),
+			 TEXT("Guárdala para cuando los seis tambores estén encendidos y los rivales formen una fila.")},
+			{TEXT("G_Imagen"),TEXT("Imagen"),TEXT("Deja un doble de relámpago."),FString::Printf(TEXT("%.0f s"),RecargaImagen),
+			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoImagen,RadioImagen/100),TEXT("SEÑUELO   ·   2,5 s"),
+			 TEXT("Los enemigos que te perseguían van hacia el doble. A los 2,5 s estalla, daña a los que estén cerca y los aturde."),
+			 TEXT("Déjala en medio del grupo y sal con un quiebro.")},
+			{TEXT("G_Quiebro"),TEXT("Doble quiebro"),TEXT("Dos esquivas seguidas."),TEXT("1,5 s"),
+			 TEXT("2 usos   /   3,8 m"),TEXT("INVULNERABILIDAD"),
+			 TEXT("En tierra. Se desliza en la dirección de marcha tan rápido que solo se ve el rayo. Puedes usarlo dos veces seguidas y cada uso se repone solo."),
+			 TEXT("El primero te saca del golpe y el segundo te devuelve a la espalda del rival.")},
+			{TEXT("G_Fondo"),TEXT("A fondo"),TEXT("Corre al máximo y enciende todo."),FString::Printf(TEXT("%.0f s"),RecargaFondo),
+			 JE_FORMATO("%.0f por roce   /   %.1f m/s", "%.0f per touch   /   %.1f m/s",DanoFondo,VelFondo/100),TEXT("VELOCIDAD   ·   4 s"),
+			 TEXT("Durante 4 s corre a 13,5 m/s con los seis tambores encendidos y el relámpago dorado. Atraviesa a los enemigos y les da una descarga."),
+			 TEXT("Puedes golpear, quebrar y usar todo lo demás mientras dura.")},
+			{TEXT("G_Vortice"),TEXT("Vórtice"),TEXT("Corre en círculo alrededor de un enemigo."),FString::Printf(TEXT("%.0f s"),RecargaVortice),
+			 JE_FORMATO("%.0f por pulso   /   %.0f", "%.0f per pulse   /   %.0f",PulsoVortice,DanoVortice),TEXT("ATRACCIÓN   ·   7 m"),
+			 TEXT("Rodea al enemigo de la mira durante 1,6 s, lo levanta y arrastra a los demás hacia el centro. Al final cae un rayo que daña y aturde a todos. Los jefes no se levantan."),
+			 TEXT("Junta al grupo para tu equipo. Nada te golpea mientras giras.")},
+			{TEXT("G_Taladro"),TEXT("Taladro"),TEXT("En el aire · cae girando."),FString::Printf(TEXT("%.0f s"),RecargaTaladro),
+			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoTaladro,RadioTaladro/100),TEXT("ATURDIMIENTO   ·   0,9 s"),
+			 TEXT("Une las varas y cae como un taladro sobre el enemigo de la mira. El golpe daña y aturde a los que estén cerca."),
+			 TEXT("Salta desde una pasarela para abrir la pelea. Comparte recarga con Punta de lanza.")},
+			{TEXT("G_Rebufo"),TEXT("Tambores"),TEXT("Correr enciende los seis tambores."),TEXT("Siempre"),
+			 JE_FORMATO("+%.0f %% por tambor", "+%.0f%% per drum",100*PorTambor),TEXT("HASTA   +30 %"),
+			 TEXT("Los tambores de la espalda se encienden al correr y se apagan si pasas 3 s sin correr. Cada uno sube el daño de tus ataques."),
+			 TEXT("Míralos en su espalda. Con los seis encendidos, usa Punta de lanza.")}
+			};
+		}
 		using namespace Tempestad;
 		if(Quien==1) return {
 			{TEXT("U_Arco"),TEXT("Flecha umbral"),TEXT("Tensa y suelta para disparar."),TEXT("Libre"),
@@ -127,16 +165,18 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 	const int32 Equipado=K ? K->IdPersonaje() : 0;
 	const int32 Quien=VistaPersonaje==INDEX_NONE ? Equipado : VistaPersonaje;
 	const bool Arco=Quien==1;
-	static const FLinearColor Tintas[]={EstiloUI::Ambar,FLinearColor(.79f,.56f,1),FLinearColor(.22f,.92f,.82f)};
+	static const FLinearColor Tintas[]={EstiloUI::Ambar,FLinearColor(.79f,.56f,1),FLinearColor(.22f,.92f,.82f),EstiloUI::Ambar,FLinearColor(.36f,.70f,1.f)};
 	const FLinearColor Tinta=Tintas[Quien];
-	const FLinearColor Fondo=Quien==2 ? FLinearColor(.010f,.105f,.098f,.97f) : Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
+	const FLinearColor Fondo=Quien==4 ? FLinearColor(.018f,.052f,.165f,.97f) : Quien==2 ? FLinearColor(.010f,.105f,.098f,.97f) : Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
 	const FLinearColor Reposo(.006f,.011f,.022f,.45f);
 	const FLinearColor Panel(.004f,.009f,.023f,.90f);
 	const auto Datos=FichasJE(Quien);
 	auto Cabecera=SNew(SHorizontalBox);
-	static const TCHAR* Nombres[]={TEXT("FILO"),TEXT("ARCHER"),TEXT("VADO")};
-	static const TCHAR* Oficios[]={TEXT("RONIN"),TEXT("UMBRAL"),TEXT("NIEBLA")};
-	for(int32 I=0;I<3;++I)
+	static const TCHAR* Nombres[]={TEXT("FILO"),TEXT("ARCHER"),TEXT("VADO"),TEXT(""),TEXT("GIRO")};
+	static const TCHAR* Oficios[]={TEXT("RONIN"),TEXT("UMBRAL"),TEXT("NIEBLA"),TEXT(""),TEXT("TORMENTA")};
+	// El 3 queda para Brasa.
+	static constexpr int32 Elegibles[]={0,1,2,4};
+	for(const int32 I:Elegibles)
 	{
 		const bool Vista=Quien==I;
 		const FLinearColor Color=Tintas[I];
@@ -157,13 +197,13 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 			})
 			[SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(Vista ? Fondo:Reposo).Padding(4,4,7,4)
 			[SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[SNew(SBox).WidthOverride(54).HeightOverride(54)[SNew(SRostroJE,I)]]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0,0,6,0)[SNew(SBox).WidthOverride(42).HeightOverride(42)[SNew(SRostroJE,I)]]
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[EstiloUI::Texto(Nombres[I],16,Color)]]
-				+ SVerticalBox::Slot().AutoHeight()[EstiloUI::Texto(Oficios[I],11,EstiloUI::Suave)]]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[EstiloUI::Texto(Equipado==I ? TEXT("◆"):TEXT(""),12,Color)]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[EstiloUI::Texto(Oficios[I],11,EstiloUI::Suave)]]]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[EstiloUI::Texto(Equipado==I ? TEXT("◆"):TEXT(""),9,Color)]
 			]]);
-		Cabecera->AddSlot().FillWidth(1).Padding(I ? 4 : 0,0,I<2 ? 4 : 0,0)[Tab];
+		Cabecera->AddSlot().FillWidth(1).Padding(I ? 3 : 0,0,I<4 ? 3 : 0,0)[Tab];
 	}
 
 	auto Lista=SNew(SVerticalBox);
@@ -180,12 +220,12 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		int32 Separador=0;
 		if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
 		if(Tecla.IsEmpty()) Tecla=TEXT("—");
-		if(I==7 && Quien!=2)
+		if(I==7 && Quien<2)
 		{
 			Tecla=TeclasDeAccionJE(PC,UMovimientoFilo::CargarAccionBase(TEXT("IA_Jump")),false);
 			if(Tecla.FindChar('/',Separador)) Tecla=Tecla.Left(Separador).TrimEnd();
 		}
-		if(Quien==2 && I==7) Tecla=IdiomaJE::Tr(TEXT("Pasiva"));
+		if(Quien>=2 && I==7) Tecla=IdiomaJE::Tr(TEXT("Pasiva"));
 		else if(I>=6) Tecla=IdiomaJE::Tr(TEXT("Aire  "))+Tecla;
 		auto Inspeccionar=[I,F,Detalle,Actual,Tinta,Fondo](){
 			if(*Actual==I) return;
@@ -234,7 +274,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 
 	const bool Cambiar=Quien!=Equipado;
 	const bool EnRed=K && K->GetWorld()->GetNetMode()!=NM_Standalone;
-	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Quien==2 ? TEXT("Elegir Vado") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
+	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Quien==4 ? TEXT("Elegir Giro") : Quien==2 ? TEXT("Elegir Vado") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
 	auto Accion=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0)
 		.OnClicked_Lambda([this,Quien,Cambiar,EnRed](){
 			if(!Interfaz.IsValid()) return FReply::Handled();
@@ -260,11 +300,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,16)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("PERSONAJES"),17,EstiloUI::Claro)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("%02d   /   03"),Quien+1),13,Tinta)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("%02d   /   04"),FMath::Min(Quien+1,4)),13,Tinta)]]
 			+ SVerticalBox::Slot().AutoHeight()[Cabecera]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,20,0,5)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("HABILIDADES"),15,Tinta)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Quien==2?TEXT("CONTROL"):Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Quien==4?TEXT("VELOCIDAD"):Quien==2?TEXT("CONTROL"):Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
 			+ SVerticalBox::Slot().AutoHeight()[Lista]];
 	auto Derecha=SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(4)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(Tinta)]]

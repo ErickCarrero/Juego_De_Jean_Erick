@@ -54,6 +54,10 @@ if MATERIAL:
         t = trae('T_Giro_' + k + '.png')
         pon(t, compression_settings=u.TextureCompressionSettings.TC_BC7 if srgb else u.TextureCompressionSettings.TC_MASKS, srgb=srgb)
         guarda(t)
+    for k in ('Redoble', 'Lanza', 'Imagen', 'Quiebro', 'Fondo', 'Vortice', 'Taladro', 'Rebufo'):
+        t = trae('T_Hab_G_' + k + '.png')
+        pon(t, compression_settings=u.TextureCompressionSettings.TC_EDITOR_ICON, lod_group=u.TextureGroup.TEXTUREGROUP_UI, never_stream=True, srgb=True)
+        guarda(t)
     MATS = MaterialGiro.crear()
 
 esq = u.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin')
@@ -77,7 +81,7 @@ if MALLAS:
     m.set_editor_property('physics_asset', u.load_asset('/Game/Characters/Mannequins/Rigs/PA_Mannequin'))
     guarda(m)
     u.log('GIRO_CUERPO LIMITES %s' % m.get_bounds().box_extent)
-    for n in ('SM_GiroVara', 'SM_GiroTambor'):
+    for n in ('SM_GiroVara', 'SM_GiroTambor', 'SM_GiroChispa0', 'SM_GiroChispa1', 'SM_GiroChispa2', 'SM_GiroAnillo'):
         op = opciones(mesh_type_to_import=u.FBXImportType.FBXIT_STATIC_MESH, import_as_skeletal=False)
         pon(op.get_editor_property('static_mesh_import_data'), combine_meshes=True, auto_generate_collision=False, generate_lightmap_u_vs=False, **comun)
         s = trae(n + '.fbx', op)
@@ -89,7 +93,8 @@ if MALLAS:
 if CLIPS:
     op = opciones(import_mesh=False, import_as_skeletal=True, import_animations=True, skeleton=esq, mesh_type_to_import=u.FBXImportType.FBXIT_ANIMATION)
     op.get_editor_property('anim_sequence_import_data').set_editor_property('import_bone_tracks', True)
-    for clip in ('Giro_Reposo', 'Giro_Trote', 'Giro_Carrera', 'Giro_Fondo'):
+    for clip in ('Giro_Reposo', 'Giro_Trote', 'Giro_Carrera', 'Giro_Fondo', 'Giro_Golpe', 'Giro_GolpeIzq', 'Giro_Redoble', 'Giro_Lanza',
+                 'Giro_Quiebro', 'Giro_Taladro', 'Giro_Impacto', 'Giro_Herida', 'Giro_Arranca'):
         a = trae(clip + '.fbx', op)
         assert a.get_editor_property('skeleton') == esq
         guarda(a)

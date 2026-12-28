@@ -389,7 +389,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	else if(bTecla && !bSprintTecla) bSprintPedido=!bSprintPedido;
 	bSprintTecla = bTecla;
 	bCaminar = Empujando || (bLibre && Pulsada(C, AccionCaminar)) || bPruebaCaminar;
-	if (bPruebaSprint)
+	if (bPruebaSprint || (bFondo && bLibre))
 	{
 		bSprintPedido = true;
 	}
@@ -424,7 +424,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	else if (bSprint && VelObj > VelMaxActual)
 	{
 		const float T = FMath::Clamp((VelMaxActual - VelTrote) / FMath::Max(VelSprint - VelTrote, 1.f), 0.f, 1.f);
-		VelMaxActual = FMath::Min(VelObj, VelMaxActual + SubidaSprint * (0.55f + 0.9f * T * (1.f - T) + 0.25f * T) * DeltaTime);
+		VelMaxActual = FMath::Min(VelObj, VelMaxActual + SubidaSprint * (bFondo ? 3.f : 1.f) * (0.55f + 0.9f * T * (1.f - T) + 0.25f * T) * DeltaTime);
 	}
 	else if (!bSprint && VelObj < VelMaxActual && VelMaxActual > VelTrote * FactorVelocidad && !bCaminar && FactorVelocidad > 0.5f)
 	{

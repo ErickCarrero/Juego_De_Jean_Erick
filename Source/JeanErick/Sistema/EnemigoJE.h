@@ -356,6 +356,10 @@ public:
 	virtual bool CuerpoGolpeJE(FVector& A, FVector& B, float& Radio) const override;
 
 	void Aturdir(float Segundos);
+	/** Lo lleva hacia un lado sin hacerle dano (vortice de Giro). Los pesados resisten igual que a un golpe. */
+	void Arrastrar(const FVector& Velocidad);
+	/** Deja de ver a ese jugador un rato y va a mirar a Donde (imagen de Giro). */
+	void Despistar(APawn* Quien, const FVector& Donde, float Segundos);
 	/** Lo que se ve, se oye y se siente de un golpe. El anfitrión lo muestra directo y los invitados lo reciben por red. */
 	void MostrarImpacto(AActor* Autor, uint8 Marca, float Hecho, const FVector& Donde);
 	UFUNCTION(NetMulticast, Unreliable) void VerImpacto(AActor* Autor, uint8 Marca, float Hecho, FVector_NetQuantize Donde, FVector_NetQuantizeNormal Rumbo);
@@ -530,6 +534,8 @@ private:
 	/** Empieza a buscar por ahi. */
 	void SeguirPista(const FVector& Donde, float Segundos);
 	void Alertar(APawn* P);
+	TWeakObjectPtr<APawn> Burlado;
+	float HastaBurla = -1.f;
 	float SiguienteRonda = 0.f;
 	float RevisarAvance = 0.f;
 	FVector UltimaVista = FVector::ZeroVector;

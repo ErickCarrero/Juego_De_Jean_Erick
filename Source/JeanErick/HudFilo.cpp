@@ -487,13 +487,15 @@ namespace
 			Fuente=InArgs._Fuente;
 			static const TCHAR* Nombres[]={TEXT("Corte"),TEXT("Ruptura"),TEXT("Guardia"),TEXT("Rodar"),TEXT("Paso"),TEXT("Corona"),TEXT("Picada"),TEXT("Arco"),TEXT("Daga")};
 			static const TCHAR* NombresVado[]={TEXT("V_Golpe"),TEXT("V_Cierre"),TEXT("V_Desvio"),TEXT("V_Niebla"),TEXT("V_Paso"),TEXT("V_Cruce"),TEXT("V_Caida")};
-			for(int32 J=0;J<3;++J)
+			static const TCHAR* NombresGiro[]={TEXT("G_Redoble"),TEXT("G_Lanza"),TEXT("G_Imagen"),TEXT("G_Quiebro"),TEXT("G_Fondo"),TEXT("G_Vortice"),TEXT("G_Taladro")};
+			for(int32 J=0;J<5;++J)
 			{
+				if(J==3) continue;	// reservado para Brasa
 				const int32 Id=static_cast<int32>(Icono);
-				const FString Ruta=J==2 ? FString(NombresVado[FMath::Min(Id,6)]) : J && Icono==EIconoHabilidadFilo::Esquivar ? FString(TEXT("U_Carcaj"))
+				const FString Ruta=J==4 ? FString(NombresGiro[FMath::Min(Id,6)]) : J==2 ? FString(NombresVado[FMath::Min(Id,6)]) : J && Icono==EIconoHabilidadFilo::Esquivar ? FString(TEXT("U_Carcaj"))
 					: FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id<2 ? Id+7 : Id];
 				const TCHAR* N=*Ruta;
-				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),J==2 ? TEXT("Vado") : TEXT("Siro"),N,N)));
+				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),J==4 ? TEXT("Giro") : J==2 ? TEXT("Vado") : TEXT("Siro"),N,N)));
 				Pincel[J].SetResourceObject(Imagen[J].Get());
 				Pincel[J].DrawAs=ESlateBrushDrawType::Image;
 			}
@@ -548,8 +550,8 @@ namespace
 
 	private:
 		TWeakObjectPtr<UKitFilo> Fuente;
-		TStrongObjectPtr<UTexture2D> Imagen[3];
-		FSlateBrush Pincel[3];
+		TStrongObjectPtr<UTexture2D> Imagen[5];
+		FSlateBrush Pincel[5];
 		EIconoHabilidadFilo Icono = EIconoHabilidadFilo::Combo;
 		float Lado = 64.f;
 		TAttribute<float> Falta;
@@ -914,7 +916,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	for (const ERanuraEquipoJE R : RanurasHud)
 	{
 		const UDatosEquipoJE* P = Equipo ? Equipo->EnRanura(R) : nullptr;
-		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : Kit && Kit->EsVado() ? TEXT("El Aro") : TEXT("Katana")) : TEXT("-");
+		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : Kit && Kit->EsGiro() ? TEXT("Pararrayos") : Kit && Kit->EsVado() ? TEXT("El Aro") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
 	if (Kit)
@@ -933,7 +935,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(JE_FORMATO("ÍTEMS (%d)", "ITEMS (%d)", Total), 18, EstiloUI::Cian) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				EstiloUI::Texto(JE_FORMATO("%s   ·   Shift %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : Kit && Kit->EsVado() ? TEXT("Vado") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
+				EstiloUI::Texto(JE_FORMATO("%s   ·   Shift %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : Kit && Kit->EsGiro() ? TEXT("Giro") : Kit && Kit->EsVado() ? TEXT("Vado") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
 			]
 		];
 	if (Total == 0)
@@ -1010,9 +1012,10 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		];
 	}
 	Kit = InKit;
-	for(int32 I=0;I<3;++I)
+	for(int32 I=0;I<5;++I)
 	{
-		const TCHAR* Archivo=I==2?TEXT("Slate/Patrulla_Vado.png"):I?TEXT("Slate/Patrulla_Archer.png"):TEXT("Slate/Patrulla_Filo.png");
+		if(I==3) continue;	// reservado para Brasa
+		const TCHAR* Archivo=I==4?TEXT("Slate/Patrulla_Giro.png"):I==2?TEXT("Slate/Patrulla_Vado.png"):I?TEXT("Slate/Patrulla_Archer.png"):TEXT("Slate/Patrulla_Filo.png");
 		Retratos[I].Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/Archivo));
 		Caras[I].SetResourceObject(Retratos[I].Get());
 		Caras[I].DrawAs=ESlateBrushDrawType::Image;

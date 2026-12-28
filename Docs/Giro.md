@@ -1,0 +1,44 @@
+# Giro, el velocista (PROVISIONAL)
+
+Pedido por Fred. Aprobó el aspecto el 28 de diciembre de 2026. Falta que Jean lo vea. Nombre, habilidades y cifras se pueden cambiar.
+
+## Concepto
+
+- **Quién es:** una tormenta que aprendió a correr. Dentro no hay nadie: bobinas de cobre y una armadura de templo sujetan el relámpago. La cara es una sola línea de rayo.
+- **Papel:** entra y sale antes que nadie, junta a los enemigos y los deja aturdidos para el equipo.
+- **Arma:** dos pararrayos cortos (Storm Rods) que se unen en una lanza doble.
+- **Tambores:** los seis de la espalda se encienden al correr. Cada uno sube un 5 % el daño y la Punta de lanza los gasta todos. Es un estado de combate: no guarda nada entre partidas (regla 2).
+- **Color:** relámpago azul que pasa a dorado a máxima velocidad.
+- **Aspecto válido:** `Arte/Giro/Giro_lamina.jpg`. Es original: sin trajes ni emblemas de otros velocistas.
+
+## Habilidades
+
+| Tecla | Nombre | Qué hace |
+|---|---|---|
+| Clic izquierdo | Redoble (Drumroll) | Tres golpes con rayo a 4,8 m. El tercero salta a dos enemigos más y aturde |
+| F | Punta de lanza (Spearhead) | Une las varas y cruza 9 m golpeando hasta a cinco enemigos. Gasta los tambores |
+| F en el aire | Taladro (Drill) | Cae girando y aturde alrededor |
+| Clic derecho | Imagen (Afterimage) | Deja un doble que atrae a los enemigos y estalla a los 2,5 s |
+| Q | Doble quiebro (Double Step) | Dos esquivas seguidas de 3,8 m |
+| C | A fondo (Full Throttle) | 4 s a 13,5 m/s, atraviesa enemigos y les da una descarga |
+| R | Vórtice (Vortex) | Corre alrededor de un enemigo, lo levanta, arrastra a los demás y termina con un rayo |
+
+Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, el HUD y la ficha.
+
+## Cómo está hecho
+
+- `Giro.inl` (`FEstadoGiro`) se incluye en `KitFilo.cpp` después de `Vado.inl`. Es el personaje **4**; el 3 está reservado para Brasa.
+- **Solo en solitario y pantalla dividida.** `ElegirPersonaje(4)` lo rechaza en red: nada de Giro se replica todavía.
+- El Vórtice deja quieta la cápsula y mueve solo la malla alrededor del enemigo. Así la cámara no da vueltas y no puede atravesar paredes.
+- A fondo usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
+- `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (600, 800 y 1350 cm/s) con la misma fase.
+- `AEnemigoJE` gana `Arrastrar` (lo empuja sin daño) y `Despistar` (deja de ver a un jugador un rato). Nadie más los usa.
+
+## Prueba
+
+`-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`.
+
+## Pendiente
+
+- Correr por paredes y la pasiva de equipo, Rebufo (Slipstream): quien corra detrás de Giro irá más rápido.
+- Patrulla online, mando, versión empaquetada y que lo prueben Fred y Jean.

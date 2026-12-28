@@ -1370,6 +1370,7 @@ void UInterfazJE::PrepararPrueba()
 #endif
 #if !UE_BUILD_SHIPPING
 #include "PruebaVado.inl"
+#include "PruebaGiro.inl"
 #endif
 	if(HayParametro(TEXT("PruebaArcher")))
 	{

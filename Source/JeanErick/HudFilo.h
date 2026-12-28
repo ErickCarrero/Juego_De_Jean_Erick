@@ -76,8 +76,8 @@ private:
 	TWeakObjectPtr<class AExploradorVeta> YoEnRed, SocioEnRed;
 	bool bSocioPresente=false;
 	double FinAvisoSocio=0.;
-	TStrongObjectPtr<UTexture2D> Retratos[3];
-	FSlateBrush Caras[3];
+	TStrongObjectPtr<UTexture2D> Retratos[5];
+	FSlateBrush Caras[5];
 	/** Arriba a la derecha (estilo RoR2): shift, tiempo, nivel de los enemigos, bajas y objetivos. */
 	TSharedRef<SWidget> CrearShift();
 	/** Activaciones y recargas sobre las habilidades. */

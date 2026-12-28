@@ -13,19 +13,38 @@ std::atomic<int32> FPoseVado::Mezclas{0};
 void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 {
 	const auto* Anim=Cast<UFiloAnimInstance>(Instancia);
-	bVado=Kit && Anim && Kit->EsVado();
-	if(!bVado) { PesoQuieto=PesoCarrera=0; return; }
-	if(!Quieto.IsValid())
+	Quien=!Kit || !Anim ? 0 : Kit->EsVado() ? 2 : Kit->EsGiro() ? 4 : 0;
+	if(!Quien) { PesoQuieto=PesoCarrera=0; return; }
+	if(Cargado!=Quien)
 	{
-		Quieto.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Vado/Vado_Quieto.Vado_Quieto")));
-		Carrera.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Vado/Vado_Carrera.Vado_Carrera")));
+		Cargado=Quien;
+		PesoQuieto=PesoCarrera=0;
+		TiempoQuieto=Fase=0;
+		const auto Traer=[](const TCHAR* Ruta){ return LoadObject<UAnimSequence>(nullptr,Ruta); };
+		if(Quien==2)
+		{
+			Quieto.Reset(Traer(TEXT("/Game/Personajes/Vado/Vado_Quieto.Vado_Quieto")));
+			Marcha[0].Reset(Traer(TEXT("/Game/Personajes/Vado/Vado_Carrera.Vado_Carrera")));
+			VelMarcha[0]=800.f;
+			Marchas=1;
+		}
+		else
+		{
+			Quieto.Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Reposo.Giro_Reposo")));
+			Marcha[0].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Trote.Giro_Trote")));
+			Marcha[1].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Carrera.Giro_Carrera")));
+			Marcha[2].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Fondo.Giro_Fondo")));
+			VelMarcha[0]=600.f; VelMarcha[1]=800.f; VelMarcha[2]=1350.f;
+			Marchas=3;
+		}
 	}
-	if(!Quieto.IsValid() || !Carrera.IsValid()) { bVado=false; return; }
+	bool Completo=Quieto.IsValid();
+	for(int32 I=0;I<Marchas;++I) Completo&=Marcha[I].IsValid();
+	if(!Completo) { Quien=0; return; }
 	const float Frente=FMath::Cos(FMath::DegreesToRadians(Anim->Direccion));
 	MetaCarrera=Anim->bEnSuelo ? FMath::SmoothStep(230.f,430.f,Anim->Velocidad)*FMath::SmoothStep(.1f,.6f,Frente) : 0.f;
 	MetaQuieto=Anim->bEnSuelo && !Anim->bQuiereMoverse && Anim->EstadoLocomocion()==TEXT("Quieto") ? 1.f-FMath::SmoothStep(15.f,70.f,Anim->Velocidad) : 0.f;
-	// El pie apoyado retrocede a unos 800 cm/s con el clip a su ritmo.
-	Ritmo=FMath::Clamp(Anim->Velocidad/800.f,.55f,1.35f);
+	MetaRapidez=Anim->Velocidad;
 	const float Ataque=Anim->GetSlotMontageGlobalWeight(TEXT("DefaultSlot")), Cuerpo=Anim->GetSlotMontageGlobalWeight(TEXT("CuerpoCompleto"));
 	Torso=1.f-FMath::Max(Ataque,Cuerpo);
 	Piernas=(1.f-Cuerpo)*(1.f-Ataque*(1.f-Anim->PesoSoloTorso));
@@ -34,17 +53,33 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 
 void FPoseVado::Avanzar(float Dt)
 {
-	if(!bVado) return;
+	if(!Quien) return;
 	PesoCarrera=FMath::Lerp(PesoCarrera,MetaCarrera,1.f-FMath::Exp(-12.f*Dt));
 	PesoQuieto=FMath::Lerp(PesoQuieto,MetaQuieto,1.f-FMath::Exp(-9.f*Dt));
 	TiempoQuieto=FMath::Fmod(TiempoQuieto+Dt,double(Quieto->GetPlayLength()));
-	if(PesoCarrera<.02f) TiempoCarrera=0;
-	TiempoCarrera=FMath::Fmod(TiempoCarrera+Dt*Ritmo,double(Carrera->GetPlayLength()));
+	if(PesoCarrera<.02f) { Fase=0; Rapidez=MetaRapidez; }
+	Rapidez=FMath::Lerp(Rapidez,MetaRapidez,1.f-FMath::Exp(-14.f*Dt));
+	// Al mezclar dos clips avanza la zancada media, y el pie apoyado retrocede a la velocidad real.
+	int32 A=0;
+	float Mezcla=0;
+	Tramo(A,Mezcla);
+	const int32 B=FMath::Min(A+1,Marchas-1);
+	const float Largo=FMath::Lerp(Marcha[A]->GetPlayLength(),Marcha[B]->GetPlayLength(),Mezcla);
+	const float Ritmo=FMath::Clamp(MetaRapidez/FMath::Lerp(VelMarcha[A],VelMarcha[B],Mezcla),.55f,1.35f);
+	Fase=FMath::Fmod(Fase+Dt*Ritmo/Largo,1.);
+}
+
+void FPoseVado::Tramo(int32& Cual,float& Mezcla) const
+{
+	Cual=0;
+	Mezcla=0;
+	while(Cual<Marchas-1 && Rapidez>=VelMarcha[Cual+1]) ++Cual;
+	if(Cual<Marchas-1) Mezcla=FMath::Clamp((Rapidez-VelMarcha[Cual])/(VelMarcha[Cual+1]-VelMarcha[Cual]),0.f,1.f);
 }
 
 void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 {
-	if(!bVado || (PesoCarrera<.01f && PesoQuieto<.01f)) return;
+	if(!Quien || (PesoCarrera<.01f && PesoQuieto<.01f)) return;
 	++Mezclas;
 	const FBoneContainer& Huesos=Salida.Pose.GetPose().GetBoneContainer();
 	const int32 N=Huesos.GetCompactPoseNumBones();
@@ -97,7 +132,11 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 		}
 	};
 	Poner(Quieto.Get(),TiempoQuieto,PesoQuieto);
-	Poner(Carrera.Get(),TiempoCarrera,PesoCarrera);
+	int32 A=0;
+	float Mezcla=0;
+	Tramo(A,Mezcla);
+	Poner(Marcha[A].Get(),Fase*Marcha[A]->GetPlayLength(),PesoCarrera);
+	if(Mezcla>.01f) Poner(Marcha[A+1].Get(),Fase*Marcha[A+1]->GetPlayLength(),PesoCarrera*Mezcla);
 	Local.NormalizeRotations();
 	Salida.Pose.InitPose(Local);
 	for(int32 I=0;I<2;++I)

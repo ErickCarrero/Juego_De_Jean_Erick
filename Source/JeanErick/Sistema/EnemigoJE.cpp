@@ -341,6 +341,7 @@ APawn* AEnemigoJE::BuscarObjetivo() const
 			continue;
 		}
 		if (auto* Kit = P->FindComponentByClass<UKitFilo>(); Kit && (Kit->EnGracia() || Kit->EnHumo())) continue;
+		if (P == Burlado.Get() && Tiempo < HastaBurla) continue;
 		const FVector Dif = P->GetActorLocation()-GetActorLocation();
 		const float Dd = Dif.SizeSquared2D();
 		const bool Alerta = P == Objetivo.Get() || Tiempo < HastaRastro;
@@ -1446,6 +1447,24 @@ void AEnemigoJE::Stagger()
 	Empuje *= 1.6f;
 	EmitirVoz(DatosEnUso->SonidoStagger);
 	AlStagger();
+}
+
+void AEnemigoJE::Arrastrar(const FVector& Velocidad)
+{
+	if (EstaVivo() && DatosEnUso && !Firme()) Empuje = Velocidad * (1.f - DatosEnUso->ResistenciaEmpuje);
+}
+
+void AEnemigoJE::Despistar(APawn* Quien, const FVector& Donde, float Segundos)
+{
+	if (!EstaVivo() || !DatosEnUso) return;
+	Burlado = Quien;
+	HastaBurla = Tiempo + Segundos;
+	if (Objetivo.Get() != Quien) return;
+	Objetivo.Reset();
+	Rastreado.Reset();
+	HastaRastreo = HastaProvocado = -1.f;
+	ProximaPercepcion = Tiempo;
+	if (bFaunaLocal) SeguirPista(Donde, Segundos);
 }
 
 void AEnemigoJE::Aturdir(float Segundos)

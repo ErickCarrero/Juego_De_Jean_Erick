@@ -29,7 +29,7 @@ namespace EstadisticasJE
 		Dato(TEXT("Vida máxima"),UAtributosJE::GetVidaMaxAttribute(),1,P->Base(UAtributosJE::GetVidaMaxAttribute()));
 		Dato(TEXT("Recuperación /s"),UAtributosJE::GetRegeneracionAttribute(),1,0);
 		Dato(TEXT("Defensa"),UAtributosJE::GetDefensaAttribute(),1,0);
-		Dato(Kit.EsArcher()?TEXT("Flecha sin carga"):Kit.EsVado()?TEXT("Primer golpe"):TEXT("Corte inicial"),UAtributosJE::GetMultDanoAttribute(),Kit.AtaquePrimario(),Kit.AtaquePrimario());
+		Dato(Kit.EsArcher()?TEXT("Flecha sin carga"):Kit.EsVado() || Kit.EsGiro()?TEXT("Primer golpe"):TEXT("Corte inicial"),UAtributosJE::GetMultDanoAttribute(),Kit.AtaquePrimario(),Kit.AtaquePrimario());
 		Dato(TEXT("Prob. crítico /100"),UAtributosJE::GetProbCriticoAttribute(),100,100);
 		const float Golpe = Kit.AtaquePrimario() * P->Valor(UAtributosJE::GetMultDanoAttribute());
 		Dato(TEXT("Golpe crítico"),UAtributosJE::GetMultCriticoAttribute(),Golpe,Golpe);

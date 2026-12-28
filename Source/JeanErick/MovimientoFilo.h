@@ -69,6 +69,8 @@ public:
 
 	/** Para la prueba automatica: como si se mantuviera el sprint o caminar. */
 	bool bPruebaSprint = false;
+	/** Giro a fondo: corre sin mantener Shift y alcanza antes su tope. */
+	bool bFondo = false;
 	bool bPruebaOrientar = false;   // capturas (-PruebaVistas): mira hacia donde corre aunque la camara este de lado
 	bool bPruebaCaminar = false;
 
