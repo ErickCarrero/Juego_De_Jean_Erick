@@ -65,6 +65,11 @@ for i, (f, t, g) in enumerate(vistas):
     if f:
         posa(a, f, t)
     a.location = (i * 185, 0, 0)
+    if f and any(k in f for k in ('Correr', 'Sprint', 'Trote', 'Carrera', 'Fondo')):   # en el juego la tela y la nube se van atras con la velocidad
+        for o in a.children:
+            if o.type == 'MESH' and o.data.shape_keys:
+                o.data = o.data.copy()
+                o.data.shape_keys.key_blocks['Vuelo'].value = .6 if 'Trote' in f else 1.
     a.rotation_mode = 'XYZ'
     a.rotation_euler = (0, 0, math.radians(g))
 for o in [A] + propias:

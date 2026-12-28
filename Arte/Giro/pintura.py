@@ -33,7 +33,16 @@ _c("        if n == 'Niebla':\n            co =", """        if n == 'Rayo':
             r.data_type = 'RGBA'
             L(sp.outputs[0], r.inputs[0])
             r.inputs[6].default_value, r.inputs[7].default_value = lineal('3f9dff'), lineal('f4fcff')
-            L(r.outputs[2], emi.inputs[0])
+            d, g = N('ShaderNodeValue'), N('ShaderNodeMix')
+            d.name, d.outputs[0].default_value, g.data_type = 'Dorado', 0, 'RGBA'
+            L(d.outputs[0], g.inputs[0])
+            L(r.outputs[2], g.inputs[6])
+            h = N('ShaderNodeMix')
+            h.data_type = 'RGBA'
+            L(sp.outputs[0], h.inputs[0])
+            h.inputs[6].default_value, h.inputs[7].default_value = lineal('ffa61a'), lineal('fff6c8')
+            L(h.outputs[2], g.inputs[7])
+            L(g.outputs[2], emi.inputs[0])
             L(cuenta('MULTIPLY_ADD', sp.outputs[0], .50, .45), mx.inputs[0])
             continue
         if n == 'Niebla':
@@ -48,7 +57,13 @@ _c("        L(c, emi.inputs[0])\n        mx.inputs[0].default_value = 1", """   
         L(apaga, fin.inputs[0])
         L(c, fin.inputs[6])
         L(dib.outputs[2], fin.inputs[7])
-        L(fin.outputs[2], emi.inputs[0])
+        d, g = N('ShaderNodeValue'), N('ShaderNodeMix')
+        d.name, d.outputs[0].default_value, g.data_type = 'Dorado', 0, 'RGBA'
+        prende = cuenta('MULTIPLY', s2.outputs[0], cuenta('MULTIPLY', cuenta('SUBTRACT', 1, s2.outputs[2]), cuenta('SUBTRACT', 1, apaga)))
+        L(cuenta('MULTIPLY', d.outputs[0], prende), g.inputs[0])
+        L(fin.outputs[2], g.inputs[6])
+        g.inputs[7].default_value = lineal('ffdf4d')
+        L(g.outputs[2], emi.inputs[0])
         mx.inputs[0].default_value = 1""")
 exec(compile(_s, 'vado/pintura', 'exec'))
 PALETA = dict(

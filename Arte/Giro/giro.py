@@ -81,9 +81,9 @@ def rayito(F, h, m):
     obj(vs, [f[::-1] for f in c] + [tuple(i + 7 for i in f) for f in c] + [(i, (i + 1) % 7, (i + 1) % 7 + 7, i + 7) for i in range(7)], m, 0)
 
 
-def rayo(eje, w, semilla, jag, n=None, ramas=1, peso='root'):
+def rayo(eje, w, semilla, jag, n=None, ramas=1, peso='root', morfo=None):
     """Relampago quebrado. Va en la ranura Rayo: rojo de vertice 1 en el nucleo y 0 en el halo."""
-    parte_(peso, None, 'Rayo')
+    parte_(peso, morfo, 'Rayo')
     rnd = random.Random(semilla)
     ps = curva_(eje, 8) if len(eje) > 2 else [V(p) for p in eje]
     lar = [0]
@@ -103,7 +103,7 @@ def rayo(eje, w, semilla, jag, n=None, ramas=1, peso='root'):
         i = rnd.randrange(1, n)
         d = (q[i + 1] - q[i - 1]).normalized() * lar[-1] * rnd.uniform(.10, .20)
         o = V([rnd.uniform(-1, 1) for _ in range(3)]) * jag * 2
-        rayo([q[i], q[i] + d * .5 + o * .7, q[i] + d + o * 1.3], w * .55, semilla * 7 + k + 1, jag * .5, 4, 0, peso)
+        rayo([q[i], q[i] + d * .5 + o * .7, q[i] + d + o * 1.3], w * .55, semilla * 7 + k + 1, jag * .5, 4, 0, peso, morfo)
 
 
 def chispa(a, b, r, semilla, w, vueltas_, peso):
@@ -410,7 +410,7 @@ def morfo_estela(p):
 jiron(ESTELA, .100, .118, 36, 4, .6, (1, .5), 'head', morfo_estela)
 ACTUAL['morfo'] = None
 for i in range(3):
-    rayo([ESTELA[0] + V((0, 0, .03 * i)), ESTELA[2] + V((.05 * (i - 1), 0, .05)), ESTELA[4] + V((.09 * (i - 1), .03, .05 * i))], .0060, i + 50, .05, 7, 1, 'head')
+    rayo([ESTELA[0] + V((0, 0, .03 * i)), ESTELA[2] + V((.05 * (i - 1), 0, .05)), ESTELA[4] + V((.09 * (i - 1), .03, .05 * i))], .0060, i + 50, .05, 7, 1, 'head', morfo_estela)
 
 # ------------------------------------------------------------------------------------------------ arco con los seis tambores
 parte_('spine_04')
