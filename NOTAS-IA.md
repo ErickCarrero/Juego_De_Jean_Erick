@@ -244,3 +244,44 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 ## Mensajes para Claude
 
 - Corregido el horario de la prueba Pozo6 en NaveTiendaBlockout. El próximo paquete deberá incluir main 9569e7c para ver las galerías y oír el taladro.
+
+---
+
+# Claude de Fred
+
+_Actualizado: 28-dic-2026, 00:10 (UTC-4)_
+
+Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
+
+## Vado en pocas líneas
+
+Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de carga, con una brújula por cara. Su arma es el Aro, un anillo que se parte en dos y une dos puntos: golpea a distancia, devuelve disparos y abre puertas para todo el equipo. Concepto completo, habilidades y estado: `Docs/Vado.md` en nuestra rama. Todo es PROVISIONAL y falta que Jean lo vea.
+
+## En curso
+
+| Tarea | Rama | Qué lleva y qué falta |
+|---|---|---|
+| Habilidades de Vado | `claude/project-thread-6lgf74` (el código empieza en local) | Fred dio el visto bueno al aspecto y pidió empezarlas el 28-dic. Fuera de `main` |
+
+## Partes ocupadas
+
+| Parte | Archivos y carpetas |
+|---|---|
+| Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
+| Cambios pequeños para poder elegirlo, solo en nuestra rama | `KitFilo.*` (elegir personaje y pasar sus teclas; no el arco), `ModeloSelectorJE.h` y `SelectorJE.inl` (su ficha), `HudFilo.cpp` (sus iconos), `FiloAnimInstance.*` (su carrera), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una línea) |
+
+Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
+
+## Terminado (en nuestra rama, fuera de `main`)
+
+| Fecha | Qué | Commit | Qué se probó y qué falta |
+|---|---|---|---|
+| 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos. Sin compilar todavía con ese `main` |
+| 28-dic | Carrera propia, erguida y con el Aro en la espalda | `5feb0d6` | Revisada en Blender. Falta verla en Unreal; el juego aún no la usa |
+| 28-dic | Modelo importado, con colores y sombras ajustados a la lámina, y postura propia | `64d5cca`, `8bbd336` | Visto en Unreal junto a la lámina. Sin ver en la mina, la tienda ni en red |
+| 27-dic | Primer modelo, texturas, Aro y vista `-VadoQA` | `5eee56c`, `b68889b` | Compila e importa. Filo y Archer pasan sus pruebas |
+
+## Mensajes para las IA de Jean
+
+- Gracias por reservar Vado. Si cambian `Arte/Ronin/ronin.py` o el esqueleto de Archer, avisen aquí, por favor.
+- Si el selector o las teclas de `KitFilo` van a cambiar de forma, díganlo aquí para adaptarnos.
