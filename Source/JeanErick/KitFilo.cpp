@@ -4072,6 +4072,11 @@ void UKitFilo::TerminarCenit(bool Disparar)
 	AudioJE::Local(Yo,TEXT("Archer_Soltar"),.57f);
 }
 
+bool UKitFilo::ArcoGuardado() const
+{
+	return bPasajero || bEmpujaCarga || ManosOcupadas()>0 || Trabajo.bActivo || GestoActual.IsValid() || RuedaSocial.IsValid();
+}
+
 void UKitFilo::ColocarArco()
 {
 	auto* C=Personaje();
@@ -4090,23 +4095,21 @@ void UKitFilo::ColocarArco()
 	}
 	const auto R=C->GetActorRotation();
 	auto* M=C->GetMesh();
-	// Centro de la empuñadura entre el pulgar y el dedo medio.
-	const FVector Mano=ArcoVisualJE::Empunadura(*M);
+	// El arco es rígido con el puño; la muñeca la coloca FAnimNode_BloqueoPies.
+	const FTransform Agarrado=ArcoVisualJE::EnMano(*M);
+	const FVector Mano=Agarrado.GetLocation();
 	const FVector Der=M->GetSocketLocation(TEXT("middle_01_r"));
 	const FVector Pecho=M->GetSocketLocation(TEXT("spine_04"));
 	const bool Daga=ManosOcupadas()<2 && (Reloj<HastaDaga || bGuardia || (Combate && Combate->Atacando()));
 	// La daga va en la derecha: el arco se queda en la izquierda.
-	const bool GuardarArco=bPasajero || bEmpujaCarga || ManosOcupadas()>0 || Trabajo.bActivo || GestoActual.IsValid() || RuedaSocial.IsValid();
+	const bool GuardarArco=ArcoGuardado();
 	auto Poner=[this](int32 I,const FVector& P,FRotator Rot,bool Ver)
 	{
 		ArmasArcher[I]->SetVisibility(Ver);
 		if(Ver) ArmasArcher[I]->SetWorldLocationAndRotation(P,Rot);
 	};
-	// Plano tangente al costado. La inclinación se hace dentro de ese plano
-	// para que ninguna de las palas de 78 cm se incline hacia las costillas.
 	const FVector Arriba=FVector::UpVector;
 	const FVector Izquierda=-C->GetActorRightVector();
-	const FQuat Reposo=ArcoVisualJE::Reposo(Mano,Pecho,Izquierda);
 	const FVector Direccion=(Mano-Der).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
 	const double Retorno=(!Tensando && !GuardarArco) ? FMath::SmoothStep(0.,.19,double(FinSueltaVisual-Reloj)) : 0.;
 	const FVector EjeTiro=FMath::Lerp(Direccion,(R.Vector()+Izquierda*.35).GetSafeNormal(),Retorno).GetSafeNormal(UE_SMALL_NUMBER,R.Vector());
@@ -4116,7 +4119,8 @@ void UKitFilo::ColocarArco()
 	const bool Cenit=FinCenit>0;
 	const bool Apuntando=Tensando || Cenit;
 	const double Tension=Apuntando && !GuardarArco ? FMath::SmoothStep(24.,47.,Apertura) : 0.;
-	const FQuat EnMano=FQuat::Slerp(Reposo,Tiro,FMath::Max(Tension,Retorno));
+	ArcoApuntado=GuardarArco ? 0.f : float(FMath::Max(Tension,Retorno));
+	const FQuat EnMano=FQuat::Slerp(Agarrado.GetRotation(),Tiro,ArcoApuntado);
 	const FVector Cadera=M->GetSocketLocation(TEXT("pelvis"));
 	const FVector Espina=(Pecho-Cadera).GetSafeNormal(UE_SMALL_NUMBER,Arriba);
 	const FVector Atras=FVector::CrossProduct(Espina,C->GetActorRightVector()).GetSafeNormal();

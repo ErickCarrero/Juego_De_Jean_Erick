@@ -3,6 +3,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "KitFilo.h"
 #include "FiloAnimInstance.h"
+#include "ArcoVisualJE.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNode_BloqueoPies)
 
@@ -24,6 +25,10 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 		bFaenaLocal[I]=Kit->Trabajo.bLocal[I];
 	}
 	const UFiloAnimInstance* Anim = Cast<UFiloAnimInstance>(Instancia);
+	const bool bArco=Kit && Kit->EsArcher() && !Kit->ArcoGuardado() && !Kit->EstaMuerto();
+	MetaArco[0]=bArco && !bApunta && Anim && !Anim->IsAnyMontagePlaying() ? .75f : 0.f;
+	MetaArco[1]=bArco ? 1.f-Kit->ArcoApuntado : 0.f;
+	MetaArco[2]=bArco ? 1.f : 0.f;
 	bPasoBajo = Anim && Anim->bEnSuelo && !Anim->bRaizMontaje &&
 		(Anim->bQuiereMoverse ? Anim->Velocidad<430.f : !Anim->IsAnyMontagePlaying());
 	if (Anim)
@@ -40,6 +45,7 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 	Dt = Context.GetDeltaTime();
 	PesoCarga=FMath::FInterpConstantTo(PesoCarga,(bCarga || Manos)?1.f:0.f,Dt,6.f);
 	PesoDer=FMath::FInterpConstantTo(PesoDer,(bCarga || Manos==2)?1.f:0.f,Dt,6.f);
+	for(int32 I=0;I<3;++I) PesoArco[I]=FMath::FInterpConstantTo(PesoArco[I],MetaArco[I],Dt,I ? 9.f : 5.f);
 }
 
 void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& RequiredBones)
@@ -48,6 +54,17 @@ void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& Requi
 	Pulgar.BoneName=TEXT("thumb_03_l");
 	Ancla.BoneName=TEXT("middle_01_r");
 	for(auto* H : { &Torso, &Pulgar, &Ancla }) H->Initialize(RequiredBones);
+	BrazoArco.Reset();
+	bArcoListo=true;
+	for(const TCHAR* N : { TEXT("upperarm_l"),TEXT("lowerarm_l"),TEXT("lowerarm_twist_01_l"),TEXT("lowerarm_twist_02_l"),TEXT("hand_l"),
+		TEXT("index_metacarpal_l"),TEXT("index_01_l"),TEXT("index_02_l"),TEXT("index_03_l"),
+		TEXT("middle_metacarpal_l"),TEXT("middle_01_l"),TEXT("middle_02_l"),TEXT("middle_03_l"),
+		TEXT("ring_metacarpal_l"),TEXT("ring_01_l"),TEXT("ring_02_l"),TEXT("ring_03_l"),
+		TEXT("pinky_metacarpal_l"),TEXT("pinky_01_l"),TEXT("pinky_02_l"),TEXT("pinky_03_l") })
+	{
+		FBoneReference& H=BrazoArco.Add(N,FBoneReference(N));
+		bArcoListo&=H.Initialize(RequiredBones) && H.IsValidToEvaluate(RequiredBones);
+	}
 	Codo.BoneName = TEXT("lowerarm_l");
 	Mano.BoneName = TEXT("hand_l");
 	Nudillo.BoneName = TEXT("middle_01_l");
@@ -220,6 +237,25 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 	AlinearMano(Codo,Mano,Dedo,true);
 	if (CarreraLibre > .001f || PesoCarga>.001f || PesoFaena[1]>.001f)
 		AlinearMano(CodoDer,ManoDer,DedoDer,false);
+	if(!bFilo && bArcoListo && (PesoArco[0]>.001f || PesoArco[1]>.001f || PesoArco[2]>.001f))
+	{
+		auto Indice=[&](const TCHAR* H) { return BrazoArco.FindChecked(H).GetCompactPoseIndex(Huesos); };
+		auto Pose=[&](const TCHAR* H) { return Output.Pose.GetComponentSpaceTransform(Indice(H)); };
+		ArcoVisualJE::Sujetar(Pose,
+			[&](const TCHAR* H)
+			{
+				const auto I=Indice(H);
+				for(const auto& B : OutBoneTransforms) if(B.BoneIndex==I) return B.Transform;
+				return Pose(H);
+			},
+			[&](const TCHAR* H) { return Huesos.GetRefPoseTransform(Indice(H)); },
+			[&](const TCHAR* H,const FTransform& T)
+			{
+				const auto I=Indice(H);
+				for(auto& B : OutBoneTransforms) if(B.BoneIndex==I) { B.Transform=T; return; }
+				OutBoneTransforms.Emplace(I,T);
+			},FMath::SmoothStep(0.f,.75f,PesoArco[0])*.75f,FMath::SmoothStep(0.f,1.f,PesoArco[1]),FMath::SmoothStep(0.f,1.f,PesoArco[2]));
+	}
 	// El arco nace de los dedos. Girar toda la cadena mantiene el anclaje
 	// de la cuerda aun cuando la camara esta desplazada sobre el hombro.
 	if(!bFilo && (bApunta || !GiroArco.IsIdentity()) && Torso.IsValidToEvaluate(Huesos)
@@ -240,7 +276,17 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 						return B.Transform.TransformPosition(Output.Pose.GetComponentSpaceTransform(IM).InverseTransformPosition(P));
 				return P;
 			};
-			const FVector Agarre=FMath::Lerp(Punto(Nudillo,Mano),Punto(Pulgar,Mano),.49);
+			FVector Agarre=FMath::Lerp(Punto(Nudillo,Mano),Punto(Pulgar,Mano),.49);
+			if(bArcoListo)
+			{
+				// Mismo centro que ArcoVisualJE::EnMano.
+				const auto IM=Mano.GetCompactPoseIndex(Huesos);
+				const FTransform M0=Output.Pose.GetComponentSpaceTransform(IM);
+				FTransform M=M0;
+				for(const auto& B : OutBoneTransforms) if(B.BoneIndex==IM) M=B.Transform;
+				auto Local=[&](const TCHAR* H) { return M0.InverseTransformPosition(Output.Pose.GetComponentSpaceTransform(BrazoArco.FindChecked(H).GetCompactPoseIndex(Huesos)).GetLocation()); };
+				Agarre=M.TransformPosition(ArcoVisualJE::FPalma(Local(TEXT("index_01_l")),Local(TEXT("middle_01_l")),Local(TEXT("pinky_01_l"))).Agarre().GetLocation());
+			}
 			const FVector Nudo=Punto(Ancla,ManoDer);
 			const FVector Eje=Agarre-Nudo;
 			const FVector Meta=Componente.InverseTransformPosition(Blanco)-Base;
