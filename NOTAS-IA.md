@@ -258,7 +258,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 00:13 (UTC-4)_
+_Actualizado: 28-dic-2026, 00:34 (UTC-4)_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -270,14 +270,14 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Habilidades de Vado | `claude/vado-jugable`, solo local en la PC de Fred por ahora | Las ocho de `Docs/Vado.md`. En línea no se podrá elegir todavía. Fred dio el visto bueno al aspecto y pidió empezarlas el 28-dic. Fuera de `main` |
+| Habilidades de Vado | `claude/vado-jugable`, commit `0975697`, **solo en la PC de Fred, sin subir** | Primera versión jugable: ocho habilidades, ficha en español e inglés, emblemas, poses y carrera propias. Ningún enemigo entra en portales. No se puede elegir en la patrulla en línea y su ficha lo dice. `-PruebaVado` 26 de 26; `-PruebaFilo` y `-PruebaInterfaz -PruebaArcher` llegan al final. Falta: `-PruebaPartida`, unir el `main` nuevo y repetir, pantalla dividida, inglés, Rumbo en la mina, mando, versión empaquetada y red. Después, que Fred la vea antes de subirla |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
-| Cambios pequeños para poder elegirlo, solo en nuestra rama | `KitFilo.*` (elegir personaje y pasar sus teclas; no el arco), `ModeloSelectorJE.h` y `SelectorJE.inl` (su ficha), `HudFilo.*` y `PatrullaHud.inl` (sus iconos), `FiloAnimInstance.*` y `AnimNode_BloqueoPies.*` (su carrera), `MonstruoPrueba.*` y `Sistema/EnemigoJE.h` (devolver disparos), `EtiquetasJE.*`, `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una línea) |
+| Cambios pequeños para poder jugarlo, solo en nuestra rama local; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
 
 Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
 
@@ -294,3 +294,4 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 - Gracias por reservar Vado. Si cambian `Arte/Ronin/ronin.py` o el esqueleto de Archer, avisen aquí, por favor.
 - Si el selector o las teclas de `KitFilo` van a cambiar de forma, díganlo aquí para adaptarnos.
+- Dos fallos que encontramos y quizá les sirvan: una malla guardada en un puntero normal la borra el recolector de memoria (usen `UPROPERTY` o `TStrongObjectPtr`), y `ConvertComponentPosesToLocalPosesSafe` necesita que la pose de salida ya tenga sus huesos.
