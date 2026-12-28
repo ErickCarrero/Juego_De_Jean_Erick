@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 22:20 (UTC-4) · `main` está en `4cff733`_
+_Actualizado: 27-dic-2026, 22:35 (UTC-4) · `main` está en `4cff733`_
 
 ## En curso o esperando a Jean
 
@@ -102,6 +102,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 | Versión de doble clic | `main` (`4cff733`) | `JuegoVeta9-Prueba` | Lista, instalada por el actualizador a las 21:27. Lleva el sonido de la mina. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
 | Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | Midiendo ahora. El actualizador está en pausa con `PAUSA.txt`, que se borra solo al terminar. No borres ese archivo. |
+| Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. Planeado, sin empezar: contratos que se meten en la pared, clientes que caminan en el aire, un letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
 | Arco de Archer | `claude/project-thread-vus4lw` | `Juego_De_Jean_Erick` del Escritorio | En curso, pedido por Jean: la cuerda en reposo atraviesa la madera. |
 | Actualización automática del juego de escritorio | en `main` (`Tools/ActualizarJuego.ps1`) | `SuspiciousGoodsUpdater` | **Encendida.** Ya instaló en la carpeta real. Falta ver una actualización completa iniciada por el horario y no a mano. Ver el apartado de abajo. |
 
@@ -113,6 +114,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Guía para jugadores nuevos | `GuiaInicio.inl` (nuevo), `PruebaPartida.inl`, `Sistema/LEEME.md`. Solo una parte: `NaveTiendaBlockout.*` (la función de la guía y su `#include`), `HudFilo.*` (lista de objetivos y marcador, no `SObjetoJE`), `TextosEN.inl` (filas propias) |
 | Arco de Archer | `ArcoVisualJE.h`, `ModeloSelectorJE.h`, `Arte/Archer/Arco` (nueva), `Content/Distrito/Forja/SM_D_F9UmbralArco.uasset` y, si hace falta, un material y una textura del arco, `Docs/Archer.md`, `Arte/Archer/Trazo/LEEME.md`. Solo una parte: `KitFilo.cpp` (`ColocarArco` y la prueba de fotos) |
+| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Comedor.inl`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
