@@ -9,6 +9,9 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector as V
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+sys.dont_write_bytecode = True
+import postura
 args = sys.argv[1:]
 giro = 30.
 if '--giro' in args:
@@ -24,7 +27,7 @@ A.hide_set(False)
 propias = [bpy.data.objects[n] for n in ('SKM_Vado', 'SM_VadoAro', 'SM_VadoAguja')]
 
 
-def copia():
+def copia(suelto=False):
     a = A.copy()
     sc.collection.objects.link(a)
     for o in propias:
@@ -35,8 +38,12 @@ def copia():
         for m in c.modifiers:
             if m.type == 'ARMATURE':
                 m.object = a
-        for q in c.constraints:
+        for q in list(c.constraints):
             q.target = a
+        if suelto and o.name == 'SM_VadoAro':                                  # en su reposo el Aro se apoya en el suelo
+            c.constraints.clear()
+            c.parent, c.matrix_parent_inverse = a, Matrix.Identity(4)
+            c.matrix_basis = postura.ARO
     return a
 
 
@@ -59,7 +66,7 @@ def posa(a, f, t):
 
 vistas = [(None, 0, g) for g in (0, -90, 180)] if not clips else [(c.rsplit(':', 1)[0], float(c.rsplit(':', 1)[1]), giro) for c in clips]
 for i, (f, t, g) in enumerate(vistas):
-    a = copia()
+    a = copia(bool(f) and 'Vado_Reposo' in f)
     if f:
         posa(a, f, t)
     a.location = (i * 185, 0, 0)

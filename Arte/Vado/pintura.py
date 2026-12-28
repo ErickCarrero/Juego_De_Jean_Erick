@@ -14,9 +14,9 @@ import os
 LADO = int(os.environ.get("VADO_LADO", 4096))
 # honda, media, base, clara
 PALETA = dict(
-    tela=('66564e', '9f8a72', 'cbb78f', 'ead9b2'), oxido=('521f1d', '8c3825', 'bd4d29', 'e8783c'), metal=('1c273b', '364860', '4b617c', '8ba6ba'),
-    oscuro=('12131d', '222534', '33384c', '596178'), laton=('4b2c1c', '8f5a2c', 'c08338', 'ffd07a'), lona=('0a2f3b', '10515d', '187273', '44b0a2'),
-    goma=('15121a', '2a2431', '3b3342', '5d5262'), filo=('5b6f80', '8fa8b6', 'b9cfd9', 'f2fbff'))
+    tela=('66504a', 'c4ae88', 'd9c6a0', 'f3e6c4'), oxido=('5a2420', 'a84a2c', 'c4572f', 'e88a4c'), metal=('1f2a3d', '5f7690', '7289a0', 'b7cbd6'),
+    oscuro=('14151f', '343849', '40465a', '6b7488'), laton=('4b2c1c', 'b87e38', 'cf9040', 'ffd584'), lona=('0d3440', '1b8380', '1f9490', '6ad8c4'),
+    goma=('17131a', '3a303f', '463c48', '6d6270'), filo=('5b6f80', 'c4d6de', 'dcebec', 'ffffff'))
 LUCES = dict(teal='4fe6d4', hueso='fff3d0', ambar='ffb347', cristal='131b2e', niebla='ec9c5c')
 BRILLA = dict(teal=.9, ambar=1.)
 DESGASTE = dict(metal=(.635, 'a3552f'), laton=(.69, '5c6a58'), oxido=(.64, '6d7c8a'), tela=(.70, '9a7654'))
@@ -92,8 +92,8 @@ def material(n):
     L(geo.outputs['Normal'], sep.inputs[0])
     # mas claro donde la forma mira hacia arriba
     tono = cuenta('MULTIPLY_ADD', sep.outputs['Z'], .10, brocha)
-    col = mezcla(cuenta('GREATER_THAN', tono, .43), p[1], p[2])
-    col = mezcla(cuenta('GREATER_THAN', tono, .73), col, p[3])
+    col = mezcla(cuenta('GREATER_THAN', tono, .36), p[1], p[2])
+    col = mezcla(cuenta('GREATER_THAN', tono, .80), col, p[3])
     if n in DESGASTE:
         corte, h = DESGASTE[n]
         col = mezcla(cuenta('MULTIPLY', cuenta('GREATER_THAN', ruido(tc, 9, 6, 0, .7), corte), .8), col, h)
@@ -306,16 +306,16 @@ def acabado():
         L(ms.outputs[0], s1.inputs[0])
         L(lu.outputs[0], s2.inputs[0])
         s = cuenta('MULTIPLY_ADD', luz, .5, .5)
-        s = cuenta('ADD', s, cuenta('MULTIPLY_ADD', s1.outputs[0], .62, -.31))
+        s = cuenta('ADD', s, cuenta('MULTIPLY_ADD', s1.outputs[0], .45, -.225))
         s = cuenta('ADD', s, cuenta('MULTIPLY_ADD', cuenta('MINIMUM', 1, cuenta('MULTIPLY', sp.outputs[0], 1.25)), .42, -.357))
         s = cuenta('ADD', s, s2.outputs[0])
-        c = tinte(cuenta('LESS_THAN', s, .50), im.outputs[0], (.56, .47, .62))
-        c = tinte(cuenta('LESS_THAN', s, .24), c, (.60, .52, .66))
+        c = tinte(cuenta('LESS_THAN', s, .93), im.outputs[0], (.52, .46, .53))
+        c = tinte(cuenta('LESS_THAN', s, .74), c, (.32, .29, .42))
         L(c, emi.inputs[0])
         mx.inputs[0].default_value = 1
 
 
-def linea_vista(objs, grosor=.45):
+def linea_vista(objs, grosor=.75):
     """En el juego el contorno lo separa el material; aqui se mueve la segunda piel."""
     for o in objs:
         me = o.data

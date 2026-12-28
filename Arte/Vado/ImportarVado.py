@@ -80,4 +80,13 @@ if '-SoloMaterial' not in u.SystemLibrary.get_command_line():
             s.set_material(i, MATS['Portal' if n == 'SM_VadoPortal' else r])
         guarda(s)
         u.log('VADO_PIEZA %s %s' % (n, s.get_bounds().box_extent))
+if '-SoloMaterial' not in u.SystemLibrary.get_command_line():
+    op = u.FbxImportUI()
+    for k, v in dict(import_mesh=False, import_as_skeletal=True, import_animations=True, import_materials=False, import_textures=False, skeleton=esq, mesh_type_to_import=u.FBXImportType.FBXIT_ANIMATION).items():
+        op.set_editor_property(k, v)
+    op.get_editor_property('anim_sequence_import_data').set_editor_property('import_bone_tracks', True)
+    a = trae('Vado_Reposo.fbx', op)
+    assert a.get_editor_property('skeleton') == esq
+    guarda(a)
+    u.log('VADO_REPOSO %.2f s' % a.get_play_length())
 u.log('VADO_OK')
