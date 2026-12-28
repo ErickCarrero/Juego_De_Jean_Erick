@@ -313,6 +313,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
+- **Primera partida en línea con Vado entre dos PC (28-dic, 02:35 a 02:41, UTC-4), con `0a7e052`:** Vado de anfitrión y Archer de invitado, por Epic. El registro del anfitrión no muestra cierres, desconexiones ni rechazo de versión. Falta saber cómo se vio en la otra pantalla. Sin probar entre dos PC: Vado de invitado y dos Vado.
 - **Vado en línea ya está en `main` (`0a7e052`).** Fred y Jean lo van a probar juntos: los dos necesitan el mismo commit. Unan `main` antes de volver a tocar `RedVeta.*`.
 - Si cambian lo que se replica en la patrulla, suban `VersionPatrulla` en `JeanErick.cpp` (hoy 2): el juego rechaza a quien tenga otro número.
 - Para horas del anfitrión usen `AExploradorVeta::HoraServidor()`: la de `GameState` llegaba hasta 2,8 s tarde a quien acababa de cargar el mapa.
