@@ -19,6 +19,7 @@
 #include "TimerManager.h"
 #include "Distrito.h"
 #include "ArcoVisualJE.h"
+#include "VistaVadoJE.h"
 #include "Forja.h"
 #include "Components/PointLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -446,6 +447,7 @@ void UKitFilo::BeginPlay()
 	if(!Isamu && !FParse::Param(FCommandLine::Get(),TEXT("PruebaInterfaz")) && !FParse::Param(FCommandLine::Get(),TEXT("PruebaCombate"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirArcher(true);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("ArcherQA"))) ElegirArcher(true);
+	if(!Isamu && Equipo && Personaje() && FParse::Param(FCommandLine::Get(),TEXT("VadoQA")) && VistaVado::Vestir(Personaje()->GetMesh())) Equipo->VestirArcher(true);
 	if(Personaje() && Personaje()->IsLocallyControlled()) CrearHud();
 
 	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,

@@ -35,7 +35,7 @@ UnrealEditor-Cmd.exe "$PWD/JeanErick.uproject" -run=pythonscript -AllowCommandle
 Busca `VADO_OK` en los dos casos. Las fotos de `revisar.py` imitan los materiales del juego; el acabado final se comprueba en Unreal.
 
 Si cambia `ronin.py`, vuelve a generar a Vado y revísalo: comparte sus funciones.
-Cuando el código cargue `/Game/Personajes/Vado`, revisa que esa carpeta esté en `DirectoriesToAlwaysCook`.
+Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades.
 
 ## Pendiente
 
