@@ -292,3 +292,9 @@ Prueba: `-SinMenu -ValidarVeta -PruebaTension -UserDir=<perfil>`. Buscar TENSION
 Durante la primera cuota, en solitario, `GuiaInicio` (`GuiaInicio.inl`) elige un único paso según lo que llevas, lo expuesto y dónde estás, y el HUD lo pone el primero de los objetivos con la cuota pendiente debajo. `SMarcaGuia` (`HudFilo.cpp`) marca el sitio con un rombo y la distancia. Si queda fuera de la vista, se pega al borde con una flecha. Desaparece al cumplir la primera cuota y la marca se oculta mientras atiendes un pedido en la cocina.
 
 Prueba: `-PruebaPartida` con `-ResX/-ResY`. `GUIA_JE` escribe cada cambio de paso y las fotos de `Saved/Partida` muestran la marca.
+
+## Criaturas delante de la cámara
+
+`UCamaraVeta` corta el escenario de la mina que tapa al jugador (`CamaraVeta.cpp`) y trama a las criaturas (`CamaraCriaturas.cpp`): se ve a través, y la silueta y el brillo del aviso siguen ahí. Usa copias con máscara en `/Game/Fauna/Visor`, creadas con `Tools/VisorFauna.py`. Repite ese script si se rehace `M_Bestia` o `M_Aracnida`.
+
+Prueba: `-SinMenu -ValidarVeta -PruebaVisor -UserDir=<perfil>` (`VISOR_QA_FIN ok=1`). Compara las fotos con `-CriaturasOpacas`.

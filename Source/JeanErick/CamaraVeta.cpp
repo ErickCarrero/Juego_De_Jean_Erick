@@ -21,10 +21,18 @@ void UCamaraVeta::Restaurar()
 void UCamaraVeta::BeginDestroy()
 {
 	Restaurar();
+	DevolverCriaturas();
 	Super::BeginDestroy();
 }
 
 bool UCamaraVeta::ModifyCamera(float Dt,FMinimalViewInfo& Vista)
+{
+	const bool Fin=CortarEscenario(Dt,Vista);
+	VerTrasCriaturas(Dt,Vista);
+	return Fin;
+}
+
+bool UCamaraVeta::CortarEscenario(float Dt,FMinimalViewInfo& Vista)
 {
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("CamaraAntesQA"))) return false;

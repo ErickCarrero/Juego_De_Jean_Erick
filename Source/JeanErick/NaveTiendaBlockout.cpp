@@ -1,4 +1,5 @@
 #include "NaveTiendaBlockout.h"
+#include "CamaraVeta.h"
 #include "MandoJE.h"
 #include "Sistema/DificultadJE.h"
 #include "IdiomaJE.h"
@@ -4688,6 +4689,7 @@ void ANaveTiendaBlockout::BeginPlay()
 		#include "RecorridoVeta.inl"
 #include "PruebaOperaciones.inl"
 #include "PruebaTension.inl"
+#include "PruebaVisor.inl"
 #if !UE_BUILD_SHIPPING
 		if(FParse::Param(FCommandLine::Get(),TEXT("FotosFaro")))
 		{
