@@ -128,7 +128,8 @@ namespace
 			if(!PC || Meta.IsZero()) return Capa;
 			const float Metros=FVector::Dist(Meta,Peon->GetActorLocation())/100.f;
 			// Al llegar manda el aviso de la tecla.
-			if(Metros<2.6f) return Capa;
+			// Muy lejos es otra zona: el paso cambia en cuanto se refrescan los objetivos.
+			if(Metros<2.6f || Metros>140.f) return Capa;
 			int32 X=0,Y=0;
 			PC->GetViewportSize(X,Y);
 			if(X<=0 || Y<=0) return Capa;
@@ -160,22 +161,22 @@ namespace
 				for(auto& P:Puntos) P+=C;
 				FSlateDrawElement::MakeLines(E,Capa+N,G.ToPaintGeometry(),MoveTemp(Puntos),ESlateDrawEffect::None,Color,true,Grosor);
 			};
-			const TArray<FVector2f> Rombo={{0,-10},{10,0},{0,10},{-10,0},{0,-10}};
-			Linea(Rombo,EstiloUI::Oscuro,6.f,0);
-			Linea(Rombo,EstiloUI::Ambar,3.f,1);
+			const TArray<FVector2f> Rombo={{0,-14},{14,0},{0,14},{-14,0},{0,-14}};
+			Linea(Rombo,EstiloUI::Oscuro,9.f,0);
+			Linea(Rombo,EstiloUI::Ambar,4.5f,1);
 			if(Fuera)
 			{
 				const FVector2f U=D.GetSafeNormal(),N(-U.Y,U.X);
-				const TArray<FVector2f> Flecha={U*18.f+N*8.f,U*28.f,U*18.f-N*8.f};
-				Linea(Flecha,EstiloUI::Oscuro,6.f,0);
-				Linea(Flecha,EstiloUI::Ambar,3.f,1);
+				const TArray<FVector2f> Flecha={U*23.f+N*11.f,U*36.f,U*23.f-N*11.f};
+				Linea(Flecha,EstiloUI::Oscuro,9.f,0);
+				Linea(Flecha,EstiloUI::Ambar,4.5f,1);
 			}
-			auto Letra=EstiloUI::Titular(13,0);
+			auto Letra=EstiloUI::Titular(16,0);
 			Letra.OutlineSettings.OutlineSize=2;
 			Letra.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1);
 			const FString Cifra=FString::Printf(TEXT("%d m"),FMath::RoundToInt(Metros));
 			const FVector2f Medida(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Cifra,Letra));
-			FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(C+FVector2f(-Medida.X*.5f,14))),Cifra,Letra,ESlateDrawEffect::None,EstiloUI::Claro);
+			FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(C+FVector2f(-Medida.X*.5f,19))),Cifra,Letra,ESlateDrawEffect::None,EstiloUI::Claro);
 			return Capa+2;
 		}
 	private:
