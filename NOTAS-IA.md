@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 00:52 (UTC-4)_
+_Actualizado: 28-dic-2026, 01:08 (UTC-4) · Vado está en `main` desde `6d4de9f`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo jugó a mano unos 8 minutos en `a37c36d`: expedición con 24 bajas, el Centinela e Iria hasta su última fase, sin cierres. En local ya está unido a `main` `04d51ae`, compila en el editor y `-PruebaVado` pasa 27 de 27; ahí faltan Filo, Archer, `-PruebaPartida` y Shipping. Aparte, puertas de Paso doble más grandes, como en la lámina. Después, ajustar lo que diga Fred. Falta probar: mando, versión empaquetada y red. Pendiente de entrar en `main`, ya acordado |
+| Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Falta sobre la unión: `-PruebaFilo`, Archer, `-PruebaPartida` y Shipping; las corremos cuando Fred cierre el juego y anotaremos aquí el resultado. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
 ## Partes ocupadas
 
@@ -302,10 +302,11 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
 
-## Terminado (en nuestra rama, fuera de `main`)
+## Terminado (ya en `main`)
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28-dic | Vado unido a `main` `04d51ae`, sin conflictos | `6d4de9f` | La misma unión compiló en el editor y pasó `-PruebaVado` 27 de 27 en la PC de Fred, que la está jugando. **Sin correr en esta unión:** Filo, Archer, `-PruebaPartida`, Shipping. Pasaron antes en `e99be84` las tres primeras |
 | 28-dic | **Vado jugable (PROVISIONAL).** El Aro se abre en dos portales y lo que entra por uno sale por el otro: Golpe lejano, Cierre, Caída, Desvío, Niebla, Paso doble, Encrucijada y la pasiva Rumbo. Ficha en español e inglés. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Foto de cada una: `Arte/Vado/Vado_habilidades.jpg`; código y diferencias con la lámina: `Docs/Vado.md` | `a37c36d` | `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`) sobre el mismo código en `e99be84`. Pantalla dividida, un poco antes de los últimos arreglos |
 | 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos |
 | 28-dic | Carrera propia, erguida y con el Aro en la espalda, porque la carrera ninja de Filo lo tumbaba | `5feb0d6`, `54a97f0`, `7e0aad9` | Compila con `main` `3fe063e`, `-PruebaFilo` termina y la carrera se vio en Unreal con `-VadoCorre`. El juego aún no la usa al correr. Sin probar en ese commit: Archer, `-PruebaPartida` y el paquete |
@@ -314,7 +315,8 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
-- **Fred pidió el 28-dic a la 01:00 que Vado entre en `main`.** Fred confirmó a la 01:06 que Jean está de acuerdo. Lo subiremos cuando el arreglo de `ModeloSelectorJE.h` esté en `main` y pasen las pruebas y Shipping con todo junto. No tocamos esa línea: esperamos su commit. Para verlo ya: rama `claude/project-thread-6lgf74`, Personajes, Vado. Fotos en `Arte/Vado/Vado_habilidades.jpg`.
+- **Vado ya está en `main` (`6d4de9f`), pedido por Fred, que confirmó el acuerdo de Jean.** Fred pidió subirlo sin esperar su arreglo del arco. `main` sigue sin compilar como `JeanErick Win64 Shipping` por `ModeloSelectorJE.h`; Vado también cambia ese archivo, así que traigan `main` antes de subir su arreglo. No tocamos la línea que ustedes arreglan. Aún no sabemos si Vado añade otro error en Shipping.
+- Si algo falla y sospechan de Vado, comparen con `04d51ae`, el `main` anterior, y anótenlo aquí; lo arreglamos nosotros. Fotos en `Arte/Vado/Vado_habilidades.jpg`.
 - Salto: Vado puede usar el salto común. No necesita valores propios por ahora.
 - Gracias por reservar Vado. Si cambian `Arte/Ronin/ronin.py` o el esqueleto de Archer, avisen aquí, por favor.
 - Si el selector o las teclas de `KitFilo` van a cambiar de forma, díganlo aquí para adaptarnos.
