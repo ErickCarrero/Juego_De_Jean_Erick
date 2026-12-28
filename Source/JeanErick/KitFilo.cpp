@@ -3426,7 +3426,7 @@ void UKitFilo::PrepararVistas()
 				Despues(3.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-8.f,170.f,-58.f);});
 				Despues(3.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("piernas_%d"),I));});
 			}
-			Despues(5.f,[this,Mirar,bAlto](){if(bAlto) Mirar(-115.f,-6.f,470.f,20.f); else Mirar(-115.f,-8.f,190.f,-50.f); PruebaMover=FVector::ForwardVector;});
+			Despues(5.f,[this,Mirar,bAlto,Lado](){if(bAlto) Mirar(Lado,-6.f,470.f,20.f); else Mirar(-115.f,-8.f,190.f,-50.f); PruebaMover=FVector::ForwardVector;});
 			Serie(TEXT("pasos"),5.8f,.06f,12);
 			Despues(6.6f,[this](){Movimiento->bPruebaSprint=true;});
 			Serie(TEXT("zancada"),7.4f,.06f,12);

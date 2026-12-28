@@ -44,5 +44,5 @@ Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, 
 
 ## Pendiente
 
-- La carrera ninja y la voltereta de Filo no le van: el Aro de la espalda toca el suelo. Necesita carrera y esquiva propias.
+- La carrera ninja y la voltereta de Filo no le van. `Vado_Carrera` ya está revisada en el motor, pero falta usarla al jugar y darle esquiva propia.
 - El humo del casco sigue a la cabeza y a las formas de la capa. No tiene física.

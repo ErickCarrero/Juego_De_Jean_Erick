@@ -26,7 +26,7 @@ def lee(ruta, x0, y0, x1, y1):
 
 
 reposo, espalda, corriendo = sys.argv[sys.argv.index('--') + 1:][:3]
-partes = [lee(os.path.join(AQUI, 'Vado_lamina.jpg'), 480, 70, 1040, 850), lee(reposo, 400, 70, 1000, 900), lee(espalda, 520, 50, 1080, 860), lee(corriendo, 560, 230, 1300, 900)]
+partes = [lee(os.path.join(AQUI, 'Vado_lamina.jpg'), 480, 70, 1040, 850), lee(reposo, 400, 70, 1000, 900), lee(espalda, 520, 50, 1080, 860), lee(corriendo, 560, 50, 1140, 870)]
 raya = np.ones((ALTO, 10, 3), np.float32)
 fila = np.concatenate([q for p in partes for q in (p, raya)][:-1], 1)
 h, w = fila.shape[:2]
