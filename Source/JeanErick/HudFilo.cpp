@@ -1747,6 +1747,16 @@ void SHudFilo::RefrescarObjetos()
 	if(!bObjetosSucios && Firma==ClaveObjetos) return;
 	bObjetosSucios=false;
 	ClaveObjetos=Firma;
+	// Mismo orden que el inventario: reliquias en orden de adquisición y luego equipo por ranura.
+	auto Orden=[](const UDatosObjetoJE* Objeto) -> int32
+	{
+		const auto* Pieza=Cast<UDatosEquipoJE>(Objeto);
+		if(!Pieza) return INDEX_NONE;
+		for(int32 I=0; I<UE_ARRAY_COUNT(RanurasHud); ++I)
+			if(RanurasHud[I]==Pieza->Ranura) return I;
+		return UE_ARRAY_COUNT(RanurasHud);
+	};
+	Todos.StableSort([Orden](const auto& A,const auto& B){ return Orden(A.Key)<Orden(B.Key); });
 	FilaObjetos->ClearChildren();
 	const float Lado=Todos.Num()>12 ? 30.f : 40.f;
 	for (const TPair<UDatosObjetoJE*, int32>& T : Todos)
