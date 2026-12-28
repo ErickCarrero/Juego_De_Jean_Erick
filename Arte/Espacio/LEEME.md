@@ -19,3 +19,6 @@ La tienda flota en órbita. La plataforma y el restaurante no cambian: esto es s
    `ESPACIO_IMPORT_OK`. `ESP_SOLO=materiales` rehace solo los materiales.
 
 `-SinEspacio` lo quita para comparar la velocidad. `je.BrilloEspacio` cambia el brillo al empezar. En el registro aparecen `ESPACIO_LISTO` y `ESPACIO_AIRE`.
+
+En el código de los materiales las texturas se leen con `TOMAR(textura, muestreador, uv)`, no con `.Sample`: si no, fallan en
+DirectX 12 al empaquetar (`Failed to compile Material`, `Opcode Sample not valid`) y el juego avisa `invalid ShaderMap`.

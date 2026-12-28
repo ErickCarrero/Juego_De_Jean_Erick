@@ -59,7 +59,18 @@ def textura(m, n, t):
     return crear(m, 'TextureObject', texture=x, sampler_type=tipo), ''
 
 
+# DirectX 12 también compila cada material para trazado de rayos, donde Sample no existe: ahí se lee la textura sin reducir.
+# Sin esto el material entero falla en SM6 y el juego empaquetado usa el material por defecto. En pantalla no cambia nada.
+TOMAR = """#if RAYTRACINGSHADER
+#define TOMAR(T,M,UV) T.SampleLevel(M,UV,0)
+#else
+#define TOMAR(T,M,UV) T.Sample(M,UV)
+#endif
+"""
+
+
 def codigo(m, texto, entradas):
+    if 'TOMAR(' in texto: texto = TOMAR + texto
     n = crear(m, 'Custom', code=texto, output_type=u.CustomMaterialOutputType.CMOT_FLOAT3)
     li = []
     for k in entradas:
@@ -96,8 +107,8 @@ return (c+base*Luz*Luces*onda)*Brillo;
 GRANO = """
 float3 w=pow(abs(n),4); w/=w.x+w.y+w.z;
 float3 q=Pos*Grano;
-float g=Tex.Sample(TexSampler,q.yz).b*w.x+Tex.Sample(TexSampler,q.xz).b*w.y+Tex.Sample(TexSampler,q.xy).b*w.z;
-float2 k=(Tex.Sample(TexSampler,q.yz).rg-.5)*w.x+(Tex.Sample(TexSampler,q.xz).rg-.5)*w.y+(Tex.Sample(TexSampler,q.xy).rg-.5)*w.z;
+float g=TOMAR(Tex,TexSampler,q.yz).b*w.x+TOMAR(Tex,TexSampler,q.xz).b*w.y+TOMAR(Tex,TexSampler,q.xy).b*w.z;
+float2 k=(TOMAR(Tex,TexSampler,q.yz).rg-.5)*w.x+(TOMAR(Tex,TexSampler,q.xz).rg-.5)*w.y+(TOMAR(Tex,TexSampler,q.xy).rg-.5)*w.z;
 ndl+=k.x*1.1+k.y*.7; base*=.45+1.0*g;
 """
 for nombre, grano in (('M_E_Lejos', False), ('M_E_Roca', True)):
