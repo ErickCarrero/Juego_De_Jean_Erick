@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 16:41 (UTC-4) · habilidades de Giro escritas en `claude/project-thread-6lgf74`, compilando_
+_Actualizado: 28-dic-2026, 17:40 (UTC-4) · Giro en línea, aviso de la E y consola de la nave en línea, en `claude/project-thread-6lgf74`; compilando y probando_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -288,6 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| **Pedido de Fred: en línea no salía el aviso "[E] ..." y la consola de la nave no abría; además, Giro jugable en línea y todo a `main`** | `claude/project-thread-6lgf74` (`e1737af`) | Escrito, sin compilar aún. En patrulla `ANaveTiendaBlockout` no hace Tick ni creaba su HUD: ahora `AvisarPatrulla` recibe el texto de `AExploradorVeta` y usa el mismo aviso de abajo. La E junto a los mandos abre `STerminalNave` con las cuentas del equipo (`TerminalRed`); Enter despega si están los dos. Giro sigue el modelo de red de Vado y su Vórtice viaja como estado (`VorticeGiro`). `VersionPatrulla` pasa a 4. Falta: editor, Shipping, pruebas en dos copias y el acuerdo para `main` |
 | **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | Modelo de Blender terminado en `Arte/Giro` (malla, texturas, dos varas, tambor, esqueleto común de 126 huesos), y cuatro animaciones propias: de pie, trote (600 cm/s), carrera (800) y A fondo (1350, en dorado). Subido en `2fd35dc` a pedido de Fred; `main` sin tocar. Importado en Unreal con sus materiales en `1a3b3a2` (`Content/Personajes/Giro`), comparado con la lámina en `Arte/Giro/Giro_unreal.jpg`; solo fotos fijas. **Ahora empezamos sus habilidades.** Concepto, teclas y canales de textura en su `LEEME.md`. Usa funciones de `Arte/Vado`, `Arte/Ronin/ronin.py` y el esqueleto de Archer sin cambiarlos. Falta animaciones de ataque, habilidades y red |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
@@ -296,6 +297,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Aviso y consola en línea | `RedVeta.*`, `CocinaJE.inl` (solo la terminal), `NaveTiendaBlockout.*` (**solo** el aviso y la terminal; no el restaurante, los contratos ni los visitantes), `HudFilo.cpp` (la guía en red), `PruebaPartidaRed.inl`, `PruebaGiroRed.inl`, `Tools/RedVeta.mjs`, `Docs/RedVeta.md` |
 | Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Docs/Giro.md` y archivos con "Giro" en el nombre. Usará `Papel` 4 (el 3 queda para Brasa). Cambia además, solo en nuestra rama: `KitFilo.*`, `PoseVado.*`, `MovimientoFilo.*` (`bFondo`; no el salto), `Sistema/EnemigoJE.*` (`Arrastrar`, `Despistar`), `EtiquetasJE.*`, `SelectorJE.inl`, `ModeloSelectorJE.h` (no `SujetarArco`), `HudFilo.*`, `PatrullaHud.inl`, `MenuJuego.*`, `EstadisticasJE.h`, `InterfazJE.cpp` (una línea), `TextosEN.inl` (filas nuevas) y `DefaultGame.ini` |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
 | Red de Vado (rama local `claude/vado-online`) | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `KitFilo.*`, `Vado.*`, `MenuJuego.*`, `InternetVeta.*`, `SelectorJE.inl`, `PatrullaHud.inl`, `JeanErick.cpp`, `Tools/RedVeta.mjs` y **una línea** de `ModeloSelectorJE.h` (cerca de la 339, `It->Arquero ? 1 : 0`), lejos de su arreglo del arco |
