@@ -288,6 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| **Nuevo Paso doble de Vado (tecla C), pedido por Fred el 28-dic** | rama `claude/project-thread-6lgf74` | La primera C abre un portal, la segunda abre otro donde esté Vado y los conecta, la tercera los cierra. Sin límite de tiempo ni de distancia. Sin compilar todavía. Tocamos `Vado.*`, `KitFilo.*`, `RedVeta.*` (solo puertas y `LlevarVado`), `JeanErick.cpp` (`VersionPatrulla` pasa a 3), `SelectorJE.inl`, `TextosEN.inl` y las pruebas de Vado |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
