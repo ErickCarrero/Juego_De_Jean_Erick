@@ -16,6 +16,8 @@ MATERIAL, CLIPS = '-SoloClips' not in ORDEN, '-SoloMaterial' not in ORDEN
 MALLAS = MATERIAL and CLIPS
 tools = u.AssetToolsHelpers.get_asset_tools()
 u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX False')
+# Con Interchange cada textura guardaria la ruta completa de esta PC, con el nombre de usuario.
+u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.PNG False')
 DESTINO = MaterialGiro.CARPETA
 
 

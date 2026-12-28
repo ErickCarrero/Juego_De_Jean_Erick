@@ -1,7 +1,7 @@
 """Fotos de Giro dentro de Unreal, sin compilar ni jugar: reposo, espalda, trote, carrera y A fondo en dorado.
 
 UnrealEditor.exe JeanErick.uproject -dx11 -unattended -nosplash "-ExecutePythonScript=<ruta completa>/Arte/Giro/fotos.py"
-Usa un nivel vacio que no se guarda. Deja giro_*.png en Saved/Vistas, escribe GIRO_FOTOS_OK y cierra el editor.
+Usa el mapa del juego con su luz, muy por encima del decorado, y no lo guarda. Deja giro_*.png en Saved/Vistas, escribe GIRO_FOTOS_OK y cierra el editor.
 """
 import os
 import unreal as u
@@ -16,10 +16,9 @@ VARAS = {'hand_r': ((-.6836, .1360, .7171), (.5907, -.4740, .6530), (.4287, .870
 TOMAS = (('reposo', 'Giro_Reposo', .5, 20, 0, 1, 0), ('espalda', 'Giro_Reposo', .5, 200, 0, 3, 0), ('lado', 'Giro_Reposo', .5, 90, 0, 6, 0),
          ('trote', 'Giro_Trote', .13, 60, .55, 3, 0), ('carrera', 'Giro_Carrera', .12, 60, 1, 5, 0), ('fondo', 'Giro_Fondo', .08, 60, 1, 6, 1), ('fondo_lado', 'Giro_Fondo', .08, 90, 1, 6, 1))
 
-u.EditorLevelLibrary.new_level('/Temp/FotosGiro')
 pon = u.get_editor_subsystem(u.EditorActorSubsystem).spawn_actor_from_class
 cuerpo, vara = u.load_asset(C + 'SKM_Giro'), u.load_asset(C + 'SM_GiroVara')
-sol = pon(u.DirectionalLight, V(0, 0, 500), R(0, -50, 30))
+ALTURA = 30000
 camaras = []
 
 
@@ -30,11 +29,15 @@ def viva(comp, i, carga, dorado):
 
 
 for k, (nombre, clip, t, ang, vuelo, carga, dorado) in enumerate(TOMAS):
-    o = V(k * 3000, 0, 0)
-    for forma, sitio, esc in (('Cube', V(0, 0, -5), V(14, 14, .1)),):
-        s = pon(u.StaticMeshActor, o + sitio)
-        s.static_mesh_component.set_static_mesh(u.load_asset('/Engine/BasicShapes/' + forma))
+    o = V(k * 6000, 0, ALTURA)
+    d = u.MathLibrary.rotate_angle_axis(V(0, 520, 60), ang, V(0, 0, 1))
+    # Suelo y fondo azul oscuro, como en la lamina.
+    for sitio, esc in ((V(0, 0, -5), V(30, 30, .1)), (V(-d.x * 1.8, -d.y * 1.8, 0), V(40, .1, 40))):
+        s = pon(u.StaticMeshActor, o + sitio, R(0, 0, ang))
+        s.set_mobility(u.ComponentMobility.MOVABLE)
+        s.static_mesh_component.set_static_mesh(u.load_asset('/Engine/BasicShapes/Cube'))
         s.set_actor_scale3d(esc)
+        s.static_mesh_component.create_dynamic_material_instance(0, u.load_asset('/Engine/BasicShapes/BasicShapeMaterial')).set_vector_parameter_value('Color', u.LinearColor(.030, .040, .100, 1))
     a = pon(u.SkeletalMeshActor, o)
     c = a.skeletal_mesh_component
     c.set_skeletal_mesh_asset(cuerpo)
@@ -56,27 +59,34 @@ for k, (nombre, clip, t, ang, vuelo, carga, dorado) in enumerate(TOMAS):
     c.set_morph_target('Vuelo', vuelo)
     # El modelo mira a +Y.
     mira = o + V(0, 0, 108)
-    d = u.MathLibrary.rotate_angle_axis(V(0, 520, 60), ang, V(0, 0, 1))
-    cam = pon(u.SceneCapture2D, mira + d, u.MathLibrary.find_look_at_rotation(mira + d, mira))
-    cc = cam.capture_component2d
-    rt = u.RenderingLibrary.create_render_target2d(cam, 1000, 1000, u.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
-    for n, w in dict(texture_target=rt, fov_angle=30., capture_source=u.SceneCaptureSource.SCS_FINAL_COLOR_LDR, capture_every_frame=True, always_persist_rendering_state=True).items():
-        cc.set_editor_property(n, w)
-    camaras.append((nombre, cam, rt))
+    cam = pon(u.CameraActor, mira + d, u.MathLibrary.find_look_at_rotation(mira + d, mira))
+    cam.camera_component.set_editor_property('field_of_view', 30.)
+    cam.camera_component.set_editor_property('constrain_aspect_ratio', False)
+    camaras.append((nombre, cam))
 
-cuenta = [0]
+cuenta, ESPERA = [0], 150
 
 
 def paso(dt):
+    # La vista del editor da la misma exposicion que el juego; SceneCapture2D aclara los materiales de los personajes.
+    n, f = divmod(cuenta[0], ESPERA)
     cuenta[0] += 1
-    if cuenta[0] == 200:                                       # sombreadores y texturas ya listos
-        for nombre, cam, rt in camaras:
-            cam.capture_component2d.capture_scene()
-            u.RenderingLibrary.export_render_target(cam, rt, SALIDA, 'giro_%s.png' % nombre)
-        u.log('GIRO_FOTOS_OK')
-    if cuenta[0] == 210:
-        u.unregister_slate_post_tick_callback(asa)
-        u.SystemLibrary.quit_editor()
+    if n == len(camaras):
+        if f == 30:
+            u.log('GIRO_FOTOS_OK')
+            u.unregister_slate_post_tick_callback(asa)
+            u.SystemLibrary.quit_editor()
+        return
+    nombre, cam = camaras[n]
+    if f == 0:
+        u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(cam.get_actor_location(), cam.get_actor_rotation())
+    if f == ESPERA - 30:                                       # exposicion y texturas ya asentadas
+        u.AutomationLibrary.take_high_res_screenshot(1000, 1000, os.path.join(SALIDA, 'giro_%s.png' % nombre), cam)
 
 
+for orden in ('r.Streaming.FullyLoadUsedTextures 1', 'r.EyeAdaptation.EditorOnly 0', 'ShowFlag.Grid 0'):
+    u.SystemLibrary.execute_console_command(None, orden)
+u.get_editor_subsystem(u.LevelEditorSubsystem).editor_set_game_view(True)
+# Sin esto el editor se cierra al terminar el script, antes de las fotos.
+u.EditorPythonScripting.set_keep_python_script_alive(True)
 asa = u.register_slate_post_tick_callback(paso)
