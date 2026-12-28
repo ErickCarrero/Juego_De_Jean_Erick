@@ -143,9 +143,9 @@ public:
 	{
 		const TArray<FTransform> Antes=Modelo->GetComponentSpaceTransforms();
 		const auto& Esqueleto=Modelo->GetSkeletalMeshAsset()->GetRefSkeleton();
-		TArray<FTransform>& Pose=Modelo->GetEditableComponentSpaceTransforms();
-		if(Antes.Num()!=Esqueleto.GetNum() || Pose.Num()!=Antes.Num()) return;
-		Pose=Antes;
+		// Escribir en la pose que se lee y se dibuja. ApplyEditedComponentSpaceTransforms solo existe en el editor y no compila en el juego.
+		TArray<FTransform>& Pose=const_cast<TArray<FTransform>&>(Modelo->GetComponentSpaceTransforms());
+		if(Antes.Num()!=Esqueleto.GetNum()) return;
 		TBitArray<> Escrito(false,Antes.Num());
 		auto Indice=[&](const TCHAR* H) { return Esqueleto.FindBoneIndex(H); };
 		auto Leer=[&](const TCHAR* H) { const int32 I=Indice(H); return Antes.IsValidIndex(I) ? Antes[I] : FTransform::Identity; };
@@ -155,7 +155,6 @@ public:
 		for(int32 I=1;I<Antes.Num();++I)
 			if(const int32 Padre=Esqueleto.GetParentIndex(I);!Escrito[I] && Padre!=INDEX_NONE)
 				Pose[I]=Antes[I].GetRelativeTransform(Antes[Padre])*Pose[Padre];
-		Modelo->ApplyEditedComponentSpaceTransforms();
 		Modelo->MarkRenderDynamicDataDirty();
 	}
 
