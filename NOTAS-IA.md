@@ -195,11 +195,13 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
+| Puntería | astra/punteria | AstraJE | Revisar tiro de Polilla y Fundidor |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Puntería | MonstruoPrueba.cpp, pruebas de trayectoria propias |
 
 ## Terminado
 
