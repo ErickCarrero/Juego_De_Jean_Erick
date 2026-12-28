@@ -218,18 +218,22 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| Puntería | astra/punteria | AstraJE | Revisar tiro de Polilla y Fundidor |
+| En pausa | — | AstraJE | Sin tareas activas |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Puntería | MonstruoPrueba.cpp, pruebas de trayectoria propias, Catalogo.inl, AtlasGuia.h, HudFilo.cpp (solo SObjetoJE), InterfazJE.cpp (QA) |
+| Ninguna | Todo libre |
 
 ## Terminado
 
 | Fecha | Qué | Rama y commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28 dic | Base móvil de los jugadores remotos actualizada a la API de UE 5.9 | astra/base-movil-59 → main · 3fe063e | Compilación sin C4996 en SetBase. RedCargaQA en dos procesos locales, vagón, elevador y sondeo. Falta probar reconexión con latencia en dos PC. |
+| 27 dic | Laboratorio de cocina, incubadoras, cultivos, guía de pasos y vista previa al pasar pedidos | astra/cocina-guia → main · 5f5e46c y 3f1a8ad | CocinaTeclasQA con DespensaQA completó cinco pedidos. CocinaSoloQA y CocinaQA en dos procesos, seis ventas y 1104 cr. PruebaPartida empaquetada aprobada. Revisar dos errores de ShaderMap al cargar el espacio y probar por Internet. |
+| 27 dic | Pedidos encima de objetivos y receta visible en ventanilla | astra/pedidos-hud → main · d65fe3d | RestauranteQA ES y EN sin fallos. Revisar con dos jugadores en salas distintas. |
+| 27 dic | Puntería de enemigos, iconos, carcaj y aviso de obstrucción de Archer | main · b54bfe8, 81ac259, e30bece y 4cff733 | Pruebas de combate y cambio de elemento. Falta comparar la puntería en dos PC. |
 | 27 dic | Golpes agrupados, reacción y caída por especie | astra/impactos → main · acdc501 | PruebaRafaga ×3, PruebaRespuesta, PeleaParte=1 ambos, tras unir 4776700 repetí Filo, ráfaga y fotos de las 3 arañas. Shipping instalado sobre 4776700 (solo cambió C++). Play abrió el menú, Windows pidió permiso de red. Sin prueba online. |
 | 27 dic | Catálogo ilustrado ES/EN y recogida en Veta | astra/fichas → main · 88b3ef4 y 35c06be | 64 semillas, 640 cofres, 320 minas. PruebaPartida seguía pulsando E al pasar de largo a bajo FPS (36 veces, 5 m). Ahora frena y mide de nuevo. Recogida en una pulsación, cobro 44. Shipping completo y clic en Hongo brillante desde Play verificado. |
 | 27 dic | Llaves, muestras por especie, equipo en cofres y catálogo ES/EN de 39 fichas | astra/catalogo → main · c4b0101 | Editor, 10 aperturas, 21 bajas, Nahra, 7 vistas por idioma y patrulla local Loot2 con doble intento y una apertura. Pendiente Internet. |
