@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo está jugando por primera vez. Después: ajustar lo que diga, puertas de Paso doble a los lados, unir el `main` nuevo (Vado incluye hasta `a61bbeb`). Falta probar: partida completa llevando a Vado, mando, versión empaquetada y red. Fuera de `main` hasta que Fred y Jean lo acuerden |
+| Probar y ajustar a Vado | `claude/project-thread-6lgf74` | Fred lo jugó a mano unos 8 minutos en `a37c36d`: expedición con 24 bajas, el Centinela e Iria hasta su última fase, sin cierres. Ahora, en local: unir el `main` nuevo (Vado incluye hasta `a61bbeb`) y puertas de Paso doble más grandes, como en la lámina. Después, ajustar lo que diga Fred. Falta probar: mando, versión empaquetada y red. Fuera de `main` hasta que Fred y Jean lo acuerden |
 
 ## Partes ocupadas
 
