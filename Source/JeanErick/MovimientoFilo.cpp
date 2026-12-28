@@ -450,7 +450,7 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
 	#if JE_PANEL_PRUEBAS
-	if(KitCarga && !Empujando && !KitCarga->bPasajero && C->GetNetMode()==NM_Standalone)
+	if(KitCarga && !Empujando && !KitCarga->bPasajero)
 	{
 		Mov->MaxWalkSpeed*=KitCarga->RapidezLab;
 		if(KitCarga->VueloLab && Mov->IsFlying())

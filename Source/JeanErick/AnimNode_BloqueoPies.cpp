@@ -27,6 +27,9 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	}
 	const UFiloAnimInstance* Anim = Cast<UFiloAnimInstance>(Instancia);
 	const bool bArco=Kit && Kit->EsArcher() && !Kit->ArcoGuardado() && !Kit->EstaMuerto();
+	bApunta=Kit && !Manos && !bCarga && Kit->BlancoVisual(Blanco);
+	PasoArco=bArco && Anim && Anim->bEnSuelo && !Manos && !bCarga
+		? FMath::SmoothStep(0.f,180.f,Anim->Velocidad)*(.64f+.36f*FMath::SmoothStep(180.f,655.f,Anim->Velocidad)) : 0.f;
 	MetaArco[0]=bArco && !bApunta && Anim && !Anim->IsAnyMontagePlaying() ? .75f : 0.f;
 	MetaArco[1]=bArco ? 1.f-Kit->ArcoApuntado : 0.f;
 	MetaArco[2]=bArco ? 1.f : 0.f;
@@ -37,7 +40,6 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 		Pies[0].Suelo = Anim->PieIzqIK.Z;
 		Pies[1].Suelo = Anim->PieDerIK.Z;
 	}
-	bApunta=Kit && !Manos && !bCarga && Kit->BlancoVisual(Blanco);
 }
 
 void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -45,6 +47,8 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 	FAnimNode_SkeletalControlBase::UpdateInternal(Context);
 	Dt = Context.GetDeltaTime();
 	Vado.Avanzar(Dt);
+	RespiracionArco=FMath::Fmod(RespiracionArco+Dt*1.63f,2.f*PI);
+	if(MetaArco[0]==0.f && PesoArco[0]==0.f) VaivenArco=InerciaArco=0.f;
 	PesoCarga=FMath::FInterpConstantTo(PesoCarga,(bCarga || Manos)?1.f:0.f,Dt,6.f);
 	PesoDer=FMath::FInterpConstantTo(PesoDer,(bCarga || Manos==2)?1.f:0.f,Dt,6.f);
 	for(int32 I=0;I<3;++I) PesoArco[I]=FMath::FInterpConstantTo(PesoArco[I],MetaArco[I],Dt,I ? 9.f : 5.f);
@@ -251,6 +255,12 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 	{
 		auto Indice=[&](const TCHAR* H) { return BrazoArco.FindChecked(H).GetCompactPoseIndex(Huesos); };
 		auto Pose=[&](const TCHAR* H) { return Output.Pose.GetComponentSpaceTransform(Indice(H)); };
+		// La mano izquierda acompaña al pie derecho del clip, incluso al cambiar de ritmo.
+		const double Zancada=Output.Pose.GetComponentSpaceTransform(PieDer.GetCompactPoseIndex(Huesos)).GetLocation().Y
+			-Output.Pose.GetComponentSpaceTransform(PieIzq.GetCompactPoseIndex(Huesos)).GetLocation().Y;
+		const float Objetivo=PasoArco*FMath::Clamp(float(Zancada/68.),-1.f,1.f);
+		VaivenArco+=(Objetivo-VaivenArco)*(1.f-FMath::Exp(-23.f*Dt));
+		InerciaArco+=(VaivenArco-InerciaArco)*(1.f-FMath::Exp(-11.f*Dt));
 		ArcoVisualJE::Sujetar(Pose,
 			[&](const TCHAR* H)
 			{
@@ -264,7 +274,8 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 				const auto I=Indice(H);
 				for(auto& B : OutBoneTransforms) if(B.BoneIndex==I) { B.Transform=T; return; }
 				OutBoneTransforms.Emplace(I,T);
-			},FMath::SmoothStep(0.f,.75f,PesoArco[0])*.75f,FMath::SmoothStep(0.f,1.f,PesoArco[1]),FMath::SmoothStep(0.f,1.f,PesoArco[2]));
+			},FMath::SmoothStep(0.f,.75f,PesoArco[0])*.75f,FMath::SmoothStep(0.f,1.f,PesoArco[1]),FMath::SmoothStep(0.f,1.f,PesoArco[2]),
+			VaivenArco,InerciaArco,FMath::Sin(RespiracionArco)*(1.f-PasoArco));
 	}
 	// El arco nace de los dedos. Girar toda la cadena mantiene el anclaje
 	// de la cuerda aun cuando la camara esta desplazada sobre el hombro.

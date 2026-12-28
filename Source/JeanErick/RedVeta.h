@@ -87,6 +87,12 @@ public:
 	bool Cerca(ACharacter* P) const;
 };
 
+UENUM()
+enum class ELabRed : uint8
+{
+	Curar, Herir, Inmortal, Recargas, Rapidez, Llaves, Premio, Iris, Paz, Crear, Vida, FijarLlave, Atributo, Reset, Recargar, Viajar, Congelar, Oleadas
+};
+
 UCLASS()
 class AExploradorVeta : public AActor
 {
@@ -131,6 +137,24 @@ public:
 	UPROPERTY(Replicated) bool EnRampaInicial=false;
 	uint8 Sector() const { return ZonaRed; }
 	void IniciarMarcha();
+	UFUNCTION(Server,Reliable) void ProbarRed(ELabRed Orden,int32 Valor,FName Objeto);
+	UFUNCTION(Client,Reliable) void RespuestaLab(bool Exito);
+	TOptional<FVector> DespegueRed;
+	int32 ZonaVuelo=-1;
+	UPROPERTY(Replicated) uint8 VentajasLab=0;
+	UPROPERTY(Replicated) float RitmoLab=1;
+	UPROPERTY(Replicated) bool QuietosLab=false;
+	UPROPERTY(Replicated) bool SinNuevosLab=false;
+	TMap<int32,float> BasesLab;
+	TOptional<FTransform> MarcaLab;
+	int32 ZonaMarcaLab=-1;
+	UFUNCTION(Client,Reliable) void AplicarLab(ELabRed Orden,int32 Valor);
+	UPROPERTY(Replicated) FVector_NetQuantize10 CentroIris=FVector::ZeroVector;
+	UPROPERTY(Replicated) bool IrisListo=false;
+	double SiguienteLab=0;
+	float TiempoIrisQA=0.f;
+	TArray<TWeakObjectPtr<class AEnemigoJE>> PruebasLab;
+
 	UFUNCTION(NetMulticast,Unreliable) void VerDesplazamiento(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin);
 	UFUNCTION(NetMulticast,Unreliable) void VerBlink(FVector_NetQuantize Inicio,FVector_NetQuantize Fin);
 	UFUNCTION(NetMulticast,Unreliable) void VerBloqueo(bool Perfecta,FVector_NetQuantize Enemigo);

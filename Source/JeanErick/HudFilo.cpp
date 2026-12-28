@@ -139,7 +139,7 @@ namespace
 			const FVector V=Mirada.UnrotateVector(Meta+FVector(0,0,70)-Ojo);
 			// Zona libre de paneles: el centro de la pantalla.
 			const FVector2f Limite(Medio.X-FMath::Min(330.f,Medio.X*.45f),Medio.Y*.56f);
-			FVector2D Pixel;
+			FVector2D Pixel=FVector2D::ZeroVector;
 			FVector2f D;
 			bool Fuera=V.X<=20 || !PC->ProjectWorldLocationToScreen(Meta+FVector(0,0,70),Pixel,true);
 			if(!Fuera)
@@ -208,6 +208,29 @@ namespace
 			if(X<=0 || Y<=0) return Capa;
 			const FVector2f Tam(G.GetLocalSize());
 			const double Ahora=W->GetTimeSeconds();
+			// Proyección en el HUD, sin traza de visibilidad ni cambios en los materiales del mundo.
+			if(W->GetNetMode()!=NM_Standalone)
+			{
+				int32 Zona=-1;
+				for(TActorIterator<AExploradorVeta> It(W);It;++It)
+					if(It->Cuerpo==Peon){ Zona=It->Sector(); break; }
+				for(TActorIterator<AExploradorVeta> It(W);It;++It)
+				{
+					ACharacter* Otro=It->Cuerpo;
+					if(!IsValid(Otro) || Otro==Peon || It->Sector()!=Zona) continue;
+					FVector2D Punto;
+					if(!PC->ProjectWorldLocationToScreen(Otro->GetActorLocation()+FVector(0,0,132),Punto,true)) continue;
+					const auto* Estado=Otro->GetPlayerState();
+					FString Nombre=Estado?Estado->GetPlayerName().Left(24):FString();
+					if(Nombre.IsEmpty()) Nombre=AExploradorVeta::NombreClase(It->Papel);
+					auto FuenteNombre=EstiloUI::Titular(14,0);
+					FuenteNombre.OutlineSettings.OutlineSize=2;
+					FuenteNombre.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1.f);
+					const FVector2f Dim(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Nombre,FuenteNombre));
+					const FVector2f Pos(Punto.X*Tam.X/X-Dim.X*.5,Punto.Y*Tam.Y/Y-Dim.Y);
+					FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Dim,FSlateLayoutTransform(Pos)),Nombre,FuenteNombre,ESlateDrawEffect::None,EstiloUI::Cian);
+				}
+			}
 			TArray<FVector2f,TInlineAllocator<12>> Barras;
 			for(TActorIterator<AEnemigoJE> It(W);It;++It)
 			{

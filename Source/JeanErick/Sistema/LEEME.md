@@ -76,7 +76,9 @@ Cada enemigo tiene su propia vista (radio, ángulo, altura), oído, aviso a los 
 en `UDatosEnemigoJE`. Si pierde de vista al jugador le sigue un momento, revisa el último lugar donde lo vio y después vuelve a casa.
 Oye correr, avisa a sus vecinos y persigue a quien lo golpea. Valores PROVISIONALES.
 
-Panel de pruebas: **F7** lo abre a la derecha con los enemigos congelados; el jugador sigue moviéndose y *Congelar enemigos* los suelta. F7 alterna entre jugar y ajustar, Esc lo cierra. Los que saca el panel no reaparecen. En *Enemigos*:
+**F7 en patrulla** usa las mismas pestañas para anfitrión e invitado durante las pruebas (`JE_PANEL_PRUEBAS`). Abrirlo en red no pausa ni congela la partida. Llaves, vuelo, velocidad, equipo y atributos afectan al solicitante. Congelar, vaciar el mapa, oleadas y pacífico afectan a todos. *Quitar mis llaves* borra el saldo personal completo en patrulla. El reloj del mundo y la edición persistente de enemigos quedan en solitario. En *Vuelo → Portal de Iria*, acércate al centro y usa E para despertar a la jefa. Para repetir la prueba en desarrollo, inicia anfitrión e invitado locales con perfiles desechables separados (`-UserDir=`), `-RedQA -IrisDuoQA` y la configuración habitual de patrulla. Busca `LAB_DUO` e `IRIS_DUO` en ambos registros. La prueba modifica el estado y cierra las instancias.
+
+Panel de pruebas en solitario: **F7** lo abre a la derecha con los enemigos congelados; el jugador sigue moviéndose y *Congelar enemigos* los suelta. F7 alterna entre jugar y ajustar, Esc lo cierra. Los que saca el panel no reaparecen. En *Enemigos*:
 
 1. Elige el enemigo y cambia un número con la rueda (Mayús ×10, Ctrl fino) o escribiéndolo. Vale al instante para los que ya están vivos.
 2. *Ver los radios de todos los enemigos* dibuja lo que ven y oyen. *Quitar todos del mapa* los borra sin premio y corta las oleadas hasta la siguiente expedición (o hasta encender *Llegan enemigos nuevos a la mina*).

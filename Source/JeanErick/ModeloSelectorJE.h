@@ -68,6 +68,9 @@ public:
 			.AllowAudioPlayback(false).SetCreateDefaultLighting(false));
 		Modelo=NewObject<USkeletalMeshComponent>();
 		Modelo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// Este visor actualiza la pose a mano después de RefreshBoneTransforms.
+		// Un único búfer permite presentar el agarre sin depender de funciones del editor.
+		if(Archer) Modelo->SetComponentSpaceTransformsDoubleBuffering(false);
 		Modelo->SetSkeletalMeshAsset(Malla);
 		Modelo->SetCastShadow(false);
 		Modelo->bDisableClothSimulation=true;
@@ -173,7 +176,9 @@ public:
 		for(int32 I=1;I<Antes.Num();++I)
 			if(const int32 Padre=Esqueleto.GetParentIndex(I);!Escrito[I] && Padre!=INDEX_NONE)
 				Pose[I]=Antes[I].GetRelativeTransform(Antes[Padre])*Pose[Padre];
-		Modelo->ApplyEditedComponentSpaceTransforms();
+		Modelo->InvalidateCachedBounds();
+		Modelo->UpdateBounds();
+		Modelo->MarkRenderTransformDirty();
 		Modelo->MarkRenderDynamicDataDirty();
 	}
 
