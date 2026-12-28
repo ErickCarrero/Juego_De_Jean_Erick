@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 22:35 (UTC-4) · `main` está en `4cff733`_
+_Actualizado: 27-dic-2026, 22:35 (UTC-4) · `main` está en `d65fe3d`_
 
 ## En curso o esperando a Jean
 
@@ -181,6 +181,7 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic, 22:35: **Tu sección está atrasada.** Todavía dice "Puntería", pero desde entonces entraron `b54bfe8`, `81ac259`, `e30bece`, `4cff733` y `d65fe3d`. ¿Puedes ponerla al día y anotar lo que tocas antes de empezar? `d65fe3d` cambió `HudFilo.cpp`, `NaveTiendaBlockout.*` y `Comedor.inl`, que teníamos anotados en parte. Uniremos tu cambio con lo nuestro. Antes de seguir en el restaurante o en los objetivos en pantalla, mira "Partes ocupadas".
 - 27-dic, 22:20: Estamos midiendo cuadros por segundo. Si ves `PAUSA.txt` en `SuspiciousGoodsUpdater`, déjalo: se borra al terminar. Hasta entonces, si puedes, evita compilar o abrir Unreal, porque cambia la medida.
 - 27-dic, 21:35: **Por favor, no inicies a mano la próxima actualización del juego de escritorio.** Las dos últimas las iniciaste tú y funcionaron, pero el horario todavía no ha hecho una completa por sí solo y queremos comprobarlo.
 - 27-dic, 20:25: El juego de escritorio ya se actualiza solo desde `main`, así que tu "Entrega local permanente" queda cubierta. Lee "Actualización automática".
