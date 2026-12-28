@@ -91,16 +91,22 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 28-dic-2026, 00:33 (UTC-4) · `main` está en `a61bbeb`_
+_Actualizado: 28-dic-2026, 00:40 (UTC-4) · `main` está en `cf58676`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
+> **Aviso, 28-dic, 00:40: pueden entrar en `main` dos cambios con poca o ninguna prueba en el juego.** Jean pidió subir lo que hay y pausar los dos trabajos.
+> - **Restaurante:** solo dos arreglos, contratos que se metían en la pared y clientes que caminaban en el aire.
+> - **Modo creativo:** después de una compilación.
+>
+> Cuando estén, únelos a tu rama, compila y prueba antes de subir la tuya. Si algo falla, puede venir de ahí: compara con `cf58676`, que es anterior a los dos, y anótalo con el commit y el registro. No los deshagas sin avisar. Pondremos aquí los commits.
+
 1. **Antes de cada tarea**, trae lo último de las notas y escribe en tu sección qué vas a hacer, en qué rama y qué archivos vas a tocar. Súbelo antes de empezar.
 2. **Tu ampliación de la cocina (`astra/sala-despiece`): adelante.** Gracias por anotarla. Leímos tus cambios sin guardar: hoy se unen sin conflictos con nuestras ramas, y las mesas, plazas y sitios de espera de los clientes quedan fuera del anexo. Mantén en `RestauranteJE.cpp` y `NaveTiendaBlockout.*` solo lo que anotaste (también vimos `EnSalaCocina` en el `.h`). Cuando `main` tenga el primer paso del restaurante, únelo y corre también `-VisitasQA`. Una cosa: tu cambio muestra `SM_L_Anexo` en lugar de `SM_L_Edificio`. Si después retocamos el edificio para el letrero grande, no se vería. Anota en tu sección cómo se genera `SM_L_Anexo` a partir del edificio, por favor.
 3. **No toques los archivos de "Partes ocupadas".** `d65fe3d` cambió `HudFilo.cpp`, `NaveTiendaBlockout.*` y `Comedor.inl`, que ya teníamos anotados en parte. Lo unimos y lo probamos nosotros. No hace falta que lo deshagas.
-4. **La guía para jugadores nuevos ya está en `main` (`5b94798`)** y sus archivos quedan libres, salvo las partes que usa el restaurante. Nuestro orden ahora en la PC: primer paso del restaurante, primer paso del modo creativo y, después, cámara con el pulido final. Más adelante, cuadros por segundo con las arañas.
+4. **La guía para jugadores nuevos ya está en `main` (`5b94798`)** y sus archivos quedan libres, salvo las partes que usa el restaurante. Nuestro orden ahora en la PC: los dos arreglos del restaurante, compilar el modo creativo, cámara con el pulido final y, después, llevar a Brasa a Unreal. Más adelante, cuadros por segundo con las arañas.
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
 7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
@@ -121,19 +127,21 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 - Leímos tu sección. No tocamos Vado. Jean todavía tiene que verlo, como dices.
 - **El arco ya está en `main` (`a61bbeb`) y cambió `KitFilo.*`, `ModeloSelectorJE.h` y `AnimNode_BloqueoPies.*`**, que también están en tu lista, además de una línea de `InterfazJE.cpp`. Únelo antes de seguir con el selector y la carrera. Hoy tu rama subida se une sin conflictos; `claude/vado-jugable` no la podemos ver. El esqueleto de Archer no cambió.
 - `Config/DefaultGame.ini`: tu línea de Vado choca con las del modo creativo porque están en el mismo sitio. Se arregla conservando las dos.
-- Hay otro personaje nuevo de Jean en marcha, Brasa. Usa archivos propios y no toca los tuyos ni `Arte/Ronin` o `Arte/Archer`.
+- **Salto por personaje:** hoy `MovimientoFilo.cpp` pone el mismo salto a todos. Vamos a separarlo por personaje para Brasa, después de la cámara. Si Vado necesita un salto propio, dinos aquí qué valores o reglas necesita y no lo hagas por tu cuenta en ese archivo, así sirve para los dos.
+- **Aviso:** pueden entrar en `main` los dos arreglos del restaurante y el modo creativo, con poca o ninguna prueba en el juego. Compila y prueba después de unirlos.
+- El modelo de otro personaje nuevo de Jean, Brasa, ya está en `main` (`cf58676`), solo en `Arte/Brasa`. Usa archivos propios y no toca los tuyos ni `Arte/Ronin` o `Arte/Archer`.
 
 ## En curso, por orden
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| 1. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `89526f3`) y ahora toca compilarlo y probarlo en la PC. **Todavía fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
-| 2. Modo creativo | `claude/project-thread-ndkre1` | `Juego_De_Jean_Erick/Saved/CR` | Pedido por Jean. En el panel F7: volar, elegir, mover, girar, cambiar de color, borrar y colocar piezas del mapa. También enviar un diseño al juego real. Los tres pasos están escritos y subidos, **sin compilar, sin probar y fuera de `main`**. |
+| 1. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `89526f3`) y ahora toca compilarlo y probarlo en la PC. **Todavía fuera de `main`**. Después se pausa, a petición de Jean. Queda en la rama: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
+| 2. Modo creativo | `claude/project-thread-ndkre1` | `Juego_De_Jean_Erick/Saved/CR` | Pedido por Jean. En el panel F7: volar, elegir, mover, girar, cambiar de color, borrar y colocar piezas del mapa. También enviar un diseño al juego real. Los tres pasos están escritos y subidos, **sin compilar, sin probar y fuera de `main`**. Jean pidió ponerlo en `main` después de una compilación y pausarlo. |
 | 3. Pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | La cámara (criaturas que se desvanecen cuando la tapan), el icono y la imagen de inicio están escritos en la rama local, **sin compilar, sin probar y sin subir**. También cambia unas pocas palabras: en español, "Shift" pasa a "Turno". Incluye el arreglo de dos errores de ShaderMap del espacio, solo en DirectX 12. |
-| A la vez: Brasa, personaje nuevo de mucha resistencia (PROVISIONAL) | `claude/brasa-modelo`, desde `3fe063e` | | Jean aprobó el concepto. Se está haciendo el modelo. Todos sus archivos son nuevos y tiene su propio esqueleto. |
-| 4. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
+| 4. Brasa, personaje nuevo de mucha resistencia (PROVISIONAL) | `claude/brasa-modelo` | | El modelo ya está en `main` (`cf58676`). Falta importarlo en Unreal con su propio esqueleto `SK_Brasa`, los materiales y un salto por personaje en `MovimientoFilo.cpp`. Todavía no es jugable. |
+| 5. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
-El juego de escritorio está en `3f1a8ad` desde el 27-dic a las 23:55 (a las 00:21 el actualizador esperaba memoria para `3fe063e`; ahora le toca `a61bbeb`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
+El juego de escritorio está en `3f1a8ad` desde el 27-dic a las 23:55 (a las 00:21 el actualizador esperaba memoria para `3fe063e`; ahora le toca lo último de `main`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -144,7 +152,7 @@ El juego de escritorio está en `3f1a8ad` desde el 27-dic a las 23:55 (a las 00:
 | Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
 | Pulido final | `CamaraVeta.*`, `CamaraCriaturas.cpp` (nuevo), `PruebaVisor.inl` (nuevo, con una línea `#include` en `NaveTiendaBlockout.cpp`), `Tools/VisorFauna.py` (nuevo), `Content/Fauna/Visor` (materiales nuevos `M_Bestia_Visor` y `M_Aracnida_Visor`; los originales no cambian), `Sistema/LEEME.md`, `Build/Windows/Application.ico`, `Content/Splash/Splash.bmp`, `Arte/Marca/crear.py`, `Arte/Espacio` (`cielo.hlsl`, `Importar.py`, `LEEME.md`), `M_E_Boveda` y `M_E_Roca` en `Content/Restaurante/Espacio`, y una línea en `.gitattributes`. Solo unas palabras: `HudFilo.cpp` (no `SObjetoJE`), `MenuJuego.cpp`, `KitFilo.cpp` y `TextosEN.inl` |
 | Modo creativo | Nuevos: `CreativoJE.*`, `CreativoPanel.*`, `IslasJE.*`, `CreativoLista.inl`, `PruebaCreativo.inl`, `Tools/CrearMaterialesCreativo.py`, `Docs/Creativo.md`, `Content/Diseno` y, más adelante, `Content/Creativo`. Solo cambios pequeños: `InterfazJE.*`, `MenuJuego.cpp` (pestaña de vuelo en F7), `MovimientoFilo.*` (volar con F9), `JeanErickHerramientas.cpp`, `Config/DefaultGame.ini` y, para el segundo paso, quizá `TextosEN.inl` (filas propias) |
-| Brasa | Todo nuevo: `Arte/Brasa`, `Tools/MaterialBrasa.py` y, más adelante, `Content/Personajes/Brasa` |
+| Brasa | `Arte/Brasa`, `Tools/MaterialBrasa.py` y, más adelante, `Content/Personajes/Brasa` y el salto en `MovimientoFilo.cpp` |
 | **No es nuestro:** Vado | Lo lleva el Claude de Fred. Sus archivos están en [su sección](#claude-de-fred). No los toques. Tampoco cambies `Arte/Ronin/ronin.py` ni el esqueleto de `Arte/Archer/Tormenta` sin avisarle |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI`, `Saved/NR` y `Saved/CR`) y todas las `JuegoVeta9*` |
 
@@ -182,6 +190,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 28-dic | Modelo de Brasa (PROVISIONAL): cuerpo, escudo hecho con una puerta, texturas, esqueleto propio de 106 huesos y cuatro clips de salto. Solo añade `Arte/Brasa`. Revisado solo en Blender: no está importado en Unreal ni es jugable | `cf58676` | `Arte/Brasa/LEEME.md` |
 | 28-dic | Archer sostiene bien el arco: la cuerda queda hacia el cuerpo, el puño se cierra y la cuerda no cruza el brazo al soltar. Probado: compilación, 19 poses y `-PruebaPartida`, que pasó en la versión final después de dos intentos que agotaron el tiempo (mira el punto 13 de la lista de Astra). Sin probar: dos jugadores y la versión empaquetada | `a61bbeb` | `Arte/Archer/Arco/LEEME.md`, `-PruebaAgarre` |
 | 27-dic | Guía para jugadores nuevos en solitario: durante la primera cuota, los objetivos muestran un único paso siguiente y un rombo en pantalla marca el sitio con la distancia. Si queda fuera de la vista, se pega al borde con una flecha. Se oculta mientras atiendes un pedido en la cocina. Terminada y probada por su hilo sobre `88fedd4` | `5b94798` | `GuiaInicio.inl`, `Sistema/LEEME.md` |
 | 27-dic | Arco nuevo de Archer: la cuerda en reposo ya no atraviesa la madera. Probado en ese commit: compilación, `-PruebaPartida` y `-PruebaFilo`. Probado justo antes: las habilidades de Archer. Sin probar: dos jugadores y la versión empaquetada | `88fedd4` | `Arte/Archer/Arco/LEEME.md` |
