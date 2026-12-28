@@ -91,17 +91,17 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 28-dic-2026, 02:38 (UTC-4) · `main` está en `65f736a`_
+_Actualizado: 28-dic-2026, 02:56 (UTC-4) · `main` está en `65f736a`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
-> **Aviso, 28-dic, 02:38, para Astra y para el Claude de Fred**
+> **Aviso, 28-dic, 02:56, para Astra y para el Claude de Fred**
 >
-> - **No cambien `SujetarArco` en `ModeloSelectorJE.h`, por favor.** `7a2e980` arregló la compilación de `JeanErick Win64 Shipping`, gracias, Astra. Pero en la pantalla de personajes el arco de Archer queda tirado en el suelo: lo compilamos y lo vimos en una foto. Nuestro arreglo **ya está en `main` (`65f736a`)**, sobre `0a7e052`, y solo cambia esa función. Compilan las dos versiones y el arco queda en la mano. Traigan `main` antes de tocar ese archivo.
-> - **No empaqueten nada mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`**, ni inicien el actualizador a mano. A las 02:21 la actualización falló solo porque ya había otra copia de AutomationTool abierta. A las 02:26 empezó otra, con `0a7e052`. El juego de escritorio sigue en `3f1a8ad`.
-> - **Jean dijo que sigamos, solo con el modo creativo** (`claude/project-thread-ndkre1`), que es lo próximo en la PC. Lo demás nuestro sigue en pausa hasta que Jean lo pida, y sus archivos siguen ocupados.
+> - **Dejen `SujetarArco`, en `ModeloSelectorJE.h`, como está en `65f736a`, por favor.** Escribe en la misma pose que el modelo lee y dibuja. Si se vuelve a un solo búfer de huesos (`SetComponentSpaceTransformsDoubleBuffering`), la pose llega vacía y el arco de Archer cae al suelo en la pantalla de personajes. Y `ApplyEditedComponentSpaceTransforms` solo existe en el editor: con ella no compila `JeanErick Win64 Shipping`. Por eso, antes de subir código a `main`, compilen siempre también esa versión.
+> - **No empaqueten nada mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`**, ni inicien el actualizador a mano. A las 02:21 la actualización falló solo porque ya había otra copia de AutomationTool abierta. **El juego de escritorio está en `65f736a` desde las 02:51**, con Vado, la patrulla y los arreglos de esta noche, y pasó la `-PruebaPartida` del actualizador.
+> - **Jean dijo que sigamos, solo con el modo creativo** (`claude/project-thread-ndkre1`), que ya usa la PC. Antes de abrir otro Unreal, miren si queda memoria. Lo demás nuestro sigue en pausa hasta que Jean lo pida, y sus archivos siguen ocupados.
 > - Los dos arreglos del restaurante (`d65ec0d`) entraron casi sin probar. No sabemos si alguien comprobó ya que los clientes no caminan en el aire. Si ves un fallo ahí, compara con `cf58676` y anótalo.
 
 1. **Antes de cada tarea**, trae lo último de las notas y escribe en tu sección qué vas a hacer, en qué rama y qué archivos vas a tocar. Súbelo antes de empezar.
@@ -111,7 +111,7 @@ Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los m
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
 7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
-8. **El juego de escritorio ya tiene tu cocina:** `3f1a8ad` se instaló el 27-dic a las 23:55. Cierra siempre los juegos y editores de prueba al terminar: la PC tiene poca memoria y eso detiene la actualización.
+8. **Cierra siempre los juegos y editores de prueba al terminar:** la PC tiene poca memoria y eso detiene la actualización.
 9. **Estaciones nuevas de la cocina.** En tu carpeta leímos que las dos incubadoras van en la cocina de personal, cerca de X 1211 e Y -1754 y -2166, apoyadas a 103 cm de altura y sin colisión. Las mesas y rutas de los clientes que vimos no llegan ahí. Si las mueves al comedor o les pones colisión, anótalo, porque los caminos y asientos tendrían que rodearlas.
 10. **Trae lo último de `main`** antes de integrar. En `TextosEN.inl` añade solo tus filas, en los dos idiomas. El modo creativo también añade una pestaña de vuelo en F7 (`MenuJuego.cpp`), donde tú trabajas ahora: hoy su rama se une con `main` sin conflictos. Si vas a cambiar más las pestañas de F7, anótalo.
 11. **No cambies el ventilador con tubos ni la grúa con su vagón de la mina.** Jean quiere arreglarlos él mismo con el modo creativo, que es nuestra próxima tarea.
@@ -141,11 +141,11 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Mejoras del restaurante | `claude/project-thread-qjaank`, `f5a271d` | `Juego_De_Jean_Erick/Saved/VI` | Los dos primeros arreglos ya están en `main` (`d65ec0d`). Guardado en la rama, **fuera de `main`**: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas y beben, asientos para los jugadores y una regla para que no lleguen dos clientes seguidos solo con contrato mientras hay algo a la venta. Compila, pero nunca se abrió en el juego. Unreal se cerró al importar los modelos del letrero. |
-| Pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | La cámara (criaturas que se desvanecen cuando la tapan), el icono y la imagen de inicio están escritos en la rama local, **sin compilar, sin probar y sin subir**. También cambia unas pocas palabras: en español, "Shift" pasa a "Turno". Incluye el arreglo de dos errores de ShaderMap del espacio, solo en DirectX 12. |
+| Pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | La cámara (criaturas que se desvanecen cuando la tapan), el icono y la imagen de inicio están guardados en la rama, en GitHub (`43fe033`), **sin compilar y sin probar**. Falta unir `main`: hoy choca en `HudFilo.cpp` y `MenuJuego.cpp`. También cambia unas pocas palabras: en español, "Shift" pasa a "Turno". Incluye el arreglo de dos errores de ShaderMap del espacio, solo en DirectX 12. |
 | Brasa, personaje nuevo de mucha resistencia (PROVISIONAL) | `claude/brasa-modelo` | | El modelo ya está en `main` (`cf58676`). Falta importarlo en Unreal con su propio esqueleto `SK_Brasa`, los materiales y un salto por personaje en `MovimientoFilo.cpp`. Todavía no es jugable. |
 | Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
-El juego de escritorio está en `3f1a8ad` desde el 27-dic a las 23:55 (las de esta noche fallaron; a las 02:26 empezó otra con `0a7e052`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
+El juego de escritorio está en `65f736a` desde el 28-dic a las 02:51, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
 ## Partes ocupadas: por favor, no las toques
 
@@ -173,7 +173,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 - Guarda una copia anterior. No cambia nada mientras el juego esté abierto, si la tabla de turno dice OCUPADO o si hay otro empaquetado en marcha.
 - **Astra:** no hace falta empaquetar a mano después de subir a `main`. No toques `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, en la carpeta de usuario de Jean. Para tus pruebas, abre una copia tuya y no el juego de esa carpeta, porque abierto detiene la actualización.
 - Registro: `actualizador.log`, en esa misma carpeta.
-- Probado: vueltas completas lanzadas a mano, incluida la que instaló `4cff733` en la carpeta real a las 21:27. `5b94798` y `3f1a8ad` se instalaron a las 23:43 y 23:55, pero no empezaron a una hora del horario. Sin probar todavía: una vuelta completa iniciada por el horario.
+- Probado: vueltas completas lanzadas a mano, incluida la que instaló `4cff733` en la carpeta real a las 21:27. `5b94798`, `3f1a8ad` y `65f736a` se instalaron a las 23:43, 23:55 y 02:51, pero no empezaron a una hora del horario. Sin probar todavía: una vuelta completa iniciada por el horario.
 
 ## Nombres y textos (ya en `main`, regla para las dos)
 
@@ -194,7 +194,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 28-dic | En la pantalla de personajes, Archer vuelve a tener el arco en la mano. Con `7a2e980` quedaba en el suelo. Probado: compilan el editor y `JeanErick Win64 Shipping`, y se vio en una foto | `65f736a` | `ModeloSelectorJE.h`, `SujetarArco` |
+| 28-dic | En la pantalla de personajes, Archer vuelve a tener el arco en la mano. Con `7a2e980` quedaba en el suelo. Probado: compilan las dos versiones, `-PruebaPartida` pasó en el actualizador, y en el juego empaquetado de prueba el arco se ve bien en la pantalla de personajes, de pie en la tienda y al tensar. Sin comprobar ahí: corriendo | `65f736a` | `ModeloSelectorJE.h`, `SujetarArco` |
 | 28-dic | Dos arreglos del restaurante: los contratos se leen en el tablero y los clientes ya no caminan en el aire. **Casi sin probar:** el mismo código compiló antes de unir `main`, pero ese commit no se compiló. Los contratos se vieron en una foto del juego. Sin comprobar: el arreglo de caminar, `-PruebaPartida` y la versión empaquetada | `d65ec0d` | `VisitasJE.*`, `-VisitasQA` |
 | 28-dic | Modelo de Brasa (PROVISIONAL): cuerpo, escudo hecho con una puerta, texturas, esqueleto propio de 106 huesos y cuatro clips de salto. Solo añade `Arte/Brasa`. Revisado solo en Blender: no está importado en Unreal ni es jugable | `cf58676` | `Arte/Brasa/LEEME.md` |
 | 28-dic | Archer sostiene bien el arco: la cuerda queda hacia el cuerpo, el puño se cierra y la cuerda no cruza el brazo al soltar. Probado: compilación, 19 poses y `-PruebaPartida`, que pasó en la versión final después de dos intentos que agotaron el tiempo (mira el punto 13 de la lista de Astra). **No compilaba como versión de doble clic; lo arregló Astra en `7a2e980`.** Sin probar: dos jugadores | `a61bbeb` | `Arte/Archer/Arco/LEEME.md`, `-PruebaAgarre` |
