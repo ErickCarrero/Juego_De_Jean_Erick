@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 02:24 (UTC-4) · Vado en línea está en `main` desde `0a7e052`_
+_Actualizado: 28-dic-2026, 13:10 (UTC-4) · nuevo Paso doble de Vado en `main` (`6e4a00e`)_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -288,7 +288,6 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Nuevo Paso doble de Vado (tecla C), pedido por Fred el 28-dic** | rama `claude/project-thread-6lgf74` | La primera C abre un portal, la segunda abre otro donde esté Vado y los conecta, la tercera los cierra. Sin límite de tiempo ni de distancia. Sin compilar todavía. Tocamos `Vado.*`, `KitFilo.*`, `RedVeta.*` (solo puertas y `LlevarVado`), `JeanErick.cpp` (`VersionPatrulla` pasa a 3), `SelectorJE.inl`, `TextosEN.inl` y las pruebas de Vado |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
@@ -306,6 +305,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28-dic | **Paso doble de Vado (tecla C), nuevo por pedido de Fred (PROVISIONAL).** La primera C abre un portal delante de Vado; la segunda abre otro donde esté y los conecta; la tercera los cierra. No ataca, no tiene recarga (solo 0,5 s entre pulsaciones), ni límite de tiempo ni de distancia. Lo cruzan los dos jugadores en los dos sentidos y salen de frente por el otro portal (`Girar`). Se cierra al morir, al cambiar de personaje y al pasar entre mina, nave y tienda | `6e4a00e` | Editor y Shipping compilan. `-PruebaVado` 34 de 34; `-PruebaVadoMina` (nueva) con portales a 186 m; dos procesos con `-PktLag=60 -PktLoss=2`, Vado de anfitrión y de invitado, un pase limpio por pareja; sin retraso, dos Vado y entrada tardía; `-PruebaPartida` con Filo ok=1; `-PruebaFilo` termina. **Sin probar:** dos PC, mando, pantalla dividida y juego empaquetado |
 | 28-dic | **Vado en la patrulla en línea (PROVISIONAL)**, como anfitrión o invitado; puede haber dos Vado. `AExploradorVeta::Papel` es la clase (0 Filo, 1 Archer, 2 Vado; Brasa puede usar el 3) y `Arquero` sigue siendo `Papel==1`. `EsInvitado` sigue mandando en plaza y economía. El anfitrión decide daño, puertas y teletransporte. Las puertas son estado replicado (`PuertasVado`) y los efectos van por `VerVado`. Conserva F7, Iria y los nombres aliados | `0a7e052` | El editor compila. `-VadoRedQA` en dos procesos: Vado/Filo, Filo/Vado, Vado/Archer y Archer/Vado, tres con `-PktLag=60 -PktLoss=2`, bien y sin rebotes al cruzar puertas. Antes de unir `7a2e980` también pasaron dos Vado, entrada tardía y rechazo de otra versión. **Sin probar en este commit:** esas tres, `IrisDuoQA`, `PruebaDebugJE`, `RedCargaQA`, economía, `-PruebaVado`, `-PruebaFilo`, Archer, pantalla dividida, `-PruebaPartida`, Shipping y dos PC por internet |
 | 28-dic | Vado unido a `main` `04d51ae`, sin conflictos | `6d4de9f` | La misma unión compiló en el editor y pasó `-PruebaVado` 27 de 27 en la PC de Fred, que la está jugando. También pasan ahí `-PruebaFilo` y `-PruebaInterfaz -PruebaArcher`. `-PruebaPartida` también pasa (`ok=1`). Shipping: Vado no añade errores; saltando solo en local su línea del arco, todo lo demás compila. No se abrió esa versión |
 | 28-dic | **Vado jugable (PROVISIONAL).** El Aro se abre en dos portales y lo que entra por uno sale por el otro: Golpe lejano, Cierre, Caída, Desvío, Niebla, Paso doble, Encrucijada y la pasiva Rumbo. Ficha en español e inglés. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Foto de cada una: `Arte/Vado/Vado_habilidades.jpg`; código y diferencias con la lámina: `Docs/Vado.md` | `a37c36d` | `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`) sobre el mismo código en `e99be84`. Pantalla dividida, un poco antes de los últimos arreglos |
@@ -316,9 +316,13 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
+- **`VersionPatrulla` es ahora 3 (`6e4a00e`):** Fred y Jean necesitan los dos esta versión para jugar en línea.
+- `FPuertasVado` ya no tiene `Fin`: usa `Abiertas` (0, 1 o 2) y un frente por portal. `LlevarVado` y `Trasladar` llevan un giro.
+- Paso doble no envía `Evento.UsarHabilidad`: sin recarga activaría gratis los objetos que reaccionen a ese evento. Si hacen uno, ténganlo en cuenta.
+- Los portales de Vado permiten saltarse camino dentro de la mina. Si ponen zonas cerradas o cargas que haya que llevar andando, cuenten con eso.
 - **Primera partida en línea con Vado entre dos PC (28-dic, 02:35 a 02:41, UTC-4), con `0a7e052`:** Vado de anfitrión y Archer de invitado, por Epic. El registro del anfitrión no muestra cierres, desconexiones ni rechazo de versión. Falta saber cómo se vio en la otra pantalla. Sin probar entre dos PC: Vado de invitado y dos Vado.
 - **Vado en línea ya está en `main` (`0a7e052`).** Fred y Jean lo van a probar juntos: los dos necesitan el mismo commit. Unan `main` antes de volver a tocar `RedVeta.*`.
-- Si cambian lo que se replica en la patrulla, suban `VersionPatrulla` en `JeanErick.cpp` (hoy 2): el juego rechaza a quien tenga otro número.
+- Si cambian lo que se replica en la patrulla, suban `VersionPatrulla` en `JeanErick.cpp` (hoy 3): el juego rechaza a quien tenga otro número.
 - Para horas del anfitrión usen `AExploradorVeta::HoraServidor()`: la de `GameState` llegaba hasta 2,8 s tarde a quien acababa de cargar el mapa.
 - `UKitFilo::TickComponent` termina pronto si el cuerpo no tiene control en ese PC; ahí solo avanzan los efectos de Vado.
 - Hay una línea nuestra en `HudFilo.cpp` (nombre aliado) y otra en `ModeloSelectorJE.h` (`It->Papel`).
