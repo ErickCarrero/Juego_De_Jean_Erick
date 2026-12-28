@@ -1545,7 +1545,7 @@ FString ANaveTiendaBlockout::InventarioSeguro() const
 		if (It->EstaCargada() || It->bEnJaula || It->GetOwner()) continue;
 		const FVector Pos=It->GetActorLocation();
 		const FVector Local=GetActorTransform().InverseTransformPosition(Pos);
-		if (((FMath::Abs(Local.X)<Largo*.5 && FMath::Abs(Local.Y)<Ancho*.5) || (Local.X>-165 && Local.X<1335 && Local.Y<-1300 && Local.Y>-2700)) && Local.Z>-10 && Local.Z<550)
+		if (((FMath::Abs(Local.X)<Largo*.5 && FMath::Abs(Local.Y)<Ancho*.5) || (EnSalaCocina(Local) && Local.Y<-1300)) && Local.Z>-10 && Local.Z<550)
 			Agregar(*It,TEXT("S")+Local.ToString());
 		else if (Base.IsValid() && FVector::DistSquared(Pos,Base->GetActorLocation())<FMath::Square(2400.))
 			Agregar(*It,TEXT("N")+Base->GetActorTransform().InverseTransformPosition(Pos).ToString());
@@ -2372,6 +2372,8 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 				CocinaJE::Despachar(FilaSolo);
 			}
 			for(const auto& C:Clientes) if(C.IsValid() && C->EsperandoCobro()) { Cobrar(); break; }
+			static int32 EnAire=0;
+			EnAire+=VQ->MedirPies();
 			// -SeguirVisita=<id> (0: el autoservicio) -Lado=<grados> -Lejos=<cm>: cámara al hombro y una foto cada segundo y medio.
 			static int32 Sigue=-1;
 			static float Foto=0,Lado=-35,Lejos=330;
@@ -2398,7 +2400,7 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 			}
 			if(VQ->Terminadas>=9 || World->GetTimeSeconds()>Limite)
 			{
-				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());
+				UE_LOG(LogTemp,Display,TEXT("VISITAS_QA_FIN ok=%d aire=%d pies=%d terminadas=%d servidos=%d lleno=%d hora=%.1f"),VQ->Terminadas>=9 && !EnAire && VQ->PiesMedidos,EnAire,VQ->PiesMedidos,VQ->Terminadas,ServidosSolo,Lleno,World->GetTimeSeconds());
 				GEngine->Exec(World,TEXT("quit"));
 			}
 		}
@@ -2812,11 +2814,14 @@ void ANaveTiendaBlockout::ColocarHojas()
 	for (int32 i = 0; i < Hojas.Num(); ++i)
 	{
 		const float X = (i - (Hojas.Num() - 1) * 0.5f) * 160.f;
-		Hojas[i]->SetRelativeLocation(FVector(X, YT + 13.f, 225.f));
-		Hojas[i]->SetRelativeRotation(FRotator(0.f, (i - 1) * 2.f, (i % 2 ? 2.f : -1.5f)));
+		// Papel y texto comparten el mismo giro: se ladean sobre la pared, sin que una orilla se hunda en ella ni tape las letras.
+		const FQuat Frente = FRotator(0.f, 90.f, i % 2 ? 2.f : -1.5f).Quaternion();
+		const FVector Donde(X, YT + 36.f, 225.f);
+		Hojas[i]->SetRelativeLocation(Donde);
+		Hojas[i]->SetRelativeRotation(Frente * FRotator(0.f, -90.f, 0.f).Quaternion());
 		Hojas[i]->SetRelativeScale3D(FVector(1.30f, 0.02f, 1.60f));
-		TextosHojas[i]->SetRelativeLocation(FVector(X, YT + 15.f, 225.f));
-		TextosHojas[i]->SetRelativeRotation(FRotator(0.f, 90.f, (i % 2 ? 2.f : -1.5f)));
+		TextosHojas[i]->SetRelativeLocation(Donde + FVector(0.f, 2.f, 0.f));
+		TextosHojas[i]->SetRelativeRotation(Frente);
 		TextosHojas[i]->SetRelativeScale3D(FVector(1.f));
 		Hojas[i]->SetVisibility(bDecoracion);
 		TextosHojas[i]->SetVisibility(bDecoracion);
@@ -3489,7 +3494,7 @@ void ANaveTiendaBlockout::RotularCocina(uint8 Fase,int Segundos,int Plato,AChara
 void ANaveTiendaBlockout::DespejarCocina()
 {
 	// El nivel ThirdPerson conserva rampas de prueba justo detrás del mamparo.
-	const FBox VolumenCocina=FBox(FVector(-150,-2670,0),FVector(1320,-1350,510)).TransformBy(GetActorTransform());
+	const FBox VolumenCocina=FBox(FVector(-1165,-2670,0),FVector(1320,-1350,510)).TransformBy(GetActorTransform());
 	for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
 	{
 		auto* C=It->GetStaticMeshComponent();
@@ -3616,6 +3621,7 @@ void ANaveTiendaBlockout::MontarCocina()
 	FActorSpawnParameters Params;
 	Params.Owner=this;
 	Cocina=GetWorld()->SpawnActor<ACocinaViva>(ACocinaViva::StaticClass(),GetActorTransform(),Params);
+	if(Cocina.IsValid() && Restaurante.IsValid()) Cocina->MontarDespiece();
 	if(Cocina.IsValid()) Cocina->AttachToActor(this,FAttachmentTransformRules::KeepWorldTransform);
 }
 
@@ -3764,9 +3770,12 @@ void ANaveTiendaBlockout::BeginPlay()
 			for(int S:{-1,1})
 			{
 				const float X=585+S*750;
-				for(int J=0;J<3;++J)
-					PiezaF9(TEXT("F9Mamparo"),X+S*22,-1540-460*J,0,S>0?0:180,FVector(1,.94,1));
-				Forja::Limite(this,FVector(X,-2000,264),FVector(25,1380,528));
+				if(S>0 || !Restaurante.IsValid())
+				{
+					for(int J=0;J<3;++J)
+						PiezaF9(TEXT("F9Mamparo"),X+S*22,-1540-460*J,0,S>0?0:180,FVector(1,.94,1));
+					Forja::Limite(this,FVector(X,-2000,264),FVector(25,1380,528));
+				}
 				Forja::Limite(this,FVector(585+S*458,-1330,264),FVector(584,40,528));
 				PiezaF9(TEXT("F9Mamparo"),585+S*458,-1360,0,90,FVector(1,1.18,1));
 			}
@@ -3789,8 +3798,11 @@ void ANaveTiendaBlockout::BeginPlay()
 			Forja::Limite(this,FVector(585,-2000,-10),FVector(1500,1400,24));
 			Forja::Limite(this,FVector(585,-2000,524),FVector(1500,1400,24));
 			PiezaF9(TEXT("F9Letrero"),585,-1240,420,-90,FVector(1,.83,1));
-			PiezaF9(TEXT("F9Caja"),-65,-1990,0,180,FVector(1,1.55,1));
-			Forja::Limite(this,FVector(-65,-1990,55),FVector(135,780,110));
+			if(!Restaurante.IsValid())
+			{
+				PiezaF9(TEXT("F9Caja"),-65,-1990,0,180,FVector(1,1.55,1));
+				Forja::Limite(this,FVector(-65,-1990,55),FVector(135,780,110));
+			}
 		}
 		// Los dos lados de cada arco delimitan los huecos de estantes, jardines y bodega.
 		constexpr float Ejes[]={365,810,1225,1435,1965};
