@@ -92,6 +92,8 @@ private:
 	// Brazo del arco: porte, muñeca y dedos (ArcoVisualJE::Sujetar).
 	TMap<FName,FBoneReference> BrazoArco;
 	bool bArcoListo = false;
+	// Amplitud, fase de la zancada filtrada y arrastre del peso en la muñeca.
+	float PasoArco=0.f, VaivenArco=0.f, InerciaArco=0.f, RespiracionArco=0.f;
 	float MetaArco[3] = {0,0,0}, PesoArco[3] = {0,0,0};
 	FVector Blanco = FVector::ZeroVector;
 	FQuat GiroArco = FQuat::Identity;
