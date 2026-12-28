@@ -151,10 +151,25 @@ bool ANaveTiendaBlockout::PrepararRestauranteQA(APlayerController* PC)
 			break;
 		case 6: // el auto llega y pide solo
 			PC2->SetControlRotation(FRotator(-6,GetActorRotation().Yaw-90,0));
-			if(Restaurante->EsperaPedido() && FilaSolo.X>0) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventanilla.png"),true,false); Anotar(TEXT("auto_en_la_ventanilla"),true); }
+			if(Restaurante->EsperaPedido() && FilaSolo.X>0) { Anotar(TEXT("auto_en_la_ventanilla"),true); }
 			else if(E->Reloj>45) Anotar(TEXT("auto_en_la_ventanilla"),false);
 			break;
-		case 7: if(E->Reloj<.6f) break; E->Saldo=Creditos; FaseSolo=3; AtenderPedido(C,true,false);
+		case 7:
+			if(E->Reloj<.6f) break;
+			if(E->Punto!=-1)
+			{
+				E->Punto=-1;
+				TArray<FString> FilasHud;
+				if(!EnRestaurante(C) || (FilaSolo.X>=15 && CartaSolo.ParseIntoArrayLines(FilasHud,true)<4))
+				{
+					UE_LOG(LogTemp,Error,TEXT("RESTAURANTE_QA pedido incompleto"));
+					++E->Fallos;
+				}
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Ventanilla.png"),true,false);
+				break;
+			}
+			if(E->Reloj<1.f) break;
+			E->Saldo=Creditos; FaseSolo=3; AtenderPedido(C,true,false);
 			Anotar(TEXT("entrega"),Creditos>E->Saldo && !FaseSolo && !Restaurante->EsperaPedido()); break;
 		case 8: if(E->Reloj<9) break; Anotar(TEXT("clientes"),Clientes.Num()+Comensales.Num()>0); C->TeleportTo(PuntoLocal(FVector(-7600,0,-900)),GetActorRotation()); break;
 		case 9: if(E->Reloj<1) break; Anotar(TEXT("rescate"),FMath::Abs(L.X+2900)<200 && L.Z>0); break;

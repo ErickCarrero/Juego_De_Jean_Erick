@@ -2969,10 +2969,9 @@ void ANaveTiendaBlockout::AnimarHoja(float DeltaSeconds)
 	}
 }
 
-FString ANaveTiendaBlockout::EconomiaHud(bool ConCocina) const
+FString ANaveTiendaBlockout::EconomiaHud() const
 {
 	FString SaldoHud=JE_FORMATO("Créditos %d   ·   Cuota %d/%d", "Credits %d   ·   Quota %d/%d",Creditos,VentasCiclo,MetaCiclo());
-	if(ConCocina && !CartaSolo.IsEmpty()) SaldoHud+=TEXT("\n")+CartaSolo;
 	return SaldoHud;
 }
 
