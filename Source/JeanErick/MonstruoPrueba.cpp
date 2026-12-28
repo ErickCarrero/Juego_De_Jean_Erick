@@ -618,6 +618,11 @@ FName AMonstruoPrueba::ClaveAjustes() const
 	return RangoVeta==ETipoEnemigoJE::Jefe ? FName(TEXT("Iria")) : RangoVeta==ETipoEnemigoJE::MiniJefe ? FName(TEXT("Centinela")) : FName(TEXT("Acechador"));
 }
 
+namespace
+{
+	constexpr float AnticipacionVeta(bool Aire) { return Aire ? .95f : .91f; }
+}
+
 void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 {
 	Dd->Nombre = FText::FromString(TEXT("Acechador de veta"));
@@ -665,6 +670,8 @@ void AMonstruoPrueba::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		Dd->Memoria=Aire ? 7.f : 6.f;
 		Dd->Territorio=Aire ? 6000.f : 4200.f;
 		Dd->DistanciaTirador=Aire ? .58f : .62f;
+		// La aguja sigue mejor una carrera constante. La escoria deja más margen al cruzar.
+		Dd->Punteria=AnticipacionVeta(Aire);
 		FAtaqueEnemigoJE Tiro;
 		Tiro.Nombre=Aire ? TEXT("Aguja de cuarzo") : TEXT("Escoria");
 		Tiro.Forma=EFormaAtaqueEnemigoJE::Frontal;
@@ -1311,8 +1318,57 @@ void AMonstruoPrueba::AlEmpezarAtaque(const FAtaqueEnemigoJE& A)
 		SetActorRotation(FRotator(0,(BlancoVeta-GetActorLocation()).Rotation().Yaw,0));
 	}
 }
+namespace
+{
+	// Intersección a velocidad constante, limitada a la vida y alcance del proyectil.
+	// Acotar la velocidad evita proyectar un impulso de esquiva o caída durante todo el vuelo.
+	FVector AnticiparVeta(const FVector& Delta, FVector Velocidad, double Rapidez, double Alcance, double Precision)
+	{
+		Velocidad.Z=0.;
+		const FVector V=Velocidad.GetClampedToMaxSize(FMath::Min(600.,.94*Rapidez));
+		const double A=Rapidez*Rapidez-V.SizeSquared();
+		const double B=FVector::DotProduct(Delta,V);
+		const double T=(B+FMath::Sqrt(B*B+A*Delta.SizeSquared()))/A;
+		return V*(FMath::Min(T,Alcance/Rapidez)*FMath::Clamp(Precision,0.,1.));
+	}
+}
+
 void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 {
+#if !UE_BUILD_SHIPPING
+	static const bool PruebaTiro=FParse::Param(FCommandLine::Get(),TEXT("PruebaTrayectoria"));
+	static bool Medido=false;
+	if(PruebaTiro && !Medido && UsaProyectilVeta())
+	{
+		Medido=true;
+		const FVector Delta(600,0,-80);
+		int32 Fallos=0;
+		for(const FVector& V : {FVector::ZeroVector,FVector(0,400,0),FVector(0,-400,0),FVector(330,0,0),FVector(-420,180,0)})
+		{
+			const FVector Acierto=AnticiparVeta(Delta,V,950.,1320.,1.);
+			const double T=(Delta+Acierto).Size()/950.;
+			if(!Acierto.Equals(V*T,.01) || !AnticiparVeta(Delta,V,950.,1320.,0.).IsNearlyZero()) ++Fallos;
+		}
+		const FVector Salto=AnticiparVeta(Delta,FVector(0,3500,1300),850.,400.,1.);
+		if(Salto.ContainsNaN() || Salto.Z!=0. || Salto.Size()>600.*400./850.+.01) ++Fallos;
+		// En Normal, un trote lateral constante debe quedar dentro de la cápsula.
+		// Un cambio de sentido tras el disparo debe permitir salir de la trayectoria.
+		for(bool Aire : {false,true})
+		{
+			const double RapidezQA=Aire?950.:850.;
+			const FVector Carrera(0,600,0);
+			const FVector Inicio(Aire?900.:550.,0,-70.);
+			const FVector PuntoQA=Inicio+AnticiparVeta(Inicio,Carrera,RapidezQA,Aire?1320.:1090.,AnticipacionVeta(Aire));
+			const FVector Tiro=PuntoQA.GetSafeNormal()*RapidezQA;
+			const double VueloQA=Inicio.X/Tiro.X;
+			const double Error=(Inicio+Carrera*VueloQA-Tiro*VueloQA).Size();
+			const double Giro=(Inicio+Carrera*(.5-VueloQA)-Tiro*VueloQA).Size();
+			if(Error>50. || Giro<100.) ++Fallos;
+			UE_LOG(LogTemp,Display,TEXT("TRAYECTORIA_QA aire=%d error_cm=%.1f giro_cm=%.1f"),Aire,Error,Giro);
+		}
+		UE_LOG(LogTemp,Display,TEXT("TRAYECTORIA_QA fallos=%d"),Fallos);
+	}
+#endif
 	if(A.bLlama) { LlamarCrias(); return; }
 	if(A.bEsquirla)
 	{
@@ -1342,9 +1398,23 @@ void AMonstruoPrueba::AlGolpear(const FAtaqueEnemigoJE& A)
 		const FVector Ahora=Presa->GetActorLocation();
 		if(!GetWorld()->LineTraceTestByChannel(Boca,Ahora,ECC_Visibility,Q))
 		{
-			const double VueloEstimado=FMath::Min(.64,FVector::Dist(Boca,Ahora)/Rapidez);
-			const FVector Previsto=Ahora+Presa->GetVelocity().GetClampedToMaxSize(590.)*VueloEstimado*FMath::Min(1.f,D()->Punteria*DificultadJE::Actual().Punteria);
-			BlancoVeta=GetWorld()->LineTraceTestByChannel(Boca,Previsto,ECC_Visibility,Q) ? Ahora:Previsto;
+			const FVector Adelanto=AnticiparVeta(Ahora-Boca,Presa->GetVelocity(),Rapidez,A.AlcanceGolpe,
+				D()->Punteria*DificultadJE::Actual().Punteria);
+			BlancoVeta=Ahora;
+			// No anticipar al otro lado de una pared ni dirigir el centro del tiro por una
+			// rendija más estrecha que el proyectil. Si hace falta, acortar la anticipación.
+			if(!Adelanto.IsNearlyZero())
+			{
+				const FCollisionShape Bola=FCollisionShape::MakeSphere(13.f);
+				for(double Fraccion : {1.,.5,.25})
+				{
+					const FVector Punto=Ahora+Adelanto*Fraccion;
+					if(GetWorld()->SweepTestByChannel(Ahora,Punto,FQuat::Identity,ECC_Visibility,Bola,Q) ||
+						GetWorld()->SweepTestByChannel(Boca,Punto,FQuat::Identity,ECC_Pawn,Bola,Q)) continue;
+					BlancoVeta=Punto;
+					break;
+				}
+			}
 		}
 	}
 	if(HasAuthority() && GetNetMode()!=NM_Standalone) MostrarDisparo(Boca,BlancoVeta,A.AlcanceGolpe);

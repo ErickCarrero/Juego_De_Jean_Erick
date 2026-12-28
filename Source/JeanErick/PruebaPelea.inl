@@ -46,6 +46,9 @@
 		FParse::Value(FCommandLine::Get(),TEXT("PeleaParte="),Parte);
 		const bool Multitud=Parte==4;
 		for(int32 I=0;I<R->Casos.Num();++I) if(I==9 ? !Multitud : Multitud || (I==8)!=(Parte==3) || (Parte<3 && Parte>0 && (I<4)!=(Parte==1))) R->Casos[I].Veces=0;
+		// -PeleaTiro repite los dos ejercicios laterales sin las peleas previas.
+		if(FParse::Param(FCommandLine::Get(),TEXT("PeleaTiro")) && !Multitud && Parte!=3)
+			for(auto& Caso:R->Casos) Caso.Veces=FString(Caso.Nombre).StartsWith(TEXT("Punteria"))?3:0;
 		Base->FijarMundoActual(ANaveBase::MundoMinas);
 		Planeta->MostrarNave(true);
 		const bool Arquero=FParse::Param(FCommandLine::Get(),TEXT("PeleaArcher"));
@@ -209,6 +212,8 @@
 				const bool Muerto=K->EstaMuerto();
 				if(Muerto || !Blanco || T-R->Inicio>Caso.Limite)
 				{
+					if(Blanco && !Muerto && Caso.Ataca && !Multitud)
+						FotoViaje(FString::Printf(TEXT("Limite_%s_%d"),Caso.Nombre,R->Vez));
 					Soltar();
 					auto& C=R->Cuentas[R->Caso];
 					const int32 G=K->GolpesRecibidos-R->Golpes0;
