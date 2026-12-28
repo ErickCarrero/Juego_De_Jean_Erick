@@ -1,4 +1,5 @@
 #include "InterfazJE.h"
+#include "ArcoVisualJE.h"
 #include "Sistema/DificultadJE.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/DirectionalLight.h"
@@ -30,6 +31,7 @@
 #include "HudFilo.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "PoseVado.h"
 #include "KitFilo.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Components/CapsuleComponent.h"
@@ -1359,6 +1361,9 @@ void UInterfazJE::PrepararPrueba()
 		return;
 	}
 #endif
+#if !UE_BUILD_SHIPPING
+#include "PruebaVado.inl"
+#endif
 	if(HayParametro(TEXT("PruebaArcher")))
 	{
 		En(1.6f,[Ver](){ Ver(EPantallaMenu::Personajes); });
@@ -1484,7 +1489,7 @@ void UInterfazJE::PrepararPrueba()
 					FVector Meta;
 					if(!Kit() || !Kit()->BlancoVisual(Meta)) return;
 					auto* M=Kit()->Personaje()->GetMesh();
-					const FVector A=FMath::Lerp(M->GetSocketLocation(TEXT("middle_01_l")),M->GetSocketLocation(TEXT("thumb_03_l")),.49);
+					const FVector A=ArcoVisualJE::Empunadura(*M);
 					const FVector D=(A-M->GetSocketLocation(TEXT("middle_01_r"))).GetSafeNormal();
 					UE_LOG(LogTemp,Display,TEXT("PUNTERIA %d real=%.2f meta=%.2f error=%.2f"),Pitch,D.Rotation().Pitch,(Meta-A).Rotation().Pitch,FMath::RadiansToDegrees(FMath::Acos(D.Dot((Meta-A).GetSafeNormal()))));
 					Foto(*FString::Printf(TEXT("Mira%d"),Pitch));

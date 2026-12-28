@@ -2,7 +2,7 @@
 
 ![Vado](Vado_vistas.jpg)
 
-Tercer personaje (PROVISIONAL: nombre, habilidades y cifras). Fred y Jean aprobaron el aspecto el 27 de diciembre de 2026. Ya está importado en `/Game/Personajes/Vado` ([comparación con la lámina](Vado_unreal.jpg)). Todavía no se puede elegir en el juego: falta programar su kit.
+Tercer personaje (PROVISIONAL: nombre, habilidades y cifras). Fred y Jean aprobaron el aspecto el 27 de diciembre de 2026. Ya está importado en `/Game/Personajes/Vado` ([comparación con la lámina](Vado_unreal.jpg)). Se elige en Personajes. Habilidades y prueba: [Vado](../../Docs/Vado.md).
 
 Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `Sesgo` y `Onda` que mueve `UKitFilo::MoverManto`, así que admite las animaciones actuales.
 
@@ -14,7 +14,9 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 | `postura.py` | `Vado_Reposo`: su postura propia, con la mano sobre el Aro. Se corre después de `vado.py` |
 | `montaje.py` | `Vado_unreal.jpg`: la lámina junto a las fotos del motor |
 | `carrera.py` | `Vado_Carrera`: carrera rápida erguida, con el Aro en la espalda y los brazos libres. Se corre después de `vado.py` |
-| `ImportarVado.py` | Importa todo en `/Game/Personajes/Vado`. `-SoloMaterial` deja las mallas como están |
+| `golpes.py` | Las poses de combate (`Vado_Quieto`, `Golpe`, `GolpeIzq`, `Cierre`, `Escudo`, `Abre`, `Encrucijada`, `Caida`, `Impacto`, `Niebla`), los dos puños y los jirones. Se corre después de `vado.py` |
+| `insignias.py` | Los emblemas `T_Hab_V_*` y el retrato `Content/Slate/Patrulla_Vado.png` |
+| `ImportarVado.py` | Importa todo en `/Game/Personajes/Vado`. `-SoloMaterial` deja las mallas como están y `-SoloGolpes` trae solo lo de `golpes.py` e `insignias.py` |
 | `Tools/MaterialVado.py` | `MI_VadoAnime`, `M_VadoLinea`, `M_VadoNiebla` (translúcido) y `M_VadoPortal` |
 
 ## Piezas
@@ -23,6 +25,8 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 - `SM_VadoAro`: el Aro cerrado, de un metro. En la espalda va unido a `spine_04`.
 - `SM_VadoAroMitad`: uno de los dos aros abiertos. Su eje es Z.
 - `SM_VadoPortal`: el fondo del portal, con el mismo centro y eje que la mitad. Se escala con ella para el Paso doble.
+- `SM_VadoPuno` y `SM_VadoPunoIzq`: antebrazo y puño que salen por un aro. Origen en el codo y puño hacia +X.
+- `SM_VadoBruma`: jirones cobrizos para el borde de un aro.
 - `SM_VadoAguja`: la aguja de la cara, suelta para poder girarla. Gira sobre su Z y apunta a +Y. Va en `head`, en la posición del visor que `vado.py` escribe en el registro (`VISOR`, en metros).
 
 El sombreado sigue la lámina aprobada: luz solo donde la forma mira a la lámpara, sombra honda casi negra y tinta gruesa. Compara siempre con `Vado_lamina.jpg`.
@@ -40,9 +44,9 @@ UnrealEditor-Cmd.exe "$PWD/JeanErick.uproject" -run=pythonscript -AllowCommandle
 Busca `VADO_OK` en los dos casos. Las fotos de `revisar.py` imitan los materiales del juego; el acabado final se comprueba en Unreal.
 
 Si cambia `ronin.py`, vuelve a generar a Vado y revísalo: comparte sus funciones.
-Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades. Con `-VadoPose` se queda en `Vado_Reposo`; con `-VadoCorre` repite `Vado_Carrera`. El juego todavía no la usa al correr: falta hacerlo elegible.
+Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA`, o la prueba de `Docs/Vado.md`.
 
 ## Pendiente
 
-- La carrera ninja y la voltereta de Filo no le van. `Vado_Carrera` ya está revisada en el motor, pero falta usarla al jugar y darle esquiva propia.
+- En `Vado_Impacto` el puño queda a la altura de la rodilla: los brazos no llegan al suelo en esa postura.
 - El humo del casco sigue a la cabeza y a las formas de la capa. No tiene física.

@@ -32,7 +32,7 @@ public:
 		const float Actual=Secundaria && R?R->Salud:K->VidaActual();
 		const float Max=FMath::Max(1.f,Secundaria && R?R->SaludMaxima:K->VidaMaxima());
 		const float V=FMath::Clamp(Actual/Max,0.f,1.f);
-		const FLinearColor Acento=Archer?FLinearColor(.70f,.43f,1.f):EstiloUI::Ambar;
+		const FLinearColor Acento=!R && K->EsVado()?FLinearColor(.18f,.88f,.78f):Archer?FLinearColor(.70f,.43f,1.f):EstiloUI::Ambar;
 		const FLinearColor Tinta=V<=.3f ? FLinearColor(.76f,.041f,.022f) :
 			V<=.6f ? FLinearColor(.78f,.29f,.016f) : FLinearColor(.015f,.44f,.33f);
 		const FVector2f T(ComputeDesiredSize(1.f));
@@ -55,12 +55,12 @@ public:
 		};
 
 		const float H=T.Y-6, X=H+14, W=T.X-X-12;
-		const auto* Cara=Caras+(Archer?1:0);
+		const auto* Cara=Caras+(!R && K->EsVado()?2:Archer?1:0);
 		const FVector2f Centro(T.Y*.5f,T.Y*.5f);
 		if(Cara->GetResourceObject())
 		{
 			// Recorte circular en las UV. El filete exterior conserva el color de la clase.
-			const int I=Archer?1:0;
+			const int I=int(Cara-Caras);
 			auto& Recurso=Recursos[I];
 			if(!Recurso.IsValid()) Recurso=FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Cara,FVector2f(H,H),1.f);
 			TArray<FVector2f> Borde;
@@ -97,7 +97,9 @@ public:
 		if(R && IsValid(R->Cuerpo))
 			if(auto* Estado=R->Cuerpo->GetPlayerState())
 				if(!Estado->GetPlayerName().IsEmpty()) Nombre=Estado->GetPlayerName();
-		const bool Alias=!Nombre.Equals(Archer?TEXT("Archer"):TEXT("Filo"),ESearchCase::IgnoreCase);
+		const bool Niebla=!R && K->EsVado();
+		if(Niebla) Nombre=TEXT("Vado");
+		const bool Alias=!Niebla && !Nombre.Equals(Archer?TEXT("Archer"):TEXT("Filo"),ESearchCase::IgnoreCase);
 		const FString PV=FString::Printf(TEXT("%d / %d"),FMath::CeilToInt(Actual),FMath::RoundToInt(Max));
 		if(Secundaria)
 		{
@@ -106,7 +108,7 @@ public:
 		}
 		else
 		{
-			const TCHAR* Clase=Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN"));
+			const FString Clase=Niebla?IdiomaJE::Tr(TEXT("NIEBLA")):FString(Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN")));
 			const float Ancho=Alias?133.f:94.f;
 			Texto(X,20,W-Ancho-6,Alias?Nombre:Nombre.ToUpper(),18,FLinearColor::White,0);
 			Texto(X+W-Ancho,20,Ancho,Clase,12,Acento,1);
@@ -127,7 +129,7 @@ public:
 		return Capa+7;
 	}
 private:
-	mutable FSlateResourceHandle Recursos[2];
+	mutable FSlateResourceHandle Recursos[3];
 	const FSlateBrush* Caras=nullptr;
 	bool Secundaria=false;
 	TAttribute<UKitFilo*> Fuente;

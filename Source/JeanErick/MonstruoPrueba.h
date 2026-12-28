@@ -60,6 +60,7 @@ protected:
 	virtual bool PuedeUsar(const FAtaqueEnemigoJE& A) const override;
 	virtual bool Firme() const override { return Despegando() || Tiempo<HastaFirme; }
 	virtual void CancelarProyectil() override;
+	virtual int32 TragarDisparos(const FVector& Centro,const FVector& Frente,float Radio,float& Dano) override;
 	FVector BlancoVeta=FVector::ZeroVector, VelVeta=FVector::ZeroVector;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MostrarDisparo(FVector_NetQuantize10 Boca,FVector_NetQuantize10 Blanco,float Alcance);

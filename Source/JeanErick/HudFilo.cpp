@@ -184,6 +184,8 @@ namespace
 		TAttribute<FVector> Sitio;
 	};
 
+#include "RumboVado.inl"
+
 	/** Solo aparece al cargar, durante la defensa perfecta y al confirmar un impacto. */
 	class SIndicadoresVeta : public SLeafWidget
 	{
@@ -461,13 +463,14 @@ namespace
 			Icono = InArgs._Icono;
 			Fuente=InArgs._Fuente;
 			static const TCHAR* Nombres[]={TEXT("Corte"),TEXT("Ruptura"),TEXT("Guardia"),TEXT("Rodar"),TEXT("Paso"),TEXT("Corona"),TEXT("Picada"),TEXT("Arco"),TEXT("Daga")};
-			for(int32 J=0;J<2;++J)
+			static const TCHAR* NombresVado[]={TEXT("V_Golpe"),TEXT("V_Cierre"),TEXT("V_Desvio"),TEXT("V_Niebla"),TEXT("V_Paso"),TEXT("V_Cruce"),TEXT("V_Caida")};
+			for(int32 J=0;J<3;++J)
 			{
 				const int32 Id=static_cast<int32>(Icono);
-				const FString Ruta=J && Icono==EIconoHabilidadFilo::Esquivar ? FString(TEXT("U_Carcaj"))
+				const FString Ruta=J==2 ? FString(NombresVado[FMath::Min(Id,6)]) : J && Icono==EIconoHabilidadFilo::Esquivar ? FString(TEXT("U_Carcaj"))
 					: FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id<2 ? Id+7 : Id];
 				const TCHAR* N=*Ruta;
-				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
+				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),J==2 ? TEXT("Vado") : TEXT("Siro"),N,N)));
 				Pincel[J].SetResourceObject(Imagen[J].Get());
 				Pincel[J].DrawAs=ESlateBrushDrawType::Image;
 			}
@@ -493,7 +496,7 @@ namespace
 			Caja(Capa + 1, FVector2f(2.f, 2.f), T - FVector2f(4.f, 4.f), EstiloUI::Redondo(), Activa.Get(false) ? FLinearColor(0.52f,0.16f,0.028f) : EstiloUI::Oscuro);
 
 			const int32 J=Fuente.IsValid() && Fuente->EsArcher() ? 1 : 0;
-			Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[J],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
+			Caja(Capa+2,FVector2f(3,3),T-FVector2f(6,6),&Pincel[Fuente.IsValid() ? Fuente->IdPersonaje() : 0],bLista ? FLinearColor::White : FLinearColor(.36f,.39f,.48f));
 			if(J && Icono==EIconoHabilidadFilo::Esquivar)
 			{
 				const bool Fuego=Fuente->UsaFuego();
@@ -522,8 +525,8 @@ namespace
 
 	private:
 		TWeakObjectPtr<UKitFilo> Fuente;
-		TStrongObjectPtr<UTexture2D> Imagen[2];
-		FSlateBrush Pincel[2];
+		TStrongObjectPtr<UTexture2D> Imagen[3];
+		FSlateBrush Pincel[3];
 		EIconoHabilidadFilo Icono = EIconoHabilidadFilo::Combo;
 		float Lado = 64.f;
 		TAttribute<float> Falta;
@@ -888,7 +891,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	for (const ERanuraEquipoJE R : RanurasHud)
 	{
 		const UDatosEquipoJE* P = Equipo ? Equipo->EnRanura(R) : nullptr;
-		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : TEXT("Katana")) : TEXT("-");
+		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : Kit && Kit->EsVado() ? TEXT("El Aro") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
 	if (Kit)
@@ -907,7 +910,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(JE_FORMATO("ÍTEMS (%d)", "ITEMS (%d)", Total), 18, EstiloUI::Cian) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				EstiloUI::Texto(JE_FORMATO("%s   ·   Shift %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
+				EstiloUI::Texto(JE_FORMATO("%s   ·   Shift %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : Kit && Kit->EsVado() ? TEXT("Vado") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
 			]
 		];
 	if (Total == 0)
@@ -984,9 +987,9 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 		];
 	}
 	Kit = InKit;
-	for(int32 I=0;I<2;++I)
+	for(int32 I=0;I<3;++I)
 	{
-		const TCHAR* Archivo=I?TEXT("Slate/Patrulla_Archer.png"):TEXT("Slate/Patrulla_Filo.png");
+		const TCHAR* Archivo=I==2?TEXT("Slate/Patrulla_Vado.png"):I?TEXT("Slate/Patrulla_Archer.png"):TEXT("Slate/Patrulla_Filo.png");
 		Retratos[I].Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/Archivo));
 		Caras[I].SetResourceObject(Retratos[I].Get());
 		Caras[I].DrawAs=ESlateBrushDrawType::Image;
@@ -1026,6 +1029,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 
 		+ SOverlay::Slot()[ CrearBordes() ]
 		+ SOverlay::Slot()[ SNew(SIndicadoresVeta).Fuente(Kit).Visibility_Lambda(SinPanel) ]
+		+ SOverlay::Slot()[ SNew(SRumboVado).Fuente(Kit).Visibility_Lambda(SinPanel) ]
 		+ SOverlay::Slot()[ SNew(SMarcaGuia).Fuente(Kit).Sitio_Lambda([this](){ return MarcaGuia; }).Visibility_Lambda(SinPanel) ]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(36,22,0,0))
 		[

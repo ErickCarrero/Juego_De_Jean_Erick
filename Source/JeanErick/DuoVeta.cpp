@@ -71,6 +71,7 @@ void ANaveTiendaBlockout::ActualizarDuo(float Dt,APlayerController* PC,APawn* P)
 		P->TeleportTo(Planeta->GetActorTransform().TransformPosition(FVector(-4345,205,106)),FRotator::ZeroRotator);
 		PC->SetControlRotation(FRotator(-12,0,0));
 		P->FindComponentByClass<UKitFilo>()->ElegirArcher(FParse::Param(FCommandLine::Get(),TEXT("DuoInvertido")));
+		if(FParse::Param(FCommandLine::Get(),TEXT("VadoQA"))) P->FindComponentByClass<UKitFilo>()->ElegirPersonaje(2);
 		Alternar=true;
 		TurnoDuo=1;
 	}
