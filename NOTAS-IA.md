@@ -299,7 +299,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 | Parte | Archivos y carpetas |
 |---|---|
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
-| Red de Vado | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `RedVeta.inl`, `PruebaPartidaRed.inl`, `InternetVeta.*` y `JugarOnline.cmd` solo si hace falta para elegir la clase |
+| Red de Vado (rama local `claude/vado-online`) | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `KitFilo.*`, `Vado.*`, `MenuJuego.*`, `InternetVeta.*`, `SelectorJE.inl`, `PatrullaHud.inl`, `JeanErick.cpp`, `Tools/RedVeta.mjs` y **una línea** de `ModeloSelectorJE.h` (cerca de la 339, `It->Arquero ? 1 : 0`), lejos de su arreglo del arco |
 | Cambios pequeños para poder jugarlo, solo en nuestra rama; nada del arco | `KitFilo.*`, `AnimNode_BloqueoPies.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `HudFilo.*`, `PatrullaHud.inl`, `FiloAnimInstance.cpp`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.h`, `DanoJE.cpp`, `EtiquetasJE.*`, `EstadisticasJE.h`, `MenuJuego.cpp`, `InterfazJE.cpp`, `DuoVeta.cpp` (una línea de prueba), `TextosEN.inl` (filas propias). Nuevos: `Vado.h`, `Vado.inl`, `PoseVado.*`, `RumboVado.inl`, `PruebaVado.inl` |
 
 Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
