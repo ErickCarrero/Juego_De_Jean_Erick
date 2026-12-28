@@ -25,15 +25,45 @@ Pedido por Fred. Fred aprobó el aspecto el 27-dic-2026 y dio paso a programar l
 
 Los jefes no entran en portales. Nada de esto da poder permanente (regla 2 de `CLAUDE.md`).
 
+## Números y reglas (PROVISIONALES)
+
+Todos están en `Source/JeanErick/Vado.h`.
+
+| Habilidad | Daño | Alcance | Recarga | Detalle |
+|---|---|---|---|---|
+| Golpe lejano | 40 + 40 + 75 | 9 m | Libre | El segundo aro nace a un lado del rival, por donde no haya pared. El tercero aturde 1 s |
+| Cierre | 60 | 10 m | 6 s, compartida con Caída | Aturde 1,6 s. Solo en tierra |
+| Caída | 90 en 3 m | 14 m | 8 s | Aturde 0,8 s. Si no hay sitio o el techo es bajo, no viaja ni gasta la recarga |
+| Desvío | El del disparo | Al frente | 8 s | 1,5 s abierto. No para golpes cuerpo a cuerpo |
+| Niebla | | Unos 2 m | 1 s | 0,42 s invulnerable. La cápsula sigue chocando con paredes y enemigos |
+| Paso doble | | 18 m | 12 s | 6 s abiertas, ida y vuelta, solo jugadores |
+| Encrucijada | 140 en 3,2 m | 14 m | 14 s | Golpea 0,56 s después de pulsar y aturde 1,2 s |
+| Rumbo | | 140 m | Siempre | Compañeros, vagón, las tres cargas más cercanas y la salida. La aguja del casco señala la salida |
+
+Ningún enemigo entra en un portal, tampoco los jefes. Las puertas y la Caída comprueban suelo firme, cápsula libre y línea despejada: si no caben, no se abren.
+
+**Rumbo muestra señales sobre la pantalla (un aro con el nombre y los metros), no la silueta entera.** Es la única diferencia de función con la lámina 2.
+
+**Vado no se puede elegir en la patrulla online.** Su ficha lo dice en los dos idiomas.
+
 ## Qué hay hecho
 
 | Parte | Dónde | Estado |
 |---|---|---|
-| Modelo, Aro, aguja, portal y texturas | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py` | Importado y comparado con la lámina en Unreal (`Arte/Vado/Vado_unreal.jpg`) |
-| Postura propia con el Aro | `Arte/Vado/postura.py` | Vista en Unreal |
-| Carrera propia | `Arte/Vado/carrera.py` | Hecha en Blender, falta verla en Unreal. El juego todavía no la usa al correr |
-| Vista de prueba | `VistaVadoJE.h`, `-VadoQA`, `-VadoPose`, `-VadoCorre` | Solo viste al jugador |
-| Habilidades | | En curso. Se escriben en archivos propios |
-| Esquiva propia y red de dos jugadores | | Pendiente |
+| Modelo, Aro, aguja, portal y texturas | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py` | Hecho |
+| Reposo y carrera | `postura.py`, `carrera.py` | El juego los usa. `PoseVado.*` los mezcla dentro de `FAnimNode_BloqueoPies`, sin tocar `ABP_Filo` |
+| Poses de combate, puños y jirones | `golpes.py` | Hecho |
+| Emblemas y retrato | `insignias.py` | Hecho |
+| Habilidades | `Vado.h`, `Vado.inl` | Hecho |
+| Rumbo | `UKitFilo::RumboVado`, `RumboVado.inl` | Hecho, falta verlo en una expedición con compañero |
+| Ficha en menú y pausa | `SelectorJE.inl`, `ModeloSelectorJE.h` | Hecho en español e inglés |
+| Red de dos jugadores | | Pendiente |
 
-Regenerar y probar: `Arte/Vado/LEEME.md`. Usa el esqueleto de Archer y funciones de `Arte/Ronin/ronin.py`: avisa en las notas antes de cambiarlos.
+Prueba: `-PruebaInterfaz -PruebaVado -VadoQA -RenderOffscreen -nosound -unattended -UserDir=<perfil propio>`. Debe acabar en `VADO_QA_FIN ok=1`. Deja fotos `interfaz_V*` en `Saved/Vistas`. `-VadoQA` solo sirve para empezar con Vado.
+
+Dos cuidados al ampliar el código:
+
+- Una malla guardada en `FEstadoVado` necesita `TStrongObjectPtr`: no es un `UPROPERTY` y el recolector de memoria la borra.
+- En `PoseVado.cpp`, copia la pose antes de pasarla a local y calcula un hueso antes de escribir en él.
+
+Regenerar: `Arte/Vado/LEEME.md`. Usa el esqueleto de Archer y funciones de `Arte/Ronin/ronin.py`: avisa en las notas antes de cambiarlos.

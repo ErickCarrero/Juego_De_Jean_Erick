@@ -1513,3 +1513,30 @@ void AMonstruoPrueba::CancelarProyectil()
 	VidaProyectil=0;
 	if(ProyectilVeta) ProyectilVeta->SetVisibility(false);
 }
+
+int32 AMonstruoPrueba::TragarDisparos(const FVector& Centro,const FVector& Frente,float Radio,float& Golpe)
+{
+	auto Entra=[&](const FVector& P,const FVector& V)
+	{
+		const FVector Delta=P-Centro;
+		const double Fondo=FVector::DotProduct(Delta,Frente);
+		return FMath::Abs(Fondo)<75. && (Delta-Frente*Fondo).Size()<Radio && FVector::DotProduct(V,Frente)<0.;
+	};
+	int32 N=0;
+	if(VidaProyectil>0 && ProyectilVeta && D() && !D()->Ataques.IsEmpty() && Entra(ProyectilVeta->GetComponentLocation(),VelVeta))
+	{
+		VidaProyectil=0;
+		ProyectilVeta->SetVisibility(false);
+		Golpe=D()->Ataques[0].Dano;
+		++N;
+	}
+	for(int32 I=0;I<Dardos.Num();++I)
+		if(Vuelo[I]>0 && Dardos[I].IsValid() && Entra(Dardos[I]->GetComponentLocation(),Trayectoria[I]))
+		{
+			Vuelo[I]=0;
+			Dardos[I]->SetVisibility(false);
+			Golpe=Salva.Dano;
+			++N;
+		}
+	return N;
+}

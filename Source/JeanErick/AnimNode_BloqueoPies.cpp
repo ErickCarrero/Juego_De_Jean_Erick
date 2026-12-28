@@ -13,7 +13,8 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	bCarga=Kit && Kit->bEmpujaCarga;
 	Manos=Kit ? Kit->ManosOcupadas() : 0;
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
-	bFilo = Kit && !Kit->EsArcher();
+	bFilo = Kit && Kit->EsFilo();
+	Vado.Preparar(Instancia,Kit);
 	bEspada = bFilo && Kit->EnArmas() && !Manos && !bCarga;
 	for(int32 I=0;I<2;++I)
 	{
@@ -38,8 +39,17 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 {
 	FAnimNode_SkeletalControlBase::UpdateInternal(Context);
 	Dt = Context.GetDeltaTime();
+	Vado.Avanzar(Dt);
 	PesoCarga=FMath::FInterpConstantTo(PesoCarga,(bCarga || Manos)?1.f:0.f,Dt,6.f);
 	PesoDer=FMath::FInterpConstantTo(PesoDer,(bCarga || Manos==2)?1.f:0.f,Dt,6.f);
+}
+
+void FAnimNode_BloqueoPies::EvaluateComponentPose_AnyThread(FComponentSpacePoseContext& Output)
+{
+	FAnimNode_SkeletalControlBase::EvaluateComponentPose_AnyThread(Output);
+	Vado.Mezclar(Output);
+	// El ajuste de manos del sprint es para los brazos atras de Filo.
+	if(Vado.Activa()) CarreraLibre=0.f;
 }
 
 void FAnimNode_BloqueoPies::InitializeBoneReferences(const FBoneContainer& RequiredBones)
@@ -169,7 +179,7 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 		if (bIzquierda && Cos < .94 && !Palma.IsNearlyZero() && !Antebrazo.IsNearlyZero())
 		{
 			const double Angulo = FMath::Acos(Cos);
-			const double Limite = FMath::DegreesToRadians(bEspada ? 58. : 20.);
+			const double Limite = FMath::DegreesToRadians(bEspada ? 58. : Vado.Activa() ? 75. : 20.);
 			const FQuat Alinear = FQuat::FindBetweenNormals(Palma,Antebrazo);
 			const FQuat Correccion = FQuat::Slerp(FQuat::Identity,Alinear,FMath::Max(0.,1.-Limite/Angulo));
 			Ajuste = Correccion*Ajuste;

@@ -1527,7 +1527,7 @@ TSharedRef<SWidget> SMenuJuego::CrearArsenal()
 			]);
 		Lista->AddSlot().AutoHeight().Padding(0,1)[B];
 	}
-	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
+	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : K->EsVado() ? TEXT("Vado lleva la hoja al cinto y pelea con el Aro.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
 	return CrearPanel(FString(),1120,SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,9)[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(JE_FORMATO("ARSENAL   %d / %d", "ARMORY   %d / %d",Total,E->TotalVeta),19,EstiloUI::Ambar)]
@@ -1568,7 +1568,7 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 	[
 		EstiloUI::Texto(JE_FORMATO("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d", "%s      ·      Level %d      ·      Shift %d      ·      Kills %d      ·      %02d:%02d",
-			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
+			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : Kit && Kit->EsVado() ? *IdiomaJE::Tr(TEXT("VADO  /  NAVEGANTE")) : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
 	];
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);
 	if (Prog)
@@ -1653,7 +1653,7 @@ namespace
 		SLATE_BEGIN_ARGS(SEmblemaJE) {} SLATE_END_ARGS()
 		void Construct(const FArguments&,const TCHAR* N)
 		{
-			Textura.Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
+			Textura.Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),FString(N).StartsWith(TEXT("V_")) ? TEXT("Vado") : TEXT("Siro"),N,N)));
 			Imagen.SetResourceObject(Textura.Get());
 			Imagen.DrawAs=ESlateBrushDrawType::Image;
 			ChildSlot[SNew(SBox).WidthOverride(56.f).HeightOverride(56.f)[SNew(SImage).Image(&Imagen)]];
