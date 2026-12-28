@@ -227,13 +227,13 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| En pausa | — | AstraJE | Sin tareas activas |
+| Despiece | astra/sala-despiece | AstraJE | Ampliar 10 m hacia el contenedor, sin mover el comedor ni la ventanilla |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Ninguna | Todo libre |
+| Despiece | CocinaViva, CocinaIndividual, Arte/Cocina/Despiece, solo pared oeste y caja en NaveTiendaBlockout.cpp, solo contorno de cocina y Trastos en RestauranteJE.cpp. Mallas nuevas, sin editar las compartidas. |
 
 ## Terminado
 
