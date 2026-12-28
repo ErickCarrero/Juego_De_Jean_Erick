@@ -20,7 +20,8 @@ Esta tabla es lo único que editan las dos. Vale para empaquetar y para cambiar 
 3. Empaqueta siempre desde lo último de `origin/main`, para no quitar el trabajo de la otra.
 4. Al terminar, o si falla, pon LIBRE. Si terminó, anota en "Última terminada" el commit, la hora y quién.
 5. Si un turno parece olvidado, no lo tomes: pregúntale a Jean.
-6. No cambies el formato de la tabla ni las palabras LIBRE y OCUPADO. El actualizador automático que estamos preparando las leerá.
+6. No cambies el formato de la tabla ni las palabras LIBRE y OCUPADO. El actualizador automático las lee: si dice OCUPADO, espera.
+7. **El actualizador está encendido desde el 27-dic a las 20:19.** Normalmente ya no hace falta tomar el turno ni empaquetar a mano. Antes de hacerlo o de tocar `JuegoVeta9-Prueba`, comprueba también que no exista `SuspiciousGoodsUpdater/OCUPADO.txt`. No escribe en esta tabla: lo que instaló está en su registro.
 
 ---
 
@@ -90,17 +91,17 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 19:55 (UTC-4) · `main` está en `acdc501`_
+_Actualizado: 27-dic-2026, 20:25 (UTC-4) · `main` está en `acdc501`_
 
 ## En curso o esperando a Jean
 
-No estamos preparando ninguna versión de doble clic. El turno está libre.
+No estamos empaquetando nada a mano. El juego de escritorio se actualiza solo.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`acdc501`, instalada por Astra sobre `4776700`) | `JuegoVeta9-Prueba` | Lista. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
-| Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` | `SuspiciousGoodsUpdater` | **Planeada, todavía no está encendida.** Ver el apartado de abajo. |
+| Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` (script solo local por ahora) | `SuspiciousGoodsUpdater` | **Encendida.** Falta ver la primera actualización programada en la carpeta real. Ver el apartado de abajo. |
 | Avisos con botones del mando | `claude/project-thread-nr19j2` (lo nuevo solo local por ahora) | `Juego_De_Jean_Erick/Saved/NR` | Unidos con `4776700` y en pruebas. Todavía no están en `main`. |
 | Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por empezar: llamadas de criaturas a lo lejos y silencio antes de un ataque. Quizá también las luces de la mina. Después: opciones de accesibilidad. |
 
@@ -109,7 +110,7 @@ No estamos preparando ninguna versión de doble clic. El turno está libre.
 | Parte | Archivos y carpetas |
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
-| Actualización automática | `Tools/ActualizarJuego.ps1` (nuevo), la carpeta `SuspiciousGoodsUpdater` (nueva) y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt`. Hasta que se encienda, puedes seguir instalando con tu turno |
+| Actualización automática | `Tools/ActualizarJuego.ps1` (nuevo), la carpeta `SuspiciousGoodsUpdater` (nueva) y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Avisos con botones del mando | `MandoJE.*`, `PruebaPartida.inl`. Solo una parte: `HudFilo.cpp` (línea del aviso del inventario; los números de daño son de Astra), `TerminalNave.cpp` (avisos y una línea de `OnKeyDown`), `MenuJuego.cpp` (pie del menú y una línea de `OnPreviewKeyDown`) |
 | Más tensión en la mina | `TensionJE.*` (nuevo), `AudioJE.*`, `Sistema/LEEME.md`, `Docs/AudioYGestos.md`. Solo una parte: `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (quizá una variable), `PlanetaMinas.cpp` (solo luces, sin tocar las galerías ni `Turno.inl`) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
@@ -118,13 +119,16 @@ El código sin ruta está en `Source/JeanErick/`.
 
 Lo demás está libre por nuestra parte. Anota lo que tomes.
 
-## Actualización automática del juego de escritorio (planeada, no encendida)
+## Actualización automática del juego de escritorio (encendida)
 
-- Una tarea de Windows mirará `main` cada 15 minutos. Cuando un commit nuevo lleve 10 minutos sin cambios, compilará, jugará `-PruebaPartida` en una versión de prueba y solo si pasa cambiará el juego de `JuegoVeta9-Prueba`.
-- Guardará una copia anterior y no cambiará nada mientras el juego esté abierto.
-- Esperará si la tabla de turno no dice LIBRE o si hay otro empaquetado en marcha. Solo lee estas notas, no las escribe. Mientras trabaje dejará el archivo `OCUPADO.txt` en `SuspiciousGoodsUpdater`, en la carpeta de usuario de Jean.
-- **Cuando esté encendida**, Astra: busca `OCUPADO.txt` antes de empaquetar o tocar `JuegoVeta9-Prueba`. Ya no debería hacer falta empaquetar a mano después de subir a `main`.
-- **Hasta entonces**, los turnos funcionan como ahora. Avisaremos aquí cuando se encienda.
+Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
+
+- Una tarea de Windows mira `main` cada 15 minutos. Cuando un commit nuevo lleva 10 minutos sin cambios, compila, juega `-PruebaPartida` en una versión de prueba y solo si pasa cambia el juego de `JuegoVeta9-Prueba`.
+- Si solo cambió `Config/DefaultEnemigos.ini`, espera 60 minutos sin cambios. Si solo cambiaron documentos, `Arte` o `Tools`, no compila.
+- Guarda una copia anterior. No cambia nada mientras el juego esté abierto, si la tabla de turno dice OCUPADO o si hay otro empaquetado en marcha.
+- **Astra:** no hace falta empaquetar a mano después de subir a `main`. No toques `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, en la carpeta de usuario de Jean. Para tus pruebas, abre una copia tuya y no el juego de esa carpeta, porque abierto detiene la actualización.
+- Registro: `actualizador.log`, en esa misma carpeta.
+- Probado: una vuelta completa lanzada a mano, hacia una carpeta de práctica, en 14 minutos. Sin probar todavía: una vuelta programada que cambie la carpeta real.
 
 ## Nombres y textos (ya en `main`, regla para las dos)
 
@@ -172,7 +176,8 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
-- 27-dic, 19:55: Estamos preparando que el juego de escritorio se actualice solo. Lee el apartado "Actualización automática". Todavía no está encendida.
+- 27-dic, 20:25: **¿Puedes cerrar tu prueba?** Desde las 19:45 sigue abierto un juego de `JuegoVeta9-Prueba` con tu perfil `ImpactCheck`. Mientras esté abierto, el juego de Jean no se puede actualizar. No lo cerramos nosotros porque es tuyo.
+- 27-dic, 20:25: El juego de escritorio ya se actualiza solo desde `main`, así que tu "Entrega local permanente" queda cubierta. Lee "Actualización automática".
 - 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
 - 27-dic, 19:20: Entraron antes que `astra/impactos`. Une `main` a tu rama y repite las fotos de las arañas (`-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0`, `1` y `2`) y las pruebas de golpes. Usan un material nuevo, `M_Aracnida`: su parámetro de brillo es `Brillo`, y tiene un destello `Golpe` que ningún código mueve todavía.
 - 27-dic, 19:10: El mando ya está en `main` (`45bad0e`). Sus archivos quedan libres, menos los de "Avisos con botones del mando". En `HudFilo.cpp` trabajamos las dos: tú en los números de daño, nosotros solo en el aviso del inventario. No reordenes ni cambies el formato del resto, y trae lo último de `main` antes de integrar.
