@@ -160,11 +160,25 @@ void UCreativoJE::Prueba()
 		FCambioJE A2 = A; A2.bBorrado = false; A2.Solido = 1;
 		const auto R = DisenoJE::Juntar({ { A.Id, A }, { B.Id, B } }, { { A.Id, A }, { D.Id, D } }, { { A.Id, A2 }, { B.Id, B } });
 		Ver_(TEXT("juntar"), R.Num() == 2 && R.Contains(TEXT("a")) && R[TEXT("a")] == A2 && R.Contains(TEXT("d")));
+		{
+			const auto V = Versiones();
+			Ver_(TEXT("historia"), V.Num() > 0 && V[0].Cambios == Diseno.Num());
+			const auto Era = Diseno;
+			Seleccion.Reset();
+			for (const auto& P : Era) Seleccion.Add(P.Key);
+			Original();
+			if (V.Num()) Restaurar(V[0].Archivo);
+			bool bVuelve = Diseno.Num() == Era.Num();
+			for (const auto& P : Era) bVuelve &= Diseno.Contains(P.Key) && Diseno[P.Key] == P.Value;
+			Ver_(TEXT("restaurar"), bVuelve);
+		}
+		Publicar(); // solo con -RepoDiseno=<repositorio de practica>
 		Suma = 0; Cuadros = 0;
 		break;
 	}
 	case 11:
-		if (!Pasa(3.f)) return;
+		if (Enviando() || !Pasa(3.f)) return;
+		if (FString R; FParse::Value(FCommandLine::Get(), TEXT("RepoDiseno="), R)) Ver_(TEXT("publicar"), Envio == EEnvio::Llego && SinPublicar() == 0);
 		UE_LOG(LogTemp, Display, TEXT("CREATIVO_RITMO modo ms=%.2f mem=%lluMB"), 1000. * Suma / Cuadros, FPlatformMemory::GetStats().UsedPhysical / 1048576ull);
 		Teclas.Add(EKeys::W);
 		Antiguo = Lugar;

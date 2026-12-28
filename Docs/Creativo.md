@@ -37,3 +37,10 @@ copiarlas o quitarlas. Solo en solitario. Se guarda solo en la PC mientras se tr
 
 `-SinMenu -PruebaCreativo -UserDir=<perfil>` recorre todo (`CREATIVO_FIN ok=1`, fotos en `Saved/Creativo`). Repetir con el mismo perfil y
 `-CreativoVerifica` comprueba que lo guardado vuelve a aparecer. `-CreativoMallas=` elige dónde. `-SinDiseno` juega sin ningún diseño.
+
+## Publicar
+
+**Publicar en el juego** pide confirmación y sube a `main` solo `Content/Diseno/Mapa.txt`, con `Content/Diseno/Enviar.ps1`: nunca sale solo ni
+fuerza la subida. Si otra persona cambió la misma pieza antes, se respeta la suya y el panel lo dice. *Volver a uno guardado* recupera una versión
+de `Historia` en la PC; para llevarla también al juego se publica otra vez. Un diseño que tape la ruta hace fallar `-PruebaPartida`, y el
+actualizador se queda con la versión anterior. Para probar: `-PruebaCreativo -RepoDiseno=<clon de práctica con su propio origin>`.

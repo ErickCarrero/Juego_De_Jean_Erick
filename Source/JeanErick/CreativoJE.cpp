@@ -1,5 +1,6 @@
 #include "CreativoJE.h"
 
+#include "Async/Async.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -221,6 +222,13 @@ void UCreativoJE::Cargar()
 		DisenoJE::Cargar(FPaths::GetPath(DisenoJE::RutaLocal()) / TEXT("Base.txt"), Antes);
 		Diseno = DisenoJE::Juntar(Antes, Juego, Local);
 	}
+	// Lo ultimo publicado desde aqui, al dia con lo que trajo el juego nuevo.
+	if (!bSoloJuego && DisenoJE::Cargar(FPaths::GetPath(DisenoJE::RutaLocal()) / TEXT("Publicado.txt"), Publicado))
+	{
+		if (!Antes.Num()) DisenoJE::Cargar(FPaths::GetPath(DisenoJE::RutaLocal()) / TEXT("Base.txt"), Antes);
+		Publicado = DisenoJE::Juntar(Antes, Juego, Publicado);
+	}
+	else Publicado = Juego;
 	bBuscar = Diseno.Num() > 0;
 	if (bBuscar) UE_LOG(LogTemp, Display, TEXT("CREATIVO diseno cambios=%d del_juego=%d"), Diseno.Num(), Juego.Num());
 }
@@ -1289,7 +1297,8 @@ bool UCreativoJE::Guardar(bool bPunto)
 {
 	if (bSoloJuego) return false;
 	const FString Ruta = DisenoJE::RutaLocal(), Carpeta = FPaths::GetPath(Ruta);
-	const bool Bien = DisenoJE::Guardar(Ruta, Diseno) && DisenoJE::Guardar(Carpeta / TEXT("Base.txt"), Juego);
+	const bool Bien = DisenoJE::Guardar(Ruta, Diseno) && DisenoJE::Guardar(Carpeta / TEXT("Base.txt"), Juego)
+		&& DisenoJE::Guardar(Carpeta / TEXT("Publicado.txt"), Publicado);
 	if (Bien)
 	{
 		bSucio = false;
@@ -1307,6 +1316,153 @@ bool UCreativoJE::Guardar(bool bPunto)
 	}
 	else Mensaje = T(TEXT("No se pudo guardar el diseño."), TEXT("Could not save the design."));
 	return Bien;
+}
+
+// =====================================================================
+// Publicar y volver atras
+// =====================================================================
+
+int32 UCreativoJE::SinPublicar(bool bYa) const
+{
+	// El panel pregunta en cada cuadro.
+	if (!bYa && FPlatformTime::Seconds() - HoraPendientes < .3) return Pendientes;
+	int32 N = 0;
+	for (const auto& P : Diseno) { const auto* C = Publicado.Find(P.Key); N += !C || !(*C == P.Value); }
+	for (const auto& P : Publicado) N += !Diseno.Contains(P.Key);
+	Pendientes = N;
+	HoraPendientes = FPlatformTime::Seconds();
+	return N;
+}
+
+void UCreativoJE::Publicar()
+{
+	if (bAgarre) FinAgarre(true);
+	if (Enviando() || !Guardar(true) || !SinPublicar()) return;
+	FString Repo;
+#if WITH_EDITOR
+	Repo = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+#else
+	// La misma nota que usan los ajustes de enemigos (AjustesEnemigoJE).
+	FFileHelper::LoadFileToString(Repo, *(FPlatformMisc::GetEnvironmentVariable(TEXT("USERPROFILE")) / TEXT(".jeanerick-proyecto")));
+	Repo.TrimStartAndEndInline();
+#endif
+	const bool bPrueba = FParse::Param(FCommandLine::Get(), TEXT("PruebaCreativo"));
+	FString Practica;
+	// Una prueba automatica nunca publica de verdad: necesita un repositorio de practica.
+	if (FParse::Value(FCommandLine::Get(), TEXT("RepoDiseno="), Practica)) Repo = Practica;
+	else if (bPrueba) return;
+	Repo.RemoveFromEnd(TEXT("/"));
+	const FString Carpeta = FPaths::ConvertRelativePathToFull(FPaths::GetPath(DisenoJE::RutaLocal()));
+	const FString Guion = Carpeta / TEXT("Enviar.ps1"), Antes = Carpeta / TEXT("EnvioAntes.txt"), Ahora = Carpeta / TEXT("EnvioAhora.txt"), Respuesta = Carpeta / TEXT("EnvioRespuesta.txt");
+	// El guion viaja dentro del juego; asi no depende de la rama que tenga la carpeta del proyecto.
+	FString Texto;
+	if (Repo.IsEmpty() || !FFileHelper::LoadFileToString(Texto, *(FPaths::ProjectContentDir() / TEXT("Diseno/Enviar.ps1")))
+		|| !FFileHelper::SaveStringToFile(Texto, *Guion, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+		|| !DisenoJE::Guardar(Antes, Publicado) || !DisenoJE::Guardar(Ahora, Diseno)) { Envio = EEnvio::SinCarpeta; return; }
+	IFileManager::Get().Delete(*Respuesta, false, true, true);
+	FString Rama;
+	if (!GConfig->GetString(TEXT("JeanErick.Equipo"), TEXT("RamaAjustes"), Rama, GGameIni) || Rama.IsEmpty()) Rama = TEXT("main");
+	const FString Args = FString::Printf(TEXT("-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s\" -Repo \"%s\" -Antes \"%s\" -Ahora \"%s\" -Resultado \"%s\" -Rama \"%s\""),
+		*Guion, *Repo, *Antes, *Ahora, *Respuesta, *Rama);
+	Envio = EEnvio::Enviando;
+	ChoquesEnvio = 0;
+	Mensaje.Reset();
+	Async(EAsyncExecution::Thread, [Yo = TWeakObjectPtr<UCreativoJE>(this), Args, Respuesta, Mandado = Diseno]()
+	{
+		FProcHandle H = FPlatformProcess::CreateProc(TEXT("powershell.exe"), *Args, false, true, true, nullptr, 0, nullptr, nullptr);
+		const double Limite = FPlatformTime::Seconds() + 120;
+		while (H.IsValid() && FPlatformProcess::IsProcRunning(H) && FPlatformTime::Seconds() < Limite) FPlatformProcess::Sleep(.1f);
+		if (H.IsValid())
+		{
+			if (FPlatformProcess::IsProcRunning(H)) FPlatformProcess::TerminateProc(H, true);
+			FPlatformProcess::CloseProc(H);
+		}
+		TArray<FString> Lineas;
+		FFileHelper::LoadFileToStringArray(Lineas, *Respuesta);
+		AsyncTask(ENamedThreads::GameThread, [Yo, Lineas, Mandado]()
+		{
+			UE_LOG(LogTemp, Display, TEXT("CREATIVO_ENVIO %s"), *FString::Join(Lineas, TEXT(" | ")));
+			if (!Yo.IsValid()) return;
+			const FString Dice = Lineas.Num() ? Lineas[0] : TEXT("ERROR red");
+			if (!Dice.StartsWith(TEXT("OK")))
+			{
+				Yo->Envio = Dice.Contains(TEXT("repo")) || Dice.Contains(TEXT("git")) ? EEnvio::SinCarpeta : Dice.Contains(TEXT("permiso")) ? EEnvio::SinPermiso : EEnvio::SinRed;
+				return;
+			}
+			// Lo que choco con el cambio de otra persona sigue pendiente.
+			DisenoJE::FMapa Quedo = Mandado;
+			for (const FString& L : Lineas)
+			{
+				if (!L.StartsWith(TEXT("CONFLICTO "))) continue;
+				const FString Id = L.Mid(10).TrimEnd();
+				++Yo->ChoquesEnvio;
+				if (const auto* C = Yo->Publicado.Find(Id)) Quedo.Add(Id, *C);
+				else Quedo.Remove(Id);
+			}
+			Yo->Publicado = MoveTemp(Quedo);
+			Yo->Envio = EEnvio::Llego;
+			Yo->Guardar(false);
+		});
+	});
+}
+
+FString UCreativoJE::EstadoEnvio() const
+{
+	switch (Envio)
+	{
+	case EEnvio::Enviando: return T(TEXT("Publicando el diseño..."), TEXT("Publishing the design..."));
+	case EEnvio::Llego:
+		return ChoquesEnvio ? JE_FORMATO("Publicado, menos %d piezas que otra persona cambió antes.", "Published, except %d parts that someone else changed first.", ChoquesEnvio)
+			: T(TEXT("Publicado. Entra en el juego de todos con la próxima actualización."), TEXT("Published. Everyone gets it with the next game update."));
+	case EEnvio::SinRed: return T(TEXT("No se publicó: sin conexión. Tu diseño sigue guardado aquí."), TEXT("Not published: no connection. Your design is still saved here."));
+	case EEnvio::SinPermiso: return T(TEXT("No se publicó: GitHub no lo aceptó. Revisa tu sesión de GitHub."), TEXT("Not published: GitHub did not accept it. Check your GitHub sign-in."));
+	case EEnvio::SinCarpeta: return T(TEXT("No se publicó: no encuentro la carpeta del proyecto en esta PC."), TEXT("Not published: the project folder was not found on this PC."));
+	default: return FString();
+	}
+}
+
+TArray<UCreativoJE::FVersion> UCreativoJE::Versiones() const
+{
+	const FString Historia = FPaths::GetPath(DisenoJE::RutaLocal()) / TEXT("Historia");
+	TArray<FString> Archivos;
+	IFileManager::Get().FindFiles(Archivos, *(Historia / TEXT("*.txt")), true, false);
+	Archivos.Sort([](const FString& A, const FString& B) { return A > B; });
+	TArray<FVersion> R;
+	for (const FString& A : Archivos)
+	{
+		// AAAAMMDD-HHMMSS.txt
+		const FString N = FPaths::GetBaseFilename(A);
+		FDateTime Hora;
+		if (N.Len() != 15 || !FDateTime::ParseExact(N, TEXT("%Y%m%d-%H%M%S"), Hora)) continue;
+		DisenoJE::FMapa M;
+		if (DisenoJE::Cargar(Historia / A, M)) R.Add({ Historia / A, Hora, M.Num() });
+	}
+	return R;
+}
+
+void UCreativoJE::Restaurar(const FString& Archivo)
+{
+	DisenoJE::FMapa M;
+	if (!DisenoJE::Cargar(Archivo, M)) return;
+	if (bAgarre) FinAgarre(false);
+	TSet<FString> Claves, Ids;
+	FPaso Paso;
+	for (const auto& P : Diseno) Ids.Add(P.Key);
+	for (const auto& P : M) Ids.Add(P.Key);
+	for (const FString& Id : Ids)
+	{
+		TOptional<FCambioJE> A, B;
+		if (const auto* C = Diseno.Find(Id)) A = *C;
+		if (const auto* C = M.Find(Id)) B = *C;
+		if (A && B && *A == *B) continue;
+		Paso.Add(Id, { A, B });
+	}
+	for (const auto& P : Paso) Poner(P.Key, P.Value.Value, Claves);
+	if (Paso.Num()) { Pasos.Add(MoveTemp(Paso)); Rehechos.Reset(); }
+	Seleccion.Reset();
+	Buscar();
+	Aplicar(Claves);
+	Mensaje = T(TEXT("Diseño anterior recuperado. Publica si también lo quieres en el juego."), TEXT("Earlier design restored. Publish if you also want it in the game."));
 }
 
 // =====================================================================

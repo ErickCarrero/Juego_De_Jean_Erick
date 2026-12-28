@@ -11,9 +11,31 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 
+static const FButtonStyle Limpio = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource())
+	.SetDisabled(FSlateNoResource()).SetNormalPadding(0).SetPressedPadding(0);
+
 bool SCreativoPanel::Encima(const FVector2D& Pantalla) const
 {
 	return Caja.IsValid() && Caja->GetTickSpaceGeometry().IsUnderLocation(Pantalla);
+}
+
+void SCreativoPanel::VerVersiones(bool Si)
+{
+	using namespace EstiloUI;
+	bVersiones = Si;
+	ListaVersiones->ClearChildren();
+	if (!Si || !M.IsValid()) return;
+	const auto V = M->Versiones();
+	if (!V.Num()) ListaVersiones->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).Font(Letra(11, false)).ColorAndOpacity(Suave)
+		.Text(FText::FromString(IdiomaJE::Ingles() ? TEXT("No earlier designs yet.") : TEXT("Todavía no hay diseños anteriores.")))];
+	for (int32 I = 0; I < FMath::Min(V.Num(), 12); ++I)
+	{
+		const FString Hora = V[I].Hora.ToString(IdiomaJE::Ingles() ? TEXT("%m/%d  %H:%M") : TEXT("%d/%m  %H:%M"));
+		ListaVersiones->AddSlot().AutoHeight().Padding(2)[SNew(SButton).IsFocusable(false).ButtonStyle(&Limpio).ContentPadding(0)
+			.OnClicked_Lambda([this, Archivo = V[I].Archivo]() { if (M.IsValid()) M->Restaurar(Archivo); VerVersiones(false); return FReply::Handled(); })
+			[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(FLinearColor(.029f, .055f, .082f)).Padding(FMargin(10, 5))
+				[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Claro).Text(FText::FromString(Hora + TEXT("   ") + JE_FORMATO("%d cambios", "%d changes", V[I].Cambios)))]]];
+	}
 }
 
 void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
@@ -24,8 +46,6 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 	const bool EN = IdiomaJE::Ingles();
 	const FLinearColor Fondo(.008f, .016f, .029f, .94f), Fila(.029f, .055f, .082f, .96f), Sel(.027f, .16f, .172f), Luz(.055f, .103f, .146f);
 	auto T = [EN](const TCHAR* ES, const TCHAR* US) { return FText::FromString(EN ? US : ES); };
-	static const FButtonStyle Limpio = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource())
-		.SetDisabled(FSlateNoResource()).SetNormalPadding(0).SetPressedPadding(0);
 
 	auto Bot = [&](TAttribute<FText> Nombre, TFunction<void()> Fn, TFunction<bool()> Si = nullptr)
 	{
@@ -112,6 +132,32 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 		Grados.Add(Bot(FText::FromString(FString::Printf(TEXT("%d°"), G)), [I, G]() { I->PasoGiro = G; }, [I, G]() { return I.IsValid() && I->PasoGiro == G; }));
 	Fila3(Grados);
 
+	Seccion(TEXT("Diseños anteriores"), TEXT("Earlier designs"));
+	Fila3({ Bot(T(TEXT("Volver a uno guardado"), TEXT("Go back to a saved one")), [this]() { VerVersiones(!bVersiones); }, [this]() { return bVersiones; }) });
+	Lista->AddSlot().AutoHeight()[SAssignNew(ListaVersiones, SVerticalBox)];
+
+	// Publicar: siempre dos pasos, nunca solo.
+	auto Publica = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SBox).Visibility_Lambda([this]() { return bConfirma ? EVisibility::Collapsed : EVisibility::Visible; })
+			[Bot(TAttribute<FText>::CreateLambda([I, EN]() {
+				if (!I.IsValid()) return FText::GetEmpty();
+				if (I->Enviando()) return FText::FromString(I->EstadoEnvio());
+				const int32 N = I->SinPublicar(false);
+				return FText::FromString(N ? JE_FORMATO("Publicar en el juego  (%d)", "Put in the real game  (%d)", N) : FString(EN ? TEXT("The real game has this design") : TEXT("El juego ya tiene este diseño"))); }),
+				[this, I]() { bConfirma = !I->Enviando() && I->SinPublicar(false) > 0; }, [I]() { return I.IsValid() && !I->Enviando() && I->SinPublicar(false) > 0; })]]
+		+ SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(FLinearColor(.12f, .06f, .015f)).Padding(10)
+			.Visibility_Lambda([this]() { return bConfirma ? EVisibility::Visible : EVisibility::Collapsed; })
+			[SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Claro).AutoWrapText(true)
+				.Text_Lambda([I]() { return FText::FromString(I.IsValid() ? JE_FORMATO("¿Poner estos %d cambios en el juego de verdad? Los verán todos los que juegan. Después puedes volver a un diseño anterior y publicarlo.",
+					"Put these %d changes in the real game? Everyone who plays will see them. You can go back to an earlier design later and publish that.", I->SinPublicar(false)) : FString()); })]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1).Padding(2)[Bot(T(TEXT("Sí, publicar"), TEXT("Yes, publish")), [this, I]() { bConfirma = false; I->Publicar(); }, []() { return true; })]
+				+ SHorizontalBox::Slot().FillWidth(1).Padding(2)[Bot(T(TEXT("Cancelar"), TEXT("Cancel")), [this]() { bConfirma = false; })]]]]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4, 2)[SNew(STextBlock).Font(Letra(11, false)).ColorAndOpacity(Cian).AutoWrapText(true)
+			.Text_Lambda([I]() { return I.IsValid() ? FText::FromString(I->EstadoEnvio()) : FText::GetEmpty(); })
+			.Visibility_Lambda([I]() { return I.IsValid() && !I->Enviando() && !I->EstadoEnvio().IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })];
+
 	auto Contenido = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Font(Titular(14, 110)).ColorAndOpacity(Cian).Text(T(TEXT("MODO CREATIVO"), TEXT("CREATIVE MODE")))]
@@ -121,6 +167,7 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 			+ SHorizontalBox::Slot().FillWidth(1).Padding(2)[Bot(T(TEXT("Deshacer"), TEXT("Undo")), [I]() { I->Deshacer(); }, [I]() { return I.IsValid() && I->HayDeshacer(); })]
 			+ SHorizontalBox::Slot().FillWidth(1).Padding(2)[Bot(T(TEXT("Rehacer"), TEXT("Redo")), [I]() { I->Rehacer(); }, [I]() { return I.IsValid() && I->HayRehacer(); })]
 			+ SHorizontalBox::Slot().FillWidth(1).Padding(2)[Bot(T(TEXT("Guardar"), TEXT("Save")), [I]() { I->Guardar(true); })]]
+		+ SVerticalBox::Slot().AutoHeight()[Publica]
 		+ SVerticalBox::Slot().AutoHeight().Padding(2, 6, 0, 0)[SNew(STextBlock).Font(Letra(11, false)).AutoWrapText(true)
 			.ColorAndOpacity_Lambda([I]() { return FSlateColor(I.IsValid() && !I->Mensaje.IsEmpty() ? Cian : Suave); })
 			.Text_Lambda([I]() {

@@ -17,5 +17,8 @@ public:
 private:
 	TWeakObjectPtr<UCreativoJE> M;
 	TSharedPtr<SWidget> Caja;
+	void VerVersiones(bool Si);
+	bool bConfirma = false, bVersiones = false;
+	TSharedPtr<class SVerticalBox> ListaVersiones;
 	FLinearColor Hsv = FLinearColor(0.f, .6f, .7f);
 };

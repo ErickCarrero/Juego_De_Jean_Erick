@@ -95,6 +95,19 @@ public:
 	bool Guardar(bool bPunto);
 	void Cursor(bool Si);
 
+	// ---- Llevarlo al juego de verdad. Solo con el boton del panel y su confirmacion.
+	enum class EEnvio : uint8 { Nada, Enviando, Llego, SinRed, SinPermiso, SinCarpeta };
+	/** Cambios que el juego publicado todavia no tiene. */
+	int32 SinPublicar(bool bYa = true) const;
+	void Publicar();
+	FString EstadoEnvio() const;
+	bool Enviando() const { return Envio == EEnvio::Enviando; }
+	struct FVersion { FString Archivo; FDateTime Hora; int32 Cambios = 0; };
+	/** Las guardadas en esta PC, la mas nueva primero. */
+	TArray<FVersion> Versiones() const;
+	/** Vuelve a una guardada. Se puede deshacer. */
+	void Restaurar(const FString& Archivo);
+
 	bool bPieza = false, bInvisibles = false, bLuz = false;
 	float Rejilla = 0.f, PasoGiro = 15.f, Rapidez = 1.f;
 	int32 EjeGiro = 2;
@@ -211,7 +224,11 @@ private:
 	void MoverCuerpo();
 	void Prueba();
 
-	DisenoJE::FMapa Diseno, Juego, Conocidos;
+	DisenoJE::FMapa Diseno, Juego, Conocidos, Publicado;
+	EEnvio Envio = EEnvio::Nada;
+	int32 ChoquesEnvio = 0;
+	mutable int32 Pendientes = 0;
+	mutable double HoraPendientes = -1.;
 	TMap<FString, FFuente> Fuentes;
 	TArray<FString> Seleccion;
 	TArray<FString> Senalada;
