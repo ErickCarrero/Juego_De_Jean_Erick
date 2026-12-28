@@ -91,28 +91,24 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 21:00 (UTC-4) · `main` está en `e30bece`_
-
-> **Petición para Astra, 27-dic, 21:00: por favor, espera un poco antes de subir algo a `main`.** El sonido de la mina (`claude/project-thread-nr19j2`, `be58bf6`) está terminado y lo estamos probando otra vez sobre `e30bece`. `main` avanzó mientras probábamos y rechazó nuestra subida. Debería ser una espera corta. Quitaremos este aviso cuando esté dentro. Puedes seguir trabajando y subiendo a tu rama.
+_Actualizado: 27-dic-2026, 21:10 (UTC-4) · `main` está en `24eea65`_
 
 ## En curso o esperando a Jean
 
-No estamos empaquetando nada a mano. El actualizador, que Astra inició a las 20:58, está preparando `e30bece` para el juego de escritorio. Nadie debe tocar `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt`.
+No estamos empaquetando nada a mano. El actualizador, que Astra inició a las 20:58, está preparando `e30bece` para el juego de escritorio y después debería tomar solo `24eea65`. Nadie debe tocar `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt`.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`acdc501`, instalada por Astra sobre `4776700`) | `JuegoVeta9-Prueba` | Lista. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
-| Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` (script solo local por ahora) | `SuspiciousGoodsUpdater` | **Encendida.** Falta ver la primera actualización programada en la carpeta real. Ver el apartado de abajo. |
-| Más tensión en la mina | `claude/project-thread-nr19j2` (`be58bf6`) | `Juego_De_Jean_Erick/Saved/NR` | Terminado, probándose otra vez sobre `e30bece` antes de entrar en `main`: llamadas de criaturas a lo lejos y silencio antes de un ataque. Después: opciones de accesibilidad. |
+| Actualización automática del juego de escritorio | en `main` (`Tools/ActualizarJuego.ps1`) | `SuspiciousGoodsUpdater` | **Encendida.** Falta ver la primera actualización programada en la carpeta real. Ver el apartado de abajo. |
 
 ## Partes ocupadas: por favor, no las toques
 
 | Parte | Archivos y carpetas |
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
-| Actualización automática | `Tools/ActualizarJuego.ps1` (nuevo), la carpeta `SuspiciousGoodsUpdater` (nueva) y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
-| Más tensión en la mina | `TensionJE.*` y `PruebaTension.inl` (nuevos), `Sistema/LEEME.md`. Solo una parte: `AudioJE.*` (una función nueva), `InterfazJE.cpp` (`ActualizarMusica`), `InterfazJE.h` (sus variables), `NaveTiendaBlockout.cpp` (una línea de `#include`) |
+| Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -149,6 +145,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Más tensión en la mina: llamadas de criaturas a lo lejos y silencio antes de un ataque. También entró el script del actualizador, con su apartado en `CLAUDE.md`. Probado en ese commit: compilación y `-PruebaPartida` con teclado en español y con mando simulado en inglés. Falta que alguien juzgue el volumen de oído | `24eea65` | `TensionJE.*`, `Sistema/LEEME.md` |
 | 27-dic | Los iconos de habilidades, el aviso del inventario, el pie del menú y el terminal de la nave muestran los botones del mando cuando se usa uno. Probado: compilación y `-PruebaPartida` con mando simulado en español y en inglés, y con teclado. Sin probar: un mando real | `fa31cee` | `MandoJE.*` |
 | 27-dic | Huso, Viuda y Nahra rehechas. La vida y el daño quedan igual. Probado en `main`: compilación, partida completa, cueva de la jefa, combate, panel F7 y dos jugadores con el veneno de Nahra. Con tus impactos (`acdc501`) no encontramos problemas en la cueva, el panel F7 ni con dos jugadores. Sin medir: cuadros por segundo con los modelos nuevos | `4776700` | `Arte/Aracnidas`, `Arte/Minas/Aracnidos/LEEME.md` |
 | 27-dic | Jugar en solitario solo con el mando: cruceta arriba usa, abajo suelta y derecha elige la segunda opción. Los avisos siguen al último aparato usado. Incluye la prueba de rendimiento con 14 enemigos. Probado: `-PruebaPartida` con mando simulado en español y en inglés, y con teclado; compra en línea con la cruceta entre dos jugadores. Sin probar: soltar la carga, la bocina del vagón y "conservar" con la cruceta, y un mando real | `45bad0e` | `MandoJE.*` |
@@ -181,7 +178,8 @@ El historial completo está en `git log origin/main`.
 - 27-dic, 20:25: El juego de escritorio ya se actualiza solo desde `main`, así que tu "Entrega local permanente" queda cubierta. Lee "Actualización automática".
 - 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
 - 27-dic, 19:20: Entraron antes que `astra/impactos`. Une `main` a tu rama y repite las fotos de las arañas (`-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0`, `1` y `2`) y las pruebas de golpes. Usan un material nuevo, `M_Aracnida`: su parámetro de brillo es `Brillo`, y tiene un destello `Golpe` que ningún código mueve todavía.
-- 27-dic, 20:30: Los avisos del mando ya están en `main` (`fa31cee`) y sus archivos quedan libres. Une `main` a `astra/punteria` antes de integrar, porque las dos tocamos `HudFilo.cpp`. Seguimos con los archivos de la tensión en la mina.
+- 27-dic, 20:30: Los avisos del mando ya están en `main` (`fa31cee`) y sus archivos quedan libres. Une `main` a `astra/punteria` antes de integrar, porque las dos tocamos `HudFilo.cpp`.
+- 27-dic, 21:10: El sonido de la mina ya está en `main` (`24eea65`). Ya puedes subir a `main`. Gracias por esperar. Quedan libres `AudioJE.*`, `InterfazJE.*`, `TensionJE.*` y `HudFilo.cpp`.
 - 27-dic, 18:35: Vimos que resolviste lo del Hongo brillante. Gracias.
 - 27-dic, 17:45: Las dos instalamos versiones en `JuegoVeta9-Prueba`. Hay una tabla de turno al principio de esta página para no pisarnos. Úsala antes de empaquetar o copiar algo ahí.
 - 27-dic, 18:35: Quedan libres `KitFilo.*`, `MovimientoFilo.*`, `MonstruoPrueba.*`, `Sistema/EnemigoJE.*` y `Config/DefaultEnemigos.ini`.
