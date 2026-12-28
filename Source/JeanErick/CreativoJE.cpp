@@ -569,6 +569,13 @@ void UCreativoJE::AplicarTrozos(FFuente& F, const TArray<const FCambioJE*>& List
 	{
 		FTrozo& Q = Quiero[I];
 		const FCambioJE& C = *Ejemplo[I];
+		// Un modelo sin forma de choque propia se copia entero para poder darsela.
+		const UBodySetup* Cuerpo = F.Malla->GetBodySetup();
+		if (!Q.Islas.Num() && C.Solido != 0 && IslasJE::Legible(F.Malla.Get()) && (!Cuerpo || (!Cuerpo->AggGeom.GetElementCount() && Cuerpo->CollisionTraceFlag != CTF_UseComplexAsSimple)))
+		{
+			if (!F.Islas) F.Islas = IslasJE::De(F.Malla.Get());
+			if (F.Islas) for (int32 K = 0; K < F.Islas->Num(); ++K) Q.Islas.Add(K);
+		}
 		Q.Firma = FString::JoinBy(Q.Islas, TEXT(","), [](int32 X) { return FString::FromInt(X); });
 		// Mover no rehace la malla: se reutiliza el componente que ya tiene esas islas.
 		const int32 Ya = F.Trozos.IndexOfByPredicate([&](const FTrozo& X) { return X.Comp.IsValid() && X.Firma == Q.Firma && (Q.Islas.Num() || X.Ids == Q.Ids); });
@@ -800,7 +807,7 @@ bool UCreativoJE::Apuntar(FGolpe& G)
 			if (!X.Comp.IsValid() || !Par.Value.Malla.IsValid() || !X.Comp->IsVisible()) continue;
 			const double Antes = G.T;
 			Tocar(X.Comp.Get(), Par.Value.Malla.Get(), X.Comp->GetComponentTransform(), INDEX_NONE, nullptr, &X);
-			if (G.T < Antes) G.Id = X.Ids[X.Islas.Num() ? FMath::Max(0, X.Islas.IndexOfByKey(G.Isla)) : 0];
+			if (G.T < Antes) G.Id = X.Ids[FMath::Clamp(X.Islas.IndexOfByKey(G.Isla), 0, X.Ids.Num() - 1)];
 		}
 		if (Par.Value.Suplente.IsValid())
 		{
@@ -1203,6 +1210,31 @@ void UCreativoJE::Duplicar()
 	Seleccion.Reset();
 	for (const FCambioJE& C : L) Seleccion.Add(C.Id);
 	Agarrar();
+}
+
+bool UCreativoJE::Colocar(const FString& Ruta)
+{
+	if (bAgarre) FinAgarre(true);
+	auto* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/%s.%s"), *Ruta, *FPaths::GetBaseFilename(Ruta)), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!M) return false;
+	// Apoyado donde se mira; si no hay nada cerca, delante.
+	const FBox B = M->GetBoundingBox();
+	const double Lado = B.GetSize().GetMax();
+	Cursor(false);
+	const FVista V = Mira();
+	FGolpe G;
+	const bool bHay = Apuntar(G) && G.T * Alcance < 2500. + Lado * 2.;
+	FVector P = bHay ? G.Punto : V.Desde + V.Dir * (300. + Lado * 1.3);
+	P -= FVector(B.GetCenter().X, B.GetCenter().Y, B.Min.Z);
+	FCambioJE C;
+	C.bCopia = true;
+	C.Id = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(16).ToLower();
+	C.Malla = M->GetPathName();
+	C.Pose = FTransform(FRotator(0, FMath::GridSnap(Giro.Yaw + 180., 90.), 0), P);
+	Cambiar({ C });
+	Seleccion = { C.Id };
+	Agarrar();
+	return true;
 }
 
 void UCreativoJE::Pintar(const FLinearColor* Color)

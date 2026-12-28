@@ -3,6 +3,7 @@
 #include "CreativoJE.h"
 #include "InterfazEstilo.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -14,9 +15,28 @@
 static const FButtonStyle Limpio = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource())
 	.SetDisabled(FSlateNoResource()).SetNormalPadding(0).SetPressedPadding(0);
 
+#include "CreativoLista.inl"
+
 bool SCreativoPanel::Encima(const FVector2D& Pantalla) const
 {
 	return Caja.IsValid() && Caja->GetTickSpaceGeometry().IsUnderLocation(Pantalla);
+}
+
+void SCreativoPanel::VerColocables()
+{
+	using namespace EstiloUI;
+	ListaColocar->ClearChildren();
+	const bool EN = IdiomaJE::Ingles();
+	for (const FColocable& X : Colocables)
+	{
+		const FString Nombre = EN ? X.EN : X.ES;
+		// Al buscar se mira en todos los grupos.
+		if (Busca.IsEmpty() ? X.Grupo != Grupo : !Nombre.Contains(Busca)) continue;
+		ListaColocar->AddSlot()[SNew(SButton).IsFocusable(false).ButtonStyle(&Limpio).ContentPadding(0)
+			.OnClicked_Lambda([this, Ruta = FString(X.Ruta)]() { if (M.IsValid()) M->Colocar(Ruta); return FReply::Handled(); })
+			[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(FLinearColor(.029f, .055f, .082f)).Padding(FMargin(9, 5))
+				[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Claro).Text(FText::FromString(Nombre))]]];
+	}
 }
 
 void SCreativoPanel::VerVersiones(bool Si)
@@ -71,6 +91,17 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 
 	Lista->AddSlot().AutoHeight().Padding(2, 4)[SNew(STextBlock).Font(Letra(14)).ColorAndOpacity(Cian).AutoWrapText(true)
 		.Text_Lambda([I]() { return I.IsValid() ? FText::FromString(I->Resumen()) : FText::GetEmpty(); })];
+	Fila3({ Bot(T(TEXT("+   Colocar algo nuevo"), TEXT("+   Place something new")), [this]() { bColocar = !bColocar; }, [this]() { return bColocar; }) });
+	auto Grupos = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4));
+	for (int32 G = 0; G < UE_ARRAY_COUNT(GruposColocarES); ++G)
+		Grupos->AddSlot()[Bot(FText::FromString(EN ? GruposColocarEN[G] : GruposColocarES[G]), [this, G]() { Grupo = G; Busca.Reset(); VerColocables(); }, [this, G]() { return Busca.IsEmpty() && Grupo == G; })];
+	Lista->AddSlot().AutoHeight()[SNew(SVerticalBox).Visibility_Lambda([this]() { return bColocar ? EVisibility::Visible : EVisibility::Collapsed; })
+		+ SVerticalBox::Slot().AutoHeight().Padding(2, 4)[SNew(SEditableTextBox).Font(Letra(12, false)).HintText(T(TEXT("Buscar"), TEXT("Search")))
+			.Text_Lambda([this]() { return FText::FromString(Busca); })
+			.OnTextChanged_Lambda([this](const FText& X) { if (X.ToString() != Busca) { Busca = X.ToString(); VerColocables(); } })]
+		+ SVerticalBox::Slot().AutoHeight().Padding(2, 2, 2, 8)[Grupos]
+		+ SVerticalBox::Slot().AutoHeight().Padding(2, 0)[SAssignNew(ListaColocar, SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4))]];
+	VerColocables();
 	Seccion(TEXT("Elegir  ·  V"), TEXT("Select  ·  V"));
 	Fila3({ Bot(T(TEXT("Objeto"), TEXT("Object")), [I]() { I->bPieza = false; }, [I]() { return I.IsValid() && !I->bPieza; }),
 		Bot(T(TEXT("Una pieza"), TEXT("Single piece")), [I]() { I->bPieza = true; }, [I]() { return I.IsValid() && I->bPieza; }) });

@@ -147,6 +147,13 @@ void UCreativoJE::Prueba()
 	case 10:
 	{
 		if (!Pasa(1.f)) return;
+		{
+			const int32 N = Diseno.Num();
+			const bool bPuesto = Colocar(TEXT("Distrito/Forja/SM_D_F9Caja"));
+			FinAgarre(true);
+			Ver_(TEXT("colocar"), bPuesto && Diseno.Num() == N + 1 && Elegida() && !CajaElegida().GetSize().IsNearlyZero());
+			Seleccion.Reset();
+		}
 		Ver_(TEXT("guardar"), Guardar(true));
 		DisenoJE::FMapa Leido;
 		DisenoJE::Cargar(DisenoJE::RutaLocal(), Leido);

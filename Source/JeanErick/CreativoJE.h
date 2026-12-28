@@ -87,6 +87,8 @@ public:
 	void Enderezar();
 	void Borrar();
 	void Duplicar();
+	/** Trae un modelo nuevo (CreativoLista.inl) y lo deja agarrado. Ruta dentro de /Game. */
+	bool Colocar(const FString& Ruta);
 	void Pintar(const FLinearColor* Color);
 	void PonerSolido(int32 Valor);
 	void Original();

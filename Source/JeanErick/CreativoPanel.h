@@ -18,6 +18,11 @@ private:
 	TWeakObjectPtr<UCreativoJE> M;
 	TSharedPtr<SWidget> Caja;
 	void VerVersiones(bool Si);
+	void VerColocables();
+	bool bColocar = false;
+	int32 Grupo = 0;
+	FString Busca;
+	TSharedPtr<class SWrapBox> ListaColocar;
 	bool bConfirma = false, bVersiones = false;
 	TSharedPtr<class SVerticalBox> ListaVersiones;
 	FLinearColor Hsv = FLinearColor(0.f, .6f, .7f);
