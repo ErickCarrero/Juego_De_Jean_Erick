@@ -1372,6 +1372,25 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
 		En(3.1f,[this](){PedirJugar();});
+		if(HayParametro(TEXT("PruebaCarcaj")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			auto Pulsar=[this](bool Abajo){
+				if(auto* PC=Jugador()) PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,
+					FInputDeviceId::CreateFromInternalId(0),EKeys::Q,Abajo?IE_Pressed:IE_Released,Abajo?1.f:0.f,false,FPlatformTime::Cycles64()));
+			};
+			for(int32 I=0;I<3;++I)
+			{
+				En(4.f+I,[Kit,Foto,I](){
+					UE_LOG(LogTemp,Display,TEXT("CARCAJ_QA paso=%d fuego=%d"),I,Kit()?int(Kit()->UsaFuego()):-1);
+					Foto(*FString::Printf(TEXT("Carcaj%d"),I));
+				});
+				if(I==2) break;
+				En(4.3f+I,[Pulsar](){Pulsar(true);});
+				En(4.6f+I,[Pulsar](){Pulsar(false);});
+			}
+			En(6.6f,[this](){PedirSalir();});
+			return;
+		}
 		auto Puerto=MakeShared<FTransform>(FTransform::Identity);
 		En(3.7f,[Foto,Kit,Puerto](){
 			if(Kit()) *Puerto=Kit()->Personaje()->GetActorTransform();

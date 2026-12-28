@@ -381,7 +381,8 @@ namespace
 			for(int32 J=0;J<2;++J)
 			{
 				const int32 Id=static_cast<int32>(Icono);
-				const FString Ruta=FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id==3 ? 7 : J && Id<2 ? Id+7 : Id];
+				const FString Ruta=J && Icono==EIconoHabilidadFilo::Esquivar ? FString(TEXT("U_Carcaj"))
+					: FString(J ? TEXT("U_") : TEXT(""))+Nombres[J && Id<2 ? Id+7 : Id];
 				const TCHAR* N=*Ruta;
 				Imagen[J].Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Siro/T_Hab_%s.T_Hab_%s"),N,N)));
 				Pincel[J].SetResourceObject(Imagen[J].Get());
