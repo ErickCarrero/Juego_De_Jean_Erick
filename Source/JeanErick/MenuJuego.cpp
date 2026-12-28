@@ -895,8 +895,8 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	auto T=[EN](const TCHAR* ES,const TCHAR* US){return FString(EN?US:ES);};
 	auto Lista=SNew(SVerticalBox);
 	TSharedRef<SVerticalBox> Donde=Lista;
-	const TCHAR* ES[]={TEXT("Resumen"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos"),TEXT("Vuelo"),TEXT("Control")};
-	const TCHAR* US[]={TEXT("Overview"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies"),TEXT("Flight"),TEXT("Control")};
+	const TCHAR* ES[]={TEXT("Resumen"),TEXT("Equipo"),TEXT("Reliquias"),TEXT("Llaves"),TEXT("Atributos"),TEXT("Enemigos"),TEXT("Vuelo y mapa"),TEXT("Control")};
+	const TCHAR* US[]={TEXT("Overview"),TEXT("Gear"),TEXT("Relics"),TEXT("Keys"),TEXT("Stats"),TEXT("Enemies"),TEXT("Flight & map"),TEXT("Control")};
 
 	// Los botones no toman el foco: WASD sigue moviendo al personaje con el panel abierto.
 	auto Bot=[&](TAttribute<FText> Nombre,TFunction<void()> Fn,TFunction<bool()> Activo=nullptr,int32 Letras=13,FMargin Aire=FMargin(12,7))
@@ -1096,9 +1096,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	}
 	else if(Pag==L::Viaje)
 	{
+		Donde->AddSlot().AutoHeight().Padding(0,4,0,2)[BotT(T(TEXT("Modo creativo · mover y cambiar el escenario"),TEXT("Creative mode · move and change the map")),[I](){I->PedirCreativo();},[](){return true;})];
+		Nota(T(TEXT("Vuela libre y elige cualquier pared, tubo o mueble para moverlo, girarlo, pintarlo o quitarlo."),TEXT("Fly freely and pick any wall, pipe or prop to move, rotate, paint or delete it.")));
 		Numero(T(TEXT("Velocidad de movimiento"),TEXT("Travel speed")),0,.5f,8.f,.05f,TEXT("×"));
 		Interruptor(T(TEXT("Vuelo    /    F9"),TEXT("Flight    /    F9")),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
-		Nota(T(TEXT("WASD   Mover     Re Pág / Av Pág   Altura     F10   Velocidad"),TEXT("WASD   Move     PgUp / PgDn   Altitude     F10   Speed")));
+		Nota(T(TEXT("WASD   Mover     Espacio / Ctrl   Altura     Mayús   Rápido     F10   Velocidad"),TEXT("WASD   Move     Space / Ctrl   Altitude     Shift   Fast     F10   Speed")));
 		Seccion(T(TEXT("Navegación"),TEXT("Navigation")));
 		Par(T(TEXT("Regresar al despegue"),TEXT("Return to takeoff")),Act(1),T(TEXT("Ir a la mira"),TEXT("Warp to crosshair")),Act(7));
 		Par(T(TEXT("Marcar suelo"),TEXT("Mark ground")),Act(8),T(TEXT("Volver a la marca"),TEXT("Return to mark")),Act(9));

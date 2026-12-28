@@ -41,6 +41,7 @@
 #include "Sistema/AtributosJE.h"
 #include "AracnidoVeta.h"
 #include "MenuJuego.h"
+#include "CreativoJE.h"
 #include "Sistema/AjustesEnemigoJE.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -273,7 +274,7 @@ bool UInterfazJE::HayMenu(const UObject* Contexto)
 {
 	const UWorld* W = Contexto ? Contexto->GetWorld() : nullptr;
 	const UInterfazJE* I = W ? W->GetSubsystem<UInterfazJE>() : nullptr;
-	return I && I->Menu.IsValid();
+	return I && (I->Menu.IsValid() || UCreativoJE::Activo(Contexto));
 }
 
 APlayerController* UInterfazJE::Jugador() const
@@ -447,6 +448,11 @@ void UInterfazJE::Tick(float DeltaTime)
 		return;
 	}
 	EsperaTecla = FMath::Max(0.f, EsperaTecla - DeltaTime);
+	if (UCreativoJE::Activo(this))
+	{
+		EsperaTecla = .2f;
+		return;
+	}
 	const APlayerController* PC = Jugador();
 	// Con la terminal de la nave abierta, Esc es de la terminal.
 	#if JE_PANEL_PRUEBAS
@@ -1780,6 +1786,18 @@ void UInterfazJE::PrepararPrueba()
 void UInterfazJE::PedirLab()       { Pendiente = [this]() { CerrarMenu(); AbrirLab(); }; }
 void UInterfazJE::PedirCerrarLab() { Pendiente = [this]() { CerrarLab(); }; }
 
+void UInterfazJE::PedirCreativo()
+{
+	Pendiente=[this](){
+		FinVueloLab();
+		CerrarLab();
+		auto* Modo=GetWorld()->GetSubsystem<UCreativoJE>();
+		if(Modo && Modo->Entrar()) return;
+		AbrirLab();
+		ResultadoPrueba=IdiomaJE::Ingles()?TEXT("Creative mode needs a solo game with your character free"):TEXT("El modo creativo necesita una partida en solitario y el personaje libre");
+	};
+}
+
 void UInterfazJE::AbrirLab()
 {
 	if(PanelLab.IsValid() && !Menu.IsValid())
@@ -1937,14 +1955,14 @@ void UInterfazJE::HerramientaLab(ELab Tipo,int32 Id)
 	if(Id==8 || Id==9){Probar(Id==8?EPrueba::Marcar:EPrueba::Volver);return;}
 	if(Id==0 && !K->VueloLab)
 	{
-		if(!M->IsMovingOnGround()){ResultadoPrueba=EN?TEXT("Take off from solid ground"):TEXT("Despega desde suelo firme");return;}
+		if(!M->IsMovingOnGround() && !M->IsFalling()){ResultadoPrueba=EN?TEXT("Take off from solid ground"):TEXT("Despega desde suelo firme");return;}
 		DespegueLab=C->GetActorTransform();
 		ZonaDespegue=Zona;
 		VelOriginalLab=M->MaxFlySpeed;
 		M->StopMovementImmediately();
 		M->SetMovementMode(MOVE_Flying);
 		K->VueloLab=true;
-		ResultadoPrueba=EN?TEXT("Flight   /   WASD + PgUp / PgDn"):TEXT("Vuelo   /   WASD + Re Pág / Av Pág");
+		ResultadoPrueba=EN?TEXT("Flight   /   WASD + Space / Ctrl"):TEXT("Vuelo   /   WASD + Espacio / Ctrl");
 		return;
 	}
 	FVector Punto;

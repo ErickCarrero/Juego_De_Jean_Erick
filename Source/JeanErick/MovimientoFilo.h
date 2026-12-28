@@ -115,6 +115,8 @@ private:
 	bool bSprintCortado = false;
 	/** Tope de velocidad que se acerca de a poco al del modo actual (sprint progresivo). */
 	float VelMaxActual = -1.f;
+	/** Vuelo del panel F7, suavizado. */
+	FVector VelocidadVuelo = FVector::ZeroVector;
 	bool bCaminar = false;
 	bool bFrenando = false;
 	bool bMapaPuesto = false;

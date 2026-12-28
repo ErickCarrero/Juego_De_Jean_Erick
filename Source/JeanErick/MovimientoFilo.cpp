@@ -459,10 +459,15 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 			const FRotator R=C->GetControlRotation();
 			const FVector Local=FRotator(0,R.Yaw,0).UnrotateVector(Acc);
 			FVector Dir=R.Vector()*Local.X+FRotator(0,R.Yaw,0).RotateVector(FVector(0,Local.Y,0));
-			if(PC) Dir.Z+=int32(PC->IsInputKeyDown(EKeys::PageUp))-int32(PC->IsInputKeyDown(EKeys::PageDown));
-			Mov->MaxFlySpeed=950.f*KitCarga->RapidezLab;
-			Mov->Velocity=Dir.GetClampedToMaxSize(1.)*Mov->MaxFlySpeed;
+			auto Tecla=[PC](const FKey& K){return PC && PC->IsInputKeyDown(K);};
+			Dir.Z+=int32(Tecla(EKeys::PageUp) || Tecla(EKeys::SpaceBar))-int32(Tecla(EKeys::PageDown) || Tecla(EKeys::LeftControl));
+			Mov->MaxFlySpeed=950.f*KitCarga->RapidezLab*(Tecla(EKeys::LeftShift)?2.5f:1.f);
+			// Arranca y frena en curva, sin tirones.
+			const FVector Deseo=Dir.GetClampedToMaxSize(1.)*Mov->MaxFlySpeed;
+			Mov->Velocity=FMath::VInterpTo(VelocidadVuelo,Deseo,DeltaTime,Deseo.IsNearlyZero()?8.f:5.5f);
+			VelocidadVuelo=Mov->Velocity;
 		}
+		else VelocidadVuelo=FVector::ZeroVector;
 	}
 #endif
 	const float Apoyo = FMath::Clamp(float(Mov->Velocity.Size2D()) / 165.f, 0.f, 1.f);

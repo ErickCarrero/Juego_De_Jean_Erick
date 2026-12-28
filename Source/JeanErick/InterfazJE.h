@@ -92,6 +92,8 @@ public:
 	void CongelarLab();
 	void PedirLab();
 	void PedirCerrarLab();
+	/** Cierra el panel y abre el modo creativo (CreativoJE). */
+	void PedirCreativo();
 	bool LabConCursor() const { return bLabCursor; }
 	bool VerPercepcion=false;
 	FName EnemigoLab=TEXT("Acechador");
