@@ -7,6 +7,12 @@ void ANaveTiendaBlockout::ActualizarMorral(APawn* Peon)
 	// Al empezar en el puerto y en cada regreso la tienda abre sola, igual que en patrulla. E en la puerta la cierra.
 	if(const int32 Mundo=Base->MundoActual();Mundo!=MundoVisto)
 	{
+#if !UE_BUILD_SHIPPING
+		// Perfil aislado para recorrer la cocina a pie con E desde una partida vacía.
+		if(Mundo==ANaveBase::MundoPuerto && Cmd.Contains(TEXT("-UserDir=")) &&
+			FParse::Param(*Cmd,TEXT("CocinaTeclasQA")) && FParse::Param(*Cmd,TEXT("DespensaQA")) && !EnMorral())
+			Morral=FIntVector(2,2,2);
+#endif
 		MundoVisto=Mundo;
 		if(Mundo==ANaveBase::MundoPuerto && !bTiendaAbierta) AbrirCerrarTienda();
 	}
@@ -111,12 +117,7 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 			}
 		return false;
 	}
-	int Puesto=0;
-	for(int I=1;I<=3;++I)
-	{
-		const FVector D=GetActorTransform().InverseTransformVector(Peon->GetActorLocation()-PuestoPuerto(I));
-		if(D.Size()<237 && FMath::Abs(D.Y)<181) Puesto=I;
-	}
+	const int Puesto=CocinaJE::Estacion(Peon->GetActorLocation(),[this](int I){ return PuestoPuerto(I); });
 	FIntPoint H(Morral.X,0),V(Morral.Y,0),B(Morral.Z,0);
 	const int DelMorral=R.Hongo&&Morral.X?0:R.Huevo&&Morral.Y?1:R.Brasa&&Morral.Z?2:-1;
 	AMuestraVendible* Ingrediente=nullptr;
@@ -198,12 +199,13 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	{
 		const bool Aqui=Puesto==(R.Paso?1:2);
 		const bool Hay=Ingrediente || DelMorral>=0;
-		if(!Hay) AyudaCarretilla=R.Hongo?(EN?TEXT("Missing: Glowing mushroom · Hunt Moths on Nadir"):TEXT("Falta: Hongo brillante · Lo deja la Polilla en Nadir")):
-			R.Huevo?(EN?TEXT("Missing: Bug egg · Hunt Stalkers on Nadir"):TEXT("Falta: Huevo de bicho · Lo deja el Acechador en Nadir")):
-			(EN?TEXT("Missing: Smelter ember · Hunt Smelters on Nadir"):TEXT("Falta: Brasa de fundidor · La deja el Fundidor en Nadir"));
-		else if(!Aqui) AyudaCarretilla=R.Paso?(EN?TEXT("Prep first"):TEXT("Ve a Preparar")):(EN?TEXT("Use blender"):TEXT("Ve a Licuar"));
-		else AyudaCarretilla=R.Paso?(EN?TEXT("[E] Prepare"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
-		AyudaCarretilla+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
+		if(!Hay) AyudaCarretilla=CocinaJE::Alternativa(PlatoSolo,Ciclo,H,V,B);
+		else
+		{
+			if(!Aqui) AyudaCarretilla=R.Paso?(EN?TEXT("Prep counter on the right"):TEXT("Preparar a la derecha")):(EN?TEXT("Blender on the left"):TEXT("Licuadora a la izquierda"));
+			else AyudaCarretilla=R.Paso?(EN?TEXT("[E] Prepare"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
+			AyudaCarretilla+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
+		}
 		if(Cambiar)
 		{
 			CocinaJE::Despachar(FilaSolo);
