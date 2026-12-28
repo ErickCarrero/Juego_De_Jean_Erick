@@ -90,6 +90,8 @@ void AExploradorVeta::ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC
 	const float Medio=Cuerpo->GetDefaultHalfHeight()+2;
 	if(En(1,.6f))
 	{
+		// La que esperaba en la entrada tarde sería la primera de esta ronda.
+		if(Tarde && Manda) KV->CerrarPuertasQA();
 		auto* A=GetWorld()->SpawnActor<AActor>();
 		auto* Caja=NewObject<UBoxComponent>(A);
 		A->SetRootComponent(Caja);

@@ -1275,6 +1275,7 @@ void UKitFilo::LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caid
 	else AudioJE::Local(C,TEXT("Eclipse_Retorno"),.55f);
 }
 int32 UKitFilo::PuertasQA() const { return Vado ? Vado->Abiertas : 0; }
+void UKitFilo::CerrarPuertasQA() { if(Vado) Vado->CerrarPuertas(); }
 int32 UKitFilo::DevueltasQA() const { return Vado ? Vado->Devueltas.Num() : 0; }
 
 void UKitFilo::RumboVado(TArray<FMarcaRumbo>& Salida) const

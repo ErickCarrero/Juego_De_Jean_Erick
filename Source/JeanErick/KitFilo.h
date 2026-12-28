@@ -232,6 +232,7 @@ public:
 	void VerPuertasVado(const struct FPuertasVado& Puertas);
 	void LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro=0);
 	int32 PuertasQA() const;
+	void CerrarPuertasQA();
 	int32 DevueltasQA() const;
 	static constexpr float PotenciaFilo = 2.8f;
 	static constexpr float CorteBase = 20.f;
