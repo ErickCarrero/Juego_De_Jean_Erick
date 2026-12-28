@@ -109,10 +109,10 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		Situar();
 		B->Rival=Poner(AMonstruoPrueba::StaticClass(),700,0,true);
 		B->Vida=B->Rival->VidaActual();
-		Mirar(FVector(330,-620,170),FVector(350,0,95));
+		Mirar(FVector(330,470,165),FVector(335,0,100));
 	});
 	PulsarVado(7.9f,EKeys::LeftMouseButton);
-	En(8.09f,[Foto](){Foto(TEXT("V05_golpe"));});
+	En(8.07f,[Foto](){Foto(TEXT("V05_golpe"));});
 	En(8.35f,[B,Verificar](){const float D=B->Vida-B->Rival->VidaActual();Verificar(TEXT("golpe_uno"),D>=30,D);});
 	PulsarVado(8.4f,EKeys::LeftMouseButton);
 	En(8.75f,[B](){B->Vida=B->Rival->VidaActual();});
@@ -139,7 +139,7 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		B->Rival=Poner(AMonstruoPrueba::StaticClass(),650,0,false);
 		B->Rival->Aturdir(.3f);
 		B->Vida=B->Rival->VidaActual();
-		Mirar(FVector(330,-640,240),FVector(340,0,85));
+		Mirar(FVector(330,500,190),FVector(335,0,100));
 	});
 	PulsarVado(10.8f,EKeys::F);
 	En(11.08f,[Foto](){Foto(TEXT("V07_cierre"));});
@@ -156,7 +156,7 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		B->Rival=Poner(APolillaVeta::StaticClass(),650,0,false);
 		B->Vida=B->Rival->VidaActual();
 		B->Vida2=Kit()->VidaActual();
-		Mirar(FVector(150,-480,170),FVector(190,0,110));
+		Mirar(FVector(270,380,160),FVector(170,0,115));
 	});
 	for(int32 I=0;I<30;++I) En(11.9f+I*.12f,[B,Kit,TeclaVado](){
 		const AEnemigoJE* E=B->Rival.Get();
@@ -165,7 +165,7 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	for(int32 I=0;I<90;++I) En(11.93f+I*.04f,[B,Kit,Foto](){
 		if(!Kit() || !Kit()->DesvioAbierto()) return;
 		if(++B->Vista==6) Foto(TEXT("V09_desvio"));
-		if(Kit()->DevueltasQA() && ++B->Vista2==5) Foto(TEXT("V10_devuelto"));
+		if(Kit()->DevueltasQA() && ++B->Vista2==6) Foto(TEXT("V10_devuelto"));
 	});
 	En(15.8f,[B,Kit,Verificar,Limpiar,TeclaVado](){
 		TeclaVado(EKeys::RightMouseButton,false);
@@ -174,7 +174,7 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		Limpiar();
 	});
 	// Niebla: avanza y es invulnerable, pero no atraviesa a un enemigo.
-	En(16.1f,[Situar,Mirar](){Situar();Mirar(FVector(180,-520,130),FVector(180,0,85));});
+	En(16.1f,[Situar,Mirar](){Situar();Mirar(FVector(150,330,125),FVector(120,0,90));});
 	PulsarVado(16.3f,EKeys::Q);
 	En(16.42f,[Foto,Kit,Verificar](){Foto(TEXT("V11_niebla"));Verificar(TEXT("niebla_invulnerable"),Kit()->Esquivando(),1);});
 	En(16.95f,[Lejos,Verificar,Kit](){Verificar(TEXT("niebla_avanza"),Lejos()>180 && Kit()->Personaje()->GetMesh()->IsVisible(),Lejos());});
@@ -210,11 +210,11 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	// Encrucijada sobre dos rivales.
 	En(27.8f,[B,Poner,Situar,Mirar](){
 		Situar();
-		B->Rival=Poner(AMonstruoPrueba::StaticClass(),800,-90,true);
-		B->Otro=Poner(AMonstruoPrueba::StaticClass(),830,110,true);
+		B->Rival=Poner(AMonstruoPrueba::StaticClass(),760,-60,true);
+		B->Otro=Poner(AMonstruoPrueba::StaticClass(),900,60,true);
 		B->Vida=B->Rival->VidaActual();
 		B->Vida2=B->Otro->VidaActual();
-		Mirar(FVector(-230,-300,260),FVector(700,0,130));
+		Mirar(FVector(-110,-250,235),FVector(700,30,125));
 	});
 	PulsarVado(28.f,EKeys::R);
 	En(28.42f,[Foto](){Foto(TEXT("V15_encrucijada"));});
@@ -229,13 +229,13 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		B->Otro->Destroy();
 		B->Rival->SetActorLocation(B->P+FVector(850,170,0));
 		B->Vida=B->Rival->VidaActual();
-		Mirar(FVector(350,-900,300),FVector(420,0,200));
+		Mirar(FVector(400,840,300),FVector(420,0,235));
 	});
 	PulsarVado(29.6f,EKeys::SpaceBar);
 	En(29.75f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-17,0,0));});
 	PulsarVado(29.85f,EKeys::F);
 	En(29.96f,[Foto](){Foto(TEXT("V17_caida_entra"));});
-	En(30.08f,[Foto](){Foto(TEXT("V18_caida"));});
+	En(30.12f,[Foto](){Foto(TEXT("V18_caida"));});
 	En(30.33f,[Foto](){Foto(TEXT("V19_impacto"));});
 	En(31.f,[B,Lejos,Bien,Verificar,Limpiar](){
 		Verificar(TEXT("caida_llega"),Lejos()>350 && Bien(),Lejos());
@@ -268,7 +268,16 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	// Con el detalle mas bajo, que quita huesos, la pose sigue entera.
 	En(36.8f,[Kit,B](){B->Vista=FPoseVado::Mezclas;auto* M=Kit()->Personaje()->GetMesh();M->SetForcedLOD(M->GetNumLODs());});
 	En(37.4f,[Kit,B,Verificar](){Verificar(TEXT("pose_mezclada"),FPoseVado::Mezclas>B->Vista,Kit()->Personaje()->GetMesh()->GetNumLODs());Kit()->Personaje()->GetMesh()->SetForcedLOD(0);});
-	En(37.6f,[this,Kit,B,Limpiar](){
+	// Las dos puertas juntas, para la foto de la ficha.
+	En(37.6f,[Situar,Kit,Mirar](){
+		Situar();
+		Kit()->CdPaso=0;
+		Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-9,0,0));
+		Mirar(FVector(-250,-430,190),FVector(330,0,110));
+	});
+	PulsarVado(37.8f,EKeys::C);
+	En(38.25f,[Foto,Kit,Verificar](){Foto(TEXT("V21_paso_doble"));Verificar(TEXT("paso_al_suelo"),Kit()->CdPaso>0,Kit()->CdPaso);});
+	En(38.6f,[this,Kit,B,Limpiar](){
 		Limpiar();
 		UE_LOG(LogTemp,Display,TEXT("VADO_QA_FIN ok=%d casos=%d errores=%d"),int(!B->Errores),B->Casos,B->Errores);
 		PedirSalir();

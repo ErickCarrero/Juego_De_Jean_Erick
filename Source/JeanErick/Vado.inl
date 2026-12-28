@@ -243,6 +243,23 @@ struct FEstadoVado
 		return Mundo()->LineTraceSingleByChannel(H,Centro,P+D*Margen,ECC_Visibility,Q) ? H.ImpactPoint-D*Margen : P;
 	}
 
+	/** Hasta donde llega el cuerpo que se ve en una direccion. La capsula de golpe no cuenta el largo de las criaturas. */
+	static float Orilla(const AEnemigoJE* E,const FVector& Centro,const FVector& D,float Radio)
+	{
+		if(!E) return Radio;
+		TInlineComponentArray<USkeletalMeshComponent*> Pieles(E);
+		for(const auto* M:Pieles)
+		{
+			if(!M->GetSkeletalMeshAsset() || !M->IsVisible()) continue;
+			const FBox Caja=M->Bounds.GetBox();
+			if(!Caja.IsInsideOrOn(Centro)) continue;
+			double Sale=UE_BIG_NUMBER;
+			for(int32 I=0;I<3;++I) if(FMath::Abs(D[I])>.01) Sale=FMath::Min(Sale,((D[I]>0 ? Caja.Max[I] : Caja.Min[I])-Centro[I])/D[I]);
+			return FMath::Clamp(float(Sale)*.9f,Radio,Radio+230.f);
+		}
+		return Radio;
+	}
+
 	// ---------- Golpe lejano ----------
 	void Golpear(bool ConCarga)
 	{
@@ -265,25 +282,27 @@ struct FEstadoVado
 		Ventana=K->Ocupado+.75f;
 		Paso=(Golpe+1)%3;
 		Pedido=false;
-		// Su aro queda delante del puno. El otro nace a un lado del rival, por donde no haya pared.
+		// Su aro queda delante del puno. El otro nace entre los dos, algo ladeado y fuera del cuerpo del rival, por donde no haya pared.
 		const FVector Alto=C->GetActorLocation()+FVector(0,0,52);
 		Abrir(Mano,AntesDePared(Alto,Alto+Plano*74.,6.f),-Plano,.62f,Contacto+.27f);
-		const float Lejano=Radio+(Remate ? 118.f : 92.f), Grados[]={Golpe==1 ? -78.f : Remate ? 62.f : 78.f, Golpe==1 ? 78.f : -62.f, 0.f, 180.f};
+		const float Separa=Remate ? 122.f : 98.f, Grados[]={Golpe==1 ? -30.f : 30.f, Golpe==1 ? 78.f : -78.f, 0.f, 180.f};
 		FVector Lugar=Centro, Hacia=D;
-		float Mejor=0;
+		float Mejor=0, Borde=Radio;
 		for(const float G:Grados)
 		{
 			const FVector Atras=(-Plano).RotateAngleAxis(G,FVector::UpVector)+FVector(0,0,Remate ? .62f : .30f);
+			const float Medida=Orilla(Blanco,Centro,Atras.GetSafeNormal(),Radio), Lejano=Medida+Separa;
 			const FVector P=AntesDePared(Centro,Centro+Atras.GetSafeNormal()*Lejano,14.f);
 			const float Hueco=FVector::Dist(P,Centro);
 			if(Hueco<=Mejor+8.f) continue;
 			Mejor=Hueco;
+			Borde=Medida;
 			Lugar=P;
 			Hacia=(Centro-P).GetSafeNormal();
 			if(Hueco>Lejano-10.f) break;
 		}
 		Abrir(Lejos,Lugar,Hacia,Remate ? .86f : .66f,Contacto+.30f);
-		Asomar(Lugar,Hacia,FMath::Clamp((Mejor-Radio*.55f)/46.f,.7f,Remate ? 2.1f : 1.6f),Contacto,Contacto+.24f,Izquierdo);
+		Asomar(Lugar,Hacia,FMath::Clamp((Mejor-Borde+16.f)/46.f,.7f,Remate ? 2.9f : 2.4f),Contacto,Contacto+.24f,Izquierdo);
 		Bruma(Lugar,.32f,.4f,3);
 		AudioJE::Mundo(C,Remate ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Yo,.5f);
 		AudioJE::Mundo(C,TEXT("Eclipse_Silbido"),Lugar,.45f);
@@ -335,7 +354,15 @@ struct FEstadoVado
 		if(Mundo()->SweepSingleByChannel(H,Yo,Yo+D*Largo,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(16.f),Q)) Largo=H.Distance;
 		for(float L=Largo;L>=Minimo;L-=70.f)
 		{
-			const FVector X=Yo+D*L;
+			FVector X=Yo+D*L;
+			// Apuntando al suelo el punto queda a ras: sube hasta que un jugador quepa de pie.
+			const FVector Bajo=X-D*8.;
+			if(Mundo()->LineTraceSingleByChannel(H,Bajo,Bajo-FVector(0,0,Media),ECC_Pawn,Q))
+			{
+				const FVector Pies=H.ImpactPoint+FVector(0,0,Media+4);
+				if(Mundo()->SweepTestByChannel(Bajo,Pies,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(7.f),Q)) continue;
+				X=Pies+D*8.;
+			}
 			// El ultimo tramo hasta el suelo tambien tiene que estar libre.
 			if(Cabe(X-FVector(0,0,Media),Centro,620.f) && FVector::Dist(Yo,Centro)<=Maximo+60.f &&
 				!Mundo()->SweepTestByChannel(X-D*8.,Centro,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(14.f),Q)) return true;

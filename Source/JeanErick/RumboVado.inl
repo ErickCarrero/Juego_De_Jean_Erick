@@ -24,6 +24,7 @@
 			auto Letra=EstiloUI::Titular(13,0);
 			Letra.OutlineSettings.OutlineSize=2;
 			Letra.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1);
+			TArray<FBox2f> Puestos;
 			for(const auto& M:Marcas)
 			{
 				FVector2D Pixel;
@@ -46,7 +47,12 @@
 				Linea(Dentro,2.2f,Color,1);
 				const FString Texto=JE_FORMATO("%s · %d m","%s · %d m",*IdiomaJE::Tr(M.Nombre),int32(FMath::RoundToInt(FVector::Dist(M.Sitio,Peon->GetActorLocation())/100.f)));
 				const FVector2f Medida(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Texto,Letra));
-				FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(C+FVector2f(-Medida.X*.5f,16))),Texto,Letra,ESlateDrawEffect::None,Color);
+				// Dos letreros no se pisan: el segundo baja un renglon.
+				FVector2f Donde=C+FVector2f(-Medida.X*.5f,16);
+				for(int32 I=0;I<Puestos.Num();++I)
+					if(Puestos[I].Intersect(FBox2f(Donde,Donde+Medida))) { Donde.Y=Puestos[I].Max.Y+1; I=-1; }
+				Puestos.Add(FBox2f(Donde,Donde+Medida));
+				FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(Donde)),Texto,Letra,ESlateDrawEffect::None,Color);
 			}
 			return Capa+2;
 		}

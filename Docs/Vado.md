@@ -25,13 +25,15 @@ Pedido por Fred. Fred aprobó el aspecto el 27-dic-2026 y dio paso a programar l
 
 Los jefes no entran en portales. Nada de esto da poder permanente (regla 2 de `CLAUDE.md`).
 
+![Las ocho habilidades en el juego](../Arte/Vado/Vado_habilidades.jpg)
+
 ## Números y reglas (PROVISIONALES)
 
 Todos están en `Source/JeanErick/Vado.h`.
 
 | Habilidad | Daño | Alcance | Recarga | Detalle |
 |---|---|---|---|---|
-| Golpe lejano | 40 + 40 + 75 | 9 m | Libre | El segundo aro nace a un lado del rival, por donde no haya pared. El tercero aturde 1 s |
+| Golpe lejano | 40 + 40 + 75 | 9 m | Libre | El segundo aro nace entre los dos, fuera del cuerpo del rival y por donde no haya pared. El tercero aturde 1 s |
 | Cierre | 60 | 10 m | 6 s, compartida con Caída | Aturde 1,6 s. Solo en tierra |
 | Caída | 90 en 3 m | 14 m | 8 s | Aturde 0,8 s. Si no hay sitio o el techo es bajo, no viaja ni gasta la recarga |
 | Desvío | El del disparo | Al frente | 8 s | 1,5 s abierto. No para golpes cuerpo a cuerpo |
@@ -55,11 +57,11 @@ Ningún enemigo entra en un portal, tampoco los jefes. Las puertas y la Caída c
 | Poses de combate, puños y jirones | `golpes.py` | Hecho |
 | Emblemas y retrato | `insignias.py` | Hecho |
 | Habilidades | `Vado.h`, `Vado.inl` | Hecho |
-| Rumbo | `UKitFilo::RumboVado`, `RumboVado.inl` | Hecho, falta verlo en una expedición con compañero |
+| Rumbo | `UKitFilo::RumboVado`, `RumboVado.inl` | Hecho y visto en la mina con un compañero en pantalla dividida |
 | Ficha en menú y pausa | `SelectorJE.inl`, `ModeloSelectorJE.h` | Hecho en español e inglés |
 | Red de dos jugadores | | Pendiente |
 
-Prueba: `-PruebaInterfaz -PruebaVado -VadoQA -RenderOffscreen -nosound -unattended -UserDir=<perfil propio>`. Debe acabar en `VADO_QA_FIN ok=1`. Deja fotos `interfaz_V*` en `Saved/Vistas`. `-VadoQA` solo sirve para empezar con Vado.
+Prueba: `-PruebaInterfaz -PruebaVado -VadoQA -RenderOffscreen -nosound -unattended -UserDir=<perfil propio>`. Debe acabar en `VADO_QA_FIN ok=1`. Son 27 comprobaciones. Deja fotos `interfaz_V*` en `Saved/Vistas`. `-VadoQA` solo sirve para empezar con Vado.
 
 Dos cuidados al ampliar el código:
 
