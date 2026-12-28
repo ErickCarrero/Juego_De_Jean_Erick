@@ -31,9 +31,9 @@ Los jefes no entran en portales. Nada de esto da poder permanente (regla 2 de `C
 |---|---|---|
 | Modelo, Aro, aguja, portal y texturas | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py` | Importado y comparado con la lámina en Unreal (`Arte/Vado/Vado_unreal.jpg`) |
 | Postura propia con el Aro | `Arte/Vado/postura.py` | Vista en Unreal |
-| Carrera propia | `Arte/Vado/carrera.py` | Hecha en Blender, falta verla en Unreal. El juego todavía no la usa al correr |
+| Carrera propia | `Arte/Vado/carrera.py` | Vista en Unreal con `-VadoCorre`. El juego todavía no la usa al correr |
 | Vista de prueba | `VistaVadoJE.h`, `-VadoQA`, `-VadoPose`, `-VadoCorre` | Solo viste al jugador |
-| Habilidades | | En curso. Se escriben en archivos propios |
+| Habilidades | Rama local `claude/vado-jugable` | En curso, sin subir |
 | Esquiva propia y red de dos jugadores | | Pendiente |
 
 Regenerar y probar: `Arte/Vado/LEEME.md`. Usa el esqueleto de Archer y funciones de `Arte/Ronin/ronin.py`: avisa en las notas antes de cambiarlos.
