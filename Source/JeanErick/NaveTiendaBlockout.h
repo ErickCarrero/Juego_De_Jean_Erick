@@ -68,6 +68,9 @@ public:
 	/** ConCocina: agrega la fila de clientes y la propina. Solo interesan dentro de la tienda. */
 	FString EconomiaHud(bool ConCocina=true) const;
 	FString GuiaTablero() const;
+	/** Siguiente paso del primer ciclo y a dónde ir (cero si no hay un sitio). false cuando ya no hace falta. */
+	bool GuiaInicio(FString& Texto, FVector& Donde) const;
+	FString GuiaCuota() const;
 	bool ObjetivoContrato(FString& Texto, int32& Entregadas, int32& Pedidas) const;
 
 	// ---------- Medidas generales ----------

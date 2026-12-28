@@ -109,6 +109,80 @@ namespace
         }
     };
 
+	/** Rombo con la distancia sobre el siguiente paso. Fuera de la vista se queda en el borde con una flecha. */
+	class SMarcaGuia : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SMarcaGuia) {}
+			SLATE_ARGUMENT(TWeakObjectPtr<UKitFilo>, Fuente)
+			SLATE_ATTRIBUTE(FVector, Sitio)
+		SLATE_END_ARGS()
+		void Construct(const FArguments& Args) { Fuente=Args._Fuente; Sitio=Args._Sitio; }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+		virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,
+			int32 Capa,const FWidgetStyle&,bool) const override
+		{
+			const FVector Meta=Sitio.Get();
+			auto* Peon=Fuente.IsValid() ? Cast<APawn>(Fuente->GetOwner()) : nullptr;
+			auto* PC=Peon ? Cast<APlayerController>(Peon->GetController()) : nullptr;
+			if(!PC || Meta.IsZero()) return Capa;
+			const float Metros=FVector::Dist(Meta,Peon->GetActorLocation())/100.f;
+			// Al llegar manda el aviso de la tecla.
+			if(Metros<2.6f) return Capa;
+			int32 X=0,Y=0;
+			PC->GetViewportSize(X,Y);
+			if(X<=0 || Y<=0) return Capa;
+			const FVector2f Tam(G.GetLocalSize()),Medio=Tam*.5f;
+			FVector Ojo; FRotator Mirada;
+			PC->GetPlayerViewPoint(Ojo,Mirada);
+			const FVector V=Mirada.UnrotateVector(Meta+FVector(0,0,70)-Ojo);
+			// Zona libre de paneles: el centro de la pantalla.
+			const FVector2f Limite(Medio.X-FMath::Min(330.f,Medio.X*.45f),Medio.Y*.56f);
+			FVector2D Pixel;
+			FVector2f D;
+			bool Fuera=V.X<=20 || !PC->ProjectWorldLocationToScreen(Meta+FVector(0,0,70),Pixel,true);
+			if(!Fuera)
+			{
+				D=FVector2f(Pixel.X*Tam.X/X,Pixel.Y*Tam.Y/Y)-Medio;
+				Fuera=FMath::Abs(D.X)>Limite.X || FMath::Abs(D.Y)>Limite.Y;
+			}
+			else
+			{
+				D=FVector2f(V.Y,-V.Z);
+				// A la espalda la altura engaña: se señala el lado hacia el que hay que girar.
+				if(FMath::Abs(D.X)<1) D.X=1;
+				D.Y=FMath::Clamp(D.Y,-.35f*FMath::Abs(D.X),.35f*FMath::Abs(D.X));
+				D*=10000.f/D.Size();
+			}
+			if(Fuera) D*=FMath::Min(Limite.X/FMath::Max(1.f,FMath::Abs(D.X)),Limite.Y/FMath::Max(1.f,FMath::Abs(D.Y)));
+			const FVector2f C=Medio+D;
+			auto Linea=[&](TArray<FVector2f> Puntos,FLinearColor Color,float Grosor,int32 N){
+				for(auto& P:Puntos) P+=C;
+				FSlateDrawElement::MakeLines(E,Capa+N,G.ToPaintGeometry(),MoveTemp(Puntos),ESlateDrawEffect::None,Color,true,Grosor);
+			};
+			const TArray<FVector2f> Rombo={{0,-10},{10,0},{0,10},{-10,0},{0,-10}};
+			Linea(Rombo,EstiloUI::Oscuro,6.f,0);
+			Linea(Rombo,EstiloUI::Ambar,3.f,1);
+			if(Fuera)
+			{
+				const FVector2f U=D.GetSafeNormal(),N(-U.Y,U.X);
+				const TArray<FVector2f> Flecha={U*18.f+N*8.f,U*28.f,U*18.f-N*8.f};
+				Linea(Flecha,EstiloUI::Oscuro,6.f,0);
+				Linea(Flecha,EstiloUI::Ambar,3.f,1);
+			}
+			auto Letra=EstiloUI::Titular(13,0);
+			Letra.OutlineSettings.OutlineSize=2;
+			Letra.OutlineSettings.OutlineColor=FLinearColor(.006f,.009f,.023f,1);
+			const FString Cifra=FString::Printf(TEXT("%d m"),FMath::RoundToInt(Metros));
+			const FVector2f Medida(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Cifra,Letra));
+			FSlateDrawElement::MakeText(E,Capa+2,G.ToPaintGeometry(Medida,FSlateLayoutTransform(C+FVector2f(-Medida.X*.5f,14))),Cifra,Letra,ESlateDrawEffect::None,EstiloUI::Claro);
+			return Capa+2;
+		}
+	private:
+		TWeakObjectPtr<UKitFilo> Fuente;
+		TAttribute<FVector> Sitio;
+	};
+
 	/** Solo aparece al cargar, durante la defensa perfecta y al confirmar un impacto. */
 	class SIndicadoresVeta : public SLeafWidget
 	{
@@ -951,6 +1025,7 @@ void SHudFilo::Construct(const FArguments& InArgs, UKitFilo* InKit)
 
 		+ SOverlay::Slot()[ CrearBordes() ]
 		+ SOverlay::Slot()[ SNew(SIndicadoresVeta).Fuente(Kit).Visibility_Lambda(SinPanel) ]
+		+ SOverlay::Slot()[ SNew(SMarcaGuia).Fuente(Kit).Sitio_Lambda([this](){ return MarcaGuia; }).Visibility_Lambda(SinPanel) ]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(36,22,0,0))
 		[
 			SNew(SVerticalBox).Visibility_Lambda(SiJugando)
@@ -1179,10 +1254,24 @@ void SHudFilo::RefrescarObjetivos()
 	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("NADIR  /  MINA TRAGAHOMBRES") :
 		Zona==UKitFilo::EZona::Sala ? TEXT("ENTRENAMIENTO") :
 		Zona==UKitFilo::EZona::Nave ? TEXT("NAVE") : TEXT("PUERTO DUDOSO");
+	bool bGuiado=false;
+	MarcaGuia=FVector::ZeroVector;
 	if (Kit.IsValid() && Kit->GetWorld())
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
+			FString Paso;
+			// El socio de pantalla dividida sigue al primer jugador.
+			if(Zona!=UKitFilo::EZona::Sala && Kit->GetOwner()==UGameplayStatics::GetPlayerPawn(Kit->GetWorld(),0) && It->GuiaInicio(Paso,MarcaGuia))
+			{
+				bGuiado=true;
+				Lista.Add({Paso,false,-1});
+				if(Zona!=UKitFilo::EZona::Veta) Lista.Add({It->GuiaCuota(),false,1});
+#if !UE_BUILD_SHIPPING
+				static FString Antes;
+				if(Antes!=Paso){ Antes=Paso; UE_LOG(LogTemp,Display,TEXT("GUIA_JE %s marca=%s"),*Paso,*MarcaGuia.ToCompactString()); }
+#endif
+			}
 			Cuenta=It->EconomiaHud(Zona==UKitFilo::EZona::Tienda || bPanelAbierto);
 			TArray<TPair<FString,bool>> Misiones;
             ObjetivoVeta=It->ObjetivoExpedicion(Misiones);
@@ -1194,7 +1283,7 @@ void SHudFilo::RefrescarObjetivos()
 
             }
 			bContrato = It->ObjetivoContrato(Texto, Hechas, Pedidas);
-			if (!bContrato && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
+			if (!bContrato && !bGuiado && ObjetivoVeta.IsEmpty()) Guia = It->GuiaTablero();
 		}
 	}
 	if(Kit.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
@@ -1313,7 +1402,7 @@ void SHudFilo::RefrescarObjetivos()
 		Lista.Add({ Guia, false });
 	}
 	const UComponentePartidaJE* P = Kit.IsValid() ? Kit->DatosPartida() : nullptr;
-	if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && ObjetivoVeta.IsEmpty())
+	if(!FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) && ObjetivoVeta.IsEmpty() && !bGuiado)
         {
             const int32 Nivel=P ? P->Nivel() : 1;
             if(Nivel>1) Lista.Add({JE_FORMATO("Nivel %d alcanzado", "Level %d reached",Nivel),true});
