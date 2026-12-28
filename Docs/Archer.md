@@ -40,3 +40,5 @@ Ejecutar con el editor de desarrollo en modo `-game` y un directorio `-UserDir=`
 - `-SinMenu -PruebaTecho -ArcherQA` sube desde el muelle al techo de la nave con cuatro ritmos. Buscar cuatro `TECHO_PRUEBA` con ok=1.
 - Con los controles predeterminados, usa `-PruebaInterfaz -PruebaArcher -PruebaCarcaj -UserDir=<perfil>`. Comprueba que Q tenga su propio icono y que el registro `CARCAJ_QA` muestre fuego 0, 1, 0. Añade `-IdiomaEN` para la versión en inglés.
 - Sustituye `-PruebaCarcaj` por `-PruebaLineaArcher`. Comprueba dos resultados `LINEA_QA` con `ok=1`. En `Saved/Vistas` del perfil, la imagen Poste debe mostrar la X y Libre debe recuperar el punto central. La caja de colisión de la prueba es invisible.
+
+El arco y la separación de la cuerda se explican en [Arco](../Arte/Archer/Arco/LEEME.md).

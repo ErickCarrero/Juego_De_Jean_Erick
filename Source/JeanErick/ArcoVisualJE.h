@@ -16,7 +16,8 @@ namespace ArcoVisualJE
 		const FVector Radial=(Mano-Pecho).GetSafeNormal2D(UE_SMALL_NUMBER,Izquierda);
 		const FVector Tangente=FVector::CrossProduct(FVector::UpVector,Radial);
 		const FVector Eje=(FVector::UpVector+Tangente*.66).GetSafeNormal();
-		return FRotationMatrix::MakeFromZX(Eje,Tangente).ToQuat();
+		// La cuerda queda detrás de la mano: se abre hacia fuera para no cruzar el antebrazo.
+		return FRotationMatrix::MakeFromZX(Eje,Tangente*.82-Radial*.57).ToQuat();
 	}
 
 	inline FVector DagaEnCintura(const USkeletalMeshComponent& M,FRotator R)
@@ -24,9 +25,11 @@ namespace ArcoVisualJE
 		return M.GetSocketLocation(TEXT("pelvis"))+R.RotateVector(FVector(-8,18,0));
 	}
 
-	inline FVector Nudo(FVector Centro,FRotator Giro) { return Centro-Giro.Vector()*9.; }
+	// Iguales a CUERDA y ALTO en Arte/Archer/Arco/arco.py. Las palas quedan delante de esta recta.
+	constexpr double Cuerda=15.5, Alto=78.;
+	inline FVector Nudo(FVector Centro,FRotator Giro) { return Centro-Giro.Vector()*Cuerda; }
 	inline FVector Punta(FVector Centro,FRotator Giro,bool Superior)
 	{
-		return Centro+Giro.RotateVector(FVector(-9,0,Superior ? 78 : -78));
+		return Centro+Giro.RotateVector(FVector(-Cuerda,0,Superior ? Alto : -Alto));
 	}
 }
