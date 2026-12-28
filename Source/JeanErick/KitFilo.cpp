@@ -2897,7 +2897,7 @@ FText UKitFilo::DestinoMuerte() const
 {
 	switch (ZonaMuerte)
 	{
-	case EZona::Sala: return IdiomaJE::Texto(TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"));
+	case EZona::Sala: return IdiomaJE::Texto(TEXT("Reapareces en entrenamiento con tus objetos y tu turno"));
 	case EZona::Veta: return IdiomaJE::Texto(TEXT("Reapareces en la rampa de la Mina Tragahombres"));
 	case EZona::Nave: return IdiomaJE::Texto(TEXT("Reapareces en la nave"));
 	default: return IdiomaJE::Texto(TEXT("Reapareces en la tienda"));

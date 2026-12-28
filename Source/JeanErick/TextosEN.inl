@@ -450,7 +450,7 @@
 {TEXT("RAYO"), TEXT("BOLT")},
 {TEXT("RAYO   +   FUEGO"), TEXT("LIGHTNING   +   FIRE")},
 {TEXT("Rayo · cadena"), TEXT("Lightning · chain")},
-{TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"), TEXT("Respawn in training with your items and Shift")},
+{TEXT("Reapareces en entrenamiento con tus objetos y tu turno"), TEXT("Respawn in training with your items and Shift")},
 {TEXT("Reapareces en la nave"), TEXT("Respawn on the ship")},
 {TEXT("Reapareces en la rampa de Nadir"), TEXT("Respawn on the Nadir ramp")},
 {TEXT("Reapareces en la tienda"), TEXT("Respawn in the shop")},

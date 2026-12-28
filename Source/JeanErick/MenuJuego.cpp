@@ -1567,7 +1567,7 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	const int32 Segundos = Partida ? FMath::FloorToInt(Partida->Tiempo()) : 0;
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 	[
-		EstiloUI::Texto(JE_FORMATO("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d", "%s      ·      Level %d      ·      Shift %d      ·      Kills %d      ·      %02d:%02d",
+		EstiloUI::Texto(JE_FORMATO("%s      ·      Nivel %d      ·      Turno %d      ·      Bajas %d      ·      %02d:%02d", "%s      ·      Level %d      ·      Shift %d      ·      Kills %d      ·      %02d:%02d",
 			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
 	];
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);

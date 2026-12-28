@@ -907,7 +907,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ EstiloUI::Texto(JE_FORMATO("ÍTEMS (%d)", "ITEMS (%d)", Total), 18, EstiloUI::Cian) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				EstiloUI::Texto(JE_FORMATO("%s   ·   Shift %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
+				EstiloUI::Texto(JE_FORMATO("%s   ·   Turno %d   ·   Bajas %d", "%s   ·   Shift %d   ·   Kills %d", Kit && Kit->EsArcher() ? TEXT("Archer") : TEXT("Filo"), Partida ? Partida->Numero() : 0, Partida ? Partida->Bajas() : 0), 13, EstiloUI::Suave, false)
 			]
 		];
 	if (Total == 0)
@@ -1193,7 +1193,7 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 						[
 							SNew(STextBlock).Font(EstiloUI::Titular(17, 160)).ColorAndOpacity(EstiloUI::Ambar)
-							.Text_Lambda([Partida]() { const UComponentePartidaJE* P = Partida(); return IdiomaJE::Texto(FString::Printf(TEXT("SHIFT %d"), P ? P->Numero() : 1)); })
+							.Text_Lambda([Partida]() { const UComponentePartidaJE* P = Partida(); return IdiomaJE::Texto(JE_FORMATO("TURNO %d", "SHIFT %d", P ? P->Numero() : 1)); })
 						]
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
