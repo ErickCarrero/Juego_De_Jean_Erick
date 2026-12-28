@@ -259,3 +259,7 @@ La cuota fallida y el final de Veta-9 muestran un resumen. Detalles y `-PruebaCi
 ## Arañas · Aracnidas
 
 [Aracnidas](Arte/Aracnidas/LEEME.md) es el modelo activo de Huso, Viuda y Nahra. El movimiento es procedural en `AracnidoVeta.cpp`; si cambias las medidas `PLANO` de Blender, cambia también `LeerPlano`. Revisa `-SinMenu -ValidarVeta -PruebaAracnidos -Casta=0|1|2` y compara con `-AracnidoOriginal`.
+
+## Versión de doble clic que se actualiza sola
+
+En el PC de Jean, la tarea de Windows "Suspicious Goods - Actualizar" corre `Tools/ActualizarJuego.ps1` cada 15 minutos: cuando `main` cambia, compila, empaqueta, juega `-PruebaPartida` y solo entonces cambia `JuegoVeta9-Prueba\Windows`. Guarda una copia en `Anterior`. Espera si el juego está abierto, si el turno de las notas no está libre o si hay otro empaquetado. Trabaja en `C:\Users\jeank\SuspiciousGoodsUpdater`: mira `actualizador.log`, crea `PAUSA.txt` para pausarla y no toques la carpeta del juego mientras exista `OCUPADO.txt`. Si cambias el script, vuelve a correrlo con `-Instalar`.
