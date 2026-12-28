@@ -288,7 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | En curso: solo el modelo en Blender (malla, texturas, esqueleto común). Todavía nada de código ni de Unreal |
+| **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | Modelo de Blender terminado en `Arte/Giro` (malla, texturas, dos varas, tambor, esqueleto común de 126 huesos), probado con las animaciones de Filo fuera de Unreal. **Aún no está subido a GitHub**: espera el visto bueno de Fred. Concepto, teclas y canales de textura en su `LEEME.md`. Usa funciones de `Arte/Vado`, `Arte/Ronin/ronin.py` y el esqueleto de Archer sin cambiarlos. Falta importarlo, animaciones propias, habilidades y red |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
