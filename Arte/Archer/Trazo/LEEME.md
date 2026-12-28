@@ -2,7 +2,7 @@
 
 ![Antes y después](Archer_antes_despues.jpg)
 
-Modelo de Archer con el mismo acabado dibujado que Filo: pintura propia, contorno de tinta y sombra en dos tonos, en noche, plata y amatista. Reemplaza a `SKM_EclipseViento` con el mismo nombre, esqueleto de 106 huesos, huesos de tela (`manto_*`, `lazo_*`) y formas `Caida`, `Vuelo`, `Sesgo` y `Onda`. El código no cambia. Arco y daga siguen siendo los de Umbral.
+Modelo de Archer con el mismo acabado dibujado que Filo: pintura propia, contorno de tinta y sombra en dos tonos, en noche, plata y amatista. Reemplaza a `SKM_EclipseViento` con el mismo nombre, esqueleto de 106 huesos, huesos de tela (`manto_*`, `lazo_*`) y formas `Caida`, `Vuelo`, `Sesgo` y `Onda`. El código no cambia. La daga sigue siendo la de Umbral y el arco está en [Arco](../Arco/LEEME.md).
 
 | Archivo | Qué hace |
 |---|---|
