@@ -3420,7 +3420,8 @@ void UKitFilo::PrepararVistas()
 		{
 			for (int32 I=0;I<6;++I)
 			{
-				Despues(1.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-5.f,330.f,0.f);});
+				const bool bAlto = FParse::Param(FCommandLine::Get(),TEXT("VadoQA")); // El humo del casco sube mas que el encuadre de Filo.
+				Despues(1.f+I*.3f,[Mirar,I,bAlto](){Mirar(180.f+60.f*I,-5.f,bAlto ? 520.f : 330.f,bAlto ? 30.f : 0.f);});
 				Despues(1.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("modelo_%d"),I));});
 				Despues(3.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-8.f,170.f,-58.f);});
 				Despues(3.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("piernas_%d"),I));});
