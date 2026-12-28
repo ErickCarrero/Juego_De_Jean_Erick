@@ -677,7 +677,20 @@ void UInterfazJE::PrepararPrueba()
 		En(11.4f,[Tecla](){Tecla(EKeys::Down);});
 		En(11.8f,[Tecla](){Tecla(EKeys::Enter);});
 		En(12.3f,[Foto](){Foto(TEXT("Seleccion"));});
-		En(13.f,[this](){PedirSalir();});
+		En(13.f,[Kit](){
+			auto* G=Kit()?Kit()->DatosPartida():nullptr;
+			if(!G) return;
+			for(auto* D:ULibreriaPartidaJE::ObjetosDePartida())
+				if(D && D->IsA<UDatosReliquiaJE>()) G->Ganar(D);
+			G->Ganar(UComponenteEquipoJE::PiezaVeta(0));
+			G->Ganar(UComponenteEquipoJE::PiezaVeta(UComponenteEquipoJE::CorazaNahra));
+			UE_LOG(LogTemp,Display,TEXT("CATALOGO_QA objetos=%d"),G->Objetos().Num());
+		});
+		En(13.6f,[Ver](){Ver(EPantallaMenu::Objetos);});
+		En(14.3f,[Foto](){Foto(TEXT("Mochila"));});
+		En(15.f,[this](){PedirReanudar();});
+		En(15.5f,[Foto](){Foto(TEXT("ReliquiasHUD"));});
+		En(16.f,[this](){PedirSalir();});
 		return;
 	}
 	// -PruebaInterfaz -PruebaEnvio -UserDir=<perfil> -AjustesEnemigos=<ini> -RepoAjustes=<carpeta con un remoto DE PRACTICA>

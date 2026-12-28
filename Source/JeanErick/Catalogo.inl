@@ -1,3 +1,4 @@
+#include "AtlasGuia.h"
 #include "Sistema/BotinVeta.h"
 #include "Sistema/MejorasNaveJE.h"
 #include "MenuCocina.h"
@@ -12,15 +13,9 @@ namespace
 		FSlateBrush Dibujos[40];
 		FAtlasGuia()
 		{
-			Textura.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("Slate/Catalogo.png")));
+			Textura.Reset(GuiaJE::Textura());
 			for(int32 I=0;I<40;++I)
-			{
-				auto& B=Dibujos[I];
-				B.SetResourceObject(Textura.Get());
-				B.DrawAs=ESlateBrushDrawType::Image;
-				B.ImageSize=FVector2f(64,64);
-				B.SetUVRegion(FBox2f(FVector2f((I%8)/8.f,(I/8)/5.f),FVector2f((I%8+1)/8.f,(I/8+1)/5.f)));
-			}
+				GuiaJE::Preparar(Dibujos[I],Textura.Get(),I);
 		}
 	};
 	struct FFichaGuia
@@ -71,8 +66,8 @@ TSharedRef<SWidget> SMenuJuego::CrearCatalogo()
 		const int32 N=Partida?Partida->Copias(D):0;
 		const bool Cofre=D->PesoAparicion>0 && D->Rareza!=ERarezaJE::Unica;
 		const FString Fuente=Cofre?(EN?TEXT("Keyed chest"):TEXT("Cofre con llave")):(EN?TEXT("Special"):TEXT("Especial"));
-		const FName Clave=D->GetFName();
-		const int32 Icono=Clave==TEXT("PRUEBA_Botas")?0:Clave==TEXT("Veta_Micelio")?1:Clave==TEXT("PRUEBA_Afilador")?2:Clave==TEXT("PRUEBA_Reloj")?3:Clave==TEXT("PRUEBA_Resortes")?4:39;
+		const int32 Celda=GuiaJE::Celda(D);
+		const int32 Icono=Celda==INDEX_NONE?39:Celda;
 		Fila(1,IdiomaJE::Tr(D->Nombre.ToString()),IdiomaJE::Tr(D->Descripcion.ToString()),
 			Rareza(int32(D->Rareza))+TEXT("   /   ")+Fuente,SinVenta,D->ColorDeRareza(D->Rareza),Icono,FString::Printf(TEXT("×%d"),N));
 	}
