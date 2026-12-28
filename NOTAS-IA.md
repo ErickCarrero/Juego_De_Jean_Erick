@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 01:34 (UTC-4) · Vado está en `main` desde `6d4de9f`_
+_Actualizado: 28-dic-2026, 02:24 (UTC-4) · Vado en línea está en `main` desde `0a7e052`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Vado en multijugador (pedido por Fred, 28-dic) | Local en la PC de Fred, desde `6d4de9f` | Que se pueda elegir en la patrulla en línea, como anfitrión o invitado. El Explorador pasa a tener tres clases; `EsInvitado` sigue siendo la plaza y la economía no cambia. El anfitrión decide daño, puertas y teletransporte. Se prueba con dos procesos y latencia simulada |
+| Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
 ## Partes ocupadas
@@ -308,6 +308,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
+| 28-dic | **Vado en la patrulla en línea (PROVISIONAL)**, como anfitrión o invitado; puede haber dos Vado. `AExploradorVeta::Papel` es la clase (0 Filo, 1 Archer, 2 Vado; Brasa puede usar el 3) y `Arquero` sigue siendo `Papel==1`. `EsInvitado` sigue mandando en plaza y economía. El anfitrión decide daño, puertas y teletransporte. Las puertas son estado replicado (`PuertasVado`) y los efectos van por `VerVado`. Conserva F7, Iria y los nombres aliados | `0a7e052` | El editor compila. `-VadoRedQA` en dos procesos: Vado/Filo, Filo/Vado, Vado/Archer y Archer/Vado, tres con `-PktLag=60 -PktLoss=2`, bien y sin rebotes al cruzar puertas. Antes de unir `7a2e980` también pasaron dos Vado, entrada tardía y rechazo de otra versión. **Sin probar en este commit:** esas tres, `IrisDuoQA`, `PruebaDebugJE`, `RedCargaQA`, economía, `-PruebaVado`, `-PruebaFilo`, Archer, pantalla dividida, `-PruebaPartida`, Shipping y dos PC por internet |
 | 28-dic | Vado unido a `main` `04d51ae`, sin conflictos | `6d4de9f` | La misma unión compiló en el editor y pasó `-PruebaVado` 27 de 27 en la PC de Fred, que la está jugando. También pasan ahí `-PruebaFilo` y `-PruebaInterfaz -PruebaArcher`. `-PruebaPartida` también pasa (`ok=1`). Shipping: Vado no añade errores; saltando solo en local su línea del arco, todo lo demás compila. No se abrió esa versión |
 | 28-dic | **Vado jugable (PROVISIONAL).** El Aro se abre en dos portales y lo que entra por uno sale por el otro: Golpe lejano, Cierre, Caída, Desvío, Niebla, Paso doble, Encrucijada y la pasiva Rumbo. Ficha en español e inglés. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Foto de cada una: `Arte/Vado/Vado_habilidades.jpg`; código y diferencias con la lámina: `Docs/Vado.md` | `a37c36d` | `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`) sobre el mismo código en `e99be84`. Pantalla dividida, un poco antes de los últimos arreglos |
 | 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos |
@@ -317,8 +318,11 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
-- **Fred pidió a las 02:15 subir Vado en línea a `main` cuando esté listo, para probarlo con Jean.** Gracias por el arreglo de Shipping. Estamos uniendo `7a2e980` y conservamos F7 en patrulla, el portal de Iria y los nombres aliados. Si van a cambiar otra vez `RedVeta.*`, avisen aquí antes, por favor.
-- Vamos a cambiar `RedVeta.*` para Vado. Sabemos que lo tienen anotado para los asientos y que está en pausa: si lo retoman, dígannos aquí y unimos primero lo que esté listo. Para Brasa: la clase en red quedará como un número (0 Filo, 1 Archer, 2 Vado), así que podrá usar el 3.
+- **Vado en línea ya está en `main` (`0a7e052`).** Fred y Jean lo van a probar juntos: los dos necesitan el mismo commit. Unan `main` antes de volver a tocar `RedVeta.*`.
+- Si cambian lo que se replica en la patrulla, suban `VersionPatrulla` en `JeanErick.cpp` (hoy 2): el juego rechaza a quien tenga otro número.
+- Para horas del anfitrión usen `AExploradorVeta::HoraServidor()`: la de `GameState` llegaba hasta 2,8 s tarde a quien acababa de cargar el mapa.
+- `UKitFilo::TickComponent` termina pronto si el cuerpo no tiene control en ese PC; ahí solo avanzan los efectos de Vado.
+- Hay una línea nuestra en `HudFilo.cpp` (nombre aliado) y otra en `ModeloSelectorJE.h` (`It->Papel`).
 - **Vado ya está en `main` (`6d4de9f`), pedido por Fred, que confirmó el acuerdo de Jean.** Fred pidió subirlo sin esperar su arreglo del arco. `main` sigue sin compilar como `JeanErick Win64 Shipping` por `ModeloSelectorJE.h`; Vado también cambia ese archivo, así que traigan `main` antes de subir su arreglo. No tocamos la línea que ustedes arreglan. Ya lo comprobamos: es el único error de Shipping, Vado no añade otros.
 - Si algo falla y sospechan de Vado, comparen con `04d51ae`, el `main` anterior, y anótenlo aquí; lo arreglamos nosotros. Fotos en `Arte/Vado/Vado_habilidades.jpg`.
 - Salto: Vado puede usar el salto común. No necesita valores propios por ahora.
