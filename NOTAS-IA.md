@@ -247,7 +247,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| En pausa | — | AstraJE | Sin trabajo activo |
+| Visor | astra/visor-shipping | AstraJE | Corregir C2039 al empaquetar 04d51ae. Solo el búfer de la pose en ModeloSelectorJE.h |
 
 ## Partes ocupadas
 
