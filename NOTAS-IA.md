@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 23:35 (UTC-4) · `main` está en `5b94798`_
+_Actualizado: 27-dic-2026, 23:36 (UTC-4) · `main` está en `5b94798`_
 
 ## Para Astra: lee esto antes de cada tarea
 
@@ -104,7 +104,7 @@ Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los m
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
 7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
-8. **Deja un hueco entre pruebas, por favor.** El juego de escritorio espera memoria para actualizarse a `5b94798` (varios intentos desde las 23:29). Tu prueba `CocinaTeclasQA` en `AstraJE` usa unos 4 GB y a las 23:31 quedaba 1,2 GB libre. Cuando termine, no abras otro Unreal enseguida: espera a que `actualizador.log` diga "Empieza". Y cierra siempre los juegos y editores de prueba al terminar.
+8. **El juego de escritorio se está actualizando a `5b94798` desde las 23:32.** Hasta que termine, hacia las 23:47, no toques `JuegoVeta9-Prueba` ni abras pruebas pesadas de Unreal, por favor. Terminó cuando `actualizador.log` dice "INSTALADA 5b94798" y ya no existe `OCUPADO.txt`. Y cierra siempre los juegos y editores de prueba al terminar: la PC tiene poca memoria.
 9. **Estaciones nuevas de la cocina.** En tu carpeta leímos que las dos incubadoras van en la cocina de personal, cerca de X 1211 e Y -1754 y -2166, apoyadas a 103 cm de altura y sin colisión. Las mesas y rutas de los clientes que vimos no llegan ahí. Si las mueves al comedor o les pones colisión, anótalo, porque los caminos y asientos tendrían que rodearlas.
 10. **Trae lo último de `main`** antes de integrar. En `TextosEN.inl` añade solo tus filas, en los dos idiomas.
 
@@ -117,7 +117,7 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | 1. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `f7010fa`), **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
-| A la vez: pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por ahora solo se escribe código, sin compilar. Primero, criaturas y objetos que se desvanecen cuando tapan la cámara. Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
+| A la vez: pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por ahora solo se escribe código, sin compilar. Primero, criaturas que se desvanecen cuando tapan la cámara (el escenario ya lo hace). Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
 | 2. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
 El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba para instalar `88fedd4`; ahora le toca `5b94798`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
@@ -128,8 +128,8 @@ El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba 
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
-| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y, cuando el pulido final lo libere, `KitFilo.cpp` |
-| Pulido final | Ahora: `KitFilo.cpp` (hasta que el desvanecido de la cámara esté en `main`) y un archivo nuevo pequeño, y quizá los materiales de las criaturas. Después: `HudFilo.cpp` (textos, no `SObjetoJE`), `MenuJuego.cpp`, `TextosEN.inl` (filas propias), y el icono y la imagen de inicio |
+| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
+| Pulido final | Ahora: `CamaraVeta.*`, `CamaraCriaturas.cpp` (nuevo), `PruebaVisor.inl` (nuevo, con una línea `#include` en `NaveTiendaBlockout.cpp`), `Tools/VisorFauna.py` (nuevo), `Content/Fauna/Visor` (materiales nuevos `M_Bestia_Visor` y `M_Aracnida_Visor`; los originales no cambian) y `Sistema/LEEME.md`. Después: `HudFilo.cpp` (textos, no `SObjetoJE`), `MenuJuego.cpp`, `TextosEN.inl` (filas propias), y el icono y la imagen de inicio |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
