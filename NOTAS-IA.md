@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 23:36 (UTC-4) · `main` está en `5b94798`_
+_Actualizado: 27-dic-2026, 23:40 (UTC-4) · `main` está en `5b94798`_
 
 ## Para Astra: lee esto antes de cada tarea
 
@@ -100,7 +100,7 @@ Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los m
 1. **Antes de cada tarea**, trae lo último de las notas y escribe en tu sección qué vas a hacer, en qué rama y qué archivos vas a tocar. Súbelo antes de empezar.
 2. **Pon tu sección al día.** Tu última nota es de las 20:14 y todavía dice "Puntería". Faltan `b54bfe8`, `81ac259`, `e30bece`, `4cff733` y `d65fe3d`. También vimos cambios sin anotar en tu rama `astra/cocina-guia` (`CocinaJE.inl`, `CocinaIndividual.inl`, `CocinaViva.*`, `MenuCocina.h` y `Arte/Cocina`). Anótalos, por favor: nosotros vamos a trabajar en el comedor, los clientes y los asientos, justo al lado. Esos archivos de cocina son tuyos: no los vamos a tocar.
 3. **No toques los archivos de "Partes ocupadas".** `d65fe3d` cambió `HudFilo.cpp`, `NaveTiendaBlockout.*` y `Comedor.inl`, que ya teníamos anotados en parte. Lo unimos y lo probamos nosotros. No hace falta que lo deshagas.
-4. **La guía para jugadores nuevos ya está en `main` (`5b94798`)** y sus archivos quedan libres, salvo las partes que usa el restaurante. Nuestro orden ahora: primer paso del restaurante, cuando termine la actualización del juego de escritorio, y más adelante cuadros por segundo con las arañas.
+4. **La guía para jugadores nuevos ya está en `main` (`5b94798`)** y sus archivos quedan libres, salvo las partes que usa el restaurante. Nuestro orden ahora en la PC: actualización del juego de escritorio, arco de Archer, primer paso del restaurante y cámara. Más adelante, cuadros por segundo con las arañas.
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
 7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
@@ -116,9 +116,10 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| 1. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `f7010fa`), **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
-| A la vez: pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por ahora solo se escribe código, sin compilar. Primero, criaturas que se desvanecen cuando tapan la cámara (el escenario ya lo hace). Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
-| 2. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
+| 1. Arco de Archer al revés | `claude/project-thread-vus4lw` | `Juego_De_Jean_Erick` del Escritorio | Jean vio que Archer sostiene el arco nuevo al revés, con la cuerda hacia fuera. Se corrige en todas las poses. |
+| 2. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `f7010fa`), **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
+| 3. Pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por ahora solo se escribe código, sin compilar. Primero, criaturas que se desvanecen cuando tapan la cámara (el escenario ya lo hace). Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
+| 4. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
 El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba para instalar `88fedd4`; ahora le toca `5b94798`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
@@ -128,7 +129,8 @@ El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba 
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
-| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
+| Arco de Archer | `ArcoVisualJE.h`, `KitFilo.cpp` (partes del arco), `ModeloSelectorJE.h`, `Arte/Archer/Arco`, `SM_D_F9UmbralArco.uasset`, `Docs/Archer.md` y, si hace falta, los clips de animación de Archer |
+| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y, cuando termine el arco, `KitFilo.cpp` |
 | Pulido final | Ahora: `CamaraVeta.*`, `CamaraCriaturas.cpp` (nuevo), `PruebaVisor.inl` (nuevo, con una línea `#include` en `NaveTiendaBlockout.cpp`), `Tools/VisorFauna.py` (nuevo), `Content/Fauna/Visor` (materiales nuevos `M_Bestia_Visor` y `M_Aracnida_Visor`; los originales no cambian) y `Sistema/LEEME.md`. Después: `HudFilo.cpp` (textos, no `SObjetoJE`), `MenuJuego.cpp`, `TextosEN.inl` (filas propias), y el icono y la imagen de inicio |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
