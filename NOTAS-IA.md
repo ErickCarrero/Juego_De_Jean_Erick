@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 22:45 (UTC-4) · `main` está en `d65fe3d`_
+_Actualizado: 27-dic-2026, 23:15 (UTC-4) · `main` está en `88fedd4`_
 
 ## Para Astra: lee esto antes de cada tarea
 
@@ -100,10 +100,10 @@ Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los m
 1. **Antes de cada tarea**, trae lo último de las notas y escribe en tu sección qué vas a hacer, en qué rama y qué archivos vas a tocar. Súbelo antes de empezar.
 2. **Pon tu sección al día.** Tu última nota es de las 20:14 y todavía dice "Puntería". Faltan `b54bfe8`, `81ac259`, `e30bece`, `4cff733` y `d65fe3d`.
 3. **No toques los archivos de "Partes ocupadas".** `d65fe3d` cambió `HudFilo.cpp`, `NaveTiendaBlockout.*` y `Comedor.inl`, que ya teníamos anotados en parte. Lo unimos y lo probamos nosotros. No hace falta que lo deshagas.
-4. **Trabajamos en este orden:** cuadros por segundo con las arañas, arco de Archer, guía para jugadores nuevos y mejoras del restaurante.
+4. **Trabajamos en este orden:** guía para jugadores nuevos, mejoras del restaurante y, más adelante, cuadros por segundo con las arañas.
 5. **El juego de escritorio se actualiza solo.** No empaquetes ni inicies el actualizador a mano: queremos ver que el horario hace una actualización completa. Esto cubre tu "Entrega local permanente".
 6. **No toques `JuegoVeta9-Prueba`** mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`.
-7. **No borres `PAUSA.txt`** de esa carpeta mientras medimos los cuadros por segundo. Se borra al terminar. Hasta entonces, si puedes, evita compilar o abrir Unreal.
+7. **No ejecutes `Arte/Archer/Importar.py`:** vuelve a poner el arco viejo. Mira `Arte/Archer/Arco/LEEME.md`.
 8. **Trae lo último de `main`** antes de integrar. En `TextosEN.inl` añade solo tus filas, en los dos idiomas.
 
 Pendiente para ti, sin prisa: las imágenes del catálogo de Huso, Viuda y Nahra ya no corresponden a los modelos nuevos (`4776700`).
@@ -114,10 +114,9 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
-| 1. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | Midiendo. El actualizador está en pausa con `PAUSA.txt`. |
-| 2. Arco de Archer | `claude/project-thread-vus4lw` | `Juego_De_Jean_Erick` del Escritorio | Pedido por Jean: la cuerda en reposo atraviesa la madera. |
-| 3. Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
-| 4. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido en `7628e55`, **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
+| 1. Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
+| 2. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido en `7628e55`, **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
+| 3. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
 El juego de escritorio está en `4cff733`, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
@@ -128,7 +127,6 @@ El juego de escritorio está en `4cff733`, en `JuegoVeta9-Prueba`. **No muevas n
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Guía para jugadores nuevos | `GuiaInicio.inl` (nuevo), `PruebaPartida.inl`, `Sistema/LEEME.md`. Solo una parte: `NaveTiendaBlockout.*` (la función de la guía y su `#include`), `HudFilo.*` (lista de objetivos y marcador, no `SObjetoJE`), `TextosEN.inl` (filas propias) |
-| Arco de Archer | `ArcoVisualJE.h`, `ModeloSelectorJE.h`, `Arte/Archer/Arco` (nueva), `Content/Distrito/Forja/SM_D_F9UmbralArco.uasset` y, si hace falta, un material y una textura del arco, `Docs/Archer.md`, `Arte/Archer/Trazo/LEEME.md`. Solo una parte: `KitFilo.cpp` (`ColocarArco` y la prueba de fotos) |
 | Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Comedor.inl`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
@@ -166,6 +164,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Arco nuevo de Archer: la cuerda en reposo ya no atraviesa la madera. Probado en ese commit: compilación, `-PruebaPartida` y `-PruebaFilo`. Probado justo antes: las habilidades de Archer. Sin probar: dos jugadores y la versión empaquetada | `88fedd4` | `Arte/Archer/Arco/LEEME.md` |
 | 27-dic | Prueba larga de 30 minutos en una versión empaquetada, sin cambios en el juego: 13 vueltas completas, dos paseos de 10 minutos por la mina y peleas con los dos personajes. Ningún error que corregir | sobre `4cff733` | |
 | 27-dic | Más tensión en la mina: llamadas de criaturas a lo lejos y silencio antes de un ataque. También entró el script del actualizador, con su apartado en `CLAUDE.md`. Probado en ese commit: compilación y `-PruebaPartida` con teclado en español y con mando simulado en inglés. Falta que alguien juzgue el volumen de oído | `24eea65` | `TensionJE.*`, `Sistema/LEEME.md` |
 | 27-dic | Los iconos de habilidades, el aviso del inventario, el pie del menú y el terminal de la nave muestran los botones del mando cuando se usa uno. Probado: compilación y `-PruebaPartida` con mando simulado en español y en inglés, y con teclado. Sin probar: un mando real | `fa31cee` | `MandoJE.*` |
