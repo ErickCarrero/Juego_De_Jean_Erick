@@ -4190,8 +4190,9 @@ void UKitFilo::ColocarArco()
 
 // Apuntar desde la cámara y salir de la mano evita el desfase de la vista de hombro.
 // El HUD usa la misma adquisición que la suelta. Coordenadas normalizadas para cualquier DPI.
-bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia) const
+bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia,bool& Tapado) const
 {
+	Tapado=false;
 	auto* C=Personaje();
 	auto* PC=C ? Cast<APlayerController>(C->GetController()) : nullptr;
 	if(!bArcher || !PC || PC->GetViewTarget()!=C || EstaMuerto() || ManosOcupadas()>0) return false;
@@ -4207,7 +4208,36 @@ bool UKitFilo::IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Llu
 	};
 	bool Adquirido=false;
 	const FVector Meta=MiraUmbral(FinCenit>0 ? 5200 : 6200,&Adquirido);
-	if(Adquirido) Proyectar(Meta,Blanco);
+	// La cámara mira por encima del hombro. Comprobar también la salida real
+	// de la flecha desde la mano, con el radio que usa VolarSaetas.
+	if(Tensando || FinCenit>0)
+	{
+		const FVector Mano=C->GetMesh()->GetSocketLocation(TEXT("middle_01_l"));
+		FHitResult H;
+		const FCollisionQueryParams Q(SCENE_QUERY_STAT(LineaArcher),false,C);
+		if(GetWorld()->SweepSingleByChannel(H,Mano,Meta,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(3.f),Q)
+			&& !Cast<AEnemigoJE>(H.GetActor()))
+		{
+			const bool Cerca=H.Distance<130.f && H.ImpactNormal.Z<.65;
+			// Al rozar el suelo el barrido toca antes que el rayo de cámara.
+			// Solo comparar el recorrido completo si hay un enemigo en la mira.
+			const bool Antes=Adquirido && FVector::Dist(H.Location,Meta)>12.;
+			Tapado=Cerca || Antes;
+			if(Tapado)
+			{
+				// Un enemigo a quemarropa puede interceptar la flecha antes de la pared.
+				for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
+				{
+					FVector A,B,P,S;
+					float Radio;
+					if(!It->EstaVivo() || !It->CuerpoGolpeJE(A,B,Radio)) continue;
+					FMath::SegmentDistToSegmentSafe(Mano,H.Location,A,B,P,S);
+					if(FVector::Dist(P,S)<=Radio+7.) { Tapado=false; break; }
+				}
+			}
+		}
+	}
+	if(Adquirido && !Tapado) Proyectar(Meta,Blanco);
 	Lluvia=bMarcaLluvia;
 	if(Reloj<FinIndicador) Proyectar(DestinoEspecial,Especial);
 	return true;

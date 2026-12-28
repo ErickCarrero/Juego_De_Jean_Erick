@@ -164,12 +164,25 @@
 				const auto& Caso=R->Casos[R->Caso];
 				AEnemigoJE* Blanco=nullptr;
 				float Dist=1.e6;
+				bool Visible=false;
+				const bool BuscarLinea=Arquero && Caso.Ataca && !Multitud;
+				const FVector DesdeQA=P->GetActorLocation()+FVector(0,0,45);
 				for(auto& W:R->Rivales)
 				{
 					AEnemigoJE* E=W.Get();
 					if(!E || !E->EstaVivo()) continue;
 					const float D=P->GetDistanceTo(E);
-					if(D<Dist) { Dist=D; Blanco=E; }
+					bool Libre=true;
+					if(BuscarLinea)
+					{
+						FVector A,B;
+						float Radio;
+						const FVector Centro=E->CuerpoGolpeJE(A,B,Radio)?(A+B)*.5:E->GetActorLocation()+FVector(0,0,70);
+						FCollisionQueryParams Q(SCENE_QUERY_STAT(LineaQA),false,P);
+						Q.AddIgnoredActor(E);
+						Libre=!GetWorld()->LineTraceTestByChannel(DesdeQA,Centro,ECC_Visibility,Q);
+					}
+					if(!Blanco || (Libre!=Visible ? Libre : D<Dist)) { Dist=D; Blanco=E; Visible=Libre; }
 					if(E->EnVuelo() && !R->Volando.Contains(E)) { R->Volando.Add(E); ++R->Tiros; }
 					if(!E->EnVuelo()) R->Volando.Remove(E);
 					// Ve el aviso y reacciona tarde, y no siempre.
@@ -243,12 +256,14 @@
 				Boton(EKeys::W,Caso.Ataca && !Fuera && Dist>(Arquero?1000.f:190.f));
 				Boton(EKeys::S,(Lejos && Dist<480) || Fuera);
 				const bool Cruza=Lejos || Dist>330;
-				Boton(EKeys::A,Cruza && R->Lado<0);
-				Boton(EKeys::D,Cruza && R->Lado>0);
+				// Si pierde al blanco tras un poste, mantener la salida lateral antes de volver a apuntar.
+				const float LadoQA=BuscarLinea && !Visible ? (FMath::FloorToInt((T-R->Inicio)/1.8f)%2==0?1.f:-1.f) : R->Lado;
+				Boton(EKeys::A,Cruza && LadoQA<0);
+				Boton(EKeys::D,Cruza && LadoQA>0);
 				const int32 J=R->Paso;
-				const bool Alcanza=Arquero || Dist<290;
+				const bool Alcanza=Arquero ? Visible : Dist<290;
 				Boton(EKeys::LeftMouseButton,Caso.Ataca && !Fuera && Alcanza && (!Torpe || J%38<24) && J%(Arquero?14:5)<(Arquero?11:2));
-				Boton(EKeys::R,Caso.Ataca && !Fuera && Dist<(Arquero?1500:380) && J%110<3);
+				Boton(EKeys::R,Caso.Ataca && Visible && !Fuera && Dist<(Arquero?1500:380) && J%110<3);
 				// Dos saltos seguidos: con Archer el segundo es un Blink.
 				if(FParse::Param(FCommandLine::Get(),TEXT("PeleaBlink"))) Boton(EKeys::SpaceBar,J%45<2 || (J%45>=4 && J%45<6));
 				const bool Esquiva=R->EsquivaEn>0 && T>=R->EsquivaEn;
