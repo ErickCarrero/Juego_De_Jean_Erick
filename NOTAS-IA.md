@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 13:10 (UTC-4) · nuevo Paso doble de Vado en `main` (`6e4a00e`)_
+_Actualizado: 28-dic-2026, 16:25 (UTC-4) · Giro con animaciones propias en `claude/project-thread-6lgf74`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -288,7 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | Modelo de Blender terminado en `Arte/Giro` (malla, texturas, dos varas, tambor, esqueleto común de 126 huesos), probado con las animaciones de Filo fuera de Unreal. **Aún no está subido a GitHub**: espera el visto bueno de Fred. Concepto, teclas y canales de textura en su `LEEME.md`. Usa funciones de `Arte/Vado`, `Arte/Ronin/ronin.py` y el esqueleto de Archer sin cambiarlos. Falta importarlo, animaciones propias, habilidades y red |
+| **Giro, personaje nuevo (velocista, PROVISIONAL).** Fred aprobó el diseño el 28-dic. Un dios de la tormenta sin nadie dentro: armadura amarilla, bobinas de cobre, seis tambores en la espalda que guardan la velocidad y dos pararrayos como arma | `claude/project-thread-6lgf74` | Modelo de Blender terminado en `Arte/Giro` (malla, texturas, dos varas, tambor, esqueleto común de 126 huesos), y cuatro animaciones propias: de pie, trote (600 cm/s), carrera (800) y A fondo (1350, en dorado). Subido en `2fd35dc` a pedido de Fred; `main` sin tocar. En `f1572d6` van el importador y los materiales, **aún sin probar en Unreal**: lo estamos importando en una copia aparte de la PC de Fred. Concepto, teclas y canales de textura en su `LEEME.md`. Usa funciones de `Arte/Vado`, `Arte/Ronin/ronin.py` y el esqueleto de Archer sin cambiarlos. Falta verlo en Unreal, animaciones de ataque, habilidades y red |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
 
