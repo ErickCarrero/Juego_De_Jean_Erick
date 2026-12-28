@@ -56,6 +56,18 @@ return col * Brillo * Exposicion;
 """
 
 
+def _cambia(texto, *pares):
+    for a, b in pares:
+        assert a in texto, a
+        texto = texto.replace(a, b)
+    return texto
+
+
+# Como en la lamina aprobada (luz solo donde la forma mira a la lampara): mas superficie en sombra, sombra honda casi negra y tinta gruesa.
+DIBUJO = _cambia(F.DIBUJO, ("smoothstep(0.50 - w, 0.50 + w, s)", "smoothstep(0.93 - w, 0.93 + w, s)"), ("smoothstep(0.86 - w, 0.86 + w, s)", "smoothstep(1.12 - w, 1.12 + w, s)"), ("smoothstep(0.24 - w, 0.24 + w, s)", "smoothstep(0.74 - w, 0.74 + w, s)"),
+                 ("col = lerp(col, c * som * som, honda * 0.75);", "col = lerp(col, c * som * float3(0.32, 0.29, 0.42), honda);"))
+
+
 def _nodo(mat, e, clave, clase, y, **p):
     n = F.mel.create_material_expression(mat, clase, -900, y)
     for k, v in p.items():
@@ -73,19 +85,19 @@ def crear():
     try:
         tx = {k: (F.eal.load_asset(CARPETA + "/T_Vado_" + n), t) for k, n, t in (("Color", "Color", "COLOR"), ("Masc", "Mascara", "MASKS"), ("Luz", "Luz", "MASKS"))}
         assert all(t for t, _ in tx.values())
-        esc = {"Pintado": 0.62, "BordeCorte": 0.79, "BordeFuerza": 0.80, "Claridad": 1.0, "Ojos": 2.5, "Curva": 1.6, "Parpadeo": 0.0, "Cerrar": 0.0}
-        col = {"Sombra": (0.56, 0.47, 0.62), "SombraPiel": (0.56, 0.47, 0.62), "Borde": (0.95, 0.46, 0.16), "Tibio": (0.060, 0.030, 0.016), "Reflejo": (0.05, 0.24, 0.27)}
+        esc = {"Pintado": 0.45, "BordeCorte": 0.79, "BordeFuerza": 0.80, "Claridad": 1.0, "Ojos": 2.5, "Curva": 1.6, "Parpadeo": 0.0, "Cerrar": 0.0}
+        col = {"Sombra": (0.52, 0.46, 0.53), "SombraPiel": (0.52, 0.46, 0.53), "Borde": (0.95, 0.46, 0.16), "Tibio": (0.060, 0.030, 0.016), "Reflejo": (0.05, 0.24, 0.27)}
         mat, e, codigo = F.material("M_VadoAnime", tx, esc, col, True)
-        _sale(codigo(F.DIBUJO, ["Color", "Masc", "Luz", "V", "Camara", "Normal", "Vista", "Exposicion", "Tiempo"] + list(esc) + list(col), -300, 0), U.MaterialProperty.MP_EMISSIVE_COLOR)
+        _sale(codigo(DIBUJO, ["Color", "Masc", "Luz", "V", "Camara", "Normal", "Vista", "Exposicion", "Tiempo"] + list(esc) + list(col), -300, 0), U.MaterialProperty.MP_EMISSIVE_COLOR)
         F.cerrar(mat)
         mi = F.instancia(CARPETA + "/MI_VadoAnime", mat)
 
-        lin, e, codigo = F.material("M_VadoLinea", {k: tx[k] for k in ("Color", "Luz")}, {"Curva": 1.6, "Pixeles": 1.25, "Tope": 0.42}, {}, False)
+        lin, e, codigo = F.material("M_VadoLinea", {k: tx[k] for k in ("Color", "Luz")}, {"Curva": 1.6, "Pixeles": 2.0, "Tope": 0.75}, {}, False)
         _sale(codigo(F.TINTA, ["Color", "Luz", "Exposicion", "Curva"], -300, 0), U.MaterialProperty.MP_EMISSIVE_COLOR)
         _sale(codigo(F.GROSOR, ["Vista", "Normal", "V", "Pixeles", "Tope"], -300, 500), U.MaterialProperty.MP_WORLD_POSITION_OFFSET)
         F.cerrar(lin)
 
-        tonos = {"Honda": (0.275, 0.058, 0.019), "Media": (0.584, 0.150, 0.042), "Base": (0.839, 0.332, 0.107), "Clara": (1.0, 0.694, 0.352)}
+        tonos = {"Honda": (0.275, 0.058, 0.019), "Media": (0.480, 0.170, 0.065), "Base": (0.720, 0.360, 0.165), "Clara": (0.860, 0.650, 0.400)}
         nie, e, codigo = F.material("M_VadoNiebla", {}, {"Curva": 1.6, "Opacidad": 1.0}, tonos, False)
         nie.set_editor_property("blend_mode", U.BlendMode.BLEND_TRANSLUCENT)
         _nodo(nie, e, "Origen", U.MaterialExpressionObjectPositionWS, 1600)

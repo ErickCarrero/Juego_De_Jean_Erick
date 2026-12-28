@@ -11,6 +11,7 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 | `vado.py` | Construye el cuerpo, la capa, la niebla y el Aro. Usa partes de `Arte/Ronin/ronin.py` y el esqueleto de `Arte/Archer/Tormenta` |
 | `pintura.py` | Colores, UV y horneado de `T_Vado_Color`, `T_Vado_Mascara` y `T_Vado_Luz` (4096), con los canales de Filo |
 | `revisar.py` | Fotos con las animaciones del juego sin abrir Unreal |
+| `postura.py` | `Vado_Reposo`: su postura propia, con la mano sobre el Aro. Se corre después de `vado.py` |
 | `ImportarVado.py` | Importa todo en `/Game/Personajes/Vado`. `-SoloMaterial` deja las mallas como están |
 | `Tools/MaterialVado.py` | `MI_VadoAnime`, `M_VadoLinea`, `M_VadoNiebla` (translúcido) y `M_VadoPortal` |
 
@@ -21,6 +22,8 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 - `SM_VadoAroMitad`: uno de los dos aros abiertos. Su eje es Z.
 - `SM_VadoPortal`: el fondo del portal, con el mismo centro y eje que la mitad. Se escala con ella para el Paso doble.
 - `SM_VadoAguja`: la aguja de la cara, suelta para poder girarla. Gira sobre su Z y apunta a +Y. Va en `head`, en la posición del visor que `vado.py` escribe en el registro (`VISOR`, en metros).
+
+El sombreado sigue la lámina aprobada: luz solo donde la forma mira a la lámpara, sombra honda casi negra y tinta gruesa. Compara siempre con `Vado_lamina.jpg`.
 
 ## Regenerar
 
@@ -35,7 +38,7 @@ UnrealEditor-Cmd.exe "$PWD/JeanErick.uproject" -run=pythonscript -AllowCommandle
 Busca `VADO_OK` en los dos casos. Las fotos de `revisar.py` imitan los materiales del juego; el acabado final se comprueba en Unreal.
 
 Si cambia `ronin.py`, vuelve a generar a Vado y revísalo: comparte sus funciones.
-Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades.
+Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades. Con `-VadoPose` se queda en `Vado_Reposo`.
 
 ## Pendiente
 
