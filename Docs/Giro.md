@@ -29,6 +29,7 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 
 - `Giro.inl` (`FEstadoGiro`) se incluye en `KitFilo.cpp` después de `Vado.inl`. Es el personaje **4**; el 3 está reservado para Brasa.
 - **Patrulla online:** el anfitrión decide daño, blancos y esperas. El invitado que juega a Giro adelanta gestos y tramos; mientras duran vale su posición (`Holgar`). Al compañero le llegan avisos cortos por el mismo canal de Vado (`FTrazoVado`, con el enum de `FEstadoGiro`) y su copia pinta los rayos. El Vórtice viaja como estado (`VorticeGiro`): si el anfitrión no lo confirma, el invitado lo suelta. En red la cápsula se frena con `Factor()` a cero, no apagando el movimiento.
+- **Traslados en patrulla:** mientras vale la posición del invitado, llama a `Desconfiar()` antes de cualquier `TeleportTo` del anfitrión. Sin eso el invitado vuelve a donde estaba, por ejemplo al subir a la nave corriendo a fondo.
 - El Vórtice deja quieta la cápsula y mueve solo la malla alrededor del enemigo. Así la cámara no da vueltas y no puede atravesar paredes.
 - A fondo usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
 - `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (600, 800 y 1350 cm/s) con la misma fase.

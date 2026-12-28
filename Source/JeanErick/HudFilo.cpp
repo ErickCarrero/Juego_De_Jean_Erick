@@ -1332,7 +1332,7 @@ void SHudFilo::RefrescarObjetivos()
 		{
 			Total+=It->Bajas;
 			if(!It->EsInvitado){Equipo=*It; Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
-			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda==It->Accion ? FString() : It->Ayuda;}
+			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda==It->AccionE ? FString() : It->Ayuda;}
 			else if(IsValid(It->Cuerpo)) SocioEnRed=*It;
 		}
 		YoEnRed=Yo;

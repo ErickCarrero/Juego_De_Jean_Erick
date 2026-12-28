@@ -374,6 +374,7 @@ void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
 		Giro=Base->GiroLlegada();
 	}
 	const FVector Lado=FRotator(0,Giro.Yaw,0).RotateVector(FVector(0,EsInvitado?-80:80,0));
+	Desconfiar();
 	if(!Cuerpo->TeleportTo(Destino+Lado,FRotator(0,Giro.Yaw,0)) && !Cuerpo->TeleportTo(Destino,FRotator(0,Giro.Yaw,0))) return;
 	Cuerpo->GetCharacterMovement()->StopMovementImmediately();
 	if(auto* PC=Cast<APlayerController>(GetOwner())) PC->ClientSetRotation(Giro);
@@ -632,7 +633,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	using namespace Patrulla;
 	EnRampa=EnMostrador=false;
 	bPista=false;
-	Accion.Reset();
+	AccionE.Reset();
 	MandoJE::Mirar(PC);
 	if(AtenderTerminal() || K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
@@ -839,7 +840,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	{
 		// Un recibo reciente ocupa la lista, pero la tecla se sigue viendo abajo.
 		if(Hora>=Hasta) Ayuda=Texto;
-		else Accion=Texto;
+		else AccionE=Texto;
 	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && Hora>1 && FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) &&
@@ -1203,6 +1204,15 @@ void AExploradorVeta::Holgar(float Segundos,bool Creer)
 	FinHolgura=FMath::Max(FinHolgura*(Creer && !EsperaSalto ? 0.f : 1.f),GetWorld()->GetTimeSeconds()+Segundos);
 	M->bIgnoreClientMovementErrorChecksAndCorrection=true;
 	M->bServerAcceptClientAuthoritativePosition=Creer && !EsperaSalto;
+}
+
+void AExploradorVeta::Desconfiar()
+{
+	if(FinHolgura<=0) return;
+	FinHolgura=0;
+	EsperaSalto=false;
+	if(auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr)
+		M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=false;
 }
 
 void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)
@@ -1770,13 +1780,7 @@ void AExploradorVeta::Tick(float Dt)
 	}
 	const float Hora=GetWorld()->GetTimeSeconds();
 	if(HasAuthority() && Hora-Latido>.2f) Latido=Hora;
-	if(FinHolgura>0 && Hora>FinHolgura)
-	{
-		FinHolgura=0;
-		EsperaSalto=false;
-		if(auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr)
-			M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=false;
-	}
+	if(Hora>FinHolgura) Desconfiar();
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PatrullaPoseQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
 		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -1959,8 +1963,8 @@ void AExploradorVeta::Tick(float Dt)
 	if(Local && PC)
 	{
 		Interacciones(Hora,K,PC);
-		if(Accion.IsEmpty() && !bPista && Ayuda!=Aviso && !K->EstaMuerto()) Accion=Ayuda;
-		if(Puerto.IsValid()) Puerto->AvisarPatrulla(Accion);
+		if(AccionE.IsEmpty() && !bPista && Ayuda!=Aviso && !K->EstaMuerto()) AccionE=Ayuda;
+		if(Puerto.IsValid()) Puerto->AvisarPatrulla(AccionE);
 	}
 #if !UE_BUILD_SHIPPING
 	if(Local && PC) ProbarAPie();
@@ -2724,8 +2728,8 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				else if(Arquero && Hora>10 && !PruebaBajo && !FParse::Param(FCommandLine::Get(),TEXT("GolpePasajeroQA"))){AlternarAsiento();PruebaBajo=true;}
 			}
-			else if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
-			if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
+			else if(!FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA")) && !FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!LlegadaQA || Hora>2) && Hora<(FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA")) ? 2.f : 4.f) && !FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) && !FParse::Param(FCommandLine::Get(),TEXT("RedBotinQA"))) Cuerpo->AddMovementInput(FVector::ForwardVector);
+			if(!FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA")) && !FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && !Montado && Hora>4)
 			{
 				FVector Ojo; FRotator R;
 				PC->GetPlayerViewPoint(Ojo,R);
@@ -2738,7 +2742,7 @@ void AExploradorVeta::Tick(float Dt)
 					{ Mejor=D; PC->SetControlRotation(((A+B)*.5-Ojo).Rotation()); }
 				}
 			}
-			if(!FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1 && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA"))) M|=1;
+			if(!FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA")) && !FParse::Param(FCommandLine::Get(),TEXT("VisorRedQA")) && !CirculoQA && !Reingreso && !Disputa && !MinaQA && !VenenoQA && !Ensayo && Arquero && (!FParse::Param(FCommandLine::Get(),TEXT("RedCarroQA")) || Hora>10.5) && FMath::Fmod(Hora,1.4f)<1 && !FParse::Param(FCommandLine::Get(),TEXT("RedGestoQA"))) M|=1;
 			static const bool MideQA=FParse::Param(FCommandLine::Get(),TEXT("RendimientoQA"));
 			if(MideQA)
 			{

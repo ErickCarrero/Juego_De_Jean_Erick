@@ -44,6 +44,7 @@ struct FEstadoGiro
 	float Repone=0, FinQuiebro=0;
 	// A fondo.
 	float RestaFondo=0;
+	FVector PuntoFondo=FVector::ZeroVector;
 	TMap<TWeakObjectPtr<AEnemigoJE>,float> Rozados;
 	// Punta de lanza.
 	ELanza Lanza=ELanza::Nada;
@@ -434,6 +435,7 @@ struct FEstadoGiro
 	void Soltarse()
 	{
 		RestaFondo=GiroJE::Fondo;
+		PuntoFondo=Yo()->GetActorLocation();
 		K->CdPaso=K->Enfriamiento(GiroJE::RecargaFondo);
 		Rozados.Reset();
 		if(K->Movimiento) K->Movimiento->bFondo=true;
@@ -460,15 +462,19 @@ struct FEstadoGiro
 		if(RestaFondo<=0) return;
 		RestaFondo-=Dt;
 		if(RestaFondo<=0 || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas()>=2) { Frenar(); return; }
-		const float V=Yo()->GetVelocity().Size2D();
+		// Todo lo recorrido desde el cuadro anterior: con un tiron pasaria de largo sin rozar. Un traslado no cuenta.
+		const FVector Ahora=Yo()->GetActorLocation(), Antes=FVector::Dist(Ahora,PuntoFondo)<700. ? PuntoFondo : Ahora;
+		PuntoFondo=Ahora;
+		// Si al anfitrion le llegan varios pasos juntos, su copia choca con el rival y marca velocidad cero aunque el invitado ya paso.
+		const float V=FMath::Max(Yo()->GetVelocity().Size2D(),FVector::Dist2D(Antes,Ahora)/FMath::Max(Dt,.001f));
 		if(V<700.f) return;
 		for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
 		{
 			FVector P;
 			float R;
 			if(!FEstadoVado::Cuerpo(*It,P,R)) continue;
-			const float D=FVector::Dist2D(P,Yo()->GetActorLocation())-R;
-			if(D>150.f || FMath::Abs(P.Z-Yo()->GetActorLocation().Z)>R+130.f) continue;
+			const float D=FVector::Dist2D(P,FMath::ClosestPointOnSegment(P,Antes,Ahora))-R;
+			if(D>150.f || FMath::Abs(P.Z-Ahora.Z)>R+130.f) continue;
 			Atravesar(*It);
 			float& Hasta=Rozados.FindOrAdd(*It);
 			if(D>70.f || K->Reloj<Hasta) continue;
@@ -492,6 +498,8 @@ struct FEstadoGiro
 		FuerzaLanza=GiroJE::DanoLanza+GiroJE::LanzaPorTambor*FMath::FloorToFloat(Carga+.01f);
 		Yo()->SetActorRotation(FRotator(0,RumboLanza.Rotation().Yaw,0));
 		if(K->Movimiento) { K->Movimiento->CortarSprint(); K->Movimiento->BloquearGiro(.6f); }
+		// Desde la preparacion: si la tecla llega tarde, los primeros pasos del tramo ya vienen de camino.
+		Fiar(.9f);
 		Unir(true);
 		Tocar(TEXT("Giro_Lanza"),1.f,.04f,.16f);
 		K->Ocupado=.6f;
@@ -806,6 +814,8 @@ struct FEstadoGiro
 		Aqui.Z=SitioPresa.Z+2.f;
 		Aqui=FMath::Lerp(MallaAntes,Aqui,FMath::SmoothStep(0.f,.14f,TiempoVortice));
 		const FVector Tangente(-D.Y,D.X,0);
+		// En la pantalla del companero el suavizado de red devolveria la malla a la capsula en este mismo cuadro.
+		if(Red()) C->GetCharacterMovement()->bNetworkSmoothingComplete=true;
 		C->GetMesh()->SetWorldLocationAndRotation(Aqui,FRotator(0,Tangente.Rotation().Yaw,0).Quaternion()*C->GetBaseRotationOffset());
 		if(K->Reloj>=ProximaEstela)
 		{

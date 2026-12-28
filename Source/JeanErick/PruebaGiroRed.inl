@@ -89,6 +89,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	{
 		Rapidez=0;
 		if(!Manda) return;
+		Suyo->Desconfiar();	// como las puertas de la nave
 		Suyo->Cuerpo->TeleportTo(P+FVector(0,0,Medio),FRotator::ZeroRotator,false,true);
 		if(Otro && IsValid(Otro->Cuerpo)) Otro->Cuerpo->TeleportTo(P+FVector(-120,-560,Medio),FRotator::ZeroRotator,false,true);
 		KG->CdPaso=KG->CdPicada=KG->CdHumo=KG->CdCirculo=KG->CdEsquivar=0;
@@ -111,7 +112,8 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	Rapidez=FMath::Max(Rapidez,float(Suyo->Cuerpo->GetVelocity().Size2D()));
 
 	if(En(2,1.f)) { Situar(); Poner(400); }
-	if(En(3,2.6f)) { Verificar(TEXT("es_giro"),KG->EsGiro() && Piezas(TEXT("SM_GiroVara"))>=2,Piezas(TEXT("SM_GiroVara"))); Foto(TEXT("quieto")); }
+	// Con tiempo de sobra: la foto para el juego casi medio segundo y se tragaria el primer golpe.
+	if(En(3,2.f)) { Verificar(TEXT("es_giro"),KG->EsGiro() && Piezas(TEXT("SM_GiroVara"))>=2,Piezas(TEXT("SM_GiroVara"))); Foto(TEXT("quieto")); }
 	// Redoble: uno y luego la serie.
 	if(Actua && Entre(3.f,3.1f)) M|=1;
 	if(!Actua && Entre(3.05f,3.6f) && Piezas(TEXT("SM_GiroChispa")) && En(4,3.05f)) { Foto(TEXT("golpe")); Verificar(TEXT("rayo_visto"),true,t); }
@@ -203,7 +205,19 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	PC->SetControlRotation(Actua ? FRotator(Cabeceo,0,0) : FRotator(-8,38,0));
 	// Una corrección se ve como ida y vuelta en dos cuadros. Cuenta lo que queda desplazado, no el intermedio.
 	const FVector Aqui=Cuerpo->GetActorLocation();
-	const double Paso=FVector::Dist(Aqui,Antes), Normal=FMath::Max(700.,Cuerpo->GetVelocity().Size())*GetWorld()->GetDeltaSeconds()*1.5+15;
+	// La posición leída puede ser del cuadro anterior: vale el más largo y el más rápido de los dos.
+	static double DtAntes=0,VelAntes=0;
+	const double DtAhora=GetWorld()->GetDeltaSeconds(), VelAhora=Cuerpo->GetVelocity().Size();
+	const double Paso=FVector::Dist(Aqui,Antes), Normal=FMath::Max3(700.,VelAhora,VelAntes)*FMath::Max(DtAhora,DtAntes)*1.5+15;
+	DtAntes=DtAhora;
+	VelAntes=VelAhora;
+	// En los tramos rectos hacia +X no se retrocede nunca, ni un cuadro.
+	if(Actua && (Entre(8.f,8.9f) || Entre(13.6f,14.4f) || Entre(16.f,17.5f)) && Aqui.X<Antes.X-30)
+	{
+		++Saltos;
+		MayorSalto=FMath::Max(MayorSalto,1000.f);
+		UE_LOG(LogTemp,Display,TEXT("GIRO_RED tiron atras=%.0f t=%.2f"),Antes.X-Aqui.X,t);
+	}
 	if(Entre(7.9f,9.3f) || Entre(13.3f,14.9f) || Entre(15.7f,20.f) || Entre(25.9f,28.4f))
 	{
 		if(Dudoso>0)
@@ -213,7 +227,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 			{
 				++Saltos;
 				MayorSalto=FMath::Max(MayorSalto,Neto);
-				UE_LOG(LogTemp,Display,TEXT("GIRO_RED tiron=%.0f t=%.2f %s -> %s"),Neto,t,*(Origen-P).ToCompactString(),*(Aqui-P).ToCompactString());
+				UE_LOG(LogTemp,Display,TEXT("GIRO_RED tiron=%.0f t=%.2f dt=%.3f vel=%.0f %s -> %s"),Neto,t,GetWorld()->GetDeltaSeconds(),Cuerpo->GetVelocity().Size(),*(Origen-P).ToCompactString(),*(Aqui-P).ToCompactString());
 			}
 			Dudoso=0;
 		}

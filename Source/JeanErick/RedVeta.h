@@ -144,6 +144,8 @@ public:
 	void Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro=0);
 	/** Solo el anfitrion. Durante un momento no corrige la posicion del invitado; con Creer, ademas la toma por buena. */
 	void Holgar(float Segundos,bool Creer);
+	/** Solo el anfitrion. Vuelve a mandar el: antes de cambiar de zona, o los pasos de antes devolverian al invitado a donde estaba. */
+	void Desconfiar();
 	float FinHolgura=0;
 	uint8 SaltoVado=0;
 	bool EsperaSalto=false;
@@ -196,7 +198,7 @@ public:
 	TWeakObjectPtr<ABotinRedVeta> Cercano;
 	FString Ayuda,Aviso;
 	/** Lo que hace la E ahora mismo: va abajo al centro. Con bPista, Ayuda es solo una orientación y se queda en la lista. */
-	FString Accion;
+	FString AccionE;
 	bool bPista=false;
 	FIntPoint CuentaTerminal=FIntPoint(-1,-1);
 	void UsarTerminal(APlayerController* PC,bool Rumbo);
