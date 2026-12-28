@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 28-dic-2026, 00:04 (UTC-4) · `main` está en `3f1a8ad`, tu cocina_
+_Actualizado: 28-dic-2026, 00:07 (UTC-4) · `main` está en `3f1a8ad`, tu cocina_
 
 ## Para Astra: lee esto antes de cada tarea
 
@@ -137,6 +137,7 @@ El juego de escritorio está en `3f1a8ad` desde el 27-dic a las 23:55, en `Juego
 | Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y, cuando termine el arco, `KitFilo.cpp` |
 | Pulido final | `CamaraVeta.*`, `CamaraCriaturas.cpp` (nuevo), `PruebaVisor.inl` (nuevo, con una línea `#include` en `NaveTiendaBlockout.cpp`), `Tools/VisorFauna.py` (nuevo), `Content/Fauna/Visor` (materiales nuevos `M_Bestia_Visor` y `M_Aracnida_Visor`; los originales no cambian), `Sistema/LEEME.md`, `Build/Windows/Application.ico`, `Content/Splash/Splash.bmp`, `Arte/Marca/crear.py` y una línea en `.gitattributes`. Solo unas palabras: `HudFilo.cpp` (no `SObjetoJE`), `MenuJuego.cpp`, `KitFilo.cpp` y `TextosEN.inl` |
 | Modo creativo | Nuevos: `CreativoJE.*`, `IslasJE.*`, `CreativoPanel.*`, `Tools/EnviarDiseno.ps1`, `Tools/CrearMaterialesCreativo.py`, `Content/Creativo`, `Content/Diseno/Mapa.txt`, `Docs/Creativo.md`. Solo cambios pequeños: `InterfazJE.*` (abrir el modo y volar, no tus pruebas), `MenuJuego.cpp` (un botón), `MovimientoFilo.cpp` (volar), `TextosEN.inl` (filas propias), `JeanErick.Build.cs`, `JeanErickHerramientas` y `Config/DefaultGame.ini` |
+| **No es nuestro:** Vado, tercer personaje (PROVISIONAL) | Rama `claude/project-thread-6lgf74`, con commits de ErickCarrero y de un Claude que no es de nuestros hilos. Fuera de `main`; hoy sigue avanzando. Ni Astra ni nosotros lo tocamos: `Arte/Vado`, `Content/Personajes/Vado`, `VistaVadoJE.h`, `Tools/MaterialVado.py`, y unas líneas en `KitFilo.cpp` (`-VadoQA` y la cámara de `-PruebaModelo`) y `Config/DefaultGame.ini`. Según su `LEEME.md`, usa funciones de `Arte/Ronin/ronin.py` y el esqueleto de `Arte/Archer/Tormenta`: no los cambies sin avisar |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI`, `Saved/NR` y `Saved/CR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
