@@ -268,7 +268,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 00:34 (UTC-4)_
+_Actualizado: 28-dic-2026, 00:49 (UTC-4)_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -280,7 +280,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Habilidades de Vado | `claude/vado-jugable`, commit `0975697`, **solo en la PC de Fred, sin subir** | Primera versión jugable: ocho habilidades, ficha en español e inglés, emblemas, poses y carrera propias. Ningún enemigo entra en portales. No se puede elegir en la patrulla en línea y su ficha lo dice. `-PruebaVado` 26 de 26; `-PruebaFilo` y `-PruebaInterfaz -PruebaArcher` llegan al final. Falta: `-PruebaPartida`, unir el `main` nuevo y repetir, pantalla dividida, inglés, Rumbo en la mina, mando, versión empaquetada y red. Después, que Fred la vea antes de subirla |
+| Habilidades de Vado | `claude/vado-jugable`, commit `e99be84`, **solo en la PC de Fred, sin subir**; incluye `main` hasta `a61bbeb` | Primera versión jugable: ocho habilidades, ficha en español e inglés, emblemas, poses y carrera propias. Ningún enemigo entra en portales y no se puede elegir en la patrulla en línea. Últimos arreglos: el aro de Golpe lejano salía dentro de la criatura porque su cápsula no cuenta el largo del cuerpo, y Paso doble y Caída buscan ahora un sitio donde se pueda estar de pie. Probado: `-PruebaVado` 27 de 27, `-PruebaFilo`, `-PruebaInterfaz -PruebaArcher` y `-PruebaPartida` (`ok=1`); pantalla dividida con Vado y Archer, un poco antes de los últimos arreglos. Falta: partida completa llevando a Vado, mando, versión empaquetada, red, y que Fred la pruebe antes de subirla |
 
 ## Partes ocupadas
 
