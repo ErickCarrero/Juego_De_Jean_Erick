@@ -122,7 +122,8 @@ try
 	$meta=Git 'rev-parse refs/remotes/origin/main'
 	$hay=Instalado
 	$e=if(Test-Path $Estado){ Get-Content $Estado -Raw | ConvertFrom-Json } else { [pscustomobject]@{Visto='';Desde='';Fallos=0} }
-	if($e.Visto -ne $meta){ $e=[pscustomobject]@{Visto=$meta;Desde=(Get-Date).ToString('o');Fallos=0}; $e | ConvertTo-Json | Set-Content $Estado -Encoding utf8 }
+	# La calma cuenta desde la hora del commit, no desde que se vio: así no se pierde una vuelta de 15 minutos.
+	if($e.Visto -ne $meta){ $e=[pscustomobject]@{Visto=$meta;Desde=(Git "log -1 --format=%cI $meta");Fallos=0}; $e | ConvertTo-Json | Set-Content $Estado -Encoding utf8 }
 
 	# Una versión ya probada que esperaba a que se cerrara el juego.
 	if((Test-Path $Lista) -and (Test-Path "$Nueva\Windows"))
