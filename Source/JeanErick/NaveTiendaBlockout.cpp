@@ -2107,7 +2107,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 
 	ActualizarDuo(DeltaSeconds,PC,Jugador);
-	if(Restaurante.IsValid()) Restaurante->FijarAbierto(bTiendaAbierta && bClientes && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto);
+	// En patrulla lo decide AExploradorVeta, con el mismo estado para los dos.
+	static const bool bPatrulla=FParse::Param(FCommandLine::Get(),TEXT("RedVeta"));
+	if(Restaurante.IsValid() && GetNetMode()==NM_Standalone && !bPatrulla) Restaurante->FijarAbierto(bTiendaAbierta && bClientes && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto);
 	if(bMedirCuadros && !UInterfazJE::HayMenu(this) && DeltaSeconds>0.f)
 	{
 		MuestraCuadros.Add(DeltaSeconds*1000.f);

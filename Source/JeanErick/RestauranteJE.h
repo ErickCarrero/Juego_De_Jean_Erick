@@ -54,7 +54,7 @@ public:
 	AClienteNave* Primero() const { return Autos.Num() ? Autos[0].Conductor.Get() : nullptr; }
 	/** Entrega un plato terminado. Devuelve la bonificación sobre el precio, en porcentaje. */
 	int32 Entregar();
-	/** Abre o cierra el carril. Lo llama la tienda en cada cuadro del modo individual. */
+	/** Abre o cierra el carril y enciende el letrero que toca. Lo llama la tienda en individual y la patrulla en cada equipo. */
 	void FijarAbierto(bool Si) { bAbierto = Si; }
 
 	/** Visitas que se estacionan y comen adentro. Nulo si faltan sus modelos. */
@@ -85,6 +85,8 @@ private:
 	};
 
 	void Armar(ANaveTiendaBlockout* Tienda);
+	/** Pone en el tótem y sobre la puerta ABIERTO o CERRADO, en el idioma elegido. */
+	void PintarEstado();
 	UStaticMeshComponent* Poner(const TCHAR* Nombre, const FVector& Donde, float Giro = 0.f, bool bSombra = true);
 	UPointLightComponent* Luz(const FVector& Donde, const FLinearColor& Color, float Potencia, float Radio);
 	bool NuevoAuto(int32 Numero, int32 Quien);
@@ -98,7 +100,9 @@ private:
 	TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, FString>> Rotulos;
 	bool bRotulosEnIngles = false;
 	TWeakObjectPtr<ANaveTiendaBlockout> Local;
-	TWeakObjectPtr<UPointLightComponent> LuzLetrero;
+	TWeakObjectPtr<UPointLightComponent> LuzLetrero, LuzEstado;
+	TWeakObjectPtr<UStaticMeshComponent> EstadoMarco, EstadoLetras;
+	bool bEstadoPintado = false;
 	UPROPERTY() TObjectPtr<ANaveExterior> Nave;
 	UPROPERTY() TObjectPtr<AEspacioJE> Espacio;
 	UPROPERTY() TObjectPtr<AVisitasJE> Visita;

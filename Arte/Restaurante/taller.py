@@ -10,7 +10,8 @@ D = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
 # Las letras se exportan aparte para poder cambiarlas de idioma en el juego.
 # None = pieza completa (fotos); 'sin' = pieza sin letras; 'ES' / 'EN' = solo las letras de ese idioma.
 LETRAS = None
-ROTULOS_EN = {'PUERTO DUDOSO': 'PORT DUBIOUS', 'PARA LLEVAR': 'TAKEOUT', 'MUELLE 1': 'DOCK 1', 'PEDIDOS': 'ORDERS',
+# EL BOCADO DUDOSO es el nombre PROVISIONAL del restaurante. Para cambiarlo: aquí, en letrero() y en totem().
+ROTULOS_EN = {'PUERTO DUDOSO': 'PORT DUBIOUS', 'EL BOCADO DUDOSO': 'THE DUBIOUS BITE', 'EL BOCADO': 'THE DUBIOUS', 'DUDOSO': 'BITE', 'ABIERTO': 'OPEN', 'CERRADO': 'CLOSED', 'PARA LLEVAR': 'TAKEOUT', 'MUELLE 1': 'DOCK 1', 'PEDIDOS': 'ORDERS',
               'REPARTO ESPACIAL': 'SPACE DELIVERY', 'REPARTO': 'DELIVERY', 'A DOMICILIO': 'WE DELIVER', 'PD-01': 'PD-01'}
 TEXEL = 256.0          # cm que cubre una repetición de textura
 AZAR = random.Random(20261226)
@@ -18,9 +19,9 @@ COLORES = {            # solo para los renders de revisión: el color real está
     'Teal': (.05, .23, .24), 'Crema': (.62, .53, .36), 'Rojo': (.42, .05, .035), 'Mostaza': (.62, .32, .04), 'Gris': (.17, .19, .2),
     'Negro': (.025, .028, .032), 'Metal': (.45, .46, .46), 'Oxido': (.24, .09, .035), 'Cubierta': (.085, .09, .1), 'Diamante': (.2, .21, .22),
     'Vinilo': (.36, .03, .03), 'Madera': (.3, .15, .07), 'Goma': (.02, .02, .022), 'Cristal': (.02, .05, .06), 'Tela': (.55, .1, .06), 'TelaClara': (.7, .62, .46),
-    'Pintura': (.75, .6, .3), 'PinturaBlanca': (.7, .7, .66), 'Rotulo': (1, .8, .5), 'NeonRojo': (1, .1, .06), 'NeonCian': (.08, .85, .9), 'LuzCalida': (1, .55, .2), 'LuzFria': (.4, .8, 1), 'Carroceria': (.5, .5, .5),
+    'Pintura': (.75, .6, .3), 'PinturaBlanca': (.7, .7, .66), 'Rotulo': (1, .8, .5), 'NeonRojo': (1, .1, .06), 'NeonCian': (.08, .85, .9), 'NeonVerde': (.08, 1, .25), 'LuzCalida': (1, .55, .2), 'LuzFria': (.4, .8, 1), 'Carroceria': (.5, .5, .5),
     'Interior': (.5, .24, .08)}
-LUCES = {'Rotulo': 2.2, 'NeonRojo': 9, 'NeonCian': 7, 'LuzCalida': 7, 'LuzFria': 9, 'Interior': 1.2}
+LUCES = {'Rotulo': 2.2, 'NeonRojo': 9, 'NeonCian': 7, 'NeonVerde': 8, 'LuzCalida': 7, 'LuzFria': 9, 'Interior': 1.2}
 
 
 def y(p):

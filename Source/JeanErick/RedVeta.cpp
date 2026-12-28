@@ -399,6 +399,8 @@ void AExploradorVeta::Ruta(float Hora)
 		}
 	}
 	RutaRestaurante(Hora);
+	// El invitado no atiende el carril, pero su letrero también dice si está abierto.
+	if(!HasAuthority() && Puerto->Restaurante.IsValid()) Puerto->Restaurante->FijarAbierto(EnPuerto && !SegundosViaje);
 	if(EnPuerto && !PuertoDespejado) Puerto->DespejarCocina();
 	PuertoDespejado=EnPuerto;
 	const float DeltaFila=GetWorld()->GetDeltaSeconds();

@@ -243,6 +243,93 @@ def techo(p):
             p.tubo([(x - 34 + 6 * k, yy, 850 + 45 * k), (x + 34 - 6 * k, yy, 850 + 45 * k)], 1.6, 'Metal', lados=6)
 
 
+TOTEM, GIRO_TOTEM = (-2790, -1450, 0), -20      # entre la puerta y el muelle, vuelto hacia el estacionamiento
+
+
+def bocado(w, h, r=45, R=115):
+    """Contorno (y, z) de un panel con la esquina de abajo a la derecha mordida."""
+    q = []
+    for cy, cz, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180)):
+        q += [(cy + r * cos(radians(a0 + 15 * k)), cz + r * sin(radians(a0 + 15 * k))) for k in range(7)]
+    for k in range(31):         # tres dientes
+        t = k / 30; a = radians(180 - 90 * t); m = R + 17 * abs(sin(3 * pi * t))
+        q.append((w / 2 + m * cos(a), -h / 2 + m * sin(a)))
+    return q
+
+
+def totem():
+    """Letrero alto de carretera con el nombre por los dos lados. Lo de abierto y cerrado va en estado()."""
+    p = Pieza('SM_L_Totem')
+    with p.en(TOTEM, (0, 0, GIRO_TOTEM)):
+        p.base((0, 0, -2), (150, 470, 34), 'Gris', bisel=7, seg=3); p.base((0, 0, 30), (112, 430, 10), 'Mostaza', bisel=3)
+        for S in (-1, 1):
+            p.tubo([(0, S * 150, 30), (0, S * 150, 985)], 21, 'Teal', lados=18)
+            for z in (46, 250, 452):
+                p.aro((0, S * 150, z), 22, 6, 'Metal', seg=20, lados=8)
+        for z in (150, 350):
+            p.tubo([(0, -150, z), (0, 150, z)], 7, 'Metal')
+        p.tubo([(0, -150, 150), (0, 150, 350)], 4, 'Metal', lados=8); p.tubo([(0, 150, 150), (0, -150, 350)], 4, 'Metal', lados=8)
+        # Caja donde va encendido el estado.
+        p.caja((0, 0, 552), (64, 620, 150), 'Metal', bisel=9, seg=3); p.caja((0, 0, 552), (72, 590, 122), 'Negro', bisel=5)
+        # Panel del nombre, mordido.
+        with p.en((0, 0, 825)):
+            c = bocado(700, 360)
+            p.piel([[(x, a, b) for a, b in c] for x in (-34, 34)], 'Crema')
+            for S in (-1, 1):
+                p.piel([[(S * x, a * e, b * e) for a, b in c] for x, e in ((32, .925), (39, .925), (41, .915))], 'Rojo')
+            P = [V((0, a * .963, b * .963)) for a, b in c]
+            largo = [(P[(i + 1) % len(P)] - P[i]).length for i in range(len(P))]; tot = sum(largo); n = 46
+            for k in range(n):
+                d = tot * k / n
+                for i, L in enumerate(largo):
+                    if d <= L:
+                        q = P[i].lerp(P[(i + 1) % len(P)], d / L); break
+                    d -= L
+                for S in (-1, 1):
+                    p.torno((S * 34, q.y, q.z), [(5.6, 0), (5.6, 2.4), (3.6, 6.6), (0, 8.4)], 'LuzCalida', 10, eje='x', rot=(0, 180 if S < 0 else 0, 0))
+            for S in (-1, 1):
+                with p.en((0, 0, 0), (0, 0, 0 if S < 0 else 180)):
+                    EN = LETRAS == 'EN'
+                    p.texto('EL BOCADO', (-50, 0, 78), 78 if EN else 92, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.5, separa=1.05)
+                    p.texto('DUDOSO', (-50, S * 55, -68), 132 if EN else 112, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.5, separa=1.05)
+        # Flecha hacia la puerta.
+        F = [(322, 565), (430, 565), (430, 610), (520, 540), (430, 470), (430, 515), (322, 515)]
+        p.piel([[(x, a, b) for a, b in F] for x in (-24, 24)], 'Mostaza')
+        for S in (-1, 1):
+            for a, b in ((345, 540), (380, 540), (415, 540), (450, 540), (485, 540), (450, 568), (450, 512)):
+                p.torno((S * 24, a, b), [(6.5, 0), (6.5, 2.4), (4, 7), (0, 9)], 'LuzCalida', 10, eje='x', rot=(0, 180 if S < 0 else 0, 0))
+    return p
+
+
+def estado(nombre, texto, neon):
+    """Lo que cambia al abrir o cerrar: marcos de neón y palabra, en el tótem y sobre la puerta."""
+    p = Pieza('SM_L_' + nombre)
+    def marco(x, w, h, r):
+        q = [(x, -w / 2, -h / 2), (x, w / 2, -h / 2), (x, w / 2, h / 2), (x, -w / 2, h / 2)]
+        for a, b in zip(q, q[1:] + q[:1]):
+            p.tubo([a, b], r, neon, lados=8)
+    with p.en(TOTEM, (0, 0, GIRO_TOTEM)):
+        for S in (-1, 1):
+            with p.en((0, 0, 552), (0, 0, 0 if S < 0 else 180)):
+                marco(-40, 556, 94, 3)
+                p.texto(texto, (-44, 0, 0), 84, neon, grosor=12, fuente=FUENTE, bisel=1.2, separa=1.12)
+    with p.en(PUERTA):
+        marco(-15, 350, 46, 1.8)
+        p.texto(texto, (-18, 0, 0), 40, neon, grosor=8, fuente=FUENTE, bisel=.8, separa=1.15)
+    return p
+
+
+def abierto():
+    return estado('Abierto', 'ABIERTO', 'NeonVerde')
+
+
+def cerrado():
+    return estado('Cerrado', 'CERRADO', 'NeonRojo')
+
+
+PUERTA = (-2702, 0, 380)        # caja colgada del borde de la marquesina
+
+
 def letrero():
     """Letrero del frente y la sopera gigante de la azotea. Origen: el del edificio."""
     p = Pieza('SM_L_Letrero')
@@ -262,13 +349,17 @@ def letrero():
             q = V((0, q.y * .992, q.z * .955))
             p.cil((-8, q.y, q.z), 6.5, 7, 'Metal', eje='x', seg=10, bisel=1)
             p.torno((-11, q.y, q.z), [(4.6, 0), (4.6, 2), (3, 5.5), (0, 7)], 'LuzCalida', 10, eje='x', rot=(0, 180, 0))
-        p.texto('PUERTO DUDOSO', (-24, 0, 6), 128, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.6, separa=1.06)
+        p.texto('EL BOCADO DUDOSO', (-24, 0, 8), 100, 'Rotulo', grosor=16, fuente=FUENTE, bisel=1.6, separa=1.06)
+        p.texto('PUERTO DUDOSO', (-20, 0, -76), 25, 'Rotulo', grosor=8, fuente=FUENTE, bisel=.6, separa=1.08)
         for S in (-1, 1):
             p.tubo([(-24, S * 560, -78), (-24, S * 150, -78)], 3.2, 'NeonRojo', lados=8)
             for q in (560, 355, 150):
                 p.caja((-16, S * q, -78), (12, 5, 9), 'Negro', bisel=1)
             for z in (-60, 60):
                 p.tubo([(92, S * 420, z), (150, S * 420, z)], 7, 'Gris')
+    p.caja(PUERTA, (26, 380, 66), 'Negro', bisel=5, seg=3)
+    for S in (-1, 1):
+        p.tubo([(PUERTA[0], S * 150, 410), (PUERTA[0], S * 150, 436), (-2670, S * 150, 436)], 3, 'Metal', codo=8, lados=8)
     # Andamio y sopera con algo vivo dentro.
     with p.en((-2330, 0, 640)):
         for S in (-1, 1):
