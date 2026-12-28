@@ -54,6 +54,18 @@ AMuestraVendible* ANaveTiendaBlockout::SacarDelMorral()
 	return M;
 }
 
+bool ANaveTiendaBlockout::EnSalaCocina(const FVector& Local)
+{
+	return Local.X>-165 && Local.X<1335 && Local.Y<-990 && Local.Y>-2700;
+}
+
+bool ANaveTiendaBlockout::EnRestaurante(const AActor* Jugador) const
+{
+	if(!IsValid(Jugador)) return false;
+	const FVector L=GetActorTransform().InverseTransformPosition(Jugador->GetActorLocation());
+	return FMath::Abs(L.Z)<300 && (EnSalaCocina(L) || (Restaurante.IsValid() && Restaurante->EnVentanilla(L)));
+}
+
 bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 {
 	const bool EN=IdiomaJE::Ingles();
@@ -82,7 +94,7 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	CartaSolo.Reset();
 	const FVector Local=GetActorTransform().InverseTransformPosition(Peon->GetActorLocation());
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoPuerto || Local.SizeSquared()>FMath::Square(3200.)) return false;
-	const bool EnSala=Local.X>-165 && Local.X<1335 && Local.Y<-990 && Local.Y>-2700;
+	const bool EnSala=EnSalaCocina(Local);
 	const bool Caja=FVector::Dist2D(Peon->GetActorLocation(),PosicionVentas())<DistanciaVender;
 	if(!EnSala && !FaseSolo && !FilaSolo.X) return false;
 	if(!FilaSolo.X)
@@ -123,9 +135,16 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 	}
 	CartaSolo=CocinaJE::Estado(FilaSolo,PlatoSolo);
 	// Autoservicio (PRUEBA): acepta cualquier plato terminado. El cliente de la caja sigue esperando el suyo.
-	if(Restaurante.IsValid() && Restaurante->EsperaPedido())
+	const bool AutoEsperando=Restaurante.IsValid() && Restaurante->EsperaPedido();
+	if(AutoEsperando)
 	{
 		CartaSolo+=EN?TEXT("\nDrive-thru: car waiting"):TEXT("\nAutoservicio: auto esperando");
+	}
+	// La entrega puede terminar la interacción antes de procesar la caja.
+	// Mantén la receta visible también junto a la ventanilla.
+	if(FilaSolo.X>=15) CartaSolo+=TEXT("\n")+CocinaJE::Carta(PlatoSolo,ServidosSolo,FaseSolo,Segundos,H,V,B);
+	if(AutoEsperando)
+	{
 		if(Restaurante->EnVentanilla(Local) && !Cargada.IsValid() && !PrimeroEnFila())
 		{
 			if(FaseSolo!=3)
@@ -150,7 +169,6 @@ bool ANaveTiendaBlockout::AtenderPedido(APawn* Peon,bool Usar,bool Cambiar)
 		}
 	}
 	if(FilaSolo.X<15) return false;
-	CartaSolo+=TEXT("\n")+CocinaJE::Carta(PlatoSolo,ServidosSolo,FaseSolo,Segundos,H,V,B);
 	if(Caja && FaseSolo==3 && !Cargada.IsValid())
 	{
 		if(FilaSolo.X<CocinaJE::EnCaja)

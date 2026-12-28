@@ -1157,7 +1157,6 @@ TSharedRef<SWidget> SHudFilo::CrearShift()
 				SNew(SBorder).BorderImage(EstiloUI::Redondo()).BorderBackgroundColor(EstiloUI::Alfa(EstiloUI::Oscuro, 0.6f)).Padding(FMargin(14.f, 8.f, 14.f, 10.f))
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 6.f))[ EstiloUI::Texto(TEXT("OBJETIVOS"), 14, EstiloUI::Claro) ]
 					+ SVerticalBox::Slot().AutoHeight()[ SAssignNew(ListaObjetivos, SVerticalBox) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 8.f, 0.f, 0.f))[ SAssignNew(PieObjetivos,STextBlock).Font(EstiloUI::Letra(12,false)).ColorAndOpacity(EstiloUI::Suave).Text(IdiomaJE::Texto(TEXT("TAB  Inventario"))) ]
 				]
@@ -1173,7 +1172,8 @@ void SHudFilo::RefrescarObjetivos()
 	FString Texto;
 	int32 Hechas = 0, Pedidas = 0;
 	bool bContrato = false;
-	FString ObjetivoVeta, Guia, Cuenta, EstadoCuota, Recibo;
+	FString ObjetivoVeta, Guia, Cuenta, EstadoCuota, Recibo, Pedido;
+	bool EnComedor=false;
 	float FraccionCuota=0.f;
 	const auto Zona=Kit.IsValid() && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
 	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("NADIR  /  MINA TRAGAHOMBRES") :
@@ -1183,7 +1183,9 @@ void SHudFilo::RefrescarObjetivos()
 	{
 		for (TActorIterator<ANaveTiendaBlockout> It(Kit->GetWorld()); It && !bContrato; ++It)
 		{
-			Cuenta=It->EconomiaHud(Zona==UKitFilo::EZona::Tienda || bPanelAbierto);
+			Cuenta=It->EconomiaHud();
+			EnComedor=It->EnRestaurante(Kit->GetOwner());
+			if(EnComedor || Zona==UKitFilo::EZona::Tienda || bPanelAbierto) Pedido=It->PedidoHud();
 			TArray<TPair<FString,bool>> Misiones;
             ObjetivoVeta=It->ObjetivoExpedicion(Misiones);
             if(!Misiones.IsEmpty() && !FParse::Param(FCommandLine::Get(),TEXT("RedVeta")))
@@ -1202,6 +1204,7 @@ void SHudFilo::RefrescarObjetivos()
 		int32 Total=0,Stock=0,Precio=0,Vagon=0;
 		AExploradorVeta *Equipo=nullptr,*Yo=nullptr;
 		Cuenta.Reset();
+		Pedido.Reset();
 		SocioEnRed.Reset();
 		for(TActorIterator<AExploradorVeta> It(Kit->GetWorld());It;++It)
 		{
@@ -1269,7 +1272,7 @@ void SHudFilo::RefrescarObjetivos()
 			if(Yo->EnRampa && !Equipo->EstadoArchivo) Lista.Add({Equipo->Ranura?JE_FORMATO("Autoguardado · Equipo %d", "Autosave · Crew %d",Equipo->Ranura):FString(TEXT("Patrulla temporal")),false});
 			if(Yo->ZonaRed==2)
 			{
-				Cuenta+=TEXT("\n")+Equipo->Carta();
+				Pedido=Equipo->Carta();
 				if(!Equipo->FaseCocina && !Yo->PuestoCocina())
 					Lista.Add({IdiomaJE::Ingles()?TEXT("Kitchen · Beside the board"):TEXT("Cocina · Junto al tablón"),false});
 				if(Equipo->FaseCocina==3 && Yo->EnMostrador && Venta>0)
@@ -1336,7 +1339,7 @@ void SHudFilo::RefrescarObjetivos()
 	}
 	const FString Pie=Ocultos ? MandoJE::AyudaMenu(JE_FORMATO("TAB  Inventario y %d más", "TAB  Inventory and %d more",Ocultos)) : MandoJE::AyudaMenu(TEXT("TAB  Inventario"));
 
-	FString Clave=Mapa+Cuenta+EstadoCuota+Recibo+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
+	FString Clave=Mapa+Pedido+(EnComedor?TEXT("|1|"):TEXT("|0|"))+Cuenta+EstadoCuota+Recibo+Pie+(IdiomaJE::Ingles()?TEXT("EN"):TEXT("ES"));
 	for (const FObjetivo& O : Lista)
 	{
 		Clave += O.Texto + (O.bHecho ? TEXT("1|") : TEXT("0|"));
@@ -1348,6 +1351,12 @@ void SHudFilo::RefrescarObjetivos()
 	ClaveObjetivos = Clave;
 	ListaObjetivos->ClearChildren();
 	if(PieObjetivos.IsValid()) PieObjetivos->SetText(FText::FromString(Pie));
+	auto Titulo=[this]()
+	{
+		ListaObjetivos->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0,0,0,6)
+			[EstiloUI::Texto(TEXT("OBJETIVOS"),14,EstiloUI::Claro)];
+	};
+	if(Pedido.IsEmpty()) Titulo();
 	ListaObjetivos->AddSlot().AutoHeight()[EstiloUI::Texto(Mapa,12,EstiloUI::Cian,true)];
 	// Reservar altura por línea incluso al cambiar entre dos y tres filas en red.
 	TArray<FString> LineasCuenta;
@@ -1373,6 +1382,28 @@ void SHudFilo::RefrescarObjetivos()
 				[SNew(SBorder).Padding(0).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(FLinearColor(.11f,.18f,.24f))]
 			]
 		];
+	}
+	if(!Pedido.IsEmpty())
+	{
+		TArray<FString> Filas;
+		Pedido.ParseIntoArrayLines(Filas,true);
+		const auto Acento=EnComedor ? EstiloUI::Ambar : EstiloUI::Suave;
+		auto Orden=SNew(SVerticalBox);
+		for(int32 I=0;I<Filas.Num();++I)
+		{
+			Orden->AddSlot().AutoHeight().Padding(0,I?2.f:0.f,0,0)
+				[SNew(STextBlock).Font(EstiloUI::Letra(I?12:13,true)).Text(IdiomaJE::Texto(Filas[I])).ColorAndOpacity(I?EstiloUI::Claro:Acento).WrapTextAt(248.f)];
+		}
+		ListaObjetivos->AddSlot().AutoHeight().Padding(0,1,0,8)
+		[
+			SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(Acento).Padding(3,0,0,0)
+			[
+				SNew(SBorder).BorderImage(EstiloUI::Blanco()).Padding(9,6)
+				.BorderBackgroundColor(EnComedor?FLinearColor(.115f,.062f,.022f):EstiloUI::Oscuro)
+				[Orden]
+			]
+		];
+		Titulo();
 	}
 	if(!Recibo.IsEmpty())
 	{
