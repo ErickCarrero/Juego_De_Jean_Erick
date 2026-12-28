@@ -97,21 +97,60 @@ inline bool Compras(int Plato,int Ciclo,bool EnMarcha,const FIntVector& Tengo,FS
 		}
 	return Listo;
 }
+// Mismo alcance en local y en red. En la unión de dos encimeras gana la más cercana.
+template<class TPosicion>
+inline int Estacion(const FVector& Jugador,TPosicion Posicion)
+{
+	double Mejor=237.*237.;
+	int Id=0;
+	for(int I=1;I<=3;++I)
+	{
+		const double D=(Jugador-Posicion(I)).SizeSquared();
+		if(D<Mejor) { Mejor=D; Id=I; }
+	}
+	return Id;
+}
+
+inline FString Proveedor(const FReceta& R)
+{
+	const bool EN=IdiomaJE::Ingles();
+	if(R.Hongo) return EN?TEXT("Nadir · Hunt a Moth"):TEXT("Nadir · Caza una Polilla");
+	if(R.Huevo) return EN?TEXT("Nadir · Hunt a Stalker"):TEXT("Nadir · Caza un Acechador");
+	return EN?TEXT("Nadir · Hunt a Smelter"):TEXT("Nadir · Caza un Fundidor");
+}
+
+inline FString Alternativa(int Plato,int Ciclo,FIntPoint H,FIntPoint V,FIntPoint B)
+{
+	const auto& Proxima=Menu[Siguiente(Plato,Ciclo)];
+	const bool Hay=H.X+H.Y>=Proxima.Hongo && V.X+V.Y>=Proxima.Huevo && B.X+B.Y>=Proxima.Brasa;
+	const bool EN=IdiomaJE::Ingles();
+	return FString(EN?TEXT("[Y] Skip to "):TEXT("[Y] Pasar a "))+ (EN?Proxima.EN:Proxima.ES)
+		+(Hay?(EN?TEXT(" · In stock"):TEXT(" · Disponible")):(EN?TEXT(" · Missing ingredients"):TEXT(" · Sin ingredientes")));
+}
+
 inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,FIntPoint Hongos,FIntPoint Huevos,FIntPoint Brasas)
 {
 	const auto& R=CocinaJE::Menu[Receta];
 	const bool EN=IdiomaJE::Ingles();
 	const FString Titulo=FString::Printf(TEXT("%s #%d · %s · %d cr"),Pidio[Receta]?Pidio[Receta]:CocinaJE::Clientes[Receta==2?0:Receta>2?Receta-1:Receta],Servidos+1,EN?R.EN:R.ES,R.Precio);
+	// Cada número es una acción. Los tiempos de cocción anuncian la acción que viene.
+	auto Paso=[&](int N,const FString& Accion)->FString
+	{
+		return Titulo+FString::Printf(TEXT("\n%d/%d  %s"),N,R.Paso?5:2,*Accion);
+	};
+	if(FaseCocina==3) return Paso(R.Paso?5:2,EN?TEXT("Serve at SALES"):TEXT("Sirve en VENTAS"));
 	if(R.Paso)
 	{
-		if(FaseCocina==1) return Titulo+(EN?TEXT("\nStart the stove"):TEXT("\nEnciende la estufa"));
-		if(FaseCocina==2 || FaseCocina==5) return Titulo+FString::Printf(TEXT("\n%s · %d s"),EN?TEXT("Cooking"):TEXT("Cocinando"),SegundosCocina);
-		if(FaseCocina==4) return Titulo+TEXT("\n")+(EN?R.Step:R.Paso);
-		if(FaseCocina==6) return Titulo+(EN?TEXT("\nPlate at stove"):TEXT("\nEmplata en la estufa"));
+		const TCHAR* Accion=EN?R.Step:R.Paso;
+		const TCHAR* Plato=EN?TEXT("Plate"):TEXT("Emplatar");
+		if(FaseCocina==1) return Paso(2,EN?TEXT("Stove · Light burner"):TEXT("Estufa · Encender"));
+		if(FaseCocina==2 || FaseCocina==5)
+			return Paso(FaseCocina==2?3:4,FString::Printf(TEXT("%s %d s  >  %s"),EN?TEXT("Heat"):TEXT("Fuego"),SegundosCocina,FaseCocina==2?Accion:Plato));
+		if(FaseCocina==4 || FaseCocina==6)
+			return Paso(FaseCocina==4?3:4,FString(EN?TEXT("Stove · "):TEXT("Estufa · "))+(FaseCocina==4?Accion:Plato));
 	}
-	if(FaseCocina==1) return Titulo+(EN?TEXT("\nReady for blender"):TEXT("\nPreparado · Ve a licuadora"));
-	if(FaseCocina==2) return Titulo+FString::Printf(TEXT("\n%s · %d s"),EN?TEXT("Blending"):TEXT("Licuando"),SegundosCocina);
-	if(FaseCocina==3) return Titulo+(EN?TEXT("\nServe at SALES"):TEXT("\nSirve en VENTAS"));
+	if(FaseCocina==1) return Paso(1,EN?TEXT("Go to blender"):TEXT("Ve a la licuadora"));
+	if(FaseCocina==2) return Paso(1,FString::Printf(TEXT("%s · %d s"),EN?TEXT("Blending"):TEXT("Licuando"),SegundosCocina));
 	FString Necesita;
 	if(R.Brasa) Necesita=FString::Printf(TEXT("%s %d/1"),EN?TEXT("Ember"):TEXT("Brasa"),Brasas.X+Brasas.Y);
 	if(R.Hongo) Necesita=FString::Printf(TEXT("%s %d/%d"),EN?TEXT("Mushroom"):TEXT("Hongo"),Hongos.X+Hongos.Y,R.Hongo);
@@ -120,6 +159,8 @@ inline FString Carta(int Receta,int Servidos,int FaseCocina,int SegundosCocina,F
 		if(!Necesita.IsEmpty()) Necesita+=TEXT(" · ");
 		Necesita+=FString::Printf(TEXT("%s %d/%d"),EN?TEXT("Egg"):TEXT("Huevo"),Huevos.X+Huevos.Y,R.Huevo);
 	}
-	return Titulo+TEXT("\n")+(R.Paso?(EN?TEXT("Prep · "):TEXT("Preparar · ")):(EN?TEXT("Blend · "):TEXT("Licuar · ")))+Necesita;
+	const bool Hay=Hongos.X+Hongos.Y>=R.Hongo && Huevos.X+Huevos.Y>=R.Huevo && Brasas.X+Brasas.Y>=R.Brasa;
+	if(!Hay) return Titulo+TEXT("\n")+(EN?TEXT("Missing · "):TEXT("Falta · "))+Necesita+TEXT("\n")+Proveedor(R);
+	return Paso(1,FString(R.Paso?(EN?TEXT("Prep"):TEXT("Preparar")):(EN?TEXT("Blender"):TEXT("Licuar")))+TEXT(" · ")+Necesita);
 }
 }

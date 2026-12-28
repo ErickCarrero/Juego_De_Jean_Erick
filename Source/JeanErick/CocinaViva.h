@@ -27,6 +27,13 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Motivo) override;
 
 private:
+	struct FCuba
+	{
+		UStaticMeshComponent* Muestra=nullptr;
+		UStaticMeshComponent* Aire=nullptr;
+		FVector Centro=FVector::ZeroVector;
+	};
+	TArray<FCuba> Cubas;
 	struct FNube { FVector P,V; FLinearColor Color; float T=0,Dura=0,R0=0,R1=0,Alfa=0,Peso=0; };
 	UStaticMeshComponent* Pieza(const TCHAR* Malla,UMaterialInterface* Material=nullptr);
 	void Poner(UStaticMeshComponent* C,const FVector& P,const FRotator& Giro=FRotator::ZeroRotator,const FVector& Escala=FVector::OneVector);

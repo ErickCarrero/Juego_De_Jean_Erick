@@ -101,11 +101,8 @@ int32 AExploradorVeta::ValorIngredientes(bool Invitado) const
 int32 AExploradorVeta::PuestoCocina() const
 {
 	if(ZonaRed!=2 || !Puerto.IsValid() || !IsValid(Cuerpo)) return 0;
-	for(int I=1;I<=3;++I)
-	{
-		const FVector Delta=Cuerpo->GetActorLocation()-Puerto->PuestoPuerto(I);
-		if(Delta.Size()<237 && FMath::Abs(Delta.Y)<181) return I==3?4:I;
-	}
+	const int Id=CocinaJE::Estacion(Cuerpo->GetActorLocation(),[this](int I){ return Puerto->PuestoPuerto(I); });
+	if(Id) return Id==3?4:Id;
 	if(Puerto->Restaurante.IsValid() && Puerto->Restaurante->EnVentanilla(Puerto->GetActorTransform().InverseTransformPosition(Cuerpo->GetActorLocation()))) return 5;
 	return EnCaja()?3:0;
 }
@@ -226,10 +223,10 @@ bool AExploradorVeta::AtenderCocina(APlayerController* PC,bool E)
 	{
 		const bool Hay=J->Hongos.X+J->Hongos.Y>=R.Hongo && J->Huevos.X+J->Huevos.Y>=R.Huevo && J->Brasas.X+J->Brasas.Y>=R.Brasa;
 		const bool Aqui=Puesto==(R.Paso?1:2);
-		if(!Hay) Ayuda=EN?TEXT("Missing ingredients"):TEXT("Faltan ingredientes");
+		if(!Hay) Ayuda=CocinaJE::Alternativa(J->Receta,J->CicloRed(),J->Hongos,J->Huevos,J->Brasas);
 		else if(Aqui) Ayuda=R.Paso?(EN?TEXT("[E] Prep"):TEXT("[E] Preparar")):(EN?TEXT("[E] Auto blend"):TEXT("[E] Batida automática"));
-		else Ayuda=R.Paso?(EN?TEXT("Go to prep"):TEXT("Ve a Preparar")):(EN?TEXT("Go to blender"):TEXT("Ve a Licuar"));
-		Ayuda+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
+		else Ayuda=R.Paso?(EN?TEXT("Prep counter on the right"):TEXT("Preparar a la derecha")):(EN?TEXT("Blender on the left"):TEXT("Licuadora a la izquierda"));
+		if(Hay) Ayuda+=EN?TEXT(" · [Y] Skip order"):TEXT(" · [Y] Pasar pedido");
 		if(MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right)) Cocinar(J->TurnoCocina,0);
 		else if(E && Hay && Aqui) Cocinar(J->TurnoCocina,1);
 	}
