@@ -25,13 +25,15 @@ struct FPuertasVado
 {
 	GENERATED_BODY()
 	UPROPERTY() uint8 Numero=0;
+	/** 0 ninguna, 1 solo la primera (aun no lleva a ningun sitio), 2 conectadas. */
+	UPROPERTY() uint8 Abiertas=0;
 	UPROPERTY() FVector_NetQuantize10 Cerca=FVector::ZeroVector;
 	UPROPERTY() FVector_NetQuantize10 Lejos=FVector::ZeroVector;
+	/** Hacia donde miraba Vado al abrir cada una. */
 	UPROPERTY() FVector_NetQuantizeNormal Frente=FVector::ForwardVector;
+	UPROPERTY() FVector_NetQuantizeNormal FrenteLejos=FVector::ForwardVector;
 	UPROPERTY() float TamCerca=1;
 	UPROPERTY() float TamLejos=1;
-	/** Hora del servidor en que se cierran. */
-	UPROPERTY() float Fin=0;
 };
 
 UCLASS()
@@ -121,11 +123,11 @@ public:
 	int32 Latidos=0;
 	UFUNCTION(NetMulticast,Unreliable) void VerVado(const TArray<FTrazoVado>& Trazos);
 	/** El anfitrion ya movio a este jugador: por una puerta, o al aro alto de Caida. */
-	UFUNCTION(Client,Reliable) void LlevarVado(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto);
+	UFUNCTION(Client,Reliable) void LlevarVado(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto,float Giro);
 	/** El invitado ya esta en el sitio de ese salto: sus pasos vuelven a valer. */
 	UFUNCTION(Server,Reliable) void LlegoVado(uint8 Salto);
 	/** Solo el anfitrion. Mueve a este jugador en su equipo sin que las correcciones lo devuelvan a la puerta. */
-	void Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida);
+	void Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro=0);
 	/** Solo el anfitrion. Durante un momento no corrige la posicion del invitado; con Creer, ademas la toma por buena. */
 	void Holgar(float Segundos,bool Creer);
 	float FinHolgura=0;

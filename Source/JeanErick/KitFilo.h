@@ -230,7 +230,8 @@ public:
 	/** Patrulla online: lo que llega del anfitrion. */
 	void VerTrazosVado(const TArray<struct FTrazoVado>& Trazos);
 	void VerPuertasVado(const struct FPuertasVado& Puertas);
-	void LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caida);
+	void LlevadoVado(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro=0);
+	int32 PuertasQA() const;
 	int32 DevueltasQA() const;
 	static constexpr float PotenciaFilo = 2.8f;
 	static constexpr float CorteBase = 20.f;

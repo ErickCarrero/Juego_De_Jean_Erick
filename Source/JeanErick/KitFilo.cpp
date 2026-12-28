@@ -3819,7 +3819,7 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		Poner(EIconoHabilidadFilo::Fuerte,TEXT("Cierre"),IAFuerte,CdPicada,Enfriamiento(VadoJE::RecargaCierre),false);
 		Poner(EIconoHabilidadFilo::Guardia,TEXT("Desvío"),IAGuardia,CdHumo,Enfriamiento(VadoJE::RecargaDesvio),DesvioAbierto());
 		Poner(EIconoHabilidadFilo::Esquivar,TEXT("Niebla"),IAEsquivar,CdEsquivar,VadoJE::RecargaNiebla,false);
-		Poner(EIconoHabilidadFilo::Paso,TEXT("Paso doble"),IAPaso,CdPaso,Enfriamiento(VadoJE::RecargaPuerta),Vado && Vado->PuertaAbierta());
+		Poner(EIconoHabilidadFilo::Paso,TEXT("Paso doble"),IAPaso,CdPaso,VadoJE::PausaPuerta,Vado && Vado->Abiertas>0);
 		Poner(EIconoHabilidadFilo::Circulo,TEXT("Encrucijada"),IACirculo,CdCirculo,Enfriamiento(VadoJE::RecargaCruce),false);
 		Poner(EIconoHabilidadFilo::Picada,TEXT("Caída"),IAFuerte,CdPicada,Enfriamiento(VadoJE::RecargaCaida),false);
 	}

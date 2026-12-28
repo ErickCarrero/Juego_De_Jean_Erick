@@ -20,9 +20,11 @@ namespace VadoJE
 	constexpr float RecargaCaida=8.f;
 	constexpr float Desvio=1.5f;
 	constexpr float RecargaDesvio=8.f;
-	constexpr float LargoPuerta=1800.f;
-	constexpr float VidaPuerta=6.f;
-	constexpr float RecargaPuerta=12.f;
+	/** Paso doble no caduca ni tiene alcance. Solo una pausa corta entre pulsaciones y sitio para que los dos marcos no se pisen. */
+	constexpr float PausaPuerta=.5f;
+	constexpr float SeparaPuerta=300.f;
+	/** En la practica, para siempre: se cierran con C, al morir, al viajar o al cambiar de personaje. */
+	constexpr float VidaPuerta=1.e6f;
 	/** Tamano de la puerta: el aro mide un metro a escala 1. */
 	constexpr float TamPuerta=2.6f;	// 1,4 veces Vado, como en la lamina
 	constexpr float DanoCruce=140.f;

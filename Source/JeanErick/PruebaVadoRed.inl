@@ -69,7 +69,7 @@ void AExploradorVeta::ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(Tarde && !Manda && Entrada>0 && Hora>Entrada+.8f && !(Hechos&1))
 	{
 		Hechos|=1;
-		Verificar(TEXT("entrada_tarde"),Portales()>=1,Suyo->PuertasVado.Fin-HoraServidor());
+		Verificar(TEXT("entrada_tarde"),Portales()>=1,Suyo->PuertasVado.Abiertas);
 	}
 	if(Inicio<0 || Hora<Inicio)
 	{
@@ -182,21 +182,22 @@ void AExploradorVeta::ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC
 		const float X=Suyo->Cuerpo->GetActorLocation().X-P.X;
 		Verificar(TEXT("niebla"),X>620 && X<1300 && Marca.X>800,X);
 	}
-	// Paso doble: el compañero va y vuelve.
+	// Paso doble: Vado abre una, el anfitrión lo aleja y abre la otra. El compañero va y vuelve.
 	if(En(19,20.8f)) { Situar(); Cruces=0; }
 	if(Entre(20.8f,29.f)) Cabeceo=-3.2f;
-	if(Actua && Entre(21.6f,21.75f)) M|=8;
-	if(En(20,21.95f)) { Verificar(TEXT("puertas_vistas"),Portales()>=2,Portales()); Foto(TEXT("puertas")); }
+	if(Actua && Entre(21.1f,21.25f)) M|=8;
+	if(Manda && En(34,21.6f)) { Verificar(TEXT("primera_puerta"),Suyo->PuertasVado.Abiertas==1,Suyo->PuertasVado.Abiertas); Suyo->Cuerpo->TeleportTo(P+FVector(1500,0,Medio),FRotator::ZeroRotator,false,true); }
+	if(Actua && Entre(22.1f,22.25f)) M|=8;
+	if(En(20,22.65f)) { Verificar(TEXT("puertas_vistas"),Portales()>=2,Portales()); Foto(TEXT("puertas")); }
 	const auto& Puertas=Suyo->PuertasVado;
-	if(!Actua && Entre(22.4f,27.f))
+	if(!Actua && Entre(22.8f,27.4f))
 	{
 		if(Hora-Cruzo<.55f) Cuerpo->AddMovementInput(FVector(Puertas.Frente)*(Cruces==1 ? 1 : -1));
 		else if(Cruces<2) Cuerpo->AddMovementInput((FVector(Cruces ? Puertas.Lejos : Puertas.Cerca)-Cuerpo->GetActorLocation()).GetSafeNormal2D());
 	}
-	if(!Actua && En(21,27.2f)) Verificar(TEXT("companero_ida_y_vuelta"),Cruces==2,Cruces);
-	// El propio Vado cruza una vez y muere con las puertas abiertas.
+	if(!Actua && En(21,27.5f)) Verificar(TEXT("companero_ida_y_vuelta"),Cruces==2,Cruces);
+	// Las puertas siguen ahí: el propio Vado cruza una vez y muere con ellas abiertas.
 	if(En(22,28.f)) { Situar(); Cruces=0; }
-	if(Actua && Entre(28.8f,28.95f)) M|=8;
 	if(Actua && Entre(29.5f,31.2f) && !Cruces) Cuerpo->AddMovementInput((FVector(Puertas.Cerca)-Cuerpo->GetActorLocation()).GetSafeNormal2D());
 	if(En(23,31.3f))
 	{

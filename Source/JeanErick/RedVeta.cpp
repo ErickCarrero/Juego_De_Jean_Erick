@@ -1150,10 +1150,10 @@ void AExploradorVeta::VerVado_Implementation(const TArray<FTrazoVado>& Trazos)
 	if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>()) K->VerTrazosVado(Trazos);
 }
 
-void AExploradorVeta::LlevarVado_Implementation(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto)
+void AExploradorVeta::LlevarVado_Implementation(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto,float Giro)
 {
 	if(HasAuthority()) return;
-	if(auto* K=IsValid(Cuerpo) ? Cuerpo->FindComponentByClass<UKitFilo>() : nullptr) K->LlevadoVado(Destino,Suelo,Caida);
+	if(auto* K=IsValid(Cuerpo) ? Cuerpo->FindComponentByClass<UKitFilo>() : nullptr) K->LlevadoVado(Destino,Suelo,Caida,Giro);
 	LlegoVado(Salto);
 }
 
@@ -1164,13 +1164,13 @@ void AExploradorVeta::LlegoVado_Implementation(uint8 Salto)
 	Holgar(.4f,true);
 }
 
-void AExploradorVeta::Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida)
+void AExploradorVeta::Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro)
 {
 	++SaltoVado;
 	EsperaSalto=true;
 	// Hasta que avise que llego, sus pasos son de antes del salto: ni se corrigen ni se creen.
 	Holgar(1.5f,false);
-	LlevarVado(Destino,Suelo,Caida,SaltoVado);
+	LlevarVado(Destino,Suelo,Caida,SaltoVado,Giro);
 }
 
 void AExploradorVeta::Holgar(float Segundos,bool Creer)

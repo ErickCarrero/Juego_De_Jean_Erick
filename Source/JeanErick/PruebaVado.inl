@@ -181,37 +181,53 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 	En(17.1f,[B,Poner,Situar](){Situar();B->Rival=Poner(AMonstruoPrueba::StaticClass(),220,0,true);});
 	PulsarVado(17.6f,EKeys::Q);
 	En(18.2f,[Lejos,Verificar,Limpiar](){Verificar(TEXT("niebla_no_atraviesa"),Lejos()<220,Lejos());Limpiar();});
-	// Paso doble, ida y vuelta.
+	// Paso doble: C abre una, C en otro sitio la conecta, C cierra las dos. No caduca ni tiene alcance.
+	auto Llevar=[Kit](FVector X){
+		auto* C=Kit()->Personaje();
+		C->GetCharacterMovement()->StopMovementImmediately();
+		C->SetActorLocation(X+FVector(0,0,C->GetSimpleCollisionHalfHeight()+2),false,nullptr,ETeleportType::TeleportPhysics);
+		C->GetController()->SetControlRotation(FRotator(-1.5,0,0));
+	};
 	En(18.5f,[Situar,Kit,Jugador](){Situar();Jugador();Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,0,0));});
 	PulsarVado(18.8f,EKeys::C);
-	En(19.2f,[Foto](){Foto(TEXT("V12_paso_jugador"));});
-	En(19.25f,[Mirar](){Mirar(FVector(-330,-330,200),FVector(160,0,105));});
-	En(19.5f,[Foto](){Foto(TEXT("V13_paso"));});
-	En(19.55f,Jugador);
-	// La puerta cercana queda a su lado: camina hacia ella.
-	En(19.62f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,-71.4,0));});
-	PulsarVado(19.7f,EKeys::W,.75f);
-	En(20.5f,[Lejos,Bien,Verificar,Foto](){Verificar(TEXT("paso_ida"),Lejos()>1300 && Bien(),Lejos());Foto(TEXT("V14_salida"));});
-	PulsarVado(20.6f,EKeys::S,1.1f);
-	En(21.8f,[Lejos,Bien,Verificar](){Verificar(TEXT("paso_vuelta"),Lejos()<400 && Bien(),Lejos());});
-	// Contra un muro la puerta lejana queda antes de el, y al borde del suelo no sale al vacio.
-	En(25.2f,[Situar,B,Bloque,Kit](){Situar();B->Muro=Bloque(B->P+FVector(900,0,250),FVector(15,900,250),true);Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,0,0));});
-	PulsarVado(25.4f,EKeys::C);
-	En(25.82f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-1.5,-71.4,0));});
-	PulsarVado(25.9f,EKeys::W,.6f);
-	En(26.6f,[Lejos,Bien,Verificar,Limpiar](){Verificar(TEXT("paso_muro"),Lejos()>400 && Lejos()<870 && Bien(),Lejos());Limpiar();});
-	En(26.8f,[Situar,Kit,B](){
-		Situar();
-		auto* C=Kit()->Personaje();
-		C->SetActorLocation(B->P+FVector(2900,0,92));
-		C->GetController()->SetControlRotation(FRotator(-1,0,0));
+	En(19.1f,[Kit,Verificar,Foto](){Verificar(TEXT("paso_primera"),Kit()->PuertasQA()==1,Kit()->PuertasQA());Foto(TEXT("V12_paso_jugador"));});
+	En(19.2f,[Llevar,B](){Llevar(B->P+FVector(1500,0,0));});
+	PulsarVado(19.4f,EKeys::C);
+	En(19.7f,[Kit,Verificar,Foto](){Verificar(TEXT("paso_conecta"),Kit()->PuertasQA()==2,Kit()->PuertasQA());Foto(TEXT("V13_paso"));});
+	// Entra de cara a la segunda y sale por la primera, mirando hacia donde Vado la abrio.
+	PulsarVado(19.8f,EKeys::W,.6f);
+	En(20.5f,[Lejos,Bien,Verificar,Foto,Kit](){
+		Verificar(TEXT("paso_ida"),Lejos()<400 && Bien(),Lejos());
+		const float Vuelta=FMath::Abs(FMath::FindDeltaAngleDegrees(180.f,float(Kit()->Personaje()->GetControlRotation().Yaw)));
+		Verificar(TEXT("paso_gira"),Vuelta<5,Vuelta);
+		Foto(TEXT("V14_salida"));
 	});
-	PulsarVado(27.1f,EKeys::C);
-	En(27.4f,[Kit,Verificar](){Verificar(TEXT("paso_vacio"),Kit()->CdPaso<=0,Kit()->CdPaso);});
+	PulsarVado(20.6f,EKeys::S,1.1f);
+	En(21.9f,[Lejos,Bien,Verificar](){Verificar(TEXT("paso_vuelta"),Lejos()>900 && Bien(),Lejos());});
+	// Antes duraba 6 s.
+	En(26.f,[Kit,Verificar](){Verificar(TEXT("paso_no_caduca"),Kit()->PuertasQA()==2,Kit()->PuertasQA());});
+	PulsarVado(26.1f,EKeys::C);
+	En(26.4f,[Kit,Verificar](){Verificar(TEXT("paso_cierra"),Kit()->PuertasQA()==0,Kit()->PuertasQA());});
+	// Contra un muro la abre antes de el o a un lado. La otra, a 300 m.
+	En(26.5f,[Situar,Llevar,B,Bloque](){Situar();B->Muro=Bloque(B->P+FVector(900,0,250),FVector(15,900,250),true);Llevar(B->P+FVector(780,0,0));});
+	PulsarVado(26.7f,EKeys::C);
+	En(26.95f,[Kit,Verificar,Limpiar](){Verificar(TEXT("paso_muro"),Kit()->PuertasQA()==1,Kit()->PuertasQA());Limpiar();});
+	En(27.f,[Llevar,B,Bloque](){B->Muro=Bloque(B->P+FVector(30000,0,-25),FVector(900,900,25),true);Llevar(B->P+FVector(30000,0,0));});
+	PulsarVado(27.3f,EKeys::C);
+	PulsarVado(27.65f,EKeys::W,.5f);
+	En(28.3f,[Lejos,Bien,Kit,Verificar,Limpiar](){Verificar(TEXT("paso_lejos"),Kit()->PuertasQA()==2 && Lejos()<1500 && Bien(),Lejos());Limpiar();});
+	// Sin suelo al otro lado nadie cruza: se intenta desde el mismo marco.
+	PulsarVado(28.4f,EKeys::S,.6f);
+	En(29.2f,[Lejos,Bien,Verificar](){Verificar(TEXT("paso_sin_suelo"),Lejos()<3000 && Bien(),Lejos());});
+	PulsarVado(29.3f,EKeys::C);
+	// En pleno aire no abre nada.
+	En(29.9f,[Llevar,B](){Llevar(B->P+FVector(0,0,900));});
+	PulsarVado(29.95f,EKeys::C,.05f);
+	En(30.2f,[Kit,Verificar](){Verificar(TEXT("paso_en_aire"),Kit()->PuertasQA()==0,Kit()->PuertasQA());});
 	// Ida y vuelta de personaje: cierra las puertas anteriores.
-	En(27.6f,[Kit](){Kit()->ElegirPersonaje(0);Kit()->ElegirPersonaje(2);});
+	En(31.6f,[Kit](){Kit()->ElegirPersonaje(0);Kit()->ElegirPersonaje(2);});
 	// Encrucijada sobre dos rivales.
-	En(27.8f,[B,Poner,Situar,Mirar](){
+	En(31.8f,[B,Poner,Situar,Mirar](){
 		Situar();
 		B->Rival=Poner(AMonstruoPrueba::StaticClass(),760,-60,true);
 		B->Otro=Poner(AMonstruoPrueba::StaticClass(),900,60,true);
@@ -219,42 +235,42 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		B->Vida2=B->Otro->VidaActual();
 		Mirar(FVector(-110,-250,235),FVector(700,30,125));
 	});
-	PulsarVado(28.f,EKeys::R);
-	En(28.42f,[Foto](){Foto(TEXT("V15_encrucijada"));});
-	En(28.64f,[Foto](){Foto(TEXT("V16_encrucijada_golpe"));});
-	En(29.f,[B,Verificar](){
+	PulsarVado(32.f,EKeys::R);
+	En(32.42f,[Foto](){Foto(TEXT("V15_encrucijada"));});
+	En(32.64f,[Foto](){Foto(TEXT("V16_encrucijada_golpe"));});
+	En(33.f,[B,Verificar](){
 		Verificar(TEXT("encrucijada_uno"),B->Vida-B->Rival->VidaActual()>=110,B->Vida-B->Rival->VidaActual());
 		Verificar(TEXT("encrucijada_dos"),B->Vida2-B->Otro->VidaActual()>=110,B->Vida2-B->Otro->VidaActual());
 	});
 	// Caida: salta y cae junto a los mismos rivales.
-	En(29.4f,[B,Situar,Kit,Mirar](){
+	En(33.4f,[B,Situar,Kit,Mirar](){
 		Situar();
 		B->Otro->Destroy();
 		B->Rival->SetActorLocation(B->P+FVector(850,170,0));
 		B->Vida=B->Rival->VidaActual();
 		Mirar(FVector(400,840,300),FVector(420,0,235));
 	});
-	PulsarVado(29.6f,EKeys::SpaceBar);
-	En(29.75f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-17,0,0));});
-	PulsarVado(29.85f,EKeys::F);
-	En(29.96f,[Foto](){Foto(TEXT("V17_caida_entra"));});
-	En(30.12f,[Foto](){Foto(TEXT("V18_caida"));});
-	En(30.33f,[Foto](){Foto(TEXT("V19_impacto"));});
-	En(31.f,[B,Lejos,Bien,Verificar,Limpiar](){
+	PulsarVado(33.6f,EKeys::SpaceBar);
+	En(33.75f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-17,0,0));});
+	PulsarVado(33.85f,EKeys::F);
+	En(33.96f,[Foto](){Foto(TEXT("V17_caida_entra"));});
+	En(34.12f,[Foto](){Foto(TEXT("V18_caida"));});
+	En(34.33f,[Foto](){Foto(TEXT("V19_impacto"));});
+	En(35.f,[B,Lejos,Bien,Verificar,Limpiar](){
 		Verificar(TEXT("caida_llega"),Lejos()>350 && Bien(),Lejos());
 		Verificar(TEXT("caida_dano"),B->Vida-B->Rival->VidaActual()>=70,B->Vida-B->Rival->VidaActual());
 		Limpiar();
 	});
 	// Bajo un techo bajo no puede caer: no gasta la recarga ni entra en el.
-	En(31.3f,[B,Situar,Bloque](){Situar();B->Muro=Bloque(B->P+FVector(900,0,215),FVector(420,900,15),true);});
-	PulsarVado(31.5f,EKeys::SpaceBar);
-	En(31.65f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-12,0,0));});
-	PulsarVado(31.75f,EKeys::F);
-	En(33.2f,[Bien,Lejos,Verificar,Limpiar](){Verificar(TEXT("caida_techo"),Bien(),Lejos());Limpiar();});
+	En(35.3f,[B,Situar,Bloque](){Situar();B->Muro=Bloque(B->P+FVector(900,0,215),FVector(420,900,15),true);});
+	PulsarVado(35.5f,EKeys::SpaceBar);
+	En(35.65f,[Kit](){Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-12,0,0));});
+	PulsarVado(35.75f,EKeys::F);
+	En(37.2f,[Bien,Lejos,Verificar,Limpiar](){Verificar(TEXT("caida_techo"),Bien(),Lejos());Limpiar();});
 	// Cambiar de personaje con puertas abiertas no deja nada.
-	En(34.f,[Situar,Jugador](){Situar();Jugador();});
-	PulsarVado(34.2f,EKeys::C);
-	En(35.2f,[Kit,Verificar](){
+	En(38.f,[Situar,Jugador](){Situar();Jugador();});
+	PulsarVado(38.2f,EKeys::C);
+	En(39.2f,[Kit,Verificar](){
 		const bool Cambio=Kit()->ElegirPersonaje(0);
 		int32 Restos=0;
 		TArray<UStaticMeshComponent*> Piezas;
@@ -263,24 +279,26 @@ if(HayParametro(TEXT("PruebaVado")) && FString(FCommandLine::Get()).Contains(TEX
 		Verificar(TEXT("cambio_limpio"),Cambio && Kit()->EsFilo() && !Restos,Restos);
 	});
 	// Filo y Archer comparten el nodo de los pies: la pose de Vado no debe mezclarse con ellos.
-	En(35.4f,[B](){B->Vista=FPoseVado::Mezclas;});
-	En(35.8f,[Kit,B,Verificar](){Verificar(TEXT("filo_sin_pose"),FPoseVado::Mezclas==B->Vista,FPoseVado::Mezclas-B->Vista);Kit()->ElegirPersonaje(1);});
-	En(36.f,[B](){B->Vista=FPoseVado::Mezclas;});
-	En(36.4f,[Kit,B,Verificar](){Verificar(TEXT("archer_sin_pose"),Kit()->EsArcher() && FPoseVado::Mezclas==B->Vista,FPoseVado::Mezclas-B->Vista);});
-	En(36.6f,[Kit,Verificar](){Verificar(TEXT("volver_a_vado"),Kit()->ElegirPersonaje(2) && Kit()->EsVado(),1);});
+	En(39.4f,[B](){B->Vista=FPoseVado::Mezclas;});
+	En(39.8f,[Kit,B,Verificar](){Verificar(TEXT("filo_sin_pose"),FPoseVado::Mezclas==B->Vista,FPoseVado::Mezclas-B->Vista);Kit()->ElegirPersonaje(1);});
+	En(40.f,[B](){B->Vista=FPoseVado::Mezclas;});
+	En(40.4f,[Kit,B,Verificar](){Verificar(TEXT("archer_sin_pose"),Kit()->EsArcher() && FPoseVado::Mezclas==B->Vista,FPoseVado::Mezclas-B->Vista);});
+	En(40.6f,[Kit,Verificar](){Verificar(TEXT("volver_a_vado"),Kit()->ElegirPersonaje(2) && Kit()->EsVado(),1);});
 	// Con el detalle mas bajo, que quita huesos, la pose sigue entera.
-	En(36.8f,[Kit,B](){B->Vista=FPoseVado::Mezclas;auto* M=Kit()->Personaje()->GetMesh();M->SetForcedLOD(M->GetNumLODs());});
-	En(37.4f,[Kit,B,Verificar](){Verificar(TEXT("pose_mezclada"),FPoseVado::Mezclas>B->Vista,Kit()->Personaje()->GetMesh()->GetNumLODs());Kit()->Personaje()->GetMesh()->SetForcedLOD(0);});
+	En(40.8f,[Kit,B](){B->Vista=FPoseVado::Mezclas;auto* M=Kit()->Personaje()->GetMesh();M->SetForcedLOD(M->GetNumLODs());});
+	En(41.4f,[Kit,B,Verificar](){Verificar(TEXT("pose_mezclada"),FPoseVado::Mezclas>B->Vista,Kit()->Personaje()->GetMesh()->GetNumLODs());Kit()->Personaje()->GetMesh()->SetForcedLOD(0);});
 	// Las dos puertas juntas, para la foto de la ficha.
-	En(37.6f,[Situar,Kit,Mirar](){
+	En(41.6f,[Situar,Kit,Mirar](){
 		Situar();
 		Kit()->CdPaso=0;
 		Kit()->Personaje()->GetController()->SetControlRotation(FRotator(-9,17,0));
 		Mirar(FVector(-400,-90,190),FVector(300,-10,125));
 	});
-	PulsarVado(37.8f,EKeys::C);
-	En(38.25f,[Foto,Kit,Verificar](){Foto(TEXT("V21_paso_doble"));Verificar(TEXT("paso_al_suelo"),Kit()->CdPaso>0,Kit()->CdPaso);});
-	En(38.6f,[this,Kit,B,Limpiar](){
+	PulsarVado(41.8f,EKeys::C);
+	En(42.1f,[Llevar,B](){Llevar(B->P+FVector(620,190,0));});
+	PulsarVado(42.35f,EKeys::C);
+	En(42.8f,[Foto,Kit,Verificar](){Foto(TEXT("V21_paso_doble"));Verificar(TEXT("paso_foto"),Kit()->PuertasQA()==2,Kit()->PuertasQA());});
+	En(43.2f,[this,Kit,B,Limpiar](){
 		Limpiar();
 		UE_LOG(LogTemp,Display,TEXT("VADO_QA_FIN ok=%d casos=%d errores=%d"),int(!B->Errores),B->Casos,B->Errores);
 		PedirSalir();
