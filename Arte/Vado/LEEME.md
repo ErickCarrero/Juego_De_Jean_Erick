@@ -13,6 +13,7 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 | `revisar.py` | Fotos con las animaciones del juego sin abrir Unreal |
 | `postura.py` | `Vado_Reposo`: su postura propia, con la mano sobre el Aro. Se corre después de `vado.py` |
 | `montaje.py` | `Vado_unreal.jpg`: la lámina junto a las fotos del motor |
+| `carrera.py` | `Vado_Carrera`: carrera rápida erguida, con el Aro en la espalda y los brazos libres. Se corre después de `vado.py` |
 | `ImportarVado.py` | Importa todo en `/Game/Personajes/Vado`. `-SoloMaterial` deja las mallas como están |
 | `Tools/MaterialVado.py` | `MI_VadoAnime`, `M_VadoLinea`, `M_VadoNiebla` (translúcido) y `M_VadoPortal` |
 
@@ -39,7 +40,7 @@ UnrealEditor-Cmd.exe "$PWD/JeanErick.uproject" -run=pythonscript -AllowCommandle
 Busca `VADO_OK` en los dos casos. Las fotos de `revisar.py` imitan los materiales del juego; el acabado final se comprueba en Unreal.
 
 Si cambia `ronin.py`, vuelve a generar a Vado y revísalo: comparte sus funciones.
-Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades. Con `-VadoPose` se queda en `Vado_Reposo`.
+Para verlo en el motor: `-PruebaVistas -PruebaModelo -VadoQA` saca seis vistas, piernas, pasos y zancada. `-VadoQA` solo viste al jugador (`VistaVadoJE.h`); no cambia habilidades. Con `-VadoPose` se queda en `Vado_Reposo`; con `-VadoCorre` repite `Vado_Carrera`. El juego todavía no la usa al correr: falta hacerlo elegible.
 
 ## Pendiente
 
