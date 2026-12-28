@@ -249,7 +249,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, 00:10 (UTC-4)_
+_Actualizado: 28-dic-2026, 00:13 (UTC-4)_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -261,14 +261,14 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| Habilidades de Vado | `claude/project-thread-6lgf74` (el código empieza en local) | Fred dio el visto bueno al aspecto y pidió empezarlas el 28-dic. Fuera de `main` |
+| Habilidades de Vado | `claude/vado-jugable`, solo local en la PC de Fred por ahora | Las ocho de `Docs/Vado.md`. En línea no se podrá elegir todavía. Fred dio el visto bueno al aspecto y pidió empezarlas el 28-dic. Fuera de `main` |
 
 ## Partes ocupadas
 
 | Parte | Archivos y carpetas |
 |---|---|
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
-| Cambios pequeños para poder elegirlo, solo en nuestra rama | `KitFilo.*` (elegir personaje y pasar sus teclas; no el arco), `ModeloSelectorJE.h` y `SelectorJE.inl` (su ficha), `HudFilo.cpp` (sus iconos), `FiloAnimInstance.*` (su carrera), `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una línea) |
+| Cambios pequeños para poder elegirlo, solo en nuestra rama | `KitFilo.*` (elegir personaje y pasar sus teclas; no el arco), `ModeloSelectorJE.h` y `SelectorJE.inl` (su ficha), `HudFilo.*` y `PatrullaHud.inl` (sus iconos), `FiloAnimInstance.*` y `AnimNode_BloqueoPies.*` (su carrera), `MonstruoPrueba.*` y `Sistema/EnemigoJE.h` (devolver disparos), `EtiquetasJE.*`, `TextosEN.inl` (filas propias), `Config/DefaultGame.ini` (una línea) |
 
 Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tienen anotados el arco y el pulido final. No los necesitamos libres: uniremos `main` y resolveremos los choques en nuestra rama.
 
@@ -276,8 +276,8 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 | Fecha | Qué | Commit | Qué se probó y qué falta |
 |---|---|---|---|
-| 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos. Sin compilar todavía con ese `main` |
-| 28-dic | Carrera propia, erguida y con el Aro en la espalda | `5feb0d6` | Revisada en Blender. Falta verla en Unreal; el juego aún no la usa |
+| 28-dic | Concepto y estado de Vado por escrito, y `main` (`3fe063e`) unido | `bb8a3f7` | Solo documentos y unión sin conflictos |
+| 28-dic | Carrera propia, erguida y con el Aro en la espalda, porque la carrera ninja de Filo lo tumbaba | `5feb0d6`, `54a97f0`, `7e0aad9` | Compila con `main` `3fe063e`, `-PruebaFilo` termina y la carrera se vio en Unreal con `-VadoCorre`. El juego aún no la usa al correr. Sin probar en ese commit: Archer, `-PruebaPartida` y el paquete |
 | 28-dic | Modelo importado, con colores y sombras ajustados a la lámina, y postura propia | `64d5cca`, `8bbd336` | Visto en Unreal junto a la lámina. Sin ver en la mina, la tienda ni en red |
 | 27-dic | Primer modelo, texturas, Aro y vista `-VadoQA` | `5eee56c`, `b68889b` | Compila e importa. Filo y Archer pasan sus pruebas |
 
