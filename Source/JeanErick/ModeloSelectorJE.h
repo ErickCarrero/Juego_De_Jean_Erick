@@ -156,6 +156,27 @@ public:
 		SetCanTick(true);
 	}
 
+	// El visor no usa el Animation Blueprint: aplicar aquí el mismo agarre que en la partida.
+	void SujetarArco()
+	{
+		const TArray<FTransform> Antes=Modelo->GetComponentSpaceTransforms();
+		const auto& Esqueleto=Modelo->GetSkeletalMeshAsset()->GetRefSkeleton();
+		TArray<FTransform>& Pose=Modelo->GetEditableComponentSpaceTransforms();
+		if(Antes.Num()!=Esqueleto.GetNum() || Pose.Num()!=Antes.Num()) return;
+		Pose=Antes;
+		TBitArray<> Escrito(false,Antes.Num());
+		auto Indice=[&](const TCHAR* H) { return Esqueleto.FindBoneIndex(H); };
+		auto Leer=[&](const TCHAR* H) { const int32 I=Indice(H); return Antes.IsValidIndex(I) ? Antes[I] : FTransform::Identity; };
+		ArcoVisualJE::Sujetar(Leer,Leer,
+			[&](const TCHAR* H) { const int32 I=Indice(H); return Antes.IsValidIndex(I) ? Esqueleto.GetRefBonePose()[I] : FTransform::Identity; },
+			[&](const TCHAR* H,const FTransform& T) { const int32 I=Indice(H); if(Antes.IsValidIndex(I)) { Pose[I]=T; Escrito[I]=true; } },.75,1.,1.);
+		for(int32 I=1;I<Antes.Num();++I)
+			if(const int32 Padre=Esqueleto.GetParentIndex(I);!Escrito[I] && Padre!=INDEX_NONE)
+				Pose[I]=Antes[I].GetRelativeTransform(Antes[Padre])*Pose[Padre];
+		Modelo->ApplyEditedComponentSpaceTransforms();
+		Modelo->MarkRenderDynamicDataDirty();
+	}
+
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(592,740); }
 	virtual void Tick(const FGeometry&,const double Ahora,const float) override
 	{
@@ -185,8 +206,10 @@ public:
 		if(AgujaVado) AgujaVado->SetWorldTransform(EnCabeza*Modelo->GetSocketTransform(TEXT("head")));
 		if(Arco)
 		{
-			const FVector Mano=ArcoVisualJE::Empunadura(*Modelo);
-			const FRotator Rot=ArcoVisualJE::Reposo(Mano,Modelo->GetSocketLocation(TEXT("spine_04")),-FVector::RightVector).Rotator();
+			SujetarArco();
+			const FTransform Agarrado=ArcoVisualJE::EnMano(*Modelo);
+			const FVector Mano=Agarrado.GetLocation();
+			const FRotator Rot=Agarrado.Rotator();
 			Arco->SetWorldLocationAndRotation(Mano,Rot);
 			if(Daga) Daga->SetWorldLocationAndRotation(ArcoVisualJE::DagaEnCintura(*Modelo,FRotator::ZeroRotator),FRotator(-68,180,0));
 			const FVector Nudo=ArcoVisualJE::Nudo(Mano,Rot);

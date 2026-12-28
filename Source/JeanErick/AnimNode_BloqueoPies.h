@@ -89,6 +89,10 @@ private:
 	bool bEspada = false;     // la izquierda sostiene el mango: conserva la muñeca del clip
 	bool bPasoBajo = false;   // al detenerse y al caminar, el pie en vuelo necesita altura
 	FBoneReference Torso, Pulgar, Ancla;
+	// Brazo del arco: porte, muñeca y dedos (ArcoVisualJE::Sujetar).
+	TMap<FName,FBoneReference> BrazoArco;
+	bool bArcoListo = false;
+	float MetaArco[3] = {0,0,0}, PesoArco[3] = {0,0,0};
 	FVector Blanco = FVector::ZeroVector;
 	FQuat GiroArco = FQuat::Identity;
 	bool bApunta = false;
