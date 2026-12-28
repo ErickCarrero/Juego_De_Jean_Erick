@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 23:33 (UTC-4) · `main` está en `5b94798`_
+_Actualizado: 27-dic-2026, 23:35 (UTC-4) · `main` está en `5b94798`_
 
 ## Para Astra: lee esto antes de cada tarea
 
@@ -117,7 +117,7 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | 1. Mejoras del restaurante | `claude/project-thread-qjaank` | `Juego_De_Jean_Erick/Saved/VI` | Pedido por Jean. El primer paso, contratos que se meten en la pared y clientes que caminan en el aire, está subido (rama en `f7010fa`), **sin compilar ni probar y fuera de `main`**. Falta: letrero grande con el nombre y Abierto/Cerrado, clientes que cargan cosas, comen, beben y se sientan, y sentarse a las mesas. |
-| A la vez: pulido final | Por anotar | Por anotar | Por ahora solo se escribe código, sin compilar. Primero, criaturas y objetos que se desvanecen cuando tapan la cámara. Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
+| A la vez: pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | Por ahora solo se escribe código, sin compilar. Primero, criaturas y objetos que se desvanecen cuando tapan la cámara. Después, icono e imagen de inicio propios y arreglos pequeños de textos. |
 | 2. Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
 El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba para instalar `88fedd4`; ahora le toca `5b94798`), en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
@@ -128,8 +128,8 @@ El juego de escritorio está en `4cff733` (a las 23:21 el actualizador esperaba 
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
-| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
-| Pulido final | Ahora: `KitFilo.cpp` y un archivo nuevo pequeño, y quizá los materiales de las criaturas. Después: `HudFilo.cpp` (textos, no `SObjetoJE`), `MenuJuego.cpp`, `TextosEN.inl` (filas propias), y el icono y la imagen de inicio |
+| Mejoras del restaurante | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y, cuando el pulido final lo libere, `KitFilo.cpp` |
+| Pulido final | Ahora: `KitFilo.cpp` (hasta que el desvanecido de la cámara esté en `main`) y un archivo nuevo pequeño, y quizá los materiales de las criaturas. Después: `HudFilo.cpp` (textos, no `SObjetoJE`), `MenuJuego.cpp`, `TextosEN.inl` (filas propias), y el icono y la imagen de inicio |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
