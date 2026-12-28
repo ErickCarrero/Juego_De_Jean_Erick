@@ -22,6 +22,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
 #include "EquipoJE.h"
+#include "AtlasGuia.h"
+#include "Widgets/Images/SImage.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -556,7 +558,15 @@ void SObjetoJE::Construct(const FArguments& InArgs)
 	UDatosObjetoJE* O = InArgs._Objeto;
 	const FLinearColor Color = O ? UDatosObjetoJE::ColorDeRareza(O->Rareza) : FLinearColor::Gray;
 	TSharedPtr<SWidget> Dentro;
-	if (UTexture2D* Tex = O ? O->Icono.LoadSynchronous() : nullptr)
+	const int32 Celda=GuiaJE::Celda(O);
+	if (UTexture2D* Atlas=Celda!=INDEX_NONE ? GuiaJE::Textura() : nullptr)
+	{
+		Textura.Reset(Atlas);
+		GuiaJE::Preparar(Icono,Atlas,Celda);
+		Dentro=SNew(SBox).WidthOverride(InArgs._Lado-8.f).HeightOverride(InArgs._Lado-8.f)
+			[SNew(SImage).Image(&Icono)];
+	}
+	else if (UTexture2D* Tex = O ? O->Icono.LoadSynchronous() : nullptr)
 	{
 		Textura = TStrongObjectPtr<UObject>(Tex);
 		Icono.SetResourceObject(Tex);
