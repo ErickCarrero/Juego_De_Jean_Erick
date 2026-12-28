@@ -4140,6 +4140,25 @@ void UKitFilo::ColocarArco()
 		Poner(I,Extremo,(Extremo-Nudo).Rotation(),true);
 		ArmasArcher[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
 	}
+	// -PruebaArco: separación de la cuerda con el antebrazo izquierdo y el torso.
+	static const bool bMedirArco=FParse::Param(FCommandLine::Get(),TEXT("PruebaArco"));
+	static double SiguienteArco=0;
+	if(bMedirArco && Reloj>SiguienteArco)
+	{
+		SiguienteArco=Reloj+.1;
+		const FVector Codo=M->GetSocketLocation(TEXT("lowerarm_l")), Muneca=M->GetSocketLocation(TEXT("hand_l"));
+		double Brazo=1e6, Torso=1e6;
+		for(const bool bSube : {true,false})
+		{
+			const FVector E=ArcoVisualJE::Punta(Centro,Giro,bSube);
+			FVector A,B;
+			FMath::SegmentDistToSegment(E,Nudo,Codo,Muneca,A,B);
+			Brazo=FMath::Min(Brazo,FVector::Distance(A,B));
+			FMath::SegmentDistToSegment(E,Nudo,Cadera,Pecho,A,B);
+			Torso=FMath::Min(Torso,FVector::Distance(A,B));
+		}
+		UE_LOG(LogTemp,Display,TEXT("ARCO_CUERDA t=%.2f brazo=%.1f torso=%.1f tension=%.2f espalda=%d aire=%d vel=%.0f"),Reloj,Brazo,Torso,Tension,int(GuardarArco),int(C->GetCharacterMovement()->IsFalling()),C->GetVelocity().Size2D());
+	}
 	// La flecha local mide 70 cm desde el culatín hasta el origen.
 	const FVector EjeFlecha=(Centro-Nudo).GetSafeNormal(UE_SMALL_NUMBER,Direccion);
 	const double Largo=FMath::Max(76.,FVector::Distance(Centro,Nudo)+21.);
