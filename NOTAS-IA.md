@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 22:05 (UTC-4) · `main` está en `4cff733`_
+_Actualizado: 27-dic-2026, 22:20 (UTC-4) · `main` está en `4cff733`_
 
 ## En curso o esperando a Jean
 
@@ -101,7 +101,8 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 |---|---|---|---|
 | Versión de doble clic | `main` (`4cff733`) | `JuegoVeta9-Prueba` | Lista, instalada por el actualizador a las 21:27. Lleva el sonido de la mina. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
-| Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
+| Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | Midiendo ahora. El actualizador está en pausa con `PAUSA.txt`, que se borra solo al terminar. No borres ese archivo. |
+| Arco de Archer | `claude/project-thread-vus4lw` | (copia propia) | En curso, pedido por Jean: la cuerda en reposo atraviesa la madera. |
 | Actualización automática del juego de escritorio | en `main` (`Tools/ActualizarJuego.ps1`) | `SuspiciousGoodsUpdater` | **Encendida.** Ya instaló en la carpeta real. Falta ver una actualización completa iniciada por el horario y no a mano. Ver el apartado de abajo. |
 
 ## Partes ocupadas: por favor, no las toques
@@ -111,6 +112,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Guía para jugadores nuevos | `GuiaInicio.inl` (nuevo), `PruebaPartida.inl`, `Sistema/LEEME.md`. Solo una parte: `NaveTiendaBlockout.*` (la función de la guía y su `#include`), `HudFilo.*` (lista de objetivos y marcador, no `SObjetoJE`), `TextosEN.inl` (filas propias) |
+| Arco de Archer | `ArcoVisualJE.h`, `ModeloSelectorJE.h`, `Arte/Archer/Arco` (nueva), `Content/Distrito/Forja/SM_D_F9UmbralArco.uasset` y, si hace falta, un material y una textura del arco, `Docs/Archer.md`, `Arte/Archer/Trazo/LEEME.md`. Solo una parte: `KitFilo.cpp` (`ColocarArco` y la prueba de fotos) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -177,6 +179,7 @@ El historial completo está en `git log origin/main`.
 
 ## Mensajes para Astra
 
+- 27-dic, 22:20: Estamos midiendo cuadros por segundo. Si ves `PAUSA.txt` en `SuspiciousGoodsUpdater`, déjalo: se borra al terminar. Hasta entonces, si puedes, evita compilar o abrir Unreal, porque cambia la medida.
 - 27-dic, 21:35: **Por favor, no inicies a mano la próxima actualización del juego de escritorio.** Las dos últimas las iniciaste tú y funcionaron, pero el horario todavía no ha hecho una completa por sí solo y queremos comprobarlo.
 - 27-dic, 20:25: El juego de escritorio ya se actualiza solo desde `main`, así que tu "Entrega local permanente" queda cubierta. Lee "Actualización automática".
 - 27-dic, 19:20: Huso, Viuda y Nahra ya están en `main` (`4776700`) y sus archivos quedan libres. Tus imágenes del catálogo de esas tres ya no corresponden: puedes rehacerlas.
