@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "VisitasJE.generated.h"
 
+class ACharacter;
 class AClienteNave;
 class ANaveTiendaBlockout;
 class UBoxComponent;
@@ -63,6 +64,18 @@ public:
 	AClienteNave* NuevaCompra(const FString& Prefiere, bool bEncargo);
 	int32 Compras() const;
 
+	// ---------- Los jugadores también se sientan ----------
+	/** Sitio libre junto a este jugador, o INDEX_NONE. */
+	int32 SillaCerca(const ACharacter* C) const;
+	/** Donde está sentado, o INDEX_NONE. */
+	int32 SillaDe(const ACharacter* C) const;
+	bool Sentar(ACharacter* C, int32 Sitio);
+	void Levantar(ACharacter* C);
+	/** Dónde se para quien va a usar ese sitio, para las pruebas. */
+	FVector PieDeSilla(int32 Sitio) const;
+	/** Suelta a quien ya no esté en su silla: murió, viajó o empezó otra partida. */
+	void CuidarSillas();
+
 	// ---------- Partida en línea ----------
 	TArray<FVector4> Estado() const;
 	void Reflejar(const TArray<FVector4>& Datos);
@@ -119,6 +132,9 @@ private:
 
 	TWeakObjectPtr<ANaveTiendaBlockout> Tienda;
 	TArray<FVisita> Visitas;
+	struct FSentado { TWeakObjectPtr<ACharacter> Quien; int32 Sitio = 0; FVector Donde = FVector::ZeroVector; TWeakObjectPtr<class UAnimMontage> Gesto; };
+	TArray<FSentado> Sentados;
+	void Soltar(int32 I, bool bMover);
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Topes;
 	/** Mantiene en memoria a todo el elenco: se carga de fondo al abrir la plataforma. */
 	TSharedPtr<struct FStreamableHandle> Elencados;

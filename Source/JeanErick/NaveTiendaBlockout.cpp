@@ -2107,7 +2107,9 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	}
 
 	ActualizarDuo(DeltaSeconds,PC,Jugador);
-	if(Restaurante.IsValid()) Restaurante->FijarAbierto(bTiendaAbierta && bClientes && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto);
+	// En patrulla lo decide AExploradorVeta, con el mismo estado para los dos.
+	static const bool bPatrulla=FParse::Param(FCommandLine::Get(),TEXT("RedVeta"));
+	if(Restaurante.IsValid() && GetNetMode()==NM_Standalone && !bPatrulla) Restaurante->FijarAbierto(bTiendaAbierta && bClientes && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto);
 	if(bMedirCuadros && !UInterfazJE::HayMenu(this) && DeltaSeconds>0.f)
 	{
 		MuestraCuadros.Add(DeltaSeconds*1000.f);
@@ -2409,6 +2411,58 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		MostrarFila(FilaSolo,PlatoSolo,Ciclo,ServidosSolo,DeltaSeconds);
 	}
 	ActualizarMorral(Jugador);
+	if(auto* Salon=Restaurante.IsValid() ? Restaurante->Visitas() : nullptr; Salon && GetNetMode()==NM_Standalone)
+	{
+		Salon->CuidarSillas();
+		auto* Peon=Cast<ACharacter>(Jugador);
+		const bool Sentado=Salon->SillaDe(Peon)!=INDEX_NONE;
+		bool bSillaQA=false;
+#if !UE_BUILD_SHIPPING
+		// -SinMenu -SillaQA -UserDir=<perfil>: se sienta y se levanta en los 22 sitios, con fotos en Saved/Silla. Busca SILLA_QA en el log.
+		static const bool bProbar=FParse::Param(FCommandLine::Get(),TEXT("SillaQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
+		if(bProbar && Peon && World->GetTimeSeconds()>4)
+		{
+			static int32 Sitio=0,Etapa=0,Bien=0,Ocupadas=0;
+			static float Reloj=0;
+			Reloj+=DeltaSeconds;
+			auto Sigue=[&](int32 E){ Etapa=E; Reloj=0; };
+			if(Sitio>=22)
+			{
+				UE_LOG(LogTemp,Display,TEXT("SILLA_QA_FIN ok=%d bien=%d ocupadas=%d"),Bien+Ocupadas==22 && Bien>=12,Bien,Ocupadas);
+				GEngine->Exec(World,TEXT("quit"));
+			}
+			else if(Etapa==0) { Peon->TeleportTo(Salon->PieDeSilla(Sitio)+FVector(0,0,100),Peon->GetActorRotation()); Sigue(1); }
+			else if(Etapa==1 && Reloj>.5f)
+			{
+				if(Salon->SillaCerca(Peon)==INDEX_NONE) { ++Ocupadas; ++Sitio; Sigue(0); }
+				else { bSillaQA=true; Sigue(2); }
+			}
+			else if(Etapa==2 && Reloj>.9f)
+			{
+				const FVector Cadera=Peon->GetMesh()->GetBoneLocation(Peon->GetMesh()->GetBoneName(1));
+				UE_LOG(LogTemp,Display,TEXT("SILLA_QA sitio=%d usa=%d hueso1=%s"),Sitio,Salon->SillaDe(Peon),*GetActorTransform().InverseTransformPosition(Cadera).ToString());
+				if(Sitio%5==0) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Silla")/FString::Printf(TEXT("S%02d.png"),Sitio),true,false);
+				Sigue(3);
+			}
+			else if(Etapa==3 && Reloj>.5f) { if(Sentado) { bSillaQA=true; Sigue(4); } else { UE_LOG(LogTemp,Error,TEXT("SILLA_QA sin sentarse sitio=%d"),Sitio); ++Sitio; Sigue(0); } }
+			else if(Etapa==4 && Reloj>.7f)
+			{
+				const float Z=GetActorTransform().InverseTransformPosition(Peon->GetActorLocation()).Z;
+				const bool Ok=!Sentado && Peon->GetCharacterMovement()->IsMovingOnGround() && Z>80 && Z<115;
+				Bien+=Ok;
+				if(!Ok) UE_LOG(LogTemp,Error,TEXT("SILLA_QA mal de pie sitio=%d z=%.1f"),Sitio,Z);
+				++Sitio; Sigue(0);
+			}
+		}
+#endif
+		const int32 Silla=!Sentado && Libre && !Carro && !Cargada.IsValid() && KitSocial && KitSocial->PuedeEmpujar() ? Salon->SillaCerca(Peon) : INDEX_NONE;
+		if(Sentado || Silla!=INDEX_NONE)
+		{
+			Carro=true;
+			AyudaCarretilla=Sentado ? TEXT("[E] Levantarse") : TEXT("[E] Sentarse");
+			if((bUsar || bSillaQA) && Libre) { if(Sentado) Salon->Levantar(Peon); else Salon->Sentar(Peon,Silla); }
+		}
+	}
 	if(Libre && !Carro && RotuloMotor.IsValid())
 		Carro=AtenderPedido(Jugador,bUsar,MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)

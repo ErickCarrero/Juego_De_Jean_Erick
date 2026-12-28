@@ -1,6 +1,6 @@
 """Visitas del restaurante hacia /Game/Visitantes (autos) y /Game/Personajes/Visitantes (humanos y mascotas).
 UnrealEditor-Cmd JeanErick.uproject -ExecutePythonScript=<ruta absoluta> -RenderOffscreen -dx11 -unattended   (los LOD necesitan el editor completo)
-VISITAS=materiales,autos,gente,clientes limita lo que se trae (clientes: clips Comer y Conducir de los cuatro pueblos); VISITA_SOLO=Perro,... una lista."""
+VISITAS=materiales,autos,gente,clientes limita lo que se trae (clientes: clips Comer, Beber y Conducir de los cuatro pueblos); VISITA_SOLO=Perro,... una lista."""
 import unreal as u, json, os, sys
 from pathlib import Path
 D = Path(__file__).resolve().parent; RAIZ = D.parent.parent
@@ -110,5 +110,5 @@ if 'gente' in QUE:
         if not SOLO or f.stem[8:] in SOLO: ser(f.stem[8:])
 if 'clientes' in QUE:
     for n in ('Lumbrea', 'Bruk', 'Vexi', 'Glorp'):
-        if not SOLO or n in SOLO: clips(n, 'Arte/Clientes/Acciones', 'AN_Cli_', IP.GENTE, u.load_asset(IP.GENTE + '/SKM_Cli_%s' % n).get_editor_property('skeleton'), ('Comer', 'Conducir'))
+        if not SOLO or n in SOLO: clips(n, 'Arte/Clientes/Acciones', 'AN_Cli_', IP.GENTE, u.load_asset(IP.GENTE + '/SKM_Cli_%s' % n).get_editor_property('skeleton'), ('Comer', 'Beber', 'Conducir'))
 u.log('VISITAS_IMPORT_OK')

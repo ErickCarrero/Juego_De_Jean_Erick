@@ -7,12 +7,12 @@ ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for f in ('taller', 'edificio', 'plataforma', 'muebles', 'reparto'):
     if (AQUI / (f + '.py')).exists():
         exec(compile((AQUI / (f + '.py')).read_text(encoding='utf8'), f + '.py', 'exec'))
-TODO = {'edificio': 'muros', 'letrero': 'letrero', 'autoservicio': 'autoservicio', 'cubierta': 'cubierta', 'bajos': 'bajos', 'baranda': 'baranda', 'farola': 'farola',
+TODO = {'edificio': 'muros', 'letrero': 'letrero', 'totem': 'totem', 'abierto': 'abierto', 'cerrado': 'cerrado', 'autoservicio': 'autoservicio', 'cubierta': 'cubierta', 'bajos': 'bajos', 'baranda': 'baranda', 'farola': 'farola',
         'patio': 'patio', 'guirnalda': 'guirnalda', 'trastos': 'trastos', 'reservado': 'reservado', 'barra': 'barra', 'auto': 'auto', 'furgon': 'furgon', 'casco': 'casco', 'porton': 'porton', 'patas': 'patas'}
 pedidas = [a for a in ARGS if not a.startswith('--')] or [k for k, f in TODO.items() if f in globals()]
 iniciar()
 hechas = {}
-CON_LETRAS = ('letrero', 'autoservicio', 'cubierta', 'casco')
+CON_LETRAS = ('letrero', 'totem', 'abierto', 'cerrado', 'autoservicio', 'cubierta', 'casco')
 for k in pedidas:
     separar = k in CON_LETRAS and '--exportar' in ARGS
     LETRAS = 'sin' if separar else None

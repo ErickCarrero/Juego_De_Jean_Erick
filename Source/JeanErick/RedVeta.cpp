@@ -399,6 +399,8 @@ void AExploradorVeta::Ruta(float Hora)
 		}
 	}
 	RutaRestaurante(Hora);
+	// El invitado no atiende el carril, pero su letrero también dice si está abierto.
+	if(!HasAuthority() && Puerto->Restaurante.IsValid()) Puerto->Restaurante->FijarAbierto(EnPuerto && !SegundosViaje);
 	if(EnPuerto && !PuertoDespejado) Puerto->DespejarCocina();
 	PuertoDespejado=EnPuerto;
 	const float DeltaFila=GetWorld()->GetDeltaSeconds();
@@ -653,6 +655,16 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 #endif
 	if(K->EligiendoGesto()) return;
 	if(!K->bPasajero) HastaBajadaBloqueada=0;
+	if(auto* S=ZonaRed==2 && !K->ManosOcupadas() ? Salon() : nullptr)
+	{
+		const int32 Cerca=Silla ? INDEX_NONE : K->PuedeEmpujar() ? S->SillaCerca(Cuerpo) : INDEX_NONE;
+		if(Silla || Cerca!=INDEX_NONE)
+		{
+			Ayuda=Silla ? TEXT("[E] Levantarse") : TEXT("[E] Sentarse");
+			if(E) PedirSilla(Silla ? 0 : uint8(Cerca+1));
+			return;
+		}
+	}
 	if(K->bPasajero || (V && V->Encima(Cuerpo) && !K->ManosOcupadas()))
 	{
 		const bool Ocupado=!K->bPasajero && V && !V->LibreParaViajar();
@@ -1020,6 +1032,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,SegundosCocina);
 	DOREPLIFETIME(AExploradorVeta,AutosRed);
 	DOREPLIFETIME(AExploradorVeta,VisitasRed);
+	DOREPLIFETIME(AExploradorVeta,Silla);
 	DOREPLIFETIME(AExploradorVeta,MejorasEquipo);
 	DOREPLIFETIME(AExploradorVeta,MetaCuota);
 	DOREPLIFETIME(AExploradorVeta,RondaAporte);
@@ -1167,6 +1180,47 @@ void AExploradorVeta::AvisarBajadaBloqueada_Implementation()
 	if(!HasAuthority() && Ahora>=HastaBajadaBloqueada)
 		AudioJE::Local(Cuerpo,TEXT("Via_Freno"),.28f);
 	HastaBajadaBloqueada=Ahora+1.8f;
+}
+
+AVisitasJE* AExploradorVeta::Salon() const
+{
+	const auto* Jefe=Capitan();
+	const auto* P=Jefe ? Jefe->Puerto.Get() : nullptr;
+	return P && P->Restaurante.IsValid() ? P->Restaurante->Visitas() : nullptr;
+}
+
+void AExploradorVeta::PedirSilla_Implementation(uint8 Sitio)
+{
+	const float T=GetWorld()->GetTimeSeconds();
+	auto* S=Salon();
+	const auto* K=Cuerpo ? Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
+	if(T-Uso<.35f || !S || !K || ZonaRed!=2) return;
+	Uso=T;
+	if(!Sitio) S->Levantar(Cuerpo);
+	else if(!K->ManosOcupadas() && S->SillaDe(Cuerpo)==INDEX_NONE)
+	{
+		// El anfitrión vuelve a buscar: la que pidió pudo ocuparse mientras llegaba el mensaje.
+		if(const int32 Libre=S->SillaCerca(Cuerpo);Libre!=INDEX_NONE) S->Sentar(Cuerpo,Libre);
+	}
+	CuidarSilla();
+	ForceNetUpdate();
+}
+
+/** El anfitrión dice quién está sentado; en el otro equipo se copia. */
+void AExploradorVeta::CuidarSilla()
+{
+	auto* S=Salon();
+	if(!S || !Cuerpo) return;
+	if(HasAuthority())
+	{
+		S->CuidarSillas();
+		Silla=uint8(S->SillaDe(Cuerpo)+1);
+		SillaVista=Silla;
+		return;
+	}
+	if(SillaVista==Silla) return;
+	S->Levantar(Cuerpo);
+	if(!Silla || S->Sentar(Cuerpo,Silla-1)) SillaVista=Silla;
 }
 
 void AExploradorVeta::AlternarAsiento_Implementation()
@@ -2713,7 +2767,8 @@ void AExploradorVeta::Tick(float Dt)
 					Clip==K->AnimRepliegue ? 3 : Clip==K->AnimCielo ? 4 : Clip==K->AnimDaga ? 5 : 0;
 			}
 		}
-		Montado=K->bPasajero;
+		CuidarSilla();
+		Montado=K->bPasajero && !Silla;
 	}
 	else
 	{
@@ -2913,7 +2968,8 @@ void AExploradorVeta::Tick(float Dt)
 			V->SetActorLocationAndRotation(CarroPos,FRotator(0,CarroYaw,0));
 			V->MostrarRodaje(CarroRodaje);
 		}
-		if(V && Montado!=K->bPasajero)
+		CuidarSilla();
+		if(V && !SillaVista && Montado!=K->bPasajero)
 		{
 			if(Montado) V->Montar(Cuerpo,true);
 			else V->Bajar(true);

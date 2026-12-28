@@ -57,6 +57,10 @@ public:
 	/** Deja el plato sobre una mesa. Si no traía ninguno, aparece con el que le toca. */
 	void PonerEnMesa(UStaticMesh* Comida, const FVector& Donde);
 	void SoltarPlato();
+	/** Aparece ya con esto en las manos: el almuerzo que trajo o la compra pagada. */
+	void Llevar(UStaticMesh* Cosa);
+	/** Lo que lleva en las manos después de pagar o de recibir su pedido. */
+	bool ConAlgo() const { return Plato!=nullptr; }
 	/** Paso natural de esta persona, en cm por segundo. */
 	float Andar() const;
 
@@ -98,7 +102,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Plato;
 	TWeakObjectPtr<UFaunaAnimInstance> Anim;
 	FName ClipActual;
-	FVector Previa=FVector::ZeroVector, OrigenPlato=FVector::ZeroVector;
+	FVector Previa=FVector::ZeroVector, OrigenPlato=FVector::ZeroVector, Mesa=FVector::ZeroVector, Agarre=FVector::ZeroVector;
 	FVector2f Mirada=FVector2f::ZeroVector;
 	float Rapidez=0.f, Fiesta=0.f, Tinta=0.f, EnFila=0.f;
 	int32 EdadPedido=0, HumorSonado=0;

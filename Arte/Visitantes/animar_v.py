@@ -61,6 +61,8 @@ class Persona(Cliente):
     def Comer(s, p, t):
         super().Comer(p, t); c = s.b['Mascara'].z / 157   # la mascara baja al cuello mientras come
         p.mueve('Mascara', 0, -2.5, -13.5 * c)
+    def Beber(s, p, t):
+        super().Beber(p, t); p.mueve('Mascara', 0, -2.5, -13.5 * s.b['Mascara'].z / 157)
     def Moto(s, p, t): s.Conducir(p, t, True)
 
 
@@ -116,4 +118,4 @@ class Mascota(Cliente):
 if __name__ == '__main__':
     X = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for n in [a for a in X if not a.startswith('--')] or PASO:
-        m = n in ('Perro', 'Gato', 'Pompon', 'Globito', 'Guijarro'); hornear(n, AQUI, Mascota if m else Persona, CLIPS_M if m else CLIPS, 'AN_Vis_')
+        m = n in ('Perro', 'Gato', 'Pompon', 'Globito', 'Guijarro'); hornear(n, AQUI, Mascota if m else Persona, CLIPS_M if m else CLIPS, 'AN_Vis_', next((a[8:].split(',') for a in X if a.startswith('--clips=')), None))

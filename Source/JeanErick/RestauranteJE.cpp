@@ -236,6 +236,17 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 		if (auto* C = Poner(*(FString(N) + (bRotulosEnIngles ? TEXT("EN") : TEXT("ES"))), FVector::ZeroVector, 0, false)) Rotulos.Emplace(C, N);
 	Poner(TEXT("Bajos"), FVector::ZeroVector, 0, false);
 	Poner(TEXT("Baranda"), FVector::ZeroVector);
+	// El tótem y el cartel de abierto o cerrado. Las patas chocan; los paneles quedan por encima de todos.
+	const FVector Totem(-2790, -1450, 0);
+	if (Poner(TEXT("Totem"), FVector::ZeroVector))
+	{
+		if (auto* C = Poner(bRotulosEnIngles ? TEXT("TotemEN") : TEXT("TotemES"), FVector::ZeroVector, 0, false)) Rotulos.Emplace(C, TEXT("Totem"));
+		const FVector Lado = FRotator(0, -20, 0).RotateVector(FVector(0, 150, 0));
+		for (float S : { -1.f, 1.f }) Forja::Limite(this, Totem + Lado * S + FVector(0, 0, 250), FVector(90, 110, 500));
+		Forja::Limite(this, Totem + FVector(0, 0, 60), FVector(90, 230, 120));
+	}
+	EstadoMarco = Poner(TEXT("Cerrado"), FVector::ZeroVector, 0, false);
+	EstadoLetras = Poner(bRotulosEnIngles ? TEXT("CerradoEN") : TEXT("CerradoES"), FVector::ZeroVector, 0, false);
 	const FVector Terraza(-3170, 1090, 0);
 	Poner(TEXT("Guirnalda"), Terraza);
 	Poner(TEXT("MesaPatio"), FVector(-3340, 860, 0));
@@ -301,6 +312,7 @@ void ARestauranteJE::Armar(ANaveTiendaBlockout* Tienda)
 	{
 		// ---------- Luz de los rótulos ----------
 		LuzLetrero = Luz(FVector(-2990, 0, 480), FLinearColor(1, .26f, .13f), 95, 1500);
+		if (EstadoMarco.IsValid()) LuzEstado = Luz(Totem + FVector(-190, 70, 560), FLinearColor(1, .06f, .03f), 40, 900);
 		for (float S : { -1.f, 1.f }) Luz(FVector(-2720, S * 800, 235), FLinearColor(1, .55f, .24f), 60, 900);
 		Luz(FVector(-2620, 0, 330), FLinearColor(1, .7f, .42f), 45, 700);
 		Luz(Terraza + FVector(0, 0, 330), FLinearColor(1, .58f, .27f), 75, 950);
@@ -531,6 +543,20 @@ void ARestauranteJE::MoverAutos(float Dt)
 	}
 }
 
+void ARestauranteJE::PintarEstado()
+{
+	bEstadoPintado = bAbierto;
+	const TCHAR* Cual = bAbierto ? TEXT("Abierto") : TEXT("Cerrado");
+	UStaticMesh* Marco = Malla(Cual);
+	if (!EstadoMarco.IsValid() || !EstadoLetras.IsValid() || !Marco) return;
+	EstadoMarco->EmptyOverrideMaterials();
+	EstadoMarco->SetStaticMesh(Marco);
+	PonerLetras(EstadoLetras.Get(), Cual);
+	if (NivelLocal() > 0) { Limpiar(EstadoMarco.Get()); Limpiar(EstadoLetras.Get()); }
+	if (LuzEstado.IsValid()) LuzEstado->SetLightColor(bAbierto ? FLinearColor(.06f, 1, .22f) : FLinearColor(1, .06f, .03f));
+	UE_LOG(LogTemp, Display, TEXT("LETRERO_ESTADO abierto=%d ingles=%d red=%d"), bAbierto, IdiomaJE::Ingles(), int32(GetNetMode()));
+}
+
 void ARestauranteJE::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -539,7 +565,9 @@ void ARestauranteJE::Tick(float Dt)
 	{
 		bRotulosEnIngles = IdiomaJE::Ingles();
 		for (auto& R : Rotulos) if (auto* C = R.Key.Get()) PonerLetras(C, *R.Value);
+		PintarEstado();
 	}
+	if (bAbierto != bEstadoPintado) PintarEstado();
 	// El invitado no decide nada: RedVeta le pasa los autos del anfitrión.
 	if (GetNetMode() != NM_Client) MoverAutos(Dt);
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);

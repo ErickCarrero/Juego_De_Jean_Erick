@@ -10,7 +10,7 @@ from mathutils import Matrix, Quaternion as Q, Vector as V
 PI, TAU = math.pi, math.tau
 sin, cos, rad = math.sin, math.cos, math.radians
 ZANCADA = {'Lumbrea': 190, 'Bruk': 150, 'Vexi': 140, 'Glorp': 112}
-CUADROS = {'Reposo': 120, 'Caminar': 24, 'Llevar': 24, 'Impaciente': 90, 'Enojo': 60, 'Feliz': 42, 'Comer': 120, 'Conducir': 60}
+CUADROS = {'Reposo': 120, 'Caminar': 24, 'Llevar': 24, 'Impaciente': 90, 'Enojo': 60, 'Feliz': 42, 'Comer': 120, 'Beber': 120, 'Conducir': 60}
 
 
 def s01(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
@@ -252,6 +252,16 @@ class Cliente:
             for l, q in (('I', 1), ('D', -1)): s.brazo(p, l, (12 + q, -27, m + 4), (1, .3, -.4), (-.6, -1, 0), True)
         if s.n == 'Bruk': p.gira('Mandibula', x=15 * muerde + 4 * abs(sin(w * 10)) * mastica)
         rostro(p, .84 - .25 * mastica, 0, .9 - .5 * mastica * abs(sin(w * 10)), .6 * muerde + .12 * mastica * abs(sin(w * 10)), parpadeo(t, .04, .5, .97)); colgantes(p, w, .8, 4, 2); s.agua(p, w, .12)
+    def Beber(s, p, t):
+        """Un trago largo por vuelta. La mano nunca suelta el vaso: ClienteNave.cpp lo mueve con ella."""
+        w = t * TAU; dz = s.sienta(p, .3 * sin(w * 4)); m = s.MESA - dz; c = s.b['Carga']; g = V((0, -25, 126)) if s.n == 'Glorp' else V(s.b['Grito'])
+        sube = pulso(t, .16, .56, .13); traga = pulso(t, .32, .54, .05); gusto = pulso(t, .72, .92, .06)
+        s.respira(p, w * 2); p.gira('Torso', x=4 - 3 * sube); p.gira('Cabeza', x=5 * (1 - sube) - 7 * traga + 1.2 * sin(w * 14) * traga, z=17 * gusto, y=5 * gusto)
+        vaso = V((10, -37, m + 9)); s.brazo(p, 'D', vaso.lerp(V((10, g.y, g.z - 17)), sube), (.9, .5, -.7), (-.45, -1, .1))
+        s.brazo(p, 'I', ({'Bruk': 24, 'Glorp': 17}.get(s.n, 12) + 3, c.y + 5, m + 5 + .5 * sin(w * 2)), (.9, .5, -.6), (-.5, -1, -.05))
+        if s.n == 'Vexi':
+            for l, q in (('I', 1), ('D', -1)): s.brazo(p, l, (12 + q, -27, m + 4), (1, .3, -.4), (-.6, -1, 0), True)
+        rostro(p, .84 - .5 * traga - .3 * gusto, 0, .9, .25 * traga, parpadeo(t, .06, .64, .97)); colgantes(p, w, .8, 4, 2); s.agua(p, w, .12)
     def Conducir(s, p, t, moto=False):
         w = t * TAU; dz = s.sienta(p, .3 * sin(w * 2)); vira = sin(w); m = 86 - dz; an = {'Bruk': 18, 'Glorp': 14}.get(s.n, 11); y = {'Bruk': -64, 'Glorp': -50}.get(s.n, -46)
         if moto: an, y = 31, -58

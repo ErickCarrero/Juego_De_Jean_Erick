@@ -1,14 +1,22 @@
 #include "VisitasJE.h"
 #include "AudioJE.h"
 #include "ClienteNave.h"
+#include "CocinaViva.h"
 #include "IdiomaJE.h"
+#include "KitFilo.h"
 #include "NaveTiendaBlockout.h"
 
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -91,6 +99,9 @@ namespace
 		Rumbo = A + 180;
 		Pie = M[K / 4] + D * 172;
 	}
+
+	/** Platos de 0 a 3: jugos y malteadas, en vaso. De 4 a 6: comida. */
+	template <class T> int32 DeQue(const T& V) { return V.Plato < 7 ? V.Plato : V.Tipo == decltype(V.Tipo)::Terraza ? (V.Id % 2 ? 4 + V.Id / 2 % 3 : V.Id / 2 % 2) : 4 + V.Id % 3; }
 
 	float Suave(double A, double B, double X) { return float(FMath::SmoothStep(A, B, X)); }
 	template <class T> T* DeVisita(const FString& N) { return LoadObject<T>(nullptr, *FString::Printf(TEXT("/Game/Visitantes/%s.%s"), *N, *N)); }
@@ -293,7 +304,8 @@ int32 AVisitasJE::SitioLibre(bool bTerraza) const
 	TArray<int32> Libres;
 	for (int32 Vuelta = 0; Vuelta < 2 && !Libres.Num(); ++Vuelta, bTerraza = !bTerraza)
 		for (int32 I = bTerraza ? SitiosDentro : 0; I < (bTerraza ? NumSitios : SitiosDentro); ++I)
-			if (!Visitas.ContainsByPredicate([I](const FVisita& V) { return (V.Fase == EFase::VaMesa || V.Fase == EFase::Come) && V.Sitio == I; })) Libres.Add(I);
+			if (!Sentados.ContainsByPredicate([I](const FSentado& S) { return S.Sitio == I && S.Quien.IsValid(); }) &&
+				!Visitas.ContainsByPredicate([I](const FVisita& V) { return (V.Fase == EFase::VaMesa || V.Fase == EFase::Come) && V.Sitio == I; })) Libres.Add(I);
 	return Libres.Num() ? Libres[FMath::RandHelper(Libres.Num())] : 0;
 }
 
@@ -516,13 +528,16 @@ void AVisitasJE::AlEntrar(FVisita& V)
 		}
 		R.Add(Pie);
 		Trazar(V, R);
+		// Quien viene a la terraza trae su comida del auto.
+		if (V.Tipo == ETipo::Terraza || bNuevo) C->Llevar(ACocinaViva::Comida(DeQue(V)));
 		break;
 	}
 	case EFase::Come:
 		LugarSitio(V.Sitio, Silla, Rumbo, Pie);
 		if (bNuevo) C->SetActorLocation(GetActorTransform().TransformPosition(Pie));
-		C->Posar(TEXT("Comer"));
-		if (Tienda.IsValid()) Tienda->PonerEnMesa(C, V.Plato < 7 ? V.Plato : 4 + V.Id % 3, GetActorTransform().TransformPosition(Silla + FRotator(0, Rumbo, 0).Vector() * (V.Sitio < SitiosDentro ? 44 : 50) + FVector(0, 0, 78)));
+		// Los tres primeros platos de la carta vienen en vaso, y el 2 es otra copa del mismo jugo.
+		C->Posar(DeQue(V) < 4 ? TEXT("Beber") : TEXT("Comer"));
+		if (Tienda.IsValid()) Tienda->PonerEnMesa(C, DeQue(V), GetActorTransform().TransformPosition(Silla + FRotator(0, Rumbo, 0).Vector() * (V.Sitio < SitiosDentro ? 44 : 50) + FVector(0, 0, 78)));
 		break;
 	case EFase::Vuelve:
 	{
@@ -616,7 +631,7 @@ void AVisitasJE::Mover(FVisita& V, float Dt)
 			const float A = Baja ? (I ? .85f : .45f) : (I ? .35f : .75f);
 			const float K = Suave(A, A + .65f, T);
 			const bool EnAuto = Baja ? K <= 0 : K >= 1;
-			if (EnAuto) { if (!Q->GetAttachParentActor()) V.Coche.Sentar(Q, I == 1); continue; }
+			if (EnAuto) { if (!Q->GetAttachParentActor()) { Q->SoltarPlato(); V.Coche.Sentar(Q, I == 1); } continue; }
 			if (Q->GetAttachParentActor()) { Q->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); Q->Posar(nullptr); }
 			const FVector Dentro = Auto.TransformPosition(I ? Fichas[V.Coche.Modelo].Mascota : V.Coche.Asiento() - FVector(0, 0, 53));
 			const FVector Fuera = Marco.TransformPosition(Plaza + FRotator(0, 90, 0).RotateVector(V.Coche.Bajada(I == 1)));
@@ -684,6 +699,105 @@ void AVisitasJE::Seguir(FVisita& V, float Dt)
 	const FVector P = FMath::VInterpConstantTo(Aqui, Meta, Dt, FMath::Clamp(Falta * 3.f, 30.f, 420.f));
 	M->SetActorLocation(P);
 	if (Falta > 24) M->SetActorRotation(FRotator(0, FMath::RInterpTo(M->GetActorRotation(), (Meta - Aqui).Rotation(), Dt, 8.f).Yaw, 0));
+}
+
+// ---------- Los jugadores también se sientan ----------
+
+int32 AVisitasJE::SillaDe(const ACharacter* C) const
+{
+	for (const FSentado& S : Sentados) if (C && S.Quien.Get() == C) return S.Sitio;
+	return INDEX_NONE;
+}
+
+int32 AVisitasJE::SillaCerca(const ACharacter* C) const
+{
+	if (!C) return INDEX_NONE;
+	const FVector Aqui = GetActorTransform().InverseTransformPosition(C->GetActorLocation());
+	int32 Mejor = INDEX_NONE;
+	double Cerca = 135;
+	for (int32 I = 0; I < NumSitios; ++I)
+	{
+		FVector Silla, Pie;
+		float Rumbo;
+		LugarSitio(I, Silla, Rumbo, Pie);
+		const double D = FVector::Dist2D(Aqui, Silla);
+		if (D >= Cerca || FMath::Abs(Aqui.Z - Silla.Z - 95) > 90) continue;
+		// Un cliente que ya va hacia allá la tiene apartada.
+		if (Sentados.ContainsByPredicate([I](const FSentado& S) { return S.Sitio == I && S.Quien.IsValid(); }) ||
+			Visitas.ContainsByPredicate([I](const FVisita& V) { return (V.Fase == EFase::VaMesa || V.Fase == EFase::Come) && V.Sitio == I; })) continue;
+		Mejor = I;
+		Cerca = D;
+	}
+	return Mejor;
+}
+
+FVector AVisitasJE::PieDeSilla(int32 Sitio) const
+{
+	FVector Silla, Pie;
+	float Rumbo;
+	LugarSitio(FMath::Clamp(Sitio, 0, NumSitios - 1), Silla, Rumbo, Pie);
+	return GetActorTransform().TransformPosition(Pie);
+}
+
+bool AVisitasJE::Sentar(ACharacter* C, int32 Sitio)
+{
+	auto* K = C ? C->FindComponentByClass<UKitFilo>() : nullptr;
+	auto* Anim = C ? C->GetMesh()->GetAnimInstance() : nullptr;
+	if (!K || !Anim || K->bPasajero || K->EstaMuerto() || Sitio < 0 || Sitio >= NumSitios) return false;
+	auto* Clip = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Personajes/Siro/Gesto_Pasajero.Gesto_Pasajero"));
+	auto* Gesto = Clip ? Anim->PlaySlotAnimationAsDynamicMontage(Clip, TEXT("DefaultSlot"), .25f, .18f, 1.f, 9999) : nullptr;
+	if (!Gesto) return false;
+	FVector Silla, Pie;
+	float Rumbo;
+	LugarSitio(Sitio, Silla, Rumbo, Pie);
+	auto* Mov = C->GetCharacterMovement();
+	Mov->StopMovementImmediately();
+	Mov->DisableMovement();
+	// Con el centro del cuerpo a esta altura, la cadera del gesto queda sobre el cojín (53 cm).
+	const FVector Donde = GetActorTransform().TransformPosition(Silla + FVector(0, 0, 95));
+	C->SetActorLocationAndRotation(Donde, FRotator(0, GetActorRotation().Yaw + Rumbo, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	K->bPasajero = true;
+	Sentados.Add({ C, Sitio, Donde, Gesto });
+	AudioJE::Mundo(this, TEXT("Objetos_Colocar"), Donde, .25f);
+	UE_LOG(LogTemp, Display, TEXT("SILLA sentado sitio=%d red=%d"), Sitio, int32(GetNetMode()));
+	return true;
+}
+
+void AVisitasJE::Levantar(ACharacter* C)
+{
+	for (int32 I = Sentados.Num() - 1; I >= 0; --I) if (Sentados[I].Quien.Get() == C) Soltar(I, true);
+}
+
+void AVisitasJE::Soltar(int32 I, bool bMover)
+{
+	const FSentado S = Sentados[I];
+	Sentados.RemoveAt(I);
+	ACharacter* C = S.Quien.Get();
+	if (!C) return;
+	if (auto* K = C->FindComponentByClass<UKitFilo>()) K->bPasajero = false;
+	if (auto* Anim = C->GetMesh()->GetAnimInstance(); Anim && S.Gesto.IsValid()) Anim->Montage_Stop(.18f, S.Gesto.Get());
+	if (bMover)
+	{
+		FVector Silla, Pie;
+		float Rumbo;
+		LugarSitio(S.Sitio, Silla, Rumbo, Pie);
+		Pie = GetActorTransform().TransformPosition(FVector(Pie.X, Pie.Y, Silla.Z + C->GetSimpleCollisionHalfHeight() + 4));
+		if (!C->TeleportTo(Pie, C->GetActorRotation())) C->SetActorLocation(Pie, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	auto* Mov = C->GetCharacterMovement();
+	Mov->StopMovementImmediately();
+	if (Mov->MovementMode == MOVE_None) Mov->SetMovementMode(MOVE_Falling);
+	UE_LOG(LogTemp, Display, TEXT("SILLA de_pie sitio=%d movido=%d red=%d"), S.Sitio, bMover, int32(GetNetMode()));
+}
+
+void AVisitasJE::CuidarSillas()
+{
+	for (int32 I = Sentados.Num() - 1; I >= 0; --I)
+	{
+		const ACharacter* C = Sentados[I].Quien.Get();
+		const auto* K = C ? C->FindComponentByClass<UKitFilo>() : nullptr;
+		if (!K || K->EstaMuerto() || !K->bPasajero || FVector::Dist(C->GetActorLocation(), Sentados[I].Donde) > 60) Soltar(I, false);
+	}
 }
 
 void AVisitasJE::Decidir(float Dt, bool bAbierto)
