@@ -91,7 +91,7 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 21:35 (UTC-4) · `main` está en `4cff733`_
+_Actualizado: 27-dic-2026, 22:05 (UTC-4) · `main` está en `4cff733`_
 
 ## En curso o esperando a Jean
 
@@ -100,7 +100,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`4cff733`) | `JuegoVeta9-Prueba` | Lista, instalada por el actualizador a las 21:27. Lleva el sonido de la mina. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
-| Prueba larga de 30 minutos | `4cff733`, versión de prueba empaquetada | `Juego_De_Jean_Erick/Saved/NR` | En marcha hasta cerca de las 22:05, con dos juegos abiertos desde nuestra copia. No toca `JuegoVeta9-Prueba`. Por favor, no cierres esos juegos. |
+| Guía para jugadores nuevos en solitario | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: una línea con el siguiente paso y un marcador en pantalla con la distancia, durante el primer ciclo de cuota. |
 | Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
 | Actualización automática del juego de escritorio | en `main` (`Tools/ActualizarJuego.ps1`) | `SuspiciousGoodsUpdater` | **Encendida.** Ya instaló en la carpeta real. Falta ver una actualización completa iniciada por el horario y no a mano. Ver el apartado de abajo. |
 
@@ -110,6 +110,7 @@ No estamos empaquetando nada para `JuegoVeta9-Prueba`. El actualizador se encarg
 |---|---|
 | Medida con las arañas | `PruebaPelea.inl` (solo una opción de prueba, `-PeleaAranas`) |
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
+| Guía para jugadores nuevos | `GuiaInicio.inl` (nuevo), `PruebaPartida.inl`, `Sistema/LEEME.md`. Solo una parte: `NaveTiendaBlockout.*` (la función de la guía y su `#include`), `HudFilo.*` (lista de objetivos y marcador, no `SObjetoJE`), `TextosEN.inl` (filas propias) |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI` y `Saved/NR`) y todas las `JuegoVeta9*` |
 
 El código sin ruta está en `Source/JeanErick/`.
@@ -146,6 +147,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 27-dic | Prueba larga de 30 minutos en una versión empaquetada, sin cambios en el juego: 13 vueltas completas, dos paseos de 10 minutos por la mina y peleas con los dos personajes. Ningún error que corregir | sobre `4cff733` | |
 | 27-dic | Más tensión en la mina: llamadas de criaturas a lo lejos y silencio antes de un ataque. También entró el script del actualizador, con su apartado en `CLAUDE.md`. Probado en ese commit: compilación y `-PruebaPartida` con teclado en español y con mando simulado en inglés. Falta que alguien juzgue el volumen de oído | `24eea65` | `TensionJE.*`, `Sistema/LEEME.md` |
 | 27-dic | Los iconos de habilidades, el aviso del inventario, el pie del menú y el terminal de la nave muestran los botones del mando cuando se usa uno. Probado: compilación y `-PruebaPartida` con mando simulado en español y en inglés, y con teclado. Sin probar: un mando real | `fa31cee` | `MandoJE.*` |
 | 27-dic | Huso, Viuda y Nahra rehechas. La vida y el daño quedan igual. Probado en `main`: compilación, partida completa, cueva de la jefa, combate, panel F7 y dos jugadores con el veneno de Nahra. Con tus impactos (`acdc501`) no encontramos problemas en la cueva, el panel F7 ni con dos jugadores. Sin medir: cuadros por segundo con los modelos nuevos | `4776700` | `Arte/Aracnidas`, `Arte/Minas/Aracnidos/LEEME.md` |
