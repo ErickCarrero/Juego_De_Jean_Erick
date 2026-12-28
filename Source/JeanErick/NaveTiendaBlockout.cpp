@@ -1228,7 +1228,11 @@ void ANaveTiendaBlockout::ActualizarClientes(float DeltaSeconds)
 		// Algunos clientes no vienen a comprar: vienen a dejarle un encargo al empleado.
 		// Al abrir sin ofertas, el primer visitante trae un encargo. Respeta las tiendas sin encargos.
 		const bool PrimerEncargo = Clientes.IsEmpty() && !Contratos.ContainsByPredicate([](const FContratoNave& C){ return !C.bCumplido; });
-		return Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f && (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
+		// Con algo a la venta, nunca dos seguidos: tres encargos al hilo pueden retrasar mucho la primera venta.
+		bool bHayVenta = false;
+		for (int32 i = 0; i < NumExhibidores(); ++i) bHayVenta |= EnVenta[i].IsValid() && !Reservado[i];
+		bUltimoEncargo = (PrimerEncargo || !(bUltimoEncargo && bHayVenta)) && Empleado.IsValid() && HayEspacioEncargo() && ProbabilidadEncargo > 0.f && (PrimerEncargo || FMath::FRand() < ProbabilidadEncargo);
+		return bUltimoEncargo;
 	};
 	if (Visitas)
 	{

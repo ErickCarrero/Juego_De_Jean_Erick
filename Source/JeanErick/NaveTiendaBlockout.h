@@ -574,6 +574,7 @@ private:
 	TArray<TWeakObjectPtr<AClienteNave>> FilaCaja;
 	TArray<TWeakObjectPtr<AClienteNave>> Clientes;
 	float TiempoProximoCliente = 6.f;
+	bool bUltimoEncargo = false; // el último en llegar vino a dejar un encargo
 	TWeakObjectPtr<AClienteNave> Empleado;
 	// ---------- Nave (base del jugador, aparte de la tienda) ----------
 	TWeakObjectPtr<ANaveBase> Base;
