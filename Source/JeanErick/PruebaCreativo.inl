@@ -53,7 +53,7 @@ void UCreativoJE::Prueba()
 		if (!Mallas.IsValidIndex(Cual)) { PasoPrueba = 10; return; }
 		UStaticMeshComponent* C = nullptr;
 		for (TActorIterator<AActor> A(GetWorld()); A && !C; ++A)
-			A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* X) { if (X->GetStaticMesh() && X->GetStaticMesh()->GetName() == Mallas[Cual] && !X->ComponentHasTag(Marca)) C = X; });
+			A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* X) { if (X->GetStaticMesh() && X->GetStaticMesh()->GetName() == Mallas[Cual] && !X->ComponentHasTag(MarcaCreativo)) C = X; });
 		const double T0 = FPlatformTime::Seconds();
 		const auto I = C ? IslasJE::De(C->GetStaticMesh()) : nullptr;
 		Ver_(TEXT("separar"), I.IsValid());
@@ -225,7 +225,7 @@ void UCreativoJE::Prueba()
 		if (!Pasa(.8f)) return;
 		Salir();
 		{
-			const auto* P = GetWorld()->GetFirstPlayerController()->GetPawn();
+			const APawn* P = GetWorld()->GetFirstPlayerController()->GetPawn();
 			Ver_(TEXT("salir"), !bActivo && P && !P->IsHidden() && !UInterfazJE::HayMenu(this));
 		}
 		break;

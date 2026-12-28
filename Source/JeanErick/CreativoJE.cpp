@@ -40,18 +40,18 @@
 
 namespace
 {
-	const FName Marca(TEXT("JECreativo"));
-	constexpr double Alcance = 30000.;
+	const FName MarcaCreativo(TEXT("JECreativo"));
+	constexpr double AlcanceCreativo = 30000.;
 
-	FString Num(const FVector& V, int32 Dec = 2) { return FString::Printf(TEXT("%.*f,%.*f,%.*f"), Dec, V.X, Dec, V.Y, Dec, V.Z); }
-	FString Num(const FTransform& T)
+	FString NumCreativo(const FVector& V, int32 Dec = 2) { return FString::Printf(TEXT("%.*f,%.*f,%.*f"), Dec, V.X, Dec, V.Y, Dec, V.Z); }
+	FString NumCreativo(const FTransform& T)
 	{
 		// Un cuaternion y su opuesto son el mismo giro: se escribe siempre igual.
 		FQuat Q = T.GetRotation();
 		if (Q.W < 0) Q = -Q;
-		return FString::Printf(TEXT("%s,%.6f,%.6f,%.6f,%.6f,%s"), *Num(T.GetLocation(), 3), Q.X, Q.Y, Q.Z, Q.W, *Num(T.GetScale3D(), 4));
+		return FString::Printf(TEXT("%s,%.6f,%.6f,%.6f,%.6f,%s"), *NumCreativo(T.GetLocation(), 3), Q.X, Q.Y, Q.Z, Q.W, *NumCreativo(T.GetScale3D(), 4));
 	}
-	bool Leidos(const FString& S, TArray<double>& N, int32 Cuantos)
+	bool LeidosCreativo(const FString& S, TArray<double>& N, int32 Cuantos)
 	{
 		TArray<FString> P;
 		S.ParseIntoArray(P, TEXT(","));
@@ -64,24 +64,24 @@ namespace
 		}
 		return N.Num() == Cuantos;
 	}
-	bool Leer(const FString& S, FTransform& T)
+	bool LeerCreativo(const FString& S, FTransform& T)
 	{
 		TArray<double> N;
-		if (!Leidos(S, N, 10)) return false;
+		if (!LeidosCreativo(S, N, 10)) return false;
 		// Los decimales leidos se dejan tal cual: la clave de la pieza sale del mismo texto.
 		FQuat Q(N[3], N[4], N[5], N[6]);
 		if (FMath::Abs(Q.SizeSquared() - 1.) > 1e-4) Q = Q.GetNormalized();
 		T = FTransform(Q, FVector(N[0], N[1], N[2]), FVector(N[7], N[8], N[9]));
 		return true;
 	}
-	bool Leer(const FString& S, FVector& V)
+	bool LeerCreativo(const FString& S, FVector& V)
 	{
 		TArray<double> N;
-		if (!Leidos(S, N, 3)) return false;
+		if (!LeidosCreativo(S, N, 3)) return false;
 		V = FVector(N[0], N[1], N[2]);
 		return true;
 	}
-	bool Igual(const FTransform& A, const FTransform& B, double Cm = .5)
+	bool IgualCreativo(const FTransform& A, const FTransform& B, double Cm = .5)
 	{
 		return A.GetLocation().Equals(B.GetLocation(), Cm) && A.GetScale3D().Equals(B.GetScale3D(), .002)
 			&& A.GetRotation().AngularDistance(B.GetRotation()) < .002;
@@ -89,7 +89,7 @@ namespace
 	FTransform EnDueno(const FTransform& Mundo, const AActor* A) { return A ? Mundo.GetRelativeTransform(A->GetActorTransform()) : Mundo; }
 	FTransform EnMundo(const FTransform& Rel, const AActor* A) { return A ? Rel * A->GetActorTransform() : Rel; }
 	bool Bloquea(const UPrimitiveComponent* C) { return C->IsQueryCollisionEnabled() && C->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block; }
-	FString T(const TCHAR* ES, const TCHAR* EN) { return IdiomaJE::Ingles() ? EN : ES; }
+	FString TxtCreativo(const TCHAR* ES, const TCHAR* EN) { return IdiomaJE::Ingles() ? EN : ES; }
 
 	/** Forma de la caja parecida: la pared invisible que corresponde a una pieza visible. */
 	bool Gemelas(const FBox& A, const FBox& B)
@@ -107,19 +107,19 @@ namespace
 
 bool FCambioJE::Nulo() const
 {
-	return !bCopia && !bBorrado && !bColor && Solido < 0 && Igual(Pose, Base, .01);
+	return !bCopia && !bBorrado && !bColor && Solido < 0 && IgualCreativo(Pose, Base, .01);
 }
 
 FString FCambioJE::Fuente() const
 {
-	return FString::Printf(TEXT("%s|%s|%s|%s"), *Clase, *Num(PosDueno, 0), *Malla, *Num(Base));
+	return FString::Printf(TEXT("%s|%s|%s|%s"), *Clase, *NumCreativo(PosDueno, 0), *Malla, *NumCreativo(Base));
 }
 
 FString FCambioJE::Linea() const
 {
-	return FString::Join(TArray<FString>{ Id, Clase, Num(PosDueno, 0), Malla, Num(Base), Num(IslaCentro), Num(IslaTamano), FString::FromInt(Tris),
-		bCopia ? TEXT("copia") : TEXT("-"), bBorrado ? TEXT("quitada") : TEXT("-"), Num(Pose),
-		bColor ? Num(FVector(Color.R, Color.G, Color.B), 4) : FString(TEXT("-")), FString::FromInt(Solido) }, TEXT("\t"));
+	return FString::Join(TArray<FString>{ Id, Clase, NumCreativo(PosDueno, 0), Malla, NumCreativo(Base), NumCreativo(IslaCentro), NumCreativo(IslaTamano), FString::FromInt(Tris),
+		bCopia ? TEXT("copia") : TEXT("-"), bBorrado ? TEXT("quitada") : TEXT("-"), NumCreativo(Pose),
+		bColor ? NumCreativo(FVector(Color.R, Color.G, Color.B), 4) : FString(TEXT("-")), FString::FromInt(Solido) }, TEXT("\t"));
 }
 
 bool FCambioJE::Leer(const FString& Linea, FCambioJE& C)
@@ -136,10 +136,10 @@ bool FCambioJE::Leer(const FString& Linea, FCambioJE& C)
 	if (C.bColor = P[11] != TEXT("-"); C.bColor)
 	{
 		FVector V;
-		if (!::Leer(P[11], V)) return false;
+		if (!LeerCreativo(P[11], V)) return false;
 		C.Color = FLinearColor(V.X, V.Y, V.Z);
 	}
-	return ::Leer(P[2], C.PosDueno) && ::Leer(P[4], C.Base) && ::Leer(P[5], C.IslaCentro) && ::Leer(P[6], C.IslaTamano) && ::Leer(P[10], C.Pose);
+	return LeerCreativo(P[2], C.PosDueno) && LeerCreativo(P[4], C.Base) && LeerCreativo(P[5], C.IslaCentro) && LeerCreativo(P[6], C.IslaTamano) && LeerCreativo(P[10], C.Pose);
 }
 
 FString DisenoJE::RutaJuego() { return FPaths::ProjectContentDir() / TEXT("Diseno/Mapa.txt"); }
@@ -270,7 +270,7 @@ void UCreativoJE::Contar()
 		++Actores.FindOrAdd(A->GetClass()->GetFName());
 		A->ForEachComponent<UStaticMeshComponent>(false, [this](UStaticMeshComponent* C)
 		{
-			if (C->GetStaticMesh() && !C->ComponentHasTag(Marca)) Usos.FindOrAdd(C->GetStaticMesh()) += C->IsA<UInstancedStaticMeshComponent>() ? 2 : 1;
+			if (C->GetStaticMesh() && !C->ComponentHasTag(MarcaCreativo)) Usos.FindOrAdd(C->GetStaticMesh()) += C->IsA<UInstancedStaticMeshComponent>() ? 2 : 1;
 		});
 	}
 }
@@ -334,7 +334,7 @@ void UCreativoJE::Buscar()
 		for (TActorIterator<AActor> A(GetWorld()); A; ++A)
 			A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* C)
 			{
-				if (!C->IsRegistered() || C->ComponentHasTag(Marca) || !PorMalla.Contains(C->GetStaticMesh())) return;
+				if (!C->IsRegistered() || C->ComponentHasTag(MarcaCreativo) || !PorMalla.Contains(C->GetStaticMesh())) return;
 				TArray<TPair<FString, const FCambioJE*>> Candidatos;
 				PorMalla.MultiFind(C->GetStaticMesh(), Candidatos);
 				for (const auto& Par : Candidatos)
@@ -349,11 +349,11 @@ void UCreativoJE::Buscar()
 						{
 							FTransform W;
 							Varias->GetInstanceTransform(I, W, true);
-							if (Igual(EnDueno(W, *A), X.Base, 1.)) Inst = I;
+							if (IgualCreativo(EnDueno(W, *A), X.Base, 1.)) Inst = I;
 						}
 						if (Inst == INDEX_NONE) continue;
 					}
-					else if (!Igual(EnDueno(C->GetComponentTransform(), *A), X.Base, 1.)) continue;
+					else if (!IgualCreativo(EnDueno(C->GetComponentTransform(), *A), X.Base, 1.)) continue;
 					FFuente& F = Fuentes.Add(Par.Key);
 					F.Comp = C;
 					F.Instancia = Inst;
@@ -386,7 +386,7 @@ int32 UCreativoJE::IslaDe(const FIslasMalla& I, const FCambioJE& C, const TSet<i
 UStaticMeshComponent* UCreativoJE::Nuevo(AActor* Dueno, UStaticMesh* Malla)
 {
 	auto* C = NewObject<UStaticMeshComponent>(Dueno, NAME_None, RF_Transient);
-	C->ComponentTags.Add(Marca);
+	C->ComponentTags.Add(MarcaCreativo);
 	C->SetMobility(EComponentMobility::Movable);
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetStaticMesh(Malla);
@@ -557,7 +557,7 @@ void UCreativoJE::AplicarTrozos(FFuente& F, const TArray<const FCambioJE*>& List
 		}
 		if (C->bBorrado) continue;
 		// Las copias enteras van solas; las islas con el mismo cambio, juntas.
-		const FString Clave = Isla == INDEX_NONE ? C->Id : FString::Printf(TEXT("%d %s %s %d"), C->bCopia, *Num(C->Pose), C->bColor ? *C->Color.ToString() : TEXT("-"), C->Solido);
+		const FString Clave = Isla == INDEX_NONE ? C->Id : FString::Printf(TEXT("%d %s %s %d"), C->bCopia, *NumCreativo(C->Pose), C->bColor ? *C->Color.ToString() : TEXT("-"), C->Solido);
 		int32& N = Donde.FindOrAdd(Clave, INDEX_NONE);
 		if (N == INDEX_NONE)
 		{
@@ -635,7 +635,7 @@ void UCreativoJE::Choques()
 		A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* C)
 		{
 			UStaticMesh* M = C->GetStaticMesh();
-			if (!M || C->ComponentHasTag(Marca) || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision || !Separable(C)) return;
+			if (!M || C->ComponentHasTag(MarcaCreativo) || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision || !Separable(C)) return;
 			const FFuente* Propia = nullptr;
 			for (const auto& Par : Fuentes) if (Par.Value.Comp == C) Propia = &Par.Value;
 			TSet<int32> Fuera;
@@ -726,11 +726,11 @@ void UCreativoJE::Vigilar()
 			if (X.Comp.IsValid() && !F.bBorrada && X.Comp->IsVisible() != F.Comp->IsVisible()) X.Comp->SetVisibility(F.Comp->IsVisible());
 		if (!F.bEntera || F.Instancia != INDEX_NONE || F.bAnimada) continue;
 		if (F.bBorrada && F.Comp->IsVisible()) F.Comp->SetVisibility(false);
-		if (Igual(EnDueno(F.Comp->GetComponentTransform(), F.Dueno.Get()), F.Puesto, 1.)) { F.Pisadas = 0; continue; }
+		if (IgualCreativo(EnDueno(F.Comp->GetComponentTransform(), F.Dueno.Get()), F.Puesto, 1.)) { F.Pisadas = 0; continue; }
 		if (++F.Pisadas > 3)
 		{
 			F.bAnimada = true;
-			Mensaje = T(TEXT("Esa pieza la mueve el juego: se puede pintar o quitar, pero no mover."), TEXT("The game itself moves that part: you can paint or remove it, but not move it."));
+			Mensaje = TxtCreativo(TEXT("Esa pieza la mueve el juego: se puede pintar o quitar, pero no mover."), TEXT("The game itself moves that part: you can paint or remove it, but not move it."));
 		}
 		else F.Comp->SetWorldTransform(EnMundo(F.Puesto, F.Dueno.Get()), false, nullptr, ETeleportType::TeleportPhysics);
 	}
@@ -769,7 +769,7 @@ UCreativoJE::FVista UCreativoJE::Mira() const
 bool UCreativoJE::Apuntar(FGolpe& G)
 {
 	const FVista V = Mira();
-	const FVector A = V.Desde, B = A + V.Dir * Alcance;
+	const FVector A = V.Desde, B = A + V.Dir * AlcanceCreativo;
 	auto Tocar = [&](UStaticMeshComponent* C, UStaticMesh* M, const FTransform& W, int32 Inst, const TSet<int32>* Sin, const FTrozo* Solo)
 	{
 		const FVector La = W.InverseTransformPosition(A), Lb = W.InverseTransformPosition(B);
@@ -825,7 +825,7 @@ bool UCreativoJE::Apuntar(FGolpe& G)
 	for (TActorIterator<AActor> Actor(GetWorld()); Actor; ++Actor)
 		Actor->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* C)
 		{
-			if (C->ComponentHasTag(Marca) || !Entra(C)) return;
+			if (C->ComponentHasTag(MarcaCreativo) || !Entra(C)) return;
 			const FBox Zona = C->Bounds.GetBox();
 			if (!Zona.Intersect(Tramo) || !FMath::LineBoxIntersection(Zona.ExpandBy(1.), A, B, B - A)) return;
 			const double Antes = G.T;
@@ -862,18 +862,18 @@ FCambioJE UCreativoJE::Describir(UStaticMeshComponent* C, int32 Instancia, int32
 	// Si ya se movio entera, la base es donde la puso el juego.
 	for (const auto& Par : Fuentes) if (Par.Value.Comp == C && Par.Value.Instancia == Instancia) D.Base = Par.Value.Base;
 	// Se guarda redondeada: la clave tiene que salir igual al leerla del archivo.
-	Leer(Num(D.Base), D.Base);
-	Leer(Num(D.PosDueno, 0), D.PosDueno);
+	LeerCreativo(NumCreativo(D.Base), D.Base);
+	LeerCreativo(NumCreativo(D.PosDueno, 0), D.PosDueno);
 	if (const auto I = Isla != INDEX_NONE ? IslasJE::De(C->GetStaticMesh()) : nullptr)
 	{
 		// Redondeado como en el archivo, para que se compare igual.
-		Leer(Num(FVector(I->Cajas[Isla].GetCenter())), D.IslaCentro);
-		Leer(Num(FVector(I->Cajas[Isla].GetSize())), D.IslaTamano);
+		LeerCreativo(NumCreativo(FVector(I->Cajas[Isla].GetCenter())), D.IslaCentro);
+		LeerCreativo(NumCreativo(FVector(I->Cajas[Isla].GetSize())), D.IslaTamano);
 		D.Tris = I->Tris(Isla);
 	}
-	else Leer(Num(C->GetStaticMesh()->GetBoundingBox().GetSize()), D.IslaTamano);
+	else LeerCreativo(NumCreativo(C->GetStaticMesh()->GetBoundingBox().GetSize()), D.IslaTamano);
 	D.Pose = D.Base;
-	D.Id = FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%d"), *D.Fuente(), *Num(D.IslaCentro), *Num(D.IslaTamano), D.Tris)).Left(16);
+	D.Id = FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%d"), *D.Fuente(), *NumCreativo(D.IslaCentro), *NumCreativo(D.IslaTamano), D.Tris)).Left(16);
 	return D;
 }
 
@@ -916,7 +916,7 @@ void UCreativoJE::Vecinas(const FBox& Zona, double Maximo, TArray<FString>& Fuer
 	for (TActorIterator<AActor> A(GetWorld()); A; ++A)
 		A->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* C)
 		{
-			if (C->ComponentHasTag(Marca) || !Entra(C) || !C->Bounds.GetBox().Intersect(Zona) || !Fundida(C)) return;
+			if (C->ComponentHasTag(MarcaCreativo) || !Entra(C) || !C->Bounds.GetBox().Intersect(Zona) || !Fundida(C)) return;
 			const auto I = IslasJE::De(C->GetStaticMesh(), false);
 			const FFuente* F = nullptr;
 			for (const auto& Par : Fuentes) if (Par.Value.Comp == C) F = &Par.Value;
@@ -949,10 +949,10 @@ TArray<FString> UCreativoJE::Objeto(const FGolpe& G)
 		if (!C || !C->Tris) return R;
 		const FTransform Junto = C->Pose.GetRelativeTransform(C->Base);
 		const FString Clase = C->Clase;
-		if (!Igual(C->Pose, C->Base, .01) || C->bCopia)
+		if (!IgualCreativo(C->Pose, C->Base, .01) || C->bCopia)
 			for (const auto& Par : Diseno)
 				if (Par.Value.Tris && Par.Value.bCopia == C->bCopia && Par.Value.Clase == Clase && !Par.Value.bBorrado
-					&& Igual(Par.Value.Pose.GetRelativeTransform(Par.Value.Base), Junto, .05)) R.AddUnique(Par.Key);
+					&& IgualCreativo(Par.Value.Pose.GetRelativeTransform(Par.Value.Base), Junto, .05)) R.AddUnique(Par.Key);
 		return R;
 	}
 	UStaticMeshComponent* C = G.Comp.Get();
@@ -1017,7 +1017,7 @@ FBox UCreativoJE::CajaElegida()
 FString UCreativoJE::Resumen() const
 {
 	const FCambioJE* C = Elegida();
-	if (!C) return T(TEXT("Nada elegido"), TEXT("Nothing selected"));
+	if (!C) return TxtCreativo(TEXT("Nada elegido"), TEXT("Nothing selected"));
 	FString N = FPaths::GetBaseFilename(C->Malla);
 	N.RemoveFromStart(TEXT("SM_"));
 	N.ReplaceInline(TEXT("_"), TEXT(" "));
@@ -1034,7 +1034,7 @@ void UCreativoJE::Marcar(TArray<FMarca>& Marcas, const TArray<FString>& Ids, con
 		const FCambioJE* C = Ver(Id);
 		UStaticMesh* M = C && !C->bBorrado ? FindObject<UStaticMesh>(nullptr, *C->Malla) : nullptr;
 		if (!M) continue;
-		FGrupo& G = Grupos.FindOrAdd(C->Fuente() + (C->Tris ? Num(C->Pose) : C->Id));
+		FGrupo& G = Grupos.FindOrAdd(C->Fuente() + (C->Tris ? NumCreativo(C->Pose) : C->Id));
 		G.Malla = M;
 		G.W = Sitio(*C);
 		if (C->Tris)
@@ -1232,7 +1232,7 @@ bool UCreativoJE::Colocar(const FString& Ruta)
 	Cursor(false);
 	const FVista V = Mira();
 	FGolpe G;
-	const bool bHay = Apuntar(G) && G.T * Alcance < 2500. + Lado * 2.;
+	const bool bHay = Apuntar(G) && G.T * AlcanceCreativo < 2500. + Lado * 2.;
 	FVector P = bHay ? G.Punto : V.Desde + V.Dir * (300. + Lado * 1.3);
 	P -= FVector(B.GetCenter().X, B.GetCenter().Y, B.Min.Z);
 	FCambioJE C;
@@ -1352,10 +1352,10 @@ bool UCreativoJE::Guardar(bool bPunto)
 			IFileManager::Get().FindFiles(Viejos, *(Historia / TEXT("*.txt")), true, false);
 			Viejos.Sort();
 			for (int32 I = 0; I < Viejos.Num() - 30; ++I) IFileManager::Get().Delete(*(Historia / Viejos[I]));
-			Mensaje = T(TEXT("Guardado en esta PC."), TEXT("Saved on this PC."));
+			Mensaje = TxtCreativo(TEXT("Guardado en esta PC."), TEXT("Saved on this PC."));
 		}
 	}
-	else Mensaje = T(TEXT("No se pudo guardar el diseño."), TEXT("Could not save the design."));
+	else Mensaje = TxtCreativo(TEXT("No se pudo guardar el diseño."), TEXT("Could not save the design."));
 	return Bien;
 }
 
@@ -1451,13 +1451,13 @@ FString UCreativoJE::EstadoEnvio() const
 {
 	switch (Envio)
 	{
-	case EEnvio::Enviando: return T(TEXT("Publicando el diseño..."), TEXT("Publishing the design..."));
+	case EEnvio::Enviando: return TxtCreativo(TEXT("Publicando el diseño..."), TEXT("Publishing the design..."));
 	case EEnvio::Llego:
 		return ChoquesEnvio ? JE_FORMATO("Publicado, menos %d piezas que otra persona cambió antes.", "Published, except %d parts that someone else changed first.", ChoquesEnvio)
-			: T(TEXT("Publicado. Entra en el juego de todos con la próxima actualización."), TEXT("Published. Everyone gets it with the next game update."));
-	case EEnvio::SinRed: return T(TEXT("No se publicó: sin conexión. Tu diseño sigue guardado aquí."), TEXT("Not published: no connection. Your design is still saved here."));
-	case EEnvio::SinPermiso: return T(TEXT("No se publicó: GitHub no lo aceptó. Revisa tu sesión de GitHub."), TEXT("Not published: GitHub did not accept it. Check your GitHub sign-in."));
-	case EEnvio::SinCarpeta: return T(TEXT("No se publicó: no encuentro la carpeta del proyecto en esta PC."), TEXT("Not published: the project folder was not found on this PC."));
+			: TxtCreativo(TEXT("Publicado. Entra en el juego de todos con la próxima actualización."), TEXT("Published. Everyone gets it with the next game update."));
+	case EEnvio::SinRed: return TxtCreativo(TEXT("No se publicó: sin conexión. Tu diseño sigue guardado aquí."), TEXT("Not published: no connection. Your design is still saved here."));
+	case EEnvio::SinPermiso: return TxtCreativo(TEXT("No se publicó: GitHub no lo aceptó. Revisa tu sesión de GitHub."), TEXT("Not published: GitHub did not accept it. Check your GitHub sign-in."));
+	case EEnvio::SinCarpeta: return TxtCreativo(TEXT("No se publicó: no encuentro la carpeta del proyecto en esta PC."), TEXT("Not published: the project folder was not found on this PC."));
 	default: return FString();
 	}
 }
@@ -1473,8 +1473,11 @@ TArray<UCreativoJE::FVersion> UCreativoJE::Versiones() const
 	{
 		// AAAAMMDD-HHMMSS.txt
 		const FString N = FPaths::GetBaseFilename(A);
-		FDateTime Hora;
-		if (N.Len() != 15 || !FDateTime::ParseExact(N, TEXT("%Y%m%d-%H%M%S"), Hora)) continue;
+		if (N.Len() != 15) continue;
+		auto Parte = [&N](int32 De, int32 Largo) { return FCString::Atoi(*N.Mid(De, Largo)); };
+		const int32 A4 = Parte(0, 4), Mes = Parte(4, 2), Dia = Parte(6, 2), H = Parte(9, 2), Min = Parte(11, 2), Seg = Parte(13, 2);
+		if (!FDateTime::Validate(A4, Mes, Dia, H, Min, Seg, 0)) continue;
+		const FDateTime Hora(A4, Mes, Dia, H, Min, Seg);
 		DisenoJE::FMapa M;
 		if (DisenoJE::Cargar(Historia / A, M)) R.Add({ Historia / A, Hora, M.Num() });
 	}
@@ -1503,7 +1506,7 @@ void UCreativoJE::Restaurar(const FString& Archivo)
 	Seleccion.Reset();
 	Buscar();
 	Aplicar(Claves);
-	Mensaje = T(TEXT("Diseño anterior recuperado. Publica si también lo quieres en el juego."), TEXT("Earlier design restored. Publish if you also want it in the game."));
+	Mensaje = TxtCreativo(TEXT("Diseño anterior recuperado. Publica si también lo quieres en el juego."), TEXT("Earlier design restored. Publish if you also want it in the game."));
 }
 
 // =====================================================================
@@ -1799,7 +1802,7 @@ void UCreativoJE::Volar(float Dt)
 void UCreativoJE::MoverCuerpo()
 {
 	auto* PC = GetWorld()->GetFirstPlayerController();
-	auto* P = PC ? PC->GetPawn() : nullptr;
+	APawn* P = PC ? PC->GetPawn() : nullptr;
 	auto* K = P ? P->FindComponentByClass<UKitFilo>() : nullptr;
 	if (!K) { PedirSalir(); return; }
 	FVector D = Lugar;

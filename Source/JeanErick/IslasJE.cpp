@@ -11,8 +11,8 @@
 namespace
 {
 	using FIslasPtr = TSharedPtr<const FIslasMalla>;
-	TMap<TWeakObjectPtr<UStaticMesh>, FIslasPtr> Hechas;
-	TMap<TWeakObjectPtr<UStaticMesh>, TFuture<FIslasPtr>> Haciendo;
+	TMap<TWeakObjectPtr<UStaticMesh>, FIslasPtr> IslasHechas;
+	TMap<TWeakObjectPtr<UStaticMesh>, TFuture<FIslasPtr>> IslasHaciendo;
 
 	const FStaticMeshLODResources* Lod0(const UStaticMesh* M)
 	{
@@ -138,29 +138,29 @@ bool IslasJE::Legible(const UStaticMesh* M)
 
 void IslasJE::Preparar(UStaticMesh* M)
 {
-	if (!M || Hechas.Contains(M) || Haciendo.Contains(M) || !Legible(M)) return;
+	if (!M || IslasHechas.Contains(M) || IslasHaciendo.Contains(M) || !Legible(M)) return;
 	// La malla no se descarga mientras el hilo la lee.
-	Haciendo.Add(M, Async(EAsyncExecution::ThreadPool, [L = Lod0(M)]() { return Calcular(*L); }));
+	IslasHaciendo.Add(M, Async(EAsyncExecution::ThreadPool, [L = Lod0(M)]() { return Calcular(*L); }));
 }
 
 TSharedPtr<const FIslasMalla> IslasJE::De(UStaticMesh* M, bool bEsperar)
 {
 	if (!M) return nullptr;
-	if (const FIslasPtr* Ya = Hechas.Find(M)) return *Ya;
+	if (const FIslasPtr* Ya = IslasHechas.Find(M)) return *Ya;
 	Preparar(M);
-	TFuture<FIslasPtr>* F = Haciendo.Find(M);
+	TFuture<FIslasPtr>* F = IslasHaciendo.Find(M);
 	if (!F || (!bEsperar && !F->IsReady())) return nullptr;
 	const FIslasPtr R = F->Get();
-	Haciendo.Remove(M);
-	Hechas.Add(M, R);
+	IslasHaciendo.Remove(M);
+	IslasHechas.Add(M, R);
 	return R;
 }
 
 void IslasJE::Vaciar()
 {
-	for (auto& Par : Haciendo) Par.Value.Wait();
-	Haciendo.Reset();
-	Hechas.Reset();
+	for (auto& Par : IslasHaciendo) Par.Value.Wait();
+	IslasHaciendo.Reset();
+	IslasHechas.Reset();
 }
 
 void IslasJE::Muestra(const UStaticMesh* M, const FIslasMalla& Islas, int32 Isla, int32 Maximo, TArray<FVector3f>& Fuera)

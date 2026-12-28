@@ -12,7 +12,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 
-static const FButtonStyle Limpio = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource())
+static const FButtonStyle LimpioCreativo = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource())
 	.SetDisabled(FSlateNoResource()).SetNormalPadding(0).SetPressedPadding(0);
 
 #include "CreativoLista.inl"
@@ -32,7 +32,7 @@ void SCreativoPanel::VerColocables()
 		const FString Nombre = EN ? X.EN : X.ES;
 		// Al buscar se mira en todos los grupos.
 		if (Busca.IsEmpty() ? X.Grupo != Grupo : !Nombre.Contains(Busca)) continue;
-		ListaColocar->AddSlot()[SNew(SButton).IsFocusable(false).ButtonStyle(&Limpio).ContentPadding(0)
+		ListaColocar->AddSlot()[SNew(SButton).IsFocusable(false).ButtonStyle(&LimpioCreativo).ContentPadding(0)
 			.OnClicked_Lambda([this, Ruta = FString(X.Ruta)]() { if (M.IsValid()) M->Colocar(Ruta); return FReply::Handled(); })
 			[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(FLinearColor(.029f, .055f, .082f)).Padding(FMargin(9, 5))
 				[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Claro).Text(FText::FromString(Nombre))]]];
@@ -51,7 +51,7 @@ void SCreativoPanel::VerVersiones(bool Si)
 	for (int32 I = 0; I < FMath::Min(V.Num(), 12); ++I)
 	{
 		const FString Hora = V[I].Hora.ToString(IdiomaJE::Ingles() ? TEXT("%m/%d  %H:%M") : TEXT("%d/%m  %H:%M"));
-		ListaVersiones->AddSlot().AutoHeight().Padding(2)[SNew(SButton).IsFocusable(false).ButtonStyle(&Limpio).ContentPadding(0)
+		ListaVersiones->AddSlot().AutoHeight().Padding(2)[SNew(SButton).IsFocusable(false).ButtonStyle(&LimpioCreativo).ContentPadding(0)
 			.OnClicked_Lambda([this, Archivo = V[I].Archivo]() { if (M.IsValid()) M->Restaurar(Archivo); VerVersiones(false); return FReply::Handled(); })
 			[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(FLinearColor(.029f, .055f, .082f)).Padding(FMargin(10, 5))
 				[SNew(STextBlock).Font(Letra(12)).ColorAndOpacity(Claro).Text(FText::FromString(Hora + TEXT("   ") + JE_FORMATO("%d cambios", "%d changes", V[I].Cambios)))]]];
@@ -69,7 +69,7 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 
 	auto Bot = [&](TAttribute<FText> Nombre, TFunction<void()> Fn, TFunction<bool()> Si = nullptr)
 	{
-		auto B = SNew(SButton).ButtonStyle(&Limpio).ContentPadding(0).IsFocusable(false).HAlign(HAlign_Fill)
+		auto B = SNew(SButton).ButtonStyle(&LimpioCreativo).ContentPadding(0).IsFocusable(false).HAlign(HAlign_Fill)
 			.OnClicked_Lambda([I, Fn]() { if (I.IsValid()) Fn(); return FReply::Handled(); });
 		TWeakPtr<SButton> W = B;
 		B->SetContent(SNew(SBorder).BorderImage(RedondoChico()).Padding(FMargin(8, 6)).HAlign(HAlign_Center)
@@ -125,7 +125,7 @@ void SCreativoPanel::Construct(const FArguments&, UCreativoJE* Modo)
 		TEXT("D96A9B"), TEXT("7C4FB3"), TEXT("3E63C9"), TEXT("3FA9D6"), TEXT("36C2A1"), TEXT("4E9E4A"), TEXT("9CC24A") })
 	{
 		const FLinearColor C(FColor::FromHex(H));
-		Paleta->AddSlot()[SNew(SButton).ButtonStyle(&Limpio).ContentPadding(0).IsFocusable(false)
+		Paleta->AddSlot()[SNew(SButton).ButtonStyle(&LimpioCreativo).ContentPadding(0).IsFocusable(false)
 			.OnClicked_Lambda([this, I, C]() { Hsv = C.LinearRGBToHSV(); if (I.IsValid()) I->Pintar(&C); return FReply::Handled(); })
 			[SNew(SBox).WidthOverride(34).HeightOverride(26)[SNew(SBorder).BorderImage(RedondoChico()).BorderBackgroundColor(C)]]];
 	}
