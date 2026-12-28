@@ -1351,6 +1351,35 @@ void UInterfazJE::PrepararPrueba()
 		});
 		En(2.8f,[Foto](){ Foto(TEXT("A01_seleccion")); });
 		En(3.1f,[this](){PedirJugar();});
+		if(HayParametro(TEXT("PruebaLineaArcher")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
+		{
+			auto Poste=MakeShared<TWeakObjectPtr<UBoxComponent>>();
+			auto Medir=[Kit,Foto](bool Esperado){
+				if(!Kit()) return;
+				FVector2D B(-1,-1),E(-1,-1);
+				bool L=false,T=false;
+				const bool Activa=Kit()->IndicadoresArcher(B,E,L,T);
+				UE_LOG(LogTemp,Display,TEXT("LINEA_QA tapado=%d ok=%d"),int(T),int(Activa && T==Esperado && Kit()->TensionArco()>0));
+				Foto(Esperado?TEXT("Poste"):TEXT("Libre"));
+			};
+			En(3.8f,[Kit,Poste,this](){
+				if(!Kit()) return;
+				auto* C=Kit()->Personaje();
+				auto* Caja=NewObject<UBoxComponent>(GetWorld()->SpawnActor<AActor>());
+				Caja->SetBoxExtent(FVector(8,165,180));
+				Caja->SetCollisionProfileName(TEXT("BlockAll"));
+				Caja->SetWorldLocationAndRotation(C->GetActorLocation()+C->GetActorForwardVector()*135,C->GetActorRotation());
+				Caja->RegisterComponent();
+				*Poste=Caja;
+				Kit()->bPruebaLigero=true;
+			});
+			En(4.8f,[Medir](){Medir(true);});
+			En(5.2f,[Poste](){if(Poste->IsValid()) Poste->Get()->SetCollisionEnabled(ECollisionEnabled::NoCollision);});
+			En(5.6f,[Medir](){Medir(false);});
+			En(6.f,[Kit](){if(Kit()) Kit()->bPruebaLigero=false;});
+			En(6.7f,[this](){PedirSalir();});
+			return;
+		}
 		if(HayParametro(TEXT("PruebaCarcaj")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 		{
 			auto Pulsar=[this](bool Abajo){

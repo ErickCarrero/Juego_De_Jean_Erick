@@ -231,7 +231,7 @@ public:
 	bool BlancoVisual(FVector& Punto) const;
 	float TensionArco() const { return CargaArco; }
 	float TiempoCenit() const { return FMath::Max(0.f,FinCenit-Reloj); }
-	bool IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia) const;
+	bool IndicadoresArcher(FVector2D& Blanco,FVector2D& Especial,bool& Lluvia,bool& Tapado) const;
 	bool EnGuardia() const { return bGuardia; }
 	bool EnArmas() const { return SinUsarKatana <= TiempoParaEnvainar; }
 	float GestoVaina() const

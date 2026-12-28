@@ -234,8 +234,8 @@ namespace
 			const float F = K->ProgresoFoco();
 			const float Pulso = K->PulsoContacto();
 			FVector2D Blanco(-1,-1),Especial(-1,-1);
-			bool Lluvia=false;
-			const bool Mira=K->EsArcher() && K->IndicadoresArcher(Blanco,Especial,Lluvia);
+			bool Lluvia=false,Tapado=false;
+			const bool Mira=K->EsArcher() && K->IndicadoresArcher(Blanco,Especial,Lluvia,Tapado);
 			const float Herida=K->PulsoHerida();
 			if (!Mira && F <= 0.f && Pulso <= 0.f && Herida<=0) return Capa;
 			const FVector2f Centro = FVector2f(G.GetLocalSize())*.5f;
@@ -272,10 +272,18 @@ namespace
 			{
 				const float Restante=K->TiempoCenit();
 				const bool Aire=Restante>0.f;
-				const FLinearColor Tinta=Blanco.X>=0 ? Oro : (Aire ? EstiloUI::Cian : FLinearColor::White);
+				const FLinearColor Tinta=Tapado ? FLinearColor(1.f,.19f,.055f) : Blanco.X>=0 ? Oro : (Aire ? EstiloUI::Cian : FLinearColor::White);
 				const float Rayo=FMath::Lerp(16.f,10.f,K->TensionArco());
-				FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(10,10),FSlateLayoutTransform(Centro-FVector2f(5,5))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,FLinearColor::Black);
-				FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(6,6),FSlateLayoutTransform(Centro-FVector2f(3,3))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,Tinta);
+				if(Tapado)
+				{
+					Trazo({Centro-FVector2f(5,5),Centro+FVector2f(5,5)},Tinta);
+					Trazo({Centro-FVector2f(-5,5),Centro+FVector2f(-5,5)},Tinta);
+				}
+				else
+				{
+					FSlateDrawElement::MakeBox(E,Capa,G.ToPaintGeometry(FVector2f(10,10),FSlateLayoutTransform(Centro-FVector2f(5,5))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,FLinearColor::Black);
+					FSlateDrawElement::MakeBox(E,Capa+1,G.ToPaintGeometry(FVector2f(6,6),FSlateLayoutTransform(Centro-FVector2f(3,3))),EstiloUI::RedondoChico(),ESlateDrawEffect::None,Tinta);
+				}
 				for(float Signo : {-1.f,1.f})
 				{
 					const FVector2f P=Centro+FVector2f(Signo*Rayo,0);
