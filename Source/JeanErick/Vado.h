@@ -24,7 +24,7 @@ namespace VadoJE
 	constexpr float VidaPuerta=6.f;
 	constexpr float RecargaPuerta=12.f;
 	/** Tamano de la puerta: el aro mide un metro a escala 1. */
-	constexpr float TamPuerta=2.05f;
+	constexpr float TamPuerta=2.6f;	// 1,4 veces Vado, como en la lamina
 	constexpr float DanoCruce=140.f;
 	constexpr float RadioCruce=320.f;
 	constexpr float AlcanceCruce=1400.f;

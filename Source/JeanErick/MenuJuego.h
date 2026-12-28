@@ -64,7 +64,9 @@ private:
 	TSharedRef<SWidget> CrearPrincipal();
 	TSharedRef<SWidget> CrearRed();
 	TSharedRef<SWidget> CrearDificultad();
-	bool Anfitrion=true,PorEpic=true,ArcherRed=false,ClaseManual=false;
+	bool Anfitrion=true,PorEpic=true,ClaseManual=false;
+	/** 0 Filo, 1 Archer, 2 Vado. */
+	int32 ClaseRed=0;
 	int32 IndiceRed=0, SlotRed=1;
 	FString CodigoRed,AliasRed;
 	TSharedRef<SWidget> CrearPersonajes();

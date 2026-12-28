@@ -336,7 +336,7 @@ private:
 		if(Local.IsValid() && Local->GetWorld() && Local->GetWorld()->GetNetMode()!=NM_Standalone)
 		{
 			for(TActorIterator<AExploradorVeta> It(Local->GetWorld());It && Grupo.Num()<4;++It)
-				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Arquero ? 1 : 0);
+				if(IsValid(It->Cuerpo) && It->Cuerpo!=Local->GetOwner()) Grupo.Add(It->Papel);
 		}
 #if WITH_EDITOR
 		if(FParse::Param(FCommandLine::Get(),TEXT("PruebaIdioma")) && FParse::Param(FCommandLine::Get(),TEXT("SelectorCuatro")))

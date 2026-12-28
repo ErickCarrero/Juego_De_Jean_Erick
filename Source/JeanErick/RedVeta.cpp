@@ -132,6 +132,7 @@ namespace Patrulla
 #include "CocinaJE.inl"
 #include "RendimientoQA.inl"
 #include "PruebaPartidaRed.inl"
+#include "PruebaVadoRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -950,9 +951,9 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 		if(Alias.Len()>=16) break;
 	}
 	const FString Clase=UGameplayStatics::ParseOption(Options,TEXT("ClaseVeta"));
-	const bool Archer=Clase.IsEmpty() ? !PC->IsLocalController() : Clase==TEXT("Archer");
-	Selecciones.Add(PC,Archer);
-	if(Alias.IsEmpty()) Alias=Archer?TEXT("Archer"):TEXT("Filo");
+	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : 0;
+	Selecciones.Add(PC,Cual);
+	if(Alias.IsEmpty()) Alias=AExploradorVeta::NombreClase(Cual);
 	ChangeName(PC,Alias,false);
 	return Error;
 }
@@ -966,8 +967,9 @@ void APartidaVeta::PostLogin(APlayerController* NewPlayer)
 	Datos.Owner=NewPlayer;
 	auto* E=GetWorld()->SpawnActor<AExploradorVeta>(Datos);
 	E->EsInvitado=!NewPlayer->IsLocalController();
-	E->Arquero=E->EsInvitado;
-	Selecciones.RemoveAndCopyValue(NewPlayer,E->Arquero);
+	E->Papel=E->EsInvitado ? 1 : 0;
+	Selecciones.RemoveAndCopyValue(NewPlayer,E->Papel);
+	E->Arquero=E->Papel==1;
 	if(auto* Meta=IConsoleManager::Get().FindConsoleVariable(TEXT("je.CuotaInicial")))
 		E->MetaCuota=FMath::Clamp(Meta->GetInt(),1,1000000);
 	E->DificultadRed=uint8(DificultadJE::Indice());
@@ -994,6 +996,10 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Claves);
 	DOREPLIFETIME(AExploradorVeta,EsInvitado);
 	DOREPLIFETIME(AExploradorVeta,Arquero);
+	DOREPLIFETIME(AExploradorVeta,Papel);
+	DOREPLIFETIME(AExploradorVeta,PuertasVado);
+	DOREPLIFETIME(AExploradorVeta,Latido);
+	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
 	DOREPLIFETIME(AExploradorVeta,SaludMaxima);
 	DOREPLIFETIME(AExploradorVeta,EnRampaInicial);
@@ -1070,7 +1076,7 @@ void AExploradorVeta::VerBlink_Implementation(FVector_NetQuantize Inicio,FVector
 
 void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlanco,FVector_NetQuantize Inicio,FVector_NetQuantize Fin)
 {
-	if(!IsValid(Cuerpo) || Arquero) return;
+	if(!IsValid(Cuerpo) || !EsFilo()) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K) return;
 #if !UE_BUILD_SHIPPING
@@ -1114,9 +1120,60 @@ void AExploradorVeta::VerDesplazamiento_Implementation(bool Esquiva,bool ConBlan
 	K->CortePasoVisual(1.32f);
 }
 
+float AExploradorVeta::HoraServidor() const
+{
+	return GetWorld()->GetTimeSeconds()+(HasAuthority() ? 0.f : DesfaseHora);
+}
+
+void AExploradorVeta::VerLatido()
+{
+	// El pulso que menos tardo es el mas fiel: sube al instante y baja despacio.
+	const float D=Latido-GetWorld()->GetTimeSeconds();
+	DesfaseHora=!Latidos || D>DesfaseHora ? D : FMath::Lerp(DesfaseHora,D,.03f);
+	++Latidos;
+}
+
+void AExploradorVeta::VerVado_Implementation(const TArray<FTrazoVado>& Trazos)
+{
+	if(HasAuthority() || !Iniciado || !IsValid(Cuerpo)) return;
+	if(auto* K=Cuerpo->FindComponentByClass<UKitFilo>()) K->VerTrazosVado(Trazos);
+}
+
+void AExploradorVeta::LlevarVado_Implementation(FVector_NetQuantize10 Destino,FVector_NetQuantize10 Suelo,bool Caida,uint8 Salto)
+{
+	if(HasAuthority()) return;
+	if(auto* K=IsValid(Cuerpo) ? Cuerpo->FindComponentByClass<UKitFilo>() : nullptr) K->LlevadoVado(Destino,Suelo,Caida);
+	LlegoVado(Salto);
+}
+
+void AExploradorVeta::LlegoVado_Implementation(uint8 Salto)
+{
+	if(!EsperaSalto || Salto!=SaltoVado) return;
+	EsperaSalto=false;
+	Holgar(.4f,true);
+}
+
+void AExploradorVeta::Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida)
+{
+	++SaltoVado;
+	EsperaSalto=true;
+	// Hasta que avise que llego, sus pasos son de antes del salto: ni se corrigen ni se creen.
+	Holgar(1.5f,false);
+	LlevarVado(Destino,Suelo,Caida,SaltoVado);
+}
+
+void AExploradorVeta::Holgar(float Segundos,bool Creer)
+{
+	auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr;
+	if(!M || !HasAuthority()) return;
+	FinHolgura=FMath::Max(FinHolgura*(Creer && !EsperaSalto ? 0.f : 1.f),GetWorld()->GetTimeSeconds()+Segundos);
+	M->bIgnoreClientMovementErrorChecksAndCorrection=true;
+	M->bServerAcceptClientAuthoritativePosition=Creer && !EsperaSalto;
+}
+
 void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)
 {
-	if(HasAuthority() || !IsValid(Cuerpo) || Arquero || Salud<=0) return;
+	if(HasAuthority() || !IsValid(Cuerpo) || !EsFilo() || Salud<=0) return;
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K) return;
 	const FVector Choque=K->PuntoDeGuardia();
@@ -1513,7 +1570,8 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	if(ConRumbo && !Arquero && !K->EnCirculo() && !K->bPasajero)
 	{
 		if(K->Combate) K->Combate->Interrumpir();
-		K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
+		if(EsFilo()) K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
+		else K->TocarMontaje(K->AMGolpe,1.f);
 	}
 	K->Destello=1.f;
 	K->SinDano=0.f;
@@ -1618,7 +1676,7 @@ void AExploradorVeta::Tick(float Dt)
 			Mov->ListenServerNetworkSimulatedSmoothLocationTime=.09f;
 			Mov->ListenServerNetworkSimulatedSmoothRotationTime=.06f;
 		}
-		if(!K->ElegirArcher(Arquero)) return;
+		if(!K->ElegirPersonaje(Papel)) return;
 		if(!HasAuthority() && !Local && !EsInvitado)
 			AddTickPrerequisiteComponent(Cuerpo->GetCharacterMovement());
 		if(Local && PC && !UInterfazJE::HayMenu(this))
@@ -1628,7 +1686,7 @@ void AExploradorVeta::Tick(float Dt)
 			PC->FlushPressedKeys();
 		}
 		Iniciado=true;
-		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d"),HasAuthority(),Local,Arquero);
+		UE_LOG(LogTemp,Display,TEXT("RED_VETA listo autoridad=%d local=%d archer=%d clase=%s"),HasAuthority(),Local,Arquero,NombreClase(Papel));
 	}
 	if(!K) return;
 	if(!HasAuthority() && K->Equipo && ArsenalAplicado!=ArsenalNahra)
@@ -1667,6 +1725,14 @@ void AExploradorVeta::Tick(float Dt)
 			K->GestoActual.Reset();
 	}
 	const float Hora=GetWorld()->GetTimeSeconds();
+	if(HasAuthority() && Hora-Latido>.2f) Latido=Hora;
+	if(FinHolgura>0 && Hora>FinHolgura)
+	{
+		FinHolgura=0;
+		EsperaSalto=false;
+		if(auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr)
+			M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=false;
+	}
 #if !UE_BUILD_SHIPPING
 	if(FParse::Param(FCommandLine::Get(),TEXT("PatrullaPoseQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA"))
 		&& FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -2632,6 +2698,9 @@ void AExploradorVeta::Tick(float Dt)
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Hora<7?TEXT("Carga.png"):TEXT("Nueva.png")),true,false);
 		}
 #endif
+#if !UE_BUILD_SHIPPING
+		ProbarVadoRed(Hora,K,PC,M);
+#endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
 		// Conservar sprint, dirección y la selección elemental persistente de Archer.
@@ -2678,7 +2747,7 @@ void AExploradorVeta::Tick(float Dt)
 			Bajas=K->DatosPartida()->Bajas();
 			RelojEquipo=FMath::FloorToFloat(K->DatosPartida()->Tiempo());
 			UbicacionFilo=Cuerpo->GetActorLocation();
-			if(!Arquero)
+			if(EsFilo())
 			{
 				PosturaRed=(K->EnGuardia()?1:0) | (K->Equipo && !K->Equipo->EstaEnvainada()?2:0);
 				const auto* Ataque=K->Combate.Get();
@@ -2703,7 +2772,7 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				CirculoRed=K->EnCirculo() ? FMath::Clamp(FMath::RoundToInt(K->TiempoCirculo*10.f)+1,1,255) : 0;
 			}
-			else
+			else if(Arquero)
 			{
 				Impactos=K->ImpactosArcher();
 				auto* Anim=Cuerpo->GetMesh()->GetAnimInstance();
@@ -2770,7 +2839,12 @@ void AExploradorVeta::Tick(float Dt)
 				if(ArcoVisto==5) K->TocarAnim(K->AnimDaga,1.65f,.035f,.115f);
 			}
 		}
-		if(!Local && !Arquero)
+		if(Papel==2 && Latidos>1 && PuertasVistas!=PuertasVado.Numero)
+		{
+			PuertasVistas=PuertasVado.Numero;
+			K->VerPuertasVado(PuertasVado);
+		}
+		if(!Local && EsFilo())
 		{
 			// El proxy no tiene controlador. Reproducir solo la parte visual del ataque
 			// confirmado por el servidor, sin iniciar daño, invulnerabilidad ni enfriamiento.

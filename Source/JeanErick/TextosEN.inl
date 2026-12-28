@@ -583,6 +583,7 @@
 {TEXT("CUERPO A CUERPO"), TEXT("MELEE")},
 {TEXT("LISTO"), TEXT("READY")},
 {TEXT("Vista previa · rol de red fijo"), TEXT("Preview · online role locked")},
+{TEXT("Los dos jugadores necesitan la misma versión del juego."), TEXT("Both players need the same version of the game.")},
 {TEXT("Señal perdida"), TEXT("Lost signal")},
 {TEXT("Radio junto a la rampa"), TEXT("Radio by the ramp")},
 {TEXT("Reproducir cinta de Mara"), TEXT("Play Mara's tape")},
@@ -857,5 +858,3 @@
 {TEXT("A TRAVÉS DE LAS PAREDES"), TEXT("THROUGH WALLS")},
 {TEXT("Marca a tus compañeros, el vagón, las tres cargas sueltas más cercanas y la salida, aunque haya paredes en medio. La aguja del casco señala la salida."), TEXT("Marks your teammates, the cart, the three nearest loose cargo pieces and the exit, even with walls in between. The needle in the helmet points to the exit.")},
 {TEXT("Avisa a tu equipo por dónde volver cuando la mina se complique."), TEXT("Tell your team the way back when the mine gets rough.")},
-{TEXT("NO DISPONIBLE EN LA PATRULLA ONLINE. Úsalo en solitario o en el dúo local."), TEXT("NOT AVAILABLE IN ONLINE PATROL. Play him solo or in local duo.")},
-{TEXT("Vista previa · Vado no está disponible online"), TEXT("Preview · Vado is not available online")},
