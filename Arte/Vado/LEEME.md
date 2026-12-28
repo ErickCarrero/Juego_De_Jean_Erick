@@ -2,7 +2,7 @@
 
 ![Vado](Vado_vistas.jpg)
 
-Tercer personaje (PROVISIONAL: nombre, habilidades y cifras). Fred y Jean aprobaron el aspecto el 27 de diciembre de 2026. Todavía no se puede elegir en el juego: falta importarlo en Unreal y programar su kit.
+Tercer personaje (PROVISIONAL: nombre, habilidades y cifras). Fred y Jean aprobaron el aspecto el 27 de diciembre de 2026. Ya está importado en `/Game/Personajes/Vado` ([comparación con la lámina](Vado_unreal.jpg)). Todavía no se puede elegir en el juego: falta programar su kit.
 
 Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `Sesgo` y `Onda` que mueve `UKitFilo::MoverManto`, así que admite las animaciones actuales.
 
@@ -12,6 +12,7 @@ Usa el mismo esqueleto de 126 huesos que Archer y las formas `Caida`, `Vuelo`, `
 | `pintura.py` | Colores, UV y horneado de `T_Vado_Color`, `T_Vado_Mascara` y `T_Vado_Luz` (4096), con los canales de Filo |
 | `revisar.py` | Fotos con las animaciones del juego sin abrir Unreal |
 | `postura.py` | `Vado_Reposo`: su postura propia, con la mano sobre el Aro. Se corre después de `vado.py` |
+| `montaje.py` | `Vado_unreal.jpg`: la lámina junto a las fotos del motor |
 | `ImportarVado.py` | Importa todo en `/Game/Personajes/Vado`. `-SoloMaterial` deja las mallas como están |
 | `Tools/MaterialVado.py` | `MI_VadoAnime`, `M_VadoLinea`, `M_VadoNiebla` (translúcido) y `M_VadoPortal` |
 

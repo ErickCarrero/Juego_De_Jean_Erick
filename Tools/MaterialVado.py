@@ -29,7 +29,7 @@ col = lerp(col, Media.rgb, step(-0.35, s));
 col = lerp(col, Base.rgb, step(0.15, s));
 col = lerp(col, Clara.rgb, step(0.80, s));
 """ + F.TONO + """
-return col * Exposicion;
+return col * float3(0.92, 0.88, 0.72) * Exposicion;
 """
 
 VELO = """
@@ -64,8 +64,11 @@ def _cambia(texto, *pares):
 
 
 # Como en la lamina aprobada (luz solo donde la forma mira a la lampara): mas superficie en sombra, sombra honda casi negra y tinta gruesa.
-DIBUJO = _cambia(F.DIBUJO, ("smoothstep(0.50 - w, 0.50 + w, s)", "smoothstep(0.93 - w, 0.93 + w, s)"), ("smoothstep(0.86 - w, 0.86 + w, s)", "smoothstep(1.12 - w, 1.12 + w, s)"), ("smoothstep(0.24 - w, 0.24 + w, s)", "smoothstep(0.74 - w, 0.74 + w, s)"),
-                 ("col = lerp(col, c * som * som, honda * 0.75);", "col = lerp(col, c * som * float3(0.32, 0.29, 0.42), honda);"))
+DIBUJO = _cambia(F.DIBUJO, ("smoothstep(0.50 - w, 0.50 + w, s)", "smoothstep(0.97 - w, 0.97 + w, s)"), ("smoothstep(0.86 - w, 0.86 + w, s)", "smoothstep(1.12 - w, 1.12 + w, s)"), ("smoothstep(0.24 - w, 0.24 + w, s)", "smoothstep(0.77 - w, 0.77 + w, s)"),
+                 ("col = lerp(col, c * som * som, honda * 0.75);", "col = lerp(col, c * som * float3(0.32, 0.29, 0.42), honda);"),
+                 # Medido contra la lamina con la luz del motor: el laton, la capa y el conjunto salian mas claros y azules.
+                 ("col = lerp(col, oro, metal);", "col = lerp(col, oro * 0.62, metal);"),
+                 ("col *= Claridad;", "col *= Claridad * float3(0.80, 0.74, 0.61) * lerp(1.0, 0.66, saturate((c.g - 2.0 * c.r) * 12.0));"))
 
 
 def _nodo(mat, e, clave, clase, y, **p):
@@ -86,7 +89,7 @@ def crear():
         tx = {k: (F.eal.load_asset(CARPETA + "/T_Vado_" + n), t) for k, n, t in (("Color", "Color", "COLOR"), ("Masc", "Mascara", "MASKS"), ("Luz", "Luz", "MASKS"))}
         assert all(t for t, _ in tx.values())
         esc = {"Pintado": 0.45, "BordeCorte": 0.79, "BordeFuerza": 0.80, "Claridad": 1.0, "Ojos": 2.5, "Curva": 1.6, "Parpadeo": 0.0, "Cerrar": 0.0}
-        col = {"Sombra": (0.52, 0.46, 0.53), "SombraPiel": (0.52, 0.46, 0.53), "Borde": (0.95, 0.46, 0.16), "Tibio": (0.060, 0.030, 0.016), "Reflejo": (0.05, 0.24, 0.27)}
+        col = {"Sombra": (0.42, 0.37, 0.45), "SombraPiel": (0.42, 0.37, 0.45), "Borde": (0.95, 0.46, 0.16), "Tibio": (0.060, 0.030, 0.016), "Reflejo": (0.05, 0.24, 0.27)}
         mat, e, codigo = F.material("M_VadoAnime", tx, esc, col, True)
         _sale(codigo(DIBUJO, ["Color", "Masc", "Luz", "V", "Camara", "Normal", "Vista", "Exposicion", "Tiempo"] + list(esc) + list(col), -300, 0), U.MaterialProperty.MP_EMISSIVE_COLOR)
         F.cerrar(mat)

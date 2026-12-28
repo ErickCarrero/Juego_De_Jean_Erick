@@ -3418,15 +3418,15 @@ void UKitFilo::PrepararVistas()
 		Mirar(Lado,-6.f,bModelo ? 330.f : 380.f,0.f);
 		if (bModelo)
 		{
+			const bool bAlto = FParse::Param(FCommandLine::Get(),TEXT("VadoQA")); // El humo del casco sube mas que el encuadre de Filo.
 			for (int32 I=0;I<6;++I)
 			{
-				const bool bAlto = FParse::Param(FCommandLine::Get(),TEXT("VadoQA")); // El humo del casco sube mas que el encuadre de Filo.
 				Despues(1.f+I*.3f,[Mirar,I,bAlto](){Mirar(180.f+60.f*I,-5.f,bAlto ? 520.f : 330.f,bAlto ? 30.f : 0.f);});
 				Despues(1.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("modelo_%d"),I));});
 				Despues(3.f+I*.3f,[Mirar,I](){Mirar(180.f+60.f*I,-8.f,170.f,-58.f);});
 				Despues(3.2f+I*.3f,[this,I](){Foto(FString::Printf(TEXT("piernas_%d"),I));});
 			}
-			Despues(5.f,[this,Mirar](){Mirar(-115.f,-8.f,190.f,-50.f); PruebaMover=FVector::ForwardVector;});
+			Despues(5.f,[this,Mirar,bAlto](){if(bAlto) Mirar(-115.f,-6.f,470.f,20.f); else Mirar(-115.f,-8.f,190.f,-50.f); PruebaMover=FVector::ForwardVector;});
 			Serie(TEXT("pasos"),5.8f,.06f,12);
 			Despues(6.6f,[this](){Movimiento->bPruebaSprint=true;});
 			Serie(TEXT("zancada"),7.4f,.06f,12);
