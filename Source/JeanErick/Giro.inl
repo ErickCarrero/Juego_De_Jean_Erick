@@ -1,5 +1,6 @@
 // Giro, la tormenta que aprendio a correr (PROVISIONAL). Lo incluye KitFilo.cpp despues de Vado.inl. Concepto y teclas: Docs/Giro.md.
-// Solo en solitario y pantalla dividida: ElegirPersonaje lo rechaza en la patrulla online.
+// En la patrulla online el anfitrion decide dano, blancos y esperas. El invitado que juega a Giro adelanta sus gestos y sus tramos;
+// al companero le llegan avisos cortos (Emitir y VerTrazos) y su copia termina los efectos. El vortice va como estado en AExploradorVeta.
 struct FEstadoGiro
 {
 	/** Un relampago entre dos puntos. Cambia de forma a tirones mientras dura. */
@@ -8,14 +9,19 @@ struct FEstadoGiro
 		TWeakObjectPtr<UStaticMeshComponent> Pieza;
 		FVector A=FVector::ZeroVector, B=FVector::ZeroVector;
 		float Grueso=1, Edad=0, Vida=0, Salto=0;
+		/** El color se decide al nacer: el rayo final del Vortice sigue dorado aunque los tambores ya se apaguen. */
+		bool Oro=false;
 	};
 	struct FAnillo
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Pieza;
 		FVector P=FVector::ZeroVector;
 		float Desde=0, Hasta=0, Edad=0, Vida=0;
+		bool Oro=false;
 	};
 	enum class ELanza : uint8 { Nada, Prepara, Cruza };
+	/** Lo que se cuenta al companero. Viaja en FTrazoVado. */
+	enum class ETrazo : uint8 { Gesto, Sonido, Descarga, Estalla, Fondo, FinFondo, Imagen };
 
 	UKitFilo* K=nullptr;
 	/** Punteria y consultas del mundo: las mismas de Vado, que solo dependen del kit. */
@@ -58,6 +64,11 @@ struct FEstadoGiro
 	FVector CentroVortice=FVector::ZeroVector, SitioPresa=FVector::ZeroVector, MallaAntes=FVector::ZeroVector;
 	float TiempoVortice=-1.f, RadioOrbita=200, FaseVortice=0, ProximoPulso=0;
 	bool Alza=false;
+	// Patrulla online.
+	bool Callado=false, Confirmado=false;
+	int32 VorticeVisto=-1;
+	float SinUnir=0;
+	bool Unida=false;
 	// Estela.
 	TArray<FVector> Rastro;
 	float ProximoRastro=0, ProximaEstela=0;
@@ -69,11 +80,34 @@ struct FEstadoGiro
 	bool Ocupa() const { return Lanza!=ELanza::Nada || Cae || TiempoVortice>=0; }
 	float Potencia() const { return 1.f+GiroJE::PorTambor*FMath::FloorToFloat(Carga+.01f); }
 	/** Lo lee UKitFilo para el tope de velocidad. El sprint a este factor da VelFondo. */
-	float Factor() const { return RestaFondo>0 ? GiroJE::VelFondo/800.f : 1.f; }
-	void Sonar(const TCHAR* Nombre,const FVector& P,float Volumen) const { AudioJE::Mundo(Yo(),Nombre,P,Volumen); }
+	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : RestaFondo>0 ? GiroJE::VelFondo/800.f : 1.f; }
+	AExploradorVeta* Red() const { return Util.Red(); }
+	bool Manda() const { return Util.Manda(); }
+	static const TCHAR* Gesto(int32 I)
+	{
+		static const TCHAR* Nombres[]={TEXT("Giro_Golpe"),TEXT("Giro_GolpeIzq"),TEXT("Giro_Redoble"),TEXT("Giro_Quiebro"),TEXT("Giro_Lanza"),
+			TEXT("Giro_Taladro"),TEXT("Giro_Impacto")};
+		return I>=0 && I<UE_ARRAY_COUNT(Nombres) ? Nombres[I] : nullptr;
+	}
+	static const TCHAR* Ruido(int32 I)
+	{
+		static const TCHAR* Nombres[]={TEXT("Filo_Barrido"),TEXT("Filo_Ligero"),TEXT("Filo_Carga"),TEXT("Filo_Salida"),TEXT("Filo_Picada"),TEXT("Filo_Martillo"),
+			TEXT("Eclipse_Chispa"),TEXT("Eclipse_Descarga"),TEXT("Eclipse_Impulso"),TEXT("Eclipse_Raudal"),TEXT("Archer_Blink"),TEXT("Archer_Espejo")};
+		return I>=0 && I<UE_ARRAY_COUNT(Nombres) ? Nombres[I] : nullptr;
+	}
+	void Emitir(ETrazo Tipo,int32 Cual,const FVector& Lugar,const FVector& Frente=FVector::ForwardVector,float A=0,float B=0,float C=0) const
+	{
+		if(!Callado) Util.Emitir(FEstadoVado::ETrazo(Tipo),Cual,Lugar,Frente,A,B,C);
+	}
+	void Sonar(const TCHAR* Nombre,const FVector& P,float Volumen) const
+	{
+		AudioJE::Mundo(Yo(),Nombre,P,Volumen);
+		Emitir(ETrazo::Sonido,FEstadoVado::Indice(&Ruido,Nombre),P,FVector::ForwardVector,Volumen);
+	}
 
 	bool Tocar(const TCHAR* Nombre,float Velocidad=1.f,float Entrada=.05f,float Salida=.14f,int32 Vueltas=1)
 	{
+		if(const uint8 I=FEstadoVado::Indice(&Gesto,Nombre); I<255) Emitir(ETrazo::Gesto,I,FVector::ZeroVector,FVector::ForwardVector,Velocidad,Entrada,Salida);
 		auto& Clip=Clips.FindOrAdd(Nombre);
 		if(!Clip.IsValid()) Clip.Reset(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Giro/%s.%s"),Nombre,Nombre)));
 		return K->TocarAnim(Clip.Get(),Velocidad,Entrada,Salida,Vueltas);
@@ -81,7 +115,7 @@ struct FEstadoGiro
 	static void Anotar(const TCHAR* Que,float Valor)
 	{
 #if !UE_BUILD_SHIPPING
-		static const bool Prueba=FParse::Param(FCommandLine::Get(),TEXT("GiroQA"));
+		static const bool Prueba=FParse::Param(FCommandLine::Get(),TEXT("GiroQA")) || FParse::Param(FCommandLine::Get(),TEXT("GiroRedQA"));
 		if(Prueba) UE_LOG(LogTemp,Display,TEXT("GIRO %s valor=%.2f"),Que,Valor);
 #endif
 	}
@@ -135,6 +169,8 @@ struct FEstadoGiro
 	/** Las dos varas espalda con espalda en la mano derecha, o una en cada mano. */
 	void Unir(bool Si)
 	{
+		Unida=Si;
+		SinUnir=0;
 		if(!Varas[0].IsValid() || !Varas[1].IsValid()) return;
 		auto* Cuerpo=Yo()->GetMesh();
 		Varas[1]->SetRelativeTransform(EnMano[1]);
@@ -154,10 +190,12 @@ struct FEstadoGiro
 		C.Grueso=Grueso;
 		C.Edad=C.Salto=0;
 		C.Vida=Vida;
+		C.Oro=Dorado>.5f;
 	}
 	/** Rayo que se parte a medio camino: los largos no salen rectos. */
 	void Descarga(const FVector& A,const FVector& B,float Grueso,float Vida)
 	{
+		Emitir(ETrazo::Descarga,0,A,(B-A).GetSafeNormal(),FVector::Dist(A,B),Grueso,Vida);
 		const int32 N=FMath::Clamp(FMath::RoundToInt(FVector::Dist(A,B)/220.),1,5);
 		FVector P=A;
 		for(int32 I=1;I<=N;++I)
@@ -172,12 +210,13 @@ struct FEstadoGiro
 		for(auto& A:Anillos)
 		{
 			if(A.Vida>0) continue;
-			A.P=P; A.Desde=Desde; A.Hasta=Hasta; A.Edad=0; A.Vida=Vida;
+			A.P=P; A.Desde=Desde; A.Hasta=Hasta; A.Edad=0; A.Vida=Vida; A.Oro=Dorado>.5f;
 			return;
 		}
 	}
 	void Estallar(const FVector& Suelo,float Radio)
 	{
+		Emitir(ETrazo::Estalla,0,Suelo,FVector::UpVector,Radio);
 		Anillo(Suelo+FVector(0,0,12),Radio*.15f,Radio,.30f);
 		Anillo(Suelo+FVector(0,0,70),Radio*.10f,Radio*.72f,.24f);
 		for(int32 I=0;I<8;++I)
@@ -185,11 +224,10 @@ struct FEstadoGiro
 			const FVector D=FVector(1,0,0).RotateAngleAxis(45.f*I+FMath::FRandRange(-14.f,14.f),FVector::UpVector);
 			Rayo(Suelo+FVector(0,0,26),Suelo+D*Radio*FMath::FRandRange(.7f,1.f)+FVector(0,0,FMath::FRandRange(8.f,120.f)),2.2f,.26f);
 		}
-		Sonar(TEXT("Eclipse_Descarga"),Suelo,.8f);
+		AudioJE::Mundo(Yo(),TEXT("Eclipse_Descarga"),Suelo,.8f);
 	}
 	void Pintar(float Dt)
 	{
-		UMaterialInterface* Luz=Dorado>.5f ? Oro.Get() : Azul.Get();
 		for(auto& C:Chispas)
 		{
 			if(C.Vida<=0 || !C.Pieza.IsValid()) continue;
@@ -203,7 +241,7 @@ struct FEstadoGiro
 				if(Largo<1.f) continue;
 				const float Queda=1.f-FMath::Square(C.Edad/C.Vida);
 				C.Pieza->SetStaticMesh(Rayos[FMath::RandRange(0,2)].Get());
-				C.Pieza->SetMaterial(0,Luz);
+				C.Pieza->SetMaterial(0,C.Oro ? Oro.Get() : Azul.Get());
 				C.Pieza->SetWorldTransform(FTransform(FRotationMatrix::MakeFromX(D).ToQuat()*FQuat(FVector::ForwardVector,FMath::FRandRange(0.f,2.f*PI)),C.A,
 					FVector(Largo/100.f,C.Grueso*Queda,C.Grueso*Queda)));
 				C.Pieza->SetVisibility(true);
@@ -217,7 +255,7 @@ struct FEstadoGiro
 			if(Ver)
 			{
 				const float T=A.Edad/A.Vida, R=FMath::Lerp(A.Desde,A.Hasta,1.f-FMath::Square(1.f-T))/50.f;
-				A.Pieza->SetMaterial(0,Luz);
+				A.Pieza->SetMaterial(0,A.Oro ? Oro.Get() : Azul.Get());
 				A.Pieza->SetWorldTransform(FTransform(FRotator(0,FMath::FloorToFloat(A.Edad/.05f)*67.f,0),A.P,FVector(R,R,FMath::Max(.2f,(1.f-T)*2.f))));
 			}
 			else A.Vida=0;
@@ -281,6 +319,11 @@ struct FEstadoGiro
 			Atraviesa.RemoveAtSwap(I);
 		}
 	}
+	/** El aviso y los pasos del invitado no llegan a la vez: durante un tramo suyo vale la posicion que el dice. */
+	void Fiar(float Segundos) const
+	{
+		if(Red() && FEstadoVado::EnOtroEquipo(K)) Red()->Holgar(Segundos,true);
+	}
 	/** Tramo recto por el suelo. Va como fuente de movimiento: respeta paredes y no depende del tope de velocidad. */
 	void Tramo(FName Nombre,const FVector& Hacia,float Velocidad,float Dura,float Sale) const
 	{
@@ -296,6 +339,7 @@ struct FEstadoGiro
 		T->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
 		T->FinishVelocityParams.SetVelocity=Hacia*Sale;
 		Yo()->GetCharacterMovement()->ApplyRootMotionSource(T);
+		Fiar(Dura+.45f);
 	}
 
 	// ---------- Redoble ----------
@@ -359,7 +403,9 @@ struct FEstadoGiro
 	void Quebrar(const FVector& Hacia)
 	{
 		auto* C=Yo();
-		const FVector D=Hacia.GetSafeNormal2D();
+		FVector D=Hacia.GetSafeNormal2D();
+		// La direccion pedida no viaja: el anfitrion usa la aceleracion con que se mueve el invitado.
+		if(FEstadoVado::EnOtroEquipo(K)) if(const FVector A=C->GetCharacterMovement()->GetCurrentAcceleration().GetSafeNormal2D(); !A.IsNearlyZero()) D=A;
 		--Quiebros;
 		if(Repone<=0) Repone=GiroJE::RecargaQuiebro;
 		if(K->Movimiento) K->Movimiento->BloquearGiro(.2f);
@@ -391,14 +437,21 @@ struct FEstadoGiro
 		K->CdPaso=K->Enfriamiento(GiroJE::RecargaFondo);
 		Rozados.Reset();
 		if(K->Movimiento) K->Movimiento->bFondo=true;
-		Anillo(Pie()+FVector(0,0,14),40,260,.3f);
-		for(int32 I=0;I<6;++I) Rayo(Pecho(),Pecho()+FVector(130,0,FMath::FRandRange(-70.f,90.f)).RotateAngleAxis(60*I,FVector::UpVector),1.8f,.25f);
+		Fiar(GiroJE::Fondo+.5f);
+		Arrancar();
+		Emitir(ETrazo::Fondo,0,Pecho());
 		Sonar(TEXT("Eclipse_Impulso"),Pecho(),.8f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		Anotar(TEXT("fondo"),1);
 	}
+	void Arrancar()
+	{
+		Anillo(Pie()+FVector(0,0,14),40,260,.3f);
+		for(int32 I=0;I<6;++I) Rayo(Pecho(),Pecho()+FVector(130,0,FMath::FRandRange(-70.f,90.f)).RotateAngleAxis(60*I,FVector::UpVector),1.8f,.25f);
+	}
 	void Frenar()
 	{
+		if(RestaFondo>0) Emitir(ETrazo::FinFondo,0,FVector::ZeroVector);
 		RestaFondo=0;
 		if(K->Movimiento) K->Movimiento->bFondo=false;
 	}
@@ -512,6 +565,7 @@ struct FEstadoGiro
 		Cae=true;
 		TiempoCae=0;
 		Unir(true);
+		Fiar(2.2f);
 		Tocar(TEXT("Giro_Taladro"),1.f,.05f,.08f);
 		K->Ocupado=2.f;
 		K->CdPicada=K->Enfriamiento(GiroJE::RecargaTaladro);
@@ -552,6 +606,10 @@ struct FEstadoGiro
 		else Lado=Yo()->GetControlRotation().Vector().GetSafeNormal2D()*260.;
 		Lado=Lado.GetClampedToMaxSize(900.);
 		Mov->Velocity=FVector(Lado.X,Lado.Y,-2500);
+		Espiral();
+	}
+	void Espiral()
+	{
 		const float A=K->Reloj*24.f;
 		for(int32 I=0;I<2;++I)
 		{
@@ -564,8 +622,25 @@ struct FEstadoGiro
 	void Dejar()
 	{
 		auto* C=Yo();
+		Reflejar(C->GetActorLocation());
+		Emitir(ETrazo::Imagen,0,LugarImagen);
+		K->CdHumo=K->Enfriamiento(GiroJE::RecargaImagen);
+		K->Invulnerable=FMath::Max(K->Invulnerable,.25f);
+		if(Manda())
+		{
+			int32 N=0;
+			for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
+				if(It->EstaVivo() && FVector::Dist(It->GetActorLocation(),LugarImagen)<GiroJE::AtraeImagen) { It->Despistar(C,LugarImagen,GiroJE::VidaImagen); ++N; }
+			Anotar(TEXT("imagen"),N);
+		}
+		Sonar(TEXT("Archer_Espejo"),LugarImagen,.7f);
+		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
+	}
+	void Reflejar(const FVector& Lugar)
+	{
+		auto* C=Yo();
 		Borrar();
-		LugarImagen=C->GetActorLocation();
+		LugarImagen=Lugar;
 		if(auto* M=NewObject<UPoseableMeshComponent>(C))
 		{
 			M->SetSkinnedAssetAndUpdate(C->GetMesh()->GetSkeletalMeshAsset());
@@ -575,22 +650,14 @@ struct FEstadoGiro
 			M->SetupAttachment(C->GetRootComponent());
 			M->SetAbsolute(true,true,true);
 			M->RegisterComponent();
-			M->SetWorldTransform(C->GetMesh()->GetComponentTransform());
+			M->SetWorldTransform(C->GetMesh()->GetComponentTransform()*FTransform(Lugar-C->GetActorLocation()));
 			M->CopyPoseFromSkeletalComponent(C->GetMesh());
 			for(int32 I=0;I<M->GetNumMaterials();++I) M->SetMaterial(I,Azul.Get());
 			Imagen=M;
 		}
 		RestaImagen=GiroJE::VidaImagen;
 		ProximaImagen=0;
-		K->CdHumo=K->Enfriamiento(GiroJE::RecargaImagen);
-		K->Invulnerable=FMath::Max(K->Invulnerable,.25f);
-		int32 N=0;
-		for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
-			if(It->EstaVivo() && FVector::Dist(It->GetActorLocation(),LugarImagen)<GiroJE::AtraeImagen) { It->Despistar(C,LugarImagen,GiroJE::VidaImagen); ++N; }
-		Anotar(TEXT("imagen"),N);
-		Anillo(Pie()+FVector(0,0,14),30,170,.25f);
-		Sonar(TEXT("Archer_Espejo"),LugarImagen,.7f);
-		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
+		Anillo(LugarImagen-FVector(0,0,C->GetSimpleCollisionHalfHeight()-14),30,170,.25f);
 	}
 	void Borrar()
 	{
@@ -611,7 +678,9 @@ struct FEstadoGiro
 		if(RestaImagen>0) return;
 		const FVector Suelo=LugarImagen-FVector(0,0,Yo()->GetSimpleCollisionHalfHeight());
 		Borrar();
-		Anotar(TEXT("imagen_estalla"),Util.Barrer(Suelo,GiroJE::RadioImagen,GiroJE::DanoImagen*Potencia(),.8f));
+		if(!Util.Ajeno()) Anotar(TEXT("imagen_estalla"),Util.Barrer(Suelo,GiroJE::RadioImagen,GiroJE::DanoImagen*Potencia(),.8f));
+		// Cada copia lleva su propia cuenta de la imagen y la hace estallar sola.
+		const TGuardValue<bool> Solo(Callado,true);
 		Estallar(Suelo,GiroJE::RadioImagen);
 	}
 
@@ -622,43 +691,96 @@ struct FEstadoGiro
 		FVector P;
 		float R=0;
 		if(!E || !FEstadoVado::Cuerpo(E,P,R)) { K->Mensaje(TEXT("Apunta a un enemigo"),FLinearColor(1.f,.6f,.35f),.9f); return false; }
-		auto* C=Yo();
-		Presa=E;
-		SitioPresa=E->GetActorLocation();
-		CentroVortice=P;
-		RadioOrbita=R+125.f;
-		TiempoVortice=0;
-		ProximoPulso=.25f;
-		MallaAntes=C->GetMesh()->GetComponentLocation();
-		const FVector D=C->GetActorLocation()-P;
-		FaseVortice=FMath::Atan2(D.Y,D.X);
-		const auto* Datos=E->DatosVivos();
-		Alza=Datos && Datos->Tipo!=ETipoEnemigoJE::Jefe && Datos->ResistenciaEmpuje<.7f && !E->EnVuelo();
+		Envolver(E,P,E->GetActorLocation(),R+125.f);
+		if(auto* V=Red(); V && Manda())
+		{
+			auto& S=V->VorticeGiro;
+			S.Numero=S.Numero==255 ? 1 : S.Numero+1;
+			S.Activo=true;
+			S.Quien=E;
+			S.Centro=CentroVortice;
+			S.Sitio=SitioPresa;
+			S.Radio=RadioOrbita;
+			V->ForceNetUpdate();
+		}
+		Fiar(GiroJE::Vortice+.5f);
 		K->MirarHacia(P);
-		// La capsula se queda en su sitio y solo corre el cuerpo: asi la camara no da vueltas.
-		C->GetCharacterMovement()->StopMovementImmediately();
-		C->GetCharacterMovement()->DisableMovement();
-		Tocar(TEXT("Giro_Fondo"),1.f,.04f,.12f,8);
 		K->Ocupado=GiroJE::Vortice+.3f;
 		K->CdCirculo=K->Enfriamiento(GiroJE::RecargaVortice);
 		Sonar(TEXT("Eclipse_Raudal"),P,.9f);
 		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		return true;
 	}
+	void Envolver(AEnemigoJE* E,const FVector& P,const FVector& Sitio,float Radio)
+	{
+		auto* C=Yo();
+		Presa=E;
+		SitioPresa=Sitio;
+		CentroVortice=P;
+		RadioOrbita=Radio;
+		TiempoVortice=0;
+		Confirmado=false;
+		ProximoPulso=.25f;
+		MallaAntes=C->GetMesh()->GetComponentLocation();
+		const FVector D=C->GetActorLocation()-P;
+		FaseVortice=FMath::Atan2(D.Y,D.X);
+		const auto* Datos=E ? E->DatosVivos() : nullptr;
+		Alza=Datos && Datos->Tipo!=ETipoEnemigoJE::Jefe && Datos->ResistenciaEmpuje<.7f && !E->EnVuelo();
+		// La capsula se queda en su sitio y solo corre el cuerpo: asi la camara no da vueltas.
+		if(!Util.Ajeno())
+		{
+			auto* Mov=C->GetCharacterMovement();
+			Mov->StopMovementImmediately();
+			// Por red el modo de movimiento tiene que coincidir en los dos equipos: ahi basta con velocidad cero (Factor) y sin salto.
+			if(Red()) Mov->SetJumpAllowed(false);
+			else Mov->DisableMovement();
+		}
+		Tocar(TEXT("Giro_Fondo"),1.f,.04f,.12f,8);
+	}
+	/** El vortice confirmado por el anfitrion. El invitado que lo adelanto toma su blanco, o lo suelta si no hubo tal. */
+	void SeguirVortice()
+	{
+		const auto* R=Red();
+		if(!R || Manda()) return;
+		const auto& V=R->VorticeGiro;
+		if(V.Numero!=VorticeVisto)
+		{
+			VorticeVisto=V.Numero;
+			if(V.Activo)
+			{
+				auto* E=Cast<AEnemigoJE>(V.Quien);
+				if(TiempoVortice<0)
+				{
+					Envolver(E,V.Centro,V.Sitio,V.Radio);
+					if(!Util.Ajeno()) K->Ocupado=GiroJE::Vortice+.3f;
+				}
+				Presa=E;
+				CentroVortice=V.Centro;
+				SitioPresa=V.Sitio;
+				RadioOrbita=V.Radio;
+				Confirmado=true;
+			}
+		}
+		if(TiempoVortice<0 || (Confirmado ? V.Activo : TiempoVortice<.9f)) return;
+		if(Confirmado && TiempoVortice>GiroJE::Vortice-.4f) Rematar();
+		else FinVortice();
+	}
 	void Bajar()
 	{
-		if(auto* E=Presa.Get(); E && Alza) E->SetActorLocation(SitioPresa);
+		if(auto* E=Presa.Get(); E && Alza && Manda()) E->SetActorLocation(SitioPresa);
 		Alza=false;
 	}
 	void FinVortice()
 	{
 		if(TiempoVortice<0) return;
 		TiempoVortice=-1.f;
+		if(auto* R=Red(); R && Manda()) { R->VorticeGiro.Activo=false; R->ForceNetUpdate(); }
 		Bajar();
 		Presa.Reset();
 		auto* C=Yo();
 		C->GetMesh()->SetRelativeLocationAndRotation(C->GetBaseTranslationOffset(),C->GetBaseRotationOffset());
-		if(C->GetCharacterMovement()->MovementMode==MOVE_None) C->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+		if(Red()) C->GetCharacterMovement()->SetJumpAllowed(true);
+		else if(C->GetCharacterMovement()->MovementMode==MOVE_None) C->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 		if(auto* A=C->GetMesh()->GetAnimInstance()) A->StopSlotAnimation(.1f,TEXT("DefaultSlot"));
 		K->Ocupado=.15f;
 	}
@@ -672,7 +794,7 @@ struct FEstadoGiro
 		auto* E=Presa.Get();
 		if(E && !E->EstaVivo()) { Bajar(); Presa.Reset(); E=nullptr; }
 		const float T=TiempoVortice/GiroJE::Vortice;
-		if(E)
+		if(E && Manda())
 		{
 			E->Aturdir(.35f);
 			if(Alza) E->SetActorLocation(SitioPresa+FVector(0,0,150.f*FMath::Sin(FMath::Clamp(T*1.1f,0.f,1.f)*HALF_PI)*FMath::Clamp((1.f-T)*12.f,0.f,1.f)));
@@ -700,20 +822,25 @@ struct FEstadoGiro
 			const FVector Suelo(CentroVortice.X,CentroVortice.Y,SitioPresa.Z);
 			Anillo(Suelo+FVector(0,0,20+100*T),GiroJE::RadioVortice*.7f,RadioOrbita,.28f);
 			TArray<AEnemigoJE*> Todos;
-			for(TActorIterator<AEnemigoJE> It(Mundo());It;++It) if(It->EstaVivo()) Todos.Add(*It);
+			for(TActorIterator<AEnemigoJE> It(Mundo());It;++It) if(It->EstaVivo() && (Manda() || *It==E)) Todos.Add(*It);
 			for(auto* Otro:Todos)
 			{
 				const FVector Falta=(Suelo-Otro->GetActorLocation())*FVector(1,1,0);
-				if(Otro==E) { Rayo(Aqui+FVector(0,0,90),CentroVortice+FVector(0,0,Alza ? 110 : 0),2.f,.16f); Anotar(TEXT("vortice"),Util.Pegar(E,GiroJE::PulsoVortice*Potencia(),EtiquetasJE::Ataque_Habilidad.GetTag(),0,1.f,Suelo)); continue; }
+				if(Otro==E) { Rayo(Aqui+FVector(0,0,90),CentroVortice+FVector(0,0,Alza ? 110 : 0),2.f,.16f); if(Manda()) Anotar(TEXT("vortice"),Util.Pegar(E,GiroJE::PulsoVortice*Potencia(),EtiquetasJE::Ataque_Habilidad.GetTag(),0,1.f,Suelo)); continue; }
 				if(Falta.Size()>GiroJE::RadioVortice || FMath::Abs(Otro->GetActorLocation().Z-Suelo.Z)>260.) continue;
 				if(Falta.Size()>RadioOrbita) Otro->Arrastrar(Falta.GetSafeNormal()*FMath::Min(Falta.Size()*5.,1300.));
 				else Util.Pegar(Otro,GiroJE::PulsoVortice*Potencia(),EtiquetasJE::Ataque_Habilidad.GetTag(),.2f,1.f,Suelo);
 			}
 		}
-		if(TiempoVortice<GiroJE::Vortice) return;
+		// La copia del companero va un poco atrasada: su final lo da el anfitrion.
+		if(TiempoVortice>=GiroJE::Vortice+(Util.Ajeno() ? .3f : 0.f)) Rematar();
+	}
+	void Rematar()
+	{
+		const TGuardValue<bool> Solo(Callado,true);	// cada copia pinta su final
 		const FVector Suelo(CentroVortice.X,CentroVortice.Y,SitioPresa.Z);
 		FinVortice();
-		Anotar(TEXT("vortice_fin"),Util.Barrer(Suelo,FMath::Max(330.f,RadioOrbita+120.f),GiroJE::DanoVortice*(1.f+GiroJE::PorTambor*GiroJE::Tambores),1.f));
+		if(Manda()) Anotar(TEXT("vortice_fin"),Util.Barrer(Suelo,FMath::Max(330.f,RadioOrbita+120.f),GiroJE::DanoVortice*(1.f+GiroJE::PorTambor*GiroJE::Tambores),1.f));
 		Estallar(Suelo,FMath::Max(330.f,RadioOrbita+120.f));
 		Descarga(Suelo+FVector(0,0,620),Suelo,4.5f,.3f);
 		Sonar(TEXT("Filo_Martillo"),Suelo,.7f);
@@ -730,11 +857,69 @@ struct FEstadoGiro
 		Cruzar(Dt);
 		Caer(Dt);
 		Aguardar(Dt);
+		SeguirVortice();
 		Girar(Dt);
 		Separar();
 		Cargar(Dt);
 		if(!K->EstaMuerto()) Estela(Dt);
 		Pintar(Dt);
+		if(!Red()) return;
+		Util.Conciliar();
+		if(Manda() && !Red()->TrazosVado.IsEmpty())
+		{
+			Red()->VerVado(Red()->TrazosVado);
+			Red()->TrazosVado.Reset();
+		}
+	}
+	/** Giro de otro jugador visto desde el invitado: solo dibuja, con los avisos del anfitrion y su velocidad. */
+	void AvanzarAjeno(float Dt)
+	{
+		if(K->EstaMuerto()) Cortar();
+		RestaFondo=FMath::Max(0.f,RestaFondo-Dt);
+		if(Lanza!=ELanza::Nada)
+		{
+			TiempoLanza+=Dt;
+			if(Lanza==ELanza::Prepara && TiempoLanza>=.18f) { Lanza=ELanza::Cruza; PuntoLanza=Pecho(); Carga=0; }
+			if(Lanza==ELanza::Cruza) { Rayo(PuntoLanza,Pecho(),2.4f,.24f); PuntoLanza=Pecho(); }
+			if(TiempoLanza>.45f) Lanza=ELanza::Nada;
+		}
+		if(Cae)
+		{
+			TiempoCae+=Dt;
+			if(TiempoCae>1.8f) Cae=false;
+			else if(TiempoCae>.12f) Espiral();
+		}
+		if(Unida && Lanza==ELanza::Nada && !Cae && (SinUnir+=Dt)>.2f) Unir(false);
+		Aguardar(Dt);
+		SeguirVortice();
+		Girar(Dt);
+		Cargar(Dt);
+		if(!K->EstaMuerto()) Estela(Dt);
+		Pintar(Dt);
+	}
+	void VerTrazos(const TArray<FTrazoVado>& Trazos)
+	{
+		// Al dueno le sobra: lo suyo ya lo adelanto.
+		if(!Util.Ajeno()) return;
+		for(const auto& T:Trazos) switch(ETrazo(T.Tipo))
+		{
+		case ETrazo::Gesto:
+			if(const TCHAR* N=Gesto(T.Cual))
+			{
+				Tocar(N,T.A,T.B,T.C);
+				if(T.Cual==3) FinQuiebro=K->Reloj+GiroJE::Quiebro+.04f;
+				if(T.Cual==4) { Lanza=ELanza::Prepara; TiempoLanza=0; Unir(true); }
+				if(T.Cual==5) { Cae=true; TiempoCae=0; Unir(true); }
+				if(T.Cual==6) Cae=false;
+			}
+			break;
+		case ETrazo::Sonido: if(const TCHAR* N=Ruido(T.Cual)) AudioJE::Mundo(Yo(),N,T.Lugar,T.A); break;
+		case ETrazo::Descarga: Descarga(T.Lugar,FVector(T.Lugar)+FVector(T.Frente)*FMath::Min(T.A,2000.f),T.B,T.C); break;
+		case ETrazo::Estalla: Estallar(T.Lugar,T.A); break;
+		case ETrazo::Fondo: RestaFondo=GiroJE::Fondo; Arrancar(); break;
+		case ETrazo::FinFondo: RestaFondo=0; break;
+		case ETrazo::Imagen: Reflejar(T.Lugar); break;
+		}
 	}
 	void Acciones(bool Libre,int32 Manos,bool Golpe,bool NuevoGolpe,bool Fuerte,bool Copia,bool Corre,bool Remolino)
 	{
@@ -776,5 +961,10 @@ struct FEstadoGiro
 	}
 };
 
+void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos)
+{
+	if(bVado && Vado) Vado->VerTrazos(Trazos);
+	else if(bGiro && EstadoGiro) EstadoGiro->VerTrazos(Trazos);
+}
 bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro); }
 float UKitFilo::TamboresGiro() const { return bGiro && EstadoGiro ? EstadoGiro->Carga : 0.f; }

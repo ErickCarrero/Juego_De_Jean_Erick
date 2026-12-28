@@ -43,7 +43,7 @@ void AExploradorVeta::Mejorar_Implementation(uint8 Cual)
 	auto* Base=Puerto.IsValid()?Puerto->Base.Get():nullptr;
 	FMejoraNaveJE M;
 	if(!J || !Base || Cual>1 || ZonaRed!=1 || Salud<=0 || !IsValid(Cuerpo) || (J->MejorasEquipo&(1<<Cual)) ||
-		FVector::Dist(Cuerpo->GetActorLocation(),Base->PosicionTerminal())>=300 ||
+		!Base->EnMandosDeViaje(Cuerpo->GetActorLocation()) ||
 		!ULibreriaMejorasNaveJE::Buscar(Cual?TEXT("nave"):TEXT("restaurante"),M)) return;
 	int32& Saldo=EsInvitado?J->Creditos.Y:J->Creditos.X;
 	if(Saldo<M.Precio) { AvisarMejora(Cual,false,M.Precio-Saldo); return; }
@@ -65,7 +65,51 @@ void AExploradorVeta::AvisarMejora_Implementation(uint8 Cual,bool Comprada,int32
 	Hasta=GetWorld()->GetTimeSeconds()+3;
 }
 
-// La E de la terminal ya sirve para viajar: los aspectos se compran con Y y U.
+// La terminal de la nave en patrulla: la pantalla es la de siempre, con las cuentas y los viajes del equipo.
+void AExploradorVeta::UsarTerminal(APlayerController* PC,bool Rumbo)
+{
+	if(!Puerto.IsValid() || Puerto->Terminal.IsValid()) return;
+	TWeakObjectPtr<AExploradorVeta> Yo(this);
+	auto Bit=[](FName Id){ return Id==TEXT("restaurante")?0:Id==TEXT("nave")?1:-1; };
+	ANaveTiendaBlockout::FTerminalRed T;
+	T.Saldo=[Yo](){ const auto* J=Yo.IsValid()?Yo->Capitan():nullptr; return !J?0:Yo->EsInvitado?J->Creditos.Y:J->Creditos.X; };
+	T.Tiene=[Yo,Bit](FName Id){ const auto* J=Yo.IsValid()?Yo->Capitan():nullptr; const int32 B=Bit(Id); return J && B>=0 && (J->MejorasEquipo&(1<<B))!=0; };
+	T.Comprar=[Yo,Bit](FName Id)
+	{
+		const int32 B=Bit(Id);
+		if(!Yo.IsValid() || B<0) return false;
+		Yo->Mejorar(uint8(B));
+		return true;
+	};
+	T.Viajar=[Yo](FString& Msg)
+	{
+		if(!Yo.IsValid() || !Yo->Capitan() || !Yo->Puerto.IsValid()) { Msg=TEXT("La nave no responde."); return false; }
+		if(Yo->Capitan()->SegundosViaje) { Msg=TEXT("Ya estamos viajando."); return false; }
+		if(!Yo->TodosDentro()) { Msg=TEXT("Esperando al compañero a bordo"); return false; }
+		Msg=TEXT("Despegando...");
+		Yo->Puerto->PedirCierre();
+		Yo->Cruzar(1,true);
+		return true;
+	};
+	Puerto->TerminalRed=MoveTemp(T);
+	CuentaTerminal=FIntPoint(-1,-1);
+	Puerto->AbrirTerminal(PC,Rumbo);
+	UE_LOG(LogTemp,Display,TEXT("TERMINAL_RED invitado=%d rumbo=%d abierta=%d"),EsInvitado,Rumbo,Puerto->Terminal.IsValid());
+}
+
+// Verdadero mientras la pantalla esté abierta. El compañero puede comprar o despegar entre tanto.
+bool AExploradorVeta::AtenderTerminal()
+{
+	if(!Puerto.IsValid() || !Puerto->Terminal.IsValid()) return false;
+	const auto* J=Capitan();
+	const auto* K=IsValid(Cuerpo)?Cuerpo->FindComponentByClass<UKitFilo>():nullptr;
+	if(!J || !K || K->EstaMuerto() || J->SegundosViaje || ZonaRed!=1) { Puerto->CerrarTerminal(); return true; }
+	const FIntPoint Ahora(EsInvitado?J->Creditos.Y:J->Creditos.X,J->MejorasEquipo);
+	if(CuentaTerminal!=Ahora) { CuentaTerminal=Ahora; Puerto->RefrescarPanelMejoras(); }
+	return true;
+}
+
+// Atajos junto a la terminal: los aspectos también se compran con Y y U sin abrirla.
 void AExploradorVeta::AtenderMejoras(APlayerController* PC)
 {
 	auto* J=Capitan();

@@ -407,6 +407,18 @@ private:
 	/** bRumbo = abre en la pestana de rumbo (consola del centro); si no, en mejoras. */
 	void AbrirTerminal(APlayerController* PC, bool bRumbo = false);
 	void RefrescarMundos();
+	/** En patrulla la terminal no usa la economía de un jugador: consulta y pide a AExploradorVeta. */
+	struct FTerminalRed
+	{
+		TFunction<int32()> Saldo;
+		TFunction<bool(FName)> Tiene;
+		TFunction<bool(FName)> Comprar;
+		TFunction<bool(FString&)> Viajar;
+	};
+	TOptional<FTerminalRed> TerminalRed;
+	int32 SaldoTerminal() const;
+	bool MejoraComprada(FName Id) const;
+	TArray<struct FMejoraNaveJE> MejorasTerminal() const;
 	void CerrarTerminal();
 	void PedirCierre();
 	void AlPresionarUsar();
@@ -506,6 +518,12 @@ private:
 	/** Encargo aceptado (vacio si no hay). */
 	FString TextoContrato() const;
 	void CrearHud();
+	/** Aviso de abajo al centro ("[E] ..."). Lo comparten la partida de un jugador y la patrulla. */
+	TSharedRef<SWidget> CrearAviso();
+	void MostrarHud();
+	void PonerAviso(const FString& Texto, const FColor& Color);
+	/** En patrulla este actor no hace Tick: el explorador de este equipo le dice qué mostrar. */
+	void AvisarPatrulla(const FString& Texto);
 	static constexpr int32 NumHojas = 3;
 	const FColor ColorTextoHoja = FColor(45, 32, 22);
 	int32 HojaVolando = INDEX_NONE;

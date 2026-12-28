@@ -28,7 +28,7 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 ## Cómo está hecho
 
 - `Giro.inl` (`FEstadoGiro`) se incluye en `KitFilo.cpp` después de `Vado.inl`. Es el personaje **4**; el 3 está reservado para Brasa.
-- **Solo en solitario y pantalla dividida.** `ElegirPersonaje(4)` lo rechaza en red: nada de Giro se replica todavía.
+- **Patrulla online:** el anfitrión decide daño, blancos y esperas. El invitado que juega a Giro adelanta gestos y tramos; mientras duran vale su posición (`Holgar`). Al compañero le llegan avisos cortos por el mismo canal de Vado (`FTrazoVado`, con el enum de `FEstadoGiro`) y su copia pinta los rayos. El Vórtice viaja como estado (`VorticeGiro`): si el anfitrión no lo confirma, el invitado lo suelta. En red la cápsula se frena con `Factor()` a cero, no apagando el movimiento.
 - El Vórtice deja quieta la cápsula y mueve solo la malla alrededor del enemigo. Así la cámara no da vueltas y no puede atravesar paredes.
 - A fondo usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
 - `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (600, 800 y 1350 cm/s) con la misma fase.
@@ -38,9 +38,11 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 
 `-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.
 
+En red, dos procesos con `-GiroRedQA -UserDir=<perfil>` y `?ClaseVeta=Giro` en uno o en los dos; busca `GIRO_RED_FIN ok=1` en los dos registros. Con dos Giro, `-GiroRedInvitado` hace actuar al invitado. Latencia: `-PktLag=60 -PktLoss=2`.
+
 Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva (`CuerpoEnteroGiro`); los golpes, solo el torso.
 
 ## Pendiente
 
 - Correr por paredes y la pasiva de equipo, Rebufo (Slipstream): quien corra detrás de Giro irá más rápido.
-- Patrulla online, mando, versión empaquetada y que lo prueben Fred y Jean.
+- Dos PC reales, mando, versión empaquetada y que lo prueben Fred y Jean.

@@ -3046,6 +3046,93 @@ bool ANaveTiendaBlockout::ObjetivoContrato(FString& Texto, int32& Entregadas, in
 	return true;
 }
 
+TSharedRef<SWidget> ANaveTiendaBlockout::CrearAviso()
+{
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	auto SinTerminal = [Yo]() { return Yo.IsValid() && !Yo->Terminal.IsValid(); };
+	return
+	SNew(SBorder)
+	.ColorAndOpacity_Lambda([Yo](){
+		const float T=Yo.IsValid() && Yo->GetWorld() ? Yo->GetWorld()->GetTimeSeconds()-Yo->CambioAviso : 1.f;
+		return FLinearColor(1.f,1.f,1.f,.35f+.65f*FMath::SmoothStep(0.f,.16f,T));
+	})
+	.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+	.BorderBackgroundColor(FLinearColor(0.006f, 0.018f, 0.036f, 0.93f))
+	.Padding(FMargin(18.f, 10.f))
+	.Visibility_Lambda([Yo, SinTerminal]()
+	{
+		return SinTerminal() && !Yo->TextoAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+	})
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot()
+		.AutoWidth()
+		.VAlign(VAlign_Center)
+		.Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(EstiloUI::Ambar)
+			.Padding(FMargin(9.f, 2.f))
+			.Visibility_Lambda([Yo]()
+			{
+				return Yo.IsValid() && !Yo->TeclaAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				SNew(STextBlock)
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+				.ColorAndOpacity(FLinearColor(0.08f, 0.05f, 0.02f))
+				.Text_Lambda([Yo]()
+				{
+					return Yo.IsValid() ? FText::FromString(Yo->TeclaAviso) : FText::GetEmpty();
+				})
+			]
+		]
+		+ SHorizontalBox::Slot()
+		.AutoWidth()
+		.VAlign(VAlign_Center)
+		[
+			SNew(STextBlock)
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+			.ColorAndOpacity_Lambda([Yo]()
+			{
+				return Yo.IsValid() ? FSlateColor(FLinearColor(Yo->ColorAviso)) : FSlateColor(FLinearColor::White);
+			})
+			.Text_Lambda([Yo]()
+			{
+				return Yo.IsValid() ? IdiomaJE::Texto(Yo->TextoAviso) : FText::GetEmpty();
+			})
+		]
+	];
+}
+
+void ANaveTiendaBlockout::MostrarHud()
+{
+	if(auto* Titular=GetWorld()->GetFirstPlayerController()) TitularContrato=Titular->GetLocalPlayer();
+	if(TitularContrato.IsValid()) GEngine->GameViewport->AddViewportWidgetForPlayer(TitularContrato.Get(),HudContrato.ToSharedRef(),5);
+	else GEngine->GameViewport->AddViewportWidgetContent(HudContrato.ToSharedRef(),5);
+}
+
+void ANaveTiendaBlockout::AvisarPatrulla(const FString& Texto)
+{
+	if(!HudContrato.IsValid())
+	{
+		if(!GEngine || !GEngine->GameViewport) return;
+		TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+		HudContrato=SNew(SOverlay)
+			.Visibility_Lambda([Yo]() { return !Yo.IsValid() || UInterfazJE::HayMenu(Yo.Get()) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(0,0,0,164))
+			[
+				CrearAviso()
+			];
+		MostrarHud();
+	}
+	PonerAviso(Texto,FColor(255,245,225));
+}
+
 void ANaveTiendaBlockout::CrearHud()
 {
 	if (!GEngine || !GEngine->GameViewport || HudContrato.IsValid())
@@ -3065,59 +3152,7 @@ void ANaveTiendaBlockout::CrearHud()
 			return Yo.IsValid() && Yo->bDuoLocal ? FMargin(0,0,295,28) : FMargin(0,0,0,164);
 		}))
 		[
-			SNew(SBorder)
-			.ColorAndOpacity_Lambda([Yo](){
-				const float T=Yo.IsValid() && Yo->GetWorld() ? Yo->GetWorld()->GetTimeSeconds()-Yo->CambioAviso : 1.f;
-				return FLinearColor(1.f,1.f,1.f,.35f+.65f*FMath::SmoothStep(0.f,.16f,T));
-			})
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.006f, 0.018f, 0.036f, 0.93f))
-			.Padding(FMargin(18.f, 10.f))
-			.Visibility_Lambda([Yo, SinTerminal]()
-			{
-				return SinTerminal() && !Yo->TextoAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
-			})
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot()
-				.AutoWidth()
-				.VAlign(VAlign_Center)
-				.Padding(FMargin(0.f, 0.f, 10.f, 0.f))
-				[
-					SNew(SBorder)
-					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-					.BorderBackgroundColor(EstiloUI::Ambar)
-					.Padding(FMargin(9.f, 2.f))
-					.Visibility_Lambda([Yo]()
-					{
-						return Yo.IsValid() && !Yo->TeclaAviso.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
-					})
-					[
-						SNew(STextBlock)
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
-						.ColorAndOpacity(FLinearColor(0.08f, 0.05f, 0.02f))
-						.Text_Lambda([Yo]()
-						{
-							return Yo.IsValid() ? FText::FromString(Yo->TeclaAviso) : FText::GetEmpty();
-						})
-					]
-				]
-				+ SHorizontalBox::Slot()
-				.AutoWidth()
-				.VAlign(VAlign_Center)
-				[
-					SNew(STextBlock)
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
-					.ColorAndOpacity_Lambda([Yo]()
-					{
-						return Yo.IsValid() ? FSlateColor(FLinearColor(Yo->ColorAviso)) : FSlateColor(FLinearColor::White);
-					})
-					.Text_Lambda([Yo]()
-					{
-						return Yo.IsValid() ? IdiomaJE::Texto(Yo->TextoAviso) : FText::GetEmpty();
-					})
-				]
-			]
+			CrearAviso()
 		]
 
 		// Creditos y clientes arriba a la izquierda, debajo de la barra de vida del HUD.
@@ -3171,9 +3206,26 @@ void ANaveTiendaBlockout::CrearHud()
 				})
 			]
 		];
-	if(auto* Titular=GetWorld()->GetFirstPlayerController()) TitularContrato=Titular->GetLocalPlayer();
-	if(TitularContrato.IsValid()) GEngine->GameViewport->AddViewportWidgetForPlayer(TitularContrato.Get(),HudContrato.ToSharedRef(),5);
-	else GEngine->GameViewport->AddViewportWidgetContent(HudContrato.ToSharedRef(),5);
+	MostrarHud();
+}
+
+void ANaveTiendaBlockout::PonerAviso(const FString& Texto, const FColor& Color)
+{
+	const FString Ultimo=TextoAviso;
+	TeclaAviso.Reset();
+	TextoAviso = Texto;
+	ColorAviso = Color;
+	if (Texto.Len() > 4 && Texto[0] == TEXT('[') && Texto[2] == TEXT(']'))
+	{
+		TeclaAviso = Texto.Mid(1, 1);
+		TextoAviso = IdiomaJE::Tr(Texto).Mid(4).TrimStart();
+	}
+	if (MandoJE::EnUso(GetWorld()->GetFirstPlayerController()))
+	{
+		if (!TeclaAviso.IsEmpty()) TeclaAviso = MandoJE::Ayuda(TEXT("[")+TeclaAviso+TEXT("]")).Mid(1).LeftChop(1);
+		TextoAviso = MandoJE::Ayuda(TextoAviso);
+	}
+	if (Ultimo!=TextoAviso) CambioAviso=GetWorld()->GetTimeSeconds();
 }
 
 void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador, float DeltaSeconds)
@@ -3394,21 +3446,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 	// El aviso va en pantalla (abajo al centro), como en un juego terminado.
 	// "[E] Comprar..." se separa en la tecla y el texto.
 	CartelUsar->SetVisibility(false);
-	const FString Ultimo=TextoAviso;
-	TeclaAviso.Reset();
-	TextoAviso = Texto;
-	ColorAviso = Color;
-	if (Texto.Len() > 4 && Texto[0] == TEXT('[') && Texto[2] == TEXT(']'))
-	{
-		TeclaAviso = Texto.Mid(1, 1);
-		TextoAviso = IdiomaJE::Tr(Texto).Mid(4).TrimStart();
-	}
-	if (MandoJE::EnUso(GetWorld()->GetFirstPlayerController()))
-	{
-		if (!TeclaAviso.IsEmpty()) TeclaAviso = MandoJE::Ayuda(TEXT("[")+TeclaAviso+TEXT("]")).Mid(1).LeftChop(1);
-		TextoAviso = MandoJE::Ayuda(TextoAviso);
-	}
-	if (Ultimo!=TextoAviso) CambioAviso=GetWorld()->GetTimeSeconds();
+	PonerAviso(Texto,Color);
 	(void)Donde;
 
 	// En Forja el texto se mantiene paralelo al panel para no atravesarlo al girar.
@@ -6377,6 +6415,7 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 			Msg=i==B->MundoActual() ? TEXT("Ya estás aquí.") : TEXT("Próximamente");
 			return false;
 		}
+		if(Yo->TerminalRed) return Yo->TerminalRed->Viajar(Msg);
 		if (i == B->Rumbo())
 		{
 			// Enter otra vez sobre el rumbo fijado: despegar.
@@ -6415,7 +6454,7 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 
 	Escribir(TEXT("Conectando con la tienda orbital... listo."), 2);
 	Escribir(TEXT("Bienvenido, bioprospector."));
-	Escribir(JE_FORMATO("Créditos disponibles: %d", "Credits available: %d", Creditos), 1);
+	Escribir(JE_FORMATO("Créditos disponibles: %d", "Credits available: %d", SaldoTerminal()), 1);
 	Escribir(TEXT("Escribe 'ayuda' para ver los comandos. Tab vuelve al panel de mejoras."), 2);
 	RefrescarPanelMejoras();
 	RefrescarMundos();
@@ -6456,6 +6495,7 @@ void ANaveTiendaBlockout::CerrarTerminal()
 	}
 	TerminalEnPantalla.Reset();
 	Terminal.Reset();
+	TerminalRed.Reset();
 	bTerminalIniciada = false;
 	if (Base.IsValid())
 	{
@@ -6511,6 +6551,24 @@ namespace
 	}
 }
 
+int32 ANaveTiendaBlockout::SaldoTerminal() const
+{
+	return TerminalRed ? TerminalRed->Saldo() : Creditos;
+}
+
+bool ANaveTiendaBlockout::MejoraComprada(FName Id) const
+{
+	return TerminalRed ? TerminalRed->Tiene(Id) : Compradas.Contains(Id.ToString());
+}
+
+TArray<FMejoraNaveJE> ANaveTiendaBlockout::MejorasTerminal() const
+{
+	TArray<FMejoraNaveJE> Lista=ULibreriaMejorasNaveJE::Catalogo();
+	// Las demás solo existen en la partida de un jugador.
+	if(TerminalRed) Lista.RemoveAll([](const FMejoraNaveJE& M){ return M.Id!=TEXT("restaurante") && M.Id!=TEXT("nave"); });
+	return Lista;
+}
+
 void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 {
 	TArray<FString> Partes;
@@ -6522,16 +6580,23 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	const FString Orden = OrdenBase(Partes[0]);
 	const FString Arg = Partes.Num() > 1 ? Partes[1] : FString();
 
-	if (Orden == TEXT("ayuda"))
+	if (TerminalRed && (Orden == TEXT("contratos") || Orden == TEXT("aceptar") || Orden == TEXT("escanear")))
+	{
+		Escribir(TEXT("Eso todavía no funciona en patrulla."), 3);
+	}
+	else if (Orden == TEXT("ayuda"))
 	{
 		Escribir(TEXT("Comandos:"), 1);
 		Escribir(TEXT("  tienda            lista de mejoras y precios"));
 		Escribir(TEXT("  comprar <nombre>  compra una mejora (ej: comprar linterna)"));
 		Escribir(TEXT("  creditos          cuantos creditos tienes"));
 		Escribir(TEXT("  mejoras           lo que ya compraste"));
-		Escribir(TEXT("  contratos         trabajos disponibles"));
-		Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
-		Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
+		if (!TerminalRed)
+		{
+			Escribir(TEXT("  contratos         trabajos disponibles"));
+			Escribir(TEXT("  aceptar <numero>  acepta un contrato (ej: aceptar 1)"));
+			Escribir(TEXT("  escanear          busca especimenes (necesita escaner)"));
+		}
 		Escribir(TEXT("  mundos            a donde puede viajar la nave"));
 		Escribir(TEXT("  rumbo <nombre>    fija el rumbo (ej: rumbo nadir o rumbo 2)"));
 		Escribir(TEXT("  despegar          viaja al rumbo fijado"));
@@ -6541,7 +6606,7 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	else if (Orden == TEXT("despegar") && Base.IsValid())
 	{
 		FString Msg;
-		const bool bSi = Despegar(Base->Rumbo(), Msg);
+		const bool bSi = TerminalRed ? TerminalRed->Viajar(Msg) : Despegar(Base->Rumbo(), Msg);
 		Escribir(Msg, bSi ? 1 : 3);
 	}
 	else if ((Orden == TEXT("mundos") || Orden == TEXT("rumbo") || Orden == TEXT("viajar")) && Base.IsValid())
@@ -6552,6 +6617,11 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 			if (M == INDEX_NONE)
 			{
 				Escribir(JE_FORMATO("No conozco el mundo '%s'. Escribe 'mundos'.", "Unknown world '%s'. Type 'worlds'.", *Arg), 3);
+				return;
+			}
+			if (TerminalRed && (M == Base->MundoActual() || !Base->MundoJugable(M)))
+			{
+				Escribir(M == Base->MundoActual() ? TEXT("Ya estás aquí.") : TEXT("Próximamente"), 3);
 				return;
 			}
 			Base->FijarRumbo(M);
@@ -6575,10 +6645,10 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	else if (Orden == TEXT("tienda"))
 	{
 		Escribir(TEXT("MEJORAS DISPONIBLES"), 1);
-		for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
+		for (const FMejoraNaveJE& M : MejorasTerminal())
 		{
 			const FString Id = M.Id.ToString();
-			const bool bYa = Compradas.Contains(Id);
+			const bool bYa = MejoraComprada(M.Id);
 			Escribir(FString::Printf(TEXT("  %-9s %4d cr   %s%s"), *IdMejora(Id), M.Precio, *IdiomaJE::Tr(M.Nombre.ToString()), bYa ? *IdiomaJE::Tr(TEXT("  [COMPRADA]")) : TEXT("")), bYa ? 2 : 0);
 			Escribir(FString::Printf(TEXT("            %s"), *IdiomaJE::Tr(M.Descripcion.ToString())), 2);
 		}
@@ -6592,22 +6662,21 @@ void ANaveTiendaBlockout::ProcesarComando(const FString& Comando)
 	}
 	else if (Orden == TEXT("creditos"))
 	{
-		Escribir(JE_FORMATO("Tienes %d créditos.", "You have %d credits.", Creditos), 1);
-		Escribir(JE_FORMATO("Ganado vendiendo en el mostrador: %d créditos.", "Earned at the sales counter: %d credits.", GanadoEnVentas));
+		Escribir(JE_FORMATO("Tienes %d créditos.", "You have %d credits.", SaldoTerminal()), 1);
+		if (!TerminalRed) Escribir(JE_FORMATO("Ganado vendiendo en el mostrador: %d créditos.", "Earned at the sales counter: %d credits.", GanadoEnVentas));
 	}
 	else if (Orden == TEXT("mejoras"))
 	{
-		if (Compradas.Num() == 0)
+		bool bAlguna = false;
+		for (const FMejoraNaveJE& M : MejorasTerminal())
 		{
-			Escribir(TEXT("Todavía no has comprado nada."), 2);
-		}
-		for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
-		{
-			if (Compradas.Contains(M.Id.ToString()))
+			if (MejoraComprada(M.Id))
 			{
+				bAlguna = true;
 				Escribir(FString::Printf(TEXT("  * %s"), *IdiomaJE::Tr(M.Nombre.ToString())));
 			}
 		}
+		if (!bAlguna) Escribir(TEXT("Todavía no has comprado nada."), 2);
 	}
 	else if (Orden == TEXT("contratos"))
 	{
@@ -6717,15 +6786,27 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 	}
 	const FString Clave = M.Id.ToString();
 	const FString Nombre = IdiomaJE::Tr(M.Nombre.ToString());
-	if (Compradas.Contains(Clave))
+	if (MejoraComprada(M.Id))
 	{
 		Mensaje = JE_FORMATO("Ya tienes %s.", "You already own: %s.", *Nombre);
 		return false;
 	}
-	if (Creditos < M.Precio)
+	const int32 Saldo = SaldoTerminal();
+	if (Saldo < M.Precio)
 	{
-		Mensaje = JE_FORMATO("No alcanza: cuesta %d y tienes %d créditos.", "Not enough: it costs %d and you have %d credits.", M.Precio, Creditos);
+		Mensaje = JE_FORMATO("No alcanza: cuesta %d y tienes %d créditos.", "Not enough: it costs %d and you have %d credits.", M.Precio, Saldo);
 		return false;
+	}
+	if (TerminalRed)
+	{
+		// Cobra el anfitrión. El panel se pone al día cuando llegan sus cuentas.
+		if (!TerminalRed->Comprar(M.Id))
+		{
+			Mensaje = TEXT("Esa mejora no se vende en patrulla.");
+			return false;
+		}
+		Mensaje = JE_FORMATO("Compraste %s. Te quedan %d créditos.", "Bought: %s. You have %d credits left.", *Nombre, Saldo - M.Precio);
+		return true;
 	}
 	Creditos -= M.Precio;
 	Compradas.Add(Clave);
@@ -6750,7 +6831,7 @@ void ANaveTiendaBlockout::RefrescarPanelMejoras()
 	}
 	TArray<FTarjetaMejoraNave> Tarjetas;
 	int32 Ranura = 0;
-	for (const FMejoraNaveJE& M : ULibreriaMejorasNaveJE::Catalogo())
+	for (const FMejoraNaveJE& M : MejorasTerminal())
 	{
 		FTarjetaMejoraNave T;
 		T.Id = M.Id;
@@ -6761,11 +6842,11 @@ void ANaveTiendaBlockout::RefrescarPanelMejoras()
 		T.Precio = M.Precio;
 		T.Color = M.Color;
 		T.Ranura = Base.IsValid() && Base->IndiceModulo(M.Id) != INDEX_NONE ? Base->IndiceModulo(M.Id) : Ranura;
-		T.bInstalada = Compradas.Contains(M.Id.ToString());
+		T.bInstalada = MejoraComprada(M.Id);
 		Tarjetas.Add(T);
 		++Ranura;
 	}
-	Terminal->FijarMejoras(Tarjetas, Creditos);
+	Terminal->FijarMejoras(Tarjetas, SaldoTerminal());
 }
 
 void ANaveTiendaBlockout::SonarInterfaz(const TCHAR* Nombre)

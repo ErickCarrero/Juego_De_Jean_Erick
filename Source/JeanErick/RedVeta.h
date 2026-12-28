@@ -19,6 +19,19 @@ struct FTrazoVado
 	UPROPERTY() TObjectPtr<AActor> Quien;
 };
 
+/** Vortice de Giro. Es estado: ni el invitado que lo adelanta ni el companero que lo mira dependen de un aviso perdido. */
+USTRUCT()
+struct FVorticeGiro
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Numero=0;
+	UPROPERTY() bool Activo=false;
+	UPROPERTY() float Radio=200;
+	UPROPERTY() FVector_NetQuantize10 Centro=FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 Sitio=FVector::ZeroVector;
+	UPROPERTY() TObjectPtr<AActor> Quien;
+};
+
 /** Puertas de Paso doble. Es estado y no un aviso: quien entra tarde tambien las ve. */
 USTRUCT()
 struct FPuertasVado
@@ -106,13 +119,14 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
 	UPROPERTY(Replicated) bool EsInvitado=false;
 	UPROPERTY(Replicated) bool Arquero=false;
-	/** 0 Filo, 1 Archer, 2 Vado. Arquero es Papel==1. La plaza y las cuentas van por EsInvitado. */
+	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro (3 queda para Brasa). Arquero es Papel==1. La plaza y las cuentas van por EsInvitado. */
 	UPROPERTY(Replicated) uint8 Papel=0;
 	bool EsFilo() const { return Papel==0; }
-	static const TCHAR* NombreClase(int32 Cual) { return Cual==2 ? TEXT("Vado") : Cual==1 ? TEXT("Archer") : TEXT("Filo"); }
+	static const TCHAR* NombreClase(int32 Cual) { return Cual==4 ? TEXT("Giro") : Cual==2 ? TEXT("Vado") : Cual==1 ? TEXT("Archer") : TEXT("Filo"); }
 	UPROPERTY(Replicated) FPuertasVado PuertasVado;
 	uint8 PuertasVistas=0;
-	/** Hora del servidor en que vuelven Paso doble, Cierre/Caida, Desvio y Encrucijada. */
+	UPROPERTY(Replicated) FVorticeGiro VorticeGiro;
+	/** Hora del servidor en que vuelven las teclas C, F, clic derecho y R de Vado o de Giro. */
 	UPROPERTY(Replicated) FVector4f EsperasVado=FVector4f(0,0,0,0);
 	TArray<FTrazoVado> TrazosVado;
 	float HoraServidor() const;
@@ -181,6 +195,12 @@ public:
 	void Botin(float Hora,bool Local,class UKitFilo* K,APlayerController* PC);
 	TWeakObjectPtr<ABotinRedVeta> Cercano;
 	FString Ayuda,Aviso;
+	/** Lo que hace la E ahora mismo: va abajo al centro. Con bPista, Ayuda es solo una orientación y se queda en la lista. */
+	FString Accion;
+	bool bPista=false;
+	FIntPoint CuentaTerminal=FIntPoint(-1,-1);
+	void UsarTerminal(APlayerController* PC,bool Rumbo);
+	bool AtenderTerminal();
 	bool GuiaCruceta=false;
 #if !UE_BUILD_SHIPPING
 	FString UltimoPremioQA;
@@ -271,6 +291,7 @@ private:
 	void ProbarRuta(float Hora);
 	void ProbarAPie();
 	void ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
+	void ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarAspectos(float Hora);
 	int32 ComprasQA=0;
 	float HoraQA=0;

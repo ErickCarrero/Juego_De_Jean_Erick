@@ -1250,7 +1250,6 @@ struct FEstadoVado
 };
 
 bool UKitFilo::DesvioAbierto() const { return bVado && Vado && Vado->FinDesvio>0; }
-void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos) { if(bVado && Vado) Vado->VerTrazos(Trazos); }
 void UKitFilo::VerPuertasVado(const FPuertasVado& P)
 {
 	if(!bVado || !Vado || !Explorador.IsValid()) return;

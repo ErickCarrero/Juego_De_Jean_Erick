@@ -218,7 +218,7 @@ public:
 	float DestelloDano() const { return Destello; }
 	// Estados que el HUD muestra como efectos activos.
 	bool ElegirArcher(bool Nuevo) { return ElegirPersonaje(Nuevo ? 1 : 0); }
-	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro (PROVISIONAL, fuera de la patrulla online). El 3 queda para Brasa. */
+	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro (PROVISIONAL). El 3 queda para Brasa. */
 	bool ElegirPersonaje(int32 Cual);
 	int32 IdPersonaje() const { return bArcher ? 1 : bVado ? 2 : bGiro ? 4 : 0; }
 	bool EsVado() const { return bVado; }

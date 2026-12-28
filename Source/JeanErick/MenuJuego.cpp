@@ -610,12 +610,12 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 				.OnClicked_Lambda([this,Tipo,L]()
 				{
 					if(Tipo==2) ClaseManual=true;
-					const int32 Antes=Tipo==0?!PorEpic:Tipo==1?!Anfitrion:ClaseRed;
+					const int32 Antes=Tipo==0?!PorEpic:Tipo==1?!Anfitrion:ClaseRed==4?3:ClaseRed;
 					if(Antes!=L)
 					{
 						if(Tipo==0) PorEpic=!L;
 						else if(Tipo==1) Anfitrion=!L;
-						else ClaseRed=L;
+						else ClaseRed=L==3?4:L;
 						if(Tipo==0) CodigoRed.Reset();
 						if(Tipo==1 && !ClaseManual) ClaseRed=Anfitrion?0:1;
 						Mostrar(EPantallaMenu::Red);
@@ -655,7 +655,8 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	};
 	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
 	Opciones(1,!Anfitrion,{EN?TEXT("Host"):TEXT("Anfitrión"),EN?TEXT("Guest"):TEXT("Invitado")});
-	Opciones(2,ClaseRed,{TEXT("Filo"),TEXT("Archer"),TEXT("Vado")});
+	// La cuarta opción es Giro, personaje 4. El 3 queda para Brasa.
+	Opciones(2,ClaseRed==4?3:ClaseRed,{TEXT("Filo"),TEXT("Archer"),TEXT("Vado"),TEXT("Giro")});
 	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
 #if !UE_BUILD_SHIPPING
 	FString Prueba;

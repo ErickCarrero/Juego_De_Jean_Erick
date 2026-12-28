@@ -513,11 +513,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
 	if (!PC)
 	{
-		// El companero que se ve desde el invitado no tiene control: aqui solo avanzan los efectos de Vado.
-		if(bVado && Vado && Explorador.IsValid() && C && C->GetLocalRole()==ROLE_SimulatedProxy)
+		// El companero que se ve desde el invitado no tiene control: aqui solo avanzan los efectos de Vado y de Giro.
+		if(((bVado && Vado) || (bGiro && EstadoGiro)) && Explorador.IsValid() && C && C->GetLocalRole()==ROLE_SimulatedProxy)
 		{
 			Reloj+=DeltaTime;
-			Vado->Avanzar(DeltaTime);
+			if(bVado) Vado->Avanzar(DeltaTime);
+			else EstadoGiro->AvanzarAjeno(DeltaTime);
 		}
 		TerminarCenit(false);
 		return;
@@ -3916,7 +3917,6 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 	if (bPasajero || bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || FinCenit>0 || (Combate && Combate->Ocupado())) return false;
 	if (Cual==IdPersonaje()) return true;
 	if ((NuevoVado || NuevoGiro) && Isamu) return false;
-	if (NuevoGiro && GetNetMode()!=NM_Standalone) return false;	// sus habilidades aun no viajan por red
 	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,NuevoGiro ? TEXT("/Game/Personajes/Giro/SKM_Giro.SKM_Giro") : NuevoVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
 	if (!Modelo) return false;

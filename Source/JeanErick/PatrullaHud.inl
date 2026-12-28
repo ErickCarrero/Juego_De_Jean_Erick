@@ -30,7 +30,7 @@ public:
 		if(!K && (!Secundaria || !R)) return Capa;
 		const bool Archer=R?R->Arquero:K->EsArcher();
 		const bool Niebla=R?R->Papel==2:K->EsVado();
-		const bool Rayo=!R && K->EsGiro();
+		const bool Rayo=R?R->Papel==4:K->EsGiro();
 		const float Actual=Secundaria && R?R->Salud:K->VidaActual();
 		const float Max=FMath::Max(1.f,Secundaria && R?R->SaludMaxima:K->VidaMaxima());
 		const float V=FMath::Clamp(Actual/Max,0.f,1.f);

@@ -1,11 +1,11 @@
-// Parte de RedVeta.cpp. -RedQA -RedAPieQA -UserDir=<perfil>: los dos equipos suben, viajan y vuelven solo con W y E.
+// Parte de RedVeta.cpp. -RedQA -RedAPieQA -UserDir=<perfil>: los dos equipos suben, viajan y vuelven solo con W, E y Enter en la consola.
 // El anfitrión entra andando por el portón; el invitado pulsa E a media rampa. Busca RED_APIE_FIN en los dos logs.
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAPie()
 {
 	static const bool Activa=FParse::Param(FCommandLine::Get(),TEXT("RedAPieQA")) && FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir="));
 	static int32 Paso=0,Punto=0,Pulsos=0;
-	static double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0;
+	static double Desde=FPlatformTime::Seconds(),Tecla=0,Suelta=0,Abierta=0;
 	static bool W=false;
 	auto* PC=Cast<APlayerController>(GetOwner());
 	auto* Jefe=Capitan();
@@ -18,7 +18,7 @@ void AExploradorVeta::ProbarAPie()
 	const double Lado=EsInvitado?-70:70;
 	auto Pulsar=[&](const FKey& T,EInputEvent Ev){ PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport,FInputDeviceId::CreateFromInternalId(0),T,Ev,Ev==IE_Pressed?1.f:0.f,false,FPlatformTime::Cycles64())); };
 	auto Caminar=[&](bool Si){ if(Si!=W){ Pulsar(EKeys::W,Si?IE_Pressed:IE_Released); W=Si; } };
-	auto Usar=[&](){ if(!Suelta && Ahora>Tecla){ Pulsar(EKeys::E,IE_Pressed); Suelta=Ahora+.1; Tecla=Ahora+1; ++Pulsos; } };
+	auto Usar=[&](){ if(!Suelta && Ahora>Tecla){ Pulsar(EKeys::E,IE_Pressed); Suelta=Ahora+.1; Tecla=Ahora+1; ++Pulsos; UE_LOG(LogTemp,Display,TEXT("RED_APIE_E aviso=%s"),*Accion); } };
 	if(Suelta && Ahora>Suelta){ Pulsar(EKeys::E,IE_Released); Suelta=0; }
 	auto Fin=[&](bool Ok){ Caminar(false); UE_LOG(LogTemp,Display,TEXT("RED_APIE_FIN ok=%d invitado=%d paso=%d"),Ok,EsInvitado,Paso); Paso=100; Desde=Ahora; };
 	auto Listo=[&](const TCHAR* N)
@@ -48,6 +48,24 @@ void AExploradorVeta::ProbarAPie()
 	auto Mandos=[&](bool HaciaPuerto,const TCHAR* Nombre)
 	{
 		if(Jefe->EnPuerto==HaciaPuerto && !Jefe->SegundosViaje){ Listo(Nombre); return; }
+		// La E abre la consola con el rumbo ya elegido. Enter, como lo pulsaría el jugador, despega.
+		if(Puerto->Terminal.IsValid())
+		{
+			if(!Abierta)
+			{
+				Abierta=Ahora;
+				Caminar(false);
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("APie/consola_%d.png"),Paso),true,false);
+			}
+			else if(Ahora-Abierta>1.5)
+			{
+				Abierta=Ahora;
+				FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(EKeys::Enter,FModifierKeysState(),0,false,0,0));
+				FSlateApplication::Get().ProcessKeyUpEvent(FKeyEvent(EKeys::Enter,FModifierKeysState(),0,false,0,0));
+			}
+			return;
+		}
+		Abierta=0;
 		const bool Llego=Ir({Base->PosicionConsolaCentral()+Base->GetActorTransform().TransformVectorNoScale(FVector(-200,Lado,0))},60);
 		// Solo el anfitrión manda; espera a que el compañero suba.
 		if(Llego && !EsInvitado && !Jefe->SegundosViaje && TodosDentro()) Usar();

@@ -1332,7 +1332,7 @@ void SHudFilo::RefrescarObjetivos()
 		{
 			Total+=It->Bajas;
 			if(!It->EsInvitado){Equipo=*It; Stock=It->Bodega; Precio=It->ValorBodega; Vagon=It->EnCarro;}
-			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda;}
+			if(It->Cuerpo==Kit->GetOwner()){Yo=*It; Guia=It->Ayuda==It->Accion ? FString() : It->Ayuda;}
 			else if(IsValid(It->Cuerpo)) SocioEnRed=*It;
 		}
 		YoEnRed=Yo;
@@ -1403,8 +1403,7 @@ void SHudFilo::RefrescarObjetivos()
 			if(Yo->EnMostrador && Venta>0 && Equipo->FaseCocina!=3)
 			{
 				const int32 Cocina=Equipo->ValorIngredientes(Yo->EsInvitado);
-				if(Venta>Cocina) Lista.Add({JE_FORMATO("[E] Vender tu carga · %d cr", "[E] Sell cargo · %d cr",Venta-Cocina),false});
-				if(Cocina) Lista.Add({JE_FORMATO("[Y] Vender también ingredientes · %d cr", "[Y] Sell ingredients too · %d cr",Venta),false});
+				if(Cocina && Venta>Cocina) Lista.Add({JE_FORMATO("[Y] Vender también ingredientes · %d cr", "[Y] Sell ingredients too · %d cr",Venta),false});
 			}
 			if((Yo->EnRampa || Yo->EnMostrador) && Saldo>0 && !Cumplida)
 			{

@@ -28,7 +28,7 @@ Abre Pausa → Personajes para ver a la patrulla. El rol de la sesión permanece
 
 ## Entrar
 
-1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar. Tras elegir el rol, escribe un nombre de hasta 16 letras, números, guiones o guiones bajos. Elige Filo, Archer o Vado; los dos pueden llevar el mismo. Enter usa el nombre del personaje. El nombre solo afecta a la ficha.
+1. Los dos abren **JugarOnline.cmd** en la raíz. El lanzador verifica la compilación. La primera vez puede tardar. Tras elegir el rol, escribe un nombre de hasta 16 letras, números, guiones o guiones bajos. Elige Filo, Archer, Vado o Giro; los dos pueden llevar el mismo. Enter usa el nombre del personaje. El nombre solo afecta a la ficha.
 2. El anfitrión pulsa **1**, selecciona el adaptador de red, elige una ranura de equipo (Enter usa la 1) y espera a que aparezca su personaje en la mina.
 3. Envía por privado al compañero la línea completa que contiene la dirección y la clave separadas por una barra.
 4. El invitado pulsa **2** y pega la línea. Aparecerá con el personaje que eligió. Comprueba la ficha del compañero bajo las llaves.
@@ -42,7 +42,7 @@ Abre Pausa → Personajes para ver a la patrulla. El rol de la sesión permanece
 ## Ida y vuelta a Puerto Madera
 
 1. Asegura la mercancía con **E** al pie de la rampa. Suelta el manillar o baja del vagón. Con las manos libres pulsa **E** en la rampa para subir. El compañero puede seguir explorando mientras esperas.
-2. Cuando todos los jugadores conectados estén a bordo, cualquiera puede pulsar **E** junto al holograma central para viajar. El trayecto dura tres segundos. La escotilla permanece bloqueada durante el viaje.
+2. Cuando todos los jugadores conectados estén a bordo, cualquiera puede pulsar **E** junto al holograma central: se abre la consola con el destino elegido y **Enter** despega. Si falta alguien, la consola lo dice. Junto a la terminal de la pared, **E** abre las mejoras del equipo (Renovar local y Nave nueva), que cada uno paga con su saldo. Esc cierra. El trayecto dura tres segundos. La escotilla permanece bloqueada durante el viaje.
 3. Usa **E** en la escotilla para entrar en la tienda. Busca el mostrador **VENTAS**. Cada jugador vende únicamente su parte de la bodega.
 4. Vuelve a la nave por la puerta **A LA NAVE** con **E**. Reúnete con el compañero y activa el holograma con **E**. Al terminar el viaje, **E** en la escotilla devuelve a cada uno a la rampa de Veta-9. La visita al puerto no genera otra mina.
 

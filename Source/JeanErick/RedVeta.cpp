@@ -19,6 +19,7 @@
 #include "MuestraVendible.h"
 #include "AracnidoVeta.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Sistema/DatosJE.h"
 #include "Sistema/ComponenteCombateJE.h"
@@ -47,6 +48,7 @@
 #include "Sistema/AtributosJE.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Engine.h"
+#include "Framework/Application/SlateApplication.h"
 
 ACargaPatrulla::ACargaPatrulla()
 {
@@ -135,6 +137,7 @@ namespace Patrulla
 #include "RendimientoQA.inl"
 #include "PruebaPartidaRed.inl"
 #include "PruebaVadoRed.inl"
+#include "PruebaGiroRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -628,8 +631,10 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 {
 	using namespace Patrulla;
 	EnRampa=EnMostrador=false;
+	bPista=false;
+	Accion.Reset();
 	MandoJE::Mirar(PC);
-	if(K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
+	if(AtenderTerminal() || K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
 	auto* V=Mina->Carretilla.Get();
 	bool E=PC->WasInputKeyJustPressed(EKeys::E);
 	const bool Arriba=PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up);
@@ -738,8 +743,10 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			if(Jefe->SegundosViaje) Ayuda=JE_FORMATO("En tránsito · %d s","In transit · %d s",Jefe->SegundosViaje);
 			else if(Base->EnMandosDeViaje(Lugar))
 			{
-				Ayuda=!TodosDentro()?TEXT("Esperando al compañero a bordo"):Jefe->EnPuerto?TEXT("[E] Viajar a Nadir"):TEXT("[E] Viajar a Puerto Dudoso");
-				if(Usar && TodosDentro()) Cruzar(1,true);
+				// Igual que en solitario: el centro abre el rumbo y la pared, las mejoras.
+				const bool Rumbo=FVector::Dist(Lugar,Base->PosicionTerminal())>=270;
+				Ayuda=Rumbo ? JE_FORMATO("[E] Elegir rumbo (ahora: %s)","[E] Set course (now: %s)",*IdiomaJE::Tr(Base->NombreMundo(Base->Rumbo()))) : FString(TEXT("[E] Usar terminal"));
+				if(Usar) UsarTerminal(PC,Rumbo);
 				else AtenderMejoras(PC);
 			}
 			else if(FVector::Dist(Lugar,Base->PosicionEscotilla())<=315)
@@ -747,7 +754,11 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 				Ayuda=Jefe->EnPuerto?TEXT("[E] Entrar en la tienda"):TEXT("[E] Salir a la mina");
 				if(Usar) Cruzar(1,false);
 			}
-			else Ayuda=Jefe->EnPuerto?TEXT("Tienda · Escotilla | Viajar · Puente"):TEXT("Viajar · Puente o mapa central");
+			else
+			{
+				bPista=true;
+				Ayuda=Jefe->EnPuerto?TEXT("Tienda · Escotilla | Viajar · Puente"):TEXT("Viajar · Puente o mapa central");
+			}
 		}
 		else if(FVector::Dist(Lugar,Puerto->PosicionPuertaNave())<345 || Puerto->PuedeAbordarEnTienda(Cuerpo))
 		{
@@ -756,9 +767,15 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		}
 		else if(Hora>=Hasta)
 		{
-			// El HUD ya muestra el precio personal y la tecla en el mostrador.
+			bPista=!EnMostrador || !ConVenta;
 			if(!EnMostrador && Jefe->FaseCocina) Ayuda=Jefe->FaseCocina==3?TEXT("Sirve en VENTAS"):TEXT("Cocina · Junto al tablón");
-			else if(ConVenta) Ayuda=EnMostrador ? TEXT("") : EquipoVentas->PorVender[EsInvitado?1:0]>EquipoVentas->ValorIngredientes(EsInvitado) ?
+			else if(ConVenta && EnMostrador)
+			{
+				const int32 Total=Jefe->PorVender[EsInvitado?1:0], Cocina=Jefe->ValorIngredientes(EsInvitado);
+				Ayuda=Total>Cocina ? JE_FORMATO("[E] Vender tu carga · %d cr","[E] Sell cargo · %d cr",Total-Cocina)
+					: JE_FORMATO("[Y] Vender también ingredientes · %d cr","[Y] Sell ingredients too · %d cr",Total);
+			}
+			else if(ConVenta) Ayuda=EquipoVentas->PorVender[EsInvitado?1:0]>EquipoVentas->ValorIngredientes(EsInvitado) ?
 				TEXT("Lleva tu carga al mostrador VENTAS") : TEXT("Tienes ingredientes · Cocina junto al tablón");
 			else Ayuda=TEXT("Sin carga propia para vender");
 		}
@@ -818,7 +835,12 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 		}
 	}
 	if(Texto.IsEmpty()) Texto=Mina->EstadoElevador(Cuerpo);
-	if(!Texto.IsEmpty() && Hora>=Hasta) Ayuda=Texto;
+	if(!Texto.IsEmpty())
+	{
+		// Un recibo reciente ocupa la lista, pero la tecla se sigue viendo abajo.
+		if(Hora>=Hasta) Ayuda=Texto;
+		else Accion=Texto;
+	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && Hora>1 && FParse::Param(FCommandLine::Get(),TEXT("RedLlenoQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
@@ -956,7 +978,7 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 		if(Alias.Len()>=16) break;
 	}
 	const FString Clase=UGameplayStatics::ParseOption(Options,TEXT("ClaseVeta"));
-	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : 0;
+	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : Clase==TEXT("Giro") ? 4 : 0;
 	Selecciones.Add(PC,Cual);
 	if(Alias.IsEmpty()) Alias=AExploradorVeta::NombreClase(Cual);
 	ChangeName(PC,Alias,false);
@@ -1003,6 +1025,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Arquero);
 	DOREPLIFETIME(AExploradorVeta,Papel);
 	DOREPLIFETIME(AExploradorVeta,PuertasVado);
+	DOREPLIFETIME(AExploradorVeta,VorticeGiro);
 	DOREPLIFETIME(AExploradorVeta,Latido);
 	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
@@ -1678,6 +1701,10 @@ void AExploradorVeta::Tick(float Dt)
 				}
 				return FTransform(FRotator::ZeroRotator,T.TransformPosition(FVector(-4345,J2?5:205,104)));
 			};
+			K->Bloqueado=[Yo=TWeakObjectPtr<AExploradorVeta>(this)](){
+				const auto* C=Yo.IsValid()?Yo->Cuerpo.Get():nullptr;
+				return C && C->IsLocallyControlled() && Yo->Puerto.IsValid() && Yo->Puerto->Terminal.IsValid();
+			};
 			K->RegisterComponent();
 		}
 		K->Explorador=this;
@@ -1929,7 +1956,12 @@ void AExploradorVeta::Tick(float Dt)
 		Mina->SincronizarMaquinas(Maquinas);
 		Visto=Maquinas;
 	}
-	if(Local && PC) Interacciones(Hora,K,PC);
+	if(Local && PC)
+	{
+		Interacciones(Hora,K,PC);
+		if(Accion.IsEmpty() && !bPista && Ayuda!=Aviso && !K->EstaMuerto()) Accion=Ayuda;
+		if(Puerto.IsValid()) Puerto->AvisarPatrulla(Accion);
+	}
 #if !UE_BUILD_SHIPPING
 	if(Local && PC) ProbarAPie();
 #if JE_PANEL_PRUEBAS
@@ -2855,8 +2887,9 @@ void AExploradorVeta::Tick(float Dt)
 #endif
 #if !UE_BUILD_SHIPPING
 		ProbarVadoRed(Hora,K,PC,M);
+		ProbarGiroRed(Hora,K,PC,M);
 #endif
-		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid();
+		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid() || K->ControlBloqueado();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
 		// Conservar sprint, dirección y la selección elemental persistente de Archer.
 		K->EsperandoSoltarRed&=M;

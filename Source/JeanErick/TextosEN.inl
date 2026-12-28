@@ -910,3 +910,6 @@
 {TEXT("A TRAVÉS DE LAS PAREDES"), TEXT("THROUGH WALLS")},
 {TEXT("Marca a tus compañeros, el vagón, las tres cargas sueltas más cercanas y la salida, aunque haya paredes en medio. La aguja del casco señala la salida."), TEXT("Marks your teammates, the cart, the three nearest loose cargo pieces and the exit, even with walls in between. The needle in the helmet points to the exit.")},
 {TEXT("Avisa a tu equipo por dónde volver cuando la mina se complique."), TEXT("Tell your team the way back when the mine gets rough.")},
+{TEXT("Despegando..."), TEXT("Taking off...")},
+{TEXT("Eso todavía no funciona en patrulla."), TEXT("That does not work on patrol yet.")},
+{TEXT("Esa mejora no se vende en patrulla."), TEXT("That upgrade is not sold on patrol.")},
