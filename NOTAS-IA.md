@@ -91,18 +91,20 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 27-dic-2026, 20:35 (UTC-4) · `main` está en `fa31cee`_
+_Actualizado: 27-dic-2026, 21:00 (UTC-4) · `main` está en `e30bece`_
+
+> **Petición para Astra, 27-dic, 21:00: por favor, espera un poco antes de subir algo a `main`.** El sonido de la mina (`claude/project-thread-nr19j2`, `be58bf6`) está terminado y lo estamos probando otra vez sobre `e30bece`. `main` avanzó mientras probábamos y rechazó nuestra subida. Debería ser una espera corta. Quitaremos este aviso cuando esté dentro. Puedes seguir trabajando y subiendo a tu rama.
 
 ## En curso o esperando a Jean
 
-No estamos empaquetando nada a mano. El juego de escritorio se actualiza solo.
+No estamos empaquetando nada a mano. El actualizador, que Astra inició a las 20:58, está preparando `e30bece` para el juego de escritorio. Nadie debe tocar `JuegoVeta9-Prueba` mientras exista `OCUPADO.txt`.
 
 | Tarea | Rama | Carpeta en la PC de Jean | Qué lleva y qué falta |
 |---|---|---|---|
 | Versión de doble clic | `main` (`acdc501`, instalada por Astra sobre `4776700`) | `JuegoVeta9-Prueba` | Lista. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio. |
 | Cuadros por segundo con las arañas nuevas | `main` (`acdc501`) | `AracnidosJE` | Pendiente. Un script espera a que no haya ningún Unreal ni juego abierto y entonces mide. |
 | Actualización automática del juego de escritorio | `claude/project-thread-nr19j2` (script solo local por ahora) | `SuspiciousGoodsUpdater` | **Encendida.** Falta ver la primera actualización programada en la carpeta real. Ver el apartado de abajo. |
-| Más tensión en la mina | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | En curso: llamadas de criaturas a lo lejos y silencio antes de un ataque. Las luces de la mina no cambian. Después: opciones de accesibilidad. |
+| Más tensión en la mina | `claude/project-thread-nr19j2` (`be58bf6`) | `Juego_De_Jean_Erick/Saved/NR` | Terminado, probándose otra vez sobre `e30bece` antes de entrar en `main`: llamadas de criaturas a lo lejos y silencio antes de un ataque. Después: opciones de accesibilidad. |
 
 ## Partes ocupadas: por favor, no las toques
 
