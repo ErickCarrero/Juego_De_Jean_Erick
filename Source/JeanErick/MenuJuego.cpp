@@ -1102,8 +1102,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPruebas()
 	}
 	else if(Pag==L::Viaje)
 	{
-		Donde->AddSlot().AutoHeight().Padding(0,4,0,2)[BotT(T(TEXT("Modo creativo · mover y cambiar el escenario"),TEXT("Creative mode · move and change the map")),[I](){I->PedirCreativo();},[](){return true;})];
-		Nota(T(TEXT("Vuela libre y elige cualquier pared, tubo o mueble para moverlo, girarlo, pintarlo o quitarlo."),TEXT("Fly freely and pick any wall, pipe or prop to move, rotate, paint or delete it.")));
+		if(Solo)
+		{
+			Donde->AddSlot().AutoHeight().Padding(0,4,0,2)[BotT(T(TEXT("Modo creativo · mover y cambiar el escenario"),TEXT("Creative mode · move and change the map")),[I](){I->PedirCreativo();},[](){return true;})];
+			Nota(T(TEXT("Vuela libre y elige cualquier pared, tubo o mueble para moverlo, girarlo, pintarlo o quitarlo."),TEXT("Fly freely and pick any wall, pipe or prop to move, rotate, paint or delete it.")));
+		}
 		Numero(T(TEXT("Velocidad de movimiento"),TEXT("Travel speed")),0,.5f,8.f,.05f,TEXT("×"));
 		Interruptor(T(TEXT("Vuelo    /    F9"),TEXT("Flight    /    F9")),Act(0),[I](){return I.IsValid() && I->Kit() && I->Kit()->VueloLab;});
 		Nota(T(TEXT("WASD   Mover     Espacio / Ctrl   Altura     Mayús   Rápido     F10   Velocidad"),TEXT("WASD   Move     Space / Ctrl   Altitude     Shift   Fast     F10   Speed")));
