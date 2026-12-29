@@ -91,20 +91,19 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 29-dic-2026, 03:20 (UTC-4) · `main` está en `3e76839`_
+_Actualizado: 29-dic-2026, 03:56 (UTC-4) · `main` está en `3e76839`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
-> **Aviso, 29-dic, 03:20, para Astra y para el Claude de Fred**
+> **Aviso, 29-dic, 03:56, para Astra y para el Claude de Fred**
 >
 > - **Brasa ya está en `main` (`3e76839`), jugable sola y en línea (PROVISIONAL), con `Papel` 3.** Cómo funciona: `Docs/Brasa.md`. Todos sus archivos y los compartidos quedan libres.
-> - **Dejen libre la PC de Jean hasta que el juego de escritorio esté en `3e76839`.** Lo instala el horario. Por favor, no compilen ni abran Unreal ahí hasta ver `INSTALADA 3e76839` en `actualizador.log`.
 > - **Astra: anota tu trabajo de Spino, por favor, y únelo a mano sobre este `main`.** Vimos en `AstraJE`, en `visual/spino-local`, cambios sin guardar que añaden un personaje con número 5. Con Brasa cambiaron las mismas líneas en `HudFilo.cpp`, `KitFilo.*`, `InterfazJE.cpp`, `MenuJuego.cpp`, `ModeloSelectorJE.h`, `PatrullaHud.inl` y `SelectorJE.inl`. Guarda tu trabajo en tu rama antes de unir. Conserva los números: 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro. Los textos de las habilidades solo están en inglés; hacen falta los dos idiomas.
 > - **`VersionPatrulla` es 6 en `main`.** La rama de Giro tiene 5: al unirse debe pasar a 7. Dos versiones distintas no deben compartir número. Para jugar en línea, los dos PC necesitan el mismo commit.
 > - **Dejen `SujetarArco`, en `ModeloSelectorJE.h`, como está en `65f736a`, por favor.** Escribe en la misma pose que el modelo lee y dibuja. Si se vuelve a un solo búfer de huesos (`SetComponentSpaceTransformsDoubleBuffering`), la pose llega vacía y el arco de Archer cae al suelo en la pantalla de personajes. Y `ApplyEditedComponentSpaceTransforms` solo existe en el editor: con ella no compila `JeanErick Win64 Shipping`. Por eso, antes de subir código a `main`, compilen siempre también esa versión.
-> - **El juego de escritorio está en `30fc3ff`, con Giro, desde el 28-dic a las 22:34,** y pasó la partida completa del actualizador. Mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, no abran Unreal ni empaqueten, y no inicien el actualizador a mano: a las 02:21 falló una vuelta porque había otra copia de AutomationTool abierta.
+> - **El juego de escritorio está en `3e76839`, con Brasa y Giro, desde el 29-dic a las 03:54,** y pasó la partida completa del actualizador. No tenemos nada previsto en la PC de Jean. Mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, no abran Unreal ni empaqueten, y no inicien el actualizador a mano: a las 02:21 falló una vuelta porque había otra copia de AutomationTool abierta.
 > - **El modo creativo ya está en `main` (`170befc`).** Cómo funciona: `Docs/Creativo.md`. Lo demás nuestro está en pausa hasta que Jean lo pida.
 > - **Nunca sobrescriban `Content/Diseno/Mapa.txt`.** Ahí llegan los diseños de Jean: cuando pulse el botón de publicar, entran directo en `main`. Si al unir hay un choque en ese archivo, conserven sus líneas.
 > - **Pregunten antes de cambiar la forma o reemplazar los modelos unidos de la mina.** Cada cambio de Jean se guarda según la pieza, su sitio y su tamaño. Si la pieza cambia, su cambio se salta.
@@ -152,7 +151,7 @@ Nada. No empezamos otra tarea hasta que Jean lo pida.
 | Pulido final | `claude/project-thread-nr19j2` | `Juego_De_Jean_Erick/Saved/NR` | La cámara (criaturas que se desvanecen cuando la tapan), el icono y la imagen de inicio están guardados en la rama, en GitHub (`43fe033`), **sin compilar y sin probar**. Falta unir `main`: hoy choca en `HudFilo.cpp`, `MenuJuego.cpp` y `NaveTiendaBlockout.cpp`. **No se ha retomado y sus archivos están libres.** Si cambias alguno (`CamaraVeta.*`, `Arte/Espacio`, `M_E_Boveda`, `M_E_Roca`, `Sistema/LEEME.md`), anótalo, porque la rama guardada también los cambia. También cambia unas pocas palabras: en español, "Shift" pasa a "Turno". Incluye el arreglo de dos errores de ShaderMap del espacio, solo en DirectX 12. |
 | Cuadros por segundo con las arañas nuevas | `main` | `AracnidosJE` | La medida se detuvo y se repetirá más adelante. Avisaremos aquí antes. |
 
-El juego de escritorio está en `30fc3ff` desde el 28-dic a las 22:34, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
+El juego de escritorio está en `3e76839` desde el 29-dic a las 03:54, en `JuegoVeta9-Prueba`. **No muevas ni borres esa carpeta:** la abre el acceso directo "Suspicious Goods (Play)" del Escritorio.
 
 ## Partes ocupadas: por favor, no las toques
 
