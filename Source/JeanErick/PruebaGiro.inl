@@ -154,14 +154,13 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	PulsarGiro(14.9f,EKeys::W,1.5f);
 	En(15.55f,[Foto](){Foto(TEXT("G09_fondo"));});
 	En(15.95f,[Kit,Verificar,Foto](){Foto(TEXT("G10_fondo"));const float V=Kit()->Personaje()->GetVelocity().Size2D();Verificar(TEXT("fondo_rapidez"),V>1200 && Kit()->CargaGiro()>5.9f,V);});
-	En(16.45f,[Uno,Lejos,Verificar](){Verificar(TEXT("fondo_roza"),Uno()>=15,Uno());Verificar(TEXT("fondo_atraviesa"),Lejos()>1100,Lejos());});
+	En(16.45f,[Kit,Uno,Lejos,Verificar](){Verificar(TEXT("fondo_recarga"),Kit()->CdPaso>9 && Kit()->CdPaso<11,Kit()->CdPaso);Verificar(TEXT("fondo_roza"),Uno()>=15,Uno());Verificar(TEXT("fondo_atraviesa"),Lejos()>1100,Lejos());});
 	En(16.5f,[Situar,Mirar,Limpiar](){Limpiar();Situar();Mirar(FVector(-330,-230,170),FVector(260,0,90));});
 	PulsarGiro(16.55f,EKeys::W,.8f);
 	En(16.95f,[Foto](){Foto(TEXT("G11_fondo_espalda"));});
-	// Dura 4 s, y otra pulsacion durante la recarga no hace nada.
+	// Dura 4 s y se apaga sola. La recarga se mira antes de Situar, que la pone a cero.
 	En(18.4f,[Kit,Verificar](){Verificar(TEXT("fondo_dura"),Kit()->AFondoGiro() && Kit()->Movimiento->bFondo,Kit()->CdPaso);});
-	PulsarGiro(19.05f,EKeys::C);
-	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_termina"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo && Kit()->CdPaso>6 && Kit()->CdPaso<9,Kit()->CdPaso);});
+	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_termina"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo,1);});
 	// Punta de lanza: cruza a los dos y gasta la carga.
 	En(19.4f,[Situar,B,Tres,Mirar](){Situar();Tres(450,0);B->Otro->SetActorLocation(B->P+FVector(700,0,B->Otro->GetActorLocation().Z-B->P.Z));Mirar(FVector(430,-640,175),FVector(430,0,95));});
 	PulsarGiro(19.7f,EKeys::F);

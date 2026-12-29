@@ -3,7 +3,7 @@
 Crea M_GiroAnime, MI_GiroAnime, M_GiroLinea, M_GiroNiebla y M_GiroRayo en /Game/Personajes/Giro. No cambia nada de Filo,
 Archer ni Vado. Lo usa Arte/Giro/ImportarGiro.py.
 
-Carga (0 a 6): tambores encendidos. Dorado (0 a 1): el azul pasa a oro a maxima velocidad.
+Carga (0 a 6): tambores encendidos. Dorado (0 a 1): el azul pasa a oro a maxima velocidad. Ficha: brillo en la pantalla de personajes, 0 en la partida.
 """
 import unreal
 import MaterialFilo as F
@@ -29,6 +29,8 @@ DIBUJO = V._cambia(
     ("smoothstep(0.24 - w, 0.24 + w, s)", "smoothstep(0.70 - w, 0.70 + w, s)"),
     ("col = lerp(col, c * som * som, honda * 0.75);", "col = lerp(col, c * float3(0.38, 0.28, 0.32), honda);"),
     ("col = lerp(col, oro, metal);", "col = lerp(col, oro * 0.80, metal);"),
+    # La pantalla de personajes no aplica el tono de la partida: alli sale el color pintado.
+    ("0.79) * Curva;", "0.79) * Curva;\ncol = Ficha > 0.0 ? pintada * Ficha : col;"), ("float3 pant =", "float3 pintada = col;\nfloat3 pant ="),
     ("col *= Claridad;", "col *= Claridad * float3(0.80, 0.74, 0.72);" + LUCES))
 
 TINTA = V._cambia(F.TINTA, ("Luz.g)", "0.0 * Luz.g)"))
@@ -49,7 +51,7 @@ def crear():
     try:
         tx = {k: (F.eal.load_asset(CARPETA + "/T_Giro_" + n), t) for k, n, t in (("Color", "Color", "COLOR"), ("Masc", "Mascara", "MASKS"), ("Luz", "Luz", "MASKS"))}
         assert all(t for t, _ in tx.values())
-        esc = {"Pintado": 0.45, "BordeCorte": 0.79, "BordeFuerza": 0.80, "Claridad": 1.0, "Ojos": 0.0, "Curva": 1.6, "Parpadeo": 0.0, "Cerrar": 0.0, "Carga": 1.0, "Dorado": 0.0}
+        esc = {"Pintado": 0.45, "BordeCorte": 0.79, "BordeFuerza": 0.80, "Claridad": 1.0, "Ojos": 0.0, "Curva": 1.6, "Parpadeo": 0.0, "Cerrar": 0.0, "Carga": 1.0, "Dorado": 0.0, "Ficha": 0.0}
         col = {"Sombra": (0.66, 0.50, 0.44), "SombraPiel": (0.66, 0.50, 0.44), "Borde": (0.55, 0.78, 1.0), "Tibio": (0.020, 0.040, 0.080), "Reflejo": (0.05, 0.20, 0.55), "OroVivo": (1.0, 0.738, 0.074)}
         mat, e, codigo = F.material("M_GiroAnime", tx, esc, col, True)
         V._sale(codigo(DIBUJO, ["Color", "Masc", "Luz", "V", "Camara", "Normal", "Vista", "Exposicion", "Tiempo"] + list(esc) + list(col), -300, 0), U.MaterialProperty.MP_EMISSIVE_COLOR)

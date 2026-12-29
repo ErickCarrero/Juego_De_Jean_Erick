@@ -115,7 +115,7 @@ public:
 		else if(EsGiro)
 		{
 			// Una vara en cada puno.
-			auto Encender=[](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) M->SetScalarParameterValue(TEXT("Carga"),2.f); };
+			auto Encender=[](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) { M->SetScalarParameterValue(TEXT("Carga"),2.f); M->SetScalarParameterValue(TEXT("Ficha"),1.75f); } };
 			Encender(Modelo);
 			for(int32 I=0;I<2;++I)
 			{

@@ -891,7 +891,7 @@ struct FEstadoGiro
 		Ventana=FMath::Max(0.f,Ventana-Dt);
 		if(Ventana<=0) Paso=0;
 		if(Quiebros<2 && (Repone-=Dt)<=0) { ++Quiebros; Repone=Quiebros<2 ? GiroJE::RecargaQuiebro : 0.f; }
-		if(K->EstaMuerto()) Cortar();
+		if(K->EstaMuerto()) { Cortar(); Carga=0; }
 		Correr(Dt);
 		Cruzar(Dt);
 		Caer(Dt);
@@ -913,7 +913,9 @@ struct FEstadoGiro
 	/** Giro de otro jugador visto desde el invitado: solo dibuja, con los avisos del anfitrion y su velocidad. */
 	void AvanzarAjeno(float Dt)
 	{
-		if(K->EstaMuerto()) Cortar();
+		// El kit del companero no se entera de que cayo: aqui lo dice su vida.
+		const bool Caido=K->EstaMuerto() || (Red() && Red()->Salud<=0);
+		if(Caido) { Cortar(); Carga=0; }
 		AcordarFondo();
 		if(Lanza!=ELanza::Nada)
 		{
@@ -933,7 +935,7 @@ struct FEstadoGiro
 		SeguirVortice();
 		Girar(Dt);
 		Cargar(Dt);
-		if(!K->EstaMuerto()) { Estela(Dt); Chispear(); }
+		if(!Caido) { Estela(Dt); Chispear(); }
 		Pintar(Dt);
 	}
 	void VerTrazos(const TArray<FTrazoVado>& Trazos)

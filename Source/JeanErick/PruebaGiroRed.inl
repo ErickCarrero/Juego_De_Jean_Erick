@@ -225,7 +225,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(33,41.f))
 	{
 		const int32 N=Piezas(TEXT("SM_GiroChispa"))+Piezas(TEXT("SM_GiroAnillo"))+Copias();
-		Verificar(TEXT("muerte_apaga"),N==0 && !KG->AFondoGiro(),N);
+		Verificar(TEXT("muerte_apaga"),N==0 && !KG->AFondoGiro() && KG->CargaGiro()<1,N);
 		Verificar(TEXT("tirones"),MayorSalto<100,MayorSalto);
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED_FIN ok=%d casos=%d errores=%d autoridad=%d actua=%d tirones=%d"),!Errores,Casos,Errores,Manda,Actua,Saltos);
 	}

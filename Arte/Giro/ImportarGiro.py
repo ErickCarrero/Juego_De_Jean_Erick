@@ -70,7 +70,7 @@ if MALLAS:
     assert {str(q) for q in m.get_all_morph_target_names()} <= {'Caida', 'Vuelo', 'Sesgo', 'Onda'}   # sin telas: vienen vacias
     m.modify()
     ls = list(m.get_editor_property('materials'))
-    assert sorted(str(l.get_editor_property('material_slot_name')) for l in ls) == ['Giro', 'Linea', 'Rayo'], ls
+    assert {str(l.get_editor_property('material_slot_name')) for l in ls} - {'Niebla'} == {'Giro', 'Linea', 'Rayo'}, ls   # Unreal conserva vacia la ranura Niebla del modelo anterior
     for l in ls:
         l.set_editor_property('material_interface', MATS[str(l.get_editor_property('material_slot_name'))])
     m.set_editor_property('materials', ls)
