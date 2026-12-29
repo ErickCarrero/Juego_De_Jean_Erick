@@ -1,4 +1,4 @@
-"""Animaciones propias de Brasa: el salto que flota (un solo salto, sostenido).
+"""Animaciones de Brasa en el aire (las demas, en ataques.py): el salto que flota (un solo salto, sostenido).
 
     python Arte/Brasa/anim.py            (despues de brasa.py)
 
@@ -13,6 +13,8 @@ bpy.ops.wm.open_mainfile(filepath=str(D/'Brasa.blend')); sc=bpy.context.scene; s
 A=bpy.data.objects['Armature']
 for o in list(sc.objects):
     if o!=A: bpy.data.objects.remove(o,do_unlink=True)
+# Unreal estira la cadera del clip con las medidas de la malla (AnimationScaled, SK_Mannequin a 95,9 cm): aqui va encogida.
+CADERA=95.9/107
 H=A.data.bones; R={b.name:b.matrix_local.copy() for b in H}
 def pose(tronco=0,cabeza=0,cadera=0,der=(0,0),izq=(0,0),codo=(0,0),musloD=(0,0),musloI=(0,0),rodD=0,rodI=0,pieD=0,pieI=0,sube=0,suelo=0.):
     """der/izq: brazo (adelante-atras, afuera). suelo=1 mantiene los pies en el piso."""
@@ -47,7 +49,7 @@ def pon(p,f):
         L=(gl(pa.name).to_3x3()@R[pa.name].to_3x3()).inverted()@(gl(n).to_3x3()@R[n].to_3x3()) if pa else R[n].to_3x3()
         l0=(R[pa.name].to_3x3().inverted()@R[n].to_3x3()) if pa else R[n].to_3x3()
         b.rotation_quaternion=(l0.inverted()@L).to_quaternion(); b.location=(0,0,0)
-        if n=='pelvis': b.location=R[n].to_3x3().inverted()@baja; b.keyframe_insert('location',frame=f)
+        if n=='pelvis': b.location=R[n].to_3x3().inverted()@((R[n].translation+baja)*CADERA-R[n].translation); b.keyframe_insert('location',frame=f)
         b.keyframe_insert('rotation_quaternion',frame=f)
     bpy.context.view_layer.update()
 def clip(nombre,claves=None,bucle=None,dur=0):
