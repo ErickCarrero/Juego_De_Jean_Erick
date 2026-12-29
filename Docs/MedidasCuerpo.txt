@@ -1,115 +1,98 @@
-Medidas de -PruebaCuerpo, segunda vuelta (29 de diciembre de 2026). Codigo 6780d41, 2179 cuadros a 60 por segundo.
-a = capa apagada (-CuerpoApagado). e = capa encendida, ABP_Filo anterior. f = capa encendida, ABP_Filo con transiciones por inercia (el guardado).
+Medidas de -PruebaCuerpo, vuelta final (29 de diciembre de 2026). Codigo 24596c3, 2179 cuadros a 60 por segundo.
+a = capa apagada con el ABP_Filo anterior. f = vuelta anterior (2b84e4d). g = version final.
 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro.
 
-Picos que siguen altos:
-- baja, hunde_cm: el maximo cae en la media vuelta del principio (cuadros 7 a 21), con el pie apoyado que resbala contra la rampa. Con la bajada ya
-  estable (cuadros 22 a 85) el maximo es Filo y Archer 4.7, Vado 6.9, Brasa 6.2 y Giro 5.3 (capa apagada: 4.9, 4.9, 6.3, 5.4 y 4.8).
-- sube, resbala en Brasa: tambien esta con la capa apagada.
-- combo_mov, mano derecha de Brasa: 5.8 cm en el cuadro 33 y por debajo de 5 desde el 35.
+- Frente a f solo cambian las rampas y los brazos al atacar. En suelo plano las cifras son iguales; la caida fisica varia un poco de una corrida a otra.
+- Empeora algo el salto de pose en la rampa: Vado sube, 22 a 33 grados en un cuadro (el 12, muslo izquierdo); Brasa baja, 23 a 27;
+  Filo, Archer y Giro sube, entre 1.5 y 2.5 grados mas.
+- Siguen igual que antes de la capa: Brasa se hunde 8.3 cm en combo_mov y Archer 6.8 en la media vuelta.
 
-                                    a0      e0      f0      a1      e1      f1      a2      e2      f2      a3      e3      f3      a4      e4      f4
+Coste con Filo (dos corridas de cada, sin -benchmark, limite de 60 cuadros por segundo, media en ms de los cuadros 700 a 2150 sin el 2 % mas lento):
+                                        encendida        apagada
+  Hilo del juego                        4.726  4.732     4.715  4.834
+  Animacion, hilo del juego             0.534  0.531     0.527  0.529
+  Animacion en paralelo, total          0.837  0.838     0.821  0.825
+  Animacion en paralelo, tarea mayor    0.370  0.373     0.354  0.358
+La capa suma unos 0.015 ms por personaje. En el hilo del juego la diferencia queda dentro del ruido.
+
+                                    a0      f0      g0      a1      f1      g1      a2      f2      g2      a3      f3      g3      a4      f4      g4
 trote     resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 trote     hunde_cm                0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
-trote     salto_max_grados       21.97   21.99   21.03   21.97   21.83   18.12   24.32   23.14   23.27   20.95   25.68   25.56   16.29   16.29   16.29
-sprint    resbala_cm_s            0.00    0.00    0.00    0.00    0.95    0.82    0.00    0.67    0.67    0.00    0.66    0.66    0.00    0.00    0.00
+trote     salto_max_grados       21.97   21.03   21.03   21.97   18.12   18.12   24.32   23.27   23.27   20.95   25.56   25.56   16.29   16.29   16.29
+sprint    resbala_cm_s            0.00    0.00    0.00    0.00    0.82    0.82    0.00    0.67    0.67    0.00    0.66    0.66    0.00    0.00    0.00
 sprint    hunde_cm                0.00    0.00    0.00    0.00    0.01    0.01    0.00    0.00    0.00    7.53    6.75    6.75    0.00    0.00    0.00
-sprint    salto_max_grados       31.39   38.37   38.04   23.96   23.67   23.14   22.74   26.51   26.52   18.76   20.24   20.24   21.13   21.13   21.13
-curvas    resbala_cm_s            0.00    1.30    1.30    0.00    1.68    1.41    0.00    0.85    0.85    0.00    0.38    0.38    2.17    2.17    2.17
+sprint    salto_max_grados       31.39   38.04   38.04   23.96   23.14   23.14   22.74   26.52   26.52   18.76   20.24   20.24   21.13   21.13   21.13
+curvas    resbala_cm_s            0.00    1.30    1.30    0.00    1.41    1.41    0.00    0.85    0.85    0.00    0.38    0.38    2.17    2.17    2.17
 curvas    hunde_cm                0.00    0.01    0.01    0.00    0.02    0.02    0.00    0.00    0.00    0.00    0.02    0.02    0.01    0.01    0.01
-curvas    salto_max_grados       31.26   34.43   34.43   24.41   23.76   23.21   25.06   25.16   25.16   15.55   20.30   20.30   21.12   21.11   21.11
-vuelta    resbala_cm_s            0.00    1.56    1.56    0.00    2.55    4.33  193.89    2.43    2.37    0.00    1.32    1.09    0.19    0.19    0.18
-vuelta    hunde_cm                0.00    0.03    0.03    6.67    6.67    6.77    0.00   -0.06    0.13    2.50    2.50    4.49    0.34    0.34   -0.01
-vuelta    salto_max_grados      120.00   44.23   44.23   24.03   28.93   29.50   25.60   28.24   28.26   25.91   31.49   28.56   21.07   21.07   21.07
-frena     resbala_cm_s            0.00    0.00    0.00    0.00    0.12    0.08    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
-frena     hunde_cm               -0.06    0.01   -0.13   -0.02   -0.09   -0.03   -0.36   -0.38   -0.43   -0.00   -0.00   -0.00    0.00    0.00    0.00
-frena     salto_max_grados       59.77   56.89   35.02   23.01   28.44   28.81   16.00   13.42   13.24   21.15   13.30   12.67   16.09   16.09   16.09
-salto     resbala_cm_s            0.25    0.06    0.06    0.51    0.13    0.06    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
+curvas    salto_max_grados       31.26   34.43   34.43   24.41   23.21   23.21   25.06   25.16   25.16   15.55   20.30   20.30   21.12   21.11   21.11
+lateral   resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
+lateral   hunde_cm                0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.01    0.01    0.01
+lateral   salto_max_grados       29.55   22.21   22.21   29.55   22.21   22.21   29.55   18.51   18.51   13.38   13.15   13.15   18.83   18.84   18.84
+atras     resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
+atras     hunde_cm                0.00    0.02    0.02    0.00    0.02    0.02    0.00    0.02    0.02    0.00    0.00    0.00    0.00    0.00    0.00
+atras     salto_max_grados       15.83   21.13   21.13   15.83   21.15   21.15   15.83   21.13   21.13   22.14   23.43   23.43   13.73   13.73   13.73
+vuelta    resbala_cm_s            0.00    1.56    1.56    0.00    4.33    4.33  193.89    2.37    2.37    0.00    1.09    1.09    0.19    0.18    0.18
+vuelta    hunde_cm                0.00    0.03    0.03    6.67    6.77    6.77    0.00    0.13    0.13    2.50    4.49    4.49    0.34   -0.01   -0.01
+vuelta    salto_max_grados      120.00   44.23   44.23   24.03   29.50   29.50   25.60   28.26   28.26   25.91   28.56   28.56   21.07   21.07   21.07
+frena     resbala_cm_s            0.00    0.00    0.00    0.00    0.08    0.08    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
+frena     hunde_cm               -0.06   -0.13   -0.13   -0.02   -0.03   -0.03   -0.36   -0.43   -0.43   -0.00   -0.00   -0.00    0.00    0.00    0.00
+frena     salto_max_grados       59.77   35.02   35.02   23.01   28.81   28.81   16.00   13.24   13.24   21.15   12.67   12.67   16.09   16.09   16.09
+salto     resbala_cm_s            0.25    0.06    0.06    0.51    0.06    0.06    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 salto     hunde_cm                0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
-salto     salto_max_grados       20.24   30.27   25.28   20.24   29.98   25.25   16.70   22.87   23.01   53.36   48.94   29.58   12.71   12.71   12.40
-salto     aterriza_hunde          5.39    5.09    5.20    5.39    5.09    5.20    3.55    4.17    4.65   10.53   11.69   11.66    0.00    0.00    0.00
+salto     salto_max_grados       20.24   25.28   25.28   20.24   25.25   25.25   16.70   23.01   23.01   53.36   29.58   29.58   12.71   12.40   12.40
+salto     aterriza_hunde          5.39    5.20    5.20    5.39    5.20    5.20    3.55    4.65    4.65   10.53   11.66   11.66    0.00    0.00    0.00
 salto     aterriza_cuadros_fondo    5.00    7.00    7.00    5.00    7.00    7.00    6.00    7.00    7.00   24.00   23.00   23.00   11.00   11.00   11.00
-salto     aterriza_cuadros_listo   11.00   11.00   11.00   11.00   11.00   11.00   10.00   11.00   11.00   42.00   43.00   40.00   11.00   11.00   11.00
+salto     aterriza_cuadros_listo   11.00   11.00   11.00   11.00   11.00   11.00   10.00   11.00   11.00   42.00   40.00   40.00   11.00   11.00   11.00
 caida3    resbala_cm_s            0.12    0.00    0.00    0.12    0.00    0.00    0.12    0.00    0.00    0.31    0.00    0.00    0.06    0.00    0.00
-caida3    hunde_cm               -0.75   -0.75   -0.75   -0.72   -0.72   -0.49   -0.39   -0.39   -0.31   -0.00   -0.00    0.00   -0.54   -0.54   -0.24
-caida3    salto_max_grados       16.64   22.45   21.94   15.02   22.45   21.94   16.64   20.52   18.09   12.92   13.12   12.95    9.41    9.09   13.79
-caida3    aterriza_hunde         21.10   24.23   24.33   19.96   23.09   23.19   21.67   24.79   24.89   19.87   24.25   24.25   15.12   17.79   18.06
+caida3    hunde_cm               -0.75   -0.75   -0.75   -0.72   -0.49   -0.49   -0.39   -0.31   -0.31   -0.00    0.00    0.00   -0.54   -0.24   -0.24
+caida3    salto_max_grados       16.64   21.94   21.94   15.02   21.94   21.94   16.64   18.09   18.09   12.92   12.95   12.95    9.41   13.79   13.79
+caida3    aterriza_hunde         21.10   24.33   24.33   19.96   23.19   23.19   21.67   24.89   24.89   19.87   24.25   24.25   15.12   18.06   18.06
 caida3    aterriza_cuadros_fondo    5.00    7.00    7.00    5.00    7.00    7.00    5.00    7.00    7.00    8.00    8.00    8.00   12.00   12.00   12.00
-caida3    aterriza_cuadros_listo   24.00   25.00   25.00   22.00   23.00   23.00   25.00   26.00   28.00   30.00   30.00   31.00   25.00   26.00   31.00
+caida3    aterriza_cuadros_listo   24.00   25.00   25.00   22.00   23.00   23.00   25.00   28.00   28.00   30.00   31.00   31.00   25.00   31.00   31.00
 caida9    resbala_cm_s            0.12    0.00    0.00    0.12    0.00    0.00    0.08    0.00    0.00    0.06    0.00    0.00    0.06    0.00    0.00
-caida9    hunde_cm               -0.75   -0.75   -0.75   -0.72   -0.72   -0.49   -0.33   -0.33   -0.24   -0.00   -0.00   -0.00   -0.55   -0.55   -0.24
-caida9    salto_max_grados       17.27   20.66   18.03   12.70   14.20   13.01   17.27   20.62   18.00   12.96   14.05   14.05   16.58   15.97   16.12
-caida9    aterriza_hunde         22.15   30.84   30.94   21.08   29.77   29.87   23.56   32.25   32.35   33.23   42.43   42.43   15.01   23.61   23.88
+caida9    hunde_cm               -0.75   -0.75   -0.75   -0.72   -0.49   -0.49   -0.33   -0.24   -0.24   -0.00   -0.00   -0.00   -0.55   -0.24   -0.24
+caida9    salto_max_grados       17.27   18.03   18.03   12.70   13.01   13.01   17.27   18.00   18.00   12.96   14.05   14.01   16.58   16.12   16.12
+caida9    aterriza_hunde         22.15   30.94   30.94   21.08   29.87   29.87   23.56   32.35   32.35   33.23   42.43   42.43   15.01   23.88   23.88
 caida9    aterriza_cuadros_fondo    5.00    7.00    7.00    5.00    7.00    7.00    5.00    7.00    7.00   12.00   10.00   10.00   12.00   12.00   12.00
-caida9    aterriza_cuadros_listo   24.00   29.00   29.00   22.00   26.00   29.00   28.00   33.00   34.00   27.00   35.00   35.00   24.00   30.00   32.00
-sube      resbala_cm_s          230.57    0.00    0.00  230.57    0.00    0.00   27.99    0.00    0.00  569.90  671.36  640.75    0.00    0.00    0.00
-sube      hunde_cm                4.43   -0.26   -0.26    4.43   -0.26   -0.26    4.27   -0.22   -0.22   11.58    2.99    3.37    3.77   -0.28   -0.28
-sube      salto_max_grados       25.64   37.86   21.02   25.64   37.95   19.88   21.79   24.90   21.86   20.91   23.24   23.60   20.08   19.83   19.92
-baja      resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00   22.92   22.92    0.00    0.00    0.00    0.18   23.38   14.37
-baja      hunde_cm               10.19   10.75   10.75   10.19   10.75   10.75    7.07    6.88    6.88    6.43   12.30   12.30    9.82    6.83    6.83
-baja      salto_max_grados       23.28   26.74   26.03   23.08   25.57   25.57   42.39   42.63   42.63   19.52   23.31   23.31   33.76   27.39   27.39
+caida9    aterriza_cuadros_listo   24.00   29.00   29.00   22.00   29.00   29.00   28.00   34.00   34.00   27.00   35.00   35.00   24.00   32.00   32.00
+sube      resbala_cm_s          230.57    0.00    0.00  230.57    0.00    0.00   27.99    0.00    0.00  569.90  640.75    0.00    0.00    0.00    0.00
+sube      hunde_cm                4.43   -0.26   -0.00    4.43   -0.26   -0.00    4.27   -0.22   -0.00   11.58    3.37   -0.00    3.77   -0.28    0.08
+sube      salto_max_grados       25.64   21.02   22.55   25.64   19.88   22.36   21.79   21.86   32.97   20.91   23.60   21.50   20.08   19.92   22.24
+baja      resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00   22.92    0.00    0.00    0.00    0.00    0.18   14.37    0.00
+baja      hunde_cm               10.19   10.75    0.03   10.19   10.75    0.03    7.07    6.88    0.04    6.43   12.30    4.20    9.82    6.83    4.00
+baja      salto_max_grados       23.28   26.03   26.03   23.08   25.57   24.37   42.39   42.63   37.20   19.52   23.31   27.25   33.76   27.39   27.24
 combo     resbala_cm_s            0.00    0.00    0.00    0.00    0.08    0.08    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 combo     hunde_cm                0.00    0.00    0.00   -0.02   -0.02   -0.02    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 combo     salto_max_grados       88.53   88.50   88.50   18.11   18.11   18.11   48.96   48.96   48.96   80.61   80.61   80.61   65.56   65.56   65.56
 combo_mov resbala_cm_s            0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00
 combo_mov hunde_cm                0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00    8.26    8.26    8.26    0.00    0.00    0.00
-combo_mov salto_max_grados       88.49   88.46   91.56   32.75   33.63   33.63   51.49   51.91   51.91   80.73   80.69   80.69   69.19   69.19   69.19
+combo_mov salto_max_grados       88.49   91.56   91.55   32.75   33.63   33.00   51.49   51.91   51.55   80.73   80.69   80.74   69.19   69.19   69.19
 
 MUERTE / REVIVE
-a0 cuadros 169 fisica_max 0.00 cadera ini/min/fin 84/79/86 cabeza fin 82 min mano/pie/cabeza 44/2/70
-   largo max/min % vs vivo: columna +0.0/-0.6 muslo_l +0.0/-0.0 muslo_r +0.0/-0.0 pierna_l +0.0/-0.0 pierna_r +0.0/-0.0 brazo_l +0.0/-0.0 brazo_r +0.0/-0.0
-   revive: fis 0.0 pelvis local ini/fin [-72.4, 11.2, -5.1, 2.4, 3.3, -1.4] cadera 88.6
-e0 cuadros 169 fisica_max 1.00 cadera ini/min/fin 84/15/15 cabeza fin 12 min mano/pie/cabeza -1/2/7
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.7/-0.1 muslo_r +0.8/-0.3 pierna_l +0.1/-0.4 pierna_r +1.7/-0.4 brazo_l +0.1/-0.3 brazo_r +0.5/-1.9
-   revive: fis 0.0 pelvis local ini/fin [-72.4, 11.2, -7.5, 2.4, 3.3, -1.4] cadera 88.6
-f0 cuadros 169 fisica_max 1.00 cadera ini/min/fin 84/15/15 cabeza fin 12 min mano/pie/cabeza -1/2/7
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.7/-0.1 muslo_r +0.8/-0.3 pierna_l +0.1/-0.4 pierna_r +1.7/-0.4 brazo_l +0.1/-0.3 brazo_r +0.5/-2.0
-   revive: fis 0.0 pelvis local ini/fin [-72.4, 11.2, -7.7, 2.4, 3.3, -1.4] cadera 88.6
-a1 cuadros 169 fisica_max 0.00 cadera ini/min/fin 85/80/86 cabeza fin 82 min mano/pie/cabeza 44/2/70
-   largo max/min % vs vivo: columna +0.0/-0.6 muslo_l +0.0/-0.0 muslo_r +0.0/-0.0 pierna_l +0.0/-0.0 pierna_r +0.0/-0.0 brazo_l +0.0/-0.0 brazo_r +0.0/-0.0
-   revive: fis 0.0 pelvis local ini/fin [-71.5, 10.5, -4.9, 2.5, 3.8, -2.4] cadera 87.6
-e1 cuadros 169 fisica_max 1.00 cadera ini/min/fin 85/15/15 cabeza fin 12 min mano/pie/cabeza -1/2/6
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.9/-0.1 muslo_r +0.2/-0.3 pierna_l +0.1/-0.7 pierna_r +0.7/-0.4 brazo_l +0.1/-0.6 brazo_r +0.5/-1.7
-   revive: fis 0.0 pelvis local ini/fin [-71.5, 10.5, -6.7, 2.5, 3.8, -2.4] cadera 87.6
-f1 cuadros 169 fisica_max 1.00 cadera ini/min/fin 85/15/15 cabeza fin 12 min mano/pie/cabeza -1/2/6
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.9/-0.1 muslo_r +0.2/-0.3 pierna_l +0.1/-0.7 pierna_r +0.7/-0.4 brazo_l +0.1/-0.6 brazo_r +0.5/-1.7
-   revive: fis 0.0 pelvis local ini/fin [-71.5, 10.5, -6.7, 2.5, 3.8, -2.4] cadera 87.6
-a2 cuadros 169 fisica_max 0.00 cadera ini/min/fin 90/80/86 cabeza fin 82 min mano/pie/cabeza 44/2/70
-   largo max/min % vs vivo: columna +0.0/-0.6 muslo_l +0.0/-0.0 muslo_r +0.0/+0.0 pierna_l +0.0/-0.0 pierna_r +0.0/-0.0 brazo_l +0.0/-0.0 brazo_r +0.0/-0.0
-   revive: fis 0.0 pelvis local ini/fin [-67.4, 9.9, -3.0, 2.3, 0.0, -0.5] cadera 89.5
-e2 cuadros 169 fisica_max 1.00 cadera ini/min/fin 90/15/16 cabeza fin 12 min mano/pie/cabeza -0/2/8
-   largo max/min % vs vivo: columna +0.0/-0.9 muslo_l +0.8/-0.1 muslo_r +0.2/-0.3 pierna_l +0.1/-0.6 pierna_r +0.7/-0.4 brazo_l +0.1/-0.4 brazo_r +0.5/-2.1
-   revive: fis 0.0 pelvis local ini/fin [-67.4, 9.9, -8.1, 2.3, 0.0, -0.5] cadera 89.5
-f2 cuadros 169 fisica_max 1.00 cadera ini/min/fin 90/15/16 cabeza fin 11 min mano/pie/cabeza -0/2/8
-   largo max/min % vs vivo: columna +0.0/-0.9 muslo_l +0.8/-0.1 muslo_r +0.2/-0.3 pierna_l +0.1/-0.6 pierna_r +0.7/-0.4 brazo_l +0.1/-0.4 brazo_r +0.5/-2.1
-   revive: fis 0.0 pelvis local ini/fin [-67.4, 9.9, -8.1, 2.3, 0.0, -0.5] cadera 89.5
-a3 cuadros 169 fisica_max 0.00 cadera ini/min/fin 102/89/96 cabeza fin 95 min mano/pie/cabeza 38/7/80
-   largo max/min % vs vivo: columna +0.0/-0.6 muslo_l +0.0/-0.0 muslo_r +0.0/-0.0 pierna_l +0.0/-0.0 pierna_r +0.0/-0.0 brazo_l +0.0/-0.0 brazo_r +0.0/-0.0
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 9.9, 7.5, 2.3, 0.0, 11.8] cadera 101.8
-e3 cuadros 169 fisica_max 1.00 cadera ini/min/fin 102/11/12 cabeza fin 7 min mano/pie/cabeza 2/2/7
-   largo max/min % vs vivo: columna +0.0/-2.0 muslo_l +1.8/-0.1 muslo_r +0.6/-0.6 pierna_l +0.4/-0.6 pierna_r +1.8/-0.8 brazo_l +0.1/-0.0 brazo_r +0.8/-0.6
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 9.9, 0.7, 2.3, 0.0, 11.8] cadera 101.8
-f3 cuadros 169 fisica_max 1.00 cadera ini/min/fin 102/11/12 cabeza fin 7 min mano/pie/cabeza 2/2/7
-   largo max/min % vs vivo: columna +0.0/-2.0 muslo_l +1.8/-0.1 muslo_r +0.6/-0.6 pierna_l +0.4/-0.6 pierna_r +1.8/-0.8 brazo_l +0.1/-0.0 brazo_r +0.8/-0.6
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 9.9, 0.7, 2.3, 0.0, 11.8] cadera 101.8
-a4 cuadros 169 fisica_max 0.00 cadera ini/min/fin 110/100/108 cabeza fin 104 min mano/pie/cabeza 65/2/92
-   largo max/min % vs vivo: columna +0.0/-0.6 muslo_l +0.0/-0.0 muslo_r +0.0/-0.0 pierna_l +0.0/-0.0 pierna_r +0.0/-0.0 brazo_l +0.0/-0.0 brazo_r +0.0/-0.0
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 10.8, 18.0, 4.3, 0.1, 21.6] cadera 111.6
-e4 cuadros 169 fisica_max 1.00 cadera ini/min/fin 110/15/15 cabeza fin 11 min mano/pie/cabeza -1/2/7
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.7/-0.1 muslo_r +0.5/-0.2 pierna_l +0.0/-1.3 pierna_r +2.7/-0.6 brazo_l +0.1/-0.7 brazo_r +0.7/-1.5
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 10.8, 17.2, 4.3, 0.1, 21.6] cadera 111.6
-f4 cuadros 169 fisica_max 1.00 cadera ini/min/fin 110/15/15 cabeza fin 12 min mano/pie/cabeza -1/2/7
-   largo max/min % vs vivo: columna +0.0/-1.0 muslo_l +0.7/-0.1 muslo_r +0.5/-0.2 pierna_l +0.0/-1.3 pierna_r +2.7/-0.6 brazo_l +0.1/-0.7 brazo_r +0.8/-1.5
-   revive: fis 0.0 pelvis local ini/fin [-68.0, 10.8, 17.1, 4.3, 0.1, 21.6] cadera 111.6
+g0 cuadros 169 fisica_max 1.00 cadera ini/min/fin 84/14/14 cabeza fin 11 min mano/pie/cabeza -1/2/6
+   largo max/min % vs vivo: columna +0.0/-2.1 muslo_l +2.0/-0.4 muslo_r +0.2/-0.3 pierna_l +0.2/-0.5 pierna_r +0.4/-0.6 brazo_l +0.1/-0.9 brazo_r +0.7/-1.1
+   revive: fis 0.0 pelvis local ini/fin [-72.4, 11.2, -2.3, 2.4, 3.3, -1.4] cadera 88.6
+g1 cuadros 169 fisica_max 1.00 cadera ini/min/fin 85/13/13 cabeza fin 11 min mano/pie/cabeza -1/2/3
+   largo max/min % vs vivo: columna +0.0/-1.8 muslo_l +0.6/-0.5 muslo_r +0.2/-0.4 pierna_l +0.2/-0.3 pierna_r +0.5/-0.8 brazo_l +0.1/-0.7 brazo_r +0.4/-0.8
+   revive: fis 0.0 pelvis local ini/fin [-71.5, 10.5, -1.8, 2.5, 3.8, -2.4] cadera 87.6
+g2 cuadros 169 fisica_max 1.00 cadera ini/min/fin 90/14/14 cabeza fin 11 min mano/pie/cabeza -1/2/6
+   largo max/min % vs vivo: columna +0.0/-2.1 muslo_l +0.2/-0.3 muslo_r +0.3/-0.3 pierna_l +0.2/-0.3 pierna_r +0.5/-0.5 brazo_l +0.1/-0.5 brazo_r +0.5/-1.3
+   revive: fis 0.0 pelvis local ini/fin [-67.4, 9.9, -0.0, 2.3, 0.0, -0.5] cadera 89.5
+g3 cuadros 169 fisica_max 1.00 cadera ini/min/fin 102/11/12 cabeza fin 8 min mano/pie/cabeza 4/3/8
+   largo max/min % vs vivo: columna +0.0/-1.8 muslo_l +0.8/-0.4 muslo_r +0.1/-0.8 pierna_l +0.2/-0.3 pierna_r +0.4/-0.6 brazo_l +0.0/-0.0 brazo_r +1.7/-0.2
+   revive: fis 0.0 pelvis local ini/fin [-68.0, 9.9, 9.2, 2.3, 0.0, 11.8] cadera 101.8
+g4 cuadros 169 fisica_max 1.00 cadera ini/min/fin 110/15/15 cabeza fin 11 min mano/pie/cabeza -1/2/5
+   largo max/min % vs vivo: columna +0.0/-2.3 muslo_l +0.4/-0.1 muslo_r +0.2/-0.2 pierna_l +0.1/-0.4 pierna_r +0.4/-0.4 brazo_l +0.1/-0.7 brazo_r +0.9/-1.3
+   revive: fis 0.0 pelvis local ini/fin [-68.0, 10.8, 19.6, 4.3, 0.1, 21.6] cadera 111.6
 
-Mano derecha con el ataque puesto, f contra a (Filo, Archer, Vado, Brasa, Giro)
-combo: mano derecha con el ataque puesto, diferencia mediana 0.45 cm, maxima 1.55 cm
-combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.14 cm, maxima 2.29 cm
+Mano derecha con el ataque puesto, g contra a (Filo, Archer, Vado, Brasa, Giro)
+combo: mano derecha con el ataque puesto, diferencia mediana 0.45 cm, maxima 1.62 cm
+combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.17 cm, maxima 2.00 cm
 combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.00 cm
-combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.30 cm, maxima 1.62 cm
-combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.05 cm
-combo_mov: mano derecha con el ataque puesto, diferencia mediana 2.51 cm, maxima 3.13 cm
-combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.03 cm
-combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.62 cm, maxima 5.81 cm
+combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.35 cm, maxima 1.68 cm
+combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.00 cm
+combo_mov: mano derecha con el ataque puesto, diferencia mediana 2.38 cm, maxima 2.72 cm
+combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.00 cm
+combo_mov: mano derecha con el ataque puesto, diferencia mediana 1.46 cm, maxima 2.45 cm
 combo: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.00 cm
 combo_mov: mano derecha con el ataque puesto, diferencia mediana 0.00 cm, maxima 0.01 cm
