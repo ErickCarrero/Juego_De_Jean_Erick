@@ -1098,6 +1098,10 @@ void AExploradorVeta::SolicitarGesto_Implementation(uint8 Id)
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 {
 	InterfazRemota=Interfaz;
+	// Giro adelanta el tramo al pulsar. Sus primeros pasos pueden llegar antes de que aqui se atienda la tecla: sin esto lo devolvian atras.
+	if(Papel==4 && !Interfaz && (Pulsos&~Acciones&(1|4|8|16|32))) Confiar();
+	// Un toque corto que baja y sube dentro del mismo tiron del anfitrion tambien cuenta.
+	PulsosNuevos=Papel==4 && !Interfaz ? PulsosNuevos|Pulsos : 0;
 	Acciones=Interfaz ? (Arquero ? Pulsos&32 : 0) : Pulsos;
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
@@ -2933,7 +2937,8 @@ void AExploradorVeta::Tick(float Dt)
 		K->SuspenderEntradaRed=InterfazRemota || Hora-Ultimo>.35f;
 		if(Hora-Ultimo>.35f) Acciones=0;
 		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
-		K->EntradaRed=Acciones;
+		K->EntradaRed=Acciones|PulsosNuevos;
+		PulsosNuevos=0;
 	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&

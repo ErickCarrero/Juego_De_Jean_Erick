@@ -46,7 +46,7 @@ struct FEstadoGiro
 	TWeakObjectPtr<UStaticMeshComponent> Tambores[6];
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Parches[6];
 	FVector Retraso=FVector::ZeroVector;
-	float Vuelta=0, Ritmo=.5f, Caidos=0, ProximoArco=0;
+	float Vuelta=0, Ritmo=.5f, Caidos=0;
 	// A fondo: encendido hasta que se vuelve a pulsar.
 	bool Fondo=false;
 	float CambioFondo=-9;
@@ -314,7 +314,7 @@ struct FEstadoGiro
 			M->SetScalarParameterValue(TEXT("Dorado"),Dorado);
 		}
 	}
-	/** Giran despacio en reposo, se quedan atras al correr y a fondo dan vueltas a toda velocidad. Si muere, caen. */
+	/** Giran despacio en reposo, se quedan atras al correr y a fondo dan vueltas a toda velocidad. Si muere, caen. Nada los une: ni piezas ni rayos. */
 	void Orbitar(float Dt)
 	{
 		const FTransform M=Yo()->GetMesh()->GetComponentTransform();
@@ -324,7 +324,6 @@ struct FEstadoGiro
 		Ritmo=FMath::FInterpTo(Ritmo,Muerto ? 0.f : TiempoVortice>=0 || (Fondo && V>430.f) ? 8.f : Fondo ? 2.2f : V>430.f ? 1.6f : .5f,Dt,3.f);
 		Vuelta=FMath::Fmod(Vuelta+Ritmo*Dt,2.f*PI);
 		Caidos=FMath::Clamp(Caidos+(Muerto ? Dt*2.2f : -Dt*2.f),0.f,1.f);
-		FVector Sitio[6];
 		for(int32 I=0;I<6;++I)
 		{
 			if(!Tambores[I].IsValid()) return;
@@ -335,13 +334,7 @@ struct FEstadoGiro
 			P+=M.InverseTransformVectorNoScale(Retraso*(.7+.15*(I%3)));
 			T.SetLocation(P);
 			Tambores[I]->SetRelativeTransform(T);
-			Sitio[I]=M.TransformPosition(P);
 		}
-		const int32 Vivos=FMath::FloorToInt(Carga+.01f);
-		if(Muerto || Vivos<2 || K->Reloj<ProximoArco) return;
-		ProximoArco=K->Reloj+FMath::FRandRange(.10f,.30f);
-		const int32 I=FMath::RandRange(0,Vivos-2);
-		Rayo(Sitio[I],Sitio[I+1],.9f,.13f);
 	}
 	void Estela(float Dt)
 	{
@@ -367,14 +360,16 @@ struct FEstadoGiro
 	}
 	void Separar(bool Todos=false)
 	{
-		const bool Cruza=Lanza==ELanza::Cruza || Rapido();
+		// A fondo no se acaba: suelta a los que ya quedaron lejos en vez de esperar a que se apague.
+		const bool Cruza=Lanza==ELanza::Cruza;
+		const float Margen=Rapido() ? 260.f : 6.f;
 		for(int32 I=Atraviesa.Num()-1;I>=0;--I)
 		{
 			auto* E=Atraviesa[I].Get();
 			FVector P;
 			float R=0;
 			// Se vuelve a chocar con el cuando ya no hay ningun solape.
-			if(E && !Todos && FEstadoVado::Cuerpo(E,P,R) && (Cruza || FVector::Dist2D(P,Yo()->GetActorLocation())<R+Yo()->GetSimpleCollisionRadius()+6.f)) continue;
+			if(E && !Todos && FEstadoVado::Cuerpo(E,P,R) && (Cruza || FVector::Dist2D(P,Yo()->GetActorLocation())<R+Yo()->GetSimpleCollisionRadius()+Margen)) continue;
 			if(E) Yo()->GetCapsuleComponent()->IgnoreActorWhenMoving(E,false);
 			Atraviesa.RemoveAtSwap(I);
 		}
@@ -564,6 +559,7 @@ struct FEstadoGiro
 		if(RumboLanza.IsNearlyZero()) RumboLanza=Yo()->GetActorForwardVector();
 		Lanza=ELanza::Prepara;
 		TiempoLanza=0;
+		PuntoLanza=Pecho();
 		Clavados.Reset();
 		FuerzaLanza=GiroJE::DanoLanza+GiroJE::LanzaPorTambor*FMath::FloorToFloat(Carga+.01f);
 		Yo()->SetActorRotation(FRotator(0,RumboLanza.Rotation().Yaw,0));
@@ -588,7 +584,8 @@ struct FEstadoGiro
 			C->GetCharacterMovement()->Velocity*=FMath::Exp(-14.f*Dt);
 			if(TiempoLanza<Espera) return;
 			Lanza=ELanza::Cruza;
-			PuntoLanza=Pecho();
+			// El invitado puede llegar ya lanzado si el anfitrion dio un tiron: entonces cuenta desde donde se preparo.
+			if(!FEstadoVado::EnOtroEquipo(K)) PuntoLanza=Pecho();
 			K->Invulnerable=FMath::Max(K->Invulnerable,Dura+.08f);
 			for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
 			{

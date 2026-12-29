@@ -225,6 +225,8 @@ public:
 	UPROPERTY(Replicated) float CarroYaw=0;
 	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos,bool Interfaz);
+	/** Teclas de Giro recibidas desde el cuadro anterior del anfitrion, aunque ya se hayan soltado. */
+	uint8 PulsosNuevos=0;
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 	UFUNCTION(Client,Reliable) void AvisarBajadaBloqueada();
 	float HastaBajadaBloqueada=0;

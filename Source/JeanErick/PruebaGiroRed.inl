@@ -28,7 +28,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 			if(It->GetWorld()==GetWorld() && It->IsRegistered() && It->IsVisible() && It->GetStaticMesh() && It->GetStaticMesh()->GetName().StartsWith(Nombre)) ++N;
 		return N;
 	};
-	if(Manda && Inicio>=0 && Hora-Inicio>36.f)
+	if(Manda && Inicio>=0 && Hora-Inicio>48.f)
 	{
 		// El invitado ya salió. Si era Giro, no debe quedar nada suyo.
 		const int32 Restos=Suyo ? 0 : Piezas(TEXT("SM_Giro"));
@@ -51,13 +51,29 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	// Los dos procesos siguen la misma hora del servidor. En esta prueba no hay cocina: su turno lleva la hora de inicio.
 	constexpr int32 Sello=1000000;
 	if(Inicio<0 && Manda && Listos==2 && Jefe->TurnoCocina<Sello) Jefe->TurnoCocina=Sello+FMath::RoundToInt((HoraServidor()+3.f)*100);
-	if(Inicio<0 || Hora<Inicio)
+	// HoraServidor se corrige despacio: tras un tiron de cualquiera de los dos, el invitado iria decimas corrido el resto de la prueba.
+	// Aqui cuenta el pulso mas fiel de los ultimos dos segundos, y se reajusta siempre.
+	static float Pulsos[8], Pulso=0, Mejor=-1e9f, TAntes=0;
+	static int32 Cuantos=0;
+	const float Empieza=(Jefe->TurnoCocina-Sello)*.01f;
+	if(!Manda && Latido!=Pulso)
 	{
-		if(Jefe->TurnoCocina>=Sello && Listos==2 && (Manda || Latidos>1)) Inicio=FMath::Max(.01f,Hora+(Jefe->TurnoCocina-Sello)*.01f-HoraServidor());
+		Pulso=Latido;
+		Pulsos[Cuantos++%8]=Latido-Hora;
+		Mejor=-1e9f;
+		for(int32 I=0;I<FMath::Min(Cuantos,8);++I) Mejor=FMath::Max(Mejor,Pulsos[I]);
+		if(Inicio>=0 && Inicio<1e8f && Jefe->TurnoCocina>=Sello) Inicio=FMath::Max(.01f,Empieza-Mejor);
+	}
+	if(Inicio<0 || (Hora<Inicio && TAntes<=0))
+	{
+		if(Jefe->TurnoCocina>=Sello && Listos==2 && (Manda || Latidos>1))
+		{
+			Inicio=FMath::Max(.01f,Manda ? Hora+Empieza-HoraServidor() : Mejor>-1e8f ? Empieza-Mejor : Hora+1.f);
+		}
 		Antes=Cuerpo->GetActorLocation();
 		return;
 	}
-	const float t=Hora-Inicio;
+	const float t=TAntes=FMath::Max(TAntes,Hora-Inicio);	// nunca hacia atras
 	auto En=[&](int32 Id,float T){ const uint64 Bit=1ull<<Id; if(t<T || (Hechos&Bit)) return false; Hechos|=Bit; return true; };
 	auto Entre=[&](float A,float B){ return t>=A && t<B; };
 	auto Foto=[&](const TCHAR* N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Giro_%s.png"),N),true,false); };
@@ -143,7 +159,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		if(Manda) Verificar(TEXT("taladro_dana"),Quitado()>=70 && Quitado()<330,Quitado());
 	}
 	// Doble quiebro hacia delante.
-	if(En(16,12.6f)) { Situar(); Poner(0); }
+	if(En(16,12.4f)) { Situar(); Poner(0); }
 	if(Actua && Entre(13.4f,14.3f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
 	if(Actua && (Entre(13.6f,13.72f) || Entre(13.95f,14.07f))) M|=32;
 	if(!Actua && En(17,13.8f)) Foto(TEXT("quiebro"));
@@ -161,7 +177,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	}
 	// Pasados mas de 4 s sigue a fondo en los dos equipos, y la misma tecla lo apaga.
 	if(En(40,19.98f)) { Verificar(TEXT("fondo_sigue"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("tambores_flotan"),Piezas(TEXT("SM_GiroTambor"))>=6,Piezas(TEXT("SM_GiroTambor"))); }
-	if(Actua && Entre(20.f,20.13f)) M|=8;
+	if(Actua && Entre(20.2f,20.33f)) M|=8;
 	if(En(41,20.95f)) Verificar(TEXT("fondo_se_apaga"),!KG->AFondoGiro(),1);
 	// Imagen.
 	auto Copias=[&]()
@@ -171,7 +187,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 			if(It->GetWorld()==GetWorld() && It->IsRegistered() && It->GetSkinnedAsset() && It->GetSkinnedAsset()->GetName()==TEXT("SKM_Giro")) ++N;
 		return N;
 	};
-	if(En(22,20.3f)) { Situar(); Poner(230); }
+	if(En(22,20.55f)) { Situar(); Poner(230); }
 	if(Actua && Entre(21.f,21.13f)) M|=2;
 	if(En(23,22.f)) { Verificar(TEXT("imagen_se_ve"),Copias()==1,Copias()); if(!Actua) Foto(TEXT("imagen")); }
 	if(En(24,24.6f))
@@ -195,17 +211,24 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(30,29.6f)) Verificar(TEXT("vortice_sin_blanco"),Fuera()<25,Fuera());
 	if(Actua && Entre(30.f,30.8f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
 	if(En(31,30.9f)) Verificar(TEXT("camina_despues"),Donde().X>200,Donde().X);
+	// A fondo durante mas de 10 s, y un TeleportTo del anfitrion sin avisar no se deshace aunque siga encendido.
+	if(En(36,31.4f)) Situar();
+	if(Actua && Entre(31.9f,32.05f)) M|=8;
+	if(Actua && Entre(32.2f,33.5f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
+	if(Actua && Entre(36.5f,41.2f)) Cuerpo->AddMovementInput(t<38.f ? FVector::BackwardVector : FVector::ForwardVector);
+	if(En(37,39.f)) Verificar(TEXT("fondo_sin_limite"),KG->AFondoGiro() && KG->TamboresGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
+	if(Manda && En(38,40.f)) Suyo->Cuerpo->TeleportTo(P+FVector(-3000,900,Medio),FRotator::ZeroRotator,false,true);
+	if(En(39,41.3f)) Verificar(TEXT("traslado_se_queda"),FMath::Abs(Donde().Y-900)<140 && Donde().X<-600,Donde().Y);
 	// Muere corriendo a fondo: se apaga todo.
-	if(Actua && Entre(31.1f,31.25f)) M|=8;
-	if(Manda && En(32,31.8f)) { KG->FijarVida(0); KG->Morir(); }
-	if(En(33,33.f))
+	if(Manda && En(32,43.f)) { KG->FijarVida(0); KG->Morir(); }
+	if(En(33,44.5f))
 	{
 		const int32 N=Piezas(TEXT("SM_GiroChispa"))+Piezas(TEXT("SM_GiroAnillo"))+Copias();
-		Verificar(TEXT("muerte_apaga"),N==0,N);
+		Verificar(TEXT("muerte_apaga"),N==0 && !KG->AFondoGiro(),N);
 		Verificar(TEXT("tirones"),MayorSalto<100,MayorSalto);
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED_FIN ok=%d casos=%d errores=%d autoridad=%d actua=%d tirones=%d"),!Errores,Casos,Errores,Manda,Actua,Saltos);
 	}
-	if(!Manda && En(34,33.8f)) GEngine->Exec(GetWorld(),TEXT("quit"));
+	if(!Manda && En(34,45.3f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 	PC->SetControlRotation(Actua ? FRotator(Cabeceo,0,0) : FRotator(-8,38,0));
 	// Una corrección se ve como ida y vuelta en dos cuadros. Cuenta lo que queda desplazado, no el intermedio.
 	const FVector Aqui=Cuerpo->GetActorLocation();
@@ -216,13 +239,13 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	DtAntes=DtAhora;
 	VelAntes=VelAhora;
 	// En los tramos rectos hacia +X no se retrocede nunca, ni un cuadro.
-	if(Actua && (Entre(8.f,8.9f) || Entre(13.6f,14.4f) || Entre(16.f,17.5f)) && Aqui.X<Antes.X-30)
+	if(Actua && (Entre(8.f,8.9f) || Entre(13.6f,14.4f) || Entre(16.f,17.5f) || Entre(38.6f,39.5f)) && Aqui.X<Antes.X-30)
 	{
 		++Saltos;
 		MayorSalto=FMath::Max(MayorSalto,1000.f);
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED tiron atras=%.0f t=%.2f"),Antes.X-Aqui.X,t);
 	}
-	if(Entre(7.9f,9.3f) || Entre(13.3f,14.9f) || Entre(15.7f,20.f) || Entre(25.9f,28.4f))
+	if(Entre(7.9f,9.05f) || Entre(13.3f,14.6f) || Entre(15.7f,19.9f) || Entre(25.9f,28.2f) || Entre(38.4f,39.5f))
 	{
 		if(Dudoso>0)
 		{
@@ -237,7 +260,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		}
 		else if(Paso>Normal) { Dudoso=Normal; Origen=Antes; }
 	}
-	else Dudoso=0;
+	else Dudoso=0;	// fuera quedan los traslados de la propia prueba: el reloj del invitado puede ir unas décimas atrás
 	Antes=Aqui;
 }
 #endif
