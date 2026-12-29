@@ -52,6 +52,9 @@ struct FEstadoBrasa
 	// Embestida.
 	bool Embiste=false, Choco=false;
 	float TiempoEmbiste=0, Parado=0;
+	/** Cuadros seguidos en que alguien que lleva delante ya no avanza. */
+	int32 Trabado=0;
+	TMap<TWeakObjectPtr<AEnemigoJE>,FVector> Sitios;
 	FVector Rumbo=FVector::ForwardVector, PuntoEmbiste=FVector::ZeroVector;
 	TArray<TWeakObjectPtr<AEnemigoJE>> Tocados, Lleva, Atraviesa;
 	// Martillazo.
@@ -638,6 +641,8 @@ struct FEstadoBrasa
 		PuntoEmbiste=Yo()->GetActorLocation();
 		Tocados.Reset();
 		Lleva.Reset();
+		Sitios.Reset();
+		Trabado=0;
 		Tocar(TEXT("Brasa_Embestida"),1.4f,.05f,.14f);
 		Tramo(TEXT("BrasaEmbestida"),Rumbo,BrasaJE::LargoEmbestida/BrasaJE::DuraEmbestida,BrasaJE::DuraEmbestida,300.f);
 		K->Ocupado=BrasaJE::DuraEmbestida+.1f;
@@ -676,16 +681,24 @@ struct FEstadoBrasa
 			Lleva.Add(E);
 		}
 		const float V=FVector::Dist2D(Antes,Ahora)/FMath::Max(Dt,.001f);
+		bool Topa=false;
 		if(Manda()) for(const auto& Q:Lleva) if(auto* E=Q.Get(); E && E->EstaVivo())
 		{
 			// Delante de la puerta y a su paso.
 			const FVector Falta=(Ahora+Rumbo*105.-E->GetActorLocation())*FVector(1,1,0);
+			// Si algo frena al que lleva, Brasa se para detras y no lo atraviesa.
+			const FVector Sitio=E->GetActorLocation();
+			if(const FVector* Previo=Sitios.Find(Q))
+				Topa|=FVector::DotProduct(Sitio-Ahora,Rumbo)<112. && FVector::DotProduct(Sitio-*Previo,Rumbo)<380.*Dt;
+			Sitios.Add(Q,Sitio);
 			E->Aturdir(.3f);
 			E->Arrastrar(Rumbo*1500.+Falta.GetClampedToMaxSize(120.)*6.);
 		}
-		Parado=TiempoEmbiste>.12f && V<380.f ? Parado+Dt : 0.f;
+		// Un tiron del juego da un cuadro largo con poco avance: solo no cuenta como pared, hacen falta dos seguidos.
+		Parado=TiempoEmbiste>.12f && V<380.f ? Parado+FMath::Min(Dt,.03f) : 0.f;
 		// Contra una pared, los que lleva quedan aplastados. El invitado llega a tirones: ahi se espera un poco mas.
-		if(Parado>(FEstadoVado::EnOtroEquipo(K) ? .16f : .05f))
+		Trabado=Topa ? Trabado+1 : 0;
+		if(Trabado>1 || Parado>(FEstadoVado::EnOtroEquipo(K) ? .16f : .05f))
 		{
 			for(const auto& Q:Lleva) if(auto* E=Q.Get()) Anotar(TEXT("pared"),Util.Pegar(E,BrasaJE::DanoPared*Fuerza,EtiquetasJE::Ataque_Habilidad.GetTag(),1.3f,0,Antes));
 			if(K->Combate) K->Combate->Sacudir(4.f,.18f);
@@ -698,6 +711,7 @@ struct FEstadoBrasa
 	{
 		if(!Embiste) return;
 		Embiste=false;
+		Anotar(TEXT("embestida_fin"),TiempoEmbiste);
 		Lleva.Reset();
 		auto* Mov=Yo()->GetCharacterMovement();
 		if(Choco) { Mov->RemoveRootMotionSource(TEXT("BrasaEmbestida")); Mov->Velocity*=.15f; }

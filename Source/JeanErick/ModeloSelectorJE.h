@@ -262,8 +262,8 @@ public:
 				Cuerdas[I]->SetWorldScale3D(FVector((Extremo-Nudo).Size()/100.,1.25,1.25));
 			}
 		}
-		const FVector Centro(0,0,94-Caida*16);
-		const FVector Pos=Centro+FVector((Ancho ? 480 : AgujaVado || Varas[0] ? 440 : 385)+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
+		const FVector Centro(0,0,(Ancho ? 123 : 94)-Caida*16);
+		const FVector Pos=Centro+FVector((Ancho ? 505 : AgujaVado || Varas[0] ? 440 : 385)+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
 		Camara->SetWorldLocationAndRotation(Pos,(Centro-Pos).Rotation());
 		Camara->CaptureScene();
 		Invalidate(EInvalidateWidgetReason::Paint);

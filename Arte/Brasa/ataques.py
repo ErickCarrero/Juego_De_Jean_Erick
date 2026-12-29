@@ -3,7 +3,7 @@
     python Arte/Brasa/ataques.py [clip ...]        (despues de brasa.py)
 
 Cada pose da el tronco en grados y las manos y los pies en centimetros (afuera, adelante, arriba); el codo y la rodilla salen solos.
-Las manos van con el pecho. Deja Anims/Brasa_*.fbx, en el sitio, a 60 cuadros por segundo. La cadera va encogida como en anim.py.
+Las manos van con el pecho. Deja Anims/Brasa_*.fbx, en el sitio, a 60 cuadros por segundo.
 """
 import bpy, math, sys
 from pathlib import Path
@@ -12,13 +12,13 @@ D=Path(__file__).resolve().parent
 for q in ('Vado','Giro'): sys.path.insert(0,str(D.parent/q))
 sys.dont_write_bytecode=True
 import postura as P, carrera
-CADERA=95.9/107; TAU=math.tau; sin,cos=math.sin,math.cos
+TAU=math.tau; sin,cos=math.sin,math.cos
 bpy.ops.wm.open_mainfile(filepath=str(D/'Brasa.blend')); sc=bpy.context.scene; sc.render.fps=60
 A=bpy.data.objects['Armature']
 for o in list(sc.objects):
     if o!=A: bpy.data.objects.remove(o,do_unlink=True)
 R0={b.name:b.matrix_local.copy() for b in A.data.bones}; PA={b.name:b.parent.name if b.parent else None for b in A.data.bones}
-COL=['spine_01','spine_02','spine_03','spine_04','spine_05']; SOLO=sys.argv[1:]
+COL=['spine_01','spine_02','spine_03','spine_04','spine_05']; SOLO=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [] if bpy.app.background and '-b' in sys.argv else sys.argv[1:]
 def pose(b=None,**k):
     """mD/mI: mano (afuera, adelante, arriba). cD/cI: hacia donde sale el codo. pD/pI: pie (afuera, adelante, alza, punta abajo, abre).
     tronco/cadera/cabeza inclinan al frente; giro/vira/mira giran: + adelanta el hombro derecho; lado ladea a su derecha."""
@@ -60,7 +60,6 @@ def clip(nombre,claves=None,bucle=None,dur=0,tope=6.):
         m,q=cuerpo(p); falta=max(falta,q)
         for pb in A.pose.bones:
             n,pa=pb.name,PA[pb.name]; M=m[n].copy()
-            if n=='pelvis': M.translation=M.translation*CADERA
             B=((m[pa]@R0[pa].inverted()@R0[n]) if pa else R0[n]).inverted()@M; q=B.to_quaternion()
             if n in ult and q.dot(ult[n])<0: q.negate()
             ult[n]=q.copy(); pb.rotation_mode='QUATERNION'; pb.rotation_quaternion=q; pb.location=B.translation if n=='pelvis' else (0,0,0)

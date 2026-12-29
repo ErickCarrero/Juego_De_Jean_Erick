@@ -95,12 +95,21 @@ if MALLAS:
         u.log('BRASA_PIEZA %s %s' % (n, s.get_bounds().box_extent))
 
 if CLIPS:
+    # Los clips llevan las medidas de Brasa. Sin decirlo, Unreal les suma lo que ella se diferencia del maniqui y separa los brazos del pecho.
+    cuerpo = u.load_asset(DESTINO + '/SKM_Brasa')
+    ver = u.AnimPoseEvaluationOptions()
+    pon(ver, optional_skeletal_mesh=cuerpo, should_retarget=True)
     op = opciones(import_mesh=False, import_as_skeletal=True, import_animations=True, skeleton=esq, mesh_type_to_import=u.FBXImportType.FBXIT_ANIMATION)
     op.get_editor_property('anim_sequence_import_data').set_editor_property('import_bone_tracks', True)
     for clip in ('Reposo', 'Trote', 'Carrera', 'Golpe', 'GolpeIzq', 'Remate', 'Guardia', 'Bloqueo', 'Embestida', 'Escoria', 'Martillo', 'Impacto',
                  'Plantar', 'Desafio', 'Herida', 'SaltoInicio', 'Flotar', 'Caer', 'Aterrizar'):
         a = trae('Anims/Brasa_' + clip + '.fbx', op)
         assert a.get_editor_property('skeleton') == esq
+        a.set_editor_property('retarget_source_asset', cuerpo)
         guarda(a)
+        p = u.AnimPoseExtensions.get_anim_pose_at_time(a, 0.0, ver)
+        for h in ('clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'thigh_r', 'calf_r', 'foot_r', 'head'):
+            real, debe = (f(p, h, u.AnimPoseSpaces.LOCAL).translation for f in (u.AnimPoseExtensions.get_bone_pose, u.AnimPoseExtensions.get_ref_bone_pose))
+            assert (real - debe).length() < 1.0, (clip, h, real, debe)
         u.log('BRASA_CLIP %s %.2f s' % (clip, a.get_play_length()))
 u.log('BRASA_IMPORTADO_OK')

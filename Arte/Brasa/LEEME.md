@@ -33,7 +33,7 @@ Grietas según el Calor `c` (0 a 1): se ven donde `G > .60 - .24c`; ancho `.012 
 ## Esqueleto
 
 Los 106 huesos de `SKM_Filo_Cuerpo` con los mismos nombres y giros de reposo, y otras medidas (cadera a 107 cm, no a 96).
-Usa el esqueleto común `SK_Mannequin`, como Vado y Giro. Por eso `anim.py` exporta la cadera reducida por `CADERA` y los pies se corrigen en `PoseVado.cpp`.
+Usa el esqueleto común `SK_Mannequin`, como Vado y Giro. Los clips llevan `SKM_Brasa` como origen de medidas (`retarget_source_asset`, lo pone `ImportarBrasa.py`): sin eso Unreal separa los brazos del pecho. Los pies se corrigen en `PoseVado.cpp`.
 Probado en Blender con Idle, Caminar, Correr, Golpe, Saltar y Guardia de Filo, y con Ataque1 y Ataque3 de katana. Al caminar, la punta de la bota baja hasta 6 cm bajo el piso: hace falta el IK de pies.
 
 ## El salto que flota (pedido de Jean, 2026-12-28)

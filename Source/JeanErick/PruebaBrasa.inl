@@ -180,9 +180,11 @@ if(HayParametro(TEXT("PruebaBrasa")) && FString(FCommandLine::Get()).Contains(TE
 	En(21.9f,[Situar,Mirar,B,Poner,Bloque](){Situar();B->Rival=Poner(AMonstruoPrueba::StaticClass(),350,0,false);B->Rival->Aturdir(3.f);B->Vida=B->Rival->VidaActual();B->Muro=Bloque(B->P+FVector(800,0,250),FVector(15,900,250),true);Mirar(FVector(400,-900,260),FVector(400,0,100));});
 	PulsarBrasa(22.2f,EKeys::Q);
 	En(22.45f,[Foto](){Foto(TEXT("B14_embestida"));});
+	for(float T=22.2f;T<23.2f;T+=.05f) En(T,[B,Lejos](){UE_LOG(LogTemp,Verbose,TEXT("BRASA_RASTRO yo=%.0f rival=%.0f"),Lejos(),B->Rival.IsValid() ? float(B->Rival->GetActorLocation().X-B->P.X) : 0.f);});
 	En(22.75f,[B](){B->Vista=B->Rival->GetActorLocation().X-B->P.X;});
-	En(23.2f,[Uno,Lejos,Bien,B,Verificar,Limpiar](){
-		Verificar(TEXT("embestida_llega"),Lejos()>450 && Lejos()<790 && Bien(),Lejos());
+	En(23.2f,[Kit,Uno,Lejos,B,Verificar,Limpiar](){
+		Verificar(TEXT("embestida_llega"),Lejos()>560 && Lejos()<760 && Kit()->Personaje()->GetCharacterMovement()->IsMovingOnGround(),Lejos());
+		Verificar(TEXT("embestida_no_atraviesa"),B->Rival->GetActorLocation().X-B->P.X>Lejos()+30,B->Rival->GetActorLocation().X-B->P.X-Lejos());
 		Verificar(TEXT("embestida_lleva"),B->Vista>450,B->Vista);
 		Verificar(TEXT("embestida_pared"),Uno()>=70,Uno());
 		Limpiar();
