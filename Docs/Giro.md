@@ -50,14 +50,14 @@ Fred la veía rígida. Los clips `Giro_Trote`, `Giro_Carrera`, `Giro_Fondo` y `G
 | Giro de los hombros contra la cadera (sprint) | ±10° y ±9° | ±34° y ±15° |
 | Torso hacia delante: trote, sprint y C | 9°, 12° y 36° | 18°, 19° y 31° |
 | Subida y bajada de la cadera: sprint y C | 5,7 y 7,8 cm | 8,7 y 11,4 cm |
-| Codo en sprint | 75° a 100° | 87° a 95° |
+| Codo en sprint | 75° a 100° | 75° a 108° |
 | Inclinación lateral en curva cerrada | ±10° | ±21°, hacia dentro |
 | Pie apoyado que patina | 0 % | 0 % (hasta 2 % en curva) |
 | Mayor salto de los brazos en un cuadro al frenar | 21° | 15° |
 
 - Las seis formas de `SKM_Giro` (`HombroAlto_*`, `HombroAtras_*`, `CuernoAtras` y `CuernoLado`) llevan un resorte por pieza. Con la C rozan los 17°; el tope es 18°.
 - Al frenar y al despegar, el grafo de Filo cambiaba de pose de un cuadro a otro. `FPoseVado::Inerciar` lo detecta (más de 720° por segundo) y lo funde en 0,18 s. No se aplica durante los ataques.
-- El antebrazo llega unos 0,2 cuadros tarde respecto al brazo; Fred pidió de 2 a 3. Eso sale de los clips.
+- El antebrazo llega 1,8 cuadros tarde al trote, 1,3 en sprint y 0,8 con la C (Fred pidió de 2 a 3). Más retraso obliga a abrir y cerrar el codo todavía más, y ya va de 69° a 109°. Con la C la mano pasa a unos 15 cm del eje de la pierna.
 - Prueba: `-PruebaInterfaz -PruebaCarrera -UserDir=<perfil> -benchmark -fps=60` deja `Saved/Carrera/datos.csv` con la pose de cada cuadro. Con `-fps=30 -CarreraFotos=espalda` o `lado` guarda todos los cuadros.
 
 ## Prueba
