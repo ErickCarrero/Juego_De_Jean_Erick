@@ -34,6 +34,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "PoseVado.h"
 #include "KitFilo.h"
+#include "FiloAnimInstance.h"
 #include "DagasGiro.h"
 #include "Engine/StaticMeshSocket.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -1373,6 +1374,7 @@ void UInterfazJE::PrepararPrueba()
 #if !UE_BUILD_SHIPPING
 #include "PruebaVado.inl"
 #include "PruebaGiro.inl"
+#include "PruebaCarrera.inl"
 #include "PruebaBrasa.inl"
 #endif
 	if(HayParametro(TEXT("PruebaArcher")))

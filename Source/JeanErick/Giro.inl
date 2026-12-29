@@ -306,21 +306,21 @@ struct FEstadoGiro
 			FPlaca& P=Placas[I];
 			const FVector Sitio=M->GetSocketLocation(Huesos[I]);
 			if(!P.Lista || FVector::DistSquared(Sitio,P.Antes)>FMath::Square(250.f)) { P.Masa=P.Antes=Sitio; P.Vel=FVector::ZeroVector; P.Lista=true; }
-			const float Paso=FMath::Min(Dt,.1f);
+			const float Lapso=FMath::Min(Dt,.1f);
 			const FVector VelSitio=(Sitio-P.Antes)/Dt;
 			const float Rigidez=I<2 ? 330.f : 420.f, Freno=I<2 ? 13.f : 15.f;
-			for(float T=Paso;T>0;)
+			for(float T=Lapso;T>0;)
 			{
 				const float H=FMath::Min(T,.006f);
 				// El sitio avanza con el cuerpo dentro del cuadro: a velocidad constante la masa no se queda atras.
-				const FVector Aqui=Sitio-VelSitio*(T-H);
+				const FVector Aqui=Sitio-VelSitio*T;
 				P.Vel+=((Aqui-P.Masa)*Rigidez+(VelSitio-P.Vel)*Freno)*H;
 				P.Masa+=P.Vel*H;
 				T-=H;
 			}
 			P.Antes=Sitio;
 			// Espacio de la malla: +Y adelante, +X izquierda, +Z arriba.
-			const FVector D=Gira.UnrotateVector(P.Masa-Sitio)/6.;
+			const FVector D=Gira.UnrotateVector(P.Masa-Sitio)/8.;
 			const float Lado=I==0 ? 1.f : -1.f;
 			const float A=I<2 ? D.Z+.5*Lado*D.X : -D.Z-.5*D.Y, B=I<2 ? -D.Y : D.X;
 			// Tope suave: nunca se dobla mas de unos 18 grados.

@@ -14,7 +14,7 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 {
 	const auto* Anim=Cast<UFiloAnimInstance>(Instancia);
 	Quien=!Kit || !Anim ? 0 : Kit->EsVado() ? 2 : Kit->EsBrasa() ? 3 : Kit->EsGiro() ? 4 : 0;
-	if(!Quien) { PesoQuieto=PesoCarrera=PesoAire=0; Ultima.Reset(); return; }
+	if(!Quien) { PesoQuieto=PesoCarrera=PesoAire=0; Ultima.Reset(); Cruda.Reset(); return; }
 	if(Cargado!=Quien)
 	{
 		Cargado=Quien;
@@ -27,6 +27,8 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 		HoraRumbo=-1;
 		Ultima.Reset();
 		Resto.Reset();
+		Cruda.Reset();
+		Seguidos=0;
 		const auto Traer=[](const TCHAR* Ruta){ return LoadObject<UAnimSequence>(nullptr,Ruta); };
 		if(Quien==2)
 		{
@@ -110,6 +112,7 @@ void FPoseVado::Avanzar(float Dt)
 		PesoCarrera=bCorre ? 1.f : 0.f;
 		PesoQuieto=bQuieta ? 1.f : 0.f;
 		if(bCambio) EdadCambio=0; else EdadCambio+=Dt;
+		DtPose=Dt;
 		Curva=FMath::Lerp(Curva,MetaCurva,1.f-FMath::Exp(-9.f*Dt));
 	}
 	TiempoAire+=Dt;
@@ -150,11 +153,14 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 	{
 		Serie=Huesos.GetSerialNumber();
 		Zona.Init(0,N);
+		for(int32& V:Vigilados) V=INDEX_NONE;
 		for(int32 I=1;I<N;++I)
 		{
 			const FCompactPoseBoneIndex Yo(I);
 			const FName Nombre=Huesos.GetReferenceSkeleton().GetBoneName(Huesos.MakeMeshPoseIndex(Yo).GetInt());
 			const FCompactPoseBoneIndex Padre=Huesos.GetParentBoneIndex(Yo);
+			static const FName Clave[5]={TEXT("pelvis"),TEXT("upperarm_l"),TEXT("upperarm_r"),TEXT("thigh_l"),TEXT("thigh_r")};
+			for(int32 K=0;K<5;++K) if(Nombre==Clave[K]) Vigilados[K]=I;
 			Zona[I]=Nombre==TEXT("pelvis") ? 1 : Nombre==TEXT("spine_01") ? 2 : Padre.IsValid() ? Zona[Padre.GetInt()] : 0;
 		}
 	}
@@ -224,12 +230,14 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 		Destino[I].AddToTranslation(Ajuste[I]);
 	}
 	// En las curvas la cadera cae hacia dentro y la columna sigue; los pies ya tienen su objetivo y el IK los deja donde pisan.
-	if(Quien==4 && FMath::Abs(Curva)>.05f)
+	// A fondo (la C) el torso se echa unos grados mas adelante que en el clip.
+	const float Echado=Quien==4 ? 6.f*FMath::SmoothStep(VelMarcha[1],VelMarcha[2]*.9f,Rapidez)*Torso*PesoCarrera : 0.f;
+	if(Quien==4 && (FMath::Abs(Curva)>.05f || Echado>.05f))
 	{
 		const float Peso=Curva*Torso*PesoCarrera;
 		const TCHAR* Cuales[]={TEXT("pelvis"),TEXT("spine_01"),TEXT("spine_03"),TEXT("neck_01")};
 		// El cuello deshace parte: la cabeza sigue derecha.
-		const float Partes[]={.4f,.4f,.3f,-.6f};
+		const float Partes[]={.4f,.4f,.3f,-.6f}, Echa[]={0.f,.7f,.3f,-.8f};
 		for(int32 I=0;I<4;++I)
 		{
 			const int32 H=Huesos.GetPoseBoneIndexForBoneName(Cuales[I]);
@@ -239,7 +247,7 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 			FQuat Base=FQuat::Identity;
 			for(FCompactPoseBoneIndex P=Huesos.GetParentBoneIndex(Hueso);P.IsValid();P=Huesos.GetParentBoneIndex(P)) Base=Local[P].GetRotation()*Base;
 			// Espacio de la malla: +Y adelante, +X izquierda.
-			const FQuat Gira(FVector(0,1,0),FMath::DegreesToRadians(-Peso*Partes[I]));
+			const FQuat Gira=FQuat(FVector(1,0,0),FMath::DegreesToRadians(-Echado*Echa[I]))*FQuat(FVector(0,1,0),FMath::DegreesToRadians(-Peso*Partes[I]));
 			Local[Hueso].SetRotation((Base.Inverse()*Gira*Base*Local[Hueso].GetRotation()).GetNormalized());
 		}
 		Salida.Pose.InitPose(Local);
@@ -255,6 +263,17 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 void FPoseVado::Inerciar(TArray<FTransform>& Local)
 {
 	const int32 N=Local.Num();
+	// Frenar, arrancar y el aire son del grafo de Filo, y sus cambios de estado pueden saltar de un cuadro a otro. Ningun gesto suyo
+	// pasa de 720 grados por segundo; los ataques (Torso < 1) si, y no se tocan.
+	if(!bCambio && !bCorre && !bQuieta && Torso>.99f && DtPose>0 && Cruda.Num()==N)
+	{
+		float Salto=0;
+		for(const int32 V:Vigilados) if(V!=INDEX_NONE) Salto=FMath::Max(Salto,FMath::RadiansToDegrees(float(Cruda[V].GetRotation().AngularDistance(Local[V].GetRotation()))));
+		if(Salto>FMath::Max(12.f,720.f*DtPose) && Seguidos<3) { bCambio=true; EdadCambio=0; ++Seguidos; }
+		else Seguidos=0;
+	}
+	else Seguidos=0;
+	Cruda=Local;
 	if(bCambio)
 	{
 		bCambio=false;

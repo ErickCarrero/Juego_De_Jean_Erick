@@ -52,6 +52,10 @@ private:
 	bool bCorre=false, bQuieta=false, bCambio=false;
 	float EdadCambio=1.f;
 	TArray<FTransform> Ultima, Resto;
+	/** Lo que trae el grafo de Filo al frenar, arrancar, saltar y caer: si su pose salta de un cuadro a otro, tambien se funde. */
+	TArray<FTransform> Cruda;
+	int32 Vigilados[5]={INDEX_NONE,INDEX_NONE,INDEX_NONE,INDEX_NONE,INDEX_NONE}, Seguidos=0;
+	float DtPose=0;
 	/** Grados hacia dentro de la curva. Sale de lo rapido que gira el rumbo. */
 	float MetaCurva=0, Curva=0;
 	float RumboPrevio=0;

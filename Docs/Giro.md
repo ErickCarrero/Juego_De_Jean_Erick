@@ -41,6 +41,25 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 - `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (768, 1024 y 1728 cm/s: los clips de 600, 800 y 1350 por 1,28, porque las piernas son más largas) con la misma fase.
 - `AEnemigoJE` gana `Arrastrar` (lo empuja sin daño) y `Despistar` (deja de ver a un jugador un rato). Nadie más los usa.
 
+## Carrera (29 de diciembre de 2026)
+
+Fred la veía rígida. Los clips `Giro_Trote`, `Giro_Carrera`, `Giro_Fondo` y `Giro_Reposo` son nuevos (`Arte/Giro/carrera.py`) y lo demás está en `PoseVado` (solo para Giro) y en `MoverPlacas` (`Giro.inl`). Antes y después, lado a lado: `Arte/Giro/Giro_carrera.mp4`.
+
+| Medido en el juego a 60 fps | Antes | Ahora |
+|---|---|---|
+| Giro de los hombros contra la cadera (sprint) | ±10° y ±9° | ±34° y ±15° |
+| Torso hacia delante: trote, sprint y C | 9°, 12° y 36° | 18°, 19° y 31° |
+| Subida y bajada de la cadera: sprint y C | 5,7 y 7,8 cm | 8,7 y 11,4 cm |
+| Codo en sprint | 75° a 100° | 87° a 95° |
+| Inclinación lateral en curva cerrada | ±10° | ±21°, hacia dentro |
+| Pie apoyado que patina | 0 % | 0 % (hasta 2 % en curva) |
+| Mayor salto de los brazos en un cuadro al frenar | 21° | 15° |
+
+- Las seis formas de `SKM_Giro` (`HombroAlto_*`, `HombroAtras_*`, `CuernoAtras` y `CuernoLado`) llevan un resorte por pieza. Con la C rozan los 17°; el tope es 18°.
+- Al frenar y al despegar, el grafo de Filo cambiaba de pose de un cuadro a otro. `FPoseVado::Inerciar` lo detecta (más de 720° por segundo) y lo funde en 0,18 s. No se aplica durante los ataques.
+- El antebrazo llega unos 0,2 cuadros tarde respecto al brazo; Fred pidió de 2 a 3. Eso sale de los clips.
+- Prueba: `-PruebaInterfaz -PruebaCarrera -UserDir=<perfil> -benchmark -fps=60` deja `Saved/Carrera/datos.csv` con la pose de cada cuadro. Con `-fps=30 -CarreraFotos=espalda` o `lado` guarda todos los cuadros.
+
 ## Prueba
 
 `-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Comprueba también el paso de azul a dorado, la estela y que los pies no patinen. `interfaz_GE0` a `GE5` son seis fotos en medio segundo para ver moverse la energía. `-PruebaPartida -GiroQA` juega la vuelta completa con Giro. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.

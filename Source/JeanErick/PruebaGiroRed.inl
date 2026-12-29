@@ -124,7 +124,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		Vida=R->VidaActual();
 	};
 	auto Quitado=[&](){ return Rival.IsValid() ? Vida-Rival->VidaActual() : -1.f; };
-	float Cabeceo=-4;
+	float Cabeceo=-4, Rumbo=0;
 	Rapidez=FMath::Max(Rapidez,float(Suyo->Cuerpo->GetVelocity().Size2D()));
 
 	if(En(2,1.f)) { Situar(); Poner(400); }
@@ -227,6 +227,25 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(37,33.7f)) Verificar(TEXT("fondo_otra_vez"),KG->AFondoGiro() && KG->CargaGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
 	if(Manda && En(38,34.f)) Suyo->Cuerpo->TeleportTo(P+FVector(-3000,900,Medio),FRotator::ZeroRotator,false,true);
 	if(En(39,35.3f)) Verificar(TEXT("traslado_se_queda"),FMath::Abs(Donde().Y-900)<140 && Donde().X<-600,Donde().Y);
+	// Curva a la izquierda: en los dos equipos se inclina hacia dentro y las hombreras se mueven.
+	static float Ladeo=0, Placa=0;
+	static int32 Medidas=0;
+	if(Entre(35.5f,37.2f)) Rumbo=-120.f*(t-35.5f);
+	if(Actua && Entre(35.5f,37.2f)) Cuerpo->AddMovementInput(FRotator(0,Rumbo,0).Vector());
+	if(Entre(36.2f,37.1f))
+	{
+		const auto* Malla=Suyo->Cuerpo->GetMesh();
+		const FVector D=Suyo->Cuerpo->GetActorQuat().UnrotateVector(Malla->GetSocketLocation(TEXT("neck_01"))-Malla->GetSocketLocation(TEXT("pelvis")));
+		Ladeo+=FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.Z));
+		++Medidas;
+		for(const TCHAR* F:{TEXT("HombroAlto_l"),TEXT("HombroAtras_l"),TEXT("HombroAlto_r"),TEXT("HombroAtras_r")}) Placa=FMath::Max(Placa,FMath::Abs(Malla->GetMorphTarget(F)));
+	}
+	if(!Actua && En(47,36.7f)) Foto(TEXT("curva"));
+	if(En(45,37.25f))
+	{
+		Verificar(TEXT("curva_hacia_dentro"),Medidas>5 && Ladeo/Medidas<-5,Medidas ? Ladeo/Medidas : 0.f);
+		Verificar(TEXT("placas_se_mueven"),Placa>.25f && Placa<1.31f,Placa);
+	}
 	// Muere corriendo a fondo: se apaga todo.
 	if(En(42,37.4f)) Situar();
 	if(Actua && Entre(38.4f,38.55f)) M|=8;
@@ -240,7 +259,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED_FIN ok=%d casos=%d errores=%d autoridad=%d actua=%d tirones=%d"),!Errores,Casos,Errores,Manda,Actua,Saltos);
 	}
 	if(!Manda && En(34,41.8f)) GEngine->Exec(GetWorld(),TEXT("quit"));
-	PC->SetControlRotation(Actua ? FRotator(Cabeceo,0,0) : FRotator(-8,38,0));
+	PC->SetControlRotation(Actua ? FRotator(Cabeceo,Rumbo,0) : FRotator(-8,38,0));
 	// Una corrección se ve como ida y vuelta en dos cuadros. Cuenta lo que queda desplazado, no el intermedio.
 	const FVector Aqui=Cuerpo->GetActorLocation();
 	// La posición leída puede ser del cuadro anterior: vale el más largo y el más rápido de los dos.

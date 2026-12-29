@@ -30,6 +30,10 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 En `Rayo` el rojo de vértice es 1 en el núcleo y 0 en el halo, el verde es el recorrido de 0 a 1 a lo largo del rayo y el azul una semilla por rayo: con eso el material los hace ondular y fluir.
 `T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Solo el tambor sin uso lleva número.
 
+## Carrera y placas
+
+`Giro_carrera.mp4` compara la carrera de antes y la de ahora dentro del juego. Las medidas y la prueba están en [Giro](../../Docs/Giro.md). La malla trae seis formas para que las hombreras y los cuernos se muevan con inercia: `ImportarGiro.py` falla si faltan.
+
 ## Piernas
 
 La malla lleva las piernas un 28 % más largas que el esqueleto común (`LARGO` en `giro.py`; Fred las veía cortas). El esqueleto y los clips no cambian: Unreal escala la traslación de pelvis, muslo, pantorrilla y pie (`AnimationScaled`), y los clips avanzan 1,28 veces más. `carrera.py` y `ataques.py` se hicieron con las proporciones de antes: para rehacer un clip pon antes `LARGO = 1`.
