@@ -1,4 +1,5 @@
 #include "KitFilo.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "IdiomaJE.h"
 #include "Tempestad.h"
 #include "Vado.h"
@@ -362,6 +363,7 @@ void UKitFilo::BeginPlay()
 	AMDash = Montaje(TEXT("AM_Filo_Dash"));
 	AMHerida = Montaje(TEXT("AM_Filo_Herida"));
 	AMMuerte = Montaje(TEXT("AM_Filo_Muerte"));
+	FisicaCuerpo = LoadObject<UPhysicsAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Rigs/PA_Mannequin.PA_Mannequin"));
 	IALigero = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueLigero"));
 	IAFuerte = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_AtaqueFuerte"));
 	IAGuardia = UMovimientoFilo::CargarAccion(TEXT("IA_Filo_Guardia"));
@@ -689,6 +691,8 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			}
 		}
 	}
+
+	CaidaCuerpo.Avanzar(C, FisicaCuerpo, EstaMuerto(), bGiro, FRotator(0.f, YawHerida, 0.f).Vector() * -140.f, DeltaTime);
 
 	// Lo que estaba esperando su momento (tajos y golpes que llegan cuando la espada ya va pasando).
 	for (int32 i = 0; i < Pendientes.Num();)
@@ -2900,6 +2904,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	Avisar(EtiquetasJE::Evento_RecibirDano);
 	if (VidaActual() <= 0.f)
 	{
+		if(!Hacia.IsNearlyZero()) YawHerida=Hacia.Rotation().Yaw;
 		Morir();
 		return;
 	}

@@ -12,6 +12,7 @@
 #include "CoreMinimal.h"
 #include "BoneContainer.h"
 #include "BoneControllers/AnimNode_SkeletalControlBase.h"
+#include "CuerpoJE.h"
 #include "PoseVado.h"
 #include "AnimNode_BloqueoPies.generated.h"
 
@@ -79,6 +80,7 @@ private:
 	};
 	FPie Pies[2];
 	FPoseVado Vado;
+	FCuerpoJE Cuerpo;
 	int32 PieEnPaso = INDEX_NONE;
 	float TiempoPaso = 0.f;
 	float DuracionPaso = .205f;

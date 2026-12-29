@@ -13,6 +13,7 @@ struct FProxyFauna : public FAnimInstanceProxy
 	TArray<UFaunaAnimInstance::FCapa> Capas;
 	TArray<UFaunaAnimInstance::FPata> Patas;
 	TArray<TPair<FName,FQuat>> Giros;
+	FVector Cadena[3];
 
 	virtual void PreUpdate(UAnimInstance* Dueno,float Dt) override
 	{
@@ -21,6 +22,30 @@ struct FProxyFauna : public FAnimInstanceProxy
 		Capas=F->Capas;
 		Patas=F->Patas;
 		Giros=F->Giros;
+		for(int32 I=0;I<3;++I) Cadena[I]=F->Cadena[I]*F->PesoCadena;
+	}
+
+	/** Reparte el golpe por el cuerpo: el tórax cede primero y la cabeza y la cola llegan después. */
+	void Sacudir(FPoseContext& Salida)
+	{
+		if(Cadena[0].IsNearlyZero(.05) && Cadena[1].IsNearlyZero(.05) && Cadena[2].IsNearlyZero(.05)) return;
+		struct FEslabon { const TCHAR* Hueso; int32 I; float Parte; };
+		static const FEslabon Eslabones[]={{TEXT("Pecho"),0,.4f},{TEXT("Torax"),0,.4f},{TEXT("Abd1"),1,.4f},{TEXT("Cola1"),1,.4f},{TEXT("Cuello"),1,.7f},
+			{TEXT("Abd2"),2,.5f},{TEXT("Cola2"),2,.5f},{TEXT("Testa"),2,.9f},{TEXT("Abd3"),2,.5f},{TEXT("Cola3"),2,.5f}};
+		const FBoneContainer& Huesos=Salida.Pose.GetBoneContainer();
+		for(const auto& E:Eslabones)
+		{
+			const int32 M=Huesos.GetPoseBoneIndexForBoneName(E.Hueso);
+			if(M==INDEX_NONE) continue;
+			const FCompactPoseBoneIndex B=Huesos.MakeCompactPoseIndex(FMeshPoseBoneIndex(M));
+			if(!B.IsValid()) continue;
+			const FVector T=Cadena[E.I]*E.Parte, Eje(-T.Y,T.X,0);
+			const double G=Eje.Size();
+			if(G<.05) continue;
+			FQuat R=FQuat::Identity;
+			for(auto I=Huesos.GetParentBoneIndex(B);I.IsValid();I=Huesos.GetParentBoneIndex(I)) R=Salida.Pose[I].GetRotation()*R;
+			Salida.Pose[B].SetRotation((R.Inverse()*FQuat(Eje/G,FMath::DegreesToRadians(G))*R*Salida.Pose[B].GetRotation()).GetNormalized());
+		}
 	}
 
 	virtual bool Evaluate(FPoseContext& Salida) override
@@ -44,6 +69,7 @@ struct FProxyFauna : public FAnimInstanceProxy
 			C.Clip->GetAnimationPose(B,Punto);
 			FAnimationRuntime::BlendTwoPosesTogether(A,B,1.f-C.Alfa*C.Alfa*(3-2*C.Alfa),R);
 		}
+		Sacudir(Salida);
 		if(Patas.IsEmpty() && Giros.IsEmpty()) return true;
 
 		const FBoneContainer& Huesos=Salida.Pose.GetBoneContainer();
@@ -156,6 +182,20 @@ void UFaunaAnimInstance::Adelantar(float Segundos,float Entrada)
 void UFaunaAnimInstance::NativeUpdateAnimation(float Dt)
 {
 	Super::NativeUpdateAnimation(Dt);
+	// Cada eslabón persigue al anterior con un resorte: la cabeza llega tarde y se pasa un poco.
+	if(!Empujon.IsNearlyZero() || !Cadena[2].IsNearlyZero(.02) || !Impulso[2].IsNearlyZero(.5))
+	{
+		static const float Hz[]={6.5f,4.6f,3.9f};
+		const float T=FMath::Min(Dt,.1f);
+		const int32 N=FMath::Clamp(FMath::CeilToInt(T*240.f),1,24);
+		for(int32 J=0;J<N;++J)
+			for(int32 I=0;I<3;++I)
+			{
+				const double W=2.*PI*Hz[I];
+				Impulso[I]+=(((I ? Cadena[I-1] : Empujon)-Cadena[I])*W*W-Impulso[I]*(.8*W))*(T/N);
+				Cadena[I]+=Impulso[I]*(T/N);
+			}
+	}
 	int32 Llena=0;
 	for(int32 I=0;I<Capas.Num();++I)
 	{

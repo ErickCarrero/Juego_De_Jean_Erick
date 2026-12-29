@@ -16,6 +16,7 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	Ajuste=Kit ? Kit->AlturaRecogida() : 0.f;
 	bFilo = Kit && Kit->EsFilo();
 	Vado.Preparar(Instancia,Kit);
+	Cuerpo.Preparar(Instancia,Kit);
 	bEspada = bFilo && Kit->EnArmas() && !Manos && !bCarga;
 	for(int32 I=0;I<2;++I)
 	{
@@ -47,6 +48,7 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 	FAnimNode_SkeletalControlBase::UpdateInternal(Context);
 	Dt = Context.GetDeltaTime();
 	Vado.Avanzar(Dt);
+	Cuerpo.Avanzar(Dt);
 	RespiracionArco=FMath::Fmod(RespiracionArco+Dt*1.63f,2.f*PI);
 	if(MetaArco[0]==0.f && PesoArco[0]==0.f) VaivenArco=InerciaArco=0.f;
 	PesoCarga=FMath::FInterpConstantTo(PesoCarga,(bCarga || Manos)?1.f:0.f,Dt,6.f);
@@ -58,6 +60,7 @@ void FAnimNode_BloqueoPies::EvaluateComponentPose_AnyThread(FComponentSpacePoseC
 {
 	FAnimNode_SkeletalControlBase::EvaluateComponentPose_AnyThread(Output);
 	Vado.Mezclar(Output);
+	Cuerpo.Mezclar(Output);
 	// El ajuste de manos del sprint es para los brazos atras de Filo.
 	if(Vado.Activa()) CarreraLibre=0.f;
 }

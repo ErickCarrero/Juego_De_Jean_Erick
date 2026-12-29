@@ -13,6 +13,7 @@
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
 #include "ImpactosArcher.h"
+#include "CaidaJE.h"
 #include "KitFilo.generated.h"
 
 struct FImpactoJE;
@@ -628,6 +629,9 @@ private:
 	void SoltarReaccion();
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> AMMuerte;
+	UPROPERTY(Transient)
+	TObjectPtr<class UPhysicsAsset> FisicaCuerpo;
+	FCaidaJE CaidaCuerpo;
 	UPROPERTY()
 	TObjectPtr<UInputAction> IALigero;
 	UPROPERTY()

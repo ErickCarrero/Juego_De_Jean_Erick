@@ -134,6 +134,9 @@ public:
 	bool bBloquearPies = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Filo|IK")
 	bool bAjustarApoyos = false;
+	/** Inclinacion del suelo bajo cada pie (mundo) y segundos que faltan para tocarlo al caer. Las usa FCuerpoJE. */
+	FVector NormalPie[2] = { FVector::UpVector, FVector::UpVector };
+	float TiempoSuelo = 1.f;
 
 	/** Para las pruebas: estado actual de la locomocion y cuanto lleva en el. */
 	FName EstadoLocomocion() const { return Estado; }

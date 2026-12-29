@@ -327,6 +327,9 @@ namespace ConstructorFilo
 			UAnimStateTransitionNode* T = Nodo<UAnimStateTransitionNode>(Grafo, (SDe->NodePosX + SA->NodePosX) / 2, (SDe->NodePosY + SA->NodePosY) / 2);
 			T->CreateConnections(SDe, SA);
 			T->CrossfadeDuration = Fundido;
+			// Por inercia: el estado nuevo manda desde el primer cuadro y el nodo de inercia (tras la maquina) funde lo que quedaba.
+			// Con el fundido cruzado las dos poses se promediaban y los pies patinaban durante la mezcla.
+			if (Fundido > 0.f) T->LogicType = ETransitionLogicType::TLT_Inertialization;
 			T->BlendMode = EAlphaBlendOption::HermiteCubic;
 			T->PriorityOrder = Prioridad;
 			T->bAutomaticRuleBasedOnSequencePlayerInState = false;

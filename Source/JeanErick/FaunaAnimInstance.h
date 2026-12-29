@@ -28,6 +28,12 @@ public:
 	TArray<FPata> Patas;
 	/** Giros añadidos tras los clips, en el espacio de la malla: seguir a alguien con la mirada. */
 	TArray<TPair<FName,FQuat>> Giros;
+	/** Empujón del golpe en el espacio de la malla (cm). El tórax, el cuello y la cabeza o la cola lo siguen con retraso. */
+	FVector Empujon=FVector::ZeroVector;
+	/** Cuánto se nota la cadena anterior. Menos cuando el clip de herida ya hace su parte. */
+	float PesoCadena=1.f;
+	/** Desvío de cada eslabón, en grados. */
+	FVector Cadena[3]={FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
 
 	void Tocar(UAnimSequence* Clip,bool bBucle,float Entrada);
 	/** Coloca el clip actual en un punto concreto, para los avisos de ataque. */
@@ -43,5 +49,6 @@ protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* P) override;
 private:
+	FVector Impulso[3]={FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> Vivos;
 };

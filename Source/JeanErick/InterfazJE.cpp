@@ -1375,6 +1375,7 @@ void UInterfazJE::PrepararPrueba()
 #include "PruebaVado.inl"
 #include "PruebaGiro.inl"
 #include "PruebaCarrera.inl"
+#include "PruebaCuerpo.inl"
 #include "PruebaBrasa.inl"
 #endif
 	if(HayParametro(TEXT("PruebaArcher")))

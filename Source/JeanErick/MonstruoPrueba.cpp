@@ -1,5 +1,6 @@
 #include "MonstruoPrueba.h"
 #include "DificultadJE.h"
+#include "CuerpoJE.h"
 #include "FaunaAnimInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "PlanetaMinas.h"
@@ -133,6 +134,11 @@ void AMonstruoPrueba::MostrarBestia(float Dt)
 		Estado==E::Telegrafiando && !Cierra ? Bestia::Carga+A :
 		(Cierra || Estado==E::Atacando || Estado==E::Recuperando) ? Bestia::Ataque+A :
 		FuerzaGolpeado()>.14f ? int32(Bestia::Golpe) : V>Corte ? int32(Bestia::Marcha) : V>22.f && !Aire ? int32(Bestia::Paso) : int32(Bestia::Reposo);
+	{
+		const FVector G=EstaVivo() && FCuerpoJE::Encendida() ? DesplazamientoGolpe() : FVector::ZeroVector;
+		MenteFauna->Empujon=FVector(-G.Y,G.X,0);
+		MenteFauna->PesoCadena=I==Bestia::Golpe || I==Bestia::VGolpe ? .45f : 1.f;
+	}
 	if(I!=PoseFauna)
 	{
 		const float Entrada=I==Bestia::Despegue ? .14f : I==Bestia::VReposo || I==Bestia::VMarcha ? .22f : I==Bestia::VGolpe ? .05f : I>=Bestia::VAtaque ? .05f : I>=Bestia::VCarga ? .12f :
@@ -504,6 +510,11 @@ void AMonstruoPrueba::MostrarFauna(float Dt)
 	const int32 I=!EstaVivo()?6:EstaAturdido()?5:Estado==E::Telegrafiando?2:
 		(Estado==E::Atacando || Estado==E::Recuperando)?3:
 		FuerzaGolpeado()>.14f?4:(V>38.f || (Aire && Estado==E::Persiguiendo))?1:0;
+	{
+		const FVector G=EstaVivo() && FCuerpoJE::Encendida() ? DesplazamientoGolpe() : FVector::ZeroVector;
+		MenteFauna->Empujon=FVector(-G.Y,G.X,0);
+		MenteFauna->PesoCadena=I==4 ? .45f : 1.f;
+	}
 	if(I!=PoseFauna)
 	{
 		static const float Entrada[]={.2f,.16f,.09f,.05f,.045f,.12f,.08f};

@@ -1,6 +1,7 @@
 #include "FiloAnimInstance.h"
 #include "PoseSearch/AnimNode_MotionMatching.h"
 
+#include "CuerpoJE.h"
 #include "MovimientoFilo.h"
 #include "KitFilo.h"
 #include "EquipoJE.h"
@@ -466,10 +467,11 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	if (Malla && Mundo)
 	{
 		const float BaseZ = Malla->GetComponentLocation().Z;
-		auto Medir = [&](FName Hueso, float& Z)
+		auto Medir = [&](FName Hueso, float& Z, FVector& Normal)
 		{
 			const FVector P = Malla->GetSocketLocation(Hueso);
 			float Obj = 0.f;
+			Normal = FVector::UpVector;
 			FHitResult Golpe;
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(PiesFilo), false, C);
 			// Apoyar en superficies transitables. Evitar que el pie suba a un objeto suelto.
@@ -479,12 +481,26 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 			{
 				// Limitar el alcance de la pierna al borde de un desnivel.
 				const float Altura = float(Golpe.ImpactPoint.Z - BaseZ);
+				Normal = Golpe.ImpactNormal;
 				Obj = FMath::Abs(Altura) < .65f ? 0.f : FMath::Clamp(Altura, -26.f, 29.f);
 			}
 			Z = FMath::Lerp(Z,Obj,1.f-FMath::Exp(-(Obj>Z ? 27.f : 16.f)*Dt));
 		};
-		Medir(TEXT("foot_l"), IzqZ);
-		Medir(TEXT("foot_r"), DerZ);
+		Medir(TEXT("foot_l"), IzqZ, NormalPie[0]);
+		Medir(TEXT("foot_r"), DerZ, NormalPie[1]);
+		// Cuanto falta para tocar el suelo: las piernas se preparan justo antes.
+		TiempoSuelo = 1.f;
+		const bool bCuerpo = FCuerpoJE::Encendida();
+		if (bCuerpo && !bEnSuelo && VelocidadVertical < -120.f)
+		{
+			FHitResult Suelo;
+			const float Alcance = FMath::Min(520.f, -VelocidadVertical * .26f + 20.f);
+			const FVector Desde = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight() - 10.f);
+			if (Mundo->LineTraceSingleByChannel(Suelo, Desde, Desde - FVector(0.f, 0.f, Alcance), ECC_Pawn, FCollisionQueryParams(SCENE_QUERY_STAT(LlegadaCuerpo), false, C)))
+			{
+				TiempoSuelo = FMath::Max(0.f, float(Suelo.Distance) - 10.f) / -VelocidadVertical;
+			}
+		}
 		const float Compresion = bEnSuelo && !bMontaje ? FMath::SmoothStep(430.f,1250.f,-VelPreviaZ) : 0.f;
 		Amortiguacion = FMath::Max(Compresion,Amortiguacion*FMath::Exp(-13.f*Dt));
 		VelPreviaZ = VelocidadVertical;
@@ -505,9 +521,10 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		// Los clips de Arte/Katana ya traen la cadera baja en el contacto.
 		const float MetaGolpe = bCorte && !bRaizMontaje ? FMath::SmoothStep(260.f,1050.f,VelMano)*(1.f-.5f*FMath::SmoothStep(60.f,300.f,Velocidad)) : 0.f;
 		PesoGolpe = FMath::Lerp(PesoGolpe,MetaGolpe,1.f-FMath::Exp(-(MetaGolpe>PesoGolpe ? 24.f : 5.5f)*Dt));
-		PelvisIK = FVector(0.f, 8.f*PesoGolpe, PelvisZ - 5.f*Amortiguacion - 10.f*PesoGolpe);
+		// El hundimiento al caer lo pone FCuerpoJE segun el impacto.
+		PelvisIK = FVector(0.f, 8.f*PesoGolpe, PelvisZ - (bCuerpo ? 0.f : 5.f)*Amortiguacion - 10.f*PesoGolpe);
 	}
-	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? 22.f : 15.f)*Dt));
+	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? (FCuerpoJE::Encendida() ? 40.f : 22.f) : 15.f)*Dt));
 	const FName Activo = GetCurrentActiveMontage() ? GetCurrentActiveMontage()->GetFName() : NAME_None;
 	bBloquearPies = bEnSuelo && (!bRaizMontaje || Activo==TEXT("AM_Filo_Fuerte") || Activo==TEXT("AM_Katana_Combo") || Activo==TEXT("AM_Filo_Herida"));
 	bAjustarApoyos = bQuietoEnSitio && !bEnGiro && TiempoEstado>.03f && FMath::Abs(DeltaYaw)<1.f;
