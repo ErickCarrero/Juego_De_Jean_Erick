@@ -124,7 +124,8 @@ public:
 				P->SetSkeletalMeshAsset(Hoja);
 				P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				P->SetCastShadow(false);
-				Estudio->AddComponent(P,FTransform::Identity,Modelo);
+				P->SetupAttachment(Modelo);
+				Estudio->AddComponent(P,FTransform::Identity);
 				P->SetLeaderPoseComponent(Modelo);
 				Templar(P);
 			}
