@@ -447,7 +447,8 @@ void UMovimientoFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	const bool EnVia=Empujando && KitCarga->VagonGuiado.IsValid() && KitCarga->VagonGuiado->SobreVia();
 	Mov->MaxWalkSpeed = Empujando ? FMath::Min(210.f,VelMaxActual*MultVel)*(EnVia?3.f:1.f) : VelMaxActual * MultVel;
-	Mov->JumpZVelocity = 780.f * MultSalto;
+	ImpulsoSalto = MultSalto;
+	if(!KitCarga || !KitCarga->EsBrasa()) Mov->JumpZVelocity = 780.f * MultSalto;
 	// Suavizar el primer apoyo sin demorar un cambio de dirección.
 	#if JE_PANEL_PRUEBAS
 	if(KitCarga && !Empujando && !KitCarga->bPasajero)

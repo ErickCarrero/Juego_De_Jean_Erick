@@ -30,11 +30,12 @@ public:
 		if(!K && (!Secundaria || !R)) return Capa;
 		const bool Archer=R?R->Arquero:K->EsArcher();
 		const bool Niebla=R?R->Papel==2:K->EsVado();
+		const bool Horno=R?R->Papel==3:K->EsBrasa();
 		const bool Rayo=R?R->Papel==4:K->EsGiro();
 		const float Actual=Secundaria && R?R->Salud:K->VidaActual();
 		const float Max=FMath::Max(1.f,Secundaria && R?R->SaludMaxima:K->VidaMaxima());
 		const float V=FMath::Clamp(Actual/Max,0.f,1.f);
-		const FLinearColor Acento=Rayo?FLinearColor(.36f,.70f,1.f):Niebla?FLinearColor(.18f,.88f,.78f):Archer?FLinearColor(.70f,.43f,1.f):EstiloUI::Ambar;
+		const FLinearColor Acento=Horno?FLinearColor(1.f,.36f,.09f):Rayo?FLinearColor(.36f,.70f,1.f):Niebla?FLinearColor(.18f,.88f,.78f):Archer?FLinearColor(.70f,.43f,1.f):EstiloUI::Ambar;
 		const FLinearColor Tinta=V<=.3f ? FLinearColor(.76f,.041f,.022f) :
 			V<=.6f ? FLinearColor(.78f,.29f,.016f) : FLinearColor(.015f,.44f,.33f);
 		const FVector2f T(ComputeDesiredSize(1.f));
@@ -57,7 +58,7 @@ public:
 		};
 
 		const float H=T.Y-6, X=H+14, W=T.X-X-12;
-		const auto* Cara=Caras+(Rayo?4:Niebla?2:Archer?1:0);
+		const auto* Cara=Caras+(Horno?3:Rayo?4:Niebla?2:Archer?1:0);
 		const FVector2f Centro(T.Y*.5f,T.Y*.5f);
 		if(Cara->GetResourceObject())
 		{
@@ -93,9 +94,9 @@ public:
 			FSlateDrawElement::MakeLines(E,Capa+2,G.ToPaintGeometry(),Borde,ESlateDrawEffect::None,EstiloUI::Oscuro,true,6.f);
 			FSlateDrawElement::MakeLines(E,Capa+3,G.ToPaintGeometry(),MoveTemp(Borde),ESlateDrawEffect::None,Acento,true,2.4f);
 		}
-		else Texto(3,T.Y/2,H,Rayo?TEXT("G"):Niebla?TEXT("V"):Archer?TEXT("A"):TEXT("F"),23,Acento,.5f);
+		else Texto(3,T.Y/2,H,Horno?TEXT("B"):Rayo?TEXT("G"):Niebla?TEXT("V"):Archer?TEXT("A"):TEXT("F"),23,Acento,.5f);
 
-		const TCHAR* Suyo=Rayo?TEXT("Giro"):Niebla?TEXT("Vado"):Archer?TEXT("Archer"):TEXT("Filo");
+		const TCHAR* Suyo=Horno?TEXT("Brasa"):Rayo?TEXT("Giro"):Niebla?TEXT("Vado"):Archer?TEXT("Archer"):TEXT("Filo");
 		FString Nombre=Suyo;
 		if(R && IsValid(R->Cuerpo))
 			if(auto* Estado=R->Cuerpo->GetPlayerState())
@@ -109,7 +110,7 @@ public:
 		}
 		else
 		{
-			const FString Clase=Rayo?(Alias?TEXT("GIRO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("TORMENTA")):Niebla?(Alias?TEXT("VADO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("NIEBLA")):FString(Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN")));
+			const FString Clase=Horno?(Alias?TEXT("BRASA  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("HORNO")):Rayo?(Alias?TEXT("GIRO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("TORMENTA")):Niebla?(Alias?TEXT("VADO  /  "):TEXT(""))+IdiomaJE::Tr(TEXT("NIEBLA")):FString(Archer?(Alias?TEXT("ARCHER  /  UMBRAL"):TEXT("UMBRAL")):(Alias?TEXT("FILO  /  RONIN"):TEXT("RONIN")));
 			const float Ancho=Alias?133.f:94.f;
 			Texto(X,20,W-Ancho-6,Alias?Nombre:Nombre.ToUpper(),18,FLinearColor::White,0);
 			Texto(X+W-Ancho,20,Ancho,Clase,12,Acento,1);
@@ -125,6 +126,16 @@ public:
 		if(!Secundaria) Caja(3,X,Y,W*Rastro.Get(0.f),Alto,FLinearColor(.95f,.74f,.44f));
 		Caja(4,X,Y,W*V,Alto,Tinta);
 		Caja(5,X+Alto*.12f,Y,W*V,2,FLinearColor(1,1,1,.32f),0);
+		if(Horno)
+		{
+			// Calor: una tira fina bajo la vida. Las dos marcas son los pasos que suben el daño.
+			const float C=R?R->Brasa.Calor/100.f:K->CalorBrasa()/100.f;
+			const bool Vivo=R?(R->Brasa.Estado&2)!=0:K->BlancoBrasa();
+			const float Yc=Y+Alto+2.f;
+			Caja(5,X,Yc,W,5,FLinearColor(.03f,.018f,.012f,.95f));
+			Caja(6,X,Yc,W*C,5,Vivo?FLinearColor(1.f,.92f,.7f):C>=.8f?FLinearColor(1.f,.5f,.06f):C>=.4f?FLinearColor(1.f,.22f,.02f):FLinearColor(.5f,.06f,.012f));
+			for(const float Paso:{.4f,.8f}) Caja(6,X+W*Paso,Yc,1.5f,5,FLinearColor(0,0,0,.7f));
+		}
 		for(int I=1;I<4;++I) Caja(5,X+W*.25f*I,Y,1.5f,Alto,FLinearColor(0,0,0,.46f));
 		if(!Secundaria) Texto(X,Y+Alto*.5f,W,PV,15,FLinearColor::White,.5f);
 		return Capa+7;

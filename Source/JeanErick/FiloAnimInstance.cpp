@@ -451,7 +451,7 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	const float Libre = bEnSuelo ? FMath::SmoothStep(340.f,735.f,Velocidad)*(1.f-PesoVaina) : 0.f;
 	ManosLibres = bOcupadas ? 0.f : FMath::Lerp(ManosLibres,Libre,1.f-FMath::Exp(-18.f*Dt));
 	// Al soltar el control durante un corte, terminar de frenar antes de plantar los pies.
-	const bool bEnteroGiro = Kit && Kit->CuerpoEnteroGiro();
+	const bool bEnteroGiro = Kit && (Kit->CuerpoEnteroGiro() || Kit->CuerpoEnteroBrasa());
 	const float PesoObj = bRaizMontaje || bEnteroGiro ? 0.f : (bQuiereMoverse || !bEnSuelo ? 1.f : FMath::SmoothStep(25.f,125.f,Velocidad));
 	// Liberar las piernas antes del primer contacto al arrancar durante un corte.
 	const bool bCorteMovil=bMontaje && !bRaizMontaje && Kit && Kit->EsFilo();

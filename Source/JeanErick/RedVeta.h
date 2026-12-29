@@ -32,6 +32,19 @@ struct FVorticeGiro
 	UPROPERTY() TObjectPtr<AActor> Quien;
 };
 
+/** Lo que el anfitrion sabe de Brasa. Es estado: quien entra tarde tambien ve la puerta plantada. */
+USTRUCT()
+struct FBrasaRed
+{
+	GENERATED_BODY()
+	/** 0 a 100. */
+	UPROPERTY() uint8 Calor=0;
+	/** Bits: 1 puerta alzada, 2 rojo blanco, 4 puerta plantada, 8 enfriandose. */
+	UPROPERTY() uint8 Estado=0;
+	UPROPERTY() float Yaw=0;
+	UPROPERTY() FVector_NetQuantize10 Puerta=FVector::ZeroVector;
+};
+
 /** Puertas de Paso doble. Es estado y no un aviso: quien entra tarde tambien las ve. */
 USTRUCT()
 struct FPuertasVado
@@ -119,15 +132,16 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<ACharacter> Cuerpo;
 	UPROPERTY(Replicated) bool EsInvitado=false;
 	UPROPERTY(Replicated) bool Arquero=false;
-	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro (3 queda para Brasa). Arquero es Papel==1. La plaza y las cuentas van por EsInvitado. */
+	/** 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro. Arquero es Papel==1. La plaza y las cuentas van por EsInvitado. */
 	UPROPERTY(Replicated) uint8 Papel=0;
 	bool EsFilo() const { return Papel==0; }
-	static const TCHAR* NombreClase(int32 Cual) { return Cual==4 ? TEXT("Giro") : Cual==2 ? TEXT("Vado") : Cual==1 ? TEXT("Archer") : TEXT("Filo"); }
+	static const TCHAR* NombreClase(int32 Cual) { return Cual==3 ? TEXT("Brasa") : Cual==4 ? TEXT("Giro") : Cual==2 ? TEXT("Vado") : Cual==1 ? TEXT("Archer") : TEXT("Filo"); }
 	UPROPERTY(Replicated) FPuertasVado PuertasVado;
 	uint8 PuertasVistas=0;
 	UPROPERTY(Replicated) FVorticeGiro VorticeGiro;
 	/** Giro va a fondo. Lo decide el anfitrion. */
 	UPROPERTY(Replicated) bool FondoGiro=false;
+	UPROPERTY(Replicated) FBrasaRed Brasa;
 	/** Hora del servidor en que vuelven las teclas C, F, clic derecho y R de Vado o de Giro. */
 	UPROPERTY(Replicated) FVector4f EsperasVado=FVector4f(0,0,0,0);
 	TArray<FTrazoVado> TrazosVado;
@@ -188,6 +202,8 @@ public:
 	UFUNCTION(Client,Unreliable) void AvisarVeneno(float Perdida);
 	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral,bool ConRumbo);
 	UPROPERTY(Replicated) uint8 Acciones=0;
+	/** Solo anfitrion: pulsaciones llegadas desde el cuadro anterior. */
+	uint8 Pulsadas=0;
 	// Décimas restantes + 1. Cero indica que el círculo no está activo.
 	UPROPERTY(Replicated) uint8 CirculoRed=0;
 	bool bViendoCirculo=false;
@@ -225,8 +241,6 @@ public:
 	UPROPERTY(Replicated) float CarroYaw=0;
 	UPROPERTY(Replicated) uint16 CarroRodaje=90<<8;
 	UFUNCTION(Server,Unreliable) void Enviar(uint8 Pulsos,bool Interfaz);
-	/** Teclas de Giro recibidas desde el cuadro anterior del anfitrion, aunque ya se hayan soltado. */
-	uint8 PulsosNuevos=0;
 	UFUNCTION(Server,Reliable) void AlternarAsiento();
 	UFUNCTION(Client,Reliable) void AvisarBajadaBloqueada();
 	float HastaBajadaBloqueada=0;
@@ -304,6 +318,7 @@ private:
 	void ProbarRuta(float Hora);
 	void ProbarAPie();
 	void ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
+	void ProbarBrasaRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarAspectos(float Hora);
 	int32 ComprasQA=0;

@@ -218,9 +218,9 @@ public:
 	float DestelloDano() const { return Destello; }
 	// Estados que el HUD muestra como efectos activos.
 	bool ElegirArcher(bool Nuevo) { return ElegirPersonaje(Nuevo ? 1 : 0); }
-	/** 0 Filo, 1 Archer, 2 Vado, 4 Giro (PROVISIONAL). El 3 queda para Brasa. */
+	/** 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro (PROVISIONAL). */
 	bool ElegirPersonaje(int32 Cual);
-	int32 IdPersonaje() const { return bArcher ? 1 : bVado ? 2 : bGiro ? 4 : 0; }
+	int32 IdPersonaje() const { return bArcher ? 1 : bVado ? 2 : bBrasa ? 3 : bGiro ? 4 : 0; }
 	bool EsVado() const { return bVado; }
 	bool EsGiro() const { return bGiro; }
 	/** Carga de Giro, 0 a 6. */
@@ -229,7 +229,18 @@ public:
 	bool AFondoGiro() const;
 	/** Lanza, quiebro, taladro y vortice de Giro usan el clip de cuerpo entero aunque se mueva. */
 	bool CuerpoEnteroGiro() const;
-	bool EsFilo() const { return !bArcher && !bVado && !bGiro; }
+	bool EsBrasa() const { return bBrasa; }
+	/** Calor de Brasa, 0 a 100. */
+	float CalorBrasa() const;
+	bool BlancoBrasa() const;
+	/** Embestida, martillazo, puerta y desafio de Brasa usan el clip de cuerpo entero aunque se mueva. */
+	bool CuerpoEnteroBrasa() const;
+	void VerTrazosBrasa(const TArray<struct FTrazoVado>& Trazos);
+	/** Reaccion propia al golpe. Devuelve false si no es Brasa. */
+	bool DolerBrasa();
+	/** Lo que todavia absorbe el escudo que da el Desafio de Brasa a su companero. */
+	float EscudoBrasa=0, FinEscudoBrasa=0;
+	bool EsFilo() const { return !bArcher && !bVado && !bGiro && !bBrasa; }
 	/** Rumbo, la pasiva de Vado. Clase: 0 companero, 1 carga, 2 salida. */
 	struct FMarcaRumbo { FVector Sitio; int32 Clase; const TCHAR* Nombre; };
 	void RumboVado(TArray<FMarcaRumbo>& Salida) const;
@@ -244,7 +255,7 @@ public:
 	static constexpr float PotenciaFilo = 2.8f;
 	static constexpr float CorteBase = 20.f;
 	static constexpr float FlechaBase = 32.f;
-	float AtaquePrimario() const { return bArcher ? FlechaBase : bVado ? 40.f : bGiro ? 24.f : PotenciaFilo * CorteBase; }
+	float AtaquePrimario() const { return bArcher ? FlechaBase : bVado ? 40.f : bGiro ? 24.f : bBrasa ? 40.f : PotenciaFilo * CorteBase; }
 	bool EsArcher() const { return bArcher; }
 	// El arco pasa a la espalda cuando la izquierda hace otra cosa.
 	bool ArcoGuardado() const;
@@ -271,6 +282,8 @@ public:
 #if !UE_BUILD_SHIPPING
 	/** Solo para ensayos con cámara fija: aguanta los golpes sin perder vida. */
 	void AguantarQA(float Segundos) { Invulnerable = Segundos; }
+	void CalentarQA(float Calor);
+	bool PuertaQA() const;
 #endif
 	float PulsoHerida() const { return FMath::Clamp((FinRumboHerida-Reloj)/.72f,0.f,1.f); }
 	float RumboHerida() const { return YawHerida; }
@@ -304,6 +317,10 @@ private:
 	bool bGiro=false;
 	TSharedPtr<struct FEstadoGiro> EstadoGiro;
 	friend struct FEstadoGiro;
+	bool bBrasa=false;
+	TSharedPtr<struct FEstadoBrasa> EstadoBrasa;
+	friend struct FEstadoBrasa;
+	void AjustarCuerpo(bool Antes);
 	bool bArcher=false, Tensando=false;
 	float CargaArco=0, HastaDaga=0, DuracionArco=0;
 	float FinSueltaVisual=-1.f;

@@ -19,6 +19,7 @@ namespace EtiquetasJE
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Filo, "Personaje.Filo", "Filo, espadachin con katana.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Archer, "Personaje.Archer", "Archer, explorador con arco y daga.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Vado, "Personaje.Vado", "Vado, navegante de niebla con el Aro (PROVISIONAL).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Brasa, "Personaje.Brasa", "Brasa, horno que camina con su puerta de escudo.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Giro, "Personaje.Giro", "Giro, tormenta con dos dagas de energía (PROVISIONAL).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Personaje_Rastreadora, "Personaje.Rastreadora", "Rastreadora, cazadora que ve huellas.");
 

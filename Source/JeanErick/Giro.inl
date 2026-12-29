@@ -1042,6 +1042,7 @@ void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos)
 {
 	if(bVado && Vado) Vado->VerTrazos(Trazos);
 	else if(bGiro && EstadoGiro) EstadoGiro->VerTrazos(Trazos);
+	else VerTrazosBrasa(Trazos);
 }
 bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro); }
 bool UKitFilo::AFondoGiro() const { return bGiro && EstadoGiro && EstadoGiro->Fondo; }

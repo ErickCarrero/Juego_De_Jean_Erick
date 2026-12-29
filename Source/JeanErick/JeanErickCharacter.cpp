@@ -3,6 +3,8 @@
 
 #include "JeanErickCharacter.h"
 #include "KitFilo.h"
+#include "Brasa.h"
+#include "MovimientoFilo.h"
 #include "CarretillaJE.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
@@ -139,11 +141,18 @@ void AJeanErickCharacter::DoJumpStart()
 		return;
 	}
 	SaltoPendienteHasta=-1;
+	SoltarSalto=false;
 	Jump();
 }
 
 void AJeanErickCharacter::DoJumpEnd()
 {
+	// Brasa sube al menos un instante aunque sea un toque. Lo corta CheckJumpInput.
+	if (const auto* Kit=FindComponentByClass<UKitFilo>(); Kit && Kit->EsBrasa() && bPressedJump && JumpKeyHoldTime<BrasaJE::SaltoMinimo)
+	{
+		SoltarSalto=true;
+		return;
+	}
 	// signal the character to stop jumping
 	StopJumping();
 }
@@ -191,5 +200,15 @@ void AJeanErickCharacter::CheckJumpInput(float Dt)
 			if (!bClientUpdating) Kit->Blink();
 			return;
 		}
+	if (SoltarSalto && !bClientUpdating && (!bPressedJump || JumpKeyHoldTime>=BrasaJE::SaltoMinimo))
+	{
+		SoltarSalto=false;
+		StopJumping();
+	}
+	// El impulso de Brasa sale solo del tiempo que lleva pulsado: el servidor y las correcciones repiten el mismo.
+	if (bPressedJump)
+		if (const auto* Kit=FindComponentByClass<UKitFilo>(); Kit && Kit->EsBrasa())
+			if (const auto* Mov=FindComponentByClass<UMovimientoFilo>())
+				GetCharacterMovement()->JumpZVelocity=(BrasaJE::SaltoBase+BrasaJE::SaltoCrece*JumpKeyHoldTime)*Mov->ImpulsoSalto;
 	Super::CheckJumpInput(Dt);
 }

@@ -139,6 +139,7 @@ namespace Patrulla
 #include "PruebaPartidaRed.inl"
 #include "PruebaVadoRed.inl"
 #include "PruebaGiroRed.inl"
+#include "PruebaBrasaRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -980,7 +981,7 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 		if(Alias.Len()>=16) break;
 	}
 	const FString Clase=UGameplayStatics::ParseOption(Options,TEXT("ClaseVeta"));
-	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : Clase==TEXT("Giro") ? 4 : 0;
+	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : Clase==TEXT("Brasa") ? 3 : Clase==TEXT("Giro") ? 4 : 0;
 	Selecciones.Add(PC,Cual);
 	if(Alias.IsEmpty()) Alias=AExploradorVeta::NombreClase(Cual);
 	ChangeName(PC,Alias,false);
@@ -1029,6 +1030,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,PuertasVado);
 	DOREPLIFETIME(AExploradorVeta,VorticeGiro);
 	DOREPLIFETIME(AExploradorVeta,FondoGiro);
+	DOREPLIFETIME(AExploradorVeta,Brasa);
 	DOREPLIFETIME(AExploradorVeta,Latido);
 	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
@@ -1098,12 +1100,19 @@ void AExploradorVeta::SolicitarGesto_Implementation(uint8 Id)
 
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 {
+	// Brasa invitado: su PC ya arranco. Fiarse desde que llega la tecla evita devolverlo atras en los primeros pasos.
+	if(const uint8 Nuevas=Pulsos&~Acciones; Papel==3 && !Interfaz && (Nuevas&36) && IsValid(Cuerpo))
+		if(const auto* K=Cuerpo->FindComponentByClass<UKitFilo>(); K && !K->EstaMuerto() && !K->ControlBloqueado())
+		{
+			const bool Aire=Cuerpo->GetCharacterMovement()->IsFalling();
+			if(((Nuevas&32) && !Aire && K->CdEsquivar<.2f) || ((Nuevas&4) && Aire && K->CdPicada<.2f)) Holgar(.4f,true);
+		}
 	InterfazRemota=Interfaz;
 	// Giro adelanta el tramo al pulsar. Sus primeros pasos pueden llegar antes de que aqui se atienda la tecla: sin esto lo devolvian atras.
 	if(Papel==4 && !Interfaz && (Pulsos&~Acciones&(1|4|8|16|32))) Confiar();
-	// Un toque corto que baja y sube dentro del mismo tiron del anfitrion tambien cuenta.
-	PulsosNuevos=Papel==4 && !Interfaz ? PulsosNuevos|Pulsos : 0;
 	Acciones=Interfaz ? (Arquero ? Pulsos&32 : 0) : Pulsos;
+	// Si pulsa y suelta dentro de un mismo cuadro del anfitrion, la pulsacion no se pierde. El 32 de Archer y el 128 son estados.
+	Pulsadas=Interfaz ? 0 : Pulsadas|(Pulsos&(Arquero ? 0x1f : 0x3f));
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
 // Una entrada rechazada por enfriamiento nunca debe animar al compañero.
@@ -1638,7 +1647,7 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	{
 		if(K->Combate) K->Combate->Interrumpir();
 		if(EsFilo()) K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
-		else K->TocarMontaje(K->AMGolpe,1.f);
+		else if(!K->DolerBrasa()) K->TocarMontaje(K->AMGolpe,1.f);
 	}
 	K->Destello=1.f;
 	K->SinDano=0.f;
@@ -2911,6 +2920,7 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 		ProbarVadoRed(Hora,K,PC,M);
 		ProbarGiroRed(Hora,K,PC,M);
+		ProbarBrasaRed(Hora,K,PC,M);
 #endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid() || K->ControlBloqueado();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.
@@ -2936,10 +2946,10 @@ void AExploradorVeta::Tick(float Dt)
 	{
 		// Una interrupción de la entrada no equivale a soltar una flecha cargada.
 		K->SuspenderEntradaRed=InterfazRemota || Hora-Ultimo>.35f;
-		if(Hora-Ultimo>.35f) Acciones=0;
+		if(Hora-Ultimo>.35f) Acciones=Pulsadas=0;
 		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
-		K->EntradaRed=Acciones|PulsosNuevos;
-		PulsosNuevos=0;
+		K->EntradaRed=Acciones|Pulsadas;
+		Pulsadas=0;
 	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&

@@ -1,4 +1,4 @@
-"""Animaciones propias de Brasa: el salto que flota (un solo salto, sostenido).
+"""Animaciones de Brasa en el aire (las demas, en ataques.py): el salto que flota (un solo salto, sostenido).
 
     python Arte/Brasa/anim.py            (despues de brasa.py)
 
@@ -47,7 +47,7 @@ def pon(p,f):
         L=(gl(pa.name).to_3x3()@R[pa.name].to_3x3()).inverted()@(gl(n).to_3x3()@R[n].to_3x3()) if pa else R[n].to_3x3()
         l0=(R[pa.name].to_3x3().inverted()@R[n].to_3x3()) if pa else R[n].to_3x3()
         b.rotation_quaternion=(l0.inverted()@L).to_quaternion(); b.location=(0,0,0)
-        if n=='pelvis': b.location=R[n].to_3x3().inverted()@baja; b.keyframe_insert('location',frame=f)
+        if n=='pelvis': b.location=R[n].to_3x3().inverted()@(baja); b.keyframe_insert('location',frame=f)
         b.keyframe_insert('rotation_quaternion',frame=f)
     bpy.context.view_layer.update()
 def clip(nombre,claves=None,bucle=None,dur=0):

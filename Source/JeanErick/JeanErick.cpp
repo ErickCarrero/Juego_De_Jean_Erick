@@ -12,7 +12,7 @@
 #include "IdiomaJE.h"
 
 // Subir este numero cada vez que cambie lo que se replica en la patrulla. El motor rechaza al invitado con otro numero.
-constexpr uint32 VersionPatrulla=5;
+constexpr uint32 VersionPatrulla=7;
 
 class FJeanErickModulo : public FDefaultGameModuleImpl
 {
