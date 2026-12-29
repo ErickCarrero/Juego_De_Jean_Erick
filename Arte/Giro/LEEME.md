@@ -4,7 +4,7 @@
 
 Velocista (PROVISIONAL: nombre, habilidades y cifras). Este es el aspecto del 29 de diciembre de 2026: Fred dio una imagen, aprobó el concepto en 3D y pidió ponerlo en el juego sin tambores. Compara siempre con [la lámina](Giro_lamina.jpg). El anterior (armadura de templo, nube por melena y seis tambores) queda en el historial, en `87e8779`.
 
-**Idea:** una entidad de la tormenta hecha para correr. Cuerpo orgánico añil con tendones y venas de luz, armadura dorada gastada en hojas con pico, cuernos en forma de rayo, cresta hacia atrás, la cara es una sola línea de rayo, un cristal en el pecho y dos garras en cada pie. El relámpago le asoma en codos, caderas y rodillas. Lleva dos varas cortas que se unen en una lanza doble. A máxima velocidad el azul pasa a dorado. La carga por correr se nota en más rayos por el cuerpo.
+**Idea:** una entidad de la tormenta hecha para correr. Cuerpo orgánico añil con tendones y venas de luz, armadura dorada gastada en hojas con pico, cuernos en forma de rayo, cresta hacia atrás, la cara es una sola línea de rayo, un cristal en el pecho y dos garras en cada pie. El relámpago le asoma en codos, caderas y rodillas. Lleva dos dagas de energía que se unen en una lanza doble. A máxima velocidad el azul pasa a dorado. La carga por correr se nota en más rayos por el cuerpo.
 
 Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 
@@ -24,11 +24,15 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 | `ImportarGiro.py`, `Tools/MaterialGiro.py` | Llevan todo a `/Game/Personajes/Giro` y crean sus materiales, con los parámetros `Carga` (0 a 6) y `Dorado` (0 a 1) |
 | `fotos.py` | Fotos dentro de Unreal, sin compilar |
 | `SKM_Giro.fbx` | Cuerpo con el esqueleto común de 126 huesos. Ranuras `Giro`, `Linea` y `Rayo`; ya no usa `Niebla` y las formas de tela van vacías |
-| `SM_GiroVara.fbx` | Una vara. Punta a +Z y origen en el puño. Se usa dos veces; `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |
+| `Daga/SM_Dagger.fbx` | Daga de energía según las medidas de Fred: 50 cm (15 de empuñadura y 35 de hoja), punta a +Z y origen en el centro del agarre. Mallas `SM_Dagger_Hilt`, `SM_Dagger_Energy` (hoja y núcleo; UV con V de base a punta; rojo de vértice 1 en el lomo) y `SM_Dagger_Aura`, más `Socket_TrailBase` y `Socket_TrailTip`. `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |
 | `SM_GiroTambor.fbx` | Un tambor. Ya no se usa en el juego (pedido de Fred); se conserva la pieza |
 
 En `Rayo` es 1 en el núcleo y 0 en el halo.
 `T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Solo el tambor sin uso lleva número.
+
+## Piernas
+
+La malla lleva las piernas un 28 % más largas que el esqueleto común (`LARGO` en `giro.py`; Fred las veía cortas). El esqueleto y los clips no cambian: Unreal escala la traslación de pelvis, muslo, pantorrilla y pie (`AnimationScaled`), y los clips avanzan 1,28 veces más. `carrera.py` y `ataques.py` se hicieron con las proporciones de antes: para rehacer un clip pon antes `LARGO = 1`.
 
 ## Regenerar
 

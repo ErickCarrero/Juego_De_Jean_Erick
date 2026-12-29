@@ -15,7 +15,7 @@ ref = AQUI.parent / 'Vado' / 'insignias.py'
 s = ref.read_text(encoding='utf-8').rsplit('\ndibuja()\nretrato()', 1)[0]
 for a, b in (("Path(__file__).resolve().parent", "Path(%r)" % str(AQUI)), ('Vado.blend', 'Giro.blend'), ('SKM_Vado', 'SKM_Giro'), ('Patrulla_Vado', 'Patrulla_Giro'),
              ("('0b1c24', '7a3413', 'e08a3c', '118f86', '5cf2dc', 'fff1cf')", "('0d1226', '27408f', 'f0b21c', '2a63d8', '8fdcff', 'fffbe0')"), ('[.02, .17, .18]', '[.05, .10, .30]'),
-             ('(.006, .045, .05)', '(.010, .016, .060)'), ('(.02, .42, .37)', '(.05, .20, .75)'), ('(.42, .13, .03)', '(.80, .40, .02)'), ('((0, 0, 163))', '((0, 4, 172))'), ('66 * u, 2000', '88 * u, 2000')):
+             ('(.006, .045, .05)', '(.010, .016, .060)'), ('(.02, .42, .37)', '(.05, .20, .75)'), ('(.42, .13, .03)', '(.80, .40, .02)'), ('((0, 0, 163))', '((0, 4, 196))'), ('66 * u, 2000', '88 * u, 2000')):
     assert a in s, a
     s = s.replace(a, b)
 exec(compile(s, str(ref), 'exec'))

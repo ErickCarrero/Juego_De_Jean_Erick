@@ -5,7 +5,7 @@
 Cifras en metros: X a su izquierda, -Y hacia delante, Z arriba. Las herramientas de modelado salen de Arte/Vado/vado.py y,
 a traves de el, la oclusion, la tinta y la exportacion de Arte/Ronin/ronin.py. Comparar siempre con Giro_lamina.jpg.
 
-Escribe SKM_Giro.fbx, SM_GiroVara.fbx, SM_GiroTambor.fbx, las tres texturas y Giro.blend.
+Escribe SKM_Giro.fbx, Daga/SM_Dagger.fbx, SM_GiroTambor.fbx, las tres texturas y Giro.blend.
 """
 import random, sys
 from pathlib import Path
@@ -134,7 +134,7 @@ def tambor(F, n):
 from mathutils.bvhtree import BVHTree
 
 # Aspecto del 29 de diciembre de 2026, segun la imagen de Fred (Giro_lamina.jpg): cuerpo organico, armadura de oro con picos y garras.
-pintura.PALETA.update(piel=('1d1838', '38306a', '4a4185', '8078c4'), amarillo=('cc7d12', 'f6ae1c', 'ffc227', 'ffeb9a'))
+pintura.PALETA.update(marfil=('a08c78', 'e6dac2', 'f6eedd', 'fffdf6'), piel=('1d1838', '38306a', '4a4185', '8078c4'), amarillo=('cc7d12', 'f6ae1c', 'ffc227', 'ffeb9a'))
 pintura.LUCES.update(luz='8df0ff', oscuro='07101c')
 pintura.DESGASTE.update(amarillo=(.615, '6d5560'))
 pintura.DESGASTE.pop('grafito', None)
@@ -615,8 +615,8 @@ for s in (-1, 1):
     hoja([(s * .060, -.115, 1.752), (s * .080, -.050, 1.765), (s * .080, .030, 1.795), (s * .060, .120, 1.850)], [.012, .024, .018, .0012], [(s, -.3, .5), (s, 0, .5)], comba=.45, cresta=.25)   # ceja que sale hacia atras
     hoja([(s * .066, -.080, 1.690), (s * .078, -.020, 1.700), (s * .070, .050, 1.735)], [.018, .020, .0012], [(s, -.2, 0), (s, 0, 0)], comba=.4, cresta=.2)
     # cuerno en rayo: chapa de cantos vivos que sale de la frente, quiebra y sigue largo hacia atras
-    pl = [(-.110, .050, .0), (-.010, .098, .30), (.100, .148, .8), (.062, .200, .9), (.190, .245, 1.1), (.500, .370, 1.9),      # borde de arriba
-          (.198, .220, 1.1), (.100, .188, .9), (.140, .146, .8), (.012, .078, .30), (-.075, .032, .0)]
+    pl = [(-.110, .050, .0), (-.010, .098, .30), (.092, .140, .8), (.058, .182, .9), (.150, .216, 1.05), (.315, .284, 1.45),      # borde de arriba
+          (.160, .194, 1.05), (.096, .170, .9), (.130, .138, .8), (.012, .078, .30), (-.075, .032, .0)]
     pt = lambda y, z, k: V((s * (.058 + .056 * k), y, 1.735 + z))
     n_, vs = len(pl), []
     for w in (-1, 1):
@@ -633,16 +633,45 @@ for s in (-1, 1):
 ESC[0] = None
 
 # ------------------------------------------------------------------------------------------------ vara: mango corto con anillos y punta de energia
+# Daga de energia, con las medidas de Fred: 50 cm, 15 de empunadura y 35 de hoja; origen en el centro del agarre y punta a +Z.
+def silueta(puntos, grueso, bisel, m, y=0., **k):
+    """Silueta en XZ con canto y bisel de dos segmentos."""
+    n = len(puntos)
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y - grueso / 2, z)) for x, z in puntos]
+    b = [bm.verts.new((x, y + grueso / 2, z)) for x, z in puntos]
+    caras = [bm.faces.new(a), bm.faces.new(b[::-1])] + [bm.faces.new((a[i], b[i], b[(i + 1) % n], a[(i + 1) % n])) for i in range(n)]
+    bmesh.ops.triangulate(bm, faces=caras[:2])
+    bm.verts.index_update()
+    vs, fs = [v.co.copy() for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return obj(vs, fs, m, bisel=bisel, **k)
+
+
+def oval(perfil_, m, n=12, bisel=.0022, **k):
+    """Torno ovalado de caras anchas: (radio, z)."""
+    vs = [(r * cos(2 * pi * (j + .5) / n), .82 * r * sin(2 * pi * (j + .5) / n), z) for r, z in perfil_ for j in range(n)]
+    L = len(perfil_)
+    fs = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(L - 1) for j in range(n)]
+    return obj(vs, fs + [tuple(range(n))[::-1], tuple(range((L - 1) * n, L * n))], m, bisel=bisel, **k)
+
+
 parte_('root', None, 'Vara')
-tubo_([(0, 0, -.150), (0, 0, 0), (0, 0, .165)], [.0165, .0165, .0165], 'piel', 14)
-for z in (-.075, .0, .075):
-    aro_(T(0, 0, z), .0165, .006, 'cobre', 16, 6, linea=.4)
-torno_([(.001, -.200), (.020, -.198), (.025, -.185), (.025, -.160), (.019, -.150)], T(), 'amarillo', 18)
-torno_([(.018, -.138), (.024, -.134), (.024, -.112), (.018, -.108)], T(), 'amarillo', 18)
-for z in (.105, .135):
-    torno_([(.018, z), (.025, z + .004), (.025, z + .020), (.018, z + .024)], T(), 'amarillo', 18)
-torno_([(.018, .160), (.034, .166), (.036, .190), (.028, .200), (.016, .200)], T(), 'amarillo', 18)
-torno_([(.016, .196), (.024, .225), (.017, .330), (.001, .520)], T(), 'luz', 6, linea=.3)
+oval([(.0175, -.047), (.0168, -.036), (.0132, -.018), (.0125, 0), (.0132, .018), (.0168, .036), (.0175, .047)], 'amarillo', linea=.7)
+for z, r_ in ((-.026, .0166), (-.009, .0148), (.009, .0148), (.026, .0166)):            # anillos de marfil del agarre
+    oval([(r_, z - .0042), (r_, z + .0042)], 'marfil', bisel=.0014, linea=.4)
+oval([(.0200, .044), (.0225, .049), (.0215, .057), (.0165, .061)], 'amarillo', bisel=.002, linea=.6)
+oval([(.0165, -.052), (.0200, -.049), (.0190, -.043)], 'marfil', bisel=.0018, linea=.5)
+# pomo: anillo abierto que acaba en aleta barrida hacia atras
+silueta([(.008, -.046), (.018, -.050), (.020, -.058), (.013, -.068), (-.004, -.074), (-.030, -.075), (-.050, -.064), (-.030, -.066), (-.014, -.064), (.001, -.063),
+         (.008, -.059), (.007, -.054), (-.004, -.053), (-.010, -.058), (-.018, -.055), (-.014, -.047)], .017, .0026, 'amarillo', linea=.7)
+# guarda: dos cuernos hacia delante, 11 cm de punta a punta, con el hueco del emisor en medio
+for s in (-1, 1):
+    silueta([(s * x, z) for x, z in ((.004, .050), (.022, .046), (.040, .052), (.052, .066), (.055, .084), (.049, .126), (.043, .096), (.036, .080), (.027, .071), (.021, .073), (.019, .062), (.004, .060))],
+            .020, .0032, 'amarillo', linea=.8)
+    for y in (-1, 1):
+        silueta([(s * x, z) for x, z in ((.026, .055), (.037, .058), (.046, .069), (.049, .086), (.0475, .101), (.043, .082), (.036, .070), (.027, .064))], .004, .0012, 'marfil', y=y * .0102, linea=.35)
+
 # El tambor suelto ya no se usa en el juego (pedido de Fred); se conserva la pieza.
 parte_('root', None, 'Tambor')                                                  # flotan seis alrededor del cuerpo: los mueve FEstadoGiro::Orbitar
 tambor(T(), 1)
@@ -678,7 +707,43 @@ def morphs(i, p):
     return M.morfo[i](V(p)) if i in M.morfo else None
 
 
-ob = armar('SKM_Giro', malla_de(('Cuerpo', 'Niebla', 'Rayo')))
+# Piernas mas largas (Fred, 29 dic): del tobillo a la cadera un 28 % mas, y todo lo de arriba sube entero. El esqueleto comun no
+# cambia: Unreal lleva las animaciones a los huesos de esta malla.
+LARGO = 1.28
+Z0, Z1 = P('foot_l').z * 100, P('thigh_l').z * 100
+SUBE = (Z1 - Z0) * (LARGO - 1)
+
+
+def estira(z):
+    return z if z < Z0 else z + SUBE if z > Z1 else Z0 + (z - Z0) * LARGO
+
+
+CUERPO = malla_de(('Cuerpo', 'Niebla', 'Rayo'))
+BRAZO = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb', 'clavicle')
+for i_, p_ in enumerate(M.v):
+    alto_ = sum(k for b_, k in M.w[i_].items() if b_.startswith(BRAZO))
+    M.v[i_] = (p_[0], p_[1], p_[2] + (SUBE if alto_ > .5 else estira(p_[2]) - p_[2]))
+bpy.ops.object.select_all(action='DESELECT')
+A.hide_set(False)
+A.select_set(True)
+bpy.context.view_layer.objects.active = A
+bpy.ops.object.mode_set(mode='EDIT')
+nuevas = {}
+for b_ in A.data.edit_bones:
+    q_ = b_.matrix.copy()
+    q_.translation.z = q_.translation.z + SUBE if b_.name.startswith(BRAZO) else estira(q_.translation.z)
+    nuevas[b_.name] = q_
+for b_ in A.data.edit_bones:
+    b_.use_connect = False
+for b_ in A.data.edit_bones:
+    l_ = b_.length
+    b_.matrix = nuevas[b_.name]
+    b_.length = l_
+bpy.ops.object.mode_set(mode='OBJECT')
+for w_ in VARAS.values():
+    w_.translation.z += SUBE / 100
+print('PIERNAS sube %.2f cm' % SUBE)
+ob = armar('SKM_Giro', CUERPO)
 # niebla y rayo no se oscurecen por contacto: su rojo de vertice es opacidad o nucleo
 c = ob.data.color_attributes['AO']
 for i in {v for f, z in zip(M.f, M.niebla) if z for v in f}:
@@ -696,8 +761,132 @@ for g in ('Vara', 'Tambor'):
     bpy.ops.object.select_all(action='DESELECT')
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    bpy.ops.export_scene.fbx(filepath=str(D / (o.name + '.fbx')), use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', use_mesh_modifiers=False, bake_anim=False, colors_type='LINEAR', prioritize_active_color=True)
+    if g == 'Tambor':                                                          # la empunadura sale en Daga/SM_Dagger.fbx
+        bpy.ops.export_scene.fbx(filepath=str(D / (o.name + '.fbx')), use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', use_mesh_modifiers=False, bake_anim=False, colors_type='LINEAR', prioritize_active_color=True)
 for h, w in VARAS.items():
     print('VARA', h, [[round(x, 4) for x in r] for r in w])
+# ------------------------------------------------------------------------------------------------ daga: hoja, aura y exportacion
+# z, centro, media anchura y medio grueso en metros. Dos quiebres bruscos, como un relampago.
+HOJA = [(.075, .000, .0030, .0030), (.101, .000, .0060, .0050), (.120, .002, .0215, .0125), (.196, .017, .0180, .0120), (.210, -.011, .0225, .0125), (.292, .007, .0155, .0105), (.305, -.013, .0185, .0105), (.425, .004, .0004, .0004)]
+NUCLEO = V((0, 0, .086))
+
+
+def loza(nombre, vs, fs, uvs, rojo, mat, color):
+    me = bpy.data.meshes.new(nombre)
+    me.from_pydata([V(v) * 100 for v in vs], [], fs)
+    ly = me.uv_layers.new(name='UVMap')
+    k = 0
+    for f in uvs:
+        for q in f:
+            ly.data[k].uv = q
+            k += 1
+    at = me.color_attributes.new('Centro', 'FLOAT_COLOR', 'POINT')
+    for i, x in enumerate(rojo):
+        at.data[i].color = (x, 0, 0, 1)
+    t = bpy.data.materials.new(mat)
+    t.use_nodes = True
+    n = t.node_tree.nodes
+    n.clear()
+    e, o = n.new('ShaderNodeEmission'), n.new('ShaderNodeOutputMaterial')
+    v, x = n.new('ShaderNodeVertexColor'), n.new('ShaderNodeMix')
+    x.data_type = 'RGBA'
+    v.layer_name = 'Centro'
+    x.inputs[6].default_value, x.inputs[7].default_value = color, (1, 1, 1, 1) if mat == 'Dagger_Energy' else color
+    pot = n.new('ShaderNodeMath')
+    pot.operation = 'POWER'
+    pot.inputs[1].default_value = 1.6
+    L = t.node_tree.links.new
+    L(v.outputs[0], pot.inputs[0])
+    L(pot.outputs[0], x.inputs[0])
+    L(x.outputs[2], e.inputs[0])
+    if mat == 'Dagger_Aura':
+        tr, mz = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeMixShader')
+        mz.inputs[0].default_value = .13
+        L(tr.outputs[0], mz.inputs[1])
+        L(e.outputs[0], mz.inputs[2])
+        L(mz.outputs[0], o.inputs[0])
+    else:
+        L(e.outputs[0], o.inputs[0])
+    me.materials.append(t)
+    ob_ = bpy.data.objects.new(nombre, me)
+    sc.collection.objects.link(ob_)
+    return ob_
+
+
+def secciones(extra):
+    s_ = []
+    for a_, b_ in zip(HOJA, HOJA[1:]):
+        m_ = max(1, round((b_[0] - a_[0]) / .02))
+        s_ += [[a_[k] + (b_[k] - a_[k]) * i / m_ for k in range(4)] for i in range(m_)]
+    s_.append(list(HOJA[-1]))
+    vs, fs, uvs, rojo = [], [], [], []
+    for i, (z, x, w, t) in enumerate(s_):
+        e_ = (max(.0022, .15 * w) if i < len(s_) - 1 else 0.) if extra else 0.
+        z += (-.0025 if i == 0 else .012 if i == len(s_) - 1 else 0) if extra else 0
+        for j in range(4):                                                     # filo +X, lomo -Y, filo -X, lomo +Y
+            c_, d_ = ((1, 0), (0, -1), (-1, 0), (0, 1))[j]
+            vs.append((x + c_ * (w + e_), d_ * (t + e_), z))
+            rojo.append(j % 2)
+    v_ = lambda i: (s_[i][0] - HOJA[0][0]) / (HOJA[-1][0] - HOJA[0][0])
+    for i in range(len(s_) - 1):
+        for j in range(4):
+            fs.append((i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j))
+            uvs.append([(j / 4, v_(i)), ((j + 1) / 4, v_(i)), ((j + 1) / 4, v_(i + 1)), (j / 4, v_(i + 1))])
+    n_ = len(s_) - 1
+    fs += [(3, 2, 1, 0), tuple(n_ * 4 + j for j in range(4))]
+    uvs += [[(.875, 0), (.625, 0), (.375, 0), (.125, 0)], [(.125, 1), (.375, 1), (.625, 1), (.875, 1)]]
+    return vs, fs, uvs, rojo
+
+
+vs, fs, uvs, rojo = secciones(False)
+k0 = len(vs)                                                                   # nucleo: cristal suelto en el hueco de la guarda
+vs += [NUCLEO + V((0, 0, -.022))] + [NUCLEO + V((.0185 * cos(i * pi / 3), .0185 * sin(i * pi / 3), 0)) for i in range(6)] + [NUCLEO + V((0, 0, .022))]
+rojo += [.35] + [1.] * 6 + [.35]
+for i in range(6):
+    a_, b_ = k0 + 1 + i, k0 + 1 + (i + 1) % 6
+    fs += [(k0, b_, a_), (k0 + 7, a_, b_)]
+    uvs += [[(i / 6 + 1 / 12, 0), ((i + 1) / 6, .05), (i / 6, .05)], [(i / 6 + 1 / 12, .1), (i / 6, .05), ((i + 1) / 6, .05)]]
+AZUL = (0, .65, 1, 1)
+energia = loza('SM_Dagger_Energy', vs, fs, uvs, rojo, 'Dagger_Energy', AZUL)
+aura = loza('SM_Dagger_Aura', *secciones(True), 'Dagger_Aura', AZUL)
+(D / 'Daga').mkdir(exist_ok=True)
+puno = SUELTAS['Vara'].copy()
+puno.data = puno.data.copy()
+puno.name = puno.data.name = 'SM_Dagger_Hilt'
+sc.collection.objects.link(puno)
+for i in range(len(puno.data.materials)):
+    puno.data.materials[i] = puno.data.materials[i].copy()
+    puno.data.materials[i].name = 'Dagger_Outline' if puno.data.materials[i].name.startswith('Linea') else 'Dagger_Hilt'
+raiz = bpy.data.objects.new('Dagger', None)
+sc.collection.objects.link(raiz)
+marcas = [raiz]
+for n_, p_ in (('Socket_TrailBase', NUCLEO), ('Socket_TrailTip', V((HOJA[-1][1], 0, HOJA[-1][0])))):
+    e_ = bpy.data.objects.new(n_, None)
+    sc.collection.objects.link(e_)
+    e_.location = p_ * 100
+    marcas.append(e_)
+    print('SOCKET', n_, [round(q * 100, 3) for q in p_])
+bpy.ops.object.select_all(action='DESELECT')
+for o in [puno, energia, aura] + marcas:
+    if o is not raiz:
+        o.parent = raiz
+    o.select_set(True)
+bpy.context.view_layer.objects.active = raiz
+bpy.ops.export_scene.fbx(filepath=str(D / 'Daga/SM_Dagger.fbx'), use_selection=True, object_types={'MESH', 'EMPTY'}, mesh_smooth_type='FACE', use_mesh_modifiers=False, bake_anim=False, colors_type='LINEAR', prioritize_active_color=True)
+for o in (puno, energia, aura):
+    q = [o.matrix_world @ v.co for v in o.data.vertices]
+    print('DAGA', o.name, [m_.name for m_ in o.data.materials], len(o.data.polygons), [[round(min(v[k] for v in q), 2), round(max(v[k] for v in q), 2)] for k in range(3)])
+bpy.data.objects.remove(puno)
+for o in marcas:
+    bpy.data.objects.remove(o)
 pintura.estudio(D, A, ob, SUELTAS, VARAS)
+for h_ in ('SM_GiroVara', 'SM_GiroVara_izq'):                                  # la hoja acompana a cada empunadura en Giro.blend
+    for o in (energia, aura):
+        c = o.copy()
+        sc.collection.objects.link(c)
+        c.parent, c.matrix_parent_inverse, c.matrix_basis = bpy.data.objects[h_], Matrix(), Matrix()
+        c.name = o.name + ('_izq' if h_.endswith('izq') else '')
+for o in (energia, aura):
+    bpy.data.objects.remove(o)
+bpy.ops.wm.save_as_mainfile(filepath=str(D / 'Giro.blend'))
 print('GIRO_OK')
