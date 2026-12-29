@@ -193,6 +193,8 @@ public:
 	UFUNCTION(Client,Unreliable) void AvisarVeneno(float Perdida);
 	UFUNCTION(Client,Unreliable) void AvisarHerida(float Rumbo,bool Umbral,bool ConRumbo);
 	UPROPERTY(Replicated) uint8 Acciones=0;
+	/** Solo anfitrion: pulsaciones llegadas desde el cuadro anterior. */
+	uint8 Pulsadas=0;
 	// Décimas restantes + 1. Cero indica que el círculo no está activo.
 	UPROPERTY(Replicated) uint8 CirculoRed=0;
 	bool bViendoCirculo=false;

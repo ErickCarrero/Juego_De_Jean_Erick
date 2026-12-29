@@ -50,14 +50,18 @@ void AExploradorVeta::ProbarBrasaRed(float Hora,UKitFilo* K,APlayerController* P
 	if(!KG || !Jefe) return;
 	// Los dos procesos siguen la misma hora del servidor. En esta prueba no hay cocina: su turno lleva la hora de inicio.
 	constexpr int32 Sello=1000000;
-	if(Inicio<0 && Manda && Listos==2 && Jefe->TurnoCocina<Sello) Jefe->TurnoCocina=Sello+FMath::RoundToInt((HoraServidor()+3.f)*100);
+	// Doce segundos: el que entra puede quedarse varios congelado mientras carga.
+	if(Inicio<0 && Manda && Listos==2 && Jefe->TurnoCocina<Sello) Jefe->TurnoCocina=Sello+FMath::RoundToInt((HoraServidor()+12.f)*100);
 	if(Inicio<0 || Hora<Inicio)
 	{
 		if(Jefe->TurnoCocina>=Sello && Listos==2 && (Manda || Latidos>1)) Inicio=FMath::Max(.01f,Hora+(Jefe->TurnoCocina-Sello)*.01f-HoraServidor());
 		Antes=Cuerpo->GetActorLocation();
 		return;
 	}
-	const float t=Hora-Inicio;
+	// Cada tiron de carga atrasa el reloj del invitado. HoraServidor se corrige sola: la prueba la sigue, o mediria tarde.
+	const float t=!Manda && Jefe->TurnoCocina>=Sello ? HoraServidor()-(Jefe->TurnoCocina-Sello)*.01f : Hora-Inicio;
+	static int32 Segundo=-1;
+	if(Segundo!=int32(t)) { Segundo=int32(t); UE_LOG(LogTemp,Verbose,TEXT("BRASA_RED reloj t=%.2f hora=%.2f servidor=%.2f suyo=%.2f jefe=%.2f latido=%.2f"),t,Hora,HoraServidor(),DesfaseHora,Jefe->DesfaseHora,Latido); }
 	auto En=[&](int32 Id,float T){ const uint64 Bit=1ull<<Id; if(t<T || (Hechos&Bit)) return false; Hechos|=Bit; return true; };
 	auto Entre=[&](float A,float B){ return t>=A && t<B; };
 	auto Foto=[&](const TCHAR* N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Brasa_%s.png"),N),true,false); };

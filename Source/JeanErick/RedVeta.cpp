@@ -1100,6 +1100,8 @@ void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 {
 	InterfazRemota=Interfaz;
 	Acciones=Interfaz ? (Arquero ? Pulsos&32 : 0) : Pulsos;
+	// Si pulsa y suelta dentro de un mismo cuadro del anfitrion, la pulsacion no se pierde. El 32 de Archer y el 128 son estados.
+	Pulsadas=Interfaz ? 0 : Pulsadas|(Pulsos&(Arquero ? 0x1f : 0x3f));
 	Ultimo=GetWorld()->GetTimeSeconds();
 }
 // Una entrada rechazada por enfriamiento nunca debe animar al compañero.
@@ -2920,9 +2922,10 @@ void AExploradorVeta::Tick(float Dt)
 	{
 		// Una interrupción de la entrada no equivale a soltar una flecha cargada.
 		K->SuspenderEntradaRed=InterfazRemota || Hora-Ultimo>.35f;
-		if(Hora-Ultimo>.35f) Acciones=0;
+		if(Hora-Ultimo>.35f) Acciones=Pulsadas=0;
 		if(Arquero && Hora-Ultimo<=.35f) K->bFuego=(Acciones&32)!=0;
-		K->EntradaRed=Acciones;
+		K->EntradaRed=Acciones|Pulsadas;
+		Pulsadas=0;
 	}
 #if !UE_BUILD_SHIPPING
 	if(Arquero && FParse::Param(FCommandLine::Get(),TEXT("HumoCargaQA")) &&

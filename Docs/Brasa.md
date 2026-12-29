@@ -20,11 +20,12 @@ Vida 180, defensa 35 y un 15 % más lento. Cambiar de personaje conserva la frac
 
 **Salto:** uno solo, mantenido. El impulso crece mientras se pulsa (`SaltoBase`, `SaltoCrece`, `SaltoDura`) y llega casi tan alto como el doble salto de Filo. Sale solo de `JumpKeyHoldTime`, así el servidor y las correcciones repiten el mismo salto.
 
-**Patrulla online:** el anfitrión decide daño, bloqueos y Calor, y los cuenta en `AExploradorVeta::Brasa` (`FBrasaRed`). Los gestos y efectos viajan en `FTrazoVado`, como los de Vado y Giro.
+**Patrulla online:** el anfitrión decide daño, bloqueos y Calor, y los cuenta en `AExploradorVeta::Brasa` (`FBrasaRed`). Los gestos y efectos viajan en `FTrazoVado`, como los de Vado y Giro. Una pulsación corta del invitado cuenta aunque llegue y se suelte dentro de un mismo cuadro del anfitrión (`AExploradorVeta::Pulsadas`); vale para todos los personajes.
 
 ## Pruebas
 
 - `-PruebaInterfaz -PruebaBrasa -UserDir=<perfil nuevo>`: `BRASA_QA_FIN ok=1` y fotos `interfaz_B*`.
-- `-BrasaRedQA -UserDir=<perfil>` en dos procesos, uno con `?ClaseVeta=Brasa`: `BRASA_RED_FIN ok=1` en los dos. Con `-BrasaRedInvitado` actúa el invitado.
+- `-BrasaRedQA -UserDir=<perfil>` en dos procesos, uno con `?ClaseVeta=Brasa`: `BRASA_RED_FIN ok=1` en los dos. Con `-BrasaRedInvitado` actúa el invitado. Las dos partidas necesitan `-SinMenu`, el anfitrión `-ClaveVeta=<clave>` y el invitado `?Clave=<clave>`. Retraso simulado: `-PktLag=60`.
+- Fotos: [Arte/Brasa/Fotos](../Arte/Brasa/Fotos).
 
 Los enemigos pueden caminar a través de la puerta plantada: solo detiene golpes y disparos, no estorba su camino.
