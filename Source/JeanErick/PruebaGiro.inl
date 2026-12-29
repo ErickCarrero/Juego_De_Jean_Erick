@@ -104,25 +104,19 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	En(4.8f,[Mirar](){Mirar(FVector(300,-130,110),FVector(0,0,92));});
 	En(5.5f,[Foto](){Foto(TEXT("G01_frente"));});
 	En(5.55f,[Mirar](){Mirar(FVector(-260,-190,130),FVector(0,0,95));});
-	En(5.9f,[Foto,Kit,Verificar](){Foto(TEXT("G02_espalda"));Verificar(TEXT("tambores_apagados"),Kit()->TamboresGiro()<1,Kit()->TamboresGiro());
-		// Sueltos y repartidos a su alrededor.
+	En(5.9f,[Foto,Kit,Verificar](){Foto(TEXT("G02_espalda"));Verificar(TEXT("sin_carga"),Kit()->CargaGiro()<1,Kit()->CargaGiro());
+		// Fred los quito: no queda ninguno a la vista.
 		int32 N=0;
-		FVector Suma=FVector::ZeroVector;
-		double Cerca=1e9, Largo=0;
 		TArray<UStaticMeshComponent*> Piezas;
 		Kit()->Personaje()->GetComponents(Piezas);
-		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName()==TEXT("SM_GiroTambor") && M->IsVisible())
-		{
-			const FVector D=M->GetComponentLocation()-Kit()->Personaje()->GetActorLocation();
-			++N; Suma+=D; Cerca=FMath::Min(Cerca,D.Size2D()); Largo=FMath::Max(Largo,D.Size2D());
-		}
-		Verificar(TEXT("tambores_flotan"),N==6 && Cerca>50 && Largo<130 && Suma.Size2D()<60,Cerca);});
-	// Correr enciende los tambores.
+		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName()==TEXT("SM_GiroTambor") && M->IsVisible()) ++N;
+		Verificar(TEXT("sin_tambores"),N==0,N);});
+	// Correr da carga.
 	En(6.f,[Mirar](){Mirar(FVector(620,-470,115),FVector(620,0,90));});
 	PulsarGiro(6.05f,EKeys::W,1.5f);
 	PulsarGiro(6.2f,EKeys::LeftShift,.1f);
 	En(7.05f,[Foto,Verificar,Kit](){Foto(TEXT("G03_carrera"));const float V=Kit()->Personaje()->GetVelocity().Size2D();Verificar(TEXT("corre"),V>450,V);});
-	En(7.5f,[Kit,Verificar](){Verificar(TEXT("tambores_encienden"),Kit()->TamboresGiro()>.6f,Kit()->TamboresGiro());});
+	En(7.5f,[Kit,Verificar](){Verificar(TEXT("correr_carga"),Kit()->CargaGiro()>.6f,Kit()->CargaGiro());});
 	// Redoble a 4 m. El tercero salta al otro.
 	En(7.8f,[Situar,Tres,Mirar](){Situar();Tres(400,0);Mirar(FVector(210,430,165),FVector(230,0,100));});
 	PulsarGiro(8.2f,EKeys::LeftMouseButton);
@@ -159,7 +153,7 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	PulsarGiro(14.8f,EKeys::C);
 	PulsarGiro(14.9f,EKeys::W,1.5f);
 	En(15.55f,[Foto](){Foto(TEXT("G09_fondo"));});
-	En(15.95f,[Kit,Verificar,Foto](){Foto(TEXT("G10_fondo"));const float V=Kit()->Personaje()->GetVelocity().Size2D();Verificar(TEXT("fondo_rapidez"),V>1200 && Kit()->TamboresGiro()>5.9f,V);});
+	En(15.95f,[Kit,Verificar,Foto](){Foto(TEXT("G10_fondo"));const float V=Kit()->Personaje()->GetVelocity().Size2D();Verificar(TEXT("fondo_rapidez"),V>1200 && Kit()->CargaGiro()>5.9f,V);});
 	En(16.45f,[Uno,Lejos,Verificar](){Verificar(TEXT("fondo_roza"),Uno()>=15,Uno());Verificar(TEXT("fondo_atraviesa"),Lejos()>1100,Lejos());});
 	En(16.5f,[Situar,Mirar,Limpiar](){Limpiar();Situar();Mirar(FVector(-330,-230,170),FVector(260,0,90));});
 	PulsarGiro(16.55f,EKeys::W,.8f);
@@ -168,7 +162,7 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	En(19.f,[Kit,Verificar](){Verificar(TEXT("fondo_sigue"),Kit()->AFondoGiro() && Kit()->Movimiento->bFondo && Kit()->CdPaso<=0,1);});
 	PulsarGiro(19.05f,EKeys::C);
 	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_se_apaga"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo,1);});
-	// Punta de lanza: cruza a los dos y gasta los tambores.
+	// Punta de lanza: cruza a los dos y gasta la carga.
 	En(19.4f,[Situar,B,Tres,Mirar](){Situar();Tres(450,0);B->Otro->SetActorLocation(B->P+FVector(700,0,B->Otro->GetActorLocation().Z-B->P.Z));Mirar(FVector(430,-640,175),FVector(430,0,95));});
 	PulsarGiro(19.7f,EKeys::F);
 	En(19.95f,[Foto](){Foto(TEXT("G12_lanza"));});
@@ -177,7 +171,7 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		Verificar(TEXT("lanza_uno"),Uno()>=65,Uno());
 		Verificar(TEXT("lanza_dos"),Dos()>=65,Dos());
 		Verificar(TEXT("lanza_llega"),Lejos()>780 && Bien(),Lejos());
-		Verificar(TEXT("lanza_gasta"),Kit()->TamboresGiro()<1,Kit()->TamboresGiro());
+		Verificar(TEXT("lanza_gasta"),Kit()->CargaGiro()<1,Kit()->CargaGiro());
 		Limpiar();
 	});
 	// Taladro.

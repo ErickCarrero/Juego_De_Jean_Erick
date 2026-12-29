@@ -6,15 +6,15 @@
 // Giro, la tormenta que aprendio a correr (PROVISIONAL). Cifras y piezas compartidas entre el combate, el HUD y la ficha.
 namespace GiroJE
 {
-	/** Tambores: se encienden al correr. Cada uno sube el dano de Giro y la Punta de lanza los gasta todos. */
-	constexpr float Tambores=6.f;
-	constexpr float PorTambor=.05f;
+	/** Cargas que gana al correr. Cada una sube el dano de Giro y la Punta de lanza las gasta todas. */
+	constexpr float Cargas=6.f;
+	constexpr float PorCarga=.05f;
 	constexpr float Redoble[3]={24.f,24.f,46.f};
 	constexpr float AlcanceRedoble=480.f;
 	constexpr float SaltoRedoble=380.f;
 	constexpr float AturdeRedoble=.7f;
 	constexpr float DanoLanza=70.f;
-	constexpr float LanzaPorTambor=9.f;
+	constexpr float LanzaPorCarga=9.f;
 	constexpr float LargoLanza=900.f;
 	constexpr int32 BlancosLanza=5;
 	constexpr float RecargaLanza=6.f;
@@ -51,12 +51,5 @@ namespace GiroJE
 	{
 		return Derecha ? FTransform(FMatrix(FVector(-.6836,.1360,.7171),FVector(.5907,-.4740,.6530),FVector(.4287,.8700,.2437),FVector(-50.78,21.03,95.34)))
 			: FTransform(FMatrix(FVector(.6836,.1360,.7171),FVector(.5907,.4740,-.6530),FVector(-.4287,.8700,.2437),FVector(50.78,21.03,95.34)));
-	}
-	/** Sitio de un tambor flotando alrededor del cuerpo, desde los pies y con el frente en +Y como la malla. Baja por delante y sube por detras. */
-	inline FTransform Flota(int32 I,float Vuelta,float Tiempo,float Radio)
-	{
-		const float A=Vuelta+I*PI/3.f, C=FMath::Cos(A), S=FMath::Sin(A);
-		const FVector Frente(C,S,.16f*FMath::Sin(Tiempo*1.3f+I*1.7f));
-		return FTransform(FRotationMatrix::MakeFromZX(Frente,FVector::UpVector).ToQuat(),FVector(Radio*C,Radio*S,116.f-26.f*S+5.f*FMath::Sin(Tiempo*1.9f+I*2.1f)));
 	}
 }

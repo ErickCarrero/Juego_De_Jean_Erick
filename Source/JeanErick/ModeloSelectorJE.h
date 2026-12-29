@@ -114,8 +114,8 @@ public:
 		}
 		else if(EsGiro)
 		{
-			// Una vara en cada puno y los seis tambores flotando, dos de ellos encendidos.
-			auto Encender=[](UPrimitiveComponent* P,float Carga=2.f){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) M->SetScalarParameterValue(TEXT("Carga"),Carga); };
+			// Una vara en cada puno.
+			auto Encender=[](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) M->SetScalarParameterValue(TEXT("Carga"),2.f); };
 			Encender(Modelo);
 			for(int32 I=0;I<2;++I)
 			{
@@ -127,16 +127,6 @@ public:
 				Encender(P);
 				Varas[I]=P;
 				EnPuno[I]=VadoJE::EnHueso(Malla,I ? TEXT("hand_r") : TEXT("hand_l"),GiroJE::Vara(I==1));
-			}
-			for(int32 I=0;I<6;++I)
-			{
-				auto* P=NewObject<UStaticMeshComponent>();
-				P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				P->SetStaticMesh(GiroJE::Malla(TEXT("SM_GiroTambor")));
-				P->SetCastShadow(false);
-				Estudio->AddComponent(P,FTransform::Identity);
-				Encender(P,I<2 ? 6.f : 0.f);
-				Tambores[I]=P;
 			}
 		}
 		else if(auto* Hoja=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Personajes/Filo/Equipo/SKM_Arma_Katana.SKM_Arma_Katana")))
@@ -235,7 +225,6 @@ public:
 		Modelo->TickAnimation(Entrada.IsValid()?0.f:Paso,false);
 		Modelo->RefreshBoneTransforms();
 		for(int32 I=0;I<2;++I) if(Varas[I]) Varas[I]->SetWorldTransform(EnPuno[I]*Modelo->GetSocketTransform(I ? TEXT("hand_r") : TEXT("hand_l")));
-		for(int32 I=0;I<6;++I) if(Tambores[I]) Tambores[I]->SetWorldTransform(GiroJE::Flota(I,Tiempo*.5f,Tiempo,64.f)*Modelo->GetComponentTransform());
 		if(AgujaVado) AgujaVado->SetWorldTransform(EnCabeza*Modelo->GetSocketTransform(TEXT("head")));
 		if(Arco)
 		{
@@ -334,7 +323,6 @@ private:
 	UStaticMeshComponent* AgujaVado=nullptr;
 	FTransform EnCabeza;
 	UStaticMeshComponent* Varas[2]={};
-	UStaticMeshComponent* Tambores[6]={};
 	FTransform EnPuno[2];
 	double Angulo=0, Ultima=0, Proxima=0;
 };

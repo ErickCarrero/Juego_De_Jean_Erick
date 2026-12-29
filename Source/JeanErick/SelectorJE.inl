@@ -60,11 +60,11 @@ namespace
 			{TEXT("G_Redoble"),TEXT("Redoble"),TEXT("Cada golpe suelta un rayo."),TEXT("Libre"),
 			 FString::Printf(TEXT("%.0f   +   %.0f   +   %.0f"),Redoble[0],Redoble[1],Redoble[2]),TEXT("ATURDIMIENTO   ·   0,7 s"),
 			 TEXT("Golpea con las dos varas y el rayo alcanza al enemigo de la mira hasta a 4,8 m. El tercer golpe salta a dos enemigos más y los aturde."),
-			 TEXT("Corre antes de pegar. Cada tambor encendido sube el daño de todos tus golpes.")},
+			 TEXT("Corre antes de pegar. Cada carga sube el daño de todos tus golpes.")},
 			{TEXT("G_Lanza"),TEXT("Punta de lanza"),TEXT("Une las varas y atraviesa la fila."),FString::Printf(TEXT("%.0f s"),RecargaLanza),
-			 FString::Printf(TEXT("%.0f – %.0f   /   %.0f m"),DanoLanza,DanoLanza+Tambores*LanzaPorTambor,LargoLanza/100),TEXT("HASTA 5 ENEMIGOS"),
-			 TEXT("En tierra. Se lanza hacia la mira y golpea a cada enemigo que cruza. Gasta todos los tambores y cada uno suma daño. Nada te golpea mientras cruzas."),
-			 TEXT("Guárdala para cuando los seis tambores estén encendidos y los rivales formen una fila.")},
+			 FString::Printf(TEXT("%.0f – %.0f   /   %.0f m"),DanoLanza,DanoLanza+Cargas*LanzaPorCarga,LargoLanza/100),TEXT("HASTA 5 ENEMIGOS"),
+			 TEXT("En tierra. Se lanza hacia la mira y golpea a cada enemigo que cruza. Gasta todas las cargas y cada una suma daño. Nada te golpea mientras cruzas."),
+			 TEXT("Guárdala para cuando tengas las seis cargas y los rivales formen una fila.")},
 			{TEXT("G_Imagen"),TEXT("Imagen"),TEXT("Deja un doble de relámpago."),FString::Printf(TEXT("%.0f s"),RecargaImagen),
 			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoImagen,RadioImagen/100),TEXT("SEÑUELO   ·   2,5 s"),
 			 TEXT("Los enemigos que te perseguían van hacia el doble. A los 2,5 s estalla, daña a los que estén cerca y los aturde."),
@@ -75,7 +75,7 @@ namespace
 			 TEXT("El primero te saca del golpe y el segundo te devuelve a la espalda del rival.")},
 			{TEXT("G_Fondo"),TEXT("A fondo"),TEXT("Se enciende y se apaga cuando quieras."),TEXT("Libre"),
 			 JE_FORMATO("%.0f por roce   /   %.1f m/s", "%.0f per touch   /   %.1f m/s",DanoFondo,VelFondo/100),TEXT("VELOCIDAD   ·   SIN LÍMITE"),
-			 TEXT("Corre a 13,5 m/s con el relámpago dorado hasta que vuelvas a pulsar la misma tecla. Enciende los tambores enseguida, atraviesa a los enemigos y les da una descarga."),
+			 TEXT("Corre a 13,5 m/s con el relámpago dorado hasta que vuelvas a pulsar la misma tecla. Llena las seis cargas enseguida, atraviesa a los enemigos y les da una descarga."),
 			 TEXT("Úsala para cruzar la mina o en plena pelea: puedes golpear, quebrar y usar todo lo demás.")},
 			{TEXT("G_Vortice"),TEXT("Vórtice"),TEXT("Corre en círculo alrededor de un enemigo."),FString::Printf(TEXT("%.0f s"),RecargaVortice),
 			 JE_FORMATO("%.0f por pulso   /   %.0f", "%.0f per pulse   /   %.0f",PulsoVortice,DanoVortice),TEXT("ATRACCIÓN   ·   7 m"),
@@ -85,10 +85,10 @@ namespace
 			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoTaladro,RadioTaladro/100),TEXT("ATURDIMIENTO   ·   0,9 s"),
 			 TEXT("Une las varas y cae como un taladro sobre el enemigo de la mira. El golpe daña y aturde a los que estén cerca."),
 			 TEXT("Salta desde una pasarela para abrir la pelea. Comparte recarga con Punta de lanza.")},
-			{TEXT("G_Rebufo"),TEXT("Tambores"),TEXT("Correr enciende los seis tambores."),TEXT("Siempre"),
-			 JE_FORMATO("+%.0f %% por tambor", "+%.0f%% per drum",100*PorTambor),TEXT("HASTA   +30 %"),
-			 TEXT("Los tambores que flotan a su alrededor se encienden al correr y se apagan si pasas 3 s sin correr. Cada uno sube el daño de tus ataques."),
-			 TEXT("Míralos a su alrededor. Con los seis encendidos, usa Punta de lanza.")}
+			{TEXT("G_Rebufo"),TEXT("Carga de tormenta"),TEXT("Correr te da hasta seis cargas."),TEXT("Siempre"),
+			 JE_FORMATO("+%.0f %% por carga", "+%.0f%% per charge",100*PorCarga),TEXT("HASTA   +30 %"),
+			 TEXT("Ganas cargas al correr y las pierdes poco a poco si pasas 3 s sin correr. Cada una sube el daño de tus ataques."),
+			 TEXT("Mira los rayos de su cuerpo: cuantos más, más carga. Con las seis, usa Punta de lanza.")}
 			};
 		}
 		using namespace Tempestad;

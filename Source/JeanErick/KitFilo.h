@@ -223,8 +223,8 @@ public:
 	int32 IdPersonaje() const { return bArcher ? 1 : bVado ? 2 : bGiro ? 4 : 0; }
 	bool EsVado() const { return bVado; }
 	bool EsGiro() const { return bGiro; }
-	/** Tambores encendidos de Giro, 0 a 6. */
-	float TamboresGiro() const;
+	/** Carga de Giro, 0 a 6. */
+	float CargaGiro() const;
 	/** A fondo encendido con la C. Sigue asi hasta que se vuelve a pulsar. */
 	bool AFondoGiro() const;
 	/** Lanza, quiebro, taladro y vortice de Giro usan el clip de cuerpo entero aunque se mueva. */

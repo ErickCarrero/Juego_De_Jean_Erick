@@ -172,11 +172,11 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(21,17.6f))
 	{
 		Verificar(TEXT("fondo_rapidez"),Rapidez>1150 && Donde().X>1200,Rapidez);
-		Verificar(TEXT("fondo_tambores"),KG->TamboresGiro()>5.5f,KG->TamboresGiro());
+		Verificar(TEXT("fondo_carga"),KG->CargaGiro()>5.5f,KG->CargaGiro());
 		if(Manda) Verificar(TEXT("fondo_dana"),Quitado()>=15 && Quitado()<120,Quitado());
 	}
 	// Pasados mas de 4 s sigue a fondo en los dos equipos, y la misma tecla lo apaga.
-	if(En(40,19.98f)) { Verificar(TEXT("fondo_sigue"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("tambores_flotan"),Piezas(TEXT("SM_GiroTambor"))>=6,Piezas(TEXT("SM_GiroTambor"))); }
+	if(En(40,19.98f)) { Verificar(TEXT("fondo_sigue"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("sin_tambores"),Piezas(TEXT("SM_GiroTambor"))==0,Piezas(TEXT("SM_GiroTambor"))); }
 	if(Actua && Entre(20.2f,20.33f)) M|=8;
 	if(En(41,20.95f)) Verificar(TEXT("fondo_se_apaga"),!KG->AFondoGiro(),1);
 	// Imagen.
@@ -216,7 +216,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(Actua && Entre(31.9f,32.05f)) M|=8;
 	if(Actua && Entre(32.2f,33.5f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
 	if(Actua && Entre(36.5f,41.2f)) Cuerpo->AddMovementInput(t<38.f ? FVector::BackwardVector : FVector::ForwardVector);
-	if(En(37,39.f)) Verificar(TEXT("fondo_sin_limite"),KG->AFondoGiro() && KG->TamboresGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
+	if(En(37,39.f)) Verificar(TEXT("fondo_sin_limite"),KG->AFondoGiro() && KG->CargaGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
 	if(Manda && En(38,40.f)) Suyo->Cuerpo->TeleportTo(P+FVector(-3000,900,Medio),FRotator::ZeroRotator,false,true);
 	if(En(39,41.3f)) Verificar(TEXT("traslado_se_queda"),FMath::Abs(Donde().Y-900)<140 && Donde().X<-600,Donde().Y);
 	// Muere corriendo a fondo: se apaga todo.
