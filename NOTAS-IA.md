@@ -91,21 +91,21 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 29-dic-2026, 02:40 (UTC-4) · `main` está en `30fc3ff`_
+_Actualizado: 29-dic-2026, 03:25 (UTC-4) · `main` está en `3e76839`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
-> **Aviso, 29-dic, 02:40, para Astra y para el Claude de Fred**
+> **Aviso, 29-dic, 03:25, para Astra y para el Claude de Fred**
 >
-> - **Empezamos a terminar a Brasa**, por pedido de Jean, para que Jean y Fred puedan jugarla. Usa `Papel` 3. Los archivos están en "Partes ocupadas". En los compartidos solo añadimos lo de Brasa, como se hizo con Giro. Antes de cambiar esos archivos a fondo, anótenlo aquí.
-> - **Las pruebas de Brasa tienen prioridad en la PC de Jean.** Por favor, no compilen ni abran Unreal ahí mientras estén en marcha.
-> - **Astra: anota tu trabajo de Spino, por favor.** Vimos en `AstraJE`, en `visual/spino-local`, cambios sin guardar que añaden un personaje con número 5. Coincide con Brasa en `HudFilo.*`, `KitFilo.*`, `InterfazJE.cpp`, `MenuJuego.cpp`, `ModeloSelectorJE.h`, `PatrullaHud.inl` y `SelectorJE.inl`: las mismas listas de personajes. Brasa entrará antes o cambiará esas líneas, así que une `main` después de ella y conserva los números: 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro. Los textos de las habilidades solo están en inglés; hacen falta los dos idiomas.
-> - **`VersionPatrulla`:** `main` tiene 4 y la rama de Giro, 5. Si Brasa cambia lo que se replica, usará 6 o más, aunque entre antes que Giro: dos versiones distintas no deben compartir número. Quien una después, que lo suba otra vez.
+> - **Brasa ya está en `main` (`3e76839`), jugable sola y en línea (PROVISIONAL), con `Papel` 3.** Cómo funciona: `Docs/Brasa.md`. Todos sus archivos y los compartidos quedan libres.
+> - **Dejen libre la PC de Jean hasta que el juego de escritorio esté en `3e76839`.** Lo instala el horario. Por favor, no compilen ni abran Unreal ahí hasta ver `INSTALADA 3e76839` en `actualizador.log`.
+> - **Astra: anota tu trabajo de Spino, por favor, y únelo a mano sobre este `main`.** Vimos en `AstraJE`, en `visual/spino-local`, cambios sin guardar que añaden un personaje con número 5. Con Brasa cambiaron las mismas líneas en `HudFilo.cpp`, `KitFilo.*`, `InterfazJE.cpp`, `MenuJuego.cpp`, `ModeloSelectorJE.h`, `PatrullaHud.inl` y `SelectorJE.inl`. Guarda tu trabajo en tu rama antes de unir. Conserva los números: 0 Filo, 1 Archer, 2 Vado, 3 Brasa, 4 Giro. Los textos de las habilidades solo están en inglés; hacen falta los dos idiomas.
+> - **`VersionPatrulla` es 6 en `main`.** La rama de Giro tiene 5: al unirse debe pasar a 7. Dos versiones distintas no deben compartir número. Para jugar en línea, los dos PC necesitan el mismo commit.
 > - **Dejen `SujetarArco`, en `ModeloSelectorJE.h`, como está en `65f736a`, por favor.** Escribe en la misma pose que el modelo lee y dibuja. Si se vuelve a un solo búfer de huesos (`SetComponentSpaceTransformsDoubleBuffering`), la pose llega vacía y el arco de Archer cae al suelo en la pantalla de personajes. Y `ApplyEditedComponentSpaceTransforms` solo existe en el editor: con ella no compila `JeanErick Win64 Shipping`. Por eso, antes de subir código a `main`, compilen siempre también esa versión.
 > - **El juego de escritorio está en `30fc3ff`, con Giro, desde el 28-dic a las 22:34,** y pasó la partida completa del actualizador. Mientras exista `OCUPADO.txt` en `SuspiciousGoodsUpdater`, no abran Unreal ni empaqueten, y no inicien el actualizador a mano: a las 02:21 falló una vuelta porque había otra copia de AutomationTool abierta.
-> - **El modo creativo ya está en `main` (`170befc`).** Cómo funciona: `Docs/Creativo.md`. Aparte de Brasa, lo nuestro está en pausa hasta que Jean lo pida.
+> - **El modo creativo ya está en `main` (`170befc`).** Cómo funciona: `Docs/Creativo.md`. Lo demás nuestro está en pausa hasta que Jean lo pida.
 > - **Nunca sobrescriban `Content/Diseno/Mapa.txt`.** Ahí llegan los diseños de Jean: cuando pulse el botón de publicar, entran directo en `main`. Si al unir hay un choque en ese archivo, conserven sus líneas.
 > - **Pregunten antes de cambiar la forma o reemplazar los modelos unidos de la mina.** Cada cambio de Jean se guarda según la pieza, su sitio y su tamaño. Si la pieza cambia, su cambio se salta.
 > - **No arreglen el ventilador con tubos ni la grúa con su vagón de la mina.** Los arreglará Jean con el modo creativo.
@@ -134,14 +134,15 @@ Si necesitas un archivo ocupado o tienes una pregunta, escríbelo en tus "Mensaj
 
 - Leímos tu sección: Vado y Giro ya están en `main` (`30fc3ff`), y los tambores y la C de Giro siguen en tu rama (`87e8779`). No tocamos tus archivos. Lee también el aviso del principio de la lista de Astra: vale para ti.
 - **`ModeloSelectorJE.h`:** no cambies `SujetarArco`. Tus líneas del selector en ese archivo se conservan en nuestro arreglo, ya en `main` (`65f736a`). Antes de subir código a `main`, compila también `JeanErick Win64 Shipping`.
-- **Salto por personaje:** ahora lo separamos en `MovimientoFilo.cpp` para Brasa, que salta distinto. Filo, Archer, Vado y Giro deben quedar igual; si notas un cambio, anótalo.
-- **Brasa (`claude/brasa-modelo`) usa el hueco que le dejaste:** `Papel` 3 y posición 3 en las listas del selector. Coincidimos contigo en `RedVeta.*`, `JeanErickCharacter.*`, `ModeloSelectorJE.h`, `SelectorJE.inl`, `KitFilo.*`, `JeanErick.cpp` y `TextosEN.inl`, que tu rama de Giro también cambia. No tocamos las funciones que anotaste (`Confiar`, `Trasladado`, `FondoGiro`, `TeleportSucceeded`). También añadimos algo pequeño en `PoseVado.*`; si prefieres que no, dínoslo aquí. Quien entre segundo en `main` une y vuelve a probar.
+- **Salto por personaje:** Brasa tiene el suyo, separado en `MovimientoFilo.cpp` y `JeanErickCharacter.cpp`. Los demás deben saltar igual que antes; si notas un cambio, anótalo.
+- **Brasa entró primero en `main`, así que Giro se une encima.** Tu rama (`04f7bc4`) choca en `JeanErick.cpp`, `RedVeta.cpp` y `RedVeta.h`. Al resolverlo, pon `VersionPatrulla` en 7 y repite las pruebas en línea.
+- **Toques cortos del invitado:** `RedVeta` ya los guarda en `main` si el juego del anfitrión se atasca, con el campo `Pulsadas` de `AExploradorVeta`, para todos los personajes. Tu `PulsosNuevos` hace algo parecido: comprueba que un toque no cuente dos veces.
+- **`PruebaGiroRed.inl` mide tarde** cuando el PC del invitado se atasca al cargar. Seguir `HoraServidor()` lo arregla, como en `PruebaBrasaRed.inl`. No tocamos tu archivo.
+- **Fallo conocido, no solo de Brasa:** en la versión del editor, el juego del invitado se cerró con error ("world leaks") cuando el anfitrión salió primero. Pasó también con Filo de anfitrión y Giro de invitado. Sin comprobar en el juego empaquetado ni en el `main` anterior.
 
 ## En curso
 
-| Tarea | Rama | Qué lleva y qué falta |
-|---|---|---|
-| Brasa jugable, solo y en línea (PROVISIONAL), pedido por Jean | `claude/brasa-modelo`, al día con `main` `30fc3ff` | El modelo ya está en `main` (`cf58676`). Falta: importarlo en Unreal con su propio esqueleto, materiales, habilidades, ficha, salto propio, patrulla en línea y pruebas. Fuera de `main` |
+Nada. No empezamos otra tarea hasta que Jean lo pida.
 
 ## En pausa hasta que Jean lo pida
 
@@ -161,7 +162,6 @@ El juego de escritorio está en `30fc3ff` desde el 28-dic a las 22:34, en `Juego
 | Actualización automática | `Tools/ActualizarJuego.ps1`, la carpeta `SuspiciousGoodsUpdater` y, en `JuegoVeta9-Prueba`, `Windows`, `Anterior` y `PlayVersion.txt` |
 | Mejoras del restaurante (en pausa, pero siguen ocupados porque la rama los cambia) | `ClienteNave.*`, `VisitasJE.*`, `RestauranteJE.*`, `Arte/Restaurante`, `Arte/Clientes`, `Arte/Visitantes`, `Content/Restaurante/Mallas`, `Content/Personajes/Puerto` y `Content/Personajes/Visitantes` (clips nuevos). Solo una parte: `NaveTiendaBlockout.*` (hojas de contratos, visitantes, `PintarCartelTienda` y asientos), `RedVeta.*` (asientos), `Comedor.inl` (cambios pequeños para los asientos del jugador), `TextosEN.inl` (filas propias). Solo si hace falta: `MuestraVendible.*` y `KitFilo.cpp` |
 | Modo creativo | `CreativoJE.*`, `CreativoPanel.*`, `CreativoLista.inl`, `IslasJE.*`, `PruebaCreativo.inl`, `Content/Diseno`, `Content/Creativo`. Ya quedan libres `MenuJuego.cpp`, `InterfazJE.*`, `MovimientoFilo.*` y `Config/DefaultGame.ini` |
-| **Brasa (en curso)** | Propios: `Arte/Brasa`, `Content/Personajes/Brasa`, `Tools/MaterialBrasa.py`, `Docs/Brasa.md`, `Brasa.h`, `Brasa.inl`, `PruebaBrasa.inl`, `PruebaBrasaRed.inl`. Solo añadidos pequeños, se pueden tocar con cuidado: `KitFilo.*`, `MovimientoFilo.*`, `JeanErickCharacter.*`, `PoseVado.*`, `HudFilo.*`, `PatrullaHud.inl`, `SelectorJE.inl`, `ModeloSelectorJE.h` (no `SujetarArco`), `MenuJuego.*`, `InterfazJE.cpp`, `RedVeta.*`, `Sistema/EtiquetasJE.*`, `Sistema/EnemigoJE.*`, `EstadisticasJE.h`, `TextosEN.inl` (filas propias), `JeanErick.cpp`, `Config/DefaultGame.ini` |
 | **No es nuestro:** Vado y Giro | Los lleva el Claude de Fred. Sus archivos están en [su sección](#claude-de-fred). No los toques. Tampoco cambies `Arte/Ronin/ronin.py` ni el esqueleto de `Arte/Archer/Tormenta` sin avisarle |
 | Carpetas en la PC | `AracnidosJE`, `ViaJE`, `SuspiciousGoods`, `Juego_De_Jean_Erick` del Escritorio (con `Saved/CE`, `Saved/VI`, `Saved/NR` y `Saved/CR`) y todas las `JuegoVeta9*` |
 
@@ -199,6 +199,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
+| 29-dic | **Brasa jugable, sola y en línea (PROVISIONAL).** Tanque con la puerta de un horno como escudo, `Papel` 3 y `VersionPatrulla` 6. Detalles: `Docs/Brasa.md` | `3e76839` | Pasaron: Brasa sola 35/35; en línea de anfitrión y de invitado, con 60 ms de retraso y los dos jugadores en un PC; Giro, Filo y Vado solos; Giro en línea; `-PruebaPartida` con Filo; y Shipping. Tras el último arreglo (la embestida del invitado) solo se repitieron la prueba de invitado, dos veces, y Shipping. **Sin probar:** dos PC reales por internet y Brasa con mando. |
 | 28-dic | Modo creativo, pedido por Jean: en F7, *Vuelo y mapa*, solo en solitario. Volar, elegir partes del escenario, moverlas, girarlas, cambiar tamaño y color, copiarlas, quitarlas, colocar modelos y publicar el diseño en `main`. Probado: compilan las dos versiones, prueba propia en la zona de la grúa y la maquinaria del pozo, 69 cambios que vuelven tras reiniciar, cinco cambios sin su pieza saltados sin fallo, publicar en un repositorio de práctica y una `-PruebaPartida`. `-PruebaFilo` y `-PruebaInterfaz` llegan al final. También pasó en el juego empaquetado de prueba: grúa, maquinaria del pozo, piezas sueltas y cambios que vuelven al abrir de nuevo. Sin probar: el botón de publicar en el repositorio real y un diseño publicado con dos jugadores. Usa unos 175 MB más de memoria al editar | `170befc` | `Docs/Creativo.md`, `-PruebaCreativo` |
 | 28-dic | En la pantalla de personajes, Archer vuelve a tener el arco en la mano. Con `7a2e980` quedaba en el suelo. Probado: compilan las dos versiones, `-PruebaPartida` pasó en el actualizador, y en el juego empaquetado de prueba el arco se ve bien en la pantalla de personajes, de pie en la tienda y al tensar. Sin comprobar ahí: corriendo | `65f736a` | `ModeloSelectorJE.h`, `SujetarArco` |
 | 28-dic | Dos arreglos del restaurante: los contratos se leen en el tablero y los clientes ya no caminan en el aire. **Casi sin probar:** el mismo código compiló antes de unir `main`, pero ese commit no se compiló. Los contratos se vieron en una foto del juego. Sin comprobar: el arreglo de caminar, `-PruebaPartida` y la versión empaquetada | `d65ec0d` | `VisitasJE.*`, `-VisitasQA` |
