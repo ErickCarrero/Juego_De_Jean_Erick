@@ -142,9 +142,21 @@ pintura.DESGASTE.pop('grafito', None)
 _tubo, _obj, ESC = tubo_, obj, [None]
 
 
+class Rayo(float):
+    """1 en el nucleo, 0 en el halo; ademas recuerda la semilla de su rayo."""
+    semilla = 0.
+
+
 def tubo_(ps, rs, m, *a, **k):
-    if m == 'rayo' and k.get('opaco') == 0.:                                   # halo fino: el resplandor lo pone el bloom
-        rs = [r * .56 for r in rs]
+    if m == 'rayo':                                                            # anillos de sobra: en el juego el rayo ondula sin parar
+        ps = [V(p) for p in ps]
+        if k.get('opaco') == 0.:                                               # halo fino: el resplandor lo pone el bloom
+            rs = [r * .56 for r in rs]
+        c = max(2, min(5, round(sum((q - p).length for p, q in zip(ps, ps[1:])) / (len(ps) - 1) / .008)))
+        ps, rs = ([a_ + (b_ - a_) * (i / c) for a_, b_ in zip(l, l[1:]) for i in range(c)] + [l[-1]] for l in (ps, rs))
+        a = (5,) + tuple(a[1:])
+        k['opaco'] = Rayo(k.get('opaco', 1.))
+        k['opaco'].semilla = (ps[0].x * 7.31 + ps[0].y * 3.77 + ps[-1].z * 5.13) % 1
     return _tubo(ps, rs, m, *a, **k)
 
 
@@ -680,6 +692,9 @@ tambor(T(), 1)
 EVAL = pintura.reunir(PIEZAS, D)
 
 
+FLUJO = {}
+
+
 def malla_de(grupos):
     global M, parte
     M = Malla()
@@ -699,6 +714,11 @@ def malla_de(grupos):
         if k:
             for i in range(ini, len(M.v)):
                 M.dentro[i] = pz['opaco']
+            if g == 'Rayo':
+                n_ = (len(M.v) - ini) // 5 - 1                                 # anillos de cinco lados
+                assert (len(M.v) - ini) % 5 == 0
+                for i in range(ini, len(M.v)):
+                    FLUJO[i] = ((i - ini) // 5 / n_, pz['opaco'].semilla)
     return M
 
 
@@ -718,6 +738,7 @@ def estira(z):
     return z if z < Z0 else z + SUBE if z > Z1 else Z0 + (z - Z0) * LARGO
 
 
+FLUJO.clear()
 CUERPO = malla_de(('Cuerpo', 'Niebla', 'Rayo'))
 BRAZO = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb', 'clavicle')
 for i_, p_ in enumerate(M.v):
@@ -747,7 +768,7 @@ ob = armar('SKM_Giro', CUERPO)
 # niebla y rayo no se oscurecen por contacto: su rojo de vertice es opacidad o nucleo
 c = ob.data.color_attributes['AO']
 for i in {v for f, z in zip(M.f, M.niebla) if z for v in f}:
-    c.data[i].color = (M.dentro[i], 0, 0, 1)
+    c.data[i].color = (M.dentro[i], *FLUJO.get(i, (0, 0)), 1)                  # rayos: G recorrido, B semilla
 exporta(ob, 'SKM_Giro.fbx')
 SUELTAS = {}
 for g in ('Vara', 'Tambor'):
@@ -816,7 +837,7 @@ def loza(nombre, vs, fs, uvs, rojo, mat, color):
 def secciones(extra):
     s_ = []
     for a_, b_ in zip(HOJA, HOJA[1:]):
-        m_ = max(1, round((b_[0] - a_[0]) / .02))
+        m_ = max(1, round((b_[0] - a_[0]) / .006))
         s_ += [[a_[k] + (b_[k] - a_[k]) * i / m_ for k in range(4)] for i in range(m_)]
     s_.append(list(HOJA[-1]))
     vs, fs, uvs, rojo = [], [], [], []

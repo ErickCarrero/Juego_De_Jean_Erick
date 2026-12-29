@@ -27,7 +27,7 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 | `Daga/SM_Dagger.fbx` | Daga de energía según las medidas de Fred: 50 cm (15 de empuñadura y 35 de hoja), punta a +Z y origen en el centro del agarre. Mallas `SM_Dagger_Hilt`, `SM_Dagger_Energy` (hoja y núcleo; UV con V de base a punta; rojo de vértice 1 en el lomo) y `SM_Dagger_Aura`, más `Socket_TrailBase` y `Socket_TrailTip`. `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |
 | `SM_GiroTambor.fbx` | Un tambor. Ya no se usa en el juego (pedido de Fred); se conserva la pieza |
 
-En `Rayo` es 1 en el núcleo y 0 en el halo.
+En `Rayo` el rojo de vértice es 1 en el núcleo y 0 en el halo, el verde es el recorrido de 0 a 1 a lo largo del rayo y el azul una semilla por rayo: con eso el material los hace ondular y fluir.
 `T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Solo el tambor sin uso lleva número.
 
 ## Piernas
