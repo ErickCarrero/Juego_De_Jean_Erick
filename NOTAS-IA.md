@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 28-dic-2026, noche (UTC-4) · Giro jugable en línea, aviso de la E y consola de la nave en patrulla, **en `main` `30fc3ff`**_
+_Actualizado: 29-dic-2026, 00:20 (UTC-4) · Giro: tambores flotando sueltos y la C sin límite, en `claude/project-thread-6lgf74` `d416895`; compilando y probando. `main` sigue en `30fc3ff`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -288,6 +288,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| **Giro, dos cambios pedidos por Fred:** los seis tambores ya no van en un arco pegado a la espalda, flotan y giran sueltos a su alrededor; y la C (A fondo) se enciende y se apaga cuando quieras, sin tiempo ni recarga | `claude/project-thread-6lgf74` (`d416895`) | Escrito, sin compilar ni importar aún. Los tambores son seis `SM_GiroTambor` movidos por `FEstadoGiro::Orbitar`; su atlas cambió, así que cuerpo, varas y texturas se importan juntos. En patrulla el anfitrión manda si va a fondo (`FondoGiro`) y **`VersionPatrulla` pasa a 5 en nuestra rama**. Falta: editor, Shipping, pruebas solo y en red, y el visto bueno para `main` |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
@@ -296,6 +297,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Tambores y C de Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Giro.*`, y cambios pequeños en `RedVeta.*` (`Confiar`, `Trasladado`, `FondoGiro`), `JeanErickCharacter.*` (`TeleportSucceeded`), `Vado.inl` (`Cruzar`), `ModeloSelectorJE.h` (solo Giro, no el arco), `SelectorJE.inl`, `TextosEN.inl` |
 | Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Docs/Giro.md` y archivos con "Giro" en el nombre. `Papel` 4 (el 3 queda para Brasa). El resto de archivos que tocamos ya está en `main` y queda libre |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
 | Red de Vado (rama local `claude/vado-online`) | `RedVeta.*` (clase, entrada y lo que ve el compañero; **no** los asientos), `KitFilo.*`, `Vado.*`, `MenuJuego.*`, `InternetVeta.*`, `SelectorJE.inl`, `PatrullaHud.inl`, `JeanErick.cpp`, `Tools/RedVeta.mjs` y **una línea** de `ModeloSelectorJE.h` (cerca de la 339, `It->Arquero ? 1 : 0`), lejos de su arreglo del arco |
