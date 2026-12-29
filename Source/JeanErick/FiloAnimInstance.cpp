@@ -496,6 +496,8 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 			Resto = FMath::Lerp(Resto,Obj,1.f-FMath::Exp(-(Obj>Resto ? 27.f : 16.f)*Dt));
 			Z = Plano + Resto;
 		};
+		PuntoPie[0] = Malla->GetSocketLocation(TEXT("foot_l"));
+		PuntoPie[1] = Malla->GetSocketLocation(TEXT("foot_r"));
 		Medir(TEXT("foot_l"), IzqZ, RestoPie[0], NormalPie[0]);
 		Medir(TEXT("foot_r"), DerZ, RestoPie[1], NormalPie[1]);
 		// Cuanto falta para tocar el suelo: las piernas se preparan justo antes.

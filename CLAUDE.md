@@ -167,6 +167,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-SinMenu -PruebaCierre` | Cuota fallida, final de Veta-9, jaulas y texto grande | `CIERRE_*`, fotos en `Saved/FotosNave` |
 | `-PruebaPartida -UserDir=<perfil nuevo>` | Vuelta completa con teclas reales: menú, subir a la nave, Veta-9, muestra, regreso, venta. **Obligatoria antes de entregar una versión**. `-PartidaMando` la juega solo con mando | `PARTIDA_FIN ok=1`, fotos en `Saved/Partida` |
 | `-PruebaContacto` | Medición de contacto | Revisar log y terminar manualmente si procede |
+| `-PruebaInterfaz -PruebaCuerpo -CuerpoPersonaje=0..4 -UserDir=<perfil>` | [Mecánica del cuerpo](Docs/MecanicaCuerpo.md): andar, rampa, caídas, ataques, golpe y muerte | `CUERPO_FIN`, CSV en Saved/Cuerpo |
 
 Regla: después de cada cambio, compila y corre al menos la prueba del sistema que tocaste
 (`-PruebaFilo` es la básica). Lo que una prueba automática no cubre (sensación, cámara), pídeselo al humano

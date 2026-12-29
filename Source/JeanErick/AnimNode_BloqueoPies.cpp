@@ -40,8 +40,6 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	{
 		Pies[0].Suelo = Anim->PieIzqIK.Z;
 		Pies[1].Suelo = Anim->PieDerIK.Z;
-		for (int32 I = 0; I < 2; ++I)
-			Pies[I].Normal = FCuerpoJE::Encendida() ? Anim->GetSkelMeshComponent()->GetComponentTransform().InverseTransformVectorNoScale(Anim->NormalPie[I]) : FVector::UpVector;
 	}
 }
 
@@ -51,6 +49,19 @@ void FAnimNode_BloqueoPies::UpdateInternal(const FAnimationUpdateContext& Contex
 	Dt = Context.GetDeltaTime();
 	Vado.Avanzar(Dt);
 	Cuerpo.Avanzar(Dt);
+	// La medida de este cuadro ya esta hecha; PreUpdate corre antes y solo ve la anterior.
+	if (const auto* Anim = FCuerpoJE::Encendida() ? Cast<UFiloAnimInstance>(Context.AnimInstanceProxy->GetAnimInstanceObject()) : nullptr)
+	{
+		const FTransform& Componente = Context.AnimInstanceProxy->GetComponentTransform();
+		for (int32 I = 0; I < 2; ++I)
+		{
+			Pies[I].Medido = Componente.InverseTransformPosition(Anim->PuntoPie[I]);
+			Pies[I].Plano = Componente.InverseTransformVectorNoScale(Anim->NormalCuerpo);
+			Pies[I].Normal = Componente.InverseTransformVectorNoScale(Anim->NormalPie[I]);
+			Pies[I].Suelo = float(I ? Anim->PieDerIK.Z : Anim->PieIzqIK.Z);
+		}
+	}
+	else for (FPie& P : Pies) P.Plano = P.Normal = FVector::UpVector;
 	RespiracionArco=FMath::Fmod(RespiracionArco+Dt*1.63f,2.f*PI);
 	if(MetaArco[0]==0.f && PesoArco[0]==0.f) VaivenArco=InerciaArco=0.f;
 	PesoCarga=FMath::FInterpConstantTo(PesoCarga,(bCarga || Manos)?1.f:0.f,Dt,6.f);
@@ -453,6 +464,12 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			// Mezclar dos poses apoyadas puede dejar la bola del pie bajo el piso.
 			const float Minimo = SueloBola + P.Alzado;
 			Desfase.Z += FMath::Clamp(Minimo-float(BolaMalla.Z+Desfase.Z),0.f,9.f);
+		}
+		if (P.Plano.Z > .5f && P.Plano.Z < .999f)
+		{
+			// El suelo se midio donde el pie estaba en el cuadro anterior. Al dar la vuelta en una rampa ya esta a un palmo, a otra altura.
+			const FVector Va = Objetivo.GetLocation() + Desfase - P.Medido;
+			Desfase.Z += FMath::Clamp(-(P.Plano.X*Va.X + P.Plano.Y*Va.Y)/P.Plano.Z, -14., 14.);
 		}
 		if (!Desfase.IsNearlyZero(0.01f))
 		{

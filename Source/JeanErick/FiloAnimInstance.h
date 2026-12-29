@@ -139,6 +139,8 @@ public:
 	float TiempoSuelo = 1.f;
 	/** Inclinacion del suelo bajo el cuerpo, suavizada. */
 	FVector NormalCuerpo = FVector::UpVector;
+	/** Donde se midio el suelo de cada pie este cuadro (mundo). */
+	FVector PuntoPie[2] = { FVector::ZeroVector, FVector::ZeroVector };
 
 	/** Para las pruebas: estado actual de la locomocion y cuanto lleva en el. */
 	FName EstadoLocomocion() const { return Estado; }

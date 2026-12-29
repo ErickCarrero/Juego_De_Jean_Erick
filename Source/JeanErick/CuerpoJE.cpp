@@ -151,7 +151,8 @@ void FCuerpoJE::Avanzar(float DeltaTime)
 	PesoLibre=Hacia(PesoLibre,bLibre ? 1.f-Cuerpo : 0.f,18.f,Dt);
 	PesoSuelo=Hacia(PesoSuelo,bSuelo ? 1.f : 0.f,bSuelo ? 30.f : 20.f,Dt);
 	PesoAire=Hacia(PesoAire,!bSuelo && !bVuelta && bLibre ? 1.f-Cuerpo : 0.f,bSuelo ? 26.f : 13.f,Dt);
-	PesoBrazos=Hacia(PesoBrazos,bBrazosLibres ? 1.f-FMath::Max(Ataque,Cuerpo) : 0.f,bBrazosLibres ? 9.f : 30.f,Dt);
+	// Se mira si hay un montaje y no su peso, que llega un cuadro tarde: al atacar el brazo suelta la cola antes del golpe.
+	PesoBrazos=Hacia(PesoBrazos,bBrazosLibres && !bMontaje ? 1.f : 0.f,bBrazosLibres && !bMontaje ? 9.f : 70.f,Dt);
 	PesoAtaque=bGira && bLibre ? FMath::Max(Ataque,Quien==0 ? Cuerpo*.6f : 0.f)*P.Ataque : 0.f;
 	Marcha=Hacia(Marcha,bSuelo ? FMath::SmoothStep(60.f,300.f,Rapidez) : 0.f,10.f,Dt);
 	for(int32 I=0;I<2;++I) NormalSuave[I]=FMath::Lerp(NormalSuave[I],bSuelo ? Normal[I] : FVector::UpVector,1.f-FMath::Exp(-15.f*Dt)).GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
