@@ -276,7 +276,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 29-dic-2026, 00:20 (UTC-4) · Giro: tambores flotando sueltos y la C sin límite, en `claude/project-thread-6lgf74` `d416895`; compilando y probando. `main` sigue en `30fc3ff`_
+_Actualizado: 29-dic-2026, 01:20 (UTC-4) · Giro: tambores flotando, C sin límite y tres arreglos en línea, en `claude/project-thread-6lgf74` `87e8779`. `main` sigue en `30fc3ff`. Aspecto nuevo de Giro en concepto, esperando a Fred_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -288,7 +288,8 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Giro, dos cambios pedidos por Fred:** los seis tambores ya no van en un arco pegado a la espalda, flotan y giran sueltos a su alrededor; y la C (A fondo) se enciende y se apaga cuando quieras, sin tiempo ni recarga | `claude/project-thread-6lgf74` (`d416895`) | Escrito, sin compilar ni importar aún. Los tambores son seis `SM_GiroTambor` movidos por `FEstadoGiro::Orbitar`; su atlas cambió, así que cuerpo, varas y texturas se importan juntos. En patrulla el anfitrión manda si va a fondo (`FondoGiro`) y **`VersionPatrulla` pasa a 5 en nuestra rama**. Falta: editor, Shipping, pruebas solo y en red, y el visto bueno para `main` |
+| **Giro, dos cambios pedidos por Fred:** los seis tambores ya no van en un arco pegado a la espalda, flotan y giran sueltos a su alrededor; y la C (A fondo) se enciende y se apaga cuando quieras, sin tiempo ni recarga | `claude/project-thread-6lgf74` (`87e8779`) | Hecho e importado. Los tambores son seis `SM_GiroTambor` movidos por `FEstadoGiro::Orbitar`, sin rayos entre ellos. En patrulla el anfitrión manda si va a fondo (`FondoGiro`) y **`VersionPatrulla` es 5 en nuestra rama**. Arreglado también en línea: tirón de la Q del invitado, toques rápidos perdidos y lanza que pasaba de largo. Solo: pasa todo; compila. En red: los tres fallos no volvieron en las últimas 10 partidas de prueba en un PC. Falta: repetir algunas en red con la versión final (también Vado), dos PC, mando y el visto bueno para `main` |
+| **Aspecto nuevo de Giro (concepto, SIN aprobar)** a partir de una imagen de Fred: cuerpo orgánico añil, armadura dorada con picos, garras y ocho tambores, sobre el mismo esqueleto | Aún fuera del repositorio | Nada cambia en el juego hasta que Fred lo apruebe. Si lo aprueba, sustituye la malla y las texturas de `Arte/Giro` |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
