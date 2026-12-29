@@ -3,6 +3,7 @@
 #include "Tempestad.h"
 #include "Vado.h"
 #include "Giro.h"
+#include "Brasa.h"
 #include "Components/CapsuleComponent.h"
 #include "EfectosFab.h"
 #include "NiagaraComponent.h"
@@ -288,6 +289,7 @@ void AEfectoNiebla::Tick(float DeltaSeconds)
 
 #include "Vado.inl"
 #include "Giro.inl"
+#include "Brasa.inl"
 
 UKitFilo::UKitFilo()
 {
@@ -456,9 +458,13 @@ void UKitFilo::BeginPlay()
 	Preferencia=false;
 	if(!Isamu && EsFilo() && GetNetMode()==NM_Standalone && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba"))
 		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Giro"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirPersonaje(4);
+	Preferencia=false;
+	if(!Isamu && EsFilo() && GetNetMode()==NM_Standalone && !FString(FCommandLine::Get()).Contains(TEXT("-Prueba"))
+		&& GConfig->GetBool(TEXT("JeanErick.Personaje"),TEXT("Brasa"),Preferencia,GGameUserSettingsIni) && Preferencia) ElegirPersonaje(3);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("ArcherQA"))) ElegirArcher(true);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("VadoQA"))) ElegirPersonaje(2);
 	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("GiroQA"))) ElegirPersonaje(4);
+	if(!Isamu && FParse::Param(FCommandLine::Get(),TEXT("BrasaQA"))) ElegirPersonaje(3);
 	if(Personaje() && Personaje()->IsLocallyControlled()) CrearHud();
 
 	// Prueba automatica (UnrealEditor.exe JeanErick.uproject -game -PruebaFilo): camina, corre, frena, gira,
@@ -514,10 +520,11 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	if (!PC)
 	{
 		// El companero que se ve desde el invitado no tiene control: aqui solo avanzan los efectos de Vado y de Giro.
-		if(((bVado && Vado) || (bGiro && EstadoGiro)) && Explorador.IsValid() && C && C->GetLocalRole()==ROLE_SimulatedProxy)
+		if(((bVado && Vado) || (bGiro && EstadoGiro) || (bBrasa && EstadoBrasa)) && Explorador.IsValid() && C && C->GetLocalRole()==ROLE_SimulatedProxy)
 		{
 			Reloj+=DeltaTime;
 			if(bVado) Vado->Avanzar(DeltaTime);
+			else if(bBrasa) EstadoBrasa->AvanzarAjeno(DeltaTime);
 			else EstadoGiro->AvanzarAjeno(DeltaTime);
 		}
 		TerminarCenit(false);
@@ -836,6 +843,12 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if(!EstaMuerto()) EstadoGiro->Acciones(bLibre && !(bEsqAhora && !bEsq),Manos,bIzqAhora,bIzqAhora && !bIzq,bFAhora && !bF,
 			bDerAhora && !bDer,bQAhora && !bQ,bRAhora && !bR);
 	}
+	if(bBrasa && EstadoBrasa)
+	{
+		EstadoBrasa->Avanzar(DeltaTime);
+		if(!EstaMuerto()) EstadoBrasa->Acciones(bLibre && !(bEsqAhora && !bEsq),Manos,bIzqAhora,bIzqAhora && !bIzq,bFAhora && !bF,
+			bDerAhora,bQAhora && !bQ,bRAhora && !bR);
+	}
 	// Un flanco válido inicia la serie. No rearmar el botón al cerrar un menú o soltar carga.
 	if (!bLibre || !EsFilo() || Manos || !bIzqAhora || bDerAhora || bFAhora || bEsqAhora ||
 		(bQAhora && !bQ) || (bRAhora && !bR) || TiempoCirculo>0.f)
@@ -920,7 +933,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			if (Ligero && C->GetCharacterMovement()->IsMovingOnGround())
 				Meta=Combate->PasoActual()==2 ? .74f : .88f;
 			MovilidadCorte=FMath::Lerp(MovilidadCorte,Meta,1.f-FMath::Exp(-21.f*DeltaTime));
-			Movimiento->FactorVelocidad=DesvioAbierto() ? .6f : bGiro && EstadoGiro ? EstadoGiro->Factor() : bGuardia ? .29f : (Ataca && !Ligero ? FactorAlAtacar : MovilidadCorte);
+			Movimiento->FactorVelocidad=DesvioAbierto() ? .6f : bGiro && EstadoGiro ? EstadoGiro->Factor() : bBrasa && EstadoBrasa ? EstadoBrasa->Factor() : bGuardia ? .29f : (Ataca && !Ligero ? FactorAlAtacar : MovilidadCorte);
 		}
 	}
 	if (!bArcher) SoltarReaccion();
@@ -2788,6 +2801,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 		}
 		return;
 	}
+	if (!bImparable && FEstadoBrasa::Cubre(this,Monstruo,Dano)) return;
 	if (bGuardia && bDeFrente && !bImparable)
 	{
 		// El golpe cae en la hoja: chispas doradas y un poco de humo donde choca.
@@ -2841,6 +2855,19 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	// La defensa (atributo) reduce el golpe; sin reliquias es 0 y el dano es el de siempre.
 	const float Defensa = Progresion ? Progresion->Valor(UAtributosJE::GetDefensaAttribute()) : 0.f;
 	static TAutoConsoleVariable<float> Proteccion(TEXT("je.Proteccion"),.4f,TEXT("Segundos de proteccion tras recibir dano"));
+	if(EscudoBrasa>0.f)
+	{
+		// Escudo del Desafio de Brasa: absorbe antes que la vida.
+		const float Para=Reloj<FinEscudoBrasa ? FMath::Min(EscudoBrasa,Dano) : 0.f;
+		EscudoBrasa=Reloj<FinEscudoBrasa ? EscudoBrasa-Para : 0.f;
+		Dano-=Para;
+		if(Para>0.f && Dano<=0.f)
+		{
+			ChispasGuardia(C->GetActorLocation()+FVector(0,0,30));
+			Invulnerable=FMath::Max(Invulnerable,.2f);
+			return;
+		}
+	}
 	bVentanaEsquiva=false;
 	Invulnerable = FMath::Max(0.f, Proteccion.GetValueOnGameThread());
 	const float AnteriorVida = VidaActual();
@@ -2860,6 +2887,7 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	}
 	if(bPasajero)
 		if(auto* Carro=Cast<ACarretillaJE>(C->GetAttachParentActor())) Carro->Bajar(VidaActual()<=0);
+	if(bBrasa && EstadoBrasa) EstadoBrasa->Ganar((AnteriorVida-VidaActual())*BrasaJE::PorDano);
 	++GolpesRecibidos;
 	SinDano = 0.f;
 	Destello = 1.f;
@@ -2877,11 +2905,11 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 	// Sin una salida transitable, mantener la sujecion sin guardar un impulso para el desmontaje.
 	if(bPasajero) return;
 	// Empujon segun el golpe: uno flojo apenas lo mueve, uno fuerte (o imparable) lo tira como antes (700).
-	const float Empujon = !Monstruo ? 100.f : bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano);
+	const float Empujon = (bBrasa && EstadoBrasa ? EstadoBrasa->Peso() : 1.f) * (!Monstruo ? 100.f : bImparable ? 700.f : FMath::GetMappedRangeValueClamped(FVector2D(10.f, 40.f), FVector2D(380.f, 700.f), Dano));
 	// Un golpe normal en el piso retrocede 40 cm con la raiz de la animacion. Los imparables y los del aire lanzan. Al
 	// jugador remoto lo sigue moviendo el servidor con el empujon: su PC recibe solo la animacion (AvisarHerida).
 	const bool bPlantado = EsFilo() && AMHerida && !bImparable && C->IsLocallyControlled() && C->GetCharacterMovement()->IsMovingOnGround();
-	if (!bPlantado)
+	if (!bPlantado && Empujon > 0.f)
 		C->LaunchCharacter(-Hacia.GetSafeNormal() * Empujon + FVector(0.f, 0.f, Empujon * 0.28f), true, true);
 	if (FParse::Param(FCommandLine::Get(), TEXT("PruebaCombate")))
 	{
@@ -2893,7 +2921,8 @@ void UKitFilo::RecibirGolpe(AEnemigoJE* Monstruo, float Dano, bool bImparable, T
 		Combate->Interrumpir();
 		Combate->Sacudir(3.f, 0.16f);
 	}
-	if (!EsFilo() || !AMHerida) TocarMontaje(AMGolpe, 1.f);
+	if (DolerBrasa()) {}
+	else if (!EsFilo() || !AMHerida) TocarMontaje(AMGolpe, 1.f);
 	else
 	{
 		Herirse(Hacia, bPlantado);
@@ -3078,6 +3107,12 @@ void UKitFilo::Esquivar()
 		bGuardia=false;
 		if(Combate) Combate->Interrumpir();
 		if(!EstadoGiro->Ocupa()) EstadoGiro->Quebrar(Dir);
+		return;
+	}
+	if(bBrasa && EstadoBrasa)
+	{
+		if(Combate) Combate->Interrumpir();
+		EstadoBrasa->Embestir();
 		return;
 	}
 	// Filo sale en la direccion pedida sin dar la espalda: elige la animacion mas cercana y gira solo lo que falta.
@@ -3854,6 +3889,17 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		Poner(EIconoHabilidadFilo::Circulo,TEXT("Vórtice"),IACirculo,CdCirculo,Enfriamiento(GiroJE::RecargaVortice),EstadoGiro && EstadoGiro->TiempoVortice>=0);
 		Poner(EIconoHabilidadFilo::Picada,TEXT("Taladro"),IAFuerte,CdPicada,Enfriamiento(GiroJE::RecargaTaladro),false);
 	}
+	else if(bBrasa)
+	{
+		const bool Lleno=CalorBrasa()>=BrasaJE::Calor;
+		Poner(EIconoHabilidadFilo::Combo,TEXT("Puños de forja · el tercero derriba"),IALigero,0.f,0.f,false);
+		Poner(EIconoHabilidadFilo::Fuerte,TEXT("Tiro de escoria"),IAFuerte,CdPicada,Enfriamiento(BrasaJE::RecargaEscoria),false);
+		Poner(EIconoHabilidadFilo::Guardia,TEXT("Puerta del horno"),IAGuardia,0.f,0.f,EstadoBrasa && EstadoBrasa->Guarda);
+		Poner(EIconoHabilidadFilo::Esquivar,TEXT("Embestida"),IAEsquivar,CdEsquivar,Enfriamiento(BrasaJE::RecargaEmbestida),false);
+		Poner(EIconoHabilidadFilo::Paso,TEXT("Plantar la puerta"),IAPaso,CdPaso,Enfriamiento(BrasaJE::RecargaPuerta),EstadoBrasa && EstadoBrasa->EnSuelo);
+		Poner(EIconoHabilidadFilo::Circulo,Lleno || BlancoBrasa() ? TEXT("Rojo blanco") : TEXT("Desafío"),IACirculo,Lleno ? 0.f : CdCirculo,Enfriamiento(BrasaJE::RecargaDesafio),Lleno || BlancoBrasa());
+		Poner(EIconoHabilidadFilo::Picada,TEXT("Martillazo"),IAFuerte,CdPicada,Enfriamiento(BrasaJE::RecargaMartillo),false);
+	}
 	else
 	{
 	Poner(EIconoHabilidadFilo::Combo, bArcher ? TEXT("Flecha umbral · soltar o mantener") : TEXT("Combo de katana · pulsar o mantener"), IALigero, 0.f, 0.f, Tensando);
@@ -3912,14 +3958,19 @@ bool UKitFilo::PuedeEmpujar() const
 
 bool UKitFilo::ElegirPersonaje(int32 Cual)
 {
-	const bool Nuevo=Cual==1, NuevoVado=Cual==2, NuevoGiro=Cual==4;
+	const bool Nuevo=Cual==1, NuevoVado=Cual==2, NuevoBrasa=Cual==3, NuevoGiro=Cual==4, EraBrasa=bBrasa;
 	ACharacter* C=Personaje();
 	if (bPasajero || bEmpujaCarga || ManosOcupadas() || !C || !Equipo || Muerto>0 || TiempoCirculo>0 || Ocupado>0 || bGuardia || Tensando || FinCenit>0 || (Combate && Combate->Ocupado())) return false;
 	if (Cual==IdPersonaje()) return true;
-	if ((NuevoVado || NuevoGiro) && Isamu) return false;
-	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,NuevoGiro ? TEXT("/Game/Personajes/Giro/SKM_Giro.SKM_Giro") : NuevoVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
+	if ((NuevoVado || NuevoGiro || NuevoBrasa) && Isamu) return false;
+	auto* Modelo=LoadObject<USkeletalMesh>(nullptr,NuevoBrasa ? TEXT("/Game/Personajes/Brasa/SKM_Brasa.SKM_Brasa") : NuevoGiro ? TEXT("/Game/Personajes/Giro/SKM_Giro.SKM_Giro") : NuevoVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Nuevo ? TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 		TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
 	if (!Modelo) return false;
+	if (NuevoBrasa)
+	{
+		if(!EstadoBrasa) { EstadoBrasa=MakeShared<FEstadoBrasa>(); EstadoBrasa->K=this; }
+		if(!EstadoBrasa->Preparar()) return false;
+	}
 	if (NuevoVado)
 	{
 		if(!Vado) { Vado=MakeShared<FEstadoVado>(); Vado->K=this; }
@@ -3933,6 +3984,7 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 		if(bVado && Vado) Vado->Recoger();
 	}
 	else if(bGiro && EstadoGiro) EstadoGiro->Recoger();
+	if(bBrasa && EstadoBrasa) EstadoBrasa->Recoger();
 	if (Nuevo && ArmasArcher.IsEmpty())
 	{
 		AnimTensar=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Siro/Siro_Tensar.Siro_Tensar"));
@@ -4022,15 +4074,18 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 	bArcher=Nuevo;
 	bVado=NuevoVado;
 	bGiro=NuevoGiro;
-	if(Progresion) Progresion->FijarBase(UAtributosJE::GetDefensaAttribute(),EsFilo() ? DefensaFilo : 0.f);
-	if(Progresion) Progresion->EtiquetaPersonaje=NuevoGiro ? EtiquetasJE::Personaje_Giro.GetTag() : NuevoVado ? EtiquetasJE::Personaje_Vado.GetTag() : Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
-	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>()) Brazo->SocketOffset.Y=Nuevo ? -43.f : NuevoVado || NuevoGiro ? -34.f : 0.f;
+	bBrasa=NuevoBrasa;
+	AjustarCuerpo(EraBrasa);
+	if(Progresion) Progresion->FijarBase(UAtributosJE::GetDefensaAttribute(),EsFilo() ? DefensaFilo : bBrasa ? BrasaJE::Defensa : 0.f);
+	if(Progresion) Progresion->EtiquetaPersonaje=NuevoBrasa ? EtiquetasJE::Personaje_Brasa.GetTag() : NuevoGiro ? EtiquetasJE::Personaje_Giro.GetTag() : NuevoVado ? EtiquetasJE::Personaje_Vado.GetTag() : Nuevo ? EtiquetasJE::Personaje_Archer.GetTag() : EtiquetasJE::Personaje_Filo.GetTag();
+	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>()) Brazo->SocketOffset.Y=Nuevo ? -43.f : NuevoBrasa ? -52.f : NuevoVado || NuevoGiro ? -34.f : 0.f;
 	C->GetMesh()->ClearMorphTargets();
 	C->GetMesh()->SetSkeletalMeshAsset(Modelo);
 	C->GetMesh()->EmptyOverrideMaterials();
 	Equipo->VestirArcher(Cual!=0);
 	if(NuevoVado) Vado->Vestir();
 	if(NuevoGiro) EstadoGiro->Vestir();
+	if(NuevoBrasa) EstadoBrasa->Vestir();
 	if (Isamu)
 	{
 		Isamu->SetHiddenInGame(Nuevo);
@@ -4048,9 +4103,10 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Archer"),Nuevo,GGameUserSettingsIni);
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Vado"),NuevoVado,GGameUserSettingsIni);
 		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Giro"),NuevoGiro,GGameUserSettingsIni);
+		GConfig->SetBool(TEXT("JeanErick.Personaje"),TEXT("Brasa"),NuevoBrasa,GGameUserSettingsIni);
 		GConfig->Flush(false,GGameUserSettingsIni);
 	}
-	UE_LOG(LogTemp,Display,TEXT("PERSONAJE Archer=%d Vado=%d Giro=%d"),Nuevo,NuevoVado,NuevoGiro);
+	UE_LOG(LogTemp,Display,TEXT("PERSONAJE Archer=%d Vado=%d Giro=%d Brasa=%d"),Nuevo,NuevoVado,NuevoGiro,NuevoBrasa);
 	return true;
 }
 

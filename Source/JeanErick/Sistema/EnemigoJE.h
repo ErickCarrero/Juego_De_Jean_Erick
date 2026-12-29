@@ -360,6 +360,8 @@ public:
 	void Arrastrar(const FVector& Velocidad);
 	/** Deja de ver a ese jugador un rato y va a mirar a Donde (imagen de Giro). */
 	void Despistar(APawn* Quien, const FVector& Donde, float Segundos);
+	/** Va a por ese jugador un rato, aunque tenga a otro mas cerca (Desafio de Brasa). */
+	void Provocar(APawn* Quien, float Segundos);
 	/** Lo que se ve, se oye y se siente de un golpe. El anfitrión lo muestra directo y los invitados lo reciben por red. */
 	void MostrarImpacto(AActor* Autor, uint8 Marca, float Hecho, const FVector& Donde);
 	UFUNCTION(NetMulticast, Unreliable) void VerImpacto(AActor* Autor, uint8 Marca, float Hecho, FVector_NetQuantize Donde, FVector_NetQuantizeNormal Rumbo);
@@ -536,6 +538,8 @@ private:
 	void Alertar(APawn* P);
 	TWeakObjectPtr<APawn> Burlado;
 	float HastaBurla = -1.f;
+	TWeakObjectPtr<APawn> Retador;
+	float HastaReto = -1.f;
 	float SiguienteRonda = 0.f;
 	float RevisarAvance = 0.f;
 	FVector UltimaVista = FVector::ZeroVector;

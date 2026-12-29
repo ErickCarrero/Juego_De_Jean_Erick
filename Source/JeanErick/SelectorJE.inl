@@ -53,6 +53,44 @@ namespace
 			 TEXT("Avisa a tu equipo por dónde volver cuando la mina se complique.")}
 			};
 		}
+		if(Quien==3)
+		{
+			using namespace BrasaJE;
+			return {
+			{TEXT("B_Punos"),TEXT("Puños de forja"),TEXT("Tres golpes pesados."),TEXT("Libre"),
+			 FString::Printf(TEXT("%.0f   +   %.0f   +   %.0f"),Puno[0],Puno[1],Puno[2]),TEXT("ATURDIMIENTO   ·   0,8 s"),
+			 TEXT("Golpea a todos los enemigos que tenga delante. El tercer golpe los lanza y los aturde. Con la puerta plantada pega más rápido."),
+			 TEXT("Cada golpe que acierta calienta el horno. No pares de pegar.")},
+			{TEXT("B_Escoria"),TEXT("Tiro de escoria"),TEXT("Lanza una roca al rojo."),FString::Printf(TEXT("%.0f s"),RecargaEscoria),
+			 FString::Printf(TEXT("%.0f   +   %.0f   /   %.0f m"),DanoEscoria,SalpicaEscoria,AlcanceEscoria/100),TEXT("EXPLOSIÓN"),
+			 TEXT("En tierra. La roca vuela hacia la mira, golpea al primer enemigo y estalla sobre los que estén cerca."),
+			 TEXT("Úsala contra enemigos voladores o para abrir la pelea.")},
+			{TEXT("B_Puerta"),TEXT("Puerta del horno"),TEXT("Mantén para alzar el escudo."),TEXT("Libre"),
+			 TEXT("Bloqueo frontal"),TEXT("PROTEGE A TU EQUIPO"),
+			 TEXT("Detiene los golpes de frente, también los que van hacia un compañero que esté detrás. Cada golpe bloqueado calienta el horno. No detiene ataques imparables."),
+			 TEXT("Ponte entre el enemigo y tu compañero.")},
+			{TEXT("B_Embestida"),TEXT("Embestida"),TEXT("Carga detrás de la puerta."),FString::Printf(TEXT("%.0f s"),RecargaEmbestida),
+			 FString::Printf(TEXT("%.0f   +   %.0f   /   %.0f m"),DanoEmbestida,DanoPared,LargoEmbestida/100),TEXT("EMPUJE"),
+			 TEXT("En tierra. Carga hacia la mira, bloquea de frente y se lleva a los enemigos pequeños. Si chocan contra una pared, reciben más daño y quedan aturdidos."),
+			 TEXT("Los enemigos grandes frenan la carga, pero también quedan aturdidos.")},
+			{TEXT("B_Plantar"),TEXT("Plantar la puerta"),TEXT("Clava el escudo en el suelo."),FString::Printf(TEXT("%.0f s"),RecargaPuerta),
+			 FString::Printf(TEXT("%.0f s"),VidaPuerta),TEXT("COBERTURA PARA TODOS"),
+			 TEXT("La puerta queda en su sitio y detiene los golpes que intentan cruzarla. Mientras está plantada, Brasa pelea con las manos libres. Pulsa de nuevo para recogerla."),
+			 TEXT("Buena para que un arquero dispare a salvo.")},
+			{TEXT("B_Desafio"),TEXT("Desafío"),TEXT("Todos van a por Brasa."),FString::Printf(TEXT("%.0f s"),RecargaDesafio),
+			 FString::Printf(TEXT("%.0f m   /   %.0f s"),AlcanceDesafio/100,Desafio),TEXT("ESCUDO AL EQUIPO   ·   30"),
+			 TEXT("Los enemigos cercanos atacan a Brasa y tus compañeros reciben un escudo. Con el Calor al 100 se convierte en Rojo blanco: durante 8 s cada puñetazo explota y nada te empuja. Después el horno se enfría y Brasa va más lento 3 s."),
+			 TEXT("Alza la puerta justo después: todos esos golpes serán Calor.")},
+			{TEXT("B_Martillo"),TEXT("Martillazo"),TEXT("En el aire · cae con los puños."),FString::Printf(TEXT("%.0f s"),RecargaMartillo),
+			 FString::Printf(TEXT("%.0f   /   %.1f m"),DanoMartillo,RadioMartillo/100),TEXT("ATURDIMIENTO   ·   0,9 s"),
+			 TEXT("Cae sobre el enemigo de la mira. El golpe daña y aturde a los que estén cerca."),
+			 TEXT("Mantén el salto para subir flotando y cae encima del grupo. Comparte recarga con Tiro de escoria.")},
+			{TEXT("B_Calor"),TEXT("Calor"),TEXT("Aguantar lo vuelve más fuerte."),TEXT("Siempre"),
+			 TEXT("+30 %   /   +60 %"),TEXT("CON 40 Y 80 DE CALOR"),
+			 TEXT("Recibir, bloquear y acertar golpes sube el Calor, y el Calor sube todo su daño. Baja si pasa 5 s sin pelear. Tiene 180 de vida y camina más despacio que los demás."),
+			 TEXT("Mira la tira bajo tu vida y las grietas de la armadura.")}
+			};
+		}
 		if(Quien==4)
 		{
 			using namespace GiroJE;
@@ -165,17 +203,16 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 	const int32 Equipado=K ? K->IdPersonaje() : 0;
 	const int32 Quien=VistaPersonaje==INDEX_NONE ? Equipado : VistaPersonaje;
 	const bool Arco=Quien==1;
-	static const FLinearColor Tintas[]={EstiloUI::Ambar,FLinearColor(.79f,.56f,1),FLinearColor(.22f,.92f,.82f),EstiloUI::Ambar,FLinearColor(.36f,.70f,1.f)};
+	static const FLinearColor Tintas[]={EstiloUI::Ambar,FLinearColor(.79f,.56f,1),FLinearColor(.22f,.92f,.82f),FLinearColor(1.f,.42f,.14f),FLinearColor(.36f,.70f,1.f)};
 	const FLinearColor Tinta=Tintas[Quien];
-	const FLinearColor Fondo=Quien==4 ? FLinearColor(.018f,.052f,.165f,.97f) : Quien==2 ? FLinearColor(.010f,.105f,.098f,.97f) : Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
+	const FLinearColor Fondo=Quien==3 ? FLinearColor(.17f,.034f,.012f,.97f) : Quien==4 ? FLinearColor(.018f,.052f,.165f,.97f) : Quien==2 ? FLinearColor(.010f,.105f,.098f,.97f) : Arco ? FLinearColor(.087f,.042f,.16f,.97f) : FLinearColor(.145f,.065f,.023f,.97f);
 	const FLinearColor Reposo(.006f,.011f,.022f,.45f);
 	const FLinearColor Panel(.004f,.009f,.023f,.90f);
 	const auto Datos=FichasJE(Quien);
 	auto Cabecera=SNew(SHorizontalBox);
-	static const TCHAR* Nombres[]={TEXT("FILO"),TEXT("ARCHER"),TEXT("VADO"),TEXT(""),TEXT("GIRO")};
-	static const TCHAR* Oficios[]={TEXT("RONIN"),TEXT("UMBRAL"),TEXT("NIEBLA"),TEXT(""),TEXT("TORMENTA")};
-	// El 3 queda para Brasa.
-	static constexpr int32 Elegibles[]={0,1,2,4};
+	static const TCHAR* Nombres[]={TEXT("FILO"),TEXT("ARCHER"),TEXT("VADO"),TEXT("BRASA"),TEXT("GIRO")};
+	static const TCHAR* Oficios[]={TEXT("RONIN"),TEXT("UMBRAL"),TEXT("NIEBLA"),TEXT("HORNO"),TEXT("TORMENTA")};
+	static constexpr int32 Elegibles[]={0,1,2,3,4};
 	for(const int32 I:Elegibles)
 	{
 		const bool Vista=Quien==I;
@@ -274,7 +311,7 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 
 	const bool Cambiar=Quien!=Equipado;
 	const bool EnRed=K && K->GetWorld()->GetNetMode()!=NM_Standalone;
-	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Quien==4 ? TEXT("Elegir Giro") : Quien==2 ? TEXT("Elegir Vado") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
+	const FString Etiqueta=EnRed || !Cambiar ? TEXT("LISTO") : Quien==3 ? TEXT("Elegir Brasa") : Quien==4 ? TEXT("Elegir Giro") : Quien==2 ? TEXT("Elegir Vado") : Arco? TEXT("Elegir Archer"):TEXT("Elegir Filo");
 	auto Accion=SNew(SButton).ButtonStyle(&EstiloLimpio).ContentPadding(0)
 		.OnClicked_Lambda([this,Quien,Cambiar,EnRed](){
 			if(!Interfaz.IsValid()) return FReply::Handled();
@@ -300,11 +337,11 @@ TSharedRef<SWidget> SMenuJuego::CrearPersonajes()
 		[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,16)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("PERSONAJES"),17,EstiloUI::Claro)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("%02d   /   04"),FMath::Min(Quien+1,4)),13,Tinta)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(FString::Printf(TEXT("%02d   /   05"),Quien+1),13,Tinta)]]
 			+ SVerticalBox::Slot().AutoHeight()[Cabecera]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0,20,0,5)[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1)[EstiloUI::Texto(TEXT("HABILIDADES"),15,Tinta)]
-				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Quien==4?TEXT("VELOCIDAD"):Quien==2?TEXT("CONTROL"):Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
+				+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(Quien==3?TEXT("RESISTENCIA"):Quien==4?TEXT("VELOCIDAD"):Quien==2?TEXT("CONTROL"):Arco?TEXT("DISTANCIA"):TEXT("CUERPO A CUERPO"),12,EstiloUI::Suave)]]
 			+ SVerticalBox::Slot().AutoHeight()[Lista]];
 	auto Derecha=SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(4)[SNew(SBorder).BorderImage(EstiloUI::Blanco()).BorderBackgroundColor(Tinta)]]

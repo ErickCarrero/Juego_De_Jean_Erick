@@ -610,12 +610,12 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 				.OnClicked_Lambda([this,Tipo,L]()
 				{
 					if(Tipo==2) ClaseManual=true;
-					const int32 Antes=Tipo==0?!PorEpic:Tipo==1?!Anfitrion:ClaseRed==4?3:ClaseRed;
+					const int32 Antes=Tipo==0?!PorEpic:Tipo==1?!Anfitrion:ClaseRed;
 					if(Antes!=L)
 					{
 						if(Tipo==0) PorEpic=!L;
 						else if(Tipo==1) Anfitrion=!L;
-						else ClaseRed=L==3?4:L;
+						else ClaseRed=L;
 						if(Tipo==0) CodigoRed.Reset();
 						if(Tipo==1 && !ClaseManual) ClaseRed=Anfitrion?0:1;
 						Mostrar(EPantallaMenu::Red);
@@ -655,8 +655,7 @@ TSharedRef<SWidget> SMenuJuego::CrearRed()
 	};
 	Campo(AliasRed,EN?TEXT("Player name (optional)"):TEXT("Nombre del jugador (opcional)"),true);
 	Opciones(1,!Anfitrion,{EN?TEXT("Host"):TEXT("Anfitrión"),EN?TEXT("Guest"):TEXT("Invitado")});
-	// La cuarta opción es Giro, personaje 4. El 3 queda para Brasa.
-	Opciones(2,ClaseRed==4?3:ClaseRed,{TEXT("Filo"),TEXT("Archer"),TEXT("Vado"),TEXT("Giro")});
+	Opciones(2,ClaseRed,{TEXT("Filo"),TEXT("Archer"),TEXT("Vado"),TEXT("Brasa"),TEXT("Giro")});
 	FString Dir=Redes.IsEmpty()?FString():Redes[IndiceRed];
 #if !UE_BUILD_SHIPPING
 	FString Prueba;
@@ -1539,7 +1538,7 @@ TSharedRef<SWidget> SMenuJuego::CrearArsenal()
 			]);
 		Lista->AddSlot().AutoHeight().Padding(0,1)[B];
 	}
-	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : K->EsGiro() ? TEXT("Giro lleva la hoja al cinto y pelea con sus pararrayos.") : K->EsVado() ? TEXT("Vado lleva la hoja al cinto y pelea con el Aro.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
+	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : K->EsBrasa() ? TEXT("Brasa lleva la hoja al cinto y pelea con sus puños y su puerta.") : K->EsGiro() ? TEXT("Giro lleva la hoja al cinto y pelea con sus pararrayos.") : K->EsVado() ? TEXT("Vado lleva la hoja al cinto y pelea con el Aro.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
 	return CrearPanel(FString(),1120,SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,9)[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(JE_FORMATO("ARSENAL   %d / %d", "ARMORY   %d / %d",Total,E->TotalVeta),19,EstiloUI::Ambar)]
@@ -1580,7 +1579,7 @@ TSharedRef<SWidget> SMenuJuego::CrearEstadisticas()
 	Lista->AddSlot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 	[
 		EstiloUI::Texto(JE_FORMATO("%s      ·      Nivel %d      ·      Shift %d      ·      Bajas %d      ·      %02d:%02d", "%s      ·      Level %d      ·      Shift %d      ·      Kills %d      ·      %02d:%02d",
-			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : Kit && Kit->EsGiro() ? *IdiomaJE::Tr(TEXT("GIRO  /  TORMENTA")) : Kit && Kit->EsVado() ? *IdiomaJE::Tr(TEXT("VADO  /  NAVEGANTE")) : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
+			Kit && Kit->EsArcher() ? TEXT("ARCHER  /  UMBRAL") : Kit && Kit->EsBrasa() ? *IdiomaJE::Tr(TEXT("BRASA  /  HORNO")) : Kit && Kit->EsGiro() ? *IdiomaJE::Tr(TEXT("GIRO  /  TORMENTA")) : Kit && Kit->EsVado() ? *IdiomaJE::Tr(TEXT("VADO  /  NAVEGANTE")) : TEXT("FILO  /  RONIN"), Partida ? Partida->Nivel() : 1, Partida ? Partida->Numero() : 1, Partida ? Partida->Bajas() : 0, Segundos / 60, Segundos % 60), 15, EstiloUI::Cian)
 	];
 	Fila(TEXT("ESTADÍSTICA"), TEXT("BASE"), TEXT("ÍTEMS"), TEXT("TOTAL"), EstiloUI::Suave, true);
 	if (Prog)
@@ -1665,7 +1664,7 @@ namespace
 		SLATE_BEGIN_ARGS(SEmblemaJE) {} SLATE_END_ARGS()
 		void Construct(const FArguments&,const TCHAR* N)
 		{
-			Textura.Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),FString(N).StartsWith(TEXT("G_")) ? TEXT("Giro") : FString(N).StartsWith(TEXT("V_")) ? TEXT("Vado") : TEXT("Siro"),N,N)));
+			Textura.Reset(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Personajes/%s/T_Hab_%s.T_Hab_%s"),FString(N).StartsWith(TEXT("B_")) ? TEXT("Brasa") : FString(N).StartsWith(TEXT("G_")) ? TEXT("Giro") : FString(N).StartsWith(TEXT("V_")) ? TEXT("Vado") : TEXT("Siro"),N,N)));
 			Imagen.SetResourceObject(Textura.Get());
 			Imagen.DrawAs=ESlateBrushDrawType::Image;
 			ChildSlot[SNew(SBox).WidthOverride(56.f).HeightOverride(56.f)[SNew(SImage).Image(&Imagen)]];

@@ -69,6 +69,8 @@ public:
 
 	/** Para la prueba automatica: como si se mantuviera el sprint o caminar. */
 	bool bPruebaSprint = false;
+	/** Salto de los atributos (1 = normal). Brasa lo usa en su salto que flota. */
+	float ImpulsoSalto = 1.f;
 	/** Giro a fondo: corre sin mantener Shift y alcanza antes su tope. */
 	bool bFondo = false;
 	bool bPruebaOrientar = false;   // capturas (-PruebaVistas): mira hacia donde corre aunque la camara este de lado

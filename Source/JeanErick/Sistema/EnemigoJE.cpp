@@ -330,6 +330,8 @@ bool AEnemigoJE::TurnoLibre(APawn* Jugador) const
 
 APawn* AEnemigoJE::BuscarObjetivo() const
 {
+	if (APawn* R = Retador.Get(); R && Tiempo < HastaReto)
+		if (const auto* Kit = R->FindComponentByClass<UKitFilo>(); Kit && !Kit->EnGracia() && DentroDelTerritorio(R)) return R;
 	// El jugador mas cercano (listo para varios jugadores).
 	APawn* Mejor = nullptr;
 	float MejorDist = TNumericLimits<float>::Max();
@@ -1465,6 +1467,15 @@ void AEnemigoJE::Despistar(APawn* Quien, const FVector& Donde, float Segundos)
 	HastaRastreo = HastaProvocado = -1.f;
 	ProximaPercepcion = Tiempo;
 	if (bFaunaLocal) SeguirPista(Donde, Segundos);
+}
+
+void AEnemigoJE::Provocar(APawn* Quien, float Segundos)
+{
+	if (!HasAuthority() || !EstaVivo() || !DatosEnUso || !Quien) return;
+	Retador = Quien;
+	HastaReto = HastaProvocado = Tiempo + Segundos;
+	Burlado.Reset();
+	ProximaPercepcion = Tiempo;
 }
 
 void AEnemigoJE::Aturdir(float Segundos)

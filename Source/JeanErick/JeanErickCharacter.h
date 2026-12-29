@@ -91,6 +91,8 @@ public:
 private:
 	double GraciaHasta = -1;
 	double SaltoPendienteHasta = -1;
+	/** La tecla ya se solto, pero el salto de Brasa sigue hasta su minimo. */
+	bool SoltarSalto = false;
 
 public:
 

@@ -9,7 +9,7 @@ struct FComponentSpacePoseContext;
 class UAnimInstance;
 class UKitFilo;
 
-// Capa de locomocion de Vado y de Giro: su espera y su carrera sustituyen a las de Filo dentro de FAnimNode_BloqueoPies, antes del
+// Capa de locomocion de Vado, de Giro y de Brasa: su espera y su carrera sustituyen a las de Filo dentro de FAnimNode_BloqueoPies, antes del
 // bloqueo y del Foot IK. Asi no hace falta otro Animation Blueprint. Los montajes conservan el torso (o el cuerpo entero).
 struct FPoseVado
 {
@@ -32,6 +32,12 @@ private:
 	int32 Quien=0, Cargado=0;
 	float MetaQuieto=0, MetaCarrera=0, MetaRapidez=0, Rapidez=0, Torso=1, Piernas=1;
 	float PesoQuieto=0, PesoCarrera=0;
+	/** Aire de Brasa: 0 sube empujando, 1 cae. Los demas siguen con el salto de Filo. */
+	TStrongObjectPtr<UAnimSequence> Aire[2];
+	float MetaAire=0, PesoAire=0, MetaCaida=0, MezclaCaida=0;
+	double TiempoAire=0;
+	/** Lo que el terreno movio cada pie respecto a la cadera. */
+	FVector Terreno[2]={FVector::ZeroVector,FVector::ZeroVector};
 	/** Los clips de marcha comparten fase: 0 a 1 es una zancada completa. */
 	double TiempoQuieto=0, Fase=0;
 	FVector Pelvis=FVector::ZeroVector;

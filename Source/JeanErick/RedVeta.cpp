@@ -138,6 +138,7 @@ namespace Patrulla
 #include "PruebaPartidaRed.inl"
 #include "PruebaVadoRed.inl"
 #include "PruebaGiroRed.inl"
+#include "PruebaBrasaRed.inl"
 #if !UE_BUILD_SHIPPING
 void AExploradorVeta::ProbarAspectos(float Hora)
 {
@@ -979,7 +980,7 @@ FString APartidaVeta::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl
 		if(Alias.Len()>=16) break;
 	}
 	const FString Clase=UGameplayStatics::ParseOption(Options,TEXT("ClaseVeta"));
-	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : Clase==TEXT("Giro") ? 4 : 0;
+	const uint8 Cual=Clase.IsEmpty() ? (PC->IsLocalController() ? 0 : 1) : Clase==TEXT("Archer") ? 1 : Clase==TEXT("Vado") ? 2 : Clase==TEXT("Brasa") ? 3 : Clase==TEXT("Giro") ? 4 : 0;
 	Selecciones.Add(PC,Cual);
 	if(Alias.IsEmpty()) Alias=AExploradorVeta::NombreClase(Cual);
 	ChangeName(PC,Alias,false);
@@ -1027,6 +1028,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Papel);
 	DOREPLIFETIME(AExploradorVeta,PuertasVado);
 	DOREPLIFETIME(AExploradorVeta,VorticeGiro);
+	DOREPLIFETIME(AExploradorVeta,Brasa);
 	DOREPLIFETIME(AExploradorVeta,Latido);
 	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
@@ -1619,7 +1621,7 @@ void AExploradorVeta::AvisarHerida_Implementation(float Rumbo,bool Umbral,bool C
 	{
 		if(K->Combate) K->Combate->Interrumpir();
 		if(EsFilo()) K->Herirse(FRotator(0,Rumbo,0).Vector(),false);
-		else K->TocarMontaje(K->AMGolpe,1.f);
+		else if(!K->DolerBrasa()) K->TocarMontaje(K->AMGolpe,1.f);
 	}
 	K->Destello=1.f;
 	K->SinDano=0.f;
@@ -2892,6 +2894,7 @@ void AExploradorVeta::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 		ProbarVadoRed(Hora,K,PC,M);
 		ProbarGiroRed(Hora,K,PC,M);
+		ProbarBrasaRed(Hora,K,PC,M);
 #endif
 		const bool Interfaz=UInterfazJE::HayMenu(this) || K->RuedaSocial.IsValid() || K->ControlBloqueado();
 		// Al reanudar, una tecla sostenida desde el menú no es una pulsación nueva.

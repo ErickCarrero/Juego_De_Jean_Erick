@@ -14,6 +14,7 @@
 #include "GameFramework/Character.h"
 #include "KitFilo.h"
 #include "Giro.h"
+#include "Brasa.h"
 #include "Vado.h"
 #include "InterfazEstilo.h"
 #include "Widgets/SOverlay.h"
@@ -33,7 +34,7 @@ public:
 	SLATE_BEGIN_ARGS(SRostroJE) {} SLATE_END_ARGS()
 	void Construct(const FArguments&,int32 Quien)
 	{
-		const TCHAR* Archivo=Quien==4 ? TEXT("Slate/Patrulla_Giro.png") : Quien==2 ? TEXT("Slate/Patrulla_Vado.png") : Quien==1 ? TEXT("Slate/Patrulla_Archer.png") : TEXT("Slate/Patrulla_Filo.png");
+		const TCHAR* Archivo=Quien==3 ? TEXT("Slate/Patrulla_Brasa.png") : Quien==4 ? TEXT("Slate/Patrulla_Giro.png") : Quien==2 ? TEXT("Slate/Patrulla_Vado.png") : Quien==1 ? TEXT("Slate/Patrulla_Archer.png") : TEXT("Slate/Patrulla_Filo.png");
 		Textura.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/Archivo));
 		if(!Textura.IsValid()) return;
 		Imagen.SetResourceObject(Textura.Get());
@@ -51,15 +52,15 @@ public:
 	SLATE_BEGIN_ARGS(SModeloJE) {} SLATE_END_ARGS()
 	void Construct(const FArguments&,int32 Quien,int32 Plaza)
 	{
-		const bool Archer=Quien==1, EsVado=Quien==2, EsGiro=Quien==4;
+		const bool Archer=Quien==1, EsVado=Quien==2, EsGiro=Quien==4, EsBrasa=Quien==3;
 		SetCanTick(false);
 		EsArcher=Archer;
 		Retardo=Plaza*.073f;
 		if (!FApp::CanEverRender()) return;
-		auto* Malla=LoadObject<USkeletalMesh>(nullptr,EsGiro ? TEXT("/Game/Personajes/Giro/SKM_Giro.SKM_Giro") : EsVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Archer ?
+		auto* Malla=LoadObject<USkeletalMesh>(nullptr,EsBrasa ? TEXT("/Game/Personajes/Brasa/SKM_Brasa.SKM_Brasa") : EsGiro ? TEXT("/Game/Personajes/Giro/SKM_Giro.SKM_Giro") : EsVado ? TEXT("/Game/Personajes/Vado/SKM_Vado.SKM_Vado") : Archer ?
 			TEXT("/Game/Personajes/Eclipse/SKM_EclipseViento.SKM_EclipseViento") :
 			TEXT("/Game/Personajes/Filo/Equipo/SKM_Filo_Cuerpo.SKM_Filo_Cuerpo"));
-		auto* Pose=LoadObject<UAnimSequence>(nullptr,EsGiro ? TEXT("/Game/Personajes/Giro/Giro_Reposo.Giro_Reposo") : EsVado ? TEXT("/Game/Personajes/Vado/Vado_Reposo.Vado_Reposo") : Archer ?
+		auto* Pose=LoadObject<UAnimSequence>(nullptr,EsBrasa ? TEXT("/Game/Personajes/Brasa/Brasa_Reposo.Brasa_Reposo") : EsGiro ? TEXT("/Game/Personajes/Giro/Giro_Reposo.Giro_Reposo") : EsVado ? TEXT("/Game/Personajes/Vado/Vado_Reposo.Vado_Reposo") : Archer ?
 			TEXT("/Game/Personajes/Siro/Siro_Reposo.Siro_Reposo") :
 			TEXT("/Game/Personajes/Filo/Anims/Filo_Idle.Filo_Idle"));
 		if(!Malla || !Pose) return;
@@ -77,7 +78,7 @@ public:
 		Modelo->PlayAnimation(Pose,true);
 		Modelo->SetPosition(.31f*Plaza,false);
 		Modelo->SetPlayRate(.78f);
-		if(!EsVado && !EsGiro) Entrada.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Aterrizar.Filo_Aterrizar")));
+		if(!EsVado && !EsGiro && !EsBrasa) Entrada.Reset(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Personajes/Filo/Anims/Filo_Aterrizar.Filo_Aterrizar")));
 		Espera.Reset(Pose);
 		if(Entrada.IsValid()) Modelo->PlayAnimation(Entrada.Get(),false);
 		if(Archer)
@@ -112,6 +113,23 @@ public:
 			AgujaVado=Pieza(TEXT("SM_VadoAguja"));
 			EnCabeza=FTransform(FRotator(0,25,0))*VadoJE::EnHueso(Malla,TEXT("head"),VadoJE::Visor());
 		}
+		else if(EsBrasa)
+		{
+			// Puerta en el brazo y el horno a medio encender.
+			auto Templar=[](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) M->SetScalarParameterValue(TEXT("Calor"),.6f); };
+			Templar(Modelo);
+			if(auto* Hoja=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Personajes/Brasa/SKM_Brasa_Puerta.SKM_Brasa_Puerta")))
+			{
+				auto* P=NewObject<USkeletalMeshComponent>();
+				P->SetSkeletalMeshAsset(Hoja);
+				P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				P->SetCastShadow(false);
+				Estudio->AddComponent(P,FTransform::Identity,Modelo);
+				P->SetLeaderPoseComponent(Modelo);
+				Templar(P);
+			}
+			Ancho=true;
+		}
 		else if(EsGiro)
 		{
 			// Una vara en cada puno y dos tambores encendidos.
@@ -140,8 +158,8 @@ public:
 		}
 		Luz(FVector(160,-120,245),FLinearColor(1,.87f,.74f),14.f);
 		Luz(FVector(130,110,122),FLinearColor(.48f,.64f,1),5.f);
-		Luz(FVector(-85,100,177),EsGiro?FLinearColor(.16f,.45f,1):EsVado?FLinearColor(.10f,.95f,.82f):Archer?FLinearColor(.59f,.19f,1):FLinearColor(1,.36f,.07f),16.f);
-		Luz(FVector(-65,-95,118),EsGiro?FLinearColor(1,.72f,.22f):EsVado?FLinearColor(1,.55f,.16f):Archer?FLinearColor(.27f,.40f,1):FLinearColor(.21f,.91f,1),7.f);
+		Luz(FVector(-85,100,177),EsBrasa?FLinearColor(1,.24f,.04f):EsGiro?FLinearColor(.16f,.45f,1):EsVado?FLinearColor(.10f,.95f,.82f):Archer?FLinearColor(.59f,.19f,1):FLinearColor(1,.36f,.07f),16.f);
+		Luz(FVector(-65,-95,118),EsBrasa?FLinearColor(1,.62f,.24f):EsGiro?FLinearColor(1,.72f,.22f):EsVado?FLinearColor(1,.55f,.16f):Archer?FLinearColor(.27f,.40f,1):FLinearColor(.21f,.91f,1),7.f);
 
 		Salida.Reset(NewObject<UTextureRenderTarget2D>());
 		Salida->ClearColor=FLinearColor(0,0,0,1);
@@ -244,7 +262,7 @@ public:
 			}
 		}
 		const FVector Centro(0,0,94-Caida*16);
-		const FVector Pos=Centro+FVector((AgujaVado || Varas[0] ? 440 : 385)+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
+		const FVector Pos=Centro+FVector((Ancho ? 480 : AgujaVado || Varas[0] ? 440 : 385)+Caida*56,0,10).RotateAngleAxis(Angulo+(EsArcher?53:-53)*Giro,FVector::UpVector);
 		Camara->SetWorldLocationAndRotation(Pos,(Centro-Pos).Rotation());
 		Camara->CaptureScene();
 		Invalidate(EInvalidateWidgetReason::Paint);
@@ -320,6 +338,7 @@ private:
 	UStaticMeshComponent* Arco=nullptr;
 	UStaticMeshComponent* Cuerdas[2]={};
 	UStaticMeshComponent* Daga=nullptr;
+	bool Ancho=false;
 	UStaticMeshComponent* AgujaVado=nullptr;
 	FTransform EnCabeza;
 	UStaticMeshComponent* Varas[2]={};
