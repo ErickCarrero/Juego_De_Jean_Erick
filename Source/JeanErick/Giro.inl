@@ -38,6 +38,9 @@ struct FEstadoGiro
 	/** Hasta cuando deja estela el ultimo ataque, y si las dagas ya van en dorado. */
 	float FinTajo=0;
 	bool Dorada=false;
+	/** Hombreras (izquierda y derecha) y cuernos: una masa con resorte que persigue su sitio y llega tarde. */
+	struct FPlaca { FVector Masa=FVector::ZeroVector, Vel=FVector::ZeroVector, Antes=FVector::ZeroVector; bool Lista=false; };
+	FPlaca Placas[3];
 	/** Mueven la energia: Fase adelanta su reloj sin saltos y Brio (0 a 1) sube al correr. */
 	float Fase=0, Brio=0;
 	TMap<FName,TStrongObjectPtr<UAnimSequence>> Clips;
@@ -286,6 +289,43 @@ struct FEstadoGiro
 			}
 			else A.Vida=0;
 			A.Pieza->SetVisibility(Ver);
+		}
+	}
+
+	// ---------- Inercia de hombreras y cuernos ----------
+	/** Las formas HombroAlto, HombroAtras y Cuerno* de SKM_Giro giran cada pieza 14 grados con peso 1 (Arte/Giro/giro.py, inercia). */
+	void MoverPlacas(float Dt)
+	{
+		auto* M=Yo()->GetMesh();
+		if(!M || Dt<=0) return;
+		static const FName Huesos[3]={TEXT("upperarm_l"),TEXT("upperarm_r"),TEXT("head")};
+		static const FName Formas[6]={TEXT("HombroAlto_l"),TEXT("HombroAtras_l"),TEXT("HombroAlto_r"),TEXT("HombroAtras_r"),TEXT("CuernoAtras"),TEXT("CuernoLado")};
+		const FQuat Gira=M->GetComponentQuat();
+		for(int32 I=0;I<3;++I)
+		{
+			FPlaca& P=Placas[I];
+			const FVector Sitio=M->GetSocketLocation(Huesos[I]);
+			if(!P.Lista || FVector::DistSquared(Sitio,P.Antes)>FMath::Square(250.f)) { P.Masa=P.Antes=Sitio; P.Vel=FVector::ZeroVector; P.Lista=true; }
+			const float Paso=FMath::Min(Dt,.1f);
+			const FVector VelSitio=(Sitio-P.Antes)/Dt;
+			const float Rigidez=I<2 ? 330.f : 420.f, Freno=I<2 ? 13.f : 15.f;
+			for(float T=Paso;T>0;)
+			{
+				const float H=FMath::Min(T,.006f);
+				// El sitio avanza con el cuerpo dentro del cuadro: a velocidad constante la masa no se queda atras.
+				const FVector Aqui=Sitio-VelSitio*(T-H);
+				P.Vel+=((Aqui-P.Masa)*Rigidez+(VelSitio-P.Vel)*Freno)*H;
+				P.Masa+=P.Vel*H;
+				T-=H;
+			}
+			P.Antes=Sitio;
+			// Espacio de la malla: +Y adelante, +X izquierda, +Z arriba.
+			const FVector D=Gira.UnrotateVector(P.Masa-Sitio)/6.;
+			const float Lado=I==0 ? 1.f : -1.f;
+			const float A=I<2 ? D.Z+.5*Lado*D.X : -D.Z-.5*D.Y, B=I<2 ? -D.Y : D.X;
+			// Tope suave: nunca se dobla mas de unos 18 grados.
+			M->SetMorphTarget(Formas[2*I],1.3f*FMath::Tanh(A/1.3f));
+			M->SetMorphTarget(Formas[2*I+1],1.3f*FMath::Tanh(B/1.3f));
 		}
 	}
 
@@ -938,6 +978,7 @@ struct FEstadoGiro
 		Cargar(Dt);
 		if(!K->EstaMuerto()) { Estela(Dt); Chispear(); }
 		Pintar(Dt);
+		MoverPlacas(Dt);
 		if(!Red()) return;
 		Util.Conciliar();
 		if(Manda() && !Red()->TrazosVado.IsEmpty())
@@ -973,6 +1014,7 @@ struct FEstadoGiro
 		Cargar(Dt);
 		if(!Caido) { Estela(Dt); Chispear(); }
 		Pintar(Dt);
+		MoverPlacas(Dt);
 	}
 	void VerTrazos(const TArray<FTrazoVado>& Trazos)
 	{

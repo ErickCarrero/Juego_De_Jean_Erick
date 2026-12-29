@@ -14,7 +14,7 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 {
 	const auto* Anim=Cast<UFiloAnimInstance>(Instancia);
 	Quien=!Kit || !Anim ? 0 : Kit->EsVado() ? 2 : Kit->EsBrasa() ? 3 : Kit->EsGiro() ? 4 : 0;
-	if(!Quien) { PesoQuieto=PesoCarrera=PesoAire=0; return; }
+	if(!Quien) { PesoQuieto=PesoCarrera=PesoAire=0; Ultima.Reset(); return; }
 	if(Cargado!=Quien)
 	{
 		Cargado=Quien;
@@ -22,6 +22,11 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 		Aire[0].Reset();
 		Aire[1].Reset();
 		TiempoQuieto=Fase=0;
+		bCorre=bQuieta=bCambio=false;
+		Curva=MetaCurva=0;
+		HoraRumbo=-1;
+		Ultima.Reset();
+		Resto.Reset();
 		const auto Traer=[](const TCHAR* Ruta){ return LoadObject<UAnimSequence>(nullptr,Ruta); };
 		if(Quien==2)
 		{
@@ -67,6 +72,30 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 	Terreno[1]=Anim->PieDerIK-Pelvis;
 	MetaAire=Quien==3 && !Anim->bEnSuelo ? 1.f : 0.f;
 	MetaCaida=1.f-FMath::SmoothStep(-160.f,160.f,Anim->VelocidadVertical);
+	if(Quien==4)
+	{
+		// Dos umbrales: uno para entrar y otro para salir, asi no parpadea entre las dos poses.
+		const bool Corre=MetaCarrera>(bCorre ? .3f : .5f), Quieta=MetaQuieto>(bQuieta ? .3f : .5f);
+		bCambio|=Corre!=bCorre || Quieta!=bQuieta;
+		bCorre=Corre;
+		bQuieta=Quieta;
+		const AActor* Actor=Anim->GetOwningActor();
+		const UWorld* Mundo=Actor ? Actor->GetWorld() : nullptr;
+		if(Mundo)
+		{
+			const double Hora=Mundo->GetTimeSeconds();
+			const float Rumbo=Actor->GetActorRotation().Yaw, Paso=float(Hora-HoraRumbo);
+			if(HoraRumbo<0 || Paso>.25f) { RumboPrevio=Rumbo; HoraRumbo=Hora; MetaCurva=0; }
+			else if(Paso>.0001f)
+			{
+				// Un giro en seco (mas de 60 grados en un cuadro) no es una curva.
+				const float Gira=FMath::FindDeltaAngleDegrees(RumboPrevio,Rumbo);
+				MetaCurva=FMath::Abs(Gira)>60.f ? 0.f : FMath::Clamp(Gira/Paso*Anim->Velocidad/9000.f,-16.f,16.f)*MetaCarrera;
+				RumboPrevio=Rumbo;
+				HoraRumbo=Hora;
+			}
+		}
+	}
 }
 
 void FPoseVado::Avanzar(float Dt)
@@ -76,6 +105,13 @@ void FPoseVado::Avanzar(float Dt)
 	PesoQuieto=FMath::Lerp(PesoQuieto,MetaQuieto,1.f-FMath::Exp(-9.f*Dt));
 	PesoAire=FMath::Lerp(PesoAire,MetaAire,1.f-FMath::Exp(-(MetaAire>PesoAire ? 13.f : 18.f)*Dt));
 	MezclaCaida=FMath::Lerp(MezclaCaida,MetaCaida,1.f-FMath::Exp(-7.f*Dt));
+	if(Quien==4)
+	{
+		PesoCarrera=bCorre ? 1.f : 0.f;
+		PesoQuieto=bQuieta ? 1.f : 0.f;
+		if(bCambio) EdadCambio=0; else EdadCambio+=Dt;
+		Curva=FMath::Lerp(Curva,MetaCurva,1.f-FMath::Exp(-9.f*Dt));
+	}
 	TiempoAire+=Dt;
 	TiempoQuieto=FMath::Fmod(TiempoQuieto+Dt,double(Quieto->GetPlayLength()));
 	if(PesoCarrera<.02f) { Fase=0; Rapidez=MetaRapidez; }
@@ -86,7 +122,13 @@ void FPoseVado::Avanzar(float Dt)
 	Tramo(A,Mezcla);
 	const int32 B=FMath::Min(A+1,Marchas-1);
 	const float Largo=FMath::Lerp(Marcha[A]->GetPlayLength(),Marcha[B]->GetPlayLength(),Mezcla);
-	const float Ritmo=FMath::Clamp(MetaRapidez/FMath::Lerp(VelMarcha[A],VelMarcha[B],Mezcla),.55f,1.35f);
+	float Ritmo=FMath::Clamp(MetaRapidez/FMath::Lerp(VelMarcha[A],VelMarcha[B],Mezcla),.55f,1.35f);
+	if(Quien==4)
+	{
+		// La zancada mezclada mide la mezcla de las dos zancadas (velocidad por duracion), no la de las velocidades.
+		const float Zancada=FMath::Lerp(VelMarcha[A]*Marcha[A]->GetPlayLength(),VelMarcha[B]*Marcha[B]->GetPlayLength(),Mezcla);
+		Ritmo=FMath::Clamp(MetaRapidez*Largo/Zancada,.35f,1.9f);
+	}
 	Fase=FMath::Fmod(Fase+Dt*Ritmo/Largo,1.);
 }
 
@@ -100,7 +142,7 @@ void FPoseVado::Tramo(int32& Cual,float& Mezcla) const
 
 void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 {
-	if(!Quien || (Quien!=3 && PesoCarrera<.01f && PesoQuieto<.01f)) return;
+	if(!Quien || (Quien==2 && PesoCarrera<.01f && PesoQuieto<.01f)) return;
 	++Mezclas;
 	const FBoneContainer& Huesos=Salida.Pose.GetPose().GetBoneContainer();
 	const int32 N=Huesos.GetCompactPoseNumBones();
@@ -166,12 +208,79 @@ void FPoseVado::Mezclar(FComponentSpacePoseContext& Salida)
 		Poner(Aire[1].Get(),FMath::Fmod(TiempoAire,double(Aire[1]->GetPlayLength())),PesoAire*MezclaCaida);
 	}
 	Local.NormalizeRotations();
+	if(Quien==4)
+	{
+		TArray<FTransform> Suya;
+		Suya.SetNumUninitialized(N);
+		for(int32 I=0;I<N;++I) Suya[I]=Local[FCompactPoseBoneIndex(I)];
+		Inerciar(Suya);
+		for(int32 I=0;I<N;++I) if(Zona[I]) Local[FCompactPoseBoneIndex(I)]=Suya[I];
+	}
 	Salida.Pose.InitPose(Local);
+	FTransform Destino[2];
 	for(int32 I=0;I<2;++I)
 	{
-		FTransform T=Salida.Pose.GetComponentSpaceTransform(Pie[I]);
-		T.AddToTranslation(Ajuste[I]);
-		Salida.Pose.GetComponentSpaceTransform(Meta[I]);   // calcula tambien al padre: escribir solo el hijo deja la pose a medias
-		Salida.Pose.SetComponentSpaceTransform(Meta[I],T);
+		Destino[I]=Salida.Pose.GetComponentSpaceTransform(Pie[I]);
+		Destino[I].AddToTranslation(Ajuste[I]);
 	}
+	// En las curvas la cadera cae hacia dentro y la columna sigue; los pies ya tienen su objetivo y el IK los deja donde pisan.
+	if(Quien==4 && FMath::Abs(Curva)>.05f)
+	{
+		const float Peso=Curva*Torso*PesoCarrera;
+		const TCHAR* Cuales[]={TEXT("pelvis"),TEXT("spine_01"),TEXT("spine_03"),TEXT("neck_01")};
+		// El cuello deshace parte: la cabeza sigue derecha.
+		const float Partes[]={.4f,.4f,.3f,-.6f};
+		for(int32 I=0;I<4;++I)
+		{
+			const int32 H=Huesos.GetPoseBoneIndexForBoneName(Cuales[I]);
+			if(H==INDEX_NONE) continue;
+			const FCompactPoseBoneIndex Hueso=Huesos.MakeCompactPoseIndex(FMeshPoseBoneIndex(H));
+			if(!Hueso.IsValid()) continue;
+			FQuat Base=FQuat::Identity;
+			for(FCompactPoseBoneIndex P=Huesos.GetParentBoneIndex(Hueso);P.IsValid();P=Huesos.GetParentBoneIndex(P)) Base=Local[P].GetRotation()*Base;
+			// Espacio de la malla: +Y adelante, +X izquierda.
+			const FQuat Gira(FVector(0,1,0),FMath::DegreesToRadians(-Peso*Partes[I]));
+			Local[Hueso].SetRotation((Base.Inverse()*Gira*Base*Local[Hueso].GetRotation()).GetNormalized());
+		}
+		Salida.Pose.InitPose(Local);
+	}
+	for(int32 I=0;I<2;++I)
+	{
+		Salida.Pose.GetComponentSpaceTransform(Pie[I]);
+		Salida.Pose.GetComponentSpaceTransform(Meta[I]);   // calcula tambien al padre: escribir solo el hijo deja la pose a medias
+		Salida.Pose.SetComponentSpaceTransform(Meta[I],Destino[I]);
+	}
+}
+
+void FPoseVado::Inerciar(TArray<FTransform>& Local)
+{
+	const int32 N=Local.Num();
+	if(bCambio)
+	{
+		bCambio=false;
+		Resto.Reset();
+		if(Ultima.Num()==N)
+		{
+			Resto.SetNumUninitialized(N);
+			for(int32 I=0;I<N;++I)
+			{
+				Resto[I].SetIdentity();
+				FQuat Q=Ultima[I].GetRotation()*Local[I].GetRotation().Inverse();
+				Q.EnforceShortestArcWith(FQuat::Identity);
+				Resto[I].SetRotation(Q.GetNormalized());
+				Resto[I].SetTranslation(Ultima[I].GetTranslation()-Local[I].GetTranslation());
+			}
+		}
+	}
+	if(Resto.Num()==N && EdadCambio<FundidoGiro)
+	{
+		const float U=EdadCambio/FundidoGiro, Queda=1.f-U*U*U*(U*(U*6.f-15.f)+10.f);
+		for(int32 I=0;I<N;++I)
+		{
+			Local[I].SetRotation((FQuat::Slerp(FQuat::Identity,Resto[I].GetRotation(),Queda)*Local[I].GetRotation()).GetNormalized());
+			Local[I].AddToTranslation(Resto[I].GetTranslation()*Queda);
+		}
+	}
+	else if(Resto.Num() && EdadCambio>=FundidoGiro) Resto.Reset();
+	Ultima=Local;
 }

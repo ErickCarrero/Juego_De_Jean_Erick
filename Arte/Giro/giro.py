@@ -534,7 +534,7 @@ for s, lado in ((1, '_l'), (-1, '_r')):
         fibra(piel, [k_(.05), k_(.4), k_(.95)], .0060)
 
     # hombrera: ala grande que barre hacia fuera y abajo, otra detras y dos laminas
-    parte_(lambda p, bu=bu, lado=lado: mezcla('clavicle' + lado, bu, .55))
+    parte_(lambda p, bu=bu, lado=lado: mezcla('clavicle' + lado, bu, .55), 'Hombro' + lado)
     hoja([(s * .205, .000, 1.665), (s * .205, -.020, 1.590), (s * .262, -.030, 1.545), (s * .365, -.020, 1.520), (s * .455, -.004, 1.440), (s * .520, .010, 1.285)], [.0012, .040, .080, .092, .060, .0012],
          [(s * .30, -.75, .4), (s * .10, -.65, 1), (s * .35, -.62, 1), (s * .8, -.55, .7), (s, -.45, .30)], comba=.50, cresta=.20, grueso=.018, n=8)
     hoja([(s * .120, .055, 1.560), (s * .200, .085, 1.555), (s * .290, .080, 1.500), (s * .350, .070, 1.390)], [.0012, .062, .070, .0012], [(0, .7, 1), (s * .5, .9, .8), (s, .8, .3)], comba=.5, cresta=.15)
@@ -641,7 +641,9 @@ for s in (-1, 1):
             vs.append(m0 + V((w * .021, 0, 0)))
             k0 = len(vs) - 1
             cr_ += [tuple((i + (n_ if w > 0 else 0)) for i in (f[j], f[(j + 1) % len(f)])) + (k0,) for j in range(len(f))]
+    parte_('head', 'Cuerno')
     obj(vs, cr_ + [(i, (i + 1) % n_, (i + 1) % n_ + n_, i + n_) for i in range(n_)], 'amarillo', linea=.8)
+    parte_('head')
 ESC[0] = None
 
 # ------------------------------------------------------------------------------------------------ vara: mango corto con anillos y punta de energia
@@ -723,8 +725,37 @@ def malla_de(grupos):
 
 
 def morphs(i, p):
-    """Caida, Vuelo, Sesgo y Onda: los mueve UKitFilo::MoverManto, igual que en los demas."""
-    return M.morfo[i](V(p)) if i in M.morfo else None
+    """Giro no lleva tela: Caida, Vuelo, Sesgo y Onda quedan vacias. Las placas van en inercia()."""
+
+
+# Hombreras y cuernos no tienen hueso propio: cada forma gira la pieza INERCIA grados desde donde se une al cuerpo y
+# FEstadoGiro::MoverPlacas (Giro.inl) la mueve con un resorte. 1 = afuera hacia arriba, puntas atras o puntas hacia la izquierda.
+INERCIA = 14
+
+
+def inercia(ob):
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(M.v))
+    for i, p in enumerate(M.v):
+        kd.insert(V(p), i)
+    kd.balance()
+    base = [v.co.copy() for v in ob.data.vertices]
+    de = [M.morfo.get(kd.find(p)[1]) for p in base]                             # el contorno repite los vertices de la pieza
+    for nombre, pieza, eje in [(q + l, 'Hombro' + l, e) for l, s in (('_l', 1), ('_r', -1)) for q, e in (('HombroAlto', (0, -s, 0)), ('HombroAtras', (0, 0, s)))] + [('CuernoAtras', 'Cuerno', (-1, 0, 0)), ('CuernoLado', 'Cuerno', (0, 1, 0))]:
+        k, lejos = ob.shape_key_add(name=nombre, from_mix=False), 0
+        k.value = 0
+        giro_ = Matrix.Rotation(math.radians(INERCIA), 3, V(eje))
+        for i, p in enumerate(base):
+            if de[i] != pieza:
+                continue
+            s = 1 if p.x > 0 else -1
+            c = V((s * 5.8, -4, 176.5 + SUBE)) if pieza == 'Cuerno' else V((s * 19.5, 1, 160 + SUBE))
+            d = p - c
+            q = max(0, min(1, (d.length - 3) / 11))
+            q = q * q * (3 - 2 * q)
+            k.data[i].co = p + (giro_ @ d - d) * q
+            lejos = max(lejos, (k.data[i].co - p).length)
+        print('INERCIA', nombre, sum(x == pieza for x in de), 'vertices, punta %.1f cm' % lejos, flush=True)
 
 
 # Piernas mas largas (Fred, 29 dic): del tobillo a la cadera un 28 % mas, y todo lo de arriba sube entero. El esqueleto comun no
@@ -765,6 +796,7 @@ for w_ in VARAS.values():
     w_.translation.z += SUBE / 100
 print('PIERNAS sube %.2f cm' % SUBE)
 ob = armar('SKM_Giro', CUERPO)
+inercia(ob)
 # niebla y rayo no se oscurecen por contacto: su rojo de vertice es opacidad o nucleo
 c = ob.data.color_attributes['AO']
 for i in {v for f, z in zip(M.f, M.niebla) if z for v in f}:

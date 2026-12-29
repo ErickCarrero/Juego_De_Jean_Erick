@@ -44,4 +44,16 @@ private:
 	/** 0 raiz y objetivos del IK (no se tocan), 1 piernas, 2 torso. */
 	TArray<uint8> Zona;
 	uint16 Serie=MAX_uint16;
+
+	// Solo Giro. Al pasar de correr a parar (y al reves) la pose nueva entra de golpe y lo que la separa de la anterior se apaga
+	// en FundidoGiro segundos: es la inercializacion de Unreal, escrita aqui porque esta capa vive fuera del grafo.
+	static constexpr float FundidoGiro=.18f;
+	void Inerciar(TArray<FTransform>& Local);
+	bool bCorre=false, bQuieta=false, bCambio=false;
+	float EdadCambio=1.f;
+	TArray<FTransform> Ultima, Resto;
+	/** Grados hacia dentro de la curva. Sale de lo rapido que gira el rumbo. */
+	float MetaCurva=0, Curva=0;
+	float RumboPrevio=0;
+	double HoraRumbo=-1;
 };

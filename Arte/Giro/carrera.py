@@ -17,16 +17,21 @@ import postura as P
 R = P.R
 sin, cos, TAU = math.sin, math.cos, math.tau
 
-# cuadros del ciclo, velocidad, parte del ciclo apoyado, donde pisa (cm delante de la cadera), cuanto baja la cadera, inclinacion de cadera y columna,
-# claves del vuelo: (fase del vuelo, adelante, alto del tobillo, punta hacia abajo en grados), empuje final del talon
+# n: cuadros del ciclo; vel: velocidad; apoyo: parte del ciclo apoyado; pisa: donde pisa (cm delante de la cadera); baja y bote: altura media de la
+# cadera y su subida y bajada; giro y ladeo: vaiven de la cadera en grados; hombro: vaiven de los hombros, al contrario que la cadera;
+# cadera y columna: inclinacion al frente; brazo: (centro, vaiven) del brazo y codo: angulo interior;
+# vuelo: (fase del vuelo, adelante, alto del tobillo, punta hacia abajo en grados); talon: empuje final
 PASOS = {
-    'Giro_Trote': dict(n=30, vel=600, apoyo=.25, pisa=25, baja=7.5, bote=2.2, cadera=8, columna=8, talon=46,
-                       vuelo=((.16, -52, 33, 66), (.38, -28, 47, 72), (.60, 14, 42, 30), (.80, 41, 26, -4), (.93, 39, 14, -7))),
-    'Giro_Carrera': dict(n=26, vel=800, apoyo=.21, pisa=24, baja=9.5, bote=3.2, cadera=20, columna=18, talon=52,
-                         vuelo=((.14, -60, 38, 82), (.35, -36, 61, 98), (.57, 14, 58, 48), (.78, 47, 37, 2), (.92, 43, 17, -8))),
-    'Giro_Fondo': dict(n=18, vel=1350, apoyo=.17, pisa=20, baja=13, bote=2.6, cadera=34, columna=26, talon=58,
-                       vuelo=((.13, -62, 40, 96), (.34, -40, 62, 112), (.56, 14, 59, 56), (.78, 49, 38, 6), (.92, 42, 17, -6))),
+    'Giro_Trote': dict(n=30, vel=600, apoyo=.26, pisa=24, baja=6, bote=3.4, giro=15, ladeo=7, hombro=25, cadera=13, columna=13, talon=56, brazo=(-6, 46), codo=92,
+                       vuelo=((.14, -57, 34, 72), (.36, -34, 52, 82), (.58, 14, 52, 38), (.78, 44, 37, 0), (.93, 40, 16, -8))),
+    'Giro_Carrera': dict(n=26, vel=800, apoyo=.23, pisa=24, baja=7, bote=4.6, giro=17, ladeo=8, hombro=29, cadera=17, columna=15, talon=60, brazo=(-4, 56), codo=87,
+                         vuelo=((.13, -65, 38, 86), (.34, -42, 52, 98), (.56, 14, 49, 52), (.77, 50, 49, 6), (.92, 45, 21, -9))),
+    'Giro_Fondo': dict(n=18, vel=1350, apoyo=.18, pisa=20, baja=9, bote=4.2, giro=18, ladeo=7.5, hombro=30, cadera=25, columna=18, talon=64, brazo=(-4, 55), codo=84,
+                       vuelo=((.12, -68, 40, 98), (.33, -46, 48, 110), (.55, 14, 45, 58), (.77, 53, 50, 8), (.92, 45, 20, -7))),
 }
+# lo que cada parte llega tarde respecto a la de arriba, en cuadros
+TARDE = dict(columna=.35, hombro=.9, antebrazo=2.4, mano=4.8, cuello=1.5)
+REPARTO = {'spine_01': .22, 'spine_02': .26, 'spine_03': .24, 'spine_04': .16, 'spine_05': .12}
 
 
 def periodica(x, y):
@@ -100,25 +105,74 @@ def suelta_brazo(m, padres, R0, l):
     return T
 
 
-def corre(nombre, c, R0, padres):
-    n, fondo = c['n'], nombre == 'Giro_Fondo'
-    zancada = pie(c, R0)
-    vuela = c['apoyo'] + (.5 - c['apoyo']) / 2                                   # centro del vuelo: el punto mas alto
+def tronco(c, R0, padres, t):
+    """Cadera, columna, cuello y cabeza. El pie izquierdo pisa en t = 0 y el derecho en 0.5; los grados positivos en Z llevan el lado izquierdo atras."""
+    n = c['n']
+    medio = c['apoyo'] / 2                                                       # el cuerpo cae sobre la pierna izquierda
+    atras = c['apoyo'] + .05                                                     # la pierna izquierda llega a lo mas atras
+    gira = lambda q: cos(TAU * (q - atras))
+    peso = lambda q: cos(TAU * (q - medio - .02))
+    bote = lambda q: -cos(2 * TAU * (q - medio - .015)) + .16 * cos(4 * TAU * (q - medio - .015))      # cae rapido, flota arriba
+    F, Z = V((0, -1, 0)), 'Z'
+    rot = lambda e, g: Matrix.Rotation(math.radians(g), 3, e)
+    m = {b: q.copy() for b, q in R0.items()}
+    P.lleva(m, padres, 'pelvis', Matrix.Translation((1.9 * peso(t), 1.2 * sin(2 * TAU * (t - medio)), -c['baja'] + c['bote'] * bote(t))))
+    P.gira(m, padres, 'pelvis', rot(Z, c['giro'] * gira(t)) @ rot(F, c['ladeo'] * peso(t)) @ rot('X', c['cadera'] - 2.2 * bote(t - .04)))
+    for i, (b, k) in enumerate(REPARTO.items()):
+        q = t - i * TARDE['columna'] / n
+        P.gira(m, padres, b, rot(Z, -(c['giro'] + c['hombro']) * k * gira(q)) @ rot(F, -1.9 * c['ladeo'] * k * peso(q)) @ rot('X', k * (c['columna'] + 4.5 * bote(q - .10))))
+    # la cabeza mira al frente: deshace casi todo y cabecea un poco en contra del bote
+    q = t - TARDE['cuello'] / n
+    quiere = (rot(Z, -1.5 * gira(q)) @ rot(F, -1.2 * peso(q)) @ rot('X', .22 * (c['cadera'] + c['columna']) - 2.4 * bote(q))).to_quaternion()
+    for b, k in (('neck_01', .42), ('neck_02', .55), ('head', 1.)):
+        tiene = (m[b].to_3x3() @ R0[b].to_3x3().inverted()).to_quaternion()
+        P.gira(m, padres, b, (tiene.slerp(quiere, k) @ tiene.inverted()).to_matrix())
+    return m
 
-    def perfil(t):
-        """El pie izquierdo pisa en t = 0 y el derecho en 0.5."""
-        a = TAU * (t - .10)
-        b = cos(2 * TAU * (t - vuela))
-        return dict(mueve=(-1.5 * cos(TAU * (t - c['apoyo'] / 2)), 0, -c['baja'] + c['bote'] * b), cadera=(2.6 * cos(TAU * (t - c['apoyo'] / 2)), 9 * cos(a), c['cadera'] - 1.2 * b),
-                    columna=(-3 * cos(TAU * (t - c['apoyo'] / 2)), (-7 if fondo else -19) * cos(a), c['columna'] + 1.5 * b), mira=((-2 if fondo else 6) * cos(a), -(c['cadera'] + c['columna']) * .72 - b, 0), hombros=1.5 * b + (3 if fondo else 0))
-    N, _ = R.animar([{b: q.copy() for b, q in R0.items()} for _ in range(n + 1)], padres, True, 0, perfil)
-    falta = 0.
-    for i, m in enumerate(N):
+
+def brazo(c, m, padres, R0, l, s, t):
+    """Pendulo en cascada: el hombro manda, el antebrazo llega tarde y la mano mas. t = 0 cuando pisa la pierna de este lado."""
+    n, (centro, vaiven) = c['n'], c['brazo']
+    k = lambda tarde: cos(TAU * (t - tarde / n - c['apoyo'] - .06))              # 1 = brazo adelante, con su pierna atras
+    T = suelta_brazo(m, padres, R0, l)
+    G = T.to_3x3().normalized()
+    # la clavicula empuja el hombro y las placas acompanan
+    P.gira(m, padres, 'clavicle_' + l, G @ (Matrix.Rotation(math.radians(-s * 9 * k(-1)), 3, 'Z') @ Matrix.Rotation(math.radians(-s * (3 + 4 * k(TARDE['hombro'] + 2))), 3, 'Y')) @ G.inverted())
+    a = centro + vaiven * k(TARDE['hombro'])
+    ade = R.s01((k(TARDE['hombro']) + .5) / 1.5)
+    # brazo: cuelga, se balancea y al ir atras se abre
+    abre = math.radians(34 - 18 * ade)
+    r = math.radians(a)
+    u = V((s * sin(abre), -sin(r) * cos(abre), -cos(r) * cos(abre))).normalized()
+    f = V((0, -cos(r), sin(r)))                                                  # hacia donde dobla el codo
+    tira = vaiven * (k(TARDE['antebrazo']) - k(TARDE['hombro'])) * .26
+    dentro = math.radians(4 + 26 * R.s01((k(TARDE['antebrazo']) + .4) / 1.4))    # sube cruzando hacia el pecho
+    f = (R.orto(f, u) * cos(dentro) + R.orto(V((-s, 0, 0)), u) * sin(dentro)).normalized()
+    dobla = math.radians(180 - c['codo'] + tira)
+    g = (u * cos(dobla) + f * sin(dobla)).normalized()
+    S, E, H = (R0[b + l].translation for b in ('upperarm_', 'lowerarm_', 'hand_'))
+    p = m['upperarm_' + l].translation
+    codo = p + (G @ u) * (E - S).length
+    P.miembro(m, padres, 'upperarm_' + l, 'lowerarm_' + l, 'hand_' + l, codo + (G @ g) * (H - E).length, G @ (u - g))
+    # la muneca se queda atras: se quiebra al cambiar de sentido
+    quiebra = math.radians(vaiven * (k(TARDE['mano']) - k(TARDE['antebrazo'])) * .42)
+    lado = u.cross(g).normalized()
+    d = (Matrix.Rotation(quiebra, 3, lado) @ g).normalized()
+    empuna(m, padres, l, G @ d, R.orto(G @ V((s, -.15, -.25)), (G @ d).normalized()))
+    return math.degrees(math.pi - (m['lowerarm_' + l].translation - p).angle(m['hand_' + l].translation - m['lowerarm_' + l].translation))
+
+
+def corre(nombre, c, R0, padres):
+    n = c['n']
+    zancada = pie(c, R0)
+    N, codos, falta = [], [], 0.
+    for i in range(n + 1):
         t = (i % n) / n
+        m = tronco(c, R0, padres, t)
         for l, s, fase in (('l', 1, 0), ('r', -1, .5)):
             f, z, g = zancada(t + fase)
             ap = (t + fase) % 1 <= c['apoyo']
-            meta = V((s * (11.5 if not fondo else 10.5), -f, z))
+            meta = V((s * 10.5, -f, z))
             cad = m['thigh_' + l].translation
             L = sum((R0[a + l].translation - R0[b + l].translation).length for a, b in (('thigh_', 'calf_'), ('calf_', 'foot_')))
             if (meta - cad).length > L * .995:
@@ -126,26 +180,15 @@ def corre(nombre, c, R0, padres):
                 if ap:
                     falta = max(falta, (q - meta).length)
                 meta = q
-            P.miembro(m, padres, 'thigh_' + l, 'calf_' + l, 'foot_' + l, meta, V((s * .10, -1, .25)))
+            P.miembro(m, padres, 'thigh_' + l, 'calf_' + l, 'foot_' + l, meta, V((s * .04, -1, -.5)))
             r = Matrix.Rotation(math.radians(-g), 3, 'X').inverted()              # punta hacia abajo
             P.gira(m, padres, 'foot_' + l, r @ R0['foot_' + l].to_3x3() @ m['foot_' + l].to_3x3().inverted())
             dobla = g if ap else max(0, g) * max(0, 1 - ((t + fase) % 1 - c['apoyo']) / .10)
             P.gira(m, padres, 'ball_' + l, Matrix.Rotation(math.radians(-max(0, dobla)), 3, 'X'))
-            T = suelta_brazo(m, padres, R0, l)
-            G = T.to_3x3().normalized()
-            k = -cos(TAU * (t + fase - .10))                                      # 1 = mano adelante, al reves que su pierna
-            if fondo:                                                            # brazos atras y abiertos: las varas salen como alas
-                tiembla = 1.2 * sin(TAU * 2 * t + s)
-                meta = T @ V((s * (50 + tiembla), 18 + 2.5 * k, 107 + 1.5 * tiembla))
-                P.miembro(m, padres, 'upperarm_' + l, 'lowerarm_' + l, 'hand_' + l, meta, G @ V((s * 1, .2, -.35)))
-                d = (G @ V((s * .28, .95, -.12))).normalized()
-                empuna(m, padres, l, d, R.orto(G @ V((s * .25, -.05, 1)), d))
-            else:
-                e = max(k, 0)
-                meta = T @ V((s * (33 - 13 * e), -4 - (31 if k > 0 else 22) * k, 112 + 20 * e * e + 5 * k))
-                P.miembro(m, padres, 'upperarm_' + l, 'lowerarm_' + l, 'hand_' + l, meta, G @ V((s * .55, 1, -.55)))
-                d = (m['hand_' + l].translation - m['lowerarm_' + l].translation).normalized()
-                empuna(m, padres, l, d, R.orto(G @ V((s, -.15, -.32)), d))
+            codos.append(brazo(c, m, padres, R0, l, s, t + fase))
+        N.append(m)
+    z = [m['pelvis'].translation.z for m in N]
+    print('GIRO_ANIM', nombre, 'codo %.0f a %.0f grados, cadera sube y baja %.1f cm' % (min(codos), max(codos), max(z) - min(z)), flush=True)
     # el pie apoyado va a la velocidad del suelo y nada lo atraviesa
     v = []
     for i in range(n):
@@ -189,11 +232,35 @@ def reposo(R0, padres, n=240):
     return N
 
 
+def encoge(A, largo=1.28):
+    """Deshace las piernas largas de giro.py (LARGO): los clips van sobre el esqueleto comun y Unreal los lleva a la malla."""
+    z0, z1 = A.data.bones['foot_l'].matrix_local.translation.z, A.data.bones['thigh_l'].matrix_local.translation.z
+    if z1 < 90:
+        return
+    sube = (z1 - z0) * (1 - 1 / largo)
+    ARRIBA = ('upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb', 'clavicle')
+    bpy.context.view_layer.objects.active = A
+    bpy.ops.object.mode_set(mode='EDIT')
+    nuevas = {}
+    for b in A.data.edit_bones:
+        q = b.matrix.copy()
+        z = q.translation.z
+        q.translation.z = z - sube if b.name.startswith(ARRIBA) or z > z1 else z if z < z0 else z0 + (z - z0) / largo
+        nuevas[b.name] = q
+        b.use_connect = False
+    for b in A.data.edit_bones:
+        k = b.length
+        b.matrix = nuevas[b.name]
+        b.length = k
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 if __name__ == '__main__':
     bpy.ops.wm.open_mainfile(filepath=str(AQUI / 'Giro.blend'))
     sc = bpy.context.scene
     A = bpy.data.objects['Armature']
     A.hide_set(False)
+    encoge(A)
     padres = {b.name: b.parent.name if b.parent else None for b in A.data.bones}
     R0 = {b.name: b.matrix_local.copy() for b in A.data.bones}
     for l, s in (('l', 1), ('r', -1)):
