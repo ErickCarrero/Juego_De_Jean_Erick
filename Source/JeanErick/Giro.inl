@@ -21,7 +21,7 @@ struct FEstadoGiro
 	};
 	enum class ELanza : uint8 { Nada, Prepara, Cruza };
 	/** Lo que se cuenta al companero. Viaja en FTrazoVado. */
-	enum class ETrazo : uint8 { Gesto, Sonido, Descarga, Estalla, Fondo, FinFondo, Imagen };
+	enum class ETrazo : uint8 { Gesto, Sonido, Descarga, Estalla, Fondo, Imagen };
 
 	UKitFilo* K=nullptr;
 	/** Punteria y consultas del mundo: las mismas de Vado, que solo dependen del kit. */
@@ -42,8 +42,14 @@ struct FEstadoGiro
 	bool Pedido=false, Serie=false;
 	int32 Quiebros=2;
 	float Repone=0, FinQuiebro=0;
-	// A fondo.
-	float RestaFondo=0;
+	// Los seis tambores flotan sueltos a su alrededor.
+	TWeakObjectPtr<UStaticMeshComponent> Tambores[6];
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Parches[6];
+	FVector Retraso=FVector::ZeroVector;
+	float Vuelta=0, Ritmo=.5f, Caidos=0, ProximoArco=0;
+	// A fondo: encendido hasta que se vuelve a pulsar.
+	bool Fondo=false;
+	float CambioFondo=-9;
 	FVector PuntoFondo=FVector::ZeroVector;
 	TMap<TWeakObjectPtr<AEnemigoJE>,float> Rozados;
 	// Punta de lanza.
@@ -80,8 +86,10 @@ struct FEstadoGiro
 	FVector Pie() const { return Yo()->GetActorLocation()-FVector(0,0,Yo()->GetSimpleCollisionHalfHeight()); }
 	bool Ocupa() const { return Lanza!=ELanza::Nada || Cae || TiempoVortice>=0; }
 	float Potencia() const { return 1.f+GiroJE::PorTambor*FMath::FloorToFloat(Carga+.01f); }
+	/** A fondo de verdad. Con una carga o de pasajero queda en pausa y sigue al soltarla. */
+	bool Rapido() const { return Fondo && !K->bPasajero && !K->bEmpujaCarga && K->ManosOcupadas()<2; }
 	/** Lo lee UKitFilo para el tope de velocidad. El sprint a este factor da VelFondo. */
-	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : RestaFondo>0 ? GiroJE::VelFondo/800.f : 1.f; }
+	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : 1.f; }
 	AExploradorVeta* Red() const { return Util.Red(); }
 	bool Manda() const { return Util.Manda(); }
 	static const TCHAR* Gesto(int32 I)
@@ -137,7 +145,7 @@ struct FEstadoGiro
 		for(auto& A:Anillos) A.Pieza=Util.Nueva(Aro);
 		return true;
 	}
-	/** Varas en los punos y materiales que siguen a los tambores. Se llama cuando la malla ya es la de Giro. */
+	/** Varas en los punos, tambores alrededor y materiales que siguen a los tambores. Se llama cuando la malla ya es la de Giro. */
 	void Vestir()
 	{
 		auto* Cuerpo=Yo()->GetMesh();
@@ -162,6 +170,22 @@ struct FEstadoGiro
 			Varas[I]->SetVisibility(true);
 			Vivo(Varas[I].Get());
 		}
+		for(int32 I=0;I<6;++I)
+		{
+			auto& T=Tambores[I];
+			if(!T.IsValid())
+			{
+				auto* P=Util.Nueva(GiroJE::Malla(TEXT("SM_GiroTambor")),false);
+				P->SetCastShadow(true);
+				P->SetupAttachment(Cuerpo);
+				P->RegisterComponent();
+				T=P;
+			}
+			T->SetVisibility(true);
+			Parches[I].Reset();
+			for(int32 J=0;J<T->GetNumMaterials();++J) if(auto* M=T->CreateDynamicMaterialInstance(J)) Parches[I].Add(M);
+		}
+		Caidos=0;
 		Unir(false);
 		CargaVista=DoradoVisto=-1;
 		Carga=Dorado=0;
@@ -268,10 +292,10 @@ struct FEstadoGiro
 	void Cargar(float Dt)
 	{
 		const float V=Yo()->GetVelocity().Size2D();
-		if(RestaFondo>0 || TiempoVortice>=0) { Carga=GiroJE::Tambores; SinCorrer=0; }
-		else if(V>430.f) { Carga=FMath::Min(GiroJE::Tambores,Carga+Dt*(V>680.f ? 1.6f : .8f)); SinCorrer=0; }
+		if(TiempoVortice>=0) { Carga=GiroJE::Tambores; SinCorrer=0; }
+		else if(V>430.f) { Carga=FMath::Min(GiroJE::Tambores,Carga+Dt*(Fondo && V>680.f ? 12.f : V>680.f ? 1.6f : .8f)); SinCorrer=0; }
 		else if((SinCorrer+=Dt)>3.f) Carga=FMath::Max(0.f,Carga-Dt*.8f);
-		Dorado=FMath::FInterpTo(Dorado,RestaFondo>0 || TiempoVortice>=0 ? 1.f : 0.f,Dt,9.f);
+		Dorado=FMath::FInterpTo(Dorado,Fondo || TiempoVortice>=0 ? 1.f : 0.f,Dt,9.f);
 		if(Dorado<.01f) Dorado=0;
 		const float C=FMath::FloorToFloat(Carga+.01f);
 		if(C==CargaVista && FMath::Abs(Dorado-DoradoVisto)<.01f) return;
@@ -283,6 +307,41 @@ struct FEstadoGiro
 			M->SetScalarParameterValue(TEXT("Carga"),C);
 			M->SetScalarParameterValue(TEXT("Dorado"),Dorado);
 		}
+		// Los seis son la misma malla, con el parche numero 1: cada uno va entero o apagado.
+		for(int32 I=0;I<6;++I) for(const auto& M:Parches[I]) if(M.IsValid())
+		{
+			M->SetScalarParameterValue(TEXT("Carga"),I<C ? 6.f : 0.f);
+			M->SetScalarParameterValue(TEXT("Dorado"),Dorado);
+		}
+	}
+	/** Giran despacio en reposo, se quedan atras al correr y a fondo dan vueltas a toda velocidad. Si muere, caen. */
+	void Orbitar(float Dt)
+	{
+		const FTransform M=Yo()->GetMesh()->GetComponentTransform();
+		const bool Muerto=K->EstaMuerto();
+		const float V=Yo()->GetVelocity().Size();
+		Retraso=FMath::VInterpTo(Retraso,(Yo()->GetVelocity()*-.04).GetClampedToMaxSize(46.),Dt,5.f);
+		Ritmo=FMath::FInterpTo(Ritmo,Muerto ? 0.f : TiempoVortice>=0 || (Fondo && V>430.f) ? 8.f : Fondo ? 2.2f : V>430.f ? 1.6f : .5f,Dt,3.f);
+		Vuelta=FMath::Fmod(Vuelta+Ritmo*Dt,2.f*PI);
+		Caidos=FMath::Clamp(Caidos+(Muerto ? Dt*2.2f : -Dt*2.f),0.f,1.f);
+		FVector Sitio[6];
+		for(int32 I=0;I<6;++I)
+		{
+			if(!Tambores[I].IsValid()) return;
+			FTransform T=GiroJE::Flota(I,Vuelta,K->Reloj,FMath::Lerp(78.f,104.f,Caidos));
+			FVector P=T.GetLocation();
+			P.Z=FMath::Lerp(P.Z,12.,double(Caidos*Caidos));
+			// Cada uno tarda distinto en seguirlo: se nota que van sueltos.
+			P+=M.InverseTransformVectorNoScale(Retraso*(.7+.15*(I%3)));
+			T.SetLocation(P);
+			Tambores[I]->SetRelativeTransform(T);
+			Sitio[I]=M.TransformPosition(P);
+		}
+		const int32 Vivos=FMath::FloorToInt(Carga+.01f);
+		if(Muerto || Vivos<2 || K->Reloj<ProximoArco) return;
+		ProximoArco=K->Reloj+FMath::FRandRange(.10f,.30f);
+		const int32 I=FMath::RandRange(0,Vivos-2);
+		Rayo(Sitio[I],Sitio[I+1],.9f,.13f);
 	}
 	void Estela(float Dt)
 	{
@@ -292,11 +351,11 @@ struct FEstadoGiro
 		if(K->Reloj>=ProximoRastro) { ProximoRastro=K->Reloj+.03f; Rastro.Add(P); if(Rastro.Num()>9) Rastro.RemoveAt(0); }
 		const float V=Yo()->GetVelocity().Size();
 		if(V<520.f || Rastro.Num()<4 || K->Reloj<ProximaEstela) return;
-		ProximaEstela=K->Reloj+(RestaFondo>0 || Lanza==ELanza::Cruza ? .022f : V>690.f ? .045f : .08f);
+		ProximaEstela=K->Reloj+(Rapido() || Lanza==ELanza::Cruza ? .022f : V>690.f ? .045f : .08f);
 		const FVector Atras=(Rastro[0]-P).GetSafeNormal(), Lado=FVector::CrossProduct(FVector::UpVector,Atras).GetSafeNormal();
 		const FVector Suelto=Lado*FMath::FRandRange(-26.f,26.f)+FVector(0,0,FMath::FRandRange(-78.f,62.f));
-		const int32 Hasta=RestaFondo>0 ? 0 : V>690.f ? 1 : 3;
-		Rayo(P+Atras*24.+Suelto,Rastro[FMath::Min(Hasta,Rastro.Num()-1)]+Suelto+FMath::VRand()*10.,RestaFondo>0 ? 1.9f : 1.3f,.2f);
+		const int32 Hasta=Rapido() ? 0 : V>690.f ? 1 : 3;
+		Rayo(P+Atras*24.+Suelto,Rastro[FMath::Min(Hasta,Rastro.Num()-1)]+Suelto+FMath::VRand()*10.,Rapido() ? 1.9f : 1.3f,.2f);
 	}
 
 	// ---------- Atravesar ----------
@@ -308,7 +367,7 @@ struct FEstadoGiro
 	}
 	void Separar(bool Todos=false)
 	{
-		const bool Cruza=Lanza==ELanza::Cruza || RestaFondo>0;
+		const bool Cruza=Lanza==ELanza::Cruza || Rapido();
 		for(int32 I=Atraviesa.Num()-1;I>=0;--I)
 		{
 			auto* E=Atraviesa[I].Get();
@@ -353,7 +412,7 @@ struct FEstadoGiro
 		float Radio=0;
 		if(Blanco) FEstadoVado::Cuerpo(Blanco,Centro,Radio);
 		else if(FVector::Dist(Centro,Pecho())>GiroJE::AlcanceRedoble) Centro=Pecho()+(Centro-Pecho()).GetSafeNormal()*GiroJE::AlcanceRedoble;
-		if(RestaFondo<=0) K->MirarHacia(Centro);
+		if(!Rapido()) K->MirarHacia(Centro);
 		Tocar(Remate ? TEXT("Giro_Redoble") : Golpe==1 && !ConCarga ? TEXT("Giro_GolpeIzq") : TEXT("Giro_Golpe"),1.f,.03f,.12f);
 		const float Contacto=Remate ? .19f : .12f;
 		K->Ocupado=Remate ? .38f : .21f;
@@ -362,7 +421,7 @@ struct FEstadoGiro
 		Pedido=false;
 		Sonar(Remate ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Pecho(),.45f);
 		// Se acerca en un paso si el rival queda lejos.
-		if(Blanco && RestaFondo<=0 && !ConCarga && Yo()->GetCharacterMovement()->IsMovingOnGround())
+		if(Blanco && !Rapido() && !ConCarga && Yo()->GetCharacterMovement()->IsMovingOnGround())
 			if(const float Falta=FVector::Dist2D(Centro,Pecho())-Radio-150.f; Falta>20.f)
 				Tramo(TEXT("GiroPaso"),(Centro-Pecho()).GetSafeNormal2D(),FMath::Min(Falta,190.f)/.11f,.11f,200.f);
 		TWeakObjectPtr<AEnemigoJE> Quien(Blanco);
@@ -412,7 +471,7 @@ struct FEstadoGiro
 		if(K->Movimiento) K->Movimiento->BloquearGiro(.2f);
 		C->SetActorRotation(FRotator(0,D.Rotation().Yaw,0));
 		const FVector Antes=Pecho();
-		Tramo(TEXT("GiroQuiebro"),D,GiroJE::LargoQuiebro/GiroJE::Quiebro,GiroJE::Quiebro,RestaFondo>0 ? GiroJE::VelFondo : 620.f);
+		Tramo(TEXT("GiroQuiebro"),D,GiroJE::LargoQuiebro/GiroJE::Quiebro,GiroJE::Quiebro,Rapido() ? GiroJE::VelFondo : 620.f);
 		Tocar(TEXT("Giro_Quiebro"),1.25f,.02f,.12f);
 		K->Invulnerable=FMath::Max(K->Invulnerable,.30f);
 		K->bVentanaEsquiva=true;
@@ -434,16 +493,16 @@ struct FEstadoGiro
 	// ---------- A fondo ----------
 	void Soltarse()
 	{
-		RestaFondo=GiroJE::Fondo;
+		Fondo=true;
+		CambioFondo=K->Reloj;
 		PuntoFondo=Yo()->GetActorLocation();
-		K->CdPaso=K->Enfriamiento(GiroJE::RecargaFondo);
+		K->CdPaso=GiroJE::PausaFondo;
 		Rozados.Reset();
-		if(K->Movimiento) K->Movimiento->bFondo=true;
-		Fiar(GiroJE::Fondo+.5f);
+		Fiar(1.f);
 		Arrancar();
 		Emitir(ETrazo::Fondo,0,Pecho());
 		Sonar(TEXT("Eclipse_Impulso"),Pecho(),.8f);
-		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
+		// Sin Evento.UsarHabilidad: no tiene recarga y activaria gratis los objetos que reaccionan a el.
 		Anotar(TEXT("fondo"),1);
 	}
 	void Arrancar()
@@ -453,15 +512,26 @@ struct FEstadoGiro
 	}
 	void Frenar()
 	{
-		if(RestaFondo>0) Emitir(ETrazo::FinFondo,0,FVector::ZeroVector);
-		RestaFondo=0;
+		if(Fondo) CambioFondo=K->Reloj;
+		Fondo=false;
 		if(K->Movimiento) K->Movimiento->bFondo=false;
+	}
+	/** El anfitrion manda si va a fondo: una pulsacion perdida no deja a cada equipo con una idea distinta. */
+	void AcordarFondo()
+	{
+		auto* R=Red();
+		if(!R) return;
+		if(Manda()) { if(R->FondoGiro!=Fondo) { R->FondoGiro=Fondo; R->ForceNetUpdate(); } }
+		else if(Util.Ajeno()) Fondo=R->FondoGiro;
+		else if(Fondo!=R->FondoGiro && K->Reloj-CambioFondo>.9f) { Fondo=R->FondoGiro; PuntoFondo=Yo()->GetActorLocation(); }
 	}
 	void Correr(float Dt)
 	{
-		if(RestaFondo<=0) return;
-		RestaFondo-=Dt;
-		if(RestaFondo<=0 || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas()>=2) { Frenar(); return; }
+		AcordarFondo();
+		if(K->Movimiento) K->Movimiento->bFondo=Rapido();
+		if(!Rapido()) { PuntoFondo=Yo()->GetActorLocation(); return; }
+		// Mientras se mueve vale su posicion. Parado no hace falta, y tras un traslado del anfitrion Confiar espera un segundo.
+		if(FEstadoVado::EnOtroEquipo(K) && (Yo()->GetVelocity().Size()>50. || !Yo()->GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero())) Red()->Confiar();
 		// Todo lo recorrido desde el cuadro anterior: con un tiron pasaria de largo sin rozar. Un traslado no cuenta.
 		const FVector Ahora=Yo()->GetActorLocation(), Antes=FVector::Dist(Ahora,PuntoFondo)<700. ? PuntoFondo : Ahora;
 		PuntoFondo=Ahora;
@@ -871,6 +941,7 @@ struct FEstadoGiro
 		Girar(Dt);
 		Separar();
 		Cargar(Dt);
+		Orbitar(Dt);
 		if(!K->EstaMuerto()) Estela(Dt);
 		Pintar(Dt);
 		if(!Red()) return;
@@ -885,7 +956,7 @@ struct FEstadoGiro
 	void AvanzarAjeno(float Dt)
 	{
 		if(K->EstaMuerto()) Cortar();
-		RestaFondo=FMath::Max(0.f,RestaFondo-Dt);
+		AcordarFondo();
 		if(Lanza!=ELanza::Nada)
 		{
 			TiempoLanza+=Dt;
@@ -904,6 +975,7 @@ struct FEstadoGiro
 		SeguirVortice();
 		Girar(Dt);
 		Cargar(Dt);
+		Orbitar(Dt);
 		if(!K->EstaMuerto()) Estela(Dt);
 		Pintar(Dt);
 	}
@@ -926,15 +998,18 @@ struct FEstadoGiro
 		case ETrazo::Sonido: if(const TCHAR* N=Ruido(T.Cual)) AudioJE::Mundo(Yo(),N,T.Lugar,T.A); break;
 		case ETrazo::Descarga: Descarga(T.Lugar,FVector(T.Lugar)+FVector(T.Frente)*FMath::Min(T.A,2000.f),T.B,T.C); break;
 		case ETrazo::Estalla: Estallar(T.Lugar,T.A); break;
-		case ETrazo::Fondo: RestaFondo=GiroJE::Fondo; Arrancar(); break;
-		case ETrazo::FinFondo: RestaFondo=0; break;
+		case ETrazo::Fondo: Arrancar(); break;
 		case ETrazo::Imagen: Reflejar(T.Lugar); break;
 		}
 	}
 	void Acciones(bool Libre,int32 Manos,bool Golpe,bool NuevoGolpe,bool Fuerte,bool Copia,bool Corre,bool Remolino)
 	{
 		if(!Libre || Manos>=2) { Serie=Pedido=false; return; }
-		if(!Manos && Corre && K->CdPaso<=0 && !Ocupa()) Soltarse();
+		if(Corre && K->CdPaso<=0)
+		{
+			if(Fondo) { Frenar(); K->CdPaso=GiroJE::PausaFondo; Fiar(1.f); Sonar(TEXT("Filo_Salida"),Pecho(),.5f); Anotar(TEXT("fondo"),0); }
+			else if(!Manos && !Ocupa()) Soltarse();
+		}
 		if(!Manos && Copia && K->CdHumo<=0 && !Ocupa()) Dejar();
 		const bool Pronto=K->Ocupado<=0 && !Ocupa();
 		if(!Manos && Pronto)
@@ -965,6 +1040,7 @@ struct FEstadoGiro
 		for(auto& C:Chispas) { C.Vida=0; if(C.Pieza.IsValid()) C.Pieza->SetVisibility(false); }
 		for(auto& A:Anillos) { A.Vida=0; if(A.Pieza.IsValid()) A.Pieza->SetVisibility(false); }
 		for(auto& V:Varas) if(V.IsValid()) V->SetVisibility(false);
+		for(auto& T:Tambores) if(T.IsValid()) T->SetVisibility(false);
 		Pintura.Reset();
 		Rastro.Reset();
 		Carga=Dorado=0;
@@ -977,4 +1053,5 @@ void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos)
 	else if(bGiro && EstadoGiro) EstadoGiro->VerTrazos(Trazos);
 }
 bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro); }
+bool UKitFilo::AFondoGiro() const { return bGiro && EstadoGiro && EstadoGiro->Fondo; }
 float UKitFilo::TamboresGiro() const { return bGiro && EstadoGiro ? EstadoGiro->Carga : 0.f; }

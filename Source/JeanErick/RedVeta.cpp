@@ -1027,6 +1027,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,Papel);
 	DOREPLIFETIME(AExploradorVeta,PuertasVado);
 	DOREPLIFETIME(AExploradorVeta,VorticeGiro);
+	DOREPLIFETIME(AExploradorVeta,FondoGiro);
 	DOREPLIFETIME(AExploradorVeta,Latido);
 	DOREPLIFETIME_CONDITION(AExploradorVeta,EsperasVado,COND_OwnerOnly);
 	DOREPLIFETIME(AExploradorVeta,Salud);
@@ -1186,6 +1187,7 @@ void AExploradorVeta::LlegoVado_Implementation(uint8 Salto)
 	if(!EsperaSalto || Salto!=SaltoVado) return;
 	EsperaSalto=false;
 	Holgar(.4f,true);
+	FinCruce=GetWorld()->GetTimeSeconds()+.4f;
 }
 
 void AExploradorVeta::Trasladar(const FVector& Destino,const FVector& Suelo,bool Caida,float Giro)
@@ -1213,6 +1215,18 @@ void AExploradorVeta::Desconfiar()
 	EsperaSalto=false;
 	if(auto* M=IsValid(Cuerpo) ? Cuerpo->GetCharacterMovement() : nullptr)
 		M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=false;
+}
+
+void AExploradorVeta::Confiar()
+{
+	const float Ahora=GetWorld()->GetTimeSeconds();
+	if(!EsperaSalto && Ahora>SinConfiar && FinHolgura<Ahora+.2f) Holgar(.4f,true);
+}
+
+void AExploradorVeta::Trasladado()
+{
+	Desconfiar();
+	SinConfiar=GetWorld()->GetTimeSeconds()+1.f;
 }
 
 void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantize Enemigo)

@@ -15,6 +15,7 @@
 #include "InputActionValue.h"
 #include "JeanErick.h"
 #include "InterfazJE.h"
+#include "RedVeta.h"
 
 AJeanErickCharacter::AJeanErickCharacter()
 {
@@ -159,6 +160,14 @@ void AJeanErickCharacter::OnMovementModeChanged(EMovementMode Anterior,uint8 Per
 	GraciaHasta=Anterior==MOVE_Walking && GetCharacterMovement()->IsFalling() && GetVelocity().Z<=0
 		? GetWorld()->GetTimeSeconds()+0.10 : -1.0;
 	if (GetCharacterMovement()->MovementMode==MOVE_None) SaltoPendienteHasta=-1;
+}
+
+void AJeanErickCharacter::TeleportSucceeded(bool Ensayo)
+{
+	Super::TeleportSucceeded(Ensayo);
+	// En patrulla, los pasos que el invitado dio antes del traslado no deben devolverlo a donde estaba.
+	if (Ensayo || !HasAuthority()) return;
+	if (const auto* Kit=FindComponentByClass<UKitFilo>(); Kit && Kit->Explorador.IsValid()) Kit->Explorador->Trasladado();
 }
 
 void AJeanErickCharacter::CheckJumpInput(float Dt)

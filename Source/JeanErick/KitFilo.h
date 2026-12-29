@@ -225,6 +225,8 @@ public:
 	bool EsGiro() const { return bGiro; }
 	/** Tambores encendidos de Giro, 0 a 6. */
 	float TamboresGiro() const;
+	/** A fondo encendido con la C. Sigue asi hasta que se vuelve a pulsar. */
+	bool AFondoGiro() const;
 	/** Lanza, quiebro, taladro y vortice de Giro usan el clip de cuerpo entero aunque se mueva. */
 	bool CuerpoEnteroGiro() const;
 	bool EsFilo() const { return !bArcher && !bVado && !bGiro; }
@@ -436,6 +438,7 @@ private:
 	friend class UInterfazJE;
 	friend class ANaveTiendaBlockout;
 	friend class AExploradorVeta;
+	friend class AJeanErickCharacter;
 	TWeakObjectPtr<class AExploradorVeta> Explorador;
 	uint8 EntradaRed=0;
 	uint8 EsperandoSoltarRed=0;

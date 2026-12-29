@@ -104,7 +104,19 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	En(4.8f,[Mirar](){Mirar(FVector(300,-130,110),FVector(0,0,92));});
 	En(5.5f,[Foto](){Foto(TEXT("G01_frente"));});
 	En(5.55f,[Mirar](){Mirar(FVector(-260,-190,130),FVector(0,0,95));});
-	En(5.9f,[Foto,Kit,Verificar](){Foto(TEXT("G02_espalda"));Verificar(TEXT("tambores_apagados"),Kit()->TamboresGiro()<1,Kit()->TamboresGiro());});
+	En(5.9f,[Foto,Kit,Verificar](){Foto(TEXT("G02_espalda"));Verificar(TEXT("tambores_apagados"),Kit()->TamboresGiro()<1,Kit()->TamboresGiro());
+		// Sueltos y repartidos a su alrededor.
+		int32 N=0;
+		FVector Suma=FVector::ZeroVector;
+		double Cerca=1e9, Largo=0;
+		TArray<UStaticMeshComponent*> Piezas;
+		Kit()->Personaje()->GetComponents(Piezas);
+		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName()==TEXT("SM_GiroTambor") && M->IsVisible())
+		{
+			const FVector D=M->GetComponentLocation()-Kit()->Personaje()->GetActorLocation();
+			++N; Suma+=D; Cerca=FMath::Min(Cerca,D.Size2D()); Largo=FMath::Max(Largo,D.Size2D());
+		}
+		Verificar(TEXT("tambores_flotan"),N==6 && Cerca>50 && Largo<130 && Suma.Size2D()<60,Cerca);});
 	// Correr enciende los tambores.
 	En(6.f,[Mirar](){Mirar(FVector(620,-470,115),FVector(620,0,90));});
 	PulsarGiro(6.05f,EKeys::W,1.5f);
@@ -152,7 +164,10 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	En(16.5f,[Situar,Mirar,Limpiar](){Limpiar();Situar();Mirar(FVector(-330,-230,170),FVector(260,0,90));});
 	PulsarGiro(16.55f,EKeys::W,.8f);
 	En(16.95f,[Foto](){Foto(TEXT("G11_fondo_espalda"));});
-	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_termina"),!Kit()->Movimiento->bFondo,1);});
+	// No se acaba solo: pasados mas de 4 s sigue, y la misma tecla lo apaga.
+	En(19.f,[Kit,Verificar](){Verificar(TEXT("fondo_sigue"),Kit()->AFondoGiro() && Kit()->Movimiento->bFondo && Kit()->CdPaso<=0,1);});
+	PulsarGiro(19.05f,EKeys::C);
+	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_se_apaga"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo,1);});
 	// Punta de lanza: cruza a los dos y gasta los tambores.
 	En(19.4f,[Situar,B,Tres,Mirar](){Situar();Tres(450,0);B->Otro->SetActorLocation(B->P+FVector(700,0,B->Otro->GetActorLocation().Z-B->P.Z));Mirar(FVector(430,-640,175),FVector(430,0,95));});
 	PulsarGiro(19.7f,EKeys::F);

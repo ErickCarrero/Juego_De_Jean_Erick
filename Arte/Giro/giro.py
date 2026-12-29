@@ -412,26 +412,6 @@ ACTUAL['morfo'] = None
 for i in range(3):
     rayo([ESTELA[0] + V((0, 0, .03 * i)), ESTELA[2] + V((.05 * (i - 1), 0, .05)), ESTELA[4] + V((.09 * (i - 1), .03, .05 * i))], .0060, i + 50, .05, 7, 1, 'head', morfo_estela)
 
-# ------------------------------------------------------------------------------------------------ arco con los seis tambores
-parte_('spine_04')
-C, R = marco((0, .285, 1.456), (0, 1, .06)), .565
-en = lambda g, r=R: C @ V((r * sin(math.radians(g)), r * cos(math.radians(g)), 0))
-DE_TAMBOR = []
-for s in (-1, 1):
-    tubo_([C @ V((0, -.09, -.05)), C @ V((s * .19, -.17, -.02)), en(s * 118, .47)], [.019, .016, .014], 'grafito', 12, linea=.7)
-    tubo_([en(s * g, .46) for g in range(24, 124, 8)], [.0125] * 3, 'grafito', 10, dens=2, linea=.7)
-    for i, g in enumerate((112, 72, 32)):
-        p = en(s * g)
-        u = p - en(s * g, .4)
-        tubo_([en(s * g, .45), en(s * g, .49)], [.017] * 2, 'cobre', 10, dens=2, linea=.6)
-        F = marco(p, V((0, -1, 0)) + u * .6)
-        DE_TAMBOR.append(F)
-        tambor(F, i * 2 + (1 if s < 0 else 2))
-for s in (-1, 1):
-    for a, b in ((112, 72), (72, 32)):
-        rayo([en(s * a, .625), en(s * (a + b) / 2, .68), en(s * b, .625)], .0052, a + s + 60, .042, 6, 1, 'spine_04')
-rayo([en(-32, .605), en(-10, .68), en(10, .68), en(32, .605)], .0052, 77, .045, 8, 1, 'spine_04')
-
 # ------------------------------------------------------------------------------------------------ vara y tambor sueltos
 parte_('root', None, 'Vara')                                                    # pararrayos corto, punta a +Z, origen en el puno
 tubo_([(0, 0, -.19), (0, 0, 0), (0, 0, .285)], [.0165, .0155, .0145], 'grafito', 14)
@@ -444,7 +424,7 @@ torno_([(.019, .271), (.048, .281), (.053, .295), (.048, .309), (.019, .318)], T
 torno_([(.021, .314), (.029, .342), (.019, .447), (.001, .570)], T(), 'luz', 4, linea=.7)
 for a in (0, pi):
     zigzag([giro(a) @ V(q) for q in ((.029, 0, .295), (.081, 0, .342), (.062, 0, .38), (.095, 0, .466))], .0125, 'amarillo', (0, 1, 0), .6)
-parte_('root', None, 'Tambor')                                                  # para lanzarlo o rodear al enemigo
+parte_('root', None, 'Tambor')                                                  # flotan seis alrededor del cuerpo: los mueve FEstadoGiro::Orbitar
 tambor(T(), 1)
 
 # ------------------------------------------------------------------------------------------------ armado
@@ -499,7 +479,5 @@ for g in ('Vara', 'Tambor'):
     bpy.ops.export_scene.fbx(filepath=str(D / (o.name + '.fbx')), use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', use_mesh_modifiers=False, bake_anim=False, colors_type='LINEAR', prioritize_active_color=True)
 for h, w in VARAS.items():
     print('VARA', h, [[round(x, 4) for x in r] for r in w])
-for i, w in enumerate(DE_TAMBOR):
-    print('TAMBOR', i, [[round(x, 4) for x in r] for r in w])
 pintura.estudio(D, A, ob, SUELTAS, VARAS)
 print('GIRO_OK')

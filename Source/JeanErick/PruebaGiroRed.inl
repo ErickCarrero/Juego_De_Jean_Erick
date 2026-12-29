@@ -159,6 +159,10 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		Verificar(TEXT("fondo_tambores"),KG->TamboresGiro()>5.5f,KG->TamboresGiro());
 		if(Manda) Verificar(TEXT("fondo_dana"),Quitado()>=15 && Quitado()<120,Quitado());
 	}
+	// Pasados mas de 4 s sigue a fondo en los dos equipos, y la misma tecla lo apaga.
+	if(En(40,19.98f)) { Verificar(TEXT("fondo_sigue"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("tambores_flotan"),Piezas(TEXT("SM_GiroTambor"))>=6,Piezas(TEXT("SM_GiroTambor"))); }
+	if(Actua && Entre(20.f,20.13f)) M|=8;
+	if(En(41,20.95f)) Verificar(TEXT("fondo_se_apaga"),!KG->AFondoGiro(),1);
 	// Imagen.
 	auto Copias=[&]()
 	{

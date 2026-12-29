@@ -938,7 +938,7 @@ struct FEstadoVado
 			FCruce* Marca=Cruces.FindByPredicate([Otro](const FCruce& X){return X.Quien.Get()==Otro;});
 			// Quien acaba de cruzar tiene que salir del marco antes de poder volver.
 			// Por red su posicion aun se esta poniendo al dia tras el salto: todavia no cuenta como salir.
-			if(En==INDEX_NONE) { if(Marca && !(Otro->Explorador.IsValid() && Otro->Explorador->FinHolgura>0)) Marca->Dentro=false; continue; }
+			if(En==INDEX_NONE) { if(Marca && !(Otro->Explorador.IsValid() && (Otro->Explorador->EsperaSalto || Mundo()->GetTimeSeconds()<Otro->Explorador->FinCruce))) Marca->Dentro=false; continue; }
 			if(Marca && Marca->Dentro) continue;
 			const FVector Otra=CentroPuerta[1-En], Antes=C->GetActorLocation();
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(VadoCruce),false,C);

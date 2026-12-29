@@ -2,9 +2,9 @@
 
 ![Giro](Giro_vistas.jpg)
 
-Velocista (PROVISIONAL: nombre, habilidades y cifras). Fred aprobó el aspecto el 28 de diciembre de 2026; compara siempre con [la lámina](Giro_lamina.jpg). Ya está en Unreal ([fotos](Giro_unreal.jpg)).
+Velocista (PROVISIONAL: nombre, habilidades y cifras). Fred aprobó el aspecto el 28 de diciembre de 2026; compara siempre con [la lámina](Giro_lamina.jpg), salvo los tambores: desde el 29 de diciembre flotan sueltos, sin arco en la espalda, por pedido de Fred. Ya está en Unreal ([fotos](Giro_unreal.jpg)).
 
-**Idea:** una tormenta que aprendió a correr. Dentro no hay nadie: bobinas de cobre y una armadura de templo sujetan el relámpago, por eso la cintura y los codos están abiertos. La cara es una sola línea de rayo. Los seis tambores de la espalda se encienden al correr y enseñan a todo el equipo cuánta fuerza tiene guardada. A máxima velocidad el azul pasa a dorado. Su arma son dos pararrayos cortos que se unen en una lanza doble.
+**Idea:** una tormenta que aprendió a correr. Dentro no hay nadie: bobinas de cobre y una armadura de templo sujetan el relámpago, por eso la cintura y los codos están abiertos. La cara es una sola línea de rayo. Los seis tambores flotan sueltos a su alrededor, se encienden al correr y enseñan a todo el equipo cuánta fuerza tiene guardada. A máxima velocidad el azul pasa a dorado. Su arma son dos pararrayos cortos que se unen en una lanza doble.
 
 Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 
@@ -25,10 +25,10 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 | `fotos.py` | Fotos dentro de Unreal, sin compilar |
 | `SKM_Giro.fbx` | Cuerpo con el esqueleto común de 126 huesos y las formas `Caida`, `Vuelo`, `Sesgo` y `Onda`. Ranuras `Giro`, `Linea`, `Niebla` y `Rayo` |
 | `SM_GiroVara.fbx` | Una vara. Punta a +Z y origen en el puño. Se usa dos veces; `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |
-| `SM_GiroTambor.fbx` | Un tambor suelto para lanzarlo o rodear al enemigo. En el cuerpo ya están los seis |
+| `SM_GiroTambor.fbx` | Un tambor. En el juego seis copias flotan alrededor (`GiroJE::Flota`); el cuerpo ya no lleva ninguno |
 
 En `Niebla` el rojo de vértice es la opacidad. En `Rayo` es 1 en el núcleo y 0 en el halo.
-`T_Giro_Luz`: R encendido, G número de tambor (1 a 6, dividido entre 6), B dibujo del parche. Un tambor va encendido si `Carga` (0 a 6) llega a su número.
+`T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Un tambor va encendido si `Carga` llega a su número: el juego pone 6 o 0 en cada copia.
 
 ## Regenerar
 

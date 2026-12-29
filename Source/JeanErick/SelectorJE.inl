@@ -73,10 +73,10 @@ namespace
 			 TEXT("2 usos   /   3,8 m"),TEXT("INVULNERABILIDAD"),
 			 TEXT("En tierra. Se desliza en la dirección de marcha tan rápido que solo se ve el rayo. Puedes usarlo dos veces seguidas y cada uso se repone solo."),
 			 TEXT("El primero te saca del golpe y el segundo te devuelve a la espalda del rival.")},
-			{TEXT("G_Fondo"),TEXT("A fondo"),TEXT("Corre al máximo y enciende todo."),FString::Printf(TEXT("%.0f s"),RecargaFondo),
-			 JE_FORMATO("%.0f por roce   /   %.1f m/s", "%.0f per touch   /   %.1f m/s",DanoFondo,VelFondo/100),TEXT("VELOCIDAD   ·   4 s"),
-			 TEXT("Durante 4 s corre a 13,5 m/s con los seis tambores encendidos y el relámpago dorado. Atraviesa a los enemigos y les da una descarga."),
-			 TEXT("Puedes golpear, quebrar y usar todo lo demás mientras dura.")},
+			{TEXT("G_Fondo"),TEXT("A fondo"),TEXT("Se enciende y se apaga cuando quieras."),TEXT("Libre"),
+			 JE_FORMATO("%.0f por roce   /   %.1f m/s", "%.0f per touch   /   %.1f m/s",DanoFondo,VelFondo/100),TEXT("VELOCIDAD   ·   SIN LÍMITE"),
+			 TEXT("Corre a 13,5 m/s con el relámpago dorado hasta que vuelvas a pulsar la misma tecla. Enciende los tambores enseguida, atraviesa a los enemigos y les da una descarga."),
+			 TEXT("Úsala para cruzar la mina o en plena pelea: puedes golpear, quebrar y usar todo lo demás.")},
 			{TEXT("G_Vortice"),TEXT("Vórtice"),TEXT("Corre en círculo alrededor de un enemigo."),FString::Printf(TEXT("%.0f s"),RecargaVortice),
 			 JE_FORMATO("%.0f por pulso   /   %.0f", "%.0f per pulse   /   %.0f",PulsoVortice,DanoVortice),TEXT("ATRACCIÓN   ·   7 m"),
 			 TEXT("Rodea al enemigo de la mira durante 1,6 s, lo levanta y arrastra a los demás hacia el centro. Al final cae un rayo que daña y aturde a todos. Los jefes no se levantan."),
@@ -87,8 +87,8 @@ namespace
 			 TEXT("Salta desde una pasarela para abrir la pelea. Comparte recarga con Punta de lanza.")},
 			{TEXT("G_Rebufo"),TEXT("Tambores"),TEXT("Correr enciende los seis tambores."),TEXT("Siempre"),
 			 JE_FORMATO("+%.0f %% por tambor", "+%.0f%% per drum",100*PorTambor),TEXT("HASTA   +30 %"),
-			 TEXT("Los tambores de la espalda se encienden al correr y se apagan si pasas 3 s sin correr. Cada uno sube el daño de tus ataques."),
-			 TEXT("Míralos en su espalda. Con los seis encendidos, usa Punta de lanza.")}
+			 TEXT("Los tambores que flotan a su alrededor se encienden al correr y se apagan si pasas 3 s sin correr. Cada uno sube el daño de tus ataques."),
+			 TEXT("Míralos a su alrededor. Con los seis encendidos, usa Punta de lanza.")}
 			};
 		}
 		using namespace Tempestad;

@@ -31,10 +31,10 @@ namespace GiroJE
 	constexpr float Quiebro=.17f;
 	constexpr float LargoQuiebro=380.f;
 	constexpr float RecargaQuiebro=1.5f;
-	constexpr float Fondo=4.f;
 	constexpr float VelFondo=1350.f;
 	constexpr float DanoFondo=18.f;
-	constexpr float RecargaFondo=12.f;
+	/** A fondo se enciende y se apaga con la misma tecla y no se acaba. Solo hay una pausa entre pulsaciones. */
+	constexpr float PausaFondo=.4f;
 	constexpr float Vortice=1.6f;
 	constexpr float AlcanceVortice=900.f;
 	constexpr float RadioVortice=700.f;
@@ -51,5 +51,12 @@ namespace GiroJE
 	{
 		return Derecha ? FTransform(FMatrix(FVector(-.6836,.1360,.7171),FVector(.5907,-.4740,.6530),FVector(.4287,.8700,.2437),FVector(-50.78,21.03,95.34)))
 			: FTransform(FMatrix(FVector(.6836,.1360,.7171),FVector(.5907,.4740,-.6530),FVector(-.4287,.8700,.2437),FVector(50.78,21.03,95.34)));
+	}
+	/** Sitio de un tambor flotando alrededor del cuerpo, desde los pies y con el frente en +Y como la malla. Baja por delante y sube por detras. */
+	inline FTransform Flota(int32 I,float Vuelta,float Tiempo,float Radio)
+	{
+		const float A=Vuelta+I*PI/3.f, C=FMath::Cos(A), S=FMath::Sin(A);
+		const FVector Frente(C,S,.16f*FMath::Sin(Tiempo*1.3f+I*1.7f));
+		return FTransform(FRotationMatrix::MakeFromZX(Frente,FVector::UpVector).ToQuat(),FVector(Radio*C,Radio*S,116.f-26.f*S+5.f*FMath::Sin(Tiempo*1.9f+I*2.1f)));
 	}
 }

@@ -18,6 +18,16 @@ for a, b in (("Path(__file__).resolve().parent", "Path(%r)" % str(AQUI)), ('Vado
              ('(.006, .045, .05)', '(.010, .016, .060)'), ('(.02, .42, .37)', '(.05, .20, .75)'), ('(.42, .13, .03)', '(.80, .40, .02)'), ('((0, 0, 163))', '((0, 4, 172))'), ('66 * u, 2000', '88 * u, 2000')):
     assert a in s, a
     s = s.replace(a, b)
+# dos tambores flotando a los lados de la cabeza
+a = "    cam = bpy.data.objects.new('Retrato'"
+assert s.count(a) == 1
+s = s.replace(a, '''    for x, z, g in ((41, 151, .25), (-43, 178, -.5)):
+        o = bpy.data.objects['SM_GiroTambor'].copy()
+        s.collection.objects.link(o)
+        o.hide_render = False
+        o.hide_set(False)
+        o.location, o.rotation_mode, o.rotation_euler = (x, 14, z), 'XYZ', (math.pi / 2, 0, g)
+''' + a)
 exec(compile(s, str(ref), 'exec'))
 
 

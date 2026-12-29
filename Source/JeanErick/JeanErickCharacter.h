@@ -88,6 +88,7 @@ public:
 	virtual bool CanJumpWhileFalling() const override;
 	virtual void OnMovementModeChanged(EMovementMode Anterior, uint8 Personalizado=0) override;
 	virtual void CheckJumpInput(float DeltaTime) override;
+	virtual void TeleportSucceeded(bool bIsATest) override;
 private:
 	double GraciaHasta = -1;
 	double SaltoPendienteHasta = -1;

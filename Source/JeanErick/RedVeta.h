@@ -126,6 +126,8 @@ public:
 	UPROPERTY(Replicated) FPuertasVado PuertasVado;
 	uint8 PuertasVistas=0;
 	UPROPERTY(Replicated) FVorticeGiro VorticeGiro;
+	/** Giro va a fondo hasta que vuelva a pulsar la C. */
+	UPROPERTY(Replicated) bool FondoGiro=false;
 	/** Hora del servidor en que vuelven las teclas C, F, clic derecho y R de Vado o de Giro. */
 	UPROPERTY(Replicated) FVector4f EsperasVado=FVector4f(0,0,0,0);
 	TArray<FTrazoVado> TrazosVado;
@@ -146,7 +148,14 @@ public:
 	void Holgar(float Segundos,bool Creer);
 	/** Solo el anfitrion. Vuelve a mandar el: antes de cambiar de zona, o los pasos de antes devolverian al invitado a donde estaba. */
 	void Desconfiar();
+	/** Solo el anfitrion. Alarga la confianza cuadro a cuadro mientras Giro corre a fondo, sin acortar una mayor ni pisar un traslado. */
+	void Confiar();
+	/** Solo el anfitrion. Lo llama el personaje cada vez que TeleportTo lo mueve. */
+	void Trasladado();
 	float FinHolgura=0;
+	float SinConfiar=0;
+	/** Hasta aqui el invitado aun se esta poniendo al dia tras cruzar un portal. */
+	float FinCruce=0;
 	uint8 SaltoVado=0;
 	bool EsperaSalto=false;
 	UPROPERTY(ReplicatedUsing=AlCambiarSalud) float Salud=100;

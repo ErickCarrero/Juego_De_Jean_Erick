@@ -97,7 +97,7 @@ def estudio(carpeta, A, ob, sueltas, varas):
     sueltas['Tambor'].location = (130, 0, 60)
     sueltas['Tambor'].hide_render = True
     sueltas['Tambor'].hide_set(True)
-    linea_vista(piezas)
+    linea_vista(piezas + [sueltas['Tambor']])
     for n in list(bpy.data.materials):
         if n.name.startswith('H_') or n.name == 'Horno':
             bpy.data.materials.remove(n)
