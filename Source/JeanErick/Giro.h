@@ -33,8 +33,8 @@ namespace GiroJE
 	constexpr float RecargaQuiebro=1.5f;
 	constexpr float VelFondo=1350.f;
 	constexpr float DanoFondo=18.f;
-	/** A fondo se enciende y se apaga con la misma tecla y no se acaba. Solo hay una pausa entre pulsaciones. */
-	constexpr float PausaFondo=.4f;
+	constexpr float DuraFondo=4.f;
+	constexpr float RecargaFondo=12.f;
 	constexpr float Vortice=1.6f;
 	constexpr float AlcanceVortice=900.f;
 	constexpr float RadioVortice=700.f;

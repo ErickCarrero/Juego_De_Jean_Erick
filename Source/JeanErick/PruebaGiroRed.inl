@@ -28,7 +28,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 			if(It->GetWorld()==GetWorld() && It->IsRegistered() && It->IsVisible() && It->GetStaticMesh() && It->GetStaticMesh()->GetName().StartsWith(Nombre)) ++N;
 		return N;
 	};
-	if(Manda && Inicio>=0 && Hora-Inicio>48.f)
+	if(Manda && Inicio>=0 && Hora-Inicio>44.5f)
 	{
 		// El invitado ya salió. Si era Giro, no debe quedar nada suyo.
 		const int32 Restos=Suyo ? 0 : Piezas(TEXT("SM_Giro"));
@@ -175,10 +175,9 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		Verificar(TEXT("fondo_carga"),KG->CargaGiro()>5.5f,KG->CargaGiro());
 		if(Manda) Verificar(TEXT("fondo_dana"),Quitado()>=15 && Quitado()<120,Quitado());
 	}
-	// Pasados mas de 4 s sigue a fondo en los dos equipos, y la misma tecla lo apaga.
-	if(En(40,19.98f)) { Verificar(TEXT("fondo_sigue"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("sin_tambores"),Piezas(TEXT("SM_GiroTambor"))==0,Piezas(TEXT("SM_GiroTambor"))); }
-	if(Actua && Entre(20.2f,20.33f)) M|=8;
-	if(En(41,20.95f)) Verificar(TEXT("fondo_se_apaga"),!KG->AFondoGiro(),1);
+	// Dura 4 s en los dos equipos y despues queda la recarga.
+	if(En(40,18.9f)) { Verificar(TEXT("fondo_dura"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("sin_tambores"),Piezas(TEXT("SM_GiroTambor"))==0,Piezas(TEXT("SM_GiroTambor"))); }
+	if(En(41,20.45f)) Verificar(TEXT("fondo_termina"),!KG->AFondoGiro() && (KG->CdPaso>6 || (!Manda && !Actua)),KG->CdPaso);
 	// Imagen.
 	auto Copias=[&]()
 	{
@@ -211,24 +210,26 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(30,29.6f)) Verificar(TEXT("vortice_sin_blanco"),Fuera()<25,Fuera());
 	if(Actua && Entre(30.f,30.8f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
 	if(En(31,30.9f)) Verificar(TEXT("camina_despues"),Donde().X>200,Donde().X);
-	// A fondo durante mas de 10 s, y un TeleportTo del anfitrion sin avisar no se deshace aunque siga encendido.
+	// Un TeleportTo del anfitrion sin avisar, en plena carrera a fondo, no se deshace.
 	if(En(36,31.4f)) Situar();
 	if(Actua && Entre(31.9f,32.05f)) M|=8;
-	if(Actua && Entre(32.2f,33.5f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
-	if(Actua && Entre(36.5f,41.2f)) Cuerpo->AddMovementInput(t<38.f ? FVector::BackwardVector : FVector::ForwardVector);
-	if(En(37,39.f)) Verificar(TEXT("fondo_sin_limite"),KG->AFondoGiro() && KG->CargaGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
-	if(Manda && En(38,40.f)) Suyo->Cuerpo->TeleportTo(P+FVector(-3000,900,Medio),FRotator::ZeroRotator,false,true);
-	if(En(39,41.3f)) Verificar(TEXT("traslado_se_queda"),FMath::Abs(Donde().Y-900)<140 && Donde().X<-600,Donde().Y);
+	if(Actua && Entre(32.2f,35.f)) Cuerpo->AddMovementInput(FVector::ForwardVector);
+	if(En(37,33.7f)) Verificar(TEXT("fondo_otra_vez"),KG->AFondoGiro() && KG->CargaGiro()>5.5f && Suyo->Cuerpo->GetVelocity().Size2D()>1150,Suyo->Cuerpo->GetVelocity().Size2D());
+	if(Manda && En(38,34.f)) Suyo->Cuerpo->TeleportTo(P+FVector(-3000,900,Medio),FRotator::ZeroRotator,false,true);
+	if(En(39,35.3f)) Verificar(TEXT("traslado_se_queda"),FMath::Abs(Donde().Y-900)<140 && Donde().X<-600,Donde().Y);
 	// Muere corriendo a fondo: se apaga todo.
-	if(Manda && En(32,43.f)) { KG->FijarVida(0); KG->Morir(); }
-	if(En(33,44.5f))
+	if(En(42,37.4f)) Situar();
+	if(Actua && Entre(38.4f,38.55f)) M|=8;
+	if(En(43,39.3f)) Verificar(TEXT("fondo_antes_de_morir"),KG->AFondoGiro(),1);
+	if(Manda && En(32,39.5f)) { KG->FijarVida(0); KG->Morir(); }
+	if(En(33,41.f))
 	{
 		const int32 N=Piezas(TEXT("SM_GiroChispa"))+Piezas(TEXT("SM_GiroAnillo"))+Copias();
 		Verificar(TEXT("muerte_apaga"),N==0 && !KG->AFondoGiro(),N);
 		Verificar(TEXT("tirones"),MayorSalto<100,MayorSalto);
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED_FIN ok=%d casos=%d errores=%d autoridad=%d actua=%d tirones=%d"),!Errores,Casos,Errores,Manda,Actua,Saltos);
 	}
-	if(!Manda && En(34,45.3f)) GEngine->Exec(GetWorld(),TEXT("quit"));
+	if(!Manda && En(34,41.8f)) GEngine->Exec(GetWorld(),TEXT("quit"));
 	PC->SetControlRotation(Actua ? FRotator(Cabeceo,0,0) : FRotator(-8,38,0));
 	// Una corrección se ve como ida y vuelta en dos cuadros. Cuenta lo que queda desplazado, no el intermedio.
 	const FVector Aqui=Cuerpo->GetActorLocation();
@@ -239,13 +240,13 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	DtAntes=DtAhora;
 	VelAntes=VelAhora;
 	// En los tramos rectos hacia +X no se retrocede nunca, ni un cuadro.
-	if(Actua && (Entre(8.f,8.9f) || Entre(13.6f,14.4f) || Entre(16.f,17.5f) || Entre(38.6f,39.5f)) && Aqui.X<Antes.X-30)
+	if(Actua && (Entre(8.f,8.9f) || Entre(13.6f,14.4f) || Entre(16.f,17.5f) || Entre(32.6f,33.7f)) && Aqui.X<Antes.X-30)
 	{
 		++Saltos;
 		MayorSalto=FMath::Max(MayorSalto,1000.f);
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED tiron atras=%.0f t=%.2f"),Antes.X-Aqui.X,t);
 	}
-	if(Entre(7.9f,9.05f) || Entre(13.3f,14.6f) || Entre(15.7f,19.9f) || Entre(25.9f,28.2f) || Entre(38.4f,39.5f))
+	if(Entre(7.9f,9.05f) || Entre(13.3f,14.6f) || Entre(15.7f,19.9f) || Entre(25.9f,28.2f) || Entre(32.4f,33.7f))
 	{
 		if(Dudoso>0)
 		{

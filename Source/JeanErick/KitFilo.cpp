@@ -3850,7 +3850,7 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 		Poner(EIconoHabilidadFilo::Fuerte,TEXT("Punta de lanza"),IAFuerte,CdPicada,Enfriamiento(GiroJE::RecargaLanza),false);
 		Poner(EIconoHabilidadFilo::Guardia,TEXT("Imagen"),IAGuardia,CdHumo,Enfriamiento(GiroJE::RecargaImagen),EstadoGiro && EstadoGiro->RestaImagen>0);
 		Poner(EIconoHabilidadFilo::Esquivar,TEXT("Doble quiebro"),IAEsquivar,CdEsquivar>.07f ? CdEsquivar : 0.f,GiroJE::RecargaQuiebro,false);
-		Poner(EIconoHabilidadFilo::Paso,TEXT("A fondo"),IAPaso,CdPaso,GiroJE::PausaFondo,AFondoGiro());
+		Poner(EIconoHabilidadFilo::Paso,TEXT("A fondo"),IAPaso,CdPaso,Enfriamiento(GiroJE::RecargaFondo),AFondoGiro());
 		Poner(EIconoHabilidadFilo::Circulo,TEXT("Vórtice"),IACirculo,CdCirculo,Enfriamiento(GiroJE::RecargaVortice),EstadoGiro && EstadoGiro->TiempoVortice>=0);
 		Poner(EIconoHabilidadFilo::Picada,TEXT("Taladro"),IAFuerte,CdPicada,Enfriamiento(GiroJE::RecargaTaladro),false);
 	}

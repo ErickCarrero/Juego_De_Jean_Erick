@@ -225,7 +225,7 @@ public:
 	bool EsGiro() const { return bGiro; }
 	/** Carga de Giro, 0 a 6. */
 	float CargaGiro() const;
-	/** A fondo encendido con la C. Sigue asi hasta que se vuelve a pulsar. */
+	/** Va a fondo con la C. */
 	bool AFondoGiro() const;
 	/** Lanza, quiebro, taladro y vortice de Giro usan el clip de cuerpo entero aunque se mueva. */
 	bool CuerpoEnteroGiro() const;

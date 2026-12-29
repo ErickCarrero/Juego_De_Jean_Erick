@@ -43,9 +43,9 @@ struct FEstadoGiro
 	int32 Quiebros=2;
 	float Repone=0, FinQuiebro=0;
 	float ProximaChispa=0;
-	// A fondo: encendido hasta que se vuelve a pulsar.
+	// A fondo.
 	bool Fondo=false;
-	float CambioFondo=-9;
+	float RestaFondo=0, CambioFondo=-9;
 	FVector PuntoFondo=FVector::ZeroVector;
 	TMap<TWeakObjectPtr<AEnemigoJE>,float> Rozados;
 	// Punta de lanza.
@@ -82,8 +82,7 @@ struct FEstadoGiro
 	FVector Pie() const { return Yo()->GetActorLocation()-FVector(0,0,Yo()->GetSimpleCollisionHalfHeight()); }
 	bool Ocupa() const { return Lanza!=ELanza::Nada || Cae || TiempoVortice>=0; }
 	float Potencia() const { return 1.f+GiroJE::PorCarga*FMath::FloorToFloat(Carga+.01f); }
-	/** A fondo de verdad. Con una carga o de pasajero queda en pausa y sigue al soltarla. */
-	bool Rapido() const { return Fondo && !K->bPasajero && !K->bEmpujaCarga && K->ManosOcupadas()<2; }
+	bool Rapido() const { return Fondo; }
 	/** Lo lee UKitFilo para el tope de velocidad. El sprint a este factor da VelFondo. */
 	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : 1.f; }
 	AExploradorVeta* Red() const { return Util.Red(); }
@@ -272,8 +271,8 @@ struct FEstadoGiro
 	void Cargar(float Dt)
 	{
 		const float V=Yo()->GetVelocity().Size2D();
-		if(TiempoVortice>=0) { Carga=GiroJE::Cargas; SinCorrer=0; }
-		else if(V>430.f) { Carga=FMath::Min(GiroJE::Cargas,Carga+Dt*(Fondo && V>680.f ? 12.f : V>680.f ? 1.6f : .8f)); SinCorrer=0; }
+		if(Fondo || TiempoVortice>=0) { Carga=GiroJE::Cargas; SinCorrer=0; }
+		else if(V>430.f) { Carga=FMath::Min(GiroJE::Cargas,Carga+Dt*(V>680.f ? 1.6f : .8f)); SinCorrer=0; }
 		else if((SinCorrer+=Dt)>3.f) Carga=FMath::Max(0.f,Carga-Dt*.8f);
 		Dorado=FMath::FInterpTo(Dorado,Fondo || TiempoVortice>=0 ? 1.f : 0.f,Dt,9.f);
 		if(Dorado<.01f) Dorado=0;
@@ -322,16 +321,14 @@ struct FEstadoGiro
 	}
 	void Separar(bool Todos=false)
 	{
-		// A fondo no se acaba: suelta a los que ya quedaron lejos en vez de esperar a que se apague.
-		const bool Cruza=Lanza==ELanza::Cruza;
-		const float Margen=Rapido() ? 260.f : 6.f;
+		const bool Cruza=Lanza==ELanza::Cruza || Rapido();
 		for(int32 I=Atraviesa.Num()-1;I>=0;--I)
 		{
 			auto* E=Atraviesa[I].Get();
 			FVector P;
 			float R=0;
 			// Se vuelve a chocar con el cuando ya no hay ningun solape.
-			if(E && !Todos && FEstadoVado::Cuerpo(E,P,R) && (Cruza || FVector::Dist2D(P,Yo()->GetActorLocation())<R+Yo()->GetSimpleCollisionRadius()+Margen)) continue;
+			if(E && !Todos && FEstadoVado::Cuerpo(E,P,R) && (Cruza || FVector::Dist2D(P,Yo()->GetActorLocation())<R+Yo()->GetSimpleCollisionRadius()+6.f)) continue;
 			if(E) Yo()->GetCapsuleComponent()->IgnoreActorWhenMoving(E,false);
 			Atraviesa.RemoveAtSwap(I);
 		}
@@ -451,15 +448,16 @@ struct FEstadoGiro
 	void Soltarse()
 	{
 		Fondo=true;
+		RestaFondo=GiroJE::DuraFondo;
 		CambioFondo=K->Reloj;
 		PuntoFondo=Yo()->GetActorLocation();
-		K->CdPaso=GiroJE::PausaFondo;
+		K->CdPaso=K->Enfriamiento(GiroJE::RecargaFondo);
 		Rozados.Reset();
 		Fiar(1.f);
 		Arrancar();
 		Emitir(ETrazo::Fondo,0,Pecho());
 		Sonar(TEXT("Eclipse_Impulso"),Pecho(),.8f);
-		// Sin Evento.UsarHabilidad: no tiene recarga y activaria gratis los objetos que reaccionan a el.
+		K->Avisar(EtiquetasJE::Evento_UsarHabilidad);
 		Anotar(TEXT("fondo"),1);
 	}
 	void Arrancar()
@@ -471,6 +469,7 @@ struct FEstadoGiro
 	{
 		if(Fondo) CambioFondo=K->Reloj;
 		Fondo=false;
+		RestaFondo=0;
 		if(K->Movimiento) K->Movimiento->bFondo=false;
 	}
 	/** El anfitrion manda si va a fondo: una pulsacion perdida no deja a cada equipo con una idea distinta. */
@@ -480,13 +479,14 @@ struct FEstadoGiro
 		if(!R) return;
 		if(Manda()) { if(R->FondoGiro!=Fondo) { R->FondoGiro=Fondo; R->ForceNetUpdate(); } }
 		else if(Util.Ajeno()) Fondo=R->FondoGiro;
-		else if(Fondo!=R->FondoGiro && K->Reloj-CambioFondo>.9f) { Fondo=R->FondoGiro; PuntoFondo=Yo()->GetActorLocation(); }
+		else if(Fondo && !R->FondoGiro && K->Reloj-CambioFondo>.9f) Frenar();
 	}
 	void Correr(float Dt)
 	{
+		if(Fondo && ((RestaFondo-=Dt)<=0 || K->bPasajero || K->bEmpujaCarga || K->ManosOcupadas()>=2)) Frenar();
 		AcordarFondo();
-		if(K->Movimiento) K->Movimiento->bFondo=Rapido();
-		if(!Rapido()) { PuntoFondo=Yo()->GetActorLocation(); return; }
+		if(K->Movimiento) K->Movimiento->bFondo=Fondo;
+		if(!Fondo) return;
 		// Mientras se mueve vale su posicion. Parado no hace falta, y tras un traslado del anfitrion Confiar espera un segundo.
 		if(FEstadoVado::EnOtroEquipo(K) && (Yo()->GetVelocity().Size()>50. || !Yo()->GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero())) Red()->Confiar();
 		// Todo lo recorrido desde el cuadro anterior: con un tiron pasaria de largo sin rozar. Un traslado no cuenta.
@@ -962,11 +962,7 @@ struct FEstadoGiro
 	void Acciones(bool Libre,int32 Manos,bool Golpe,bool NuevoGolpe,bool Fuerte,bool Copia,bool Corre,bool Remolino)
 	{
 		if(!Libre || Manos>=2) { Serie=Pedido=false; return; }
-		if(Corre && K->CdPaso<=0)
-		{
-			if(Fondo) { Frenar(); K->CdPaso=GiroJE::PausaFondo; Fiar(1.f); Sonar(TEXT("Filo_Salida"),Pecho(),.5f); Anotar(TEXT("fondo"),0); }
-			else if(!Manos && !Ocupa()) Soltarse();
-		}
+		if(!Manos && Corre && K->CdPaso<=0 && !Ocupa()) Soltarse();
 		if(!Manos && Copia && K->CdHumo<=0 && !Ocupa()) Dejar();
 		const bool Pronto=K->Ocupado<=0 && !Ocupa();
 		if(!Manos && Pronto)

@@ -126,7 +126,7 @@ public:
 	UPROPERTY(Replicated) FPuertasVado PuertasVado;
 	uint8 PuertasVistas=0;
 	UPROPERTY(Replicated) FVorticeGiro VorticeGiro;
-	/** Giro va a fondo hasta que vuelva a pulsar la C. */
+	/** Giro va a fondo. Lo decide el anfitrion. */
 	UPROPERTY(Replicated) bool FondoGiro=false;
 	/** Hora del servidor en que vuelven las teclas C, F, clic derecho y R de Vado o de Giro. */
 	UPROPERTY(Replicated) FVector4f EsperasVado=FVector4f(0,0,0,0);

@@ -20,7 +20,7 @@ Pedido por Fred. Aprobó el aspecto el 28 de diciembre de 2026. Falta que Jean l
 | F en el aire | Taladro (Drill) | Cae girando y aturde alrededor |
 | Clic derecho | Imagen (Afterimage) | Deja un doble que atrae a los enemigos y estalla a los 2,5 s |
 | Q | Doble quiebro (Double Step) | Dos esquivas seguidas de 3,8 m |
-| C | A fondo (Full Throttle) | Se enciende y se apaga con la misma tecla, sin límite de tiempo ni recarga (pedido de Fred). Corre a 13,5 m/s, llena la carga enseguida, atraviesa enemigos y les da una descarga |
+| C | A fondo (Full Throttle) | 4 s a 13,5 m/s con las seis cargas; atraviesa enemigos y les da una descarga. Recarga de 12 s. El 29 de diciembre se probó sin límite y Fred pidió volver a esto |
 | R | Vórtice (Vortex) | Corre alrededor de un enemigo, lo levanta, arrastra a los demás y termina con un rayo |
 
 Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, el HUD y la ficha.
@@ -31,7 +31,7 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 - **Patrulla online:** el anfitrión decide daño, blancos y esperas. El invitado que juega a Giro adelanta gestos y tramos; mientras duran vale su posición (`Holgar`). Al compañero le llegan avisos cortos por el mismo canal de Vado (`FTrazoVado`, con el enum de `FEstadoGiro`) y su copia pinta los rayos. El Vórtice viaja como estado (`VorticeGiro`): si el anfitrión no lo confirma, el invitado lo suelta. En red la cápsula se frena con `Factor()` a cero, no apagando el movimiento.
 - **Traslados en patrulla:** mientras Giro corre a fondo vale la posición del invitado (`Confiar`, cuadro a cuadro). Todo `TeleportTo` del anfitrión avisa solo (`AJeanErickCharacter::TeleportSucceeded` → `Trasladado`) y durante un segundo vuelve a mandar él. Si mueves a un jugador con `SetActorLocation`, llama tú a `Trasladado()`: sin eso el invitado vuelve a donde estaba.
 - El Vórtice deja quieta la cápsula y mueve solo la malla alrededor del enemigo. Así la cámara no da vueltas y no puede atravesar paredes.
-- A fondo es `FEstadoGiro::Fondo`; usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. Con una carga o de pasajero queda en pausa. No envía `Evento.UsarHabilidad`: sin recarga activaría gratis los objetos. En patrulla el anfitrión manda con `AExploradorVeta::FondoGiro`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
+- A fondo es `FEstadoGiro::Fondo`; usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. Se corta con una carga o de pasajero. En patrulla el anfitrión manda con `AExploradorVeta::FondoGiro`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
 - **Si el anfitrión da un tirón:** un toque corto de tecla también cuenta (`PulsosNuevos`), la Punta de lanza mide desde donde se preparó y, al llegar una tecla, vale la posición del invitado (`Confiar`, salvo el segundo siguiente a un traslado).
 - La carga la pinta `Chispear` con los mismos rayos de siempre. Cada equipo calcula los suyos: no viajan por la red. `SM_GiroTambor` sigue en el repositorio, sin uso.
 - `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (600, 800 y 1350 cm/s) con la misma fase.
