@@ -90,6 +90,13 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		B->Vida=B->Rival->VidaActual();
 		B->Vida2=B->Otro->VidaActual();
 	};
+	auto VerDaga=[Kit,Verificar](const TCHAR* Caso,float Brillo,FLinearColor Color)
+	{
+		auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();
+		float V=-1; FLinearColor C;
+		const bool Si=D && D->Leer(V,C) && FMath::IsNearlyEqual(V,Brillo,.05f) && C.Equals(Color,.01f);
+		Verificar(Caso,Si,V);
+	};
 	auto Uno=[B](){return B->Vida-B->Rival->VidaActual();};
 	auto Dos=[B](){return B->Vida2-B->Otro->VidaActual();};
 	En(1.6f,[this,Ver](){if(Menu.IsValid()) Menu->VistaPersonaje=4;Ver(EPantallaMenu::Personajes);});
@@ -103,24 +110,69 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	En(4.6f,Situar);
 	En(4.8f,[Mirar](){Mirar(FVector(300,-130,110),FVector(0,0,92));});
 	En(5.5f,[Foto](){Foto(TEXT("G01_frente"));});
+	// Seis fotos en medio segundo: la energia tiene que cambiar en todas.
+	for(int32 I=0;I<6;++I) En(4.92f+I*.1f,[Foto,I](){Foto(*FString::Printf(TEXT("GE%d_energia"),I));});
 	En(5.55f,[Mirar](){Mirar(FVector(-260,-190,130),FVector(0,0,95));});
-	En(5.9f,[Foto,Kit,Verificar](){Foto(TEXT("G02_espalda"));Verificar(TEXT("sin_carga"),Kit()->CargaGiro()<1,Kit()->CargaGiro());
+	En(5.9f,[Foto,Kit,Verificar,VerDaga](){Foto(TEXT("G02_espalda"));Verificar(TEXT("sin_carga"),Kit()->CargaGiro()<1,Kit()->CargaGiro());
 		// Fred los quito: no queda ninguno a la vista.
 		int32 N=0;
 		TArray<UStaticMeshComponent*> Piezas;
 		Kit()->Personaje()->GetComponents(Piezas);
 		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName()==TEXT("SM_GiroTambor") && M->IsVisible()) ++N;
-		Verificar(TEXT("sin_tambores"),N==0,N);});
+		Verificar(TEXT("sin_tambores"),N==0,N);
+		int32 Hojas=0;
+		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Dagger")) && M->IsVisible()) ++Hojas;
+		Verificar(TEXT("dagas"),Hojas==6,Hojas);
+		auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();
+		Verificar(TEXT("daga_en_reposo"),D && !D->Trazando() && D->Poder()<=0,D ? D->Poder() : -1);
+		const auto* Hoja=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Personajes/Giro/Daga/SM_Dagger_Energy.SM_Dagger_Energy"));
+		const auto* Pie=Hoja ? Hoja->FindSocket(TEXT("Socket_TrailBase")) : nullptr;
+		const auto* Fin=Hoja ? Hoja->FindSocket(TEXT("Socket_TrailTip")) : nullptr;
+		Verificar(TEXT("daga_enganches"),Pie && Fin && FMath::IsNearlyEqual(Fin->RelativeLocation.Z-Pie->RelativeLocation.Z,33.9,.2),Pie && Fin ? Fin->RelativeLocation.Z-Pie->RelativeLocation.Z : -1);
+		VerDaga(TEXT("daga_12_azul"),12,FLinearColor(0,.65f,1));
+		// Llamada suelta: pasa a dorado y vuelve sola a los 2 s.
+		if(D) D->SetDaggerPowerUpState(true);});
+	En(6.4f,[Kit,Verificar,VerDaga](){auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_dorada"),D && D->Poder()>=1,D ? D->Poder() : -1);VerDaga(TEXT("daga_20_dorado"),20,FLinearColor(1,.78f,0));});
+	En(8.15f,[Kit,Verificar,VerDaga](){auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_vuelve_azul"),D && D->Poder()<=0,D ? D->Poder() : -1);VerDaga(TEXT("daga_12_vuelve"),12,FLinearColor(0,.65f,1));});
 	// Correr da carga.
 	En(6.f,[Mirar](){Mirar(FVector(620,-470,115),FVector(620,0,90));});
 	PulsarGiro(6.05f,EKeys::W,1.5f);
 	PulsarGiro(6.2f,EKeys::LeftShift,.1f);
 	En(7.05f,[Foto,Verificar,Kit](){Foto(TEXT("G03_carrera"));const float V=Kit()->Personaje()->GetVelocity().Size2D();Verificar(TEXT("corre"),V>450,V);});
 	En(7.5f,[Kit,Verificar](){Verificar(TEXT("correr_carga"),Kit()->CargaGiro()>.6f,Kit()->CargaGiro());});
+	// Pies: mientras uno apoya debe quedarse casi quieto, sin hundirse, corriendo y a fondo.
+	struct FPies { FVector Antes[2]; double T=-1; TArray<float> Resbala; float Bajo=1e9f; };
+	auto Medir=[&](const TCHAR* Caso,float Desde)
+	{
+		auto P=MakeShared<FPies>();
+		for(int32 I=0;I<=26;++I) En(Desde+I*.016f,[P,Kit,B]()
+		{
+			auto* C=Kit()->Personaje();
+			const double T=C->GetWorld()->GetTimeSeconds();
+			FVector Ahora[2];
+			for(int32 L=0;L<2;++L)
+			{
+				Ahora[L]=C->GetMesh()->GetBoneLocation(L ? TEXT("ball_r") : TEXT("ball_l"));
+				P->Bajo=FMath::Min(P->Bajo,float(Ahora[L].Z-(C->GetActorLocation().Z-C->GetSimpleCollisionHalfHeight())));
+			}
+			const float V=C->GetVelocity().Size2D();
+			if(P->T>=0 && T>P->T+.001 && V>300) P->Resbala.Add(FMath::Min(FVector::Dist2D(Ahora[0],P->Antes[0]),FVector::Dist2D(Ahora[1],P->Antes[1]))/(T-P->T)/V);
+			if(T>P->T+.001) { P->T=T; P->Antes[0]=Ahora[0]; P->Antes[1]=Ahora[1]; }
+		});
+		En(Desde+.46f,[P,Verificar,Caso]()
+		{
+			P->Resbala.Sort();
+			const float R=P->Resbala.Num()>5 ? P->Resbala[P->Resbala.Num()/5] : 9.f;
+			Verificar(*FString::Printf(TEXT("pies_%s_agarran"),Caso),R<.3f,R);
+			Verificar(*FString::Printf(TEXT("pies_%s_suelo"),Caso),P->Bajo>-3 && P->Bajo<9,P->Bajo);
+		});
+	};
+	Medir(TEXT("carrera"),6.95f);
+	Medir(TEXT("fondo"),15.46f);
 	// Redoble a 4 m. El tercero salta al otro.
 	En(7.8f,[Situar,Tres,Mirar](){Situar();Tres(400,0);Mirar(FVector(210,430,165),FVector(230,0,100));});
 	PulsarGiro(8.2f,EKeys::LeftMouseButton);
-	En(8.36f,[Foto](){Foto(TEXT("G04_redoble"));});
+	En(8.36f,[Foto,Kit,Verificar](){Foto(TEXT("G04_redoble"));auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_estela"),D && D->Trazando(),1);});
 	En(8.5f,[Uno,Verificar](){Verificar(TEXT("golpe_uno"),Uno()>=20,Uno());});
 	PulsarGiro(8.55f,EKeys::LeftMouseButton);
 	PulsarGiro(8.95f,EKeys::LeftMouseButton);
@@ -159,8 +211,10 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	PulsarGiro(16.55f,EKeys::W,.8f);
 	En(16.95f,[Foto](){Foto(TEXT("G11_fondo_espalda"));});
 	// Dura 4 s y se apaga sola. La recarga se mira antes de Situar, que la pone a cero.
-	En(18.4f,[Kit,Verificar](){Verificar(TEXT("fondo_dura"),Kit()->AFondoGiro() && Kit()->Movimiento->bFondo,Kit()->CdPaso);});
-	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_termina"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo,1);});
+	En(18.4f,[Kit,Verificar](){Verificar(TEXT("fondo_dura"),Kit()->AFondoGiro() && Kit()->Movimiento->bFondo,Kit()->CdPaso);
+		auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_dorada_fondo"),D && D->Poder()>=1 && D->Trazando(),D ? D->Poder() : -1);});
+	En(19.3f,[Kit,Verificar](){Verificar(TEXT("fondo_termina"),!Kit()->AFondoGiro() && !Kit()->Movimiento->bFondo,1);
+		auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_azul_tras_fondo"),D && D->Poder()<=0 && !D->Trazando(),D ? D->Poder() : -1);});
 	// Punta de lanza: cruza a los dos y gasta la carga.
 	En(19.4f,[Situar,B,Tres,Mirar](){Situar();Tres(450,0);B->Otro->SetActorLocation(B->P+FVector(700,0,B->Otro->GetActorLocation().Z-B->P.Z));Mirar(FVector(430,-640,175),FVector(430,0,95));});
 	PulsarGiro(19.7f,EKeys::F);
@@ -217,7 +271,7 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		int32 Restos=0;
 		TArray<UStaticMeshComponent*> Piezas;
 		Kit()->Personaje()->GetComponents(Piezas);
-		for(auto* M:Piezas) if(M->GetStaticMesh() && M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Giro")) && M->IsVisible()) ++Restos;
+		for(auto* M:Piezas) if(M->GetStaticMesh() && (M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Giro")) || M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Dagger"))) && M->IsVisible()) ++Restos;
 		Verificar(TEXT("cambio_limpio"),Cambio && Kit()->EsFilo() && !Restos && !Kit()->Movimiento->bFondo,Restos);
 	});
 	En(32.7f,[Kit,Verificar](){Verificar(TEXT("vado_y_vuelta"),Kit()->ElegirPersonaje(2) && Kit()->EsVado() && Kit()->ElegirPersonaje(4) && Kit()->EsGiro(),1);});

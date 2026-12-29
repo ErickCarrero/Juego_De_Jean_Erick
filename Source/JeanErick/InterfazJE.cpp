@@ -34,6 +34,8 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "PoseVado.h"
 #include "KitFilo.h"
+#include "DagasGiro.h"
+#include "Engine/StaticMeshSocket.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Components/CapsuleComponent.h"
 #include "IdiomaJE.h"

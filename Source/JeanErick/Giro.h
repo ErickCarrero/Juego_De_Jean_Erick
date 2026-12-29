@@ -46,10 +46,14 @@ namespace GiroJE
 	{
 		return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Giro/%s.%s"),Nombre,Nombre));
 	}
-	/** Una vara en cada puno, medida por Arte/Giro/giro.py sobre la pose de referencia y con la Y cambiada de signo. */
+	inline UStaticMesh* Daga(const TCHAR* Nombre)
+	{
+		return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Giro/Daga/%s.%s"),Nombre,Nombre));
+	}
+	/** Una daga en cada puno, medida por Arte/Giro/giro.py sobre la pose de referencia y con la Y cambiada de signo. */
 	inline FTransform Vara(bool Derecha)
 	{
-		return Derecha ? FTransform(FMatrix(FVector(-.6836,.1360,.7171),FVector(.5907,-.4740,.6530),FVector(.4287,.8700,.2437),FVector(-50.78,21.03,95.34)))
-			: FTransform(FMatrix(FVector(.6836,.1360,.7171),FVector(.5907,.4740,-.6530),FVector(-.4287,.8700,.2437),FVector(50.78,21.03,95.34)));
+		return Derecha ? FTransform(FMatrix(FVector(-.6836,.1360,.7171),FVector(.5907,-.4740,.6530),FVector(.4287,.8700,.2437),FVector(-50.78,21.03,119.23)))
+			: FTransform(FMatrix(FVector(.6836,.1360,.7171),FVector(.5907,.4740,-.6530),FVector(-.4287,.8700,.2437),FVector(50.78,21.03,119.23)));
 	}
 }

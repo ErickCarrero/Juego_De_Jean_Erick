@@ -15,13 +15,13 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 | `giro.py` | Construye todo. `hoja` hace las placas afiladas, `coraza` las que abrazan un miembro y `fusion` la carne; usa partes de `Arte/Vado/vado.py`, `Arte/Ronin/ronin.py` y el esqueleto de `Arte/Archer/Tormenta` |
 | `pintura.py` | Colores, UV y horneado (4096), a partir de `Arte/Vado/pintura.py` |
 | `revisar.py` | Fotos con las animaciones del juego sin abrir Unreal |
-| `carrera.py` | Animaciones propias a 60 fps, con el esqueleto común y las manos cerradas sobre las varas |
+| `carrera.py` | Animaciones propias a 60 fps, con el esqueleto común y las manos cerradas sobre las dagas |
 | `Giro_Reposo.fbx` | De pie, 4 s en bucle |
 | `Giro_Trote.fbx`, `Giro_Carrera.fbx` | Correr a 600 y a 800 cm/s: a esa velocidad el pie apoyado no patina |
-| `Giro_Fondo.fbx` | A fondo (tecla C), 1350 cm/s: muy inclinado, con los brazos y las varas hacia atrás. En dorado |
+| `Giro_Fondo.fbx` | A fondo (tecla C), 1350 cm/s: muy inclinado, con los brazos y las dagas hacia atrás. En dorado |
 | `ataques.py` | Golpes y habilidades: `Giro_Golpe`, `Giro_GolpeIzq`, `Giro_Redoble`, `Giro_Lanza`, `Giro_Quiebro`, `Giro_Taladro`, `Giro_Impacto`. `Giro_Herida` y `Giro_Arranca` aún no se usan |
 | `piezas.py` | Relámpagos (`SM_GiroChispa0` a `2`, 1 m sobre +X), `SM_GiroAnillo` (radio 50 cm), iconos `T_Hab_G_*` y el retrato `Content/Slate/Patrulla_Giro.png` |
-| `ImportarGiro.py`, `Tools/MaterialGiro.py` | Llevan todo a `/Game/Personajes/Giro` y crean sus materiales, con los parámetros `Carga` (0 a 6) y `Dorado` (0 a 1) |
+| `ImportarGiro.py`, `Tools/MaterialGiro.py` | Llevan todo a `/Game/Personajes/Giro` y crean sus materiales, con los parámetros `Carga` (0 a 6), `Dorado` (0 a 1), `Fase` y `Brio` (movimiento). `-SoloDaga` trae solo la daga. Los de la daga son de `Tools/MaterialDaga.py`; el importador los crea y, ejecutado solo, el script arma además la estela |
 | `fotos.py` | Fotos dentro de Unreal, sin compilar |
 | `SKM_Giro.fbx` | Cuerpo con el esqueleto común de 126 huesos. Ranuras `Giro`, `Linea` y `Rayo`; ya no usa `Niebla` y las formas de tela van vacías |
 | `Daga/SM_Dagger.fbx` | Daga de energía según las medidas de Fred: 50 cm (15 de empuñadura y 35 de hoja), punta a +Z y origen en el centro del agarre. Mallas `SM_Dagger_Hilt`, `SM_Dagger_Energy` (hoja y núcleo; UV con V de base a punta; rojo de vértice 1 en el lomo) y `SM_Dagger_Aura`, más `Socket_TrailBase` y `Socket_TrailTip`. `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |

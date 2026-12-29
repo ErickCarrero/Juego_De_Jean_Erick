@@ -25,6 +25,7 @@
 #include "Sistema/ComponenteCombateJE.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "DagasGiro.h"
 #include "MonstruoPrueba.h"
 #include "Sistema/PartidaJE.h"
 #include "NaveExterior.h"

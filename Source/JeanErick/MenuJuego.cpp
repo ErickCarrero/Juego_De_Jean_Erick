@@ -1539,7 +1539,7 @@ TSharedRef<SWidget> SMenuJuego::CrearArsenal()
 			]);
 		Lista->AddSlot().AutoHeight().Padding(0,1)[B];
 	}
-	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : K->EsGiro() ? TEXT("Giro lleva la hoja al cinto y pelea con sus pararrayos.") : K->EsVado() ? TEXT("Vado lleva la hoja al cinto y pelea con el Aro.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
+	const FString Ayuda=K->EsArcher() ? TEXT("Archer lleva la hoja al cinto y conserva el arco y la daga.") : K->EsGiro() ? TEXT("Giro lleva la hoja al cinto y pelea con sus dagas de energía.") : K->EsVado() ? TEXT("Vado lleva la hoja al cinto y pelea con el Aro.") : TEXT("Una pieza por ranura. Tu selección se conserva entre viajes.");
 	return CrearPanel(FString(),1120,SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,9)[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[EstiloUI::Texto(JE_FORMATO("ARSENAL   %d / %d", "ARMORY   %d / %d",Total,E->TotalVeta),19,EstiloUI::Ambar)]

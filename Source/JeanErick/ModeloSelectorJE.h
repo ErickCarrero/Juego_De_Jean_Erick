@@ -114,17 +114,28 @@ public:
 		}
 		else if(EsGiro)
 		{
-			// Una vara en cada puno.
-			auto Encender=[](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) { M->SetScalarParameterValue(TEXT("Carga"),2.f); M->SetScalarParameterValue(TEXT("Ficha"),1.75f); } };
+			// Una daga en cada puno, con su hoja y su aura.
+			auto Encender=[this](UPrimitiveComponent* P){ for(int32 I=0;I<P->GetNumMaterials();++I) if(auto* M=P->CreateDynamicMaterialInstance(I)) { M->SetScalarParameterValue(TEXT("Carga"),2.f); M->SetScalarParameterValue(TEXT("Ficha"),1.75f); Energia.Add(M); } };
 			Encender(Modelo);
 			for(int32 I=0;I<2;++I)
 			{
 				auto* P=NewObject<UStaticMeshComponent>();
 				P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				P->SetStaticMesh(GiroJE::Malla(TEXT("SM_GiroVara")));
+				P->SetStaticMesh(GiroJE::Daga(TEXT("SM_Dagger_Hilt")));
 				P->SetCastShadow(false);
 				Estudio->AddComponent(P,FTransform::Identity);
 				Encender(P);
+				for(const TCHAR* Nombre:{TEXT("SM_Dagger_Energy"),TEXT("SM_Dagger_Aura")})
+				{
+					auto* L=NewObject<UStaticMeshComponent>();
+					L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					L->SetStaticMesh(GiroJE::Daga(Nombre));
+					L->SetCastShadow(false);
+					Estudio->AddComponent(L,FTransform::Identity);
+					// Aqui no hay tono de la partida: el color sale tal cual y basta con menos brillo.
+					for(int32 M=0;M<L->GetNumMaterials();++M) if(auto* D=L->CreateDynamicMaterialInstance(M)) { D->SetScalarParameterValue(TEXT("Ajuste"),.10f); Energia.Add(D); }
+					L->AttachToComponent(P,FAttachmentTransformRules::KeepRelativeTransform);
+				}
 				Varas[I]=P;
 				EnPuno[I]=VadoJE::EnHueso(Malla,I ? TEXT("hand_r") : TEXT("hand_l"),GiroJE::Vara(I==1));
 			}
@@ -225,6 +236,8 @@ public:
 		Modelo->TickAnimation(Entrada.IsValid()?0.f:Paso,false);
 		Modelo->RefreshBoneTransforms();
 		for(int32 I=0;I<2;++I) if(Varas[I]) Varas[I]->SetWorldTransform(EnPuno[I]*Modelo->GetSocketTransform(I ? TEXT("hand_r") : TEXT("hand_l")));
+		// El reloj de este mundo de muestra no corre: la energia lleva el suyo.
+		for(const auto& M:Energia) if(M.IsValid()) M->SetScalarParameterValue(TEXT("Fase"),FMath::Fmod(Ahora,600.));
 		if(AgujaVado) AgujaVado->SetWorldTransform(EnCabeza*Modelo->GetSocketTransform(TEXT("head")));
 		if(Arco)
 		{
@@ -323,6 +336,7 @@ private:
 	UStaticMeshComponent* AgujaVado=nullptr;
 	FTransform EnCabeza;
 	UStaticMeshComponent* Varas[2]={};
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Energia;
 	FTransform EnPuno[2];
 	double Angulo=0, Ultima=0, Proxima=0;
 };

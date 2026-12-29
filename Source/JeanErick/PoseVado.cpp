@@ -34,7 +34,8 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 			Marcha[0].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Trote.Giro_Trote")));
 			Marcha[1].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Carrera.Giro_Carrera")));
 			Marcha[2].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Fondo.Giro_Fondo")));
-			VelMarcha[0]=600.f; VelMarcha[1]=800.f; VelMarcha[2]=1350.f;
+			// Los clips se hicieron a 600, 800 y 1350 cm/s; con las piernas un 28 % mas largas la zancada crece igual.
+			VelMarcha[0]=768.f; VelMarcha[1]=1024.f; VelMarcha[2]=1728.f;
 			Marchas=3;
 		}
 	}

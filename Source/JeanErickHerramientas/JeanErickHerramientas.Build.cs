@@ -24,6 +24,7 @@ public class JeanErickHerramientas : ModuleRules
 			"AssetRegistry",
 			"AnimationBlueprintLibrary",
 			"MotionWarping",
+			"Niagara", "NiagaraCore", "NiagaraEditor", "Json", "JsonUtilities", "EditorScriptingUtilities",
 			"EnhancedInput",
 			"InputCore",
 			"JeanErick"

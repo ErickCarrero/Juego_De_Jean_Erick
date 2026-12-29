@@ -916,7 +916,7 @@ void SPanelObjetosJE::Construct(const FArguments& InArgs, UKitFilo* Kit)
 	for (const ERanuraEquipoJE R : RanurasHud)
 	{
 		const UDatosEquipoJE* P = Equipo ? Equipo->EnRanura(R) : nullptr;
-		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : Kit && Kit->EsGiro() ? TEXT("Pararrayos") : Kit && Kit->EsVado() ? TEXT("El Aro") : TEXT("Katana")) : TEXT("-");
+		const FString Base = R == ERanuraEquipoJE::Arma ? (Kit && Kit->EsArcher() ? TEXT("Arco y daga") : Kit && Kit->EsGiro() ? TEXT("Dagas de energía") : Kit && Kit->EsVado() ? TEXT("El Aro") : TEXT("Katana")) : TEXT("-");
 		Fila(NombreRanuraHud(R), P ? P->Nombre.ToString() : Base, P ? UDatosObjetoJE::ColorDeRareza(P->Rareza) : EstiloUI::Claro);
 	}
 	if (Kit)

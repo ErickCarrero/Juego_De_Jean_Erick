@@ -9,15 +9,16 @@ C = '/Game/Personajes/Giro/'
 SALIDA = os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()), 'Vistas')
 os.makedirs(SALIDA, exist_ok=True)
 V, R = u.Vector, u.Rotator
-# Sitio de cada vara sobre la pose de referencia: ejes X, Y, Z y puno. Es VARA de giro.py con la Y cambiada de signo.
-VARAS = {'hand_r': ((-.6836, .1360, .7171), (.5907, -.4740, .6530), (.4287, .8700, .2437), (-50.78, 21.03, 95.34)),
-         'hand_l': ((.6836, .1360, .7171), (.5907, .4740, -.6530), (-.4287, .8700, .2437), (50.78, 21.03, 95.34))}
+# Sitio de cada daga sobre la pose de referencia: ejes X, Y, Z y puno. Es VARA de giro.py con la Y cambiada de signo.
+VARAS = {'hand_r': ((-.6836, .1360, .7171), (.5907, -.4740, .6530), (.4287, .8700, .2437), (-50.78, 21.03, 119.23)),
+         'hand_l': ((.6836, .1360, .7171), (.5907, .4740, -.6530), (-.4287, .8700, .2437), (50.78, 21.03, 119.23))}
 # nombre, clip, segundo, giro de la camara, Vuelo, Carga, Dorado
 TOMAS = (('reposo', 'Giro_Reposo', .5, 20, 0, 1, 0), ('espalda', 'Giro_Reposo', .5, 200, 0, 3, 0), ('lado', 'Giro_Reposo', .5, 90, 0, 6, 0),
          ('trote', 'Giro_Trote', .13, 60, .55, 3, 0), ('carrera', 'Giro_Carrera', .12, 60, 1, 5, 0), ('fondo', 'Giro_Fondo', .08, 60, 1, 6, 1), ('fondo_lado', 'Giro_Fondo', .08, 90, 1, 6, 1))
 
 pon = u.get_editor_subsystem(u.EditorActorSubsystem).spawn_actor_from_class
-cuerpo, vara = u.load_asset(C + 'SKM_Giro'), u.load_asset(C + 'SM_GiroVara')
+cuerpo = u.load_asset(C + 'SKM_Giro')
+DAGA = [u.load_asset(C + 'Daga/SM_Dagger_' + n) for n in ('Hilt', 'Energy', 'Aura')]
 ALTURA = 30000
 camaras = []
 
@@ -26,6 +27,9 @@ def viva(comp, i, carga, dorado):
     m = comp.create_dynamic_material_instance(i, comp.get_material(i))
     m.set_scalar_parameter_value('Carga', carga)
     m.set_scalar_parameter_value('Dorado', dorado)
+    if dorado:                                                 # la hoja y el aura usan color, no Dorado
+        m.set_vector_parameter_value('EnergyColor', u.LinearColor(1., .78, 0., 1.))
+        m.set_scalar_parameter_value('EmissiveIntensity', 20.)
 
 
 for k, (nombre, clip, t, ang, vuelo, carga, dorado) in enumerate(TOMAS):
@@ -45,13 +49,14 @@ for k, (nombre, clip, t, ang, vuelo, carga, dorado) in enumerate(TOMAS):
     for h, (x, y, z, p) in VARAS.items():
         base = c.get_socket_transform(h, u.RelativeTransformSpace.RTS_COMPONENT)
         sitio = u.Matrix(u.Plane(*x, 0), u.Plane(*y, 0), u.Plane(*z, 0), u.Plane(*p, 1)).transform()
-        v = pon(u.StaticMeshActor, o)
-        v.set_mobility(u.ComponentMobility.MOVABLE)
-        v.static_mesh_component.set_static_mesh(vara)
-        v.attach_to_component(c, h, u.AttachmentRule.SNAP_TO_TARGET, u.AttachmentRule.SNAP_TO_TARGET, u.AttachmentRule.SNAP_TO_TARGET, False)
-        v.set_actor_relative_transform(sitio.make_relative(base), False, False)
-        for i in range(v.static_mesh_component.get_num_materials()):
-            viva(v.static_mesh_component, i, carga, dorado)
+        for pieza in DAGA:
+            v = pon(u.StaticMeshActor, o)
+            v.set_mobility(u.ComponentMobility.MOVABLE)
+            v.static_mesh_component.set_static_mesh(pieza)
+            v.attach_to_component(c, h, u.AttachmentRule.SNAP_TO_TARGET, u.AttachmentRule.SNAP_TO_TARGET, u.AttachmentRule.SNAP_TO_TARGET, False)
+            v.set_actor_relative_transform(sitio.make_relative(base), False, False)
+            for i in range(v.static_mesh_component.get_num_materials()):
+                viva(v.static_mesh_component, i, carga, dorado)
     for i in range(c.get_num_materials()):
         viva(c, i, carga, dorado)
     c.set_update_animation_in_editor(True)

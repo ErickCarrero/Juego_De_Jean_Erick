@@ -31,7 +31,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(Manda && Inicio>=0 && Hora-Inicio>44.5f)
 	{
 		// El invitado ya salió. Si era Giro, no debe quedar nada suyo.
-		const int32 Restos=Suyo ? 0 : Piezas(TEXT("SM_Giro"));
+		const int32 Restos=Suyo ? 0 : Piezas(TEXT("SM_Giro"))+Piezas(TEXT("SM_Dagger"));
 		UE_LOG(LogTemp,Display,TEXT("GIRO_RED salida ok=%d restos=%d jugadores=%d"),!Restos && Listos==1,Restos,Listos);
 		GEngine->Exec(GetWorld(),TEXT("quit"));
 		Inicio=1e9f;
@@ -129,7 +129,7 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 
 	if(En(2,1.f)) { Situar(); Poner(400); }
 	// Con tiempo de sobra: la foto para el juego casi medio segundo y se tragaria el primer golpe.
-	if(En(3,2.f)) { Verificar(TEXT("es_giro"),KG->EsGiro() && Piezas(TEXT("SM_GiroVara"))>=2,Piezas(TEXT("SM_GiroVara"))); Foto(TEXT("quieto")); }
+	if(En(3,2.f)) { Verificar(TEXT("es_giro"),KG->EsGiro() && Piezas(TEXT("SM_Dagger_Hilt"))>=2 && Piezas(TEXT("SM_Dagger_Energy"))>=2,Piezas(TEXT("SM_Dagger_Energy"))); Foto(TEXT("quieto")); }
 	// Redoble: uno y luego la serie.
 	if(Actua && Entre(3.f,3.1f)) M|=1;
 	if(!Actua && Entre(3.05f,3.6f) && Piezas(TEXT("SM_GiroChispa")) && En(4,3.05f)) { Foto(TEXT("golpe")); Verificar(TEXT("rayo_visto"),true,t); }
@@ -176,8 +176,18 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 		if(Manda) Verificar(TEXT("fondo_dana"),Quitado()>=15 && Quitado()<120,Quitado());
 	}
 	// Dura 4 s en los dos equipos y despues queda la recarga.
-	if(En(40,18.9f)) { Verificar(TEXT("fondo_dura"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("sin_tambores"),Piezas(TEXT("SM_GiroTambor"))==0,Piezas(TEXT("SM_GiroTambor"))); }
-	if(En(41,20.45f)) Verificar(TEXT("fondo_termina"),!KG->AFondoGiro() && (KG->CdPaso>6 || (!Manda && !Actua)),KG->CdPaso);
+	if(En(40,18.9f)) { Verificar(TEXT("fondo_dura"),KG->AFondoGiro(),KG->CdPaso); Verificar(TEXT("sin_tambores"),Piezas(TEXT("SM_GiroTambor"))==0,Piezas(TEXT("SM_GiroTambor")));
+		auto* D=Suyo->Cuerpo->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_dorada"),D && D->Poder()>=1 && D->Trazando(),D ? D->Poder() : -1);
+		// El dorado de uno no pinta las dagas del otro.
+		auto* KO=Otro && IsValid(Otro->Cuerpo) ? Otro->Cuerpo->FindComponentByClass<UKitFilo>() : nullptr;
+		if(KO && KO->EsGiro())
+		{
+			auto* DO=Otro->Cuerpo->FindComponentByClass<UDagasGiro>(); float B=-1,BO=-1; FLinearColor C,CO;
+			const bool Si=D && DO && D->Leer(B,C) && DO->Leer(BO,CO) && FMath::IsNearlyEqual(B,20.f,.05f) && FMath::IsNearlyEqual(BO,12.f,.05f) && CO.Equals(FLinearColor(0,.65f,1),.01f);
+			Verificar(TEXT("daga_del_otro_azul"),Si,BO);
+		} }
+	if(En(41,20.15f)) Verificar(TEXT("fondo_termina"),!KG->AFondoGiro() && (KG->CdPaso>6 || (!Manda && !Actua)),KG->CdPaso);
+	if(En(44,20.5f)) { auto* D=Suyo->Cuerpo->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_azul"),D && D->Poder()<.5f,D ? D->Poder() : -1); }
 	// Imagen.
 	auto Copias=[&]()
 	{

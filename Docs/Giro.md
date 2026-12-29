@@ -6,17 +6,18 @@ Pedido por Fred. Aprobó el aspecto el 28 de diciembre de 2026. Falta que Jean l
 
 - **Quién es:** una tormenta que aprendió a correr. Dentro no hay nadie: bobinas de cobre y una armadura de templo sujetan el relámpago. La cara es una sola línea de rayo.
 - **Papel:** entra y sale antes que nadie, junta a los enemigos y los deja aturdidos para el equipo.
-- **Arma:** dos pararrayos cortos (Storm Rods) que se unen en una lanza doble.
+- **Arma:** dos dagas de energía (Energy Daggers), con empuñadura de oro y hoja de rayo, que se unen por el pomo en una lanza doble. Son las medidas que dio Fred: 50 cm, 15 de empuñadura y 35 de hoja. Sustituyen a las varas.
 - **Carga:** de 0 a 6, la gana al correr. Cada una sube un 5 % el daño y la Punta de lanza las gasta todas. Se nota en los rayos cortos que le corren por el cuerpo y en un sonido que sube. Es un estado de combate: no guarda nada entre partidas (regla 2). Hasta el 29 de diciembre de 2026 la enseñaban seis tambores; Fred pidió quitarlos.
 - **Color:** relámpago azul que pasa a dorado a máxima velocidad.
-- **Aspecto válido:** `Arte/Giro/Giro_lamina.jpg`, menos el arco y los tambores, que ya no existen. Es original: sin trajes ni emblemas de otros velocistas.
+- **Energía:** nunca está quieta. Los rayos del cuerpo y las hojas ondulan y llevan pulsos que corren; al correr, a fondo y en dorado van más deprisa.
+- **Aspecto válido:** `Arte/Giro/Giro_lamina.jpg`, menos el arco y los tambores, que ya no existen, y con las dagas de `Arte/Giro/Daga/Daga_vistas.jpg`. Cómo queda en el juego: `Arte/Giro/Giro_unreal.jpg`. Es original: sin trajes ni emblemas de otros velocistas.
 
 ## Habilidades
 
 | Tecla | Nombre | Qué hace |
 |---|---|---|
 | Clic izquierdo | Redoble (Drumroll) | Tres golpes con rayo a 4,8 m. El tercero salta a dos enemigos más y aturde |
-| F | Punta de lanza (Spearhead) | Une las varas y cruza 9 m golpeando hasta a cinco enemigos. Gasta la carga |
+| F | Punta de lanza (Spearhead) | Une las dagas y cruza 9 m golpeando hasta a cinco enemigos. Gasta la carga |
 | F en el aire | Taladro (Drill) | Cae girando y aturde alrededor |
 | Clic derecho | Imagen (Afterimage) | Deja un doble que atrae a los enemigos y estalla a los 2,5 s |
 | Q | Doble quiebro (Double Step) | Dos esquivas seguidas de 3,8 m |
@@ -34,12 +35,15 @@ Los jefes no se levantan. Las cifras están en `Giro.h` y las leen el combate, e
 - A fondo es `FEstadoGiro::Fondo`; usa `UMovimientoFilo::bFondo` y `FactorVelocidad`. Se corta con una carga o de pasajero. En patrulla el anfitrión manda con `AExploradorVeta::FondoGiro`. La lanza y el quiebro son fuentes de movimiento y respetan las paredes.
 - **Si el anfitrión da un tirón:** un toque corto de tecla también cuenta (`PulsosNuevos`), la Punta de lanza mide desde donde se preparó y, al llegar una tecla, vale la posición del invitado (`Confiar`, salvo el segundo siguiente a un traslado).
 - La carga la pinta `Chispear` con los mismos rayos de siempre. Cada equipo calcula los suyos: no viajan por la red. `SM_GiroTambor` sigue en el repositorio, sin uso.
-- `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (600, 800 y 1350 cm/s) con la misma fase.
+- **Dagas:** `UDagasGiro` (`DagasGiro.*`) lleva las dos hojas, auras y estelas. `SetDaggerPowerUpState(bool)` se puede llamar desde Blueprint: pasa a dorado en 0,2 s, sube `EmissiveIntensity` de 12 a 20 y vuelve sola a los 2 s. La C y el Vórtice usan `Mantener`, que dura lo que dure la habilidad. Son instancias dinámicas por daga y no una colección de parámetros: con dos Giro en la partida, una colección pintaría a los dos a la vez.
+- **Materiales de la daga:** `Tools/MaterialDaga.py` crea `M_DaggerEnergy`, `M_DaggerAura` y `M_DaggerTrail_Ribbon`; la estela `FX_Dagger_Trail` la arma `ConstructorEstelaDaga` (módulo de editor). `Ajuste` adapta el 12 y el 20 a la exposición del juego para que no deslumbren.
+- **Movimiento de la energía:** `Fase` y `Brio` salen de `FEstadoGiro::Cargar`. Al escribir HLSL para los nodos Custom no repitas nombres (`t`, `y`) que ya use el dibujo: en `M_GiroAnime` el editor no da error, se queda compilando sin fin.
+- `FPoseVado` sirve ahora para los dos: mezcla los clips de marcha de Giro (768, 1024 y 1728 cm/s: los clips de 600, 800 y 1350 por 1,28, porque las piernas son más largas) con la misma fase.
 - `AEnemigoJE` gana `Arrastrar` (lo empuja sin daño) y `Despistar` (deja de ver a un jugador un rato). Nadie más los usa.
 
 ## Prueba
 
-`-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.
+`-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Comprueba también el paso de azul a dorado, la estela y que los pies no patinen. `interfaz_GE0` a `GE5` son seis fotos en medio segundo para ver moverse la energía. `-PruebaPartida -GiroQA` juega la vuelta completa con Giro. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.
 
 En red, dos procesos con `-GiroRedQA -UserDir=<perfil>` y `?ClaseVeta=Giro` en uno o en los dos; busca `GIRO_RED_FIN ok=1` en los dos registros. Con dos Giro, `-GiroRedInvitado` hace actuar al invitado. Latencia: `-PktLag=60 -PktLoss=2`.
 
@@ -49,3 +53,11 @@ Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva
 
 - Correr por paredes y la pasiva de equipo, Rebufo (Slipstream): quien corra detrás de Giro irá más rápido.
 - Dos PC reales, mando, versión empaquetada y que lo prueben Fred y Jean.
+
+## Cómo está probado (29 de diciembre de 2026)
+
+- `-PruebaGiro`: 51 de 51. Incluye enganches de la daga, brillo 12 → 20 → 12, color, estela y pies al correr y a fondo.
+- En línea: Giro de anfitrión, Giro de invitado con 60 ms y 2 % de pérdida, y dos Giros con y sin retraso. El dorado de uno no pinta las dagas del otro.
+- `-PruebaVado` (34 de 34), porque comparte `PoseVado.cpp`, y `-PruebaPartida -GiroQA`.
+- El primer arranque después de cambiar materiales puede atascar al invitado y descolocar la prueba en red: si falla, repítela con los materiales ya preparados antes de buscar el fallo.
+- Esta rama es anterior a Brasa. Al unirla con `main` hay que resolver `JeanErick.cpp` y `RedVeta.*`, poner `VersionPatrulla` en 7 y repetir las pruebas en línea.

@@ -3,6 +3,7 @@
 #include "Tempestad.h"
 #include "Vado.h"
 #include "Giro.h"
+#include "DagasGiro.h"
 #include "Components/CapsuleComponent.h"
 #include "EfectosFab.h"
 #include "NiagaraComponent.h"

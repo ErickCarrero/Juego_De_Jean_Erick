@@ -8,7 +8,8 @@ struct FEstadoGiro
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Pieza;
 		FVector A=FVector::ZeroVector, B=FVector::ZeroVector;
-		float Grueso=1, Edad=0, Vida=0, Salto=0;
+		float Grueso=1, Edad=0, Vida=0, Vuelta=0;
+		int32 Forma=0;
 		/** El color se decide al nacer: el rayo final del Vortice sigue dorado aunque la carga ya se acabe. */
 		bool Oro=false;
 	};
@@ -29,10 +30,16 @@ struct FEstadoGiro
 	FChispa Chispas[40];
 	FAnillo Anillos[6];
 	TStrongObjectPtr<UStaticMesh> Rayos[3];
-	TStrongObjectPtr<UMaterialInstanceDynamic> Azul, Oro;
+	TStrongObjectPtr<UMaterialInstanceDynamic> Azul, Oro, AzulFijo, OroFijo;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Pintura;
 	TWeakObjectPtr<UStaticMeshComponent> Varas[2];
 	FTransform EnMano[2];
+	TWeakObjectPtr<UDagasGiro> Dagas;
+	/** Hasta cuando deja estela el ultimo ataque, y si las dagas ya van en dorado. */
+	float FinTajo=0;
+	bool Dorada=false;
+	/** Mueven la energia: Fase adelanta su reloj sin saltos y Brio (0 a 1) sube al correr. */
+	float Fase=0, Brio=0;
 	TMap<FName,TStrongObjectPtr<UAnimSequence>> Clips;
 	/** Lo que lleva cargado al correr, 0 a 6. */
 	float Carga=0, Dorado=0, SinCorrer=0;
@@ -112,6 +119,7 @@ struct FEstadoGiro
 	bool Tocar(const TCHAR* Nombre,float Velocidad=1.f,float Entrada=.05f,float Salida=.14f,int32 Vueltas=1)
 	{
 		if(const uint8 I=FEstadoVado::Indice(&Gesto,Nombre); I<255) Emitir(ETrazo::Gesto,I,FVector::ZeroVector,FVector::ForwardVector,Velocidad,Entrada,Salida);
+		if(FCString::Strcmp(Nombre,TEXT("Giro_Impacto")) && FCString::Strcmp(Nombre,TEXT("Giro_Quiebro"))) FinTajo=FMath::Max(FinTajo,K->Reloj+.34f);
 		auto& Clip=Clips.FindOrAdd(Nombre);
 		if(!Clip.IsValid()) Clip.Reset(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Giro/%s.%s"),Nombre,Nombre)));
 		return K->TocarAnim(Clip.Get(),Velocidad,Entrada,Salida,Vueltas);
@@ -132,15 +140,20 @@ struct FEstadoGiro
 		for(int32 I=0;I<3;++I) Rayos[I].Reset(GiroJE::Malla(*FString::Printf(TEXT("SM_GiroChispa%d"),I)));
 		auto* Aro=GiroJE::Malla(TEXT("SM_GiroAnillo"));
 		auto* Luz=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Personajes/Giro/M_GiroRayo.M_GiroRayo"));
-		if(!Yo() || !Rayos[0].IsValid() || !Rayos[1].IsValid() || !Rayos[2].IsValid() || !Aro || !Luz || !GiroJE::Malla(TEXT("SM_GiroVara"))) return false;
+		if(!Yo() || !Rayos[0].IsValid() || !Rayos[1].IsValid() || !Rayos[2].IsValid() || !Aro || !Luz || !GiroJE::Daga(TEXT("SM_Dagger_Hilt")) || !GiroJE::Daga(TEXT("SM_Dagger_Energy"))) return false;
 		Azul.Reset(UMaterialInstanceDynamic::Create(Luz,Yo()));
 		Oro.Reset(UMaterialInstanceDynamic::Create(Luz,Yo()));
-		Oro->SetScalarParameterValue(TEXT("Dorado"),1.f);
+		AzulFijo.Reset(UMaterialInstanceDynamic::Create(Luz,Yo()));
+		OroFijo.Reset(UMaterialInstanceDynamic::Create(Luz,Yo()));
+		for(auto* M:{Oro.Get(),OroFijo.Get()}) M->SetScalarParameterValue(TEXT("Dorado"),1.f);
+		// 0: rayos sueltos, ondulan. 2: anillos y el doble, que ya se mueven por su cuenta.
+		for(auto* M:{Azul.Get(),Oro.Get()}) M->SetScalarParameterValue(TEXT("Modo"),0.f);
+		for(auto* M:{AzulFijo.Get(),OroFijo.Get()}) M->SetScalarParameterValue(TEXT("Modo"),2.f);
 		for(auto& C:Chispas) C.Pieza=Util.Nueva(Rayos[0].Get());
 		for(auto& A:Anillos) A.Pieza=Util.Nueva(Aro);
 		return true;
 	}
-	/** Varas en los punos y materiales que siguen a la carga. Se llama cuando la malla ya es la de Giro. */
+	/** Dagas en los punos y materiales que siguen a la carga. Se llama cuando la malla ya es la de Giro. */
 	void Vestir()
 	{
 		auto* Cuerpo=Yo()->GetMesh();
@@ -155,7 +168,7 @@ struct FEstadoGiro
 			const FName Hueso=I ? TEXT("hand_r") : TEXT("hand_l");
 			if(!Varas[I].IsValid())
 			{
-				auto* P=Util.Nueva(GiroJE::Malla(TEXT("SM_GiroVara")),false);
+				auto* P=Util.Nueva(GiroJE::Daga(TEXT("SM_Dagger_Hilt")),false);
 				P->SetCastShadow(true);
 				P->SetupAttachment(Cuerpo,Hueso);
 				P->RegisterComponent();
@@ -165,12 +178,21 @@ struct FEstadoGiro
 			Varas[I]->SetVisibility(true);
 			Vivo(Varas[I].Get());
 		}
+		if(!Dagas.IsValid())
+		{
+			auto* D=NewObject<UDagasGiro>(Yo());
+			D->RegisterComponent();
+			Dagas=D;
+		}
+		Dagas->Montar(Varas[0].Get(),Varas[1].Get());
+		FinTajo=0;
+		Dorada=false;
 		Unir(false);
 		CargaVista=DoradoVisto=-1;
 		Carga=Dorado=0;
 		Quiebros=2;
 	}
-	/** Las dos varas espalda con espalda en la mano derecha, o una en cada mano. */
+	/** Las dos dagas pomo con pomo en la mano derecha, o una en cada mano. */
 	void Unir(bool Si)
 	{
 		Unida=Si;
@@ -179,7 +201,7 @@ struct FEstadoGiro
 		auto* Cuerpo=Yo()->GetMesh();
 		Varas[1]->SetRelativeTransform(EnMano[1]);
 		Varas[0]->AttachToComponent(Cuerpo,FAttachmentTransformRules::KeepRelativeTransform,Si ? TEXT("hand_r") : TEXT("hand_l"));
-		Varas[0]->SetRelativeTransform(Si ? FTransform(FQuat(FVector::ForwardVector,PI),FVector(0,0,-44))*EnMano[1] : EnMano[0]);
+		Varas[0]->SetRelativeTransform(Si ? FTransform(FQuat(FVector::ForwardVector,PI),FVector(0,0,-15))*EnMano[1] : EnMano[0]);
 	}
 	void Rayo(const FVector& A,const FVector& B,float Grueso,float Vida)
 	{
@@ -192,7 +214,7 @@ struct FEstadoGiro
 		auto& C=Chispas[Cual];
 		C.A=A; C.B=B;
 		C.Grueso=Grueso;
-		C.Edad=C.Salto=0;
+		C.Edad=0;
 		C.Vida=Vida;
 		C.Oro=Dorado>.5f;
 	}
@@ -237,16 +259,16 @@ struct FEstadoGiro
 			if(C.Vida<=0 || !C.Pieza.IsValid()) continue;
 			C.Edad+=Dt;
 			if(C.Edad>=C.Vida) { C.Vida=0; C.Pieza->SetVisibility(false); continue; }
-			if(C.Edad>=C.Salto)
 			{
-				C.Salto=C.Edad+.045f;
+				// Conserva su forma toda la vida: el material lo hace ondular. Aqui solo adelgaza.
+				if(C.Edad<=Dt) { C.Forma=FMath::RandRange(0,2); C.Vuelta=FMath::FRandRange(0.f,2.f*PI); }
 				const FVector D=C.B-C.A;
 				const float Largo=D.Size();
 				if(Largo<1.f) continue;
 				const float Queda=1.f-FMath::Square(C.Edad/C.Vida);
-				C.Pieza->SetStaticMesh(Rayos[FMath::RandRange(0,2)].Get());
+				C.Pieza->SetStaticMesh(Rayos[C.Forma].Get());
 				C.Pieza->SetMaterial(0,C.Oro ? Oro.Get() : Azul.Get());
-				C.Pieza->SetWorldTransform(FTransform(FRotationMatrix::MakeFromX(D).ToQuat()*FQuat(FVector::ForwardVector,FMath::FRandRange(0.f,2.f*PI)),C.A,
+				C.Pieza->SetWorldTransform(FTransform(FRotationMatrix::MakeFromX(D).ToQuat()*FQuat(FVector::ForwardVector,C.Vuelta),C.A,
 					FVector(Largo/100.f,C.Grueso*Queda,C.Grueso*Queda)));
 				C.Pieza->SetVisibility(true);
 			}
@@ -259,7 +281,7 @@ struct FEstadoGiro
 			if(Ver)
 			{
 				const float T=A.Edad/A.Vida, R=FMath::Lerp(A.Desde,A.Hasta,1.f-FMath::Square(1.f-T))/50.f;
-				A.Pieza->SetMaterial(0,A.Oro ? Oro.Get() : Azul.Get());
+				A.Pieza->SetMaterial(0,A.Oro ? OroFijo.Get() : AzulFijo.Get());
 				A.Pieza->SetWorldTransform(FTransform(FRotator(0,FMath::FloorToFloat(A.Edad/.05f)*67.f,0),A.P,FVector(R,R,FMath::Max(.2f,(1.f-T)*2.f))));
 			}
 			else A.Vida=0;
@@ -274,8 +296,22 @@ struct FEstadoGiro
 		if(Fondo || TiempoVortice>=0) { Carga=GiroJE::Cargas; SinCorrer=0; }
 		else if(V>430.f) { Carga=FMath::Min(GiroJE::Cargas,Carga+Dt*(V>680.f ? 1.6f : .8f)); SinCorrer=0; }
 		else if((SinCorrer+=Dt)>3.f) Carga=FMath::Max(0.f,Carga-Dt*.8f);
+		const float Meta=Fondo || TiempoVortice>=0 ? 1.f : FMath::Clamp((V-150.f)/900.f,0.f,.6f);
+		Brio=FMath::FInterpTo(Brio,Meta,Dt,5.f);
+		Fase+=Dt*(.1f+1.1f*Brio);
+		auto Mover=[&](UMaterialInstanceDynamic* M){ if(M) { M->SetScalarParameterValue(TEXT("Fase"),Fase); M->SetScalarParameterValue(TEXT("Brio"),Brio); } };
+		for(const auto& M:Pintura) Mover(M.Get());
+		Mover(Azul.Get());
+		Mover(Oro.Get());
+		if(Dagas.IsValid()) Dagas->Animar(Fase,Brio);
 		Dorado=FMath::FInterpTo(Dorado,Fondo || TiempoVortice>=0 ? 1.f : 0.f,Dt,9.f);
 		if(Dorado<.01f) Dorado=0;
+		if(Dagas.IsValid())
+		{
+			const bool Sube=Fondo || TiempoVortice>=0;
+			if(Sube!=Dorada) { Dorada=Sube; Dagas->Mantener(Sube); }
+			Dagas->Trazar(!K->EstaMuerto() && (Fondo || Ocupa() || K->Reloj<FinTajo));
+		}
 		const float C=FMath::FloorToFloat(Carga+.01f);
 		if(C==CargaVista && FMath::Abs(Dorado-DoradoVisto)<.01f) return;
 		if(C>CargaVista && CargaVista>=0 && Yo()->IsLocallyControlled()) AudioJE::Local(Yo(),TEXT("Eclipse_Chispa"),.16f+.03f*C);
@@ -390,7 +426,7 @@ struct FEstadoGiro
 		FVector P;
 		float R=0;
 		const int32 Vara=Golpe==1 ? 0 : 1;
-		const FVector Punta=Varas[Vara].IsValid() ? Varas[Vara]->GetComponentTransform().TransformPosition(FVector(0,0,55)) : Pecho();
+		const FVector Punta=Dagas.IsValid() ? Dagas->Punta(Vara) : Pecho();
 		if(E && FEstadoVado::Cuerpo(E,P,R) && FVector::Dist(P,Pecho())-R<GiroJE::AlcanceRedoble+120.f && !Util.Tapado(Pecho(),P)) Centro=P;
 		else E=nullptr;
 		Descarga(Punta,Centro,Remate ? 3.4f : 2.4f,Remate ? .24f : .17f);
@@ -689,7 +725,7 @@ struct FEstadoGiro
 			M->RegisterComponent();
 			M->SetWorldTransform(C->GetMesh()->GetComponentTransform()*FTransform(Lugar-C->GetActorLocation()));
 			M->CopyPoseFromSkeletalComponent(C->GetMesh());
-			for(int32 I=0;I<M->GetNumMaterials();++I) M->SetMaterial(I,Azul.Get());
+			for(int32 I=0;I<M->GetNumMaterials();++I) M->SetMaterial(I,AzulFijo.Get());
 			Imagen=M;
 		}
 		RestaImagen=GiroJE::VidaImagen;
@@ -995,6 +1031,7 @@ struct FEstadoGiro
 		for(auto& C:Chispas) { C.Vida=0; if(C.Pieza.IsValid()) C.Pieza->SetVisibility(false); }
 		for(auto& A:Anillos) { A.Vida=0; if(A.Pieza.IsValid()) A.Pieza->SetVisibility(false); }
 		for(auto& V:Varas) if(V.IsValid()) V->SetVisibility(false);
+		if(Dagas.IsValid()) Dagas->Ver(false);
 		Pintura.Reset();
 		Rastro.Reset();
 		Carga=Dorado=0;
