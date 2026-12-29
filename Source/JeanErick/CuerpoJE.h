@@ -43,7 +43,7 @@ private:
 	} Aj;
 
 	/** Cuanto de cada cosa necesita el personaje: lo que sus clips ya traen no se repite. */
-	struct FPerfil { float Cadera, Hombros, Peso, Aire, Zancada, Inclina; };
+	struct FPerfil { float Cadera, Hombros, Peso, Aire, Zancada, Inclina, Ataque; };
 	static const FPerfil Perfiles[5];
 
 	void Reiniciar();
@@ -66,7 +66,7 @@ private:
 	FQuat Actor=FQuat::Identity;
 	FVector Normal[2]={FVector::UpVector,FVector::UpVector};
 	float Rapidez=0, Rumbo=0, VelZ=0, VelZPrevia=0, Ataque=0, Cuerpo=0, SoloTorso=0, AlfaPies=0, LlegaSuelo=1.f;
-	bool bGira=false, bVuelta=false, bHayVel=false;
+	bool bGira=false, bMontaje=false, bVuelta=false, bHayVel=false;
 	uint32 Golpes=MAX_uint32;
 	FVector DirImpulso=FVector::ZeroVector;
 	bool bImpulso=false;
@@ -87,6 +87,5 @@ private:
 	// Fundido por inercia de los saltos de pose.
 	static constexpr float DuraFundido=.16f;
 	TArray<FTransform> Cruda, Ultima, Resto;
-	float EdadFundido=1.f;
-	int32 Seguidos=0;
+	float EdadFundido=1.f, PesoFundido=1.f;
 };

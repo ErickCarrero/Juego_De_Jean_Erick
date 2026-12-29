@@ -3,7 +3,8 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimNodeBase.h"
 #include "FiloAnimInstance.h"
-#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "KitFilo.h"
 
@@ -22,7 +23,7 @@ namespace
 	TAutoConsoleVariable<float> CvGolpe(TEXT("je.Cuerpo.Golpe"),1.f,TEXT("Sacudida del cuerpo al recibir un golpe"));
 	TAutoConsoleVariable<float> CvFundido(TEXT("je.Cuerpo.Fundido"),1.f,TEXT("Funde los saltos de pose por inercia (0 o 1)"));
 	TAutoConsoleVariable<float> CvAgarre(TEXT("je.Cuerpo.Agarre"),1.f,TEXT("La mano izquierda no suelta el mango"));
-	TAutoConsoleVariable<float> CvCaida(TEXT("je.Cuerpo.Caida"),1.f,TEXT("Fisica del cuerpo al morir (0 a 1)"));
+	TAutoConsoleVariable<float> CvCaida(TEXT("je.Cuerpo.Caida"),1.f,TEXT("Caida fisica del cuerpo al morir (0 o 1)"));
 
 	float Hacia(float A,float B,float Ritmo,float Dt) { return FMath::Lerp(A,B,1.f-FMath::Exp(-Ritmo*Dt)); }
 	/** Giro que inclina lo que apunta hacia arriba en la direccion T (malla). |T| son grados. */
@@ -36,14 +37,14 @@ namespace
 	float GuinadaDe(const FQuat& Q) { return float(FMath::RadiansToDegrees(2.*FMath::Atan2(Q.Z,Q.W))); }
 }
 
-// Cadera, hombros, peso, aire, zancada, inclinacion. Giro ya trae su carrera, su ritmo y su inclinacion (PoseVado): solo recibe
+// Cadera, hombros, peso, aire, zancada, inclinacion, ataque. Giro ya trae su carrera, su ritmo y su inclinacion (PoseVado): solo recibe
 // el aire, la caida, los pies y los golpes.
 const FCuerpoJE::FPerfil FCuerpoJE::Perfiles[5]={
-	{ .8f, .7f, .8f, 1.f, 1.f, .8f },     // Filo
-	{ 1.f, .9f, 1.f, 1.f, 1.f, .8f },     // Archer
-	{ .8f, .7f, .8f, .9f, 1.f, 1.f },     // Vado
-	{ .6f, .8f, 1.3f, .35f, 1.f, .7f },   // Brasa
-	{ 0.f, 0.f, 0.f, .8f, 0.f, 0.f },     // Giro
+	{ .8f, .7f, .8f, 1.f, 1.f, .8f, 1.f },     // Filo
+	{ 1.f, .9f, 1.f, 1.f, 1.f, .8f, .4f },     // Archer
+	{ .8f, .7f, .8f, .9f, 1.f, 1.f, .6f },     // Vado
+	{ .6f, .8f, 1.3f, .35f, 1.f, .7f, .7f },   // Brasa
+	{ 0.f, 0.f, 0.f, .8f, 0.f, 0.f, 0.f },     // Giro
 };
 
 bool FCuerpoJE::Encendida() { return CvTodo.GetValueOnAnyThread()!=0; }
@@ -66,7 +67,7 @@ void FCuerpoJE::Reiniciar()
 {
 	Torso.Parar(); Brazos.Parar(); Lado.Parar(); Choque.Parar(); ChoqueCabeza.Parar();
 	Cruda.Reset(); Ultima.Reset(); Resto.Reset();
-	EdadFundido=1.f; Seguidos=0;
+	EdadFundido=1.f; PesoFundido=1.f;
 	EdadCaida=10.f; Hondo=0; Fuerza=0;
 	Escala=1.f; VelClip=0; PieBajo=INDEX_NONE; Apoyo=0;
 	bPecho=false; GiroPecho=0; Llega=0; Marcha=0; PesoAire=0; PesoAtaque=0;
@@ -80,7 +81,7 @@ void FCuerpoJE::Reiniciar()
 void FCuerpoJE::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 {
 	const auto* Anim=Cast<UFiloAnimInstance>(Instancia);
-	const AActor* Dueno=Instancia ? Instancia->GetOwningActor() : nullptr;
+	const auto* Dueno=Instancia ? Cast<ACharacter>(Instancia->GetOwningActor()) : nullptr;
 	const bool Antes=bActiva;
 	bActiva=Encendida() && Anim && Kit && Dueno;
 	if(!bActiva) { if(Antes) Reiniciar(); return; }
@@ -102,7 +103,9 @@ void FCuerpoJE::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 	Actor=Dueno->GetActorQuat();
 	Rapidez=Anim->Velocidad;
 	Rumbo=Anim->Direccion;
-	bSuelo=Anim->bEnSuelo;
+	// Del movimiento y no de la animacion: esto corre antes que ella y al tocar el suelo su dato llega un cuadro tarde, con la caida ya en cero.
+	bSuelo=!Dueno->GetCharacterMovement()->IsFalling();
+	bMontaje=Anim->IsAnyMontagePlaying();
 	AlfaPies=Anim->AlfaPiesIK;
 	SoloTorso=Anim->PesoSoloTorso;
 	LlegaSuelo=Anim->TiempoSuelo;
@@ -120,7 +123,7 @@ void FCuerpoJE::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 	const bool Manos=Kit->ManosOcupadas()>0 || Kit->Trabajo.bActivo || Kit->Trabajo.Peso[0]>.01f || Kit->Trabajo.Peso[1]>.01f;
 	bBrazosLibres=!Manos && !Kit->EnGuardia() && !(Kit->EsArcher() && (Kit->ArcoApuntado>.05f || Kit->BlancoVisual(Blanco)));
 	bDosManos=Kit->EsFilo() && Kit->EnArmas() && !Manos;
-	bGira=Kit->EnArmas() && !Kit->Esquivando();
+	bGira=(!Kit->EsFilo() || Kit->EnArmas()) && !Manos && !Kit->Esquivando();
 	// Todos los avisos de herida, del jugador local y del invitado, pasan por este contador y este rumbo.
 	if(Golpes==MAX_uint32) Golpes=Kit->GolpesRecibidos;
 	else if(Golpes!=Kit->GolpesRecibidos)
@@ -149,7 +152,7 @@ void FCuerpoJE::Avanzar(float DeltaTime)
 	PesoSuelo=Hacia(PesoSuelo,bSuelo ? 1.f : 0.f,bSuelo ? 30.f : 20.f,Dt);
 	PesoAire=Hacia(PesoAire,!bSuelo && !bVuelta && bLibre ? 1.f-Cuerpo : 0.f,bSuelo ? 26.f : 13.f,Dt);
 	PesoBrazos=Hacia(PesoBrazos,bBrazosLibres ? 1.f-FMath::Max(Ataque,Cuerpo) : 0.f,bBrazosLibres ? 9.f : 30.f,Dt);
-	PesoAtaque=bGira && bLibre ? FMath::Max(Ataque,Quien==0 ? Cuerpo*.6f : 0.f) : 0.f;
+	PesoAtaque=bGira && bLibre ? FMath::Max(Ataque,Quien==0 ? Cuerpo*.6f : 0.f)*P.Ataque : 0.f;
 	Marcha=Hacia(Marcha,bSuelo ? FMath::SmoothStep(60.f,300.f,Rapidez) : 0.f,10.f,Dt);
 	for(int32 I=0;I<2;++I) NormalSuave[I]=FMath::Lerp(NormalSuave[I],bSuelo ? Normal[I] : FVector::UpVector,1.f-FMath::Exp(-15.f*Dt)).GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
 
@@ -167,7 +170,7 @@ void FCuerpoJE::Avanzar(float DeltaTime)
 		{
 			const float Corre=FMath::SmoothStep(200.f,600.f,Rapidez);
 			Fuerza=Impacto;
-			Hondo=FMath::Lerp(2.5f,19.f,Impacto)*(1.f-.4f*Corre);
+			Hondo=FMath::Lerp(2.f,13.f,Impacto)*(1.f-.4f*Corre);
 			TauCaida=FMath::Lerp(.055f,.105f,Impacto)*(1.f-.2f*Corre);
 			EdadCaida=0.f;
 		}
@@ -190,6 +193,8 @@ void FCuerpoJE::Avanzar(float DeltaTime)
 	Choque.Ir(FVector::ZeroVector,3.8f,.36f,Dt);
 	ChoqueCabeza.Ir(Choque.X,4.6f,.4f,Dt);
 	EdadFundido+=Dt;
+	// Un ataque manda desde su primer cuadro: lo que quede del fundido se quita enseguida.
+	PesoFundido=bMontaje ? PesoFundido*FMath::Exp(-55.f*Dt) : 1.f;
 }
 
 void FCuerpoJE::Fundir(TArray<FTransform>& Local,const FBoneContainer& Huesos)
@@ -206,16 +211,16 @@ void FCuerpoJE::Fundir(TArray<FTransform>& Local,const FBoneContainer& Huesos)
 	const FTransform Base=Padre(Local);
 	TArray<FTransform> Pose=Local;
 	Pose[IP]=Local[IP]*Base;
-	const bool Quieta=Ataque+Cuerpo<.01f;
+	const bool Quieta=!bMontaje && Ataque+Cuerpo<.01f;
 	bool Cambio=false;
 	if(Quieta && Cruda.Num()==N && Ultima.Num()==N)
 	{
 		float Salto=0;
 		for(const EHueso V:{Pelvis,Col1,BrazoI,BrazoD,MusloI,MusloD}) Salto=FMath::Max(Salto,FMath::RadiansToDegrees(float(Cruda[H[V].GetInt()].GetRotation().AngularDistance(Pose[H[V].GetInt()].GetRotation()))));
-		if(Salto>FMath::Max(13.f,850.f*Dt) && Seguidos<3) { Cambio=true; ++Seguidos; }
-		else Seguidos=0;
+		// Con un fundido en marcha solo otro corte claro lo reinicia. Reiniciarlo con cada cuadro rapido congelaba el aterrizaje.
+		const float Corte=FMath::Max(EdadFundido<DuraFundido ? 34.f : 13.f,850.f*Dt);
+		Cambio=Salto>Corte;
 	}
-	else Seguidos=0;
 	Cruda=Pose;
 	if(Cambio)
 	{
@@ -230,7 +235,7 @@ void FCuerpoJE::Fundir(TArray<FTransform>& Local,const FBoneContainer& Huesos)
 	}
 	if(Resto.Num()==N && EdadFundido<DuraFundido)
 	{
-		const float U=EdadFundido/DuraFundido, Queda=1.f-U*U*U*(U*(U*6.f-15.f)+10.f);
+		const float U=EdadFundido/DuraFundido, Queda=FMath::Cube(1.f-U)*PesoFundido;
 		// El hueso 0 es la raiz: lleva el giro en el sitio y no se toca.
 		for(int32 I=1;I<N;++I)
 		{
@@ -300,6 +305,7 @@ void FCuerpoJE::Mezclar(FComponentSpacePoseContext& Salida)
 	const FTransform ManoDer0=Malla(ManoD), ManoIzq0=Malla(ManoI);
 	const FTransform Agarre=ManoIzq0.GetRelativeTransform(ManoDer0);
 	const FQuat Pecho=Malla(Col5).GetRotation();
+	const FQuat Planta[2]={Malla(PieI).GetRotation(),Malla(PieD).GetRotation()};
 
 	// ---- 6. Zancada: se mide a que velocidad retrocede el pie apoyado en el clip y el paso se estira hasta la velocidad real.
 	const int32 Abajo=Bola[0].Z<=Bola[1].Z ? 0 : 1;
@@ -486,17 +492,25 @@ void FCuerpoJE::Mezclar(FComponentSpacePoseContext& Salida)
 	}
 
 	// ---- 2 y 11. La planta sigue la inclinacion del suelo mientras el pie esta cerca de el.
+	// El hueso del pie queda con el giro que tendra tras el Leg IK: el bloqueo de pies mide la bola desde el, y si la cadera lo
+	// hubiera girado sujetaria un punto que se mueve y el pie resbalaria.
 	for(int32 I=0;I<2;++I)
 	{
+		FQuat Gira=FQuat::Identity;
 		const float Cerca=1.f-FMath::SmoothStep(4.f,14.f,float(Bola[I].Z));
 		const float W=Aj.Pendiente*Cerca*PesoSuelo*PesoLibre*AlfaPies;
 		if(W>.01f && NormalSuave[I].Z<.9995)
 		{
 			FQuat Q=FQuat::FindBetweenNormals(FVector::UpVector,NormalSuave[I]);
 			const double G=Q.GetAngle(), Tope=FMath::DegreesToRadians(30.);
-			Q=FQuat::Slerp(FQuat::Identity,Q,W*(G>Tope ? Tope/G : 1.));
-			Meta[I].SetRotation((Q*Meta[I].GetRotation()).GetNormalized());
+			Gira=FQuat::Slerp(FQuat::Identity,Q,W*(G>Tope ? Tope/G : 1.));
+			Meta[I].SetRotation((Gira*Meta[I].GetRotation()).GetNormalized());
 		}
+		const EHueso Hueso=I ? PieD : PieI;
+		FTransform T=Malla(Hueso);
+		// En el aire no hay Leg IK que devuelva el pie a su sitio: sigue a la pierna.
+		T.SetRotation(FQuat::Slerp(T.GetRotation(),(Gira*Planta[I]).GetNormalized(),AlfaPies).GetNormalized());
+		Fijar(Hueso,T);
 	}
 	Fijar(MetaI,Meta[0]);
 	Fijar(MetaD,Meta[1]);

@@ -75,6 +75,7 @@ private:
 		float Soltando = 0.f;                       // 1 -> 0 mientras vuelve a la animacion
 		bool bDespegueRapido = false;
 		float Alzado = 0.f;                         // cm que se levanta el pie en vuelo al detenerse o caminar
+		FVector Normal = FVector::UpVector;         // inclinacion del terreno (espacio de la malla)
 		float Suelo = 0.f;                          // altura del terreno bajo el pie (espacio de la malla)
 		FVector DesfaseAlSoltar = FVector::ZeroVector;
 	};

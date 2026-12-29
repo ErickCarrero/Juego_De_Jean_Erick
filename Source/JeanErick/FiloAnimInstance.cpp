@@ -467,7 +467,13 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 	if (Malla && Mundo)
 	{
 		const float BaseZ = Malla->GetComponentLocation().Z;
-		auto Medir = [&](FName Hueso, float& Z, FVector& Normal)
+		// En una rampa el pie apoyado cruza alturas muy deprisa respecto al cuerpo. La pendiente se sigue sin retraso y solo se
+		// suaviza lo que se aparta de ella (escalones, piedras).
+		const FHitResult& Bajo = C->GetCharacterMovement()->CurrentFloor.HitResult;
+		const FVector NormalMeta = FCuerpoJE::Encendida() && bEnSuelo && C->GetCharacterMovement()->CurrentFloor.IsWalkableFloor() ? FVector(Bajo.ImpactNormal) : FVector::UpVector;
+		NormalCuerpo = FMath::Lerp(NormalCuerpo, NormalMeta, 1.f-FMath::Exp(-20.f*Dt)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const FVector Centro = Malla->GetComponentLocation();
+		auto Medir = [&](FName Hueso, float& Z, float& Resto, FVector& Normal)
 		{
 			const FVector P = Malla->GetSocketLocation(Hueso);
 			float Obj = 0.f;
@@ -484,10 +490,14 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 				Normal = Golpe.ImpactNormal;
 				Obj = FMath::Abs(Altura) < .65f ? 0.f : FMath::Clamp(Altura, -26.f, 29.f);
 			}
-			Z = FMath::Lerp(Z,Obj,1.f-FMath::Exp(-(Obj>Z ? 27.f : 16.f)*Dt));
+			const float Plano = NormalCuerpo.Z > .5f && NormalCuerpo.Z < .999f && bEnSuelo ?
+				FMath::Clamp(float(-(NormalCuerpo.X*(P.X-Centro.X) + NormalCuerpo.Y*(P.Y-Centro.Y))/NormalCuerpo.Z), -26.f, 29.f) : 0.f;
+			Obj -= Plano;
+			Resto = FMath::Lerp(Resto,Obj,1.f-FMath::Exp(-(Obj>Resto ? 27.f : 16.f)*Dt));
+			Z = Plano + Resto;
 		};
-		Medir(TEXT("foot_l"), IzqZ, NormalPie[0]);
-		Medir(TEXT("foot_r"), DerZ, NormalPie[1]);
+		Medir(TEXT("foot_l"), IzqZ, RestoPie[0], NormalPie[0]);
+		Medir(TEXT("foot_r"), DerZ, RestoPie[1], NormalPie[1]);
 		// Cuanto falta para tocar el suelo: las piernas se preparan justo antes.
 		TiempoSuelo = 1.f;
 		const bool bCuerpo = FCuerpoJE::Encendida();

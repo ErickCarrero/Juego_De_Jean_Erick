@@ -40,6 +40,8 @@ void FAnimNode_BloqueoPies::PreUpdate(const UAnimInstance* Instancia)
 	{
 		Pies[0].Suelo = Anim->PieIzqIK.Z;
 		Pies[1].Suelo = Anim->PieDerIK.Z;
+		for (int32 I = 0; I < 2; ++I)
+			Pies[I].Normal = FCuerpoJE::Encendida() ? Anim->GetSkelMeshComponent()->GetComponentTransform().InverseTransformVectorNoScale(Anim->NormalPie[I]) : FVector::UpVector;
 	}
 }
 
@@ -367,7 +369,12 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 
 		// Histéresis al apoyar y soltar. Evita perder el anclaje entre dos poses bajas.
 		const float Umbral = FMath::Max(AltoApoyo,2.6f);
-		const bool bAbajo = BolaMalla.Z < (P.bClavado ? Umbral+1.5f : Umbral);
+		// En una rampa la bola esta mas alta o mas baja que el tobillo: medir desde el suelo que tiene debajo.
+		const bool bRampa = P.Normal.Z > .5f && P.Normal.Z < .995f;
+		const FVector Punta = Bola - Pie;
+		const float SueloBola = P.Suelo - (bRampa ? float((P.Normal.X*Punta.X + P.Normal.Y*Punta.Y)/P.Normal.Z) : 0.f);
+		const float AltoBola = float(BolaMalla.Z) - (bRampa ? SueloBola : 0.f);
+		const bool bAbajo = AltoBola < (P.bClavado ? Umbral+1.5f : Umbral);
 		// Al parar tras un cruce de piernas, recolocar un único pie cada vez.
 		// El otro sigue soportando el peso. Al interrumpir, soltar desde la pose visible.
 		if (PieEnPaso == INDEX_NONE && bRecolocar && P.bClavado && bAbajo && Pies[1-i].bClavado &&
@@ -437,14 +444,14 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			// Al cambiar bruscamente de dirección, sacar la punta del piso antes de
 			// recuperar la zancada. La altura ya aportada por el clip se descuenta.
 			if (P.bDespegueRapido)
-				Desfase.Z += FMath::Max(0.f, 9.f*FMath::Sin(PI*P.Soltando)-FMath::Max(0.f,float(BolaMalla.Z)-Umbral));
+				Desfase.Z += FMath::Max(0.f, 9.f*FMath::Sin(PI*P.Soltando)-FMath::Max(0.f,AltoBola-Umbral));
 		}
 		{
 			// Al detenerse y al caminar, el pie en vuelo pasa con altura en vez de rozar el piso.
 			const float Meta = bPasoBajo && !P.bClavado ? 6.f*FMath::SmoothStep(120.f,520.f,Velocidad) : 0.f;
 			P.Alzado = FMath::Lerp(P.Alzado,Meta,1.f-FMath::Exp(-(Meta>P.Alzado ? 40.f : 22.f)*Dt));
 			// Mezclar dos poses apoyadas puede dejar la bola del pie bajo el piso.
-			const float Minimo = P.Suelo + P.Alzado;
+			const float Minimo = SueloBola + P.Alzado;
 			Desfase.Z += FMath::Clamp(Minimo-float(BolaMalla.Z+Desfase.Z),0.f,9.f);
 		}
 		if (!Desfase.IsNearlyZero(0.01f))

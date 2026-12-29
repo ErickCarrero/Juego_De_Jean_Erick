@@ -137,6 +137,8 @@ public:
 	/** Inclinacion del suelo bajo cada pie (mundo) y segundos que faltan para tocarlo al caer. Las usa FCuerpoJE. */
 	FVector NormalPie[2] = { FVector::UpVector, FVector::UpVector };
 	float TiempoSuelo = 1.f;
+	/** Inclinacion del suelo bajo el cuerpo, suavizada. */
+	FVector NormalCuerpo = FVector::UpVector;
 
 	/** Para las pruebas: estado actual de la locomocion y cuanto lleva en el. */
 	FName EstadoLocomocion() const { return Estado; }
@@ -182,6 +184,7 @@ private:
 	float DobleSaltoRestante = 0.f;
 	float VelZAire = 0.f;
 	float IzqZ = 0.f;
+	float RestoPie[2] = { 0.f, 0.f };
 	float DerZ = 0.f;
 	float PelvisZ = 0.f;
 	float Amortiguacion = 0.f;

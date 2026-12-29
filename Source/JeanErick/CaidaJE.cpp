@@ -7,36 +7,34 @@
 #include "PhysicsEngine/PhysicalAnimationComponent.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 
-void FCaidaJE::Avanzar(ACharacter* C,UPhysicsAsset* Fisica,bool bMuerto,bool bPiernasPropias,const FVector& Empuje,float Dt)
+void FCaidaJE::Avanzar(ACharacter* C,UPhysicsAsset* Fisica,bool bMuerto,const FVector& Empuje,float Dt)
 {
 	if(!bMuerto)
 	{
-		bVista=false;
+		Edad=0.f;
+		bIntentada=false;
 		if(Activa()) Terminar();
 		return;
 	}
-	if(!bVista)
-	{
-		bVista=true;
-		Empezar(C,Fisica,bPiernasPropias,Empuje);
-	}
-	auto* M=Malla.Get();
-	if(!M) return;
 	Edad+=Dt;
-	// Entra poco a poco: los primeros cuadros son de la animacion, que ya marca el golpe.
-	M->SetAllBodiesBelowPhysicsBlendWeight(Raiz,FMath::SmoothStep(.02f,.22f,Edad)*FCuerpoJE::Caida(),false,false);
-	if(auto* A=Motores.Get()) A->SetStrengthMultiplyer(FMath::Lerp(1.f,.1f,FMath::SmoothStep(.25f,1.1f,Edad)));
+	// El primer instante es del clip: marca el golpe y dobla las rodillas.
+	if(!bIntentada && Edad>.24f)
+	{
+		bIntentada=true;
+		Empezar(C,Fisica,Empuje);
+	}
+	if(auto* A=Motores.Get()) A->SetStrengthMultiplyer(FMath::Lerp(1.f,.06f,FMath::SmoothStep(.3f,1.f,Edad)));
 }
 
-void FCaidaJE::Empezar(ACharacter* C,UPhysicsAsset* Fisica,bool bPiernasPropias,const FVector& Empuje)
+void FCaidaJE::Empezar(ACharacter* C,UPhysicsAsset* Fisica,const FVector& Empuje)
 {
 	auto* M=C ? C->GetMesh() : nullptr;
 	if(!M || !Fisica || FCuerpoJE::Caida()<=0.f || !M->GetSkeletalMeshAsset()) return;
-	// Las piernas de Giro son mas largas que las del cuerpo fisico: las suyas siguen la animacion.
-	Raiz=bPiernasPropias ? FName(TEXT("spine_01")) : FName(TEXT("pelvis"));
+	const FName Raiz(TEXT("pelvis"));
 	if(M->GetBoneIndex(Raiz)==INDEX_NONE) return;
 	Malla=M;
-	Edad=0.f;
+	Padre=M->GetAttachParent();
+	Relativa=M->GetRelativeTransform();
 	FisicaPrevia=M->PhysicsAssetOverride;
 	Perfil=M->GetCollisionProfileName();
 	Respuestas=M->GetCollisionResponseToChannels();
@@ -51,6 +49,15 @@ void FCaidaJE::Empezar(ACharacter* C,UPhysicsAsset* Fisica,bool bPiernasPropias,
 	M->SetCollisionResponseToChannel(ECC_WorldDynamic,ECR_Block);
 	M->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
 
+	// PA_Mannequin mide lo que el maniqui. Cada articulacion pasa a estar donde la tiene este personaje: sin esto la columna de Brasa se
+	// estiraba y las piernas de Giro se encogian al soltar el cuerpo.
+	for(FConstraintInstance* J:M->Constraints)
+	{
+		if(!J || M->GetBoneIndex(J->ConstraintBone1)==INDEX_NONE || M->GetBoneIndex(J->ConstraintBone2)==INDEX_NONE) continue;
+		const FTransform Hijo=M->GetSocketTransform(J->ConstraintBone1), Base=M->GetSocketTransform(J->ConstraintBone2);
+		J->SetRefPosition(EConstraintFrame::Frame2,Base.InverseTransformPosition(Hijo.TransformPosition(J->GetRefFrame(EConstraintFrame::Frame1).GetLocation())));
+	}
+
 	auto* A=NewObject<UPhysicalAnimationComponent>(C);
 	A->RegisterComponent();
 	A->SetSkeletalMeshComponent(M);
@@ -61,9 +68,13 @@ void FCaidaJE::Empezar(ACharacter* C,UPhysicsAsset* Fisica,bool bPiernasPropias,
 	A->ApplyPhysicalAnimationSettingsBelow(Raiz,D,false);
 	Motores=A;
 
-	M->SetAllBodiesBelowSimulatePhysics(Raiz,true,false);
-	M->SetAllBodiesBelowPhysicsBlendWeight(Raiz,0.f,false,false);
-	if(!Empuje.IsNearlyZero()) M->AddImpulseToAllBodiesBelow(Empuje,TEXT("spine_03"),true,true);
+	M->SetAllBodiesBelowSimulatePhysics(Raiz,true,true);
+	M->SetAllBodiesBelowPhysicsBlendWeight(Raiz,1.f,false,true);
+	if(!Empuje.IsNearlyZero())
+	{
+		M->AddImpulseToAllBodiesBelow(Empuje*.5,Raiz,true,true);
+		M->AddImpulseToAllBodiesBelow(Empuje*.7,TEXT("spine_03"),true,true);
+	}
 }
 
 void FCaidaJE::Terminar()
@@ -74,6 +85,9 @@ void FCaidaJE::Terminar()
 	{
 		M->SetAllBodiesPhysicsBlendWeight(0.f);
 		M->SetAllBodiesSimulatePhysics(false);
+		// Al soltar la cadera el motor separa la malla de la capsula: vuelve a su sitio exacto.
+		if(auto* P=Padre.Get(); P && M->GetAttachParent()!=P) M->AttachToComponent(P,FAttachmentTransformRules::KeepWorldTransform);
+		M->SetRelativeTransform(Relativa,false,nullptr,ETeleportType::ResetPhysics);
 		M->SetPhysicsAsset(FisicaPrevia.Get());
 		if(Perfil!=UCollisionProfile::CustomCollisionProfileName) M->SetCollisionProfileName(Perfil);
 		else

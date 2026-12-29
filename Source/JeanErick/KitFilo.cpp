@@ -692,7 +692,7 @@ void UKitFilo::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		}
 	}
 
-	CaidaCuerpo.Avanzar(C, FisicaCuerpo, EstaMuerto(), bGiro, FRotator(0.f, YawHerida, 0.f).Vector() * -140.f, DeltaTime);
+	CaidaCuerpo.Avanzar(C, FisicaCuerpo, EstaMuerto(), FRotator(0.f, YawHerida, 0.f).Vector() * -140.f, DeltaTime);
 
 	// Lo que estaba esperando su momento (tajos y golpes que llegan cuando la espada ya va pasando).
 	for (int32 i = 0; i < Pendientes.Num();)

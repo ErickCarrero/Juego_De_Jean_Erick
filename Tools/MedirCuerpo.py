@@ -36,7 +36,7 @@ def medir(fs):
                     res.append(math.dist(v(a, f"ball_{l}")[:2], v(b, f"ball_{l}")[:2]) * 60)
             salto.append(max(ang(q(a, h), q(b, h)) for h in ("pelvis", "spine_03", "upperarm_l", "upperarm_r", "thigh_l", "thigh_r")))
         m["resbala_cm_s"] = pct(res, .5)
-        m["hunde_cm"] = -min(min(f["sep_l"], f["sep_r"]) for f in g if f["suelo"]) if any(f["suelo"] for f in g) else 0
+        m["hunde_cm"] = -min((x for f in g if f["suelo"] for x in (f["sep_l"], f["sep_r"]) if x > -50), default=0)
         m["salto_max_grados"] = max(salto)
         c, h = [linea(f, "thigh_l", "thigh_r") for f in g], [linea(f, "upperarm_l", "upperarm_r") for f in g]
         m["cadera_grados"], m["hombros_grados"] = pct(c, .95) - pct(c, .05), pct(h, .95) - pct(h, .05)
