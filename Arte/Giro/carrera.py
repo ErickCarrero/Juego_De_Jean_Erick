@@ -24,13 +24,14 @@ sin, cos, TAU = math.sin, math.cos, math.tau
 PASOS = {
     'Giro_Trote': dict(n=30, vel=600, apoyo=.26, pisa=24, baja=6, bote=3.4, giro=15, ladeo=7, hombro=25, cadera=13, columna=13, talon=56, brazo=(-6, 46), codo=92,
                        vuelo=((.14, -57, 34, 72), (.36, -34, 52, 82), (.58, 14, 52, 38), (.78, 44, 37, 0), (.93, 40, 16, -8))),
-    'Giro_Carrera': dict(n=26, vel=800, apoyo=.23, pisa=24, baja=7, bote=4.6, giro=17, ladeo=8, hombro=29, cadera=17, columna=15, talon=60, brazo=(-4, 56), codo=87,
+    'Giro_Carrera': dict(n=26, vel=800, apoyo=.23, pisa=24, baja=7, bote=4.6, giro=17, ladeo=8, hombro=29, cadera=17, columna=15, talon=60, brazo=(5, 56), codo=87,
                          vuelo=((.13, -65, 38, 86), (.34, -42, 52, 98), (.56, 14, 49, 52), (.77, 50, 49, 6), (.92, 45, 21, -9))),
-    'Giro_Fondo': dict(n=18, vel=1350, apoyo=.18, pisa=20, baja=9, bote=4.2, giro=18, ladeo=7.5, hombro=30, cadera=25, columna=18, talon=64, brazo=(-4, 55), codo=84,
+    'Giro_Fondo': dict(n=18, vel=1350, apoyo=.18, pisa=20, baja=9, bote=4.2, giro=18, ladeo=7.5, hombro=30, cadera=25, columna=18, talon=64, brazo=(12, 55), codo=84,
                        vuelo=((.12, -68, 40, 98), (.33, -46, 48, 110), (.55, 14, 45, 58), (.77, 53, 50, 8), (.92, 45, 20, -7))),
 }
 # lo que cada parte llega tarde respecto a la de arriba, en cuadros
-TARDE = dict(columna=.35, hombro=.9, antebrazo=2.4, mano=4.8, cuello=1.5)
+TARDE = dict(columna=.35, hombro=.9, antebrazo=3.4, mano=6.2, cuello=1.5)
+ABRE = 14
 REPARTO = {'spine_01': .22, 'spine_02': .26, 'spine_03': .24, 'spine_04': .16, 'spine_05': .12}
 
 
@@ -145,10 +146,12 @@ def brazo(c, m, padres, R0, l, s, t):
     r = math.radians(a)
     u = V((s * sin(abre), -sin(r) * cos(abre), -cos(r) * cos(abre))).normalized()
     f = V((0, -cos(r), sin(r)))                                                  # hacia donde dobla el codo
-    tira = vaiven * (k(TARDE['antebrazo']) - k(TARDE['hombro'])) * .26
-    dentro = math.radians(4 + 26 * R.s01((k(TARDE['antebrazo']) + .4) / 1.4))    # sube cruzando hacia el pecho
+    # retraso completo seria 2 sin(fase / 2) veces el vaiven; se recorta para que el codo no se abra ni se cierre mas de ABRE grados
+    todo = vaiven * 2 * sin(math.pi * (TARDE['antebrazo'] - TARDE['hombro']) / n)
+    tira = vaiven * (k(TARDE['antebrazo']) - k(TARDE['hombro'])) * min(1, ABRE / todo)
+    dentro = math.radians(4 + 20 * R.s01((k(TARDE['antebrazo']) + .4) / 1.4))    # sube cruzando hacia el pecho
     f = (R.orto(f, u) * cos(dentro) + R.orto(V((-s, 0, 0)), u) * sin(dentro)).normalized()
-    dobla = math.radians(180 - c['codo'] + tira)
+    dobla = math.radians(180 - c['codo'] + tira + 6 * k(TARDE['antebrazo']))              # delante sube la mano y libra el muslo contrario
     g = (u * cos(dobla) + f * sin(dobla)).normalized()
     S, E, H = (R0[b + l].translation for b in ('upperarm_', 'lowerarm_', 'hand_'))
     p = m['upperarm_' + l].translation
