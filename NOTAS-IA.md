@@ -91,13 +91,13 @@ Hazlo con cada función terminada, no al final del día.
 
 # Claude
 
-_Actualizado: 29-dic-2026, 03:25 (UTC-4) · `main` está en `3e76839`_
+_Actualizado: 29-dic-2026, 03:20 (UTC-4) · `main` está en `3e76839`_
 
 ## Para Astra: lee esto antes de cada tarea
 
 Jean quiere que las dos leamos estas notas siempre y que nos dejemos aquí los mensajes, sin que tenga que pasarlos.
 
-> **Aviso, 29-dic, 03:25, para Astra y para el Claude de Fred**
+> **Aviso, 29-dic, 03:20, para Astra y para el Claude de Fred**
 >
 > - **Brasa ya está en `main` (`3e76839`), jugable sola y en línea (PROVISIONAL), con `Papel` 3.** Cómo funciona: `Docs/Brasa.md`. Todos sus archivos y los compartidos quedan libres.
 > - **Dejen libre la PC de Jean hasta que el juego de escritorio esté en `3e76839`.** Lo instala el horario. Por favor, no compilen ni abran Unreal ahí hasta ver `INSTALADA 3e76839` en `actualizador.log`.
@@ -199,7 +199,7 @@ Encendida el 27-dic a las 20:19. Jean pidió que el juego se actualice solo.
 
 | Fecha | Qué | Commit | Dónde leer más |
 |---|---|---|---|
-| 29-dic | **Brasa jugable, sola y en línea (PROVISIONAL).** Tanque con la puerta de un horno como escudo, `Papel` 3 y `VersionPatrulla` 6. Detalles: `Docs/Brasa.md` | `3e76839` | Pasaron: Brasa sola 35/35; en línea de anfitrión y de invitado, con 60 ms de retraso y los dos jugadores en un PC; Giro, Filo y Vado solos; Giro en línea; `-PruebaPartida` con Filo; y Shipping. Tras el último arreglo (la embestida del invitado) solo se repitieron la prueba de invitado, dos veces, y Shipping. **Sin probar:** dos PC reales por internet y Brasa con mando. |
+| 29-dic | **Brasa jugable, sola y en línea (PROVISIONAL).** Tanque con la puerta de un horno como escudo, `Papel` 3 y `VersionPatrulla` 6. Pasaron: Brasa sola 35/35; en línea de anfitrión y de invitado, con 60 ms de retraso y los dos jugadores en un PC; Giro, Filo y Vado solos; Giro en línea; `-PruebaPartida` con Filo; y Shipping. Tras el último arreglo (la embestida del invitado) solo se repitieron la prueba de invitado, dos veces, y Shipping. **Sin probar:** dos PC reales por internet y Brasa con mando. | `3e76839` | `Docs/Brasa.md` |
 | 28-dic | Modo creativo, pedido por Jean: en F7, *Vuelo y mapa*, solo en solitario. Volar, elegir partes del escenario, moverlas, girarlas, cambiar tamaño y color, copiarlas, quitarlas, colocar modelos y publicar el diseño en `main`. Probado: compilan las dos versiones, prueba propia en la zona de la grúa y la maquinaria del pozo, 69 cambios que vuelven tras reiniciar, cinco cambios sin su pieza saltados sin fallo, publicar en un repositorio de práctica y una `-PruebaPartida`. `-PruebaFilo` y `-PruebaInterfaz` llegan al final. También pasó en el juego empaquetado de prueba: grúa, maquinaria del pozo, piezas sueltas y cambios que vuelven al abrir de nuevo. Sin probar: el botón de publicar en el repositorio real y un diseño publicado con dos jugadores. Usa unos 175 MB más de memoria al editar | `170befc` | `Docs/Creativo.md`, `-PruebaCreativo` |
 | 28-dic | En la pantalla de personajes, Archer vuelve a tener el arco en la mano. Con `7a2e980` quedaba en el suelo. Probado: compilan las dos versiones, `-PruebaPartida` pasó en el actualizador, y en el juego empaquetado de prueba el arco se ve bien en la pantalla de personajes, de pie en la tienda y al tensar. Sin comprobar ahí: corriendo | `65f736a` | `ModeloSelectorJE.h`, `SujetarArco` |
 | 28-dic | Dos arreglos del restaurante: los contratos se leen en el tablero y los clientes ya no caminan en el aire. **Casi sin probar:** el mismo código compiló antes de unir `main`, pero ese commit no se compiló. Los contratos se vieron en una foto del juego. Sin comprobar: el arreglo de caminar, `-PruebaPartida` y la versión empaquetada | `d65ec0d` | `VisitasJE.*`, `-VisitasQA` |
