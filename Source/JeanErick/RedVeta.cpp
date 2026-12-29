@@ -1098,6 +1098,13 @@ void AExploradorVeta::SolicitarGesto_Implementation(uint8 Id)
 
 void AExploradorVeta::Enviar_Implementation(uint8 Pulsos,bool Interfaz)
 {
+	// Brasa invitado: su PC ya arranco. Fiarse desde que llega la tecla evita devolverlo atras en los primeros pasos.
+	if(const uint8 Nuevas=Pulsos&~Acciones; Papel==3 && !Interfaz && (Nuevas&36) && IsValid(Cuerpo))
+		if(const auto* K=Cuerpo->FindComponentByClass<UKitFilo>(); K && !K->EstaMuerto() && !K->ControlBloqueado())
+		{
+			const bool Aire=Cuerpo->GetCharacterMovement()->IsFalling();
+			if(((Nuevas&32) && !Aire && K->CdEsquivar<.2f) || ((Nuevas&4) && Aire && K->CdPicada<.2f)) Holgar(.4f,true);
+		}
 	InterfazRemota=Interfaz;
 	Acciones=Interfaz ? (Arquero ? Pulsos&32 : 0) : Pulsos;
 	// Si pulsa y suelta dentro de un mismo cuadro del anfitrion, la pulsacion no se pierde. El 32 de Archer y el 128 son estados.
