@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 29-dic-2026 (UTC-4) · Giro con aspecto nuevo, sin tambores, y la C con tiempo y recarga, listo y probado en `claude/project-thread-6lgf74` `05ef8a2`. Falta el visto bueno de Fred y Jean para `main`, que sigue en `30fc3ff`_
+_Actualizado: 29-dic-2026 (UTC-4) · Giro con aspecto nuevo, sin tambores, y la C con tiempo y recarga, listo y probado en `claude/project-thread-6lgf74` `05ef8a2`. Falta el visto bueno de Fred y Jean para `main`, que sigue en `30fc3ff`. En curso: piernas más largas y dagas de energía para Giro_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -292,6 +292,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
 | **Giro: aspecto nuevo según una imagen de Fred, sin tambores.** Cuerpo orgánico añil, armadura dorada con picos, cuernos en rayo y garras, sobre el mismo esqueleto y las mismas animaciones | `claude/project-thread-6lgf74` (`05ef8a2`) | Hecho, sin `main`. Correr da cargas (0 a 6, +5 % cada una) que gasta la Punta de lanza y se ven como rayos en el cuerpo. A fondo (C) dura 4 s con 12 s de recarga, como en `30fc3ff`. **`VersionPatrulla` 5: los dos PC necesitan la misma versión.** Arreglos en línea, solo `Papel` 4 en `RedVeta`: `Enviar` llama a `Confiar` con cada tecla nueva, `PulsosNuevos` guarda un toque corto y la lanza del invitado mide desde donde se preparó. `M_GiroAnime` tiene el ajuste `Ficha` (1,75 en la ficha, 0 en partida). Editor y Shipping compilan, `-PruebaGiro` 36/36, cuatro parejas en red en un PC ok=1. Límite: durante 1 s tras un traslado del anfitrión la Q del invitado puede dar un tirón. Falta: dos PC reales, mando, cámara con las hombreras en sitios estrechos |
+| **Giro: proporciones y dagas (pedido de Fred, 29-dic).** Cuernos más cortos, piernas 28 % más largas solo en su malla, y dos dagas de energía en lugar de las varas, con materiales `M_DaggerEnergy` y `M_DaggerAura`, estela Niagara `FX_Dagger_Trail` y paso de azul a dorado solar con A fondo | `claude/project-thread-6lgf74`, modelo subido; Unreal y código en curso | El esqueleto común y los clips no cambian. No toca a los demás personajes. Falta importar, código y pruebas |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
