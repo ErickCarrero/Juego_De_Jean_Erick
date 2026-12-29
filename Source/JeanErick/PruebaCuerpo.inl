@@ -104,7 +104,7 @@ if(HayParametro(TEXT("PruebaCuerpo")) && FString(FCommandLine::Get()).Contains(T
 			S+=FString::Printf(TEXT("%d,%.4f,%s,%.2f,%.2f,%.2f,%d,%.3f,%.3f,%.3f,%.3f,%s,%s,%.3f,%.3f,%.3f"),B->Cuadro,B->Hora,B->Tramo.IsEmpty() ? TEXT("nada") : *B->Tramo,C->GetVelocity().Size2D(),
 				C->GetVelocity().Z,C->GetActorRotation().Yaw,int(!C->GetCharacterMovement()->IsFalling()),Piso,Sep[0],Sep[1],PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation().Z : 0.,
 				An ? *An->EstadoLocomocion().ToString() : TEXT("-"),Mt ? *Mt->GetName() : TEXT("-"),An ? An->GetSlotMontageGlobalWeight(TEXT("DefaultSlot")) : 0.f,
-				An ? An->GetSlotMontageGlobalWeight(TEXT("CuerpoCompleto")) : 0.f,Cab && Cab->IsInstanceSimulatingPhysics() ? Cab->PhysicsBlendWeight : 0.f);
+				An ? An->GetSlotMontageGlobalWeight(TEXT("CuerpoCompleto")) : 0.f,Cab && M->IsSimulatingPhysics(TEXT("head")) ? Cab->PhysicsBlendWeight : 0.f);
 			for(auto* H:Huesos)
 			{
 				const FVector L=M->GetSocketLocation(H), A=C->GetActorQuat().UnrotateVector(L-C->GetActorLocation());
