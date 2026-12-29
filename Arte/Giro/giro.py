@@ -131,154 +131,353 @@ def tambor(F, n):
         torno_([(.001, .010), (.009, .007), (.011, 0)], F @ giro(i * pi / 4) @ T(.112) @ giro(pi / 2, 'Y'), 'grafito', 6, linea=.3)
 
 
-# ------------------------------------------------------------------------------------------------ torso y cintura abierta
-pecho = lambda p: mezcla('spine_04', 'spine_05', paso(124, 146, p.z))
-parte_(pecho)
-tronco(1.155, 1.51, 14, 'grafito')
-parte_('pelvis')
-tronco(.84, 1.0, 6, 'azul')
-parte_(spine)
-tubo_([(0, -.012, 1.02), (0, -.012, 1.12), (0, -.012, 1.23)], [.037] * 3, 'luz', 14, dens=3, linea=0)
-for i in range(4):
-    aro_(T(0, -.012, 1.052 + i * .045), .062 - .004 * (i in (1, 2)), .013, 'cobre', 28, linea=.6)
-for i in range(5):
-    a = i * 1.257 + .5
-    rayo([(.121 * cos(a), .093 * sin(a) - .012, 1.024), (.107 * cos(a + .5), .088 * sin(a + .5) - .012, 1.112), (.116 * cos(a + .9), .093 * sin(a + .9) - .012, 1.217)], .0048, i + 90, .028, 5, 0, spine)
-parte_(pecho)
-chapa(196, 344, 1.20, 1.455, .010, .022, 'amarillo', 30, 9, .055)
-chapa(20, 160, 1.17, 1.46, .010, .022, 'amarillo', 26, 9, .05)
-chapa(186, 354, 1.163, 1.195, .010, .016, 'cobre', 30, 2)
-chapa(6, 174, 1.140, 1.17, .010, .016, 'cobre', 30, 2)
-zz = [(243, 1.455), (262, 1.365), (252, 1.352), (283, 1.262), (272, 1.250), (292, 1.185)]
-for w, sale, m in ((.024, .031, 'grafito'), (.0118, .040, 'luz')):
-    p = [torso(a, z, sale) for a, z in zz]
-    q = [p[0].lerp(p[1], t / 4) for t in range(4)] + [p[1], p[2]] + [p[2].lerp(p[3], t / 4) for t in range(1, 4)] + [p[3], p[4]] + [p[4].lerp(p[5], t / 3) for t in range(1, 4)]
-    tubo_(q, [w * (.9 if i < len(q) - 2 else .5) for i in range(len(q))], m, 8, .5 if m == 'grafito' else .8, dens=1, linea=.5 if m == 'grafito' else 0)
-for a, z in ((206, 1.42), (334, 1.42), (212, 1.235), (328, 1.235)):
-    q = torso(a, z, .032)
-    torno_([(.001, .012), (.010, .009), (.013, 0)], marco(q, (q.x, q.y * 1.3, 0)), 'cobre', 10, linea=.4)
-parte_('spine_05')
-torno_([(.088, 1.52), (.140, 1.54), (.153, 1.585), (.140, 1.62), (.119, 1.615), (.107, 1.55)], Mt.Diagonal((1, .95, 1, 1)), 'cuerda', 36)
-parte_(lambda p: mezcla('spine_05', 'head', paso(156, 166, p.z)))
-tubo_([(0, 0, 1.54), (0, -.005, 1.60), (0, -.01, 1.67)], [.066, .062, .058], 'grafito', 16, dens=3)
-F = marco((0, .150, 1.415), (0, 1, 0))
-parte_(pecho)
-torno_([(.056, -.02), (.080, 0), (.070, .04), (.038, .055), (.001, .055)], F, 'cobre', 24)
-torno_([(.001, .055), (.036, .055), (.030, .060), (.001, .061)], F, 'luz', 20, linea=0)
+from mathutils.bvhtree import BVHTree
 
-# soga trenzada, cintas en zigzag
-parte_('pelvis')
-for k in (0, 1):
+# Aspecto del 29 de diciembre de 2026, segun la imagen de Fred (Giro_lamina.jpg): cuerpo organico, armadura de oro con picos y garras.
+pintura.PALETA.update(piel=('1d1838', '38306a', '4a4185', '8078c4'), amarillo=('cc7d12', 'f6ae1c', 'ffc227', 'ffeb9a'))
+pintura.LUCES.update(luz='8df0ff', oscuro='07101c')
+pintura.DESGASTE.update(amarillo=(.615, '6d5560'))
+pintura.DESGASTE.pop('grafito', None)
+
+_tubo, _obj, ESC = tubo_, obj, [None]
+
+
+def tubo_(ps, rs, m, *a, **k):
+    if m == 'rayo' and k.get('opaco') == 0.:                                   # halo fino: el resplandor lo pone el bloom
+        rs = [r * .56 for r in rs]
+    return _tubo(ps, rs, m, *a, **k)
+
+
+def obj(vs, fs, m, *a, **k):
+    return _obj([ESC[0](V(v)) for v in vs] if ESC[0] else vs, fs, m, *a, **k)
+
+
+# ------------------------------------------------------------------------------------------------ formas
+SEC = [(.84, .070, .070), (.89, .112, .092), (.95, .128, .096), (1.01, .108, .082), (1.08, .080, .068), (1.14, .078, .068), (1.22, .112, .090),
+       (1.31, .152, .112), (1.39, .172, .118), (1.45, .150, .098), (1.50, .080, .066), (1.54, .052, .052)]
+AX = AZ = 1.
+
+
+def fusion(tubos, m='piel', voxel=.0065, suave=6, bolas=(), caras=5000):
+    """Une tubos y bolas en una sola carne lisa, con surcos entre los musculos."""
+    bm = bmesh.new()
+    for eje, radios, *resto in tubos:
+        plano, ref = (resto + [1., (0, 1, 0)][len(resto):]) if len(resto) < 2 else resto[:2]
+        ps, u, anillos = curva_(eje, 7), V(ref), []
+        L = len(ps)
+        for i, p in enumerate(ps):
+            t = (ps[min(i + 1, L - 1)] - ps[max(i - 1, 0)]).normalized()
+            u = (u - t * u.dot(t)).normalized()
+            w, r = t.cross(u), max(.0015, entre(radios, i / (L - 1)))
+            anillos.append([bm.verts.new(p + u * cos(2 * pi * j / 14) * r * plano + w * sin(2 * pi * j / 14) * r) for j in range(14)])
+        for x, y in zip(anillos, anillos[1:]):
+            for j in range(14):
+                bm.faces.new((x[j], x[(j + 1) % 14], y[(j + 1) % 14], y[j]))
+        bm.faces.new(anillos[0][::-1])
+        bm.faces.new(anillos[-1])
+    for c, r in bolas:
+        r = V(r) if hasattr(r, '__len__') else V((r, r, r))
+        bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1, matrix=Mt.Translation(V(c)) @ Mt.Diagonal((*r, 1)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('f')
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('f', me)
+    sc.collection.objects.link(o)
+    q = o.modifiers.new('r', 'REMESH')
+    q.mode, q.voxel_size = 'VOXEL', voxel
+    q = o.modifiers.new('s', 'SMOOTH')
+    q.factor, q.iterations = .5, suave
+    q = o.modifiers.new('d', 'DECIMATE')                                       # sin esto el cuerpo pasa de 200 000 triangulos
+    q.ratio = 1.
+    bpy.context.view_layer.update()
+    n_ = len(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons) * 2
+    q.ratio = min(1, caras / n_)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(o)
+    bm = bmesh.new()                                                           # la reduccion deja alguna cara repetida o plegada
+    bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+    vistas_, sobra = set(), []
+    for f in bm.faces:
+        k = frozenset(v.index for v in f.verts)
+        sobra += [f] if k in vistas_ or len(k) < 3 else []
+        vistas_.add(k)
+    bmesh.ops.delete(bm, geom=sobra, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(me)
+    bm.free()
+    me.validate()
+    vs, fs = [v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons]
+    obj(vs, fs, m, linea=.8)
+    return BVHTree.FromPolygons(vs, fs)
+
+
+def vena(piel, ps, r, sale=.0015, m='luz', dens=6):
+    """Tira que corre pegada a la carne, afilada en las puntas."""
     q = []
-    for i in range(41):
-        a, f = 2 * pi * i / 40, i * pi * 14 / 40 + k * pi
-        q.append(torso(math.degrees(a), .945, .030) + V((0, 0, .021 * sin(f))) + V((cos(a), sin(a), 0)) * .014 * cos(f))
-    tubo_(q, [.024] * 3, 'cuerda', 9, dens=2)
+    for p in curva_(ps, dens):
+        a, n, _, _ = piel.find_nearest(p)
+        q.append(a + n * sale)
+    L = len(q)
+    tubo_(q, [r * max(.08, sin(pi * (i / (L - 1)) ** .8)) for i in range(L)], m, 5, dens=1, linea=0 if m == 'luz' else .5)
 
 
-def falda(p):
-    """La tela de la cadera acompana a los muslos sin partirse en el centro."""
-    f = paso(96, 60, p.z) * .55
-    d = paso(-9, 9, p.x)
-    return mezcla('pelvis', mezcla('thigh_r', 'thigh_l', d), f)
+def fibra(piel, ps, r=.0085, sale=-.0022):
+    """Tendon en relieve: un cordon medio hundido en la carne, con su tinta."""
+    vena(piel, ps, r, sale, 'piel', 4)
 
 
-def morfo_falda(p):
-    g = paso(96, 32, p.z) ** 1.4
-    s = 1 if p.y > 0 else -.35
-    ond = 1 + .3 * sin(p.x * .3)
-    return [(0, -.8 * g * s, -1.2 * g), (0, 20 * g * max(s, -.1) * ond, (12 if s > 0 else 3) * g * g * ond), (6 * g, 0, .8 * g), (1.2 * g * sin(p.x * .3 + p.z * .1), 1.8 * g * sin(p.x * .25 + p.z * .12), 0)]
+def hoja(eje, anchos, fuera, m='amarillo', comba=.45, grueso=.013, cresta=.10, dens=6, n=6, linea=1., gira=0.):
+    """Placa curva y afilada: sigue el eje, se cierra en punta donde el ancho llega a cero y se comba hacia la carne."""
+    C = curva_(eje, dens)
+    F = [V(f) for f in fuera] if hasattr(fuera[0], '__len__') else [V(fuera)] * 2
+    L, vs = len(C), []
+    for capa in (1, 0):
+        for i, p in enumerate(C):
+            t = i / (L - 1)
+            d = (C[min(i + 1, L - 1)] - C[max(i - 1, 0)]).normalized()
+            nn = entre(F, t)
+            nn = (nn - d * nn.dot(d)).normalized()
+            b = d.cross(nn)
+            w = max(.0012, entre(anchos, t))
+            for j in range(n + 1):
+                u = 2 * j / n - 1
+                g = grueso * (1 - abs(u) ** 3) * min(1, w / .02)
+                vs.append(p + b * w * u + nn * (-w * comba * u * u + cresta * w * (1 - abs(u)) + (g / 2 if capa else -g / 2)))
+    N = L * (n + 1)
+    q = lambda c, i, j: c * N + i * (n + 1) + j
+    fs = []
+    for i in range(L - 1):
+        for j in range(n):
+            fs += [(q(0, i, j), q(0, i, j + 1), q(0, i + 1, j + 1), q(0, i + 1, j)), (q(1, i, j), q(1, i + 1, j), q(1, i + 1, j + 1), q(1, i, j + 1))]
+        fs += [(q(0, i, j), q(0, i + 1, j), q(1, i + 1, j), q(1, i, j)) for j in (0, n)]
+    for j in range(n):
+        fs += [(q(0, i, j), q(1, i, j), q(1, i, j + 1), q(0, i, j + 1)) for i in (0, L - 1)]
+    return obj(vs, fs, m, linea=linea)
 
 
-for a in (222, 250, 290, 318):
-    q = torso(a, .93, .062)
-    o = V((q.x, q.y, 0)).normalized()
-    t, s = V((-o.y, o.x, 0)), .75 if a in (222, 318) else 1
-    for i in range(3):
-        parte_(falda, morfo_falda)
-        caja(marco(q + t * .028 * i - V((0, 0, (.026 + .058 * i) * s)) + o * (.004 + .002 * i), o, t), (.034, .064 * s, .005), 'cuerda', 0, linea=.4)
+def perfil(tabla):
+    """Borde de una coraza: nudos (u, t, hundido). Entre nudo y nudo el borde se hunde en arco y los nudos quedan en pico."""
+    def f(u):
+        for (a, x, h), (b, y, _) in zip(tabla, tabla[1:]):
+            if u <= b or b == tabla[-1][0]:
+                k = max(0, min(1, (u - a) / (b - a)))
+                return x + (y - x) * k + h * sin(pi * k)
+    return f
 
 
-def pano(eje, w0, w1, semilla, abre=0.):
-    """Pano con dobleces, franja encendida y borde quemado en picos."""
-    C = curva_(eje, 6)
-    n, K, rnd = len(C), 14, random.Random(semilla)
-    pico = [rnd.uniform(-.02, .03) - (.055 if j % 3 == 1 else 0) for j in range(K + 1)]
+def coraza(a, b, radio, ref, a0, a1, bajo, alto, m='amarillo', sale=.008, grueso=.012, abre=.0, na=26, nt=8, linea=1.):
+    """Placa que abraza un miembro del punto a (t=0) al b (t=1), entre dos angulos medidos desde ref y dos bordes con picos."""
+    a, b = V(a), V(b)
+    d = (b - a).normalized()
+    x = (V(ref) - d * V(ref).dot(d)).normalized()
+    y = d.cross(x)
+    bajo, alto = perfil(bajo), perfil(alto)
     vs = []
-    for capa in (0, .007):
-        for i, c in enumerate(C):
-            t = i / (n - 1)
-            d = (C[min(i + 1, n - 1)] - C[max(i - 1, 0)]).normalized()
-            nn = d.cross(V((1, 0, 0))).normalized()
-            for j in range(K + 1):
-                u = j / K - .5
-                vs.append(c + V((u * (w0 + (w1 - w0) * t), 0, 0)) + nn * (.030 * t * sin(u * 17 + semilla + t * 2.5) + capa) + d * pico[j] * max(0, (t - .72) / .28))
-    N = (K + 1) * n
-    q = lambda l, i, j: l * N + i * (K + 1) + j
-    fs, luz_ = [], set()
-    for i in range(n - 1):
-        if i in (n - 7, n - 6) or i >= n - 4:
-            luz_ |= set(range(len(fs), len(fs) + 2 * K + 2))
-        for j in range(K):
-            fs += [(q(0, i, j), q(0, i + 1, j), q(0, i + 1, j + 1), q(0, i, j + 1)), (q(1, i, j), q(1, i, j + 1), q(1, i + 1, j + 1), q(1, i + 1, j))]
-        fs += [(q(0, i, j), q(1, i, j), q(1, i + 1, j), q(0, i + 1, j)) for j in (0, K)]
-    for j in range(K):
-        fs += [(q(0, i, j), q(0, i, j + 1), q(1, i, j + 1), q(1, i, j)) for i in (0, n - 1)]
-    parte_(falda, morfo_falda)
-    o = obj(vs, fs, 'azul')
-    o.data.materials.append(pintura.material('luz'))
-    for i in luz_:
-        o.data.polygons[i].material_index = 1
+    for capa in (1, 0):
+        for i in range(nt + 1):
+            for j in range(na + 1):
+                u, k = j / na, i / nt
+                t = bajo(u) + (alto(u) - bajo(u)) * k
+                g = math.radians(a0 + (a1 - a0) * u)
+                borde = min(1, 4 * min(k, 1 - k) + .25) * min(1, 6 * min(u, 1 - u) + .25)
+                r = radio(t) + sale + capa * grueso * borde + abre * abs(2 * k - 1) ** 3 + .006 * (1 - abs(2 * u - 1)) * capa
+                vs.append(a.lerp(b, t) + (x * cos(g) + y * sin(g)) * r)
+    N = (na + 1) * (nt + 1)
+    q = lambda c, i, j: c * N + i * (na + 1) + j
+    fs = []
+    for i in range(nt):
+        for j in range(na):
+            fs += [(q(0, i, j), q(0, i, j + 1), q(0, i + 1, j + 1), q(0, i + 1, j)), (q(1, i, j), q(1, i + 1, j), q(1, i + 1, j + 1), q(1, i, j + 1))]
+        fs += [(q(0, i, j), q(0, i + 1, j), q(1, i + 1, j), q(1, i, j)) for j in (0, na)]
+    for j in range(na):
+        fs += [(q(0, i, j), q(1, i, j), q(1, i, j + 1), q(0, i, j + 1)) for i in (0, nt)]
+    return obj(vs, fs, m, linea=linea)
 
 
-pano([(0, -.150, .97), (0, -.185, .81), (0, -.190, .62), (0, -.170, .43)], .19, .215, 2)
+def curva_r(*ps):
+    return lambda t: entre(list(ps), max(0, min(1, t)))
+
+
+# ------------------------------------------------------------------------------------------------ torso
+def lomo(p):
+    return mezcla('pelvis', spine(p), paso(90, 102, p.z)) if p.z < 102 else spine(p)
+
+
+pecho = lambda p: mezcla('spine_04', 'spine_05', paso(124, 146, p.z))
+cuello = lambda p: mezcla(pecho(p), mezcla('neck_01', 'head', paso(156, 166, p.z)), paso(148, 156, p.z))
+torsoL = [torso(0, z) for z, _, _ in SEC]
+tubos = []
+nucleo = [(V((0, -.012, z)), (rx, ry)) for z, rx, ry in SEC]
 for s in (-1, 1):
-    pano([(s * (.080 + .045 * i), y + (.018 * i if s > 0 else 0), z + (.03 * i if s > 0 else 0)) for i, (y, z) in enumerate(((.115, .98), (.168, .81), (.225, .57), (.31, .32)))], .178, .197, 6 + s)
+    tubos += [([(s * .045, -.030, 1.47), (s * .085, -.088, 1.40), (s * .070, -.098, 1.33), (s * .030, -.085, 1.27)], [.030, .050, .042, .012], .7),         # pectoral
+              ([(s * .150, .010, 1.42), (s * .142, .012, 1.32), (s * .098, .010, 1.20), (s * .066, .000, 1.08), (s * .070, -.010, .99)], [.040, .048, .034, .024, .018]),   # dorsal
+              ([(s * .060, .070, 1.46), (s * .070, .088, 1.36), (s * .040, .066, 1.18), (s * .030, .050, 1.04), (s * .040, .060, .93)], [.034, .042, .028, .024, .034]),
+              ([(s * .014, -.030, 1.49), (s * .090, -.034, 1.475), (s * .165, .000, 1.455)], [.020, .024, .034])]
+    for i in range(4):                                                         # fibras del vientre, en V hacia el centro
+        tubos.append(([(s * (.030 + .026 * i), -.098 + .012 * i, 1.28 - .01 * i), (s * (.022 + .018 * i), -.080 + .008 * i, 1.14), (s * (.018 + .022 * i), -.086 + .009 * i, 1.01), (s * (.010 + .012 * i), -.078, .88)],
+                      [.013, .015, .016, .008]))
+    for i in range(3):                                                         # tendones del cuello
+        tubos.append(([(s * (.052 - .016 * i), -.030 + .040 * i, 1.45), (s * (.030 - .004 * i), -.022 + .026 * i, 1.55), (s * (.024 - .004 * i), -.030 + .026 * i, 1.700)], [.020, .012, .013]))
+tubos.append(([(0, -.005, 1.44), (0, .004, 1.53), (0, -.014, 1.61), (0, -.022, 1.715)], [.056, .032, .029, .036]))
+tubos.append(([(0, .055, .86), (0, -.01, .845), (0, -.055, .885)], [.036, .040, .030]))
+anillo = []
+for i in range(len(SEC) * 3 - 2):
+    z = SEC[i // 3][0] + (SEC[min(i // 3 + 1, len(SEC) - 1)][0] - SEC[i // 3][0]) * (i % 3) / 3
+    anillo.append(z)
+# el nucleo se arma con bolas aplastadas: siguen SEC sin costuras
+bolas = [((0, -.010, z), (max(.03, torso(0, z).x * .86), max(.03, (torso(90, z).y + .012) * .86), .040)) for z in anillo]
+parte_(lambda p: cuello(p) if p.z > 146 else lomo(p))
+carne = fusion(tubos, bolas=bolas, suave=3, voxel=.0055, caras=14000)
+for s in (-1, 1):
+    vena(carne, [(s * .050, -.10, 1.485), (s * .035, -.14, 1.44), (s * .012, -.15, 1.41)], .0055)
+    vena(carne, [(s * .040, -.05, 1.62), (s * .046, -.06, 1.55), (s * .060, -.09, 1.49)], .0048)
+    vena(carne, [(s * .115, -.10, 1.20), (s * .085, -.10, 1.10), (s * .090, -.10, 1.01)], .0045)
+    vena(carne, [(s * .06, .13, 1.44), (s * .075, .14, 1.32), (s * .03, .12, 1.14), (s * .02, .10, .98)], .0060)
 
-# ------------------------------------------------------------------------------------------------ piernas
+for s in (-1, 1):
+    for i in range(4):                                                         # vientre en V
+        fibra(carne, [(s * (.040 + .022 * i), -.16, 1.25 - .012 * i), (s * (.026 + .017 * i), -.16, 1.12), (s * (.020 + .020 * i), -.16, 1.00), (s * (.010 + .010 * i), -.16, .89)], .0085)
+    for i in range(3):                                                         # pecho y dorsal
+        fibra(carne, [(s * .030, -.2, 1.44 - .030 * i), (s * .085, -.2, 1.435 - .024 * i), (s * .165, -.12, 1.42 - .010 * i)], .0080)
+        fibra(carne, [(s * .2, .02 + .035 * i, 1.38), (s * .16, .02 + .035 * i, 1.22), (s * .11, .01 + .03 * i, 1.08), (s * .12, .02 + .03 * i, .98)], .0085)
+        fibra(carne, [(s * (.030 + .035 * i), .2, 1.42), (s * (.035 + .03 * i), .2, 1.28), (s * (.025 + .018 * i), .2, 1.12), (s * (.03 + .02 * i), .2, .96)], .0085)
+    for i in range(3):
+        fibra(carne, [(s * .08, -.08 + .05 * i, 1.65), (s * .07, -.06 + .05 * i, 1.57), (s * .08, -.05 + .05 * i, 1.49)], .0062)
+
+# cristal del pecho
+parte_(pecho)
+c, vs = V((0, -.148, 1.385)), []
+for x, z in ((0, .100), (.022, .030), (.056, .010), (.022, -.028), (0, -.150), (-.022, -.028), (-.056, .010), (-.022, .030)):
+    vs.append(c + V((x, .016 + abs(z) * .16, z)))
+obj(vs + [c + V((0, -.020, 0)), c + V((0, .05, 0))], [(i, (i + 1) % 8, 8) for i in range(8)] + [((i + 1) % 8, i, 9) for i in range(8)], 'luz', linea=.5)
+# costillas de oro: nacen en punta junto al cristal, bajan y rodean el costado
+for s in (-1, 1):
+    for i in range(5):
+        z, q = 1.345 - .050 * i, []
+        for k in range(9):
+            f = k / 8
+            a = 270 + s * (11 + 2 * i + f * (102 - 12 * i))
+            q.append(torso(a, z - .035 + .062 * min(1, f / .55) ** .6 - .050 * max(0, f - .55) ** 1.3, .017))
+        parte_(lomo if z < 1.2 else pecho)
+        hoja(q, [.0012, .012, .0165, .0165, .014, .009, .0012], [(p - V((0, -.012, p.z))) for p in q], comba=.25, grueso=.011, cresta=.35, dens=2, n=4, linea=.8)
+    parte_(lomo)
+    for i in range(3):                                                         # tiras que bajan de la cintura a la ingle
+        q = [torso(270 + s * (74 - 13 * i), 1.10 - .035 * i, .010), torso(270 + s * (62 - 13 * i), 1.03 - .02 * i, .014), torso(270 + s * (42 - 10 * i), .955 - .01 * i, .014), torso(270 + s * (22 - 6 * i), .885, .012)]
+        hoja(q, [.0012, .010, .011, .0012], [(p - V((0, -.012, p.z))) for p in q], comba=.25, grueso=.010, cresta=.35, dens=5, n=6, linea=.8)
+    # clavicula
+    parte_(pecho)
+    hoja([(s * .020, -.060, 1.500), (s * .070, -.098, 1.485), (s * .125, -.098, 1.470), (s * .175, -.060, 1.475)], [.0012, .018, .020, .0012], (s * .2, -1, .9), comba=.3, cresta=.25)
+    hoja([(s * .035, -.115, 1.440), (s * .085, -.128, 1.425), (s * .135, -.110, 1.405), (s * .160, -.075, 1.36)], [.0012, .020, .017, .0012], (s * .3, -1, .5), comba=.3, cresta=.25)
+    hoja([(s * .028, .030, 1.560), (s * .055, .058, 1.51), (s * .110, .080, 1.475), (s * .160, .060, 1.485)], [.0012, .020, .022, .0012], (s * .2, .8, .9), comba=.3, cresta=.25)
+for i in range(6):                                                             # espinazo
+    z = 1.44 - .066 * i
+    parte_(lomo if z < 1.2 else pecho)
+    y = torso(90, z).y
+    hoja([(0, y + .006, z + .034), (0, y + .024, z + .005), (0, y + .040 - .003 * i, z - .034)], [.010, .030 - .003 * i, .0012], (0, 1, .3), comba=.6, cresta=.3)
+
+# ------------------------------------------------------------------------------------------------ piernas: talon alto y dos garras
 for s, lado in ((1, '_l'), (-1, '_r')):
     mu, pa, pi_, bo = 'thigh' + lado, 'calf' + lado, 'foot' + lado, 'ball' + lado
     h, k, a = P(mu), P(pa), P(pi_)
     fw = P(bo) - a
     fw = V((fw.x, fw.y, 0)).normalized()
-    a = V((a.x, a.y, .13))
-    ax, sh_ = (k - h).normalized(), (a - k).normalized()
+    z1, sd = V((0, 0, 1)), V((0, 0, 1)).cross(fw).normalized() * s            # sd: hacia fuera
+    if sd.x * s < 0:
+        sd = -sd
+    kk = k + V((0, -.030, .010))                                               # rodilla adelantada
+    ta = V((a.x, .092, .262))                                                  # corvejon
+    ba = V((a.x, a.y, 0)) + fw * .105 + z1 * .050                              # base de los dedos
 
-    def pierna(p, mu=mu, pa=pa):
-        if p.z > 82:
+    def pierna(p, mu=mu, pa=pa, pi_=pi_, s=s):
+        if p.z > 80:
             return mezcla(mu, 'pelvis', (p.z - 82) / 16)
-        return mezcla(pa, mu, (p.z - 44) / 12)
-    parte_(pierna)
-    tubo_([h + V((-s * .010, .012, .03)), h * .65 + k * .35 + V((s * .012, .006, 0)), h * .25 + k * .75 + V((s * .008, 0, 0)), k - ax * .035, k], [.100, .119, .116, .082, .056], 'azul', 24, pliegue=.045, semilla=s * 3, dens=6)
-    aro_(marco(k - ax * .028, ax), .080, .012, 'cuerda', 26, 6, linea=.6)
-    parte_(lambda p, mu=mu, pa=pa: mezcla(mu, pa, .5))
-    fr = (V((0, -1, 0)) - sh_ * V((0, -1, 0)).dot(sh_)).normalized()
-    torno_([(.043, -.02), (.057, -.012), (.053, .018), (.028, .032), (.001, .034)], marco(k + fr * .050, fr + V((0, 0, .1))), 'cobre', 22)
-    parte_(pa)
-    tubo_([k + sh_ * .01, k * .5 + a * .5, a], [.050, .046, .044], 'grafito', 14, dens=3)
-    G = marco(k * .42 + a * .58 + V((0, .004, 0)), -sh_, fr)
-    torno_([(.049, -.150), (.062, -.140), (.064, -.09), (.085, .0), (.089, .06), (.085, .108), (.077, .124), (.058, .127)], G, 'amarillo', 28)
-    aro_(G @ T(0, 0, -.137), .062, .0105, 'cobre', 26, 6, linea=.6)
-    aro_(G @ T(0, 0, .110), .086, .0115, 'cobre', 28, 6, linea=.6)
-    rayito(marco(G @ V((.0875, 0, 0)), G.to_3x3() @ V((1, 0, -.10)), G.to_3x3() @ V((0, 1, 0))), .052, 'luz')
-    zigzag([G @ V(q) for q in ((-.070, 0, -.06), (-.143, 0, 0), (-.125, 0, .045), (-.205, 0, .15))], .024, 'amarillo', G.to_3x3() @ V((0, 1, 0)))
-    b = V((a.x, a.y, 0))
-    punta = lambda p, pi_=pi_, bo=bo, b=b * 100, fw=fw: mezcla(pi_, bo, ((p - b).dot(fw) - 10) / 8)
-    parte_(lambda p, pa=pa, pi_=pi_: mezcla(pi_, pa, (p.z - 10) / 7))
-    torno_([(.052, -.07), (.066, -.04), (.064, .0), (.054, .03), (.044, .045)], T(a.x, a.y, .13), 'grafito', 20)
-    parte_(punta)
-    z = V((0, 0, 1))
-    tubo_([b - fw * .092 + z * .070, b - fw * .04 + z * .080, b + fw * .07 + z * .072, b + fw * .15 + z * .060, b + fw * .205 + z * .046], [.048, .074, .073, .070, .032], 'grafito', 18, .80, (0, 0, 1), 5)
-    tubo_([b + fw * .09 + z * .073, b + fw * .155 + z * .066, b + fw * .225 + z * .048], [.079, .079, .034], 'amarillo', 18, .78, (0, 0, 1))
-    sd = z.cross(fw).normalized()
-    for f, l in ((-.022, .16), (.135, .165)):                                   # suela en dos tramos para que doble la punta
-        caja(marco(b + fw * f + z * .015, z, sd), (.140, l, .030), 'cuerda', .010)
-        caja(marco(b + fw * f + z * .018, z, sd), (.145, l * .62, .009), 'luz', 0, linea=0)
-    w = lambda p, mu=mu, pa=pa: mezcla(pa, mu, (p.z - 44) / 12)
-    chispa(h, k, .122, s + 11, .0045, .8, w)
-    chispa(k, a, .094, s + 16, .0045, .8, pa)
+        if p.z > 40:
+            return mezcla(pa, mu, (p.z - 44) / 12)
+        return mezcla(pi_, pa, (p.z - 7) / 13)
 
-# ------------------------------------------------------------------------------------------------ brazos: codo de puro rayo y guantelete
+    def dedo_(p, pi_=pi_, bo=bo, b=V((a.x, a.y, 0)) * 100, fw=fw):
+        return mezcla(pi_, bo, ((p - b).dot(fw) - 11) / 8)
+    tb = [([h + V((-s * .005, .005, .05)), h.lerp(kk, .30) + V((s * .012, -.002, 0)), h.lerp(kk, .72), kk], [.066, .068, .047, .038]),
+          ([h + V((s * .045, -.020, .04)), h.lerp(kk, .30) + V((s * .056, -.030, 0)), h.lerp(kk, .72) + V((s * .030, -.034, 0)), kk + V((s * .012, -.018, .02))], [.030, .038, .029, .013]),
+          ([h + V((-s * .030, -.045, .00)), h.lerp(kk, .35) + V((-s * .022, -.052, 0)), h.lerp(kk, .78) + V((-s * .014, -.032, 0)), kk + V((-s * .010, -.020, .02))], [.026, .032, .026, .011]),
+          ([h + V((s * .010, .065, .03)), h.lerp(kk, .35) + V((s * .012, .062, 0)), h.lerp(kk, .80) + V((s * .004, .034, 0)), kk + V((0, .034, -.03))], [.042, .038, .024, .011]),
+          ([kk + V((0, .002, .02)), kk.lerp(ta, .30) + V((0, -.012, 0)), kk.lerp(ta, .70) + V((0, -.008, 0)), ta], [.036, .036, .024, .022]),
+          ([kk + V((s * .016, .030, -.01)), kk.lerp(ta, .28) + V((s * .018, .050, 0)), kk.lerp(ta, .62) + V((s * .006, .030, 0)), ta + V((0, .020, .01))], [.016, .036, .018, .010]),
+          ([kk + V((-s * .016, .030, -.01)), kk.lerp(ta, .30) + V((-s * .020, .044, 0)), kk.lerp(ta, .62) + V((-s * .006, .028, 0)), ta + V((0, .016, .01))], [.016, .032, .016, .010]),
+          ([ta + V((0, .006, .02)), ta + V((0, .004, -.02)), ta.lerp(ba, .50) + V((0, .004, 0)), ba + V((0, 0, .008))], [.026, .030, .025, .034])]
+    for q in (-1, 1):
+        d = (fw + sd * q * .20).normalized()
+        o = ba + sd * q * .030
+        tb.append(([ba + sd * q * .010 + z1 * .012, o + d * .050 + z1 * .004, o + d * .115 - z1 * .014], [.030, .029, .020]))
+        tb.append(([ta + sd * q * .012 + V((0, -.012, -.01)), ta.lerp(ba, .5) + sd * q * .016 + V((0, -.016, 0)), o + d * .04 + z1 * .016], [.010, .011, .012]))
+    parte_(lambda p, f=pierna, g=dedo_: f(p) if p.z > 13 else mezcla(g(p), f(p), (p.z - 9) / 4))
+    piel = fusion(tb, suave=5, caras=8000)
+    vena(piel, [h.lerp(kk, .10) + V((-s * .10, -.05, 0)), h.lerp(kk, .4) + V((-s * .09, -.05, 0)), h.lerp(kk, .8) + V((-s * .06, -.05, 0))], .0060)
+    vena(piel, [h.lerp(kk, .55) + V((s * .02, -.12, 0)), h.lerp(kk, .8) + V((s * .03, -.10, 0)), kk + V((s * .03, -.08, .02))], .0050)
+    vena(piel, [h.lerp(kk, .15) + V((s * .04, .14, 0)), h.lerp(kk, .5) + V((s * .05, .12, 0)), h.lerp(kk, .9) + V((s * .03, .10, 0))], .0060)
+    vena(piel, [kk.lerp(ta, .15) + V((s * .08, .05, 0)), kk.lerp(ta, .5) + V((s * .07, .07, 0)), ta + V((s * .05, .03, 0)), ta.lerp(ba, .5) + V((s * .06, 0, 0))], .0052)
+    vena(piel, [kk.lerp(ta, .25) + V((-s * .08, .0, 0)), kk.lerp(ta, .6) + V((-s * .06, .02, 0)), ta + V((-s * .05, 0, 0))], .0048)
+
+    lat = lambda q, t, g, r_=.2: q[0].lerp(q[1], t) + (sd * sin(g) + V((0, -1, 0)) * cos(g)) * r_
+    for g in range(9):
+        w0 = g * 2 * pi / 9 + .2
+        fibra(piel, [lat((h, kk), t, w0 + .35 * s * t, .16) for t in (.12, .38, .66, .92)], .0098)
+    for g in range(8):
+        w0 = g * 2 * pi / 8
+        fibra(piel, [lat((kk, ta), t, w0 - .3 * s * t, .12) for t in (.10, .36, .66, .94)], .0075)
+    for g in (-1.6, -.5, .5, 1.6):
+        fibra(piel, [lat((ta, ba), t, g, .07) for t in (.08, .45, .80)], .0062)
+
+    # cadera: dos hojas en creciente con pico arriba
+    parte_(lambda p, mu=mu: mezcla(mu, 'pelvis', .62))
+    hoja([(s * .140, -.085, 1.120), (s * .175, -.075, 1.075), (s * .232, -.052, 1.005), (s * .272, -.030, .925), (s * .284, -.004, .815)], [.0012, .046, .070, .054, .0012],
+         [(s * .5, -.8, .7), (s * .7, -.6, .6), (s, -.45, .35), (s, -.3, .05)], comba=.6, cresta=.16, grueso=.016)
+    hoja([(s * .170, -.070, 1.000), (s * .205, -.066, .960), (s * .228, -.052, .890), (s * .222, -.036, .800)], [.0012, .036, .036, .0012], [(s * .7, -.7, .4), (s, -.5, .1)], comba=.55, cresta=.16)
+    hoja([(s * .140, .060, 1.060), (s * .185, .070, .990), (s * .215, .072, .90), (s * .205, .070, .800)], [.0012, .046, .046, .0012], [(s * .8, .5, .4), (s, .6, .2), (s, .6, 0)], comba=.55, cresta=.16)
+    hoja([(s * .098, -.128, 1.030), (s * .125, -.128, .985), (s * .150, -.120, .925), (s * .150, -.112, .860)], [.0012, .026, .026, .0012], [(s * .3, -1, .3), (s * .6, -1, .1)], comba=.5, cresta=.2)
+
+    # muslo
+    parte_(mu)
+    rm = curva_r(.094, .100, .097, .086, .068, .055)
+    fuera = V((s * .72, -.72, 0))
+    sg = -s
+    coraza(h, kk, rm, fuera, sg * -84, sg * 88, [(0, .10, .07), (.55, .27, .01), (1, .30, 0)], [(0, .60, -.17), (.52, .56, .0), (.56, .56, -.10), (1, .90, 0)], sale=.012, grueso=.018, abre=.020, na=30, nt=8)
+
+    # espinilla: pico hacia la rodilla, filo hacia abajo y aleta en la pantorrilla
+    parte_(pa)
+    re = curva_r(.047, .053, .052, .044, .036, .031)
+    fr = V((s * .25, -1, .1))
+    coraza(kk, ta, re, fr, sg * -76, sg * 86, [(0, -.02, .14), (.45, .22, .20), (1, -.28, 0)], [(0, .12, -.05), (.45, .98, -.05), (1, .12, 0)], sale=.014, grueso=.016, abre=.022, na=30, nt=8)
+    e = kk.lerp(ta, .22)
+    hoja([e + V((s * .040, .012, -.05)), e + V((s * .058, .045, .02)), e + V((s * .066, .085, .10))], [.030, .034, .0012], [(s, .1, .1), (s, .1, .1)], comba=.35, cresta=.2)
+    hoja([kk.lerp(ta, .50) + V((s * .050, -.030, 0)), kk.lerp(ta, .75) + V((s * .044, -.036, 0)), ta + V((s * .034, -.034, -.01)), ta + V((s * .034, -.018, -.09))], [.0012, .020, .018, .0012], [(s, -.6, 0), (s, -.5, 0)], comba=.35, cresta=.25)
+    # corvejon con espolon
+    hoja([ta + V((0, .030, -.055)), ta + V((0, .046, -.005)), ta + V((0, .058, .05)), ta + V((0, .098, .115))], [.014, .034, .026, .0012], [(0, 1, 0), (0, 1, -.3)], comba=.75, cresta=.2)
+    parte_(pierna)
+    hoja([ta + V((s * .036, .012, .01)), ta.lerp(ba, .30) + V((s * .038, .002, 0)), ta.lerp(ba, .72) + V((s * .040, .000, 0))], [.0012, .020, .0012], (s, -.2, 0), comba=.3, cresta=.25)
+    # garras: oro arriba, filo encendido debajo
+    parte_(dedo_)
+    for q in (-1, 1):
+        d = (fw + sd * q * .20).normalized()
+        o = ba + sd * q * .030
+        up = [(z1 + d * .15), (z1 + d * .55)]
+        hoja([o - d * .005 + z1 * .050, o + d * .085 + z1 * .038, o + d * .180 + z1 * .006, o + d * .285 - z1 * .044], [.0012, .038, .028, .0012], up, comba=.95, cresta=.22, grueso=.014)
+        hoja([o + d * .070 - z1 * .034, o + d * .170 - z1 * .034, o + d * .305 - z1 * .047], [.010, .024, .0012], (0, 0, 1), 'luz', comba=.1, cresta=0, grueso=.012, linea=0)
+    hoja([ba + fw * -.055 + z1 * .058, ba + fw * -.01 + z1 * .046, ba + fw * .045 + z1 * .040], [.0012, .030, .0012], (z1 * .8 + fw * .4), comba=.7, cresta=.3)
+    w = lambda p, mu=mu, pa=pa: mezcla(pa, mu, (p.z - 44) / 12)
+    for i in range(1):
+        chispa(kk + V((0, 0, .11)), kk + V((0, .010, -.03)), .056, i * 5 + s + 31, .0045, .45, w)
+    rayo([kk + V((s * .045, -.070, .17)), kk + V((s * .03, -.085, .09)), kk + V((0, -.080, .03)), kk + V((-s * .055, -.04, .01))], .0068, s + 71, .020, 8, 2, w)
+    rayo([kk + V((-s * .06, -.03, .09)), kk + V((s * .01, -.085, .05)), kk + V((s * .065, -.02, .0)), kk + V((s * .07, .0, -.06))], .0058, s + 75, .020, 7, 1, w)
+    cd = lambda p, mu=mu: mezcla(mu, 'pelvis', .5)
+    rayo([(s * .06, -.112, 1.010), (s * .12, -.125, .975), (s * .165, -.095, .955)], .0062, s + 81, .035, 6, 2, cd)
+    rayo([(s * .07, -.105, .985), (s * .13, -.118, .930), (s * .18, -.085, .930)], .0050, s + 85, .035, 6, 1, cd)
+
+# ------------------------------------------------------------------------------------------------ brazos
 VARAS = {}
 for s, lado in ((1, '_l'), (-1, '_r')):
     bu, bl, bh = 'upperarm' + lado, 'lowerarm' + lado, 'hand' + lado
@@ -292,24 +491,58 @@ for s, lado in ((1, '_l'), (-1, '_r')):
     def codo(p, a=sh * 100, b=e * 100, c=c * 100, bu=bu, bl=bl):
         d = ((c - b).normalized() + (b - a).normalized()).normalized()
         return mezcla(bu, bl, ((p - b).dot(d) + 5) / 10)
-    m, q = sh.lerp(e, .70), e.lerp(c, .26)
-    parte_(brazo)
-    tubo_([sh - ej * .06, sh, m], [.068, .073, .057], 'grafito', 22)
+
+    def todo(p, a=sh * 100, b=e * 100, brazo=brazo, codo=codo):
+        return brazo(p) if (p - a).dot(b - a) / (b - a).length_squared < .5 else codo(p)
+    x_ = ej.cross(V((0, 1, 0))).normalized()                                   # hacia fuera y arriba
+    x_ = x_ if x_.x * s > 0 else -x_
+    parte_(todo)
+    dl = V((0, -1, 0))
+    piel = fusion([([sh - ej * .05, sh + ej * .02, sh.lerp(e, .5), e], [.050, .052, .040, .030]),
+                   ([sh + x_ * .012 - ej * .03, sh.lerp(e, .28) + x_ * .026, sh.lerp(e, .60) + x_ * .010], [.036, .034, .010]),
+                   ([sh.lerp(e, .15) + dl * .020, sh.lerp(e, .50) + dl * .024, sh.lerp(e, .92) + dl * .012], [.022, .030, .010]),
+                   ([sh.lerp(e, .12) - dl * .022, sh.lerp(e, .45) - dl * .026, sh.lerp(e, .95) - dl * .012], [.024, .032, .012]),
+                   ([e, e.lerp(c, .28), e.lerp(c, .70), c], [.032, .036, .026, .022]),
+                   ([e + x_ * .010, e.lerp(c, .25) + x_ * .018, e.lerp(c, .75) + x_ * .004], [.014, .024, .010]),
+                   ([e - x_ * .010, e.lerp(c, .28) - x_ * .016, e.lerp(c, .75) - x_ * .004], [.014, .024, .010])], voxel=.0055, suave=4)
+    vena(piel, [sh.lerp(e, .30) + dl * .06 + x_ * .02, sh.lerp(e, .60) + dl * .06, sh.lerp(e, .85) + dl * .05], .0052)
+    vena(piel, [sh.lerp(e, .30) - dl * .06, sh.lerp(e, .65) - dl * .06 - x_ * .01, sh.lerp(e, .9) - dl * .05], .0050)
+    vena(piel, [e.lerp(c, .50) + dl * .05, e.lerp(c, .75) + dl * .04, c + dl * .04], .0044)
+    for i in range(1):
+        chispa(sh.lerp(e, .70), e.lerp(c, .10), .044, i * 7 + s + 20, .0042, .45, codo)
+    rayo([sh.lerp(e, .50) + x_ * .040 + dl * .03, sh.lerp(e, .78) + dl * .055, e + dl * .055, e.lerp(c, .10) - x_ * .045], .0060, s + 91, .018, 7, 2, codo)
+    rayo([sh.lerp(e, .70) - x_ * .040, e - dl * .050, e.lerp(c, .18) + x_ * .035], .0056, s + 95, .032, 6, 1, codo)
+
+    parte_(todo)
+    y_ = ej.cross(x_)
+    for g in range(7):
+        k_ = lambda t, w0=g * 2 * pi / 7: sh.lerp(e, t) + (x_ * cos(w0 + .4 * t) + y_ * sin(w0 + .4 * t)) * .1
+        fibra(piel, [k_(.22), k_(.55), k_(.92)], .0075)
+        k_ = lambda t, w0=g * 2 * pi / 7: e.lerp(c, t) + (x_ * cos(w0) + y_ * sin(w0)) * .1
+        fibra(piel, [k_(.05), k_(.4), k_(.95)], .0060)
+
+    # hombrera: ala grande que barre hacia fuera y abajo, otra detras y dos laminas
+    parte_(lambda p, bu=bu, lado=lado: mezcla('clavicle' + lado, bu, .55))
+    hoja([(s * .205, .000, 1.665), (s * .205, -.020, 1.590), (s * .262, -.030, 1.545), (s * .365, -.020, 1.520), (s * .455, -.004, 1.440), (s * .520, .010, 1.285)], [.0012, .040, .080, .092, .060, .0012],
+         [(s * .30, -.75, .4), (s * .10, -.65, 1), (s * .35, -.62, 1), (s * .8, -.55, .7), (s, -.45, .30)], comba=.50, cresta=.20, grueso=.018, n=8)
+    hoja([(s * .120, .055, 1.560), (s * .200, .085, 1.555), (s * .290, .080, 1.500), (s * .350, .070, 1.390)], [.0012, .062, .070, .0012], [(0, .7, 1), (s * .5, .9, .8), (s, .8, .3)], comba=.5, cresta=.15)
     parte_(bu)
-    torno_([(.050, -.03), (.068, -.024), (.068, .016), (.053, .024), (.03, .014)], marco(m, ej), 'cobre', 24)
-    parte_(codo)
-    tubo_([m, e, q], [.034, .038, .034], 'luz', 14, linea=0, dens=5)
-    parte_(codo, None, 'Rayo')
-    tubo_([m, e, q], [.050, .057, .050], 'rayo', 14, linea=0, dens=5, opaco=0.)
-    for i in range(4):
-        chispa(m, q, .049, i * 7 + s + 20, .0042, 1., codo)
+    hoja([sh.lerp(e, .02) + x_ * .090 + dl * .03, sh.lerp(e, .22) + x_ * .108 + dl * .03, sh.lerp(e, .42) + x_ * .100 + dl * .02, sh.lerp(e, .62) + x_ * .104], [.030, .062, .044, .0012], [x_ + dl * .7, x_ + dl * .4], comba=.75, cresta=.14, grueso=.014)
+    hoja([sh.lerp(e, .12) + dl * .070 + x_ * .012, sh.lerp(e, .28) + dl * .076, sh.lerp(e, .48) + dl * .066 + x_ * .02], [.018, .034, .0012], [dl, dl], comba=.7, cresta=.14)
+    parte_(lambda p, bu=bu, lado=lado: mezcla('clavicle' + lado, bu, .55))
+    G = marco((s * .205, -.112, 1.462), (s * .22, -1, .12))
+    torno_([(.034, -.036), (.056, -.018), (.058, .004), (.048, .017), (.036, .010)], G, 'amarillo', 26)
+    torno_([(.001, .004), (.037, .004), (.036, .010), (.020, .017), (.001, .019)], G, 'luz', 22, linea=.3)
+
+    # antebrazo: codal con cuernos, dos argollas y puno en pico
     parte_(bl)
-    G = marco(e.lerp(c, .60), an)
-    torno_([(.048, -.092), (.085, -.080), (.087, -.055), (.073, .045), (.060, .058), (.04, .052)], G, 'amarillo', 28)
-    for i in range(4):
-        aro_(G @ T(0, 0, -.045 + i * .026), .087 - .0055 * i, .0098, 'cobre', 26, 6, linea=.5)
-    aro_(G @ T(0, 0, -.081), .079, .0095, 'cuerda', 26, 6, linea=.5)
-    # guante sobre los huesos de los dedos
+    rb = curva_r(.044, .048, .046, .040, .034, .030)
+    coraza(e, c, rb, x_, -104, 104, [(0, .10, .10), (.5, -.46, .10), (1, .10, 0)], [(0, .40, -.14), (.5, .66, -.14), (1, .40, 0)], sale=.010, grueso=.014, abre=.034, na=30, nt=8)
+    hoja([e.lerp(c, .05) + x_ * .072, e + x_ * .095 - an * .030, e + x_ * .125 - an * .105], [.030, .022, .0012], [x_, x_], comba=.6, cresta=.2)
+    coraza(e, c, rb, x_, -150, 150, [(0, .60, .0), (.5, .60, 0), (1, .60, 0)], [(0, .66, 0), (.5, .74, 0), (1, .66, 0)], sale=.007, grueso=.012, na=34, nt=4)
+    coraza(e, c, rb, x_, -140, 140, [(0, .78, .0), (.5, .77, 0), (1, .78, 0)], [(0, .84, .02), (.5, 1.02, .02), (1, .84, 0)], sale=.007, grueso=.012, abre=.016, na=34, nt=6)
+
+    # mano: los mismos dedos de siempre
     ded = {g: [P(g + '_0' + str(i) + lado) for i in (1, 2, 3)] for g in ('index', 'middle', 'ring', 'pinky', 'thumb')}
     nud = sum((ded[g][0] for g in ('index', 'middle', 'ring', 'pinky')), V()) / 4
     d = (nud - c).normalized()
@@ -317,51 +550,41 @@ for s, lado in ((1, '_l'), (-1, '_r')):
     norm = d.cross(trans).normalized()
     dorso = norm if norm.dot(V((s, 0, 0))) > 0 else -norm
     parte_(bh)
-    tubo_([c - an * .045, c - an * .005, c + d * .02], [.044, .048, .041], 'cobre', 18, .88, dorso)
-    caja(marco(c.lerp(nud, .55), d, trans), (.092, .046, (nud - c).length * 1.02), 'grafito', .016)
-    caja(marco(c.lerp(nud, .58) + dorso * .025, d, trans), (.070, .018, .056), 'amarillo', .006)
-    exec(compile('if 1:\n' + VSRC[VSRC.index('    for g, ps in ded.items():'):VSRC.index('    # hombrera')].replace("'goma'", "'grafito'"), 'dedos', 'exec'))
+    tubo_([c - an * .045, c - an * .005, c + d * .02], [.026, .031, .036], 'piel', 18, .88, dorso)
+    caja(marco(c.lerp(nud, .55), d, trans), (.086, .040, (nud - c).length * 1.02), 'piel', .015)
+    hoja([c + dorso * .030 - an * .01, c.lerp(nud, .5) + dorso * .034, nud + dorso * .024], [.020, .034, .0012], [dorso, dorso], comba=.4, cresta=.2)
+    exec(compile('if 1:\n' + VSRC[VSRC.index('    for g, ps in ded.items():'):VSRC.index('    # hombrera')].replace("'goma'", "'piel'"), 'dedos', 'exec'))
     medio = sum((ded[g][1] for g in ('index', 'middle', 'ring', 'pinky')), V()) / 4
     VARAS[bh] = marco(nud.lerp(medio, .35) - dorso * .030, trans, dorso)
-    # hombreras: domo con bobina a la derecha, tres laminas a la izquierda
-    parte_(lambda p, bu=bu, lado=lado: mezcla('clavicle' + lado, bu, .55))
-    C = marco(sh + V((s * .040, -.006, .028)), (s * .85, 0, .62), (0, 1, 0))
-    if s < 0:
-        torno_([(.120, -.080), (.132, -.066), (.123, -.01), (.093, .043), (.048, .068), (.001, .076)], C, 'amarillo', 34)
-        aro_(C @ T(0, 0, -.070), .129, .012, 'cobre', 34, linea=.7)
-        aro_(C @ T(0, 0, .038), .095, .0095, 'cobre', 30, linea=.6)
-        torno_([(.048, .062), (.043, .085), (.001, .089)], C, 'luz', 20, linea=.5)
-    else:
-        for i in range(3):
-            torno_([(.106 - .012 * i, -.080 + .043 * i), (.116 - .012 * i, -.070 + .043 * i), (.095 - .012 * i, -.018 + .043 * i), (.066 - .010 * i, -.009 + .043 * i)], C, ('grafito', 'amarillo', 'grafito')[i], 30)
-        torno_([(.071, .048), (.048, .071), (.001, .080)], C, 'cobre', 24)
 
-# ------------------------------------------------------------------------------------------------ yelmo
-CAB = T(0, -.022, 1.735)
-gs = lambda x, s: exp(-(x / s) ** 2)
+# ------------------------------------------------------------------------------------------------ cabeza
+ESC[0] = lambda p: V((0, -.02, 1.700)) + (p - V((0, -.02, 1.655))) * 1.06
+parte_('head')
+cr = fusion([([(0, -.085, 1.700), (0, -.020, 1.735), (0, .080, 1.785), (0, .220, 1.812), (0, .400, 1.760)], [.056, .068, .058, .040, .0015], 1.05, (0, 0, 1)),
+             ([(0, -.020, 1.655), (0, .010, 1.700), (0, .060, 1.760)], [.036, .046, .040]),
+             ([(-.030, .02, 1.760), (-.024, .12, 1.795), (0, .32, 1.795)], [.024, .024, .004]), ([(.030, .02, 1.760), (.024, .12, 1.795), (0, .32, 1.795)], [.024, .024, .004])],
+            bolas=[((0, -.085, 1.695), (.056, .075, .052))], voxel=.0055, suave=5)
+for s in (-1, 1):
+    vena(cr, [(s * .06, .03, 1.70), (s * .05, .10, 1.735), (s * .03, .22, 1.755)], .0045)
 
 
-def yel(a, b, sale=0.):
-    """Gota afilada con quilla. a: azimut desde el frente; b: elevacion."""
+def cara_(a, b, sale=0.):
+    """Mascara en cuna: a azimut desde el frente (mas, a su izquierda), b elevacion."""
     x, y, z = sin(a) * cos(b), -cos(a) * cos(b), sin(b)
-    p = V((x * .118, y * (.135 if y < 0 else .165), z * (.150 if z > 0 else .165)))
-    if z < 0:
-        p.x *= 1 - .48 * (-z) ** 1.3
-        p.y *= 1 - (.06 if y < 0 else .40) * (-z) ** 1.3
-    if cos(a) > 0:
-        p.y -= .040 * gs(a, .42) * cos(b) + .018 * gs(a, .10) * cos(b)
-    if y > 0:
-        p.z += .09 * y * y
-    return CAB @ (p + V((x / .118, y / .15, z / .15)).normalized() * sale)
+    pico = max(0, cos(a)) ** 3
+    p = V((x * .074, y * (.100 + .040 * pico * cos(b)) - .070, z * (.072 if z > 0 else .066) - .020 * pico * (1 if b < .5 else .4)))
+    p.z += .030 * max(0, -cos(a)) + .018 * abs(sin(a)) ** 2
+    return V((0, 0, 1.706)) + p + V((x / .074, y / .12, z / .07)).normalized() * sale
 
 
-def parche(a0, a1, forma, sale, grueso, m, na=24, nb=8, **k):
+def parche(a0, a1, forma, sale, grueso, m, na=30, nb=8, **k):
     vs = []
     for o in (sale, sale + grueso):
         for i in range(nb + 1):
             for j in range(na + 1):
-                b0, b1 = forma(j / na) if callable(forma) else forma
-                vs.append(yel(a0 + (a1 - a0) * j / na, b0 + (b1 - b0) * i / nb, o))
+                b0, b1 = forma(j / na)
+                f = min(1, 5 * min(i / nb, 1 - i / nb) + .3)
+                vs.append(cara_(a0 + (a1 - a0) * j / na, b0 + (b1 - b0) * i / nb, sale + (o - sale) * f))
     N = (na + 1) * (nb + 1)
     q = lambda l, i, j: l * N + i * (na + 1) + j
     fs = []
@@ -375,55 +598,52 @@ def parche(a0, a1, forma, sale, grueso, m, na=24, nb=8, **k):
 
 
 parte_('head')
-n, k = 40, 22
-vs = [yel(2 * pi * j / n, -pi / 2 + pi * i / k) for i in range(1, k) for j in range(n)] + [yel(0, -pi / 2), yel(0, pi / 2)]
-obj(vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(k - 2) for j in range(n)]
-    + [((k - 1) * n, (j + 1) % n, j) for j in range(n)] + [((k - 1) * n + 1, (k - 2) * n + j, (k - 2) * n + (j + 1) % n) for j in range(n)], 'grafito')
-boca = lambda u: (-.52 + .42 * abs(2 * u - 1) ** 1.2, .10 + .26 * abs(2 * u - 1) ** 1.3)
-parche(-1.12, 1.12, boca, .004, .004, 'oscuro', 32, 5, linea=0)
-cara = []
-for a, y in ((-1.0, 0), (-.70, 0), (-.56, -.35), (-.42, 1), (-.28, -.55), (-.17, 0), (.17, 0), (.28, -.55), (.42, 1), (.56, -.35), (.70, 0), (1.0, 0)):
-    cara.append(yel(a, sum(boca((a + 1.12) / 2.24)) / 2 + .01 + .11 * y, .017))
-tubo_(cara, [.004] + [.0105] * 10 + [.004], 'luz', 7, dens=1, linea=0)
+parche(-1.45, 1.45, lambda u: (-.50, .42), .002, .006, 'oscuro', 34, 6, linea=0)
+ang = lambda u: abs(2 * u - 1)
+parche(-1.75, 1.75, lambda u: (.17 + .30 * ang(u) ** 1.2, 1.42 - .45 * ang(u) ** 2), .008, .016, 'amarillo', 40, 10)
+parche(-1.42, 1.42, lambda u: (-1.10 + .75 * ang(u) ** 1.3, -.34 + .36 * ang(u) ** 1.2), .008, .014, 'amarillo', 36, 6)
+q = []
+for i, a in enumerate((-1.30, -1.05, -.90, -.68, -.52, -.32, -.14, .14, .32, .52, .68, .90, 1.05, 1.30)):
+    m_ = -.075 + .30 * (abs(a) / 1.45) ** 1.25
+    q.append(cara_(a, m_ + (.15 if i % 2 else -.13) * (0 if i in (0, 13) else 1), .015))
+tubo_(q, [.003] + [.0085] * 12 + [.003], 'luz', 7, dens=1, linea=0)
 parte_('head', None, 'Rayo')
-tubo_(cara, [.008] + [.020] * 10 + [.008], 'rayo', 7, dens=1, linea=0, opaco=0.)
+tubo_(q, [.006] + [.019] * 12 + [.006], 'rayo', 7, dens=1, linea=0, opaco=0.)
 parte_('head')
-parche(-1.25, 1.25, lambda u: (.13 + .29 * abs(2 * u - 1) ** 1.25, 1.50), .002, .016, 'amarillo', 36, 10)
+hoja([(0, -.196, 1.728), (0, -.150, 1.775), (0, -.070, 1.800), (0, .020, 1.835)], [.0012, .020, .026, .0012], [(0, -1, .8), (0, 0, 1)], comba=.55, cresta=.5)   # quilla de la frente
 for s in (-1, 1):
-    parche(s * .16, s * 1.30, lambda u: (-1.02 + .42 * u, -.56 + .44 * (u * .87 + .14) ** 1.2), .002, .016, 'amarillo', 16, 6)
-parche(-.14, .14, (.17, 1.45), .018, .014, 'cuerda', 6, 12)
-parche(-.11, .11, (-1.05, -.60), .002, .024, 'grafito', 5, 5)
-for s in (-1, 1):
-    c = CAB @ V((s * .112, .01, .03))
-    F = marco(c, (s, 0, .05))
-    torno_([(.050, -.02), (.056, 0), (.050, .022), (.03, .028), (.001, .028)], F, 'cobre', 24)
-    torno_([(.001, .031), (.026, .030), (.030, .022)], F, 'luz', 18, linea=.3)
-    zigzag([c + V(q) for q in ((s * .01, 0, .02), (s * .115, .04, .10), (s * .085, .07, .17), (s * .20, .13, .285), (s * .17, .16, .34), (s * .235, .22, .47))], .029, 'amarillo', (0, 1, .3), 1.)
-ESTELA = [CAB @ V(p) for p in ((0, .07, .10), (0, .17, .15), (0, .30, .20), (.02, .42, .27), (0, .52, .40))]
+    hoja([(s * .060, -.115, 1.752), (s * .080, -.050, 1.765), (s * .080, .030, 1.795), (s * .060, .120, 1.850)], [.012, .024, .018, .0012], [(s, -.3, .5), (s, 0, .5)], comba=.45, cresta=.25)   # ceja que sale hacia atras
+    hoja([(s * .066, -.080, 1.690), (s * .078, -.020, 1.700), (s * .070, .050, 1.735)], [.018, .020, .0012], [(s, -.2, 0), (s, 0, 0)], comba=.4, cresta=.2)
+    # cuerno en rayo: chapa de cantos vivos que sale de la frente, quiebra y sigue largo hacia atras
+    pl = [(-.110, .050, .0), (-.010, .098, .30), (.100, .148, .8), (.062, .200, .9), (.190, .245, 1.1), (.500, .370, 1.9),      # borde de arriba
+          (.198, .220, 1.1), (.100, .188, .9), (.140, .146, .8), (.012, .078, .30), (-.075, .032, .0)]
+    pt = lambda y, z, k: V((s * (.058 + .056 * k), y, 1.735 + z))
+    n_, vs = len(pl), []
+    for w in (-1, 1):
+        vs += [pt(*q) + V((w * .013 * (1 if i != 5 else .1), 0, 0)) for i, q in enumerate(pl)]
+    ca = [(0, 1, 9, 10), (1, 2, 8, 9), (2, 3, 7, 8), (3, 4, 6, 7), (4, 5, 6)]
+    cr_ = []                                                                   # lomo central: da la arista del rayo
+    for f in ca:
+        m0 = sum((vs[i] for i in f), V()) / len(f)
+        for w in (-1, 1):
+            vs.append(m0 + V((w * .021, 0, 0)))
+            k0 = len(vs) - 1
+            cr_ += [tuple((i + (n_ if w > 0 else 0)) for i in (f[j], f[(j + 1) % len(f)])) + (k0,) for j in range(len(f))]
+    obj(vs, cr_ + [(i, (i + 1) % n_, (i + 1) % n_ + n_, i + n_) for i in range(n_)], 'amarillo', linea=.8)
+ESC[0] = None
 
-
-def morfo_estela(p):
-    g = max(0, min(1, (p - ESTELA[0] * 100).length / 58)) ** 1.3
-    return [(0, -10 * g, 8 * g), (0, 26 * g, -24 * g), (12 * g, 0, 0), (5 * g * sin(p.z * .12), 0, 5 * g * sin(p.y * .13))]
-
-
-jiron(ESTELA, .100, .118, 36, 4, .6, (1, .5), 'head', morfo_estela)
-ACTUAL['morfo'] = None
-for i in range(3):
-    rayo([ESTELA[0] + V((0, 0, .03 * i)), ESTELA[2] + V((.05 * (i - 1), 0, .05)), ESTELA[4] + V((.09 * (i - 1), .03, .05 * i))], .0060, i + 50, .05, 7, 1, 'head', morfo_estela)
-
-# ------------------------------------------------------------------------------------------------ vara y tambor sueltos
-parte_('root', None, 'Vara')                                                    # pararrayos corto, punta a +Z, origen en el puno
-tubo_([(0, 0, -.19), (0, 0, 0), (0, 0, .285)], [.0165, .0155, .0145], 'grafito', 14)
-for z in (-.07, -.035, 0, .035, .07):
-    aro_(T(0, 0, z), .0165, .005, 'cuerda', 14, 6, linea=.4)
-torno_([(.001, -.224), (.017, -.214), (.025, -.195), (.017, -.176), (.001, -.17)], T(), 'cobre', 16)
-for i in range(6):
-    aro_(T(0, 0, .143 + i * .021), .023 + .0019 * i, .0086, 'cobre', 18, 6, linea=.5)
-torno_([(.019, .271), (.048, .281), (.053, .295), (.048, .309), (.019, .318)], T(), 'amarillo', 22)
-torno_([(.021, .314), (.029, .342), (.019, .447), (.001, .570)], T(), 'luz', 4, linea=.7)
-for a in (0, pi):
-    zigzag([giro(a) @ V(q) for q in ((.029, 0, .295), (.081, 0, .342), (.062, 0, .38), (.095, 0, .466))], .0125, 'amarillo', (0, 1, 0), .6)
+# ------------------------------------------------------------------------------------------------ vara: mango corto con anillos y punta de energia
+parte_('root', None, 'Vara')
+tubo_([(0, 0, -.150), (0, 0, 0), (0, 0, .165)], [.0165, .0165, .0165], 'piel', 14)
+for z in (-.075, .0, .075):
+    aro_(T(0, 0, z), .0165, .006, 'cobre', 16, 6, linea=.4)
+torno_([(.001, -.200), (.020, -.198), (.025, -.185), (.025, -.160), (.019, -.150)], T(), 'amarillo', 18)
+torno_([(.018, -.138), (.024, -.134), (.024, -.112), (.018, -.108)], T(), 'amarillo', 18)
+for z in (.105, .135):
+    torno_([(.018, z), (.025, z + .004), (.025, z + .020), (.018, z + .024)], T(), 'amarillo', 18)
+torno_([(.018, .160), (.034, .166), (.036, .190), (.028, .200), (.016, .200)], T(), 'amarillo', 18)
+torno_([(.016, .196), (.024, .225), (.017, .330), (.001, .520)], T(), 'luz', 6, linea=.3)
+# El tambor suelto ya no se usa en el juego (pedido de Fred); se conserva la pieza.
 parte_('root', None, 'Tambor')                                                  # flotan seis alrededor del cuerpo: los mueve FEstadoGiro::Orbitar
 tambor(T(), 1)
 

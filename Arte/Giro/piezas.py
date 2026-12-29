@@ -18,16 +18,6 @@ for a, b in (("Path(__file__).resolve().parent", "Path(%r)" % str(AQUI)), ('Vado
              ('(.006, .045, .05)', '(.010, .016, .060)'), ('(.02, .42, .37)', '(.05, .20, .75)'), ('(.42, .13, .03)', '(.80, .40, .02)'), ('((0, 0, 163))', '((0, 4, 172))'), ('66 * u, 2000', '88 * u, 2000')):
     assert a in s, a
     s = s.replace(a, b)
-# dos tambores flotando a los lados de la cabeza
-a = "    cam = bpy.data.objects.new('Retrato'"
-assert s.count(a) == 1
-s = s.replace(a, '''    for x, z, g in ((41, 151, .25), (-43, 178, -.5)):
-        o = bpy.data.objects['SM_GiroTambor'].copy()
-        s.collection.objects.link(o)
-        o.hide_render = False
-        o.hide_set(False)
-        o.location, o.rotation_mode, o.rotation_euler = (x, 14, z), 'XYZ', (math.pi / 2, 0, g)
-''' + a)
 exec(compile(s, str(ref), 'exec'))
 
 
@@ -81,11 +71,11 @@ def emblemas():
     h.chispa(50, 50, 10, 6); h.guarda('G_Vortice')
     h = Hoja(); h.chispa(50, 84, 19, 9)
     rayo(h, [(22, 14), (76, 24), (28, 36), (68, 46), (36, 57)], 4.); lanza(h, 50, 46, math.pi / 2, 1.1); h.guarda('G_Taladro')
-    h = Hoja()
-    for x in (16, 40):
-        rayo(h, [(x - 12, 62), (x, 55), (x + 8, 66), (x + 24, 58)], 4.5)
-    for i, x in enumerate((24, 50, 78)):
-        h.pon(np.hypot(X - x, Y - 40) - 11, TINTA); h.pon(np.hypot(X - x, Y - 40) - 8.5, (CLARA, CLARA, COBRE)[i])
+    h = Hoja()                                                                 # carga de tormenta: el rayo y seis marcas alrededor
+    for i in range(6):
+        a = -math.pi / 2 + i * math.pi / 3
+        h.linea([(50 + 34 * math.cos(a), 50 + 34 * math.sin(a)), (50 + 43 * math.cos(a), 50 + 43 * math.sin(a))], 6.5, CLARA if i < 4 else COBRE)
+    h.poli([(54, 20), (32, 54), (48, 54), (42, 80), (68, 43), (52, 43)], CREMA, 3)
     h.guarda('G_Rebufo')
 
 

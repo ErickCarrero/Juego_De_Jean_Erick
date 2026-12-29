@@ -26,21 +26,6 @@ A.hide_set(False)
 propias = [bpy.data.objects[n] for n in ('SKM_Giro', 'SM_GiroVara', 'SM_GiroVara_izq')]
 
 
-def tambores(a, atras=0., vuelta=.35, radio=78):
-    """Los seis flotando, con las mismas cuentas que GiroJE::Flota (en Unreal la Y va al reves). Encendidos: el numero del parche ya manda."""
-    for i in range(6):
-        g = vuelta + i * math.pi / 3
-        x, y = math.cos(g), math.sin(g)
-        o = bpy.data.objects['SM_GiroTambor'].copy()
-        sc.collection.objects.link(o)
-        o.hide_render = False
-        o.hide_set(False)
-        o.parent = a
-        z = V((x, -y, 0))
-        lado = V((0, 0, 1)).cross(z)
-        o.matrix_local = Matrix.Translation((radio * x, -radio * y + atras, 116 - 26 * y)) @ Matrix((lado, V((0, 0, 1)), z)).transposed().to_4x4()
-
-
 def copia():
     a = A.copy()
     sc.collection.objects.link(a)
@@ -80,7 +65,6 @@ for i, (f, t, g) in enumerate(vistas):
     if f:
         posa(a, f, t)
     a.location = (i * 185, 0, 0)
-    tambores(a, 30 if f and any(k in f for k in ('Correr', 'Sprint', 'Carrera', 'Fondo')) else 0)
     if f and any(k in f for k in ('Correr', 'Sprint', 'Trote', 'Carrera', 'Fondo')):   # en el juego la tela y la nube se van atras con la velocidad
         for o in a.children:
             if o.type == 'MESH' and o.data.shape_keys:

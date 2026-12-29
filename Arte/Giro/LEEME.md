@@ -2,9 +2,9 @@
 
 ![Giro](Giro_vistas.jpg)
 
-Velocista (PROVISIONAL: nombre, habilidades y cifras). Fred aprobó el aspecto el 28 de diciembre de 2026; compara siempre con [la lámina](Giro_lamina.jpg), salvo los tambores: desde el 29 de diciembre flotan sueltos, sin arco en la espalda, por pedido de Fred. Ya está en Unreal ([fotos](Giro_unreal.jpg)).
+Velocista (PROVISIONAL: nombre, habilidades y cifras). Este es el aspecto del 29 de diciembre de 2026: Fred dio una imagen, aprobó el concepto en 3D y pidió ponerlo en el juego sin tambores. Compara siempre con [la lámina](Giro_lamina.jpg). El anterior (armadura de templo, nube por melena y seis tambores) queda en el historial, en `87e8779`.
 
-**Idea:** una tormenta que aprendió a correr. Dentro no hay nadie: bobinas de cobre y una armadura de templo sujetan el relámpago, por eso la cintura y los codos están abiertos. La cara es una sola línea de rayo. Los seis tambores flotan sueltos a su alrededor, se encienden al correr y enseñan a todo el equipo cuánta fuerza tiene guardada. A máxima velocidad el azul pasa a dorado. Su arma son dos pararrayos cortos que se unen en una lanza doble.
+**Idea:** una entidad de la tormenta hecha para correr. Cuerpo orgánico añil con tendones y venas de luz, armadura dorada gastada en hojas con pico, cuernos en forma de rayo, cresta hacia atrás, la cara es una sola línea de rayo, un cristal en el pecho y dos garras en cada pie. El relámpago le asoma en codos, caderas y rodillas. Lleva dos varas cortas que se unen en una lanza doble. A máxima velocidad el azul pasa a dorado. La carga por correr se nota en más rayos por el cuerpo.
 
 Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 
@@ -12,7 +12,7 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 
 | Archivo | Qué es |
 |---|---|
-| `giro.py` | Construye todo. Usa partes de `Arte/Vado/vado.py`, `Arte/Ronin/ronin.py` y el esqueleto de `Arte/Archer/Tormenta` |
+| `giro.py` | Construye todo. `hoja` hace las placas afiladas, `coraza` las que abrazan un miembro y `fusion` la carne; usa partes de `Arte/Vado/vado.py`, `Arte/Ronin/ronin.py` y el esqueleto de `Arte/Archer/Tormenta` |
 | `pintura.py` | Colores, UV y horneado (4096), a partir de `Arte/Vado/pintura.py` |
 | `revisar.py` | Fotos con las animaciones del juego sin abrir Unreal |
 | `carrera.py` | Animaciones propias a 60 fps, con el esqueleto común y las manos cerradas sobre las varas |
@@ -23,12 +23,12 @@ Habilidades, teclas y cifras: [Docs/Giro.md](../../Docs/Giro.md).
 | `piezas.py` | Relámpagos (`SM_GiroChispa0` a `2`, 1 m sobre +X), `SM_GiroAnillo` (radio 50 cm), iconos `T_Hab_G_*` y el retrato `Content/Slate/Patrulla_Giro.png` |
 | `ImportarGiro.py`, `Tools/MaterialGiro.py` | Llevan todo a `/Game/Personajes/Giro` y crean sus materiales, con los parámetros `Carga` (0 a 6) y `Dorado` (0 a 1) |
 | `fotos.py` | Fotos dentro de Unreal, sin compilar |
-| `SKM_Giro.fbx` | Cuerpo con el esqueleto común de 126 huesos y las formas `Caida`, `Vuelo`, `Sesgo` y `Onda`. Ranuras `Giro`, `Linea`, `Niebla` y `Rayo` |
+| `SKM_Giro.fbx` | Cuerpo con el esqueleto común de 126 huesos. Ranuras `Giro`, `Linea` y `Rayo`; ya no usa `Niebla` y las formas de tela van vacías |
 | `SM_GiroVara.fbx` | Una vara. Punta a +Z y origen en el puño. Se usa dos veces; `giro.py` escribe su sitio en cada mano (`VARA`, en metros) |
-| `SM_GiroTambor.fbx` | Un tambor. En el juego seis copias flotan alrededor (`GiroJE::Flota`); el cuerpo ya no lleva ninguno |
+| `SM_GiroTambor.fbx` | Un tambor. Ya no se usa en el juego (pedido de Fred); se conserva la pieza |
 
-En `Niebla` el rojo de vértice es la opacidad. En `Rayo` es 1 en el núcleo y 0 en el halo.
-`T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Un tambor va encendido si `Carga` llega a su número: el juego pone 6 o 0 en cada copia.
+En `Rayo` es 1 en el núcleo y 0 en el halo.
+`T_Giro_Luz`: R encendido, G número de tambor (el suelto es el 1, 1/6), B dibujo del parche. Solo el tambor sin uso lleva número.
 
 ## Regenerar
 
@@ -42,5 +42,5 @@ Busca `GIRO_OK`, `GIRO_ANIM_OK`, `GIRO_ATAQUES_OK` y `GIRO_PIEZAS_OK`. Si cambia
 
 ## Pendiente
 
-- Tamaño de texturas y detalle a distancia: tiene unos 77 000 triángulos más la línea.
+- Tamaño de texturas y detalle a distancia: tiene unos 113 000 triángulos más la línea.
 - Salto y golpe recibido propios: usa los de Filo.
