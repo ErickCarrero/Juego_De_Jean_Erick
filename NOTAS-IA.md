@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 31-dic-2026, 01:50 (UTC-4) · Empezada la base para otros planetas en `claude/project-thread-yyoccw`. `main` sigue en `7559c48`_
+_Actualizado: 31-dic-2026, 02:08 (UTC-4) · Base para otros planetas compilada y probada en `claude/project-thread-yyoccw` (`957560c`). `main` sigue en `7559c48`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Segundo planeta: Saldo Final (zombis en un centro comercial), elegido por Fred el 31-dic. Falta que Jean apruebe el concepto; no se construye antes.** Idea: cada 2 o 3 minutos la megafonía anuncia una oferta y toda la horda corre a ese local. Paso 1, ya empezado: base común `APlanetaJE` (`PlanetaJE.h`). `APlanetaMinas` hereda de ella, y `ViajeNave` y `ANaveTiendaBlockout::PlanetaEn/PlanetaActual` usan la base. Nadir debe quedar igual | `claude/project-thread-yyoccw` (sale de `7559c48`) | **Sin compilar todavía.** Falta después: la patrulla (`EnPuerto` es un sí o no), botín, recetas y fauna por planeta. No cambia lo replicado, `VersionPatrulla` sigue en 7 |
+| **Segundo planeta: Saldo Final (zombis en un centro comercial), elegido por Fred el 31-dic. Falta que Jean apruebe el concepto; no se construye antes.** Idea: cada 2 o 3 minutos la megafonía anuncia una oferta y toda la horda corre a ese local. Paso 1, hecho: base común `APlanetaJE` (`PlanetaJE.h`). `APlanetaMinas` hereda de ella, y `ViajeNave` y `ANaveTiendaBlockout::PlanetaEn/PlanetaActual` usan la base. Nadir queda igual en las pruebas | `claude/project-thread-yyoccw` (sale de `7559c48`) | **`957560c`: editor y Shipping compilan. Pasan `-PruebaPartida`, `-FotosViaje -ViajePacifico` y la nueva `-SinMenu -PruebaRegreso` (segunda bajada y despegue con carga; mismas cantidades que `7559c48`).** Sin probar: dos jugadores en línea, mando y empaquetado. Falta después: la patrulla (`EnPuerto` es un sí o no), botín, recetas y fauna por planeta. No cambia lo replicado, `VersionPatrulla` sigue en 7 |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
