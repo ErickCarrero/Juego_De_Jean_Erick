@@ -96,8 +96,8 @@ namespace
 			using namespace GiroJE;
 			return {
 			{TEXT("G_Redoble"),TEXT("Redoble"),TEXT("Cada golpe suelta un rayo."),TEXT("Libre"),
-			 FString::Printf(TEXT("%.0f   +   %.0f   +   %.0f"),Redoble[0],Redoble[1],Redoble[2]),TEXT("ATURDIMIENTO   ·   0,7 s"),
-			 TEXT("Golpea con las dos dagas y el rayo alcanza al enemigo de la mira hasta a 4,8 m. El tercer golpe salta a dos enemigos más y los aturde."),
+			 FString::Printf(TEXT("%.0f + %.0f×2 + %.0f×2 + %.0f"),Combo[0].Toque[0].Dano,Combo[1].Toque[0].Dano,Combo[2].Toque[0].Dano,Combo[3].Toque[0].Dano),TEXT("ATURDIMIENTO   ·   0,7 s"),
+			 TEXT("Estocada baja, giro, tirabuzón y voltereta: avanza con cada golpe y el rayo alcanza al enemigo de la mira hasta a 4,8 m. El cuarto salta a dos enemigos más y los aturde."),
 			 TEXT("Corre antes de pegar. Cada carga sube el daño de todos tus golpes.")},
 			{TEXT("G_Lanza"),TEXT("Punta de lanza"),TEXT("Une las dagas y atraviesa la fila."),FString::Printf(TEXT("%.0f s"),RecargaLanza),
 			 FString::Printf(TEXT("%.0f – %.0f   /   %.0f m"),DanoLanza,DanoLanza+Cargas*LanzaPorCarga,LargoLanza/100),TEXT("HASTA 5 ENEMIGOS"),

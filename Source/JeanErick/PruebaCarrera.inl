@@ -1,5 +1,6 @@
 // -PruebaInterfaz -PruebaCarrera -UserDir=... : Giro trota, corre, va a fondo, traza una S, frena, salta y ataca corriendo.
 // Deja Saved/Carrera/datos.csv con la pose de cada cuadro. Con -CarreraFotos=espalda o =lado guarda ademas todos los cuadros.
+// Con -CarreraCombo hace solo el Redoble: quieto, golpe a golpe, andando, corriendo, tras un quiebro, en el aire y a fondo.
 // Usalo con -benchmark -fps=30 (fotos) o -fps=60 (medida): cada cuadro dura siempre lo mismo.
 if(HayParametro(TEXT("PruebaCarrera")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))
 {
@@ -90,6 +91,22 @@ if(HayParametro(TEXT("PruebaCarrera")) && FString(FCommandLine::Get()).Contains(
 			++B->Cuadro;
 		});
 	});
+	const bool SoloCombo=HayParametro(TEXT("CarreraCombo"));
+	if(SoloCombo)
+	{
+		// El clic mantenido encadena: cuatro golpes, 1,38 s.
+		auto Clic=[Baja,Sube](float T,float Dura){ Baja(T,EKeys::LeftMouseButton); Sube(T+Dura,EKeys::LeftMouseButton); };
+		Fase(5.6f,TEXT("quieto"));   Clic(5.8f,1.2f);
+		for(int32 I=0;I<3;++I) { Fase(8.f+2.2f*I,*FString::Printf(TEXT("corte%d"),I+1)); Clic(8.1f+2.2f*I,I ? .1f+.26f*I : .08f); }
+		Fase(14.8f,TEXT("andando"));  Baja(14.8f,EKeys::W); Clic(15.4f,1.2f);
+		Fase(17.4f,TEXT("uno"));      Clic(17.6f,.08f);
+		Fase(18.6f,TEXT("sprint"));   Baja(18.6f,EKeys::LeftShift); Clic(19.4f,2.6f);
+		Fase(23.f,TEXT("quiebro"));   Clic(23.2f,.08f); Baja(23.5f,EKeys::Q); Sube(23.6f,EKeys::Q); Clic(23.75f,1.2f);
+		Fase(25.8f,TEXT("aire"));     Baja(26.f,EKeys::SpaceBar); Sube(26.3f,EKeys::SpaceBar); Clic(26.15f,1.f);
+		Fase(28.f,TEXT("fondo"));     Baja(28.1f,EKeys::C); Sube(28.2f,EKeys::C); Clic(28.5f,.8f);
+	}
+	else
+	{
 	Fase(5.6f,TEXT("reposo"));
 	Fase(6.f,TEXT("trote"));   Baja(6.f,EKeys::W);
 	Fase(9.f,TEXT("sprint"));  Baja(9.f,EKeys::LeftShift);
@@ -103,6 +120,7 @@ if(HayParametro(TEXT("PruebaCarrera")) && FString(FCommandLine::Get()).Contains(
 	Fase(26.05f,TEXT("salto")); Baja(26.1f,EKeys::SpaceBar); Sube(26.3f,EKeys::SpaceBar);
 	Fase(27.8f,TEXT("ataque"));
 	for(float T:{27.9f,28.35f,28.8f}) { Baja(T,EKeys::LeftMouseButton); Sube(T+.09f,EKeys::LeftMouseButton); }
+	}
 	Fase(29.6f,TEXT("fin")); Sube(29.6f,EKeys::W); Sube(29.6f,EKeys::LeftShift);
 	En(30.2f,[this,B](){
 		FWorldDelegates::OnWorldPostActorTick.Remove(B->Asa);

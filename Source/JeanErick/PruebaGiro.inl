@@ -169,15 +169,16 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	};
 	Medir(TEXT("carrera"),6.95f);
 	Medir(TEXT("fondo"),15.46f);
-	// Redoble a 4 m. El tercero salta al otro.
+	// Redoble a 4 m. El cuarto salta al otro.
 	En(7.8f,[Situar,Tres,Mirar](){Situar();Tres(400,0);Mirar(FVector(210,430,165),FVector(230,0,100));});
 	PulsarGiro(8.2f,EKeys::LeftMouseButton);
 	En(8.36f,[Foto,Kit,Verificar](){Foto(TEXT("G04_redoble"));auto* D=Kit()->Personaje()->FindComponentByClass<UDagasGiro>();Verificar(TEXT("daga_estela"),D && D->Trazando(),1);});
 	En(8.5f,[Uno,Verificar](){Verificar(TEXT("golpe_uno"),Uno()>=20,Uno());});
-	PulsarGiro(8.55f,EKeys::LeftMouseButton);
-	PulsarGiro(8.95f,EKeys::LeftMouseButton);
-	En(9.18f,[Foto](){Foto(TEXT("G05_remate"));});
-	En(9.4f,[Uno,Dos,Verificar,Limpiar](){Verificar(TEXT("serie"),Uno()>=90,Uno());Verificar(TEXT("remate_salta"),Dos()>=20,Dos());Limpiar();});
+	PulsarGiro(8.52f,EKeys::LeftMouseButton);
+	PulsarGiro(8.66f,EKeys::LeftMouseButton);
+	PulsarGiro(8.96f,EKeys::LeftMouseButton);
+	En(9.44f,[Foto](){Foto(TEXT("G05_remate"));});
+	En(9.48f,[Uno,Dos,Verificar,Limpiar](){Verificar(TEXT("serie"),Uno()>=150,Uno());Verificar(TEXT("remate_salta"),Dos()>=20,Dos());Limpiar();});
 	// La misma serie vista por el jugador.
 	En(9.5f,[Situar,Jugador,Tres](){Situar();Jugador();Tres(380,0);});
 	PulsarGiro(9.8f,EKeys::LeftMouseButton);

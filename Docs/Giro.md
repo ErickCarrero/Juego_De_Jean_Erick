@@ -16,7 +16,7 @@ Pedido por Fred. Aprobó el aspecto el 28 de diciembre de 2026. Falta que Jean l
 
 | Tecla | Nombre | Qué hace |
 |---|---|---|
-| Clic izquierdo | Redoble (Drumroll) | Tres golpes con rayo a 4,8 m. El tercero salta a dos enemigos más y aturde |
+| Clic izquierdo | Redoble (Drumroll) | Cuatro golpes de cuerpo entero con rayo a 4,8 m: estocada baja, giro, tirabuzón y voltereta. El cuarto salta a dos enemigos más y aturde |
 | F | Punta de lanza (Spearhead) | Une las dagas y cruza 9 m golpeando hasta a cinco enemigos. Gasta la carga |
 | F en el aire | Taladro (Drill) | Cae girando y aturde alrededor |
 | Clic derecho | Imagen (Afterimage) | Deja un doble que atrae a los enemigos y estalla a los 2,5 s |
@@ -70,6 +70,18 @@ Fred lo veía muy grande. `GiroJE::Talla = .87` (en `Giro.h`) escala la malla en
 - Prueba: `-PruebaInterfaz -PruebaTalla -UserDir=<perfil>` pone a los cinco en el mismo sitio con la misma cámara, mide alturas, manos con el carro y con carga, y los pies en un escalón y en una rampa (líneas `TALLA`, fotos `interfaz_T*`).
 - Filo y Brasa dan en `-PruebaCuerpo` las mismas cifras que antes. En Giro, al morir, los huesos de brazos y piernas cambian menos de un 3 %.
 - Comparación: `Arte/Giro/Giro_talla.jpg`.
+
+## Combo (31 de diciembre de 2026)
+
+Fred lo quería más movido y dio como referencia de estilo un paquete comercial de animaciones de daga. Se tomó la idea (posturas muy bajas, vueltas completas, cuerpo en el aire, golpes que se encadenan sin volver a la guardia); la coreografía es propia y no se copió ningún clip.
+
+- `Arte/Giro/combo.py` tiene **una sola toma** de 1,38 s cortada en `Giro_Combo1` a `4`. `CORTES` tiene que coincidir con `Dura` en `GiroJE::Combo` (`Giro.h`), que lleva también el instante, el daño y la mano de cada toque.
+- El giro y el tirabuzón tocan dos veces, una con cada daga. Daño: 26, 16×2, 18×2 y 68. Por segundo es el mismo que antes (unos 117).
+- Va siempre de cuerpo entero, también corriendo. Cada golpe avanza (`Entrar`): hacia donde mueve el jugador sin perder velocidad o, quieto, hacia el rival. Si no hay suelo delante no avanza solo.
+- Si después de un golpe se mueve sin volver a pegar, `SeguirCombo` suelta la recuperación y corre.
+- A fondo (C) o con algo en la mano se usan los tres golpes de brazos de antes.
+- **`VersionPatrulla` 9:** cambian los gestos que viajan por la red.
+- Prueba: `-PruebaInterfaz -PruebaCarrera -CarreraCombo -UserDir=<perfil> -benchmark -fps=30 -CarreraFotos=espalda` (o `lado`) guarda todos los cuadros.
 
 ## Prueba
 

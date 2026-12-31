@@ -3888,7 +3888,7 @@ void UKitFilo::HabilidadesHud(TArray<FHabilidadHudFilo>& Salida) const
 	}
 	else if(bGiro)
 	{
-		Poner(EIconoHabilidadFilo::Combo,TEXT("Redoble · el tercero salta y aturde"),IALigero,0.f,0.f,false);
+		Poner(EIconoHabilidadFilo::Combo,TEXT("Redoble · el cuarto salta y aturde"),IALigero,0.f,0.f,false);
 		Poner(EIconoHabilidadFilo::Fuerte,TEXT("Punta de lanza"),IAFuerte,CdPicada,Enfriamiento(GiroJE::RecargaLanza),false);
 		Poner(EIconoHabilidadFilo::Guardia,TEXT("Imagen"),IAGuardia,CdHumo,Enfriamiento(GiroJE::RecargaImagen),EstadoGiro && EstadoGiro->RestaImagen>0);
 		Poner(EIconoHabilidadFilo::Esquivar,TEXT("Doble quiebro"),IAEsquivar,CdEsquivar>.07f ? CdEsquivar : 0.f,GiroJE::RecargaQuiebro,false);

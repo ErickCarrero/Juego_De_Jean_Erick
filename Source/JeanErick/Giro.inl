@@ -50,6 +50,9 @@ struct FEstadoGiro
 	int32 Paso=0;
 	float Ventana=0;
 	bool Pedido=false, Serie=false;
+	/** Golpe de cuerpo entero en marcha (0 a 3, o -1) y hasta cuando manda en las piernas. */
+	int32 Combo=-1;
+	float FinCombo=0;
 	int32 Quiebros=2;
 	float Repone=0, FinQuiebro=0;
 	float ProximaChispa=0;
@@ -94,13 +97,15 @@ struct FEstadoGiro
 	float Potencia() const { return 1.f+GiroJE::PorCarga*FMath::FloorToFloat(Carga+.01f); }
 	bool Rapido() const { return Fondo; }
 	/** Lo lee UKitFilo para el tope de velocidad. El sprint a este factor da VelFondo. */
-	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : 1.f; }
+	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : Clavado() ? .2f : 1.f; }
+	/** Tras la voltereta las dagas estan en el suelo: casi no se desliza hasta que se levanta. */
+	bool Clavado() const { return Combo==3 && K->Reloj<FinCombo && K->Reloj>FinCombo-.24f; }
 	AExploradorVeta* Red() const { return Util.Red(); }
 	bool Manda() const { return Util.Manda(); }
 	static const TCHAR* Gesto(int32 I)
 	{
 		static const TCHAR* Nombres[]={TEXT("Giro_Golpe"),TEXT("Giro_GolpeIzq"),TEXT("Giro_Redoble"),TEXT("Giro_Quiebro"),TEXT("Giro_Lanza"),
-			TEXT("Giro_Taladro"),TEXT("Giro_Impacto")};
+			TEXT("Giro_Taladro"),TEXT("Giro_Impacto"),TEXT("Giro_Combo1"),TEXT("Giro_Combo2"),TEXT("Giro_Combo3"),TEXT("Giro_Combo4")};
 		return I>=0 && I<UE_ARRAY_COUNT(Nombres) ? Nombres[I] : nullptr;
 	}
 	static const TCHAR* Ruido(int32 I)
@@ -123,6 +128,13 @@ struct FEstadoGiro
 	{
 		if(const uint8 I=FEstadoVado::Indice(&Gesto,Nombre); I<255) Emitir(ETrazo::Gesto,I,FVector::ZeroVector,FVector::ForwardVector,Velocidad,Entrada,Salida);
 		if(FCString::Strcmp(Nombre,TEXT("Giro_Impacto")) && FCString::Strcmp(Nombre,TEXT("Giro_Quiebro"))) FinTajo=FMath::Max(FinTajo,K->Reloj+.34f);
+		// Tambien en la copia del companero, que solo recibe el gesto.
+		Combo=FCString::Strncmp(Nombre,TEXT("Giro_Combo"),10) ? -1 : FMath::Clamp(int32(Nombre[10]-TEXT('1')),0,3);
+		if(Combo>=0)
+		{
+			FinCombo=K->Reloj+GiroJE::Combo[Combo].Dura+.05f;
+			FinTajo=FMath::Max(FinTajo,FinCombo);
+		}
 		auto& Clip=Clips.FindOrAdd(Nombre);
 		if(!Clip.IsValid()) Clip.Reset(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Personajes/Giro/%s.%s"),Nombre,Nombre)));
 		return K->TocarAnim(Clip.Get(),Velocidad,Entrada,Salida,Vueltas);
@@ -433,49 +445,96 @@ struct FEstadoGiro
 	}
 
 	// ---------- Redoble ----------
+	/** Sigue el combo de cuerpo entero. Si despues se mueve sin volver a pegar, suelta la recuperacion y corre. */
+	void SeguirCombo()
+	{
+		if(Combo<0 || K->Reloj<FinCombo) return;
+		if(K->Reloj<FinCombo+.6f && Yo()->GetVelocity().Size2D()<140.f) return;
+		Combo=-1;
+		if(K->Reloj<FinCombo+.6f) if(auto* A=Yo()->GetMesh()->GetAnimInstance()) A->StopSlotAnimation(.16f,TEXT("DefaultSlot"));
+	}
+	/** Avanza con el golpe: hacia donde se mueve el jugador o, si esta quieto, hacia el rival. No se tira por un borde el solo. */
+	void Entrar(const GiroJE::FGolpeCombo& G,const FVector& Centro,float Radio,bool HayBlanco)
+	{
+		auto* Mov=Yo()->GetCharacterMovement();
+		if(!Mov->IsMovingOnGround()) return;
+		const FVector Al=(Centro-Pecho()).GetSafeNormal2D(), Pide=Mov->GetCurrentAcceleration().GetSafeNormal2D();
+		const float Falta=HayBlanco ? FMath::Max(0.f,float(FVector::Dist2D(Centro,Pecho()))-Radio-105.f) : 1e6f;
+		const float Dura=FMath::Min(G.Dura,.30f);
+		FVector Hacia=Al;
+		float Largo=G.Avance;
+		if(!Pide.IsNearlyZero())
+		{
+			// Con la palanca no pierde velocidad; solo se frena para no pasarse del rival.
+			Hacia=Pide;
+			Largo=FMath::Max(Largo,640.f*Dura);
+			if(FVector::DotProduct(Pide,Al)>.7f) Largo=FMath::Min(Largo,Falta);
+		}
+		else
+		{
+			Largo=HayBlanco ? FMath::Min(Largo,Falta) : Largo*.45f;
+			const FVector Fin=Pie()+Hacia*(Largo+20.f);
+			FHitResult Suelo;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(GiroCombo),false,Yo());
+			if(!Mundo()->LineTraceSingleByChannel(Suelo,Fin+FVector(0,0,70),Fin-FVector(0,0,90),ECC_Pawn,Q)) return;
+		}
+		if(Largo<15.f) return;
+		Tramo(TEXT("GiroPaso"),Hacia,Largo/Dura,Dura,Pide.IsNearlyZero() ? 60.f : 420.f);
+	}
 	void Golpear(bool ConCarga)
 	{
-		const int32 Golpe=Ventana>0 ? Paso : 0;
-		const bool Remate=Golpe==2;
+		const bool Entero=!ConCarga && !Rapido();
+		const int32 Golpe=Ventana>0 ? Paso%(Entero ? 4 : 3) : 0;
+		const bool Remate=Golpe==(Entero ? 3 : 2);
 		auto* Blanco=Util.Buscar(GiroJE::AlcanceRedoble,34.f);
 		FVector Centro=Util.PuntoMira(GiroJE::AlcanceRedoble);
 		float Radio=0;
 		if(Blanco) FEstadoVado::Cuerpo(Blanco,Centro,Radio);
 		else if(FVector::Dist(Centro,Pecho())>GiroJE::AlcanceRedoble) Centro=Pecho()+(Centro-Pecho()).GetSafeNormal()*GiroJE::AlcanceRedoble;
 		if(!Rapido()) K->MirarHacia(Centro);
-		Tocar(Remate ? TEXT("Giro_Redoble") : Golpe==1 && !ConCarga ? TEXT("Giro_GolpeIzq") : TEXT("Giro_Golpe"),1.f,.03f,.12f);
-		const float Contacto=Remate ? .19f : .12f;
-		K->Ocupado=Remate ? .38f : .21f;
-		Ventana=K->Ocupado+.7f;
-		Paso=(Golpe+1)%3;
-		Pedido=false;
-		Sonar(Remate ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Pecho(),.45f);
-		// Se acerca en un paso si el rival queda lejos.
-		if(Blanco && !Rapido() && !ConCarga && Yo()->GetCharacterMovement()->IsMovingOnGround())
-			if(const float Falta=FVector::Dist2D(Centro,Pecho())-Radio-150.f; Falta>20.f)
-				Tramo(TEXT("GiroPaso"),(Centro-Pecho()).GetSafeNormal2D(),FMath::Min(Falta,190.f)/.11f,.11f,200.f);
 		TWeakObjectPtr<AEnemigoJE> Quien(Blanco);
-		K->Despues(Contacto,[Kit=K,Quien,Centro,Golpe,Remate]()
+		auto Tocara=[&](float Cuando,float Dano,int32 Mano)
 		{
-			if(!Kit->bGiro || Kit->EstaMuerto()) return;
-			Kit->EstadoGiro->Descargar(Quien.Get(),Centro,Golpe,Remate);
-		});
+			K->Despues(Cuando,[Kit=K,Quien,Centro,Dano,Mano,Remate]()
+			{
+				if(!Kit->bGiro || Kit->EstaMuerto()) return;
+				Kit->EstadoGiro->Descargar(Quien.Get(),Centro,Dano,Mano,Remate);
+			});
+		};
+		if(Entero)
+		{
+			const auto& G=GiroJE::Combo[Golpe];
+			static const TCHAR* Nombres[]={TEXT("Giro_Combo1"),TEXT("Giro_Combo2"),TEXT("Giro_Combo3"),TEXT("Giro_Combo4")};
+			Tocar(Nombres[Golpe],1.f,Golpe ? .035f : .05f,.14f);
+			K->Ocupado=G.Dura;
+			Entrar(G,Centro,Radio,Blanco!=nullptr);
+			for(int32 I=0;I<G.Toques;++I) Tocara(G.Toque[I].Cuando,G.Toque[I].Dano,G.Toque[I].Mano);
+		}
+		else
+		{
+			Tocar(Remate ? TEXT("Giro_Redoble") : Golpe==1 && !ConCarga ? TEXT("Giro_GolpeIzq") : TEXT("Giro_Golpe"),1.f,.03f,.12f);
+			K->Ocupado=Remate ? .38f : .21f;
+			Tocara(Remate ? .19f : .12f,GiroJE::Redoble[Golpe],Golpe==1 ? 0 : 1);
+		}
+		Ventana=K->Ocupado+.7f;
+		Paso=Remate ? 0 : Golpe+1;
+		Pedido=false;
+		Sonar(Remate || (Entero && Golpe==2) ? TEXT("Filo_Barrido") : TEXT("Filo_Ligero"),Pecho(),.45f);
 	}
-	void Descargar(AEnemigoJE* E,FVector Centro,int32 Golpe,bool Remate)
+	void Descargar(AEnemigoJE* E,FVector Centro,float Dano,int32 Vara,bool Remate)
 	{
 		FVector P;
 		float R=0;
-		const int32 Vara=Golpe==1 ? 0 : 1;
 		const FVector Punta=Dagas.IsValid() ? Dagas->Punta(Vara) : Pecho();
 		if(E && FEstadoVado::Cuerpo(E,P,R) && FVector::Dist(P,Pecho())-R<GiroJE::AlcanceRedoble+120.f && !Util.Tapado(Pecho(),P)) Centro=P;
 		else E=nullptr;
 		Descarga(Punta,Centro,Remate ? 3.4f : 2.4f,Remate ? .24f : .17f);
 		if(!E) return;
 		const float Fuerza=Potencia();
-		Anotar(Remate ? TEXT("remate") : TEXT("golpe"),Util.Pegar(E,GiroJE::Redoble[Golpe]*Fuerza,EtiquetasJE::Ataque_Ligero.GetTag(),Remate ? GiroJE::AturdeRedoble : 0.f,0,Pecho()));
+		Anotar(Remate ? TEXT("remate") : TEXT("golpe"),Util.Pegar(E,Dano*Fuerza,EtiquetasJE::Ataque_Ligero.GetTag(),Remate ? GiroJE::AturdeRedoble : 0.f,0,Pecho()));
 		Sonar(TEXT("Eclipse_Chispa"),Centro,.5f);
 		if(!Remate) return;
-		// El tercero salta a dos mas.
+		// El ultimo salta a dos mas.
 		int32 Saltos=0;
 		TArray<AEnemigoJE*> Cerca;
 		for(TActorIterator<AEnemigoJE> It(Mundo());It;++It)
@@ -966,6 +1025,7 @@ struct FEstadoGiro
 	{
 		Ventana=FMath::Max(0.f,Ventana-Dt);
 		if(Ventana<=0) Paso=0;
+		SeguirCombo();
 		if(Quiebros<2 && (Repone-=Dt)<=0) { ++Quiebros; Repone=Quiebros<2 ? GiroJE::RecargaQuiebro : 0.f; }
 		if(K->EstaMuerto()) { Cortar(); Carga=0; }
 		Correr(Dt);
@@ -993,6 +1053,7 @@ struct FEstadoGiro
 		// El kit del companero no se entera de que cayo: aqui lo dice su vida.
 		const bool Caido=K->EstaMuerto() || (Red() && Red()->Salud<=0);
 		if(Caido) { Cortar(); Carga=0; }
+		SeguirCombo();
 		AcordarFondo();
 		if(Lanza!=ELanza::Nada)
 		{
@@ -1058,6 +1119,7 @@ struct FEstadoGiro
 	void Cortar()
 	{
 		Serie=Pedido=false;
+		Combo=-1;
 		Frenar();
 		if(Lanza!=ELanza::Nada) { Lanza=ELanza::Nada; Unir(false); }
 		if(Cae) FinCaida();
@@ -1086,6 +1148,6 @@ void UKitFilo::VerTrazosVado(const TArray<FTrazoVado>& Trazos)
 	else if(bGiro && EstadoGiro) EstadoGiro->VerTrazos(Trazos);
 	else VerTrazosBrasa(Trazos);
 }
-bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro); }
+bool UKitFilo::CuerpoEnteroGiro() const { return bGiro && EstadoGiro && (EstadoGiro->Ocupa() || Reloj<EstadoGiro->FinQuiebro || (EstadoGiro->Combo>=0 && Reloj<EstadoGiro->FinCombo)); }
 bool UKitFilo::AFondoGiro() const { return bGiro && EstadoGiro && EstadoGiro->Fondo; }
 float UKitFilo::CargaGiro() const { return bGiro && EstadoGiro ? EstadoGiro->Carga : 0.f; }

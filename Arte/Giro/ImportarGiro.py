@@ -133,7 +133,7 @@ if MALLAS or SOLO_DAGA:
 if CLIPS:
     op = opciones(import_mesh=False, import_as_skeletal=True, import_animations=True, skeleton=esq, mesh_type_to_import=u.FBXImportType.FBXIT_ANIMATION)
     op.get_editor_property('anim_sequence_import_data').set_editor_property('import_bone_tracks', True)
-    for clip in ('Giro_Reposo', 'Giro_Trote', 'Giro_Carrera', 'Giro_Fondo', 'Giro_Golpe', 'Giro_GolpeIzq', 'Giro_Redoble', 'Giro_Lanza',
+    for clip in ('Giro_Reposo', 'Giro_Trote', 'Giro_Carrera', 'Giro_Fondo', 'Giro_Golpe', 'Giro_GolpeIzq', 'Giro_Redoble', 'Giro_Combo1', 'Giro_Combo2', 'Giro_Combo3', 'Giro_Combo4', 'Giro_Lanza',
                  'Giro_Quiebro', 'Giro_Taladro', 'Giro_Impacto', 'Giro_Herida', 'Giro_Arranca'):
         a = trae(clip + '.fbx', op)
         assert a.get_editor_property('skeleton') == esq

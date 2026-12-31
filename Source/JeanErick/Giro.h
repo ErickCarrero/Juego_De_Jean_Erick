@@ -11,7 +11,17 @@ namespace GiroJE
 	/** Cargas que gana al correr. Cada una sube el dano de Giro y la Punta de lanza las gasta todas. */
 	constexpr float Cargas=6.f;
 	constexpr float PorCarga=.05f;
+	/** Con la C o cargando algo: tres golpes solo de brazos, porque las piernas estan ocupadas. */
 	constexpr float Redoble[3]={24.f,24.f,46.f};
+	/** El combo de cuerpo entero: estocada baja, giro, tirabuzon y voltereta. Mismo dano por segundo que los tres de arriba. */
+	struct FToque { float Cuando, Dano; int32 Mano; };
+	struct FGolpeCombo { float Dura, Avance; int32 Toques; FToque Toque[2]; };
+	/** Dura son los tramos de CORTES en Arte/Giro/combo.py: si cambia uno, cambia el otro. Avance es lo que se acerca sin mover la palanca. */
+	constexpr FGolpeCombo Combo[4]={
+		{.24f,190.f,1,{{.13f,26.f,1},{0,0,0}}},
+		{.28f,130.f,2,{{.05f,16.f,1},{.14f,16.f,0}}},
+		{.36f,240.f,2,{{.14f,18.f,1},{.24f,18.f,0}}},
+		{.50f,170.f,1,{{.30f,68.f,1},{0,0,0}}}};
 	constexpr float AlcanceRedoble=480.f;
 	constexpr float SaltoRedoble=380.f;
 	constexpr float AturdeRedoble=.7f;
