@@ -320,7 +320,7 @@ struct FEstadoGiro
 			}
 			P.Antes=Sitio;
 			// Espacio de la malla: +Y adelante, +X izquierda, +Z arriba.
-			const FVector D=Gira.UnrotateVector(P.Masa-Sitio)/8.;
+			const FVector D=Gira.UnrotateVector(P.Masa-Sitio)/(8.*GiroJE::Talla);
 			const float Lado=I==0 ? 1.f : -1.f;
 			const float A=I<2 ? D.Z+.5*Lado*D.X : -D.Z-.5*D.Y, B=I<2 ? -D.Y : D.X;
 			// Tope suave: nunca se dobla mas de unos 18 grados.

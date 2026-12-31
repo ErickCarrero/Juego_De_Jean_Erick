@@ -152,9 +152,11 @@ void FAnimNode_BloqueoPies::EvaluateSkeletalControl_AnyThread(FComponentSpacePos
 			const double A=U.Size(), B=V.Size(), Signo=bIzquierda ? 1. : -1.;
 			if(A>1 && B>1)
 			{
-				const FVector Destino=bFaena ? (bFaenaLocal[Lado] ? PuntoFaena[Lado] : Componente.InverseTransformPosition(PuntoFaena[Lado])) : Manos==2 ? FVector(Signo*22,43,109+Ajuste) :
+				// Lo que se sostiene mide lo mismo para todos: con una malla a escala, sus puntos se pasan a la talla de la malla.
+				const double Talla=FMath::Max(.1,Componente.GetScale3D().X);
+				const FVector Destino=bFaena ? (bFaenaLocal[Lado] ? PuntoFaena[Lado] : Componente.InverseTransformPosition(PuntoFaena[Lado])) : Manos==2 ? FVector(Signo*22,43,109+Ajuste)/Talla :
 					// Mango a 49 cm del eje del conductor. El nudillo sobresale 9 cm de la muñeca.
-					Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*26,40,101);
+					(Manos==1 ? FVector(36,29,92+Ajuste) : FVector(Signo*26,40,101))/Talla;
 				const FVector Objetivo=Destino-Origen;
 				const FVector Dir=Objetivo.GetSafeNormal();
 				const FVector Polo=FVector::VectorPlaneProject(FVector(Signo*.65,-1,-.5),Dir).GetSafeNormal();

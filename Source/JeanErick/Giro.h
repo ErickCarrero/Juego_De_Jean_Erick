@@ -6,6 +6,8 @@
 // Giro, la tormenta que aprendio a correr (PROVISIONAL). Cifras y piezas compartidas entre el combate, el HUD y la ficha.
 namespace GiroJE
 {
+	/** Talla de la malla entera, dagas incluidas (Fred, 31 dic): la cabeza y los hombros quedan a la altura de Filo. La capsula no cambia. */
+	constexpr float Talla=.87f;
 	/** Cargas que gana al correr. Cada una sube el dano de Giro y la Punta de lanza las gasta todas. */
 	constexpr float Cargas=6.f;
 	constexpr float PorCarga=.05f;

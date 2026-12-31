@@ -74,7 +74,7 @@ public:
 		Modelo->SetCastShadow(false);
 		Modelo->bDisableClothSimulation=true;
 		Modelo->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-		Estudio->AddComponent(Modelo,FTransform(FRotator(0,-90,0)));
+		Estudio->AddComponent(Modelo,FTransform(FRotator(0,-90,0),FVector::ZeroVector,FVector(EsGiro ? GiroJE::Talla : 1.f)));
 		Modelo->PlayAnimation(Pose,true);
 		Modelo->SetPosition(.31f*Plaza,false);
 		Modelo->SetPlayRate(.78f);

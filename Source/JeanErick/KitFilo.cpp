@@ -4087,6 +4087,7 @@ bool UKitFilo::ElegirPersonaje(int32 Cual)
 	if(auto* Brazo=C->FindComponentByClass<USpringArmComponent>()) Brazo->SocketOffset.Y=Nuevo ? -43.f : NuevoBrasa ? -52.f : NuevoVado || NuevoGiro ? -34.f : 0.f;
 	C->GetMesh()->ClearMorphTargets();
 	C->GetMesh()->SetSkeletalMeshAsset(Modelo);
+	C->GetMesh()->SetRelativeScale3D(FVector(NuevoGiro ? GiroJE::Talla : 1.f));
 	C->GetMesh()->EmptyOverrideMaterials();
 	Equipo->VestirArcher(Cual!=0);
 	if(NuevoVado) Vado->Vestir();

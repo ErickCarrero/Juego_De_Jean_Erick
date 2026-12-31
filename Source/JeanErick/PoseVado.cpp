@@ -6,6 +6,7 @@
 #include "Animation/AttributesRuntime.h"
 #include "AnimationRuntime.h"
 #include "FiloAnimInstance.h"
+#include "Giro.h"
 #include "KitFilo.h"
 
 std::atomic<int32> FPoseVado::Mezclas{0};
@@ -54,7 +55,8 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 			Marcha[1].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Carrera.Giro_Carrera")));
 			Marcha[2].Reset(Traer(TEXT("/Game/Personajes/Giro/Giro_Fondo.Giro_Fondo")));
 			// Los clips se hicieron a 600, 800 y 1350 cm/s; con las piernas un 28 % mas largas la zancada crece igual.
-			VelMarcha[0]=768.f; VelMarcha[1]=1024.f; VelMarcha[2]=1728.f;
+			// La talla de la malla acorta la zancada en la misma medida.
+			VelMarcha[0]=768.f*GiroJE::Talla; VelMarcha[1]=1024.f*GiroJE::Talla; VelMarcha[2]=1728.f*GiroJE::Talla;
 			Marchas=3;
 		}
 	}

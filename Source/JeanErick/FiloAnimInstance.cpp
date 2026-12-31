@@ -535,6 +535,13 @@ void UFiloAnimInstance::NativeUpdateAnimation(float Dt)
 		PesoGolpe = FMath::Lerp(PesoGolpe,MetaGolpe,1.f-FMath::Exp(-(MetaGolpe>PesoGolpe ? 24.f : 5.5f)*Dt));
 		// El hundimiento al caer lo pone FCuerpoJE segun el impacto.
 		PelvisIK = FVector(0.f, 8.f*PesoGolpe, PelvisZ - (bCuerpo ? 0.f : 5.f)*Amortiguacion - 10.f*PesoGolpe);
+		// Los desniveles se miden en el mundo y el grafo los suma en el espacio de la malla (la de Giro va a escala).
+		if (const float Talla = Malla->GetRelativeScale3D().Z; Talla > .1f && Talla != 1.f)
+		{
+			PieIzqIK.Z = float(PieIzqIK.Z)/Talla;
+			PieDerIK.Z = float(PieDerIK.Z)/Talla;
+			PelvisIK /= Talla;
+		}
 	}
 	AlfaPiesIK = FMath::Lerp(AlfaPiesIK, bEnSuelo ? 1.f : 0.f, 1.f-FMath::Exp(-(bEnSuelo ? (FCuerpoJE::Encendida() ? 40.f : 22.f) : 15.f)*Dt));
 	const FName Activo = GetCurrentActiveMontage() ? GetCurrentActiveMontage()->GetFName() : NAME_None;
