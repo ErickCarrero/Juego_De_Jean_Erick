@@ -50,7 +50,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 		struct FVista { const TCHAR* N; float X,Y,Z,G; };
 		static const FVista Vistas[]={{TEXT("01_llegada"),-4345,205,0,0},{TEXT("02_estacionamiento"),-6900,1500,0,-20},{TEXT("03_entrada"),-2700,0,0,0},{TEXT("04_plaza"),-1500,300,0,-15},
 			{TEXT("05_pasillo_moda"),200,-1900,0,-90},{TEXT("06_pasillo_moda_fondo"),200,-5200,0,-90},{TEXT("07_tienda_trajes"),-700,-2700,0,180},{TEXT("08_tienda_electronica"),1250,-4500,0,0},
-			{TEXT("09_gran_armario"),300,-7600,0,-60},{TEXT("10_pasillo_comidas"),200,2300,0,90},{TEXT("11_patio"),300,5600,0,60},{TEXT("12_super"),300,8700,0,60},{TEXT("13_puerta_almacen"),1100,0,0,0},{TEXT("14_almacen"),3300,0,-450,0},{TEXT("15_arena"),5200,-900,-450,25}};
+			{TEXT("09_gran_armario"),300,-7600,0,-60},{TEXT("10_pasillo_comidas"),200,2300,0,90},{TEXT("11_patio"),300,5600,0,60},{TEXT("12_super"),300,8700,0,60},{TEXT("13_puerta_almacen"),1100,0,0,0},{TEXT("14_almacen"),4300,0,-450,0},{TEXT("15_arena"),5200,-900,-450,25}};
 		switch(E->Paso)
 		{
 		case 0: if(Reloj<5) break;
@@ -149,7 +149,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			Pon(FVector(-1290,-560,0),0); Usa(); Nota(TEXT("linterna_suelo"),(G->Linternas&1) && G->Recogidas==1);
 			G->Linternas=0; { const int32 C0=T->Creditos; T->Creditos=100; Pon(FVector(-1900,490,0),90); Usa(); Nota(TEXT("linterna_compra"),(G->Linternas&1) && T->Creditos==65,FString::FromInt(T->Creditos)); T->Creditos=C0; }
 			{ const int32 C0=T->Creditos; Pon(FVector(-1100,-2260,0),180); Usa(); Nota(TEXT("caja"),T->Creditos>C0 && G->Cajas==1,FString::FromInt(T->Creditos-C0)); }
-			Pon(FVector(1750,-4500,0),0); Usa(); Nota(TEXT("tele_con_alarma"),T->Cargada.IsValid() && !G->bEstrella && G->Alarma>0);
+			Pon(FVector(1800,-4500,0),0); Usa(); Nota(TEXT("tele_con_alarma"),T->Cargada.IsValid() && !G->bEstrella && G->Alarma>0);
 			Sigue(); break;
 		case 11: if(Reloj<1.3) break;
 			Foto(TEXT("50_televisor")); Sigue(); break;
@@ -184,11 +184,16 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 				if(Va) T->Cargada.Reset();
 				Nota(TEXT("carro"),Va && S->CargaPendiente()==1);
 				Pon(Local(Carro)+FVector(-190,0,-45),0);
-				Nota(TEXT("empuja"),Carro->Agarrar(P));
 			}
 			Sigue(); break;
 		case 15: if(Reloj<.8) break;
-			Foto(TEXT("53_carro")); if(auto* Carro=S->Carretilla.Get()) Carro->Soltar();
+			// El mango se agarra con los pies ya en el suelo, un momento despues de colocarse.
+			if(auto* Carro=S->Carretilla.Get())
+			{
+				if(E->Sub==0) { Nota(TEXT("empuja"),Carro->Agarrar(P)); E->Sub=1; break; }
+				if(Reloj<1.4) break;
+				Foto(TEXT("53_carro")); Carro->Soltar();
+			}
 			Sigue(); break;
 		case 16: if(Reloj<.6) break;
 			Pon(FVector(1800,0,0),0); Usa(); Nota(TEXT("puerta"),G->bPuerta); Sigue(); break;
@@ -258,7 +263,10 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			P->TeleportTo(T->Planeta->PosicionRampa()+FVector(0,0,100),T->Planeta->GiroLlegada()); T->Interactuar(PC,P);
 			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoSaldo,Msg); Nota(TEXT("nadir_a_saldo"),Si,Msg); Sigue(); break;
 		}
-		case 29: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo || Reloj<4) break;
+		case 29: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo) { E->Sub=0; break; }
+			// El reparto llega medio segundo despues de aterrizar: se cuenta desde la llegada.
+			if(E->Sub==0) { E->Sub=1; E->Desde=Ahora; break; }
+			if(Reloj<4) break;
 			Nota(TEXT("segunda_noche"),S->RecursosVeta.Num()>30 && S->Vivos()>25 && !G->bPuerta && !G->bJefeVencido && G->bEstrella && G->Linternas==0 && S->CargaPendiente()==0,
 				FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
 			Fin(TEXT("completo")); break;

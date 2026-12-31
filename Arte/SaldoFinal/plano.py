@@ -422,7 +422,7 @@ une('ext2', 'ext', 'vest', 'ent', 'po', 'po2', 'doe', 'w0', 'w1', 'w2', 'w3', 'w
 for n, i in ((0, 0), (1, 2), (2, 4), (3, 0), (4, 2), (5, 4)): une('w%d' % i, 'L%dp' % n, 'L%dd' % n)
 une('w5', 'L6p', 'L6d')
 for n, i in ((7, 0), (8, 2), (9, 0), (10, 2)): une('e%d' % i, 'L%dp' % n, 'L%dd' % n)
-une('e3', 'L11p', 'L11d'); une('L11p', 'com3', 'L12p', 'L12d')
+une('e3', 'L11p', 'L11d'); une('L11p', 'com3', 'L12p', 'L12d'); une('com3', 'com2', 'sup2')
 
 # dónde nace cada criatura: (x, y, z, clase)  0 comprador 1 carrito 3 promotora 4 acaparador 5 guardia
 PUESTOS += [(x, y, 0, 0) for x, y in ((-3900, 1500), (-4200, -1700), (-7900, -1300), (-600, 200), (1200, 550), (900, -1150), (550, -2300), (250, -3300), (600, -4000), (200, -4800), (550, -5500), (250, -6700), (500, -7650),

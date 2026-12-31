@@ -38,7 +38,7 @@
 #include "TimerManager.h"
 
 // PROVISIONAL: luz de la noche. Se prueban en vivo desde la consola.
-static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),5.2f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
+static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),.3f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
@@ -210,7 +210,7 @@ void APlanetaSaldo::Armar()
 		FString Clave=Tipo;
 		if(Tipo==TEXT("Tubo") || Tipo==TEXT("Foco") || Tipo==TEXT("Farola"))
 		{
-			int32 Estado=1;
+			int32 Estado=0; // Sin lampara al lado, como en las tiendas, el tubo esta fundido.
 			double Mejor=FMath::Square(260.);
 			for(const FLuz& Z:Luces)
 				if(const double D=FVector::DistSquared2D(FVector(Z.X,Z.Y,0),FVector(P.X,P.Y,0)); D<Mejor) { Mejor=D; Estado=Z.Estado; }
@@ -862,7 +862,7 @@ void APlanetaSaldo::LlevarLinternas()
 		}
 		if(Haz->GetVisibleFlag()!=Tiene) Haz->SetVisibility(Tiene);
 		if(!Tiene) continue;
-		Haz->SetIntensity(1900.f*LinternaSaldo.GetValueOnGameThread());
+		Haz->SetIntensity(800.f*LinternaSaldo.GetValueOnGameThread());
 		// Sale del hombro, por delante del cuerpo, y sigue a la mirada con un poco de retraso.
 		const FRotator Mira=P->GetBaseAimRotation();
 		const FRotator Gira(FMath::Clamp(FRotator::NormalizeAxis(Mira.Pitch)*.85f-1.f,-55.f,50.f),Mira.Yaw,0);
