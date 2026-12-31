@@ -51,11 +51,12 @@ void FCaidaJE::Empezar(ACharacter* C,UPhysicsAsset* Fisica,const FVector& Empuje
 
 	// PA_Mannequin mide lo que el maniqui. Cada articulacion pasa a estar donde la tiene este personaje: sin esto la columna de Brasa se
 	// estiraba y las piernas de Giro se encogian al soltar el cuerpo.
+	// Con el cuerpo ya creado el motor espera centimetros del mundo, por eso no se quita la escala de la malla.
 	for(FConstraintInstance* J:M->Constraints)
 	{
 		if(!J || M->GetBoneIndex(J->ConstraintBone1)==INDEX_NONE || M->GetBoneIndex(J->ConstraintBone2)==INDEX_NONE) continue;
 		const FTransform Hijo=M->GetSocketTransform(J->ConstraintBone1), Base=M->GetSocketTransform(J->ConstraintBone2);
-		J->SetRefPosition(EConstraintFrame::Frame2,Base.InverseTransformPosition(Hijo.TransformPosition(J->GetRefFrame(EConstraintFrame::Frame1).GetLocation())));
+		J->SetRefPosition(EConstraintFrame::Frame2,Base.InverseTransformPositionNoScale(Hijo.TransformPosition(J->GetRefFrame(EConstraintFrame::Frame1).GetLocation())));
 	}
 
 	auto* A=NewObject<UPhysicalAnimationComponent>(C);
