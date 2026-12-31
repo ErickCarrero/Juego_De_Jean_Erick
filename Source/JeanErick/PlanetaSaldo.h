@@ -170,6 +170,10 @@ private:
 	void Ambientar(bool bSi);
 	void QuitarCielo(bool bSi);
 	void LlevarLinternas();
+	/** Los personajes traen la luz pintada: aqui se oscurecen segun la que haya donde estan. */
+	void SombrearPersonajes(float Dt);
+	float LuzEn(const APawn* P) const;
+	TMap<TWeakObjectPtr<UKitFilo>,float> Claridades;
 	void Arrastrar();
 	bool HayJugadores(float* Cerca = nullptr, const FVector* Lugar = nullptr) const;
 	FVector M(const FVector& Local) const { return GetActorTransform().TransformPosition(Local); }

@@ -8,6 +8,8 @@
 #include "NaveExterior.h"
 #include "RedVeta.h"
 #include "SaldoBotin.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "SaldoPlano.inl"
 #include "SaldoCasco.inl"
 #include "Sistema/PartidaJE.h"
@@ -41,6 +43,7 @@
 static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),.3f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
+static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.2f,TEXT("Saldo Final: claridad minima de los personajes a oscuras (1 = como en los demas sitios)"));
 static TAutoConsoleVariable<float> ReboteSaldo(TEXT("je.Saldo.Rebote"),14.f,TEXT("Saldo Final: luz suave alrededor de quien lleva linterna (candelas)"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
 
@@ -838,6 +841,78 @@ void APlanetaSaldo::Ambientar(bool bSi)
 	UE_LOG(LogTemp,Display,TEXT("SALDO_NOCHE activa=%d"),bSi);
 }
 
+float APlanetaSaldo::LuzEn(const APawn* P) const
+{
+	const FVector Pecho=P->GetActorLocation()+FVector(0,0,25);
+	FCollisionQueryParams Sin(SCENE_QUERY_STAT(LuzPersonajeSaldo),false,P);
+	auto Lux=[&](const UPointLightComponent* C,bool bTapa)
+	{
+		if(!C || !C->GetVisibleFlag() || C->Intensity<=0.f) return 0.f;
+		const FVector De=C->GetComponentLocation(),D=Pecho-De;
+		const float Dist=FMath::Max(90.f,float(D.Size()));
+		if(Dist>=C->AttenuationRadius) return 0.f;
+		float V=C->Intensity/FMath::Square(Dist/100.f)*FMath::Square(1.f-FMath::Pow(Dist/C->AttenuationRadius,4.f));
+		if(const auto* F=Cast<USpotLightComponent>(C))
+		{
+			const float Cos=FVector::DotProduct(D.GetSafeNormal(),F->GetForwardVector());
+			const float Fuera=FMath::Cos(FMath::DegreesToRadians(F->OuterConeAngle)),Dentro=FMath::Cos(FMath::DegreesToRadians(F->InnerConeAngle));
+			V*=FMath::Square(FMath::Clamp((Cos-Fuera)/FMath::Max(.001f,Dentro-Fuera),0.f,1.f));
+		}
+		// Una lampara del pasillo no alumbra a quien esta detras de una pared.
+		if(V<.05f || !bTapa) return V;
+		return GetWorld()->LineTraceTestByObjectType(Pecho,De+D.GetSafeNormal()*40.f,FCollisionObjectQueryParams(ECC_WorldStatic),Sin) ? 0.f : V;
+	};
+	float S=0.f;
+	for(const auto& C:Lamparas) S+=Lux(C,true);
+	for(const auto& C:Neones) S+=Lux(C,true);
+	for(const auto& C:Rellenos) S+=Lux(C,false);
+	S+=Lux(LuzOferta,true)+Lux(LuzAlarma,true);
+	for(const UKitFilo* K:UKitFilo::Kits())
+	{
+		const AActor* Otro=K ? K->GetOwner() : nullptr;
+		if(!Otro) continue;
+		TInlineComponentArray<UPointLightComponent*> Luces(Otro);
+		// De la linterna propia solo cuenta el rebote: el haz sale hacia delante.
+		for(const auto* C:Luces) if(C->ComponentHasTag(MarcaHazSaldo) && (Otro!=P || !C->IsA<USpotLightComponent>())) S+=Lux(C,Otro!=P);
+	}
+	return S;
+}
+void APlanetaSaldo::SombrearPersonajes(float Dt)
+{
+	static const FName Parametro(TEXT("Claridad"));
+	const float Minimo=FMath::Clamp(PersonajeSaldo.GetValueOnGameThread(),0.f,1.f);
+	for(auto It=Claridades.CreateIterator();It;++It) if(!It.Key().IsValid()) It.RemoveCurrent();
+	for(UKitFilo* K:UKitFilo::Kits())
+	{
+		const auto* P=K ? Cast<APawn>(K->GetOwner()) : nullptr;
+		if(!P) continue;
+		const bool Aqui=Contiene(P->GetActorLocation());
+		float* Nivel=Claridades.Find(K);
+		if(!Aqui && !Nivel) continue;
+		// Al salir vuelve de golpe a lo pintado y se deja de tocar.
+		float C=1.f;
+		if(Aqui)
+		{
+			const float Meta=FMath::Lerp(Minimo,1.f,FMath::Sqrt(FMath::Clamp(LuzEn(P)/14.f,0.f,1.f)));
+			C=Nivel ? FMath::FInterpTo(*Nivel,Meta,Dt,11.f) : Meta;
+			Claridades.Add(K,C);
+		}
+		else Claridades.Remove(K);
+		TInlineComponentArray<UMeshComponent*> Mallas(P);
+		for(auto* Malla:Mallas) for(int32 I=0;I<Malla->GetNumMaterials();++I)
+		{
+			auto* Mat=Malla->GetMaterial(I);
+			float Pintado=1.f;
+			// Los que si reciben la luz del escenario ya se oscurecen solos.
+			if(!Mat || !Mat->GetShadingModels().IsUnlit() || !Mat->GetScalarParameterValue(Parametro,Pintado)) continue;
+			auto* Vivo=Cast<UMaterialInstanceDynamic>(Mat);
+			if(!Vivo) Vivo=Malla->CreateDynamicMaterialInstance(I,Mat);
+			if(!Vivo) continue;
+			if(Vivo->Parent) Vivo->Parent->GetScalarParameterValue(Parametro,Pintado);
+			Vivo->SetScalarParameterValue(Parametro,Pintado*C);
+		}
+	}
+}
 void APlanetaSaldo::LlevarLinternas()
 {
 	const auto* E=Estado();
@@ -915,6 +990,7 @@ void APlanetaSaldo::Mostrar(float Dt)
 	const FVector Ojo=PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
 	Ambientar(PC && PC->PlayerCameraManager && Contiene(Ojo));
 	LlevarLinternas();
+	SombrearPersonajes(Dt);
 	if(!bDentro) return;
 	const auto* E=Estado();
 	Revisar-=Dt;

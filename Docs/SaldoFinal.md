@@ -31,7 +31,9 @@ Cada bajada desde la segunda reparte todo de nuevo. En patrulla, el carro conser
 | `SaldoPlano.inl`, `SaldoCasco.inl` | Se generan con `Arte/SaldoFinal/plano.py`: no se editan a mano |
 | `RedVeta.*` | `PlanetaRed` y `Suelo()`: en qué planeta está la patrulla |
 
-Variables para ajustar: `je.Saldo.Exposicion`, `je.Saldo.Luz`, `je.Saldo.Linterna` y `je.Saldo.Sombras`.
+Variables para ajustar: `je.Saldo.Exposicion`, `je.Saldo.Luz`, `je.Saldo.Linterna`, `je.Saldo.Rebote` y `je.Saldo.Sombras`.
+El dibujo de los personajes lleva su propia luz y no recibe la del escenario. Aquí `SombrearPersonajes` baja su `Claridad` según las
+lámparas y linternas que los alcanzan. El mínimo a oscuras es `je.Saldo.Personaje`.
 El arte se regenera como explica [Arte/SaldoFinal](../Arte/SaldoFinal/LEEME.md).
 
 ## Pruebas
