@@ -3019,7 +3019,9 @@ FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Fil
 	if(Base.IsValid() && Base->MundoActual()==ANaveBase::MundoSaldo && Saldo.IsValid())
 	{
 		Saldo->Misiones(Filas);
-		return IdiomaJE::Tr(TEXT("Saldo Final"));
+		const auto* E=Saldo->Estado();
+		const bool bLuz=E && (E->Linternas&(1<<APlanetaSaldo::QuienEs(UGameplayStatics::GetPlayerPawn(this,0))));
+		return IdiomaJE::Ingles() ? (bLuz?TEXT("Flashlight: yes"):TEXT("Flashlight: none")) : (bLuz?TEXT("Linterna: sí"):TEXT("Linterna: no"));
 	}
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoMinas || !Planeta.IsValid()) return {};
     Planeta->MisionesVeta(Filas);

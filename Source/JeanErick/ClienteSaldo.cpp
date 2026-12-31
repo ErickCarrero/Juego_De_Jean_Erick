@@ -103,7 +103,7 @@ void AClienteSaldo::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		}
 		break;
 	case Acaparador:
-		Dd->Nombre=FText::FromString(TEXT("Acaparador")); Dd->BancoAudio=TEXT("Acaparador"); Dd->Tipo=ETipoEnemigoJE::Especial;
+		Dd->Nombre=FText::FromString(TEXT("Acaparador")); Dd->BancoAudio=TEXT("Acaparador"); // sin barra grande: hay varios
 		Dd->VidaMax=260; Dd->Velocidad=265; Dd->RadioCuerpo=52; Dd->AltoCuerpo=212; Dd->AlturaBarra=240; Dd->RadioDeteccion=800; Dd->RadioOlvido=1700;
 		Dd->Aguante=140; Dd->ResistenciaEmpuje=.65f;
 		Golpe(TEXT("Bolsazo"),190,265,16,.85f,1.1f).AnchoArco=.05f;
