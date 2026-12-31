@@ -80,7 +80,9 @@ void FPoseVado::Preparar(const UAnimInstance* Instancia,const UKitFilo* Kit)
 	{
 		// Dos umbrales: uno para entrar y otro para salir, asi no parpadea entre las dos poses.
 		const bool Corre=MetaCarrera>(bCorre ? .3f : .5f), Quieta=MetaQuieto>(bQuieta ? .3f : .5f);
-		bCambio|=Corre!=bCorre || Quieta!=bQuieta;
+		// En un gesto de cuerpo entero manda el clip: un cambio de marcha por debajo no se funde. Congelaba un cuadro del combo y
+		// arrastraba las piernas por debajo del suelo.
+		bCambio=(bCambio || Corre!=bCorre || Quieta!=bQuieta) && !Kit->CuerpoEnteroGiro();
 		bCorre=Corre;
 		bQuieta=Quieta;
 		const AActor* Actor=Anim->GetOwningActor();
@@ -276,9 +278,11 @@ void FPoseVado::Inerciar(TArray<FTransform>& Local)
 	}
 	else Seguidos=0;
 	Cruda=Local;
+	const float Capa=FMath::Max(Torso,Piernas);
 	if(bCambio)
 	{
 		bCambio=false;
+		PesoResto=FMath::Max(.05f,Capa);
 		Resto.Reset();
 		if(Ultima.Num()==N)
 		{
@@ -295,7 +299,7 @@ void FPoseVado::Inerciar(TArray<FTransform>& Local)
 	}
 	if(Resto.Num()==N && EdadCambio<FundidoGiro)
 	{
-		const float U=EdadCambio/FundidoGiro, Queda=1.f-U*U*U*(U*(U*6.f-15.f)+10.f);
+		const float U=EdadCambio/FundidoGiro, Queda=(1.f-U*U*U*(U*(U*6.f-15.f)+10.f))*FMath::Min(1.f,Capa/PesoResto);
 		for(int32 I=0;I<N;++I)
 		{
 			Local[I].SetRotation((FQuat::Slerp(FQuat::Identity,Resto[I].GetRotation(),Queda)*Local[I].GetRotation()).GetNormalized());

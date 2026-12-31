@@ -505,7 +505,9 @@ struct FEstadoGiro
 		{
 			const auto& G=GiroJE::Combo[Golpe];
 			static const TCHAR* Nombres[]={TEXT("Giro_Combo1"),TEXT("Giro_Combo2"),TEXT("Giro_Combo3"),TEXT("Giro_Combo4")};
-			Tocar(Nombres[Golpe],1.f,Golpe ? .035f : .05f,.14f);
+			// Cada clip empieza en la postura donde se corto el anterior. Si por medio hubo un quiebro o una pausa, entra mas despacio.
+			const bool Encadena=Golpe && Combo==Golpe-1 && K->Reloj<FinCombo+.03f;
+			Tocar(Nombres[Golpe],1.f,Encadena ? .035f : Golpe ? .09f : .05f,.14f);
 			K->Ocupado=G.Dura;
 			Entrar(G,Centro,Radio,Blanco!=nullptr);
 			for(int32 I=0;I<G.Toques;++I) Tocara(G.Toque[I].Cuando,G.Toque[I].Dano,G.Toque[I].Mano);

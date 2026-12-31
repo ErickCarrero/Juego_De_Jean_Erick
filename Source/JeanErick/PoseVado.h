@@ -52,6 +52,8 @@ private:
 	bool bCorre=false, bQuieta=false, bCambio=false;
 	float EdadCambio=1.f;
 	TArray<FTransform> Ultima, Resto;
+	/** Lo que pesaba esta capa al empezar a fundir: si entra un ataque, el resto se va con ella. */
+	float PesoResto=1.f;
 	/** Lo que trae el grafo de Filo al frenar, arrancar, saltar y caer: si su pose salta de un cuadro a otro, tambien se funde. */
 	TArray<FTransform> Cruda;
 	int32 Vigilados[5]={INDEX_NONE,INDEX_NONE,INDEX_NONE,INDEX_NONE,INDEX_NONE}, Seguidos=0;

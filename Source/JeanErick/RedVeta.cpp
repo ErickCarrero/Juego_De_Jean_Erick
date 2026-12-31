@@ -16,6 +16,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Crc.h"
+#include "Giro.h"
 #include "MuestraVendible.h"
 #include "AracnidoVeta.h"
 #include "Components/StaticMeshComponent.h"
