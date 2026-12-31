@@ -291,6 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| Personajes que parecían encendidos en lo oscuro (lo vio Fred). `SombrearPersonajes` baja su `Claridad` según la luz del sitio, solo en Saldo Final; no cambia materiales ni otros mapas | `claude/project-thread-yyoccw`, solo `PlanetaSaldo.*` | En prueba, no está en `main` |
 | Terminar de probar Saldo Final | `main` `8712783` | Falta: dos PC por Epic, mando y versión empaquetada. Detalle en Terminado |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
