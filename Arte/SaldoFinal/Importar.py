@@ -10,6 +10,7 @@ DEST = '/Game/SaldoFinal'
 lib, mel, tools = u.EditorAssetLibrary, u.MaterialEditingLibrary, u.AssetToolsHelpers.get_asset_tools()
 P, C, SA = u.MaterialProperty, u.CustomMaterialOutputType, u.MaterialSamplerType
 u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX False')
+u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.PNG False')  # con Interchange la textura guarda la ruta del usuario de Windows
 SOLO, FILTRO = os.getenv('SALDO_SOLO', ''), [x for x in os.getenv('SALDO_PIEZA', '').split(',') if x]
 
 
