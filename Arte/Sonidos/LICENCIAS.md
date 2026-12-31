@@ -11,3 +11,7 @@ Los ocho temas MUS_ de Arte/Sonidos/Musica son composiciones originales sintetiz
 ## Ambientes de exploración
 
 Los cinco AMB_ de Entornos son síntesis original de Tools/CrearEntornos.py (Python y NumPy), sin grabaciones ni bibliotecas de muestras. Cada archivo contiene 42 s estéreo PCM a 24 kHz, con ruido filtrado periódico y reflexiones calculadas por canal. Tools/ImportarEntornos.py los importa en Unreal como bucles de SC_Ambiente. La música se controla aparte con SC_Musica. Las antiguas tomas Fondo_Gruta no se reproducen en exploración.
+
+## Saldo Final
+
+Los archivos de Arte/Sonidos/Saldo (voces, pasos, golpes, alarma, AMB_Saldo y MUS_Saldo) son síntesis original de Arte/SaldoFinal/sonidos.py con Python y NumPy, sin grabaciones ni muestras externas.

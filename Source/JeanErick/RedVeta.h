@@ -309,7 +309,13 @@ private:
 	bool EnRampaVeta() const;
 	AExploradorVeta* Capitan() const;
 	void Ruta(float Hora);
-	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola);
+	UFUNCTION(Server,Reliable) void Cruzar(uint8 Desde, bool Consola, uint8 Destino=255);
+	/** Planeta de esta salida (MundoMinas o MundoSaldo). En el puerto recuerda el ultimo. */
+	UPROPERTY(Replicated) uint8 PlanetaRed=1;
+	uint8 DestinoRed=255;
+	/** Mundos que esta patrulla ya piso: Saldo Final se reparte de nuevo desde la segunda bajada. */
+	uint8 Pisados=0;
+	class APlanetaJE* Suelo() const;
 	UFUNCTION(Client,Reliable) void ConfirmarVenta(int32 Importe,int32 Extra);
 	UFUNCTION(Client,Reliable) void CelebrarCuota(int32 NuevaMeta);
 	void CerrarCiclo();
@@ -317,6 +323,7 @@ private:
 #if !UE_BUILD_SHIPPING
 	void ProbarRuta(float Hora);
 	void ProbarAPie();
+	bool ProbarSaldoRed(float Hora);
 	void ProbarVadoRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarBrasaRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);
 	void ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC,uint8& M);

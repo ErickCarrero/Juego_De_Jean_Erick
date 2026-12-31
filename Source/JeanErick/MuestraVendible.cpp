@@ -1,4 +1,6 @@
 #include "MuestraVendible.h"
+#include "SaldoBotin.h"
+#include "ClienteSaldo.h"
 #include "Sistema/BotinVeta.h"
 #include "PlanetaMinas.h"
 #include "RedVeta.h"
@@ -115,9 +117,24 @@ AMuestraVendible* AMuestraVendible::Soltar(AActor* Animal,FName Especie)
 	return M;
 }
 
-AMuestraVendible* AMuestraVendible::CrearVeta(AMonstruoPrueba* Animal, FVector Pos, bool bCaptura)
+bool AMuestraVendible::Capturable(const AEnemigoJE* E)
+{
+	if(const auto* C=Cast<AClienteSaldo>(E)) return C->NombreJaula()!=nullptr && !C->bDeJefe;
+	return Cast<AMonstruoPrueba>(E)!=nullptr;
+}
+
+AMuestraVendible* AMuestraVendible::CrearVeta(AEnemigoJE* Animal, FVector Pos, bool bCaptura)
 {
 	if(!bCaptura) return Soltar(Animal,Animal->ClaveAjustes());
+	if(const auto* Cliente=Cast<AClienteSaldo>(Animal))
+	{
+		FActorSpawnParameters Suyo;
+		Suyo.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* J=Animal->GetWorld()->SpawnActor<AMuestraVendible>(Pos,FRotator::ZeroRotator,Suyo);
+		if(J) J->Configurar(Cliente->NombreJaula(),Cliente->PrecioJaula(),LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")),
+			LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nave/Materiales/MI_Nave_FrascoVerde.MI_Nave_FrascoVerde")),FVector(.46,.46,.62),true);
+		return J;
+	}
 	const bool Aire=Animal->IsA<APolillaVeta>(), Metal=Animal->IsA<AFundidorVeta>();
 	const FString Tipo=Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador");
 	FActorSpawnParameters Params;
@@ -180,6 +197,28 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 		Nombre.StartsWith(TEXT("Cristal")) ? TEXT("Cristal") :
 		Nombre.StartsWith(TEXT("Chatarra")) ? TEXT("Carga") : nullptr;
 	Malla->SetHiddenInGame(false);
+	auto DeSaldo=[this](const FString& Id,const FVector& Medio,double K)
+	{
+		auto* Modelo=LoadObject<UStaticMesh>(nullptr,*SaldoJE::RutaMalla(Id),nullptr,LOAD_NoWarn|LOAD_Quiet);
+		if(!Modelo) return false;
+		auto* Vista=NewObject<UStaticMeshComponent>(this);
+		Vista->ComponentTags.Add(TEXT("DetalleMuestra"));
+		Vista->SetupAttachment(Malla);
+		Vista->SetStaticMesh(Modelo);
+		Vista->SetCanEverAffectNavigation(false);
+		Vista->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// Se deshace la escala de la caja: la malla ya viene en centimetros.
+		Vista->SetRelativeScale3D(FVector(K)/EscalaBase);
+		Vista->SetRelativeLocation((Medio-Modelo->GetBoundingBox().GetCenter()*K)/EscalaBase);
+		Vista->RegisterComponent();
+		return true;
+	};
+	if(const auto* B=SaldoJE::Buscar(Nombre); B && DeSaldo(B->Malla,FVector::ZeroVector,1.))
+	{
+		if(!Pesada()) Malla->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		Malla->SetHiddenInGame(true,false);
+		return;
+	}
 	if(NombreModelo)
 	{
 		if(auto* Modelo=Premio ? LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/BotinNahra/SM_%s.SM_%s"),NombreModelo,NombreModelo)) : Distrito::Buscar(NombreModelo))
@@ -268,7 +307,17 @@ void AMuestraVendible::Configurar(const FString& InNombre, int32 InValor, UStati
 			Vista->PlayAnimation(Clip,true);
 			return true;
 		};
-		bool Dentro=Bestia(Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador"));
+		// Los clientes de Saldo Final van de medio cuerpo, apretados en su jaula.
+		const bool Mq=Nombre.Contains(TEXT("Maniquí"));
+		bool Dentro=false;
+		if(Mq || Nombre.Contains(TEXT("Comprador")) || Nombre.Contains(TEXT("Carrito")) || Nombre.Contains(TEXT("Promotora")))
+		{
+			const bool Rosa=Nombre.Contains(TEXT("Promotora"));
+			Dentro=DeSaldo(Mq ? TEXT("MqTorso0") : Rosa ? TEXT("Torso2") : TEXT("Torso0"),FVector(0,0,-11),.36);
+			DeSaldo(Mq ? TEXT("MqCabeza") : Rosa ? TEXT("CabezaR") : TEXT("Cabeza0"),FVector(1,0,12),.36);
+			if(!Mq && !Rosa) DeSaldo(TEXT("Gorro0"),FVector(1,0,19),.36);
+		}
+		else Dentro=Bestia(Aire ? TEXT("Polilla") : Metal ? TEXT("Fundidor") : TEXT("Acechador"));
 		if(Dentro) {}
 		else if(Aire || Metal) Dentro=Pieza(Aire ? TEXT("F9SiroPolilla") : TEXT("F9SiroFundidor"),FVector::ZeroVector,80);
 		else if(Nombre.Contains(TEXT("Acechador")))

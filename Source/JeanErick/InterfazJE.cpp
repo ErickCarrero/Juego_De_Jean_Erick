@@ -13,6 +13,7 @@
 #include "Sound/SoundWave.h"
 #include "ViajeNave.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
 #include "InputKeyEventArgs.h"
 
 #include "AudioDevice.h"
@@ -312,9 +313,10 @@ void UInterfazJE::ActualizarMusica(float Dt)
 		if(Lugar==EZona::Nave) Nuevo=Fondo=TEXT("Nave");
 		if(Lugar==EZona::Veta)
 		{
-			EnMina=true;
-			Nuevo=Fondo=TEXT("Mina");
-			for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
+			const bool Centro=APlanetaSaldo::De(P)!=nullptr;
+			EnMina=!Centro;
+			Nuevo=Fondo=Centro ? TEXT("Saldo") : TEXT("Mina");
+			if(!Centro) for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
 			{
 				const FVector Local=It->GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 				// Medir desde la colonia. Margen para no cambiar de mezcla al cruzar el umbral.
@@ -377,7 +379,7 @@ void UInterfazJE::ActualizarMusica(float Dt)
 		return;
 	}
 	const double Ahora=GetWorld()->GetRealTimeSeconds();
-	const bool Calma=Nuevo==TEXT("Tienda") || Nuevo==TEXT("Mina") || Nuevo==TEXT("Gruta") || Nuevo==TEXT("Nave") || Nuevo==TEXT("Menu");
+	const bool Calma=Nuevo==TEXT("Tienda") || Nuevo==TEXT("Mina") || Nuevo==TEXT("Gruta") || Nuevo==TEXT("Saldo") || Nuevo==TEXT("Nave") || Nuevo==TEXT("Menu");
 	if(Tema!=Nuevo)
 	{
 		if(MusicaActiva.IsValid()) MusicaActiva->FadeOut(1.2f,0.f);
@@ -2262,7 +2264,7 @@ FText UInterfazJE::Diagnostico() const
 		case UKitFilo::EZona::Sala: Lugar=TEXT("Dojo"); break;
 		case UKitFilo::EZona::Nave: Lugar=EN?TEXT("Ship"):TEXT("Nave"); break;
 		case UKitFilo::EZona::Tienda: Lugar=EN?TEXT("Shop"):TEXT("Tienda"); break;
-		case UKitFilo::EZona::Veta: Lugar=TEXT("Nadir"); break;
+		case UKitFilo::EZona::Veta: Lugar=APlanetaSaldo::De(K->GetOwner()) ? TEXT("Saldo Final") : TEXT("Nadir"); break;
 	}
 	const FString Estado=GetWorld()->GetNetMode()==NM_Standalone?JE_FORMATO("\n%s x%.2f    /    Daño recibido %s    /    Recargas %s    /    Tiempo x%.2f","\n%s x%.2f    /    Damage taken %s    /    Cooldowns %s    /    Time x%.2f",
 		K->VueloLab?(EN?TEXT("Flight"):TEXT("Vuelo")):(EN?TEXT("Ground"):TEXT("Suelo")),K->RapidezLab,K->InmortalLab?TEXT("OFF"):TEXT("ON"),K->SinRecargaLab?TEXT("OFF"):TEXT("ON"),UGameplayStatics::GetGlobalTimeDilation(this)):FString();

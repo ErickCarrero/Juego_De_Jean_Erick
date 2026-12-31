@@ -39,7 +39,7 @@ Juego cooperativo en tercera persona hecho en **Unreal Engine 5.9 con C++**. Pro
 - **Tienda y base están separadas:** la tienda vende a NPC; la nave es la base personal (terminal de mejoras,
   casillero, soporte de armadura, estante de armas).
 - **Planetas pedidos:** minas, mazmorras, ciber, espacio, apocalíptico, alienígenas, zombis, radiactivo.
-  Nadir (minas) es jugable. Los demás destinos quedan pendientes.
+  Nadir (minas) y [Saldo Final](Docs/SaldoFinal.md) (zombis, PROVISIONAL) son jugables. Los demás destinos quedan pendientes.
 - **Personajes:** cada uno con 2-3 habilidades de ataque, una de movimiento y una pasiva que ayuda al equipo.
   Hay dos personajes. **Filo** (espadachín veloz con katana): pasiva *Instinto* (aviso de ataque), combo de 3
   cortes (el 3º aturde), *Paso fantasma* (aparece detrás del objetivo, corta y lo aturde), *Guardia de acero*
@@ -167,6 +167,7 @@ Se lanzan con el juego sin editor; hacen una rutina fija, escriben líneas en el
 | `-SinMenu -PruebaCierre` | Cuota fallida, final de Veta-9, jaulas y texto grande | `CIERRE_*`, fotos en `Saved/FotosNave` |
 | `-PruebaPartida -UserDir=<perfil nuevo>` | Vuelta completa con teclas reales: menú, subir a la nave, Veta-9, muestra, regreso, venta. **Obligatoria antes de entregar una versión**. `-PartidaMando` la juega solo con mando | `PARTIDA_FIN ok=1`, fotos en `Saved/Partida` |
 | `-SinMenu -PruebaRegreso -UserDir=<perfil nuevo>` | Segunda bajada al planeta (se reparte de nuevo una sola vez) y aviso al despegar con carga en la carretilla | `REGRESO_QA`, `REGRESO_FIN ok=1` |
+| `-SinMenu -PruebaSaldo -UserDir=<perfil nuevo>` | [Saldo Final](Docs/SaldoFinal.md) completo: mapa, linternas, ofertas, maniquíes, Gerente, captura, regreso y venta. `-SoloFotos` para las vistas. En patrulla, `-RedQA -RedAPieQA -RedSaldoQA` en los dos equipos | `SALDO_FIN ok=1`, `SALDO_RED_FIN ok=1`, fotos en `Saved/Saldo` |
 | `-PruebaContacto` | Medición de contacto | Revisar log y terminar manualmente si procede |
 | `-PruebaInterfaz -PruebaCuerpo -CuerpoPersonaje=0..4 -UserDir=<perfil>` | [Mecánica del cuerpo](Docs/MecanicaCuerpo.md): andar, rampa, caídas, ataques, golpe y muerte | `CUERPO_FIN`, CSV en Saved/Cuerpo |
 
@@ -270,6 +271,10 @@ En el PC de Jean, la tarea de Windows "Suspicious Goods - Actualizar" corre `Too
 ## Vado · tercer personaje
 
 [Vado](Docs/Vado.md) explica el concepto, las habilidades y qué falta (PROVISIONAL). El aspecto válido es `Arte/Vado/Vado_lamina.jpg`.
+
+## Saldo Final · segundo mundo
+
+[Saldo Final](Docs/SaldoFinal.md) es el centro comercial abandonado del planeta Ganga (PROVISIONAL). Todo planeta nuevo hereda de `APlanetaJE`; en patrulla usa `Suelo()` y no `Mina`. El arte sale de [Arte/SaldoFinal](Arte/SaldoFinal/LEEME.md).
 
 ## Notas compartidas entre las IA
 

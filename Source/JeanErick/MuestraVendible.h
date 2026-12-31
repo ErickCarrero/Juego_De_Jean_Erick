@@ -32,7 +32,7 @@ public:
 
 	/** Cambia forma, material y tamano (se usa al generarla en codigo). */
 	static AMuestraVendible* Soltar(AActor* Animal,FName Especie);
-	static AMuestraVendible* CrearVeta(class AMonstruoPrueba* Animal, FVector Pos, bool bCaptura);
+	static AMuestraVendible* CrearVeta(class AEnemigoJE* Animal, FVector Pos, bool bCaptura);
 	void Configurar(const FString& InNombre, int32 InValor, UStaticMesh* Forma, UMaterialInterface* Material, const FVector& Escala, bool bInVivo = false);
 
 	/** Valor original, antes de crecer en la bodega. */
@@ -51,6 +51,8 @@ public:
 	FVector EscalaBase = FVector(0.35f);
 
 	/** Deja la muestra quieta dentro de una jaula (sin fisica). */
+	/** Se puede meter en una jaula. */
+	static bool Capturable(const class AEnemigoJE* E);
 	void Encerrar(USceneComponent* Donde, const FVector& Posicion);
 
 	/** La pega al jugador (sin fisica ni colision) o la suelta delante de el. */

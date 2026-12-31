@@ -8,6 +8,7 @@ bool ANaveTiendaBlockout::GuiaInicio(FString& Texto, FVector& Donde) const
 	const APawn* P=UGameplayStatics::GetPlayerPawn(this,0);
 	if(Ciclo!=1 || GetNetMode()!=NM_Standalone || FParse::Param(FCommandLine::Get(),TEXT("RedVeta")) || !P || !Base.IsValid() || !Planeta.IsValid() || Viajando())
 		return false;
+	if(Base->MundoActual()==ANaveBase::MundoSaldo) return false; // ese planeta trae sus propios objetivos
 	const FVector Pos=P->GetActorLocation();
 	const bool EnNave=FVector::Dist(Pos,Base->GetActorLocation())<2000;
 	const bool Lleva=Cargada.IsValid();

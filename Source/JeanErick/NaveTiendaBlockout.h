@@ -424,7 +424,7 @@ private:
 	void AlPresionarUsar();
 	bool bJugadorCerca = false;
 	bool bEAnterior = false;
-	TWeakObjectPtr<class AMonstruoPrueba> ObjetivoCaptura;
+	TWeakObjectPtr<class AEnemigoJE> ObjetivoCaptura;
 	float TiempoCaptura = 0;
 	uint32 GolpesInicio = 0;
 	bool bCapturando = false;
@@ -570,6 +570,8 @@ private:
 	void PrepararPartidaQA();
 	/** -PruebaRegreso: segunda bajada al mismo planeta y despegue con carga en la carretilla. */
 	void PrepararRegresoQA();
+	/** -PruebaSaldo: vuelta completa a Saldo Final. */
+	void PrepararSaldoQA();
 	bool PrepararMejorasQA(APlayerController* PC);
 #endif
 	void FotoNave(const FString& Nombre);
@@ -648,6 +650,8 @@ private:
 
 	// ---------- Viaje entre mundos (Veta-9, el planeta de las minas) ----------
 	TWeakObjectPtr<class APlanetaMinas> Planeta;
+	/** Saldo Final, el segundo planeta. */
+	TWeakObjectPtr<class APlanetaSaldo> Saldo;
 	/** El planeta de ese numero de mundo, o nullptr si es el puerto o todavia no existe. */
 	class APlanetaJE* PlanetaEn(int32 Mundo) const;
 	/** El planeta donde esta la nave ahora; nullptr en el puerto. */

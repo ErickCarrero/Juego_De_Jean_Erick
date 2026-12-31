@@ -30,6 +30,9 @@
 #include "Sistema/PartidaJE.h"
 #include "NaveExterior.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
+#include "ClienteSaldo.h"
+#include "SaldoBotin.h"
 #include "CarretillaJE.h"
 #include "InterfazJE.h"
 #include "Components/CapsuleComponent.h"
@@ -137,6 +140,7 @@ namespace Patrulla
 #include "CocinaJE.inl"
 #include "RendimientoQA.inl"
 #include "PruebaPartidaRed.inl"
+#include "PruebaSaldoRed.inl"
 #include "PruebaVadoRed.inl"
 #include "PruebaGiroRed.inl"
 #include "PruebaBrasaRed.inl"
@@ -316,11 +320,22 @@ bool AExploradorVeta::TodosDentro() const
 	}
 	return true;
 }
+APlanetaJE* AExploradorVeta::Suelo() const
+{
+	const auto* Jefe=Capitan();
+	if(Jefe && Jefe->PlanetaRed==ANaveBase::MundoSaldo)
+	{
+		if(Puerto.IsValid() && Puerto->Saldo.IsValid()) return Puerto->Saldo.Get();
+		for(TActorIterator<APlanetaSaldo> It(GetWorld());It;++It) return *It;
+	}
+	return Mina.Get();
+}
 bool AExploradorVeta::EnRampaVeta() const
 {
-	if(!Mina.IsValid() || !IsValid(Cuerpo)) return false;
+	const auto* Aqui=Suelo();
+	if(!Aqui || !IsValid(Cuerpo)) return false;
 	const FVector P=Cuerpo->GetActorLocation();
-	return FVector::Dist(P,Mina->PosicionRampa())<390 || (Mina->Nave() && Mina->Nave()->EnRampa(P));
+	return FVector::Dist(P,Aqui->PosicionRampa())<390 || (Aqui->Nave() && Aqui->Nave()->EnRampa(P));
 }
 bool AExploradorVeta::EnCaja() const
 {
@@ -339,7 +354,7 @@ void AExploradorVeta::ConfirmarVenta_Implementation(int32 Importe,int32 Extra)
 	if(Extra) Aviso+=FString::Printf(TEXT(" · %s +%d"),IdiomaJE::Ingles()?TEXT("Tip included"):TEXT("Propina incluida"),Extra);
 	Hasta=GetWorld()->GetTimeSeconds()+2.4f;
 }
-void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
+void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola,uint8 Destino)
 {
 	auto* Jefe=Capitan();
 	auto* Base=Puerto.IsValid()?Puerto->Base.Get():nullptr;
@@ -352,32 +367,38 @@ void AExploradorVeta::Cruzar_Implementation(uint8 Desde,bool Consola)
 	if(Consola)
 	{
 		if(Desde!=1 || !Base->EnMandosDeViaje(P) || !TodosDentro() || Ahora<Jefe->Llegada+.8f) return;
+		const uint8 Actual=Jefe->EnPuerto?ANaveBase::MundoPuerto:Jefe->PlanetaRed;
+		if(Destino==255) Destino=Jefe->EnPuerto?Jefe->PlanetaRed:ANaveBase::MundoPuerto;
+		if(Destino==Actual || !Base->MundoJugable(Destino)) return;
+		Jefe->DestinoRed=Destino;
 		Jefe->Llegada=Ahora+3;
 		Jefe->SegundosViaje=3;
 		Jefe->ForceNetUpdate();
 		return;
 	}
-	FVector Destino;
+	const auto* Aqui=Suelo();
+	if(!Aqui) return;
+	FVector Lugar;
 	FRotator Giro;
 	uint8 Nueva=1;
 	if(Desde==1)
 	{
 		if(FVector::Dist(P,Base->PosicionEscotilla())>315) return;
 		Nueva=Jefe->EnPuerto?2:0;
-		Destino=Nueva==2?Puerto->LlegadaDesdeNave().GetLocation():
-			Mina->PosicionRampa()+FVector(155,-125,115);
-		Giro=Nueva==2?Puerto->LlegadaDesdeNave().Rotator():Mina->GiroLlegada();
+		Lugar=Nueva==2?Puerto->LlegadaDesdeNave().GetLocation():
+			Aqui->PosicionRampa()+FVector(155,-125,115);
+		Giro=Nueva==2?Puerto->LlegadaDesdeNave().Rotator():Aqui->GiroLlegada();
 	}
 	else
 	{
 		if(Desde==0 && (Jefe->EnPuerto || !EnRampaVeta())) return;
 		if(Desde==2 && (!Jefe->EnPuerto || (FVector::Dist(P,Puerto->PosicionPuertaNave())>=345 && !Puerto->PuedeAbordarEnTienda(Cuerpo)))) return;
-		Destino=Base->PuntoLlegada();
+		Lugar=Base->PuntoLlegada();
 		Giro=Base->GiroLlegada();
 	}
 	const FVector Lado=FRotator(0,Giro.Yaw,0).RotateVector(FVector(0,EsInvitado?-80:80,0));
 	Desconfiar();
-	if(!Cuerpo->TeleportTo(Destino+Lado,FRotator(0,Giro.Yaw,0)) && !Cuerpo->TeleportTo(Destino,FRotator(0,Giro.Yaw,0))) return;
+	if(!Cuerpo->TeleportTo(Lugar+Lado,FRotator(0,Giro.Yaw,0)) && !Cuerpo->TeleportTo(Lugar,FRotator(0,Giro.Yaw,0))) return;
 	Cuerpo->GetCharacterMovement()->StopMovementImmediately();
 	if(auto* PC=Cast<APlayerController>(GetOwner())) PC->ClientSetRotation(Giro);
 	ZonaRed=Nueva;
@@ -448,17 +469,26 @@ void AExploradorVeta::Ruta(float Hora)
 		SegundosViaje=FMath::Max(0,FMath::CeilToInt(Llegada-Hora));
 		if(!SegundosViaje)
 		{
-			EnPuerto=!EnPuerto;
+			if(DestinoRed==255) DestinoRed=EnPuerto?PlanetaRed:ANaveBase::MundoPuerto;
+			EnPuerto=DestinoRed==ANaveBase::MundoPuerto;
+			if(!EnPuerto)
+			{
+				PlanetaRed=DestinoRed;
+				// Nadir sigue como se dejo. Saldo Final abre de nuevo cada noche.
+				if(PlanetaRed==ANaveBase::MundoSaldo && (Pisados&(1<<PlanetaRed)) && Puerto->Saldo.IsValid()) Puerto->Saldo->PrepararExpedicion();
+				Pisados|=1<<PlanetaRed;
+			}
+			DestinoRed=255;
 			ForceNetUpdate();
-			UE_LOG(LogTemp,Display,TEXT("PUERTO_ATRAQUE puerto=%d"),EnPuerto);
+			UE_LOG(LogTemp,Display,TEXT("PUERTO_ATRAQUE puerto=%d planeta=%d"),EnPuerto,PlanetaRed);
 		}
 	}
 	auto* Base=Puerto->Base.Get();
-	const int32 Mundo=EnPuerto?ANaveBase::MundoPuerto:ANaveBase::MundoMinas;
+	const int32 Mundo=EnPuerto?ANaveBase::MundoPuerto:PlanetaRed;
 	if(Base->MundoActual()!=Mundo)
 	{
 		Base->FijarMundoActual(Mundo);
-		Base->FijarRumbo(EnPuerto?ANaveBase::MundoMinas:ANaveBase::MundoPuerto);
+		Base->FijarRumbo(EnPuerto?PlanetaRed:ANaveBase::MundoPuerto);
 		AudioJE::Mundo(Base,TEXT("Cabina_Instalar"),Base->PosicionConsolaCentral());
 	}
 }
@@ -533,7 +563,8 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	if(!K || K->EstaMuerto() || K->bPasajero || (K->bEmpujaCarga && Accion!=Mecanismo && Accion!=Extraer)) return;
 	UltimaOperacion=Ahora;
-	auto* V=Mina->Carretilla.Get();
+	auto* Aqui=Suelo();
+	auto* V=Aqui->Carretilla.Get();
 	auto* M=EnMano.IsValid()?EnMano->Pieza.Get():nullptr;
 	if(M && M->GetAttachParentActor()!=Cuerpo) {EnMano.Reset();M=nullptr;}
 	if(Accion>=Vender)
@@ -568,6 +599,27 @@ void AExploradorVeta::Operar_Implementation(uint8 Accion,ACargaPatrulla* Objetiv
 	if(Accion==Mecanismo)
 	{
 		FString A;
+		if(auto* Centro=Cast<APlanetaSaldo>(Aqui))
+		{
+			auto* Jefe=Capitan();
+			if(!Jefe || K->bEmpujaCarga) return;
+			int32 Dinero=EsInvitado?Jefe->Creditos.Y:Jefe->Creditos.X;
+			const int32 Antes=Dinero;
+			TWeakObjectPtr<AMuestraVendible> Mano=M;
+			Centro->Usar(Cuerpo,true,A,Mano,EsInvitado?1:0,Dinero);
+			if(Mano.Get()!=M || !IsValid(M))
+			{
+				EnMano.Reset();
+				if(Mano.IsValid()) for(TActorIterator<ACargaPatrulla> It(GetWorld());It;++It) if(It->Pieza.Get()==Mano.Get()) { EnMano=*It; break; }
+			}
+			if(Dinero!=Antes)
+			{
+				(EsInvitado?Jefe->Creditos.Y:Jefe->Creditos.X)=Dinero;
+				Jefe->GuardarCuentas();
+				Jefe->ForceNetUpdate();
+			}
+			return;
+		}
 		if(Mina->ActivarArena(Cuerpo,true)) return;
 		if(!Mina->UsarPalanca(Cuerpo,true,A) && !Mina->UsarElevador(Cuerpo,true,A)) Mina->UsarTaladro(Cuerpo,true,A);
 	}
@@ -638,7 +690,8 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	AccionE.Reset();
 	MandoJE::Mirar(PC);
 	if(AtenderTerminal() || K->EstaMuerto() || UInterfazJE::HayMenu(this)) return;
-	auto* V=Mina->Carretilla.Get();
+	auto* Aqui=Suelo();
+	auto* V=Aqui->Carretilla.Get();
 	bool E=PC->WasInputKeyJustPressed(EKeys::E);
 	const bool Arriba=PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up);
 	if(E || PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::H))
@@ -711,7 +764,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	// Igual que en solitario: quien llega al portón con las manos libres entra andando.
 	if(!Lleva && ZonaRed!=1 && Hora>EntradaAndando)
 	{
-		const ANaveExterior* Nave=ZonaRed==0 ? Mina->Nave() : Puerto.IsValid() && Puerto->Restaurante.IsValid() ? Puerto->Restaurante->NaveDelMuelle() : nullptr;
+		const ANaveExterior* Nave=ZonaRed==0 ? Aqui->Nave() : Puerto.IsValid() && Puerto->Restaurante.IsValid() ? Puerto->Restaurante->NaveDelMuelle() : nullptr;
 		if(Nave && Nave->EnPorton(Cuerpo->GetActorLocation()))
 		{
 			EntradaAndando=Hora+1.f;
@@ -754,7 +807,7 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 			}
 			else if(FVector::Dist(Lugar,Base->PosicionEscotilla())<=315)
 			{
-				Ayuda=Jefe->EnPuerto?TEXT("[E] Entrar en la tienda"):TEXT("[E] Salir a la mina");
+				Ayuda=Jefe->EnPuerto?TEXT("[E] Entrar en la tienda"):Jefe->PlanetaRed==ANaveBase::MundoSaldo?TEXT("[E] Bajar a Saldo Final"):TEXT("[E] Salir a la mina");
 				if(Usar) Cruzar(1,false);
 			}
 			else
@@ -790,7 +843,15 @@ void AExploradorVeta::Interacciones(float Hora,UKitFilo* K,APlayerController* PC
 	FString Texto;
 	const bool Iris=Mina->ActivarArena(Cuerpo,false);
 	if(Iris) Texto=IdiomaJE::Ingles()?TEXT("[E] Awaken Iria"):TEXT("[E] Despertar a Iria");
-	const bool Maquina=Iris || Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
+	bool Tienda=false;
+	if(auto* Centro=Cast<APlanetaSaldo>(Aqui))
+	{
+		const auto* Jefe=Capitan();
+		int32 Dinero=!Jefe?0:EsInvitado?Jefe->Creditos.Y:Jefe->Creditos.X;
+		TWeakObjectPtr<AMuestraVendible> Mano=K->CargaManual;
+		Tienda=Centro->Usar(Cuerpo,false,Texto,Mano,EsInvitado?1:0,Dinero);
+	}
+	const bool Maquina=Tienda || Iris || Mina->UsarPalanca(Cuerpo,false,Texto) || Mina->UsarElevador(Cuerpo,false,Texto) || Mina->UsarTaladro(Cuerpo,false,Texto);
 	const bool Mango=Carro && !EsInvitado && !Lleva && V->EnMango(Cuerpo);
 	// Un cofre cerrado sin llave no debe interceptar la recogida ni la rampa.
 	const int32 GradoCofre=Cercano.IsValid()?Cercano->Tipo%3:INDEX_NONE;
@@ -1038,6 +1099,7 @@ void AExploradorVeta::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AExploradorVeta,EnRampaInicial);
 	DOREPLIFETIME(AExploradorVeta,ZonaRed);
 	DOREPLIFETIME(AExploradorVeta,EnPuerto);
+	DOREPLIFETIME(AExploradorVeta,PlanetaRed);
 	DOREPLIFETIME(AExploradorVeta,PacificoPatrulla);
 	DOREPLIFETIME(AExploradorVeta,DificultadRed);
 	DOREPLIFETIME(AExploradorVeta,PeligrosVeta);
@@ -1276,7 +1338,7 @@ void AExploradorVeta::VerBloqueo_Implementation(bool Perfecta,FVector_NetQuantiz
 void AExploradorVeta::PedirBocina_Implementation()
 {
 	if(!IsValid(Cuerpo) || !Mina.IsValid() || ZonaRed!=0) return;
-	auto* V=Mina->Carretilla.Get();
+	auto* V=Suelo()->Carretilla.Get();
 	auto* K=Cuerpo->FindComponentByClass<UKitFilo>();
 	// TocarBocina comprueba ocupante y espera, y ya reproduce el sonido en el anfitrión.
 	if(V && K && !K->EstaMuerto() && V->TocarBocina(Cuerpo))
@@ -1303,7 +1365,7 @@ void AExploradorVeta::AlternarAsiento_Implementation()
 	const float T=GetWorld()->GetTimeSeconds();
 	if(T-Uso<.35f || !Cuerpo || !Mina.IsValid()) return;
 	Uso=T;
-	if(auto* V=Mina->Carretilla.Get())
+	if(auto* V=Suelo()->Carretilla.Get())
 	{
 		if(V->Lleva(Cuerpo))
 		{
@@ -1705,7 +1767,7 @@ void AExploradorVeta::Tick(float Dt)
 		{
 			const auto* Jefe=Capitan();
 			if(EsInvitado && Jefe && (Jefe->EnPuerto || Jefe->SegundosViaje) && Puerto.IsValid() && Puerto->Base.IsValid()) ZonaRed=1;
-			const FVector L=ZonaRed?Puerto->Base->PuntoLlegada()+FVector(0,-80,0):T.TransformPosition(FVector(-4345,EsInvitado?5:205,104));
+			const FVector L=ZonaRed?Puerto->Base->PuntoLlegada()+FVector(0,-80,0):Suelo()->GetActorTransform().TransformPosition(FVector(-4345,EsInvitado?5:205,104));
 			EnRampaInicial=Cuerpo->TeleportTo(L,FRotator::ZeroRotator) && ZonaRed==0;
 			OrigenDesembarco=Cuerpo->GetActorLocation();
 #if !UE_BUILD_SHIPPING
@@ -1737,7 +1799,8 @@ void AExploradorVeta::Tick(float Dt)
 					Yo->ZonaRed=1;
 					return FTransform(Yo->Puerto->Base->GiroLlegada(),Yo->Puerto->Base->PuntoLlegada()+FVector(0,J2?-80:80,0));
 				}
-				return FTransform(FRotator::ZeroRotator,T.TransformPosition(FVector(-4345,J2?5:205,104)));
+				const auto* Aqui=Yo.IsValid()?Yo->Suelo():nullptr;
+				return FTransform(FRotator::ZeroRotator,(Aqui?Aqui->GetActorTransform():T).TransformPosition(FVector(-4345,J2?5:205,104)));
 			};
 			K->Bloqueado=[Yo=TWeakObjectPtr<AExploradorVeta>(this)](){
 				const auto* C=Yo.IsValid()?Yo->Cuerpo.Get():nullptr;
@@ -1873,7 +1936,7 @@ void AExploradorVeta::Tick(float Dt)
 		}
 	}
 #endif
-	auto* V=Mina->Carretilla.Get();
+	auto* V=Suelo()->Carretilla.Get();
 	if(HasAuthority() && EnRampaInicial)
 	{
 		const FVector Paso=Cuerpo->GetActorLocation()-OrigenDesembarco;
@@ -1995,7 +2058,7 @@ void AExploradorVeta::Tick(float Dt)
 		if(Puerto.IsValid()) Puerto->AvisarPatrulla(AccionE);
 	}
 #if !UE_BUILD_SHIPPING
-	if(Local && PC) ProbarAPie();
+	if(Local && PC && !ProbarSaldoRed(Hora)) ProbarAPie();
 #if JE_PANEL_PRUEBAS
 	if(Local && PC && FParse::Param(FCommandLine::Get(),TEXT("IrisDuoQA")) &&
 		FParse::Param(FCommandLine::Get(),TEXT("RedQA")) && FString(FCommandLine::Get()).Contains(TEXT("-UserDir=")))

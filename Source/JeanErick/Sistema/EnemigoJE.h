@@ -377,6 +377,10 @@ public:
 	/** Quita los disparos propios que entran en un disco y devuelve cuantos eran (Boca de niebla de Vado). */
 	virtual int32 TragarDisparos(const FVector& Centro,const FVector& Frente,float Radio,float& Dano) { return 0; }
 	void PausarHostilidad(bool Si);
+	/** Va a mirar a ese punto un rato, como si hubiera oido algo (ofertas y alarma de Saldo Final). */
+	void Atraer(const FVector& Donde, float Segundos) { if(DatosEnUso) SeguirPista(Donde,Segundos); }
+	/** Tiene a un jugador delante o le sigue el rastro. */
+	bool Ocupado() const { return Objetivo.IsValid() || Tiempo<HastaRastro; }
 	/** Panel de pruebas: los enemigos se quedan clavados y el jugador sigue. */
 	static inline bool bTodosQuietos=false;
 	bool EstaVivo() const { return !bEnPausa && Estado != EEstadoEnemigoJE::Muerto; }
@@ -430,6 +434,14 @@ public:
 
 protected:
 	virtual bool AcechaEnSima() const { return false; }
+	/** Mientras dure no piensa ni se mueve, pero se le puede pegar (maniquies de Saldo Final). */
+	virtual bool Congelado() const { return false; }
+	/** Rutina propia sin jugador a la vista. Si devuelve true sustituye a la ronda comun. */
+	virtual bool Pasear(float Dt, TFunctionRef<void(const FVector&)> Mover) { return false; }
+	/** Su embestida acabo contra una pared sin tocar a nadie. */
+	virtual void AlChocar() {}
+	/** Un paso hacia Meta esquivando paredes; false si no encuentra por donde. */
+	bool Andar(const FVector& Meta, float Rapidez, float Dt, TFunctionRef<void(const FVector&)> Mover);
 	virtual bool EsVoladorVeta() const { return false; }
 	virtual bool UsaProyectilVeta() const { return false; }
 	/** El cuerpo emite sus pasos cuando apoya el pie; si no, suenan por distancia recorrida. */

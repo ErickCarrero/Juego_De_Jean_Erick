@@ -12,6 +12,7 @@
 #include "MuestraVendible.h"
 #include "NaveBase.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
 #include "Sistema/EnemigoJE.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Character.h"
@@ -38,6 +39,20 @@ void ACarretillaJE::BeginPlay()
 	Distrito::FKit Remache(this);
 	const bool Nuevo=!FParse::Param(FCommandLine::Get(),TEXT("RemacheOriginal")) &&
 		Remache.Preparar({TEXT("RMCarro"),TEXT("RMRuedaI"),TEXT("RMRuedaD")});
+	if(Cast<APlanetaSaldo>(GetOwner()))
+		if(auto* Carro=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SaldoFinal/Mallas/SM_S_CarroExpedicion.SM_S_CarroExpedicion")))
+		{
+			// El carro de compras lleva las ruedas en la propia malla.
+			auto* C=NewObject<UStaticMeshComponent>(this,TEXT("CarroCompras"));
+			C->SetStaticMesh(Carro);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCanEverAffectNavigation(false);
+			C->SetupAttachment(PlataformaMovil);
+			C->SetRelativeLocation(FVector(0,0,-42));
+			C->RegisterComponent();
+			Chasis=C;
+			return;
+		}
 	Chasis=Forja::Movil(this,Nuevo?TEXT("RMCarro"):TEXT("F9Carretilla"),FVector(0,0,-42));
 	if(Chasis.IsValid() && !Nuevo)
 		if(auto* Tolva=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Minas/SM_M_VagonExpedicion.SM_M_VagonExpedicion")))
@@ -90,7 +105,7 @@ bool ACarretillaJE::EnMango(const APawn* P) const
 
 bool ACarretillaJE::EnRampa() const
 {
-	const auto* Mina=Cast<APlanetaMinas>(GetOwner());
+	const auto* Mina=Cast<APlanetaJE>(GetOwner());
 	return Mina && (FVector::Dist(GetActorLocation(),Mina->PosicionRampa())<470 ||
 		FVector::Dist(GetActorLocation(),Mina->Apartadero())<300);
 }
@@ -218,6 +233,7 @@ bool ACarretillaJE::Agarrar(APawn* P)
 
 FString ACarretillaJE::AyudaMarcha() const
 {
+	if(Cast<APlanetaSaldo>(GetOwner())) return TEXT("Carro de compras   ·   [E] Soltar");
 	if(!bGuiado) return TEXT("Libre   ·   Alinea el vagón con la vía para volver   ·   [E] Soltar");
 	if(Freno>0 && bFinDelante) return TEXT("Fin de vía   ·   [S] Retroceder   ·   [E] Soltar");
 	if(Freno>0) return TEXT("Paso cerrado   ·   [S] Retroceder   ·   [E] Soltar");

@@ -87,8 +87,9 @@ void AExploradorVeta::UsarTerminal(APlayerController* PC,bool Rumbo)
 		if(Yo->Capitan()->SegundosViaje) { Msg=TEXT("Ya estamos viajando."); return false; }
 		if(!Yo->TodosDentro()) { Msg=TEXT("Esperando al compañero a bordo"); return false; }
 		Msg=TEXT("Despegando...");
+		const int32 Rumbo=Yo->Puerto->Base.IsValid()?Yo->Puerto->Base->Rumbo():ANaveBase::MundoPuerto;
 		Yo->Puerto->PedirCierre();
-		Yo->Cruzar(1,true);
+		Yo->Cruzar(1,true,uint8(Rumbo));
 		return true;
 	};
 	Puerto->TerminalRed=MoveTemp(T);

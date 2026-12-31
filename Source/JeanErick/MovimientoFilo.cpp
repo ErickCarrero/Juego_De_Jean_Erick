@@ -1,6 +1,7 @@
 #include "MovimientoFilo.h"
 #include "AudioJE.h"
 #include "KitFilo.h"
+#include "PlanetaSaldo.h"
 #include "IdiomaJE.h"
 #include "CarretillaJE.h"
 
@@ -569,6 +570,7 @@ void UMovimientoFilo::Apoyo(ACharacter* C,float Fuerza)
 	const bool Gruta=Piso.Contains(TEXT("Gruta")) || Piso.Contains(TEXT("Cueva")) || Piso.Contains(TEXT("Losa"));
 	const bool Roca=Piso.Contains(TEXT("Roca")) || Piso.Contains(TEXT("Explanada")) || Piso.Contains(TEXT("Colonia"));
 	const TCHAR* Material=Madera ? TEXT("Madera") : Metal ? TEXT("Metal") : Gruta ? TEXT("Gruta") :
+		Zona==UKitFilo::EZona::Veta && APlanetaSaldo::De(C) ? TEXT("Metal") :
 		Roca || Zona==UKitFilo::EZona::Veta ? TEXT("Roca") : Zona==UKitFilo::EZona::Sala ? TEXT("Madera") : TEXT("Metal");
 	const TCHAR* Ritmo=bSprint ? TEXT("Sprint") : C->GetVelocity().Size2D()>VelCaminar+35 ? TEXT("Correr") : TEXT("Andar");
 	const FVector Pie=C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight())+C->GetActorRightVector()*(++PasoActual%2 ? 14 : -14);

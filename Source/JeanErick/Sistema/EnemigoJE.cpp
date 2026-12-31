@@ -187,7 +187,7 @@ void AEnemigoJE::BeginPlay()
 		if(EsVoladorVeta()) AddActorWorldOffset(FVector(0,0,149));
 	}
 	Casa = GetActorLocation();
-	bFaunaLocal = bNavegaSiempre || Cast<APlanetaMinas>(GetOwner());
+	bFaunaLocal = bNavegaSiempre || Cast<APlanetaJE>(GetOwner());
 	DestinoRonda = ControlAvance = Casa;
 	if(HasAuthority()) Vida = VidaMaxima();
 	DificultadVida=&DificultadJE::Actual();
@@ -600,6 +600,18 @@ void AEnemigoJE::Explorar(float Dt, TFunctionRef<void(const FVector&)> Mover)
 }
 
 
+bool AEnemigoJE::Andar(const FVector& Meta, float Rapidez, float Dt, TFunctionRef<void(const FVector&)> Mover)
+{
+	const FVector Delta=Meta-GetActorLocation();
+	const float Lejos=Delta.Size2D();
+	if(Lejos<1.f) return true;
+	const FVector Rumbo=RumboVeta(Meta,Delta.GetSafeNormal2D());
+	if(Rumbo.IsNearlyZero()) return false;
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(),Rumbo.Rotation(),Dt,6.f));
+	Mover(Rumbo*FMath::Min(Lejos,Rapidez*Dt));
+	return true;
+}
+
 void AEnemigoJE::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -662,6 +674,14 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		ActualizarBarra();
 		return;
 	}
+	if(Estado!=EEstadoEnemigoJE::Muerto && Congelado())
+	{
+		Golpeado = FMath::Max(0.f, Golpeado - DeltaSeconds);
+		ProximaPercepcion=Tiempo;
+		NotarCambio();
+		ActualizarCuerpo(DeltaSeconds);
+		return;
+	}
 	Reloj -= DeltaSeconds;
 	Golpeado = FMath::Max(0.f, Golpeado - DeltaSeconds);
 	SinDano += DeltaSeconds;
@@ -681,7 +701,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		// El piso modular también puede ser WorldDynamic. Visibility incluye obstáculos y omite las cápsulas de enemigos.
 		const float R=CapsulaCuerpo->GetScaledCapsuleRadius();
 		const float Mitad=CapsulaCuerpo->GetScaledCapsuleHalfHeight();
-		const bool EnMina=bFaunaLocal || Cast<APlanetaMinas>(GetOwner());
+		const bool EnMina=bFaunaLocal || Cast<APlanetaJE>(GetOwner());
 		const FCollisionShape Volumen=EnMina ? FCollisionShape::MakeCapsule(R,FMath::Max(R,Mitad-6.f)) : FCollisionShape::MakeSphere(R);
 		const FVector Eje(0,0,EnMina ? (EsVoladorVeta() ? Mitad : Mitad+6.f) : R+12);
 		FVector P=GetActorLocation(), Restante=Delta;
@@ -728,7 +748,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	}
 
 	// Un solo saqueador por carretilla. Los demás conservan sus turnos de combate.
-	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
+	if(auto* Mina=Cast<APlanetaJE>(GetOwner()); Mina && Mina->Carretilla.IsValid())
 	{
 		if(Tipo()==ETipoEnemigoJE::Normal && !EsCria() && (Estado==EEstadoEnemigoJE::Quieto || Estado==EEstadoEnemigoJE::Persiguiendo) && Golpeado<=0 &&
 			Mina->Carretilla->Saquear(this,DeltaSeconds,Desplazar,DatosEnUso->Velocidad))
@@ -876,7 +896,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 	switch (Estado)
 	{
 	case EEstadoEnemigoJE::Quieto:
-		if (!Jugador && bFaunaLocal && Golpeado<=0.f) Explorar(DeltaSeconds,Desplazar);
+		if (!Jugador && bFaunaLocal && Golpeado<=0.f && !Pasear(DeltaSeconds,Desplazar)) Explorar(DeltaSeconds,Desplazar);
 		if (Jugador)
 		{
 			Estado = EEstadoEnemigoJE::Persiguiendo;
@@ -1026,6 +1046,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 		if ((!Libre && !GolpeadosEmbestida.IsEmpty()) || Bloqueada || Reloj <= 0.f || AvanceEmbestida >= Largo)
 		{
 			TerminarAtaque();
+			if (Bloqueada && GolpeadosEmbestida.IsEmpty() && AvanceEmbestida > 120.f) AlChocar();
 		}
 		break;
 	}
@@ -1270,7 +1291,7 @@ float AEnemigoJE::RecibirDanoJE(const FInfoDanoJE& Info)
 		return 0.f;
 	}
 	const float Hecho = UAtributosJE::ReducirPorDefensa(Info.Cantidad, DatosEnUso->Defensa);
-	if(auto* Mina=Cast<APlanetaMinas>(GetOwner()); Mina && Mina->Carretilla.IsValid())
+	if(auto* Mina=Cast<APlanetaJE>(GetOwner()); Mina && Mina->Carretilla.IsValid())
 		Mina->Carretilla->Interrumpir(this);
 	UltimoImpacto=FMath::Min(Vida,Hecho);
 	HoraImpacto=GetWorld()->GetTimeSeconds();

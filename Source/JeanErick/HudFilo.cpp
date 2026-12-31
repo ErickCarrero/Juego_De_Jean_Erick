@@ -9,6 +9,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/LocalPlayer.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
+#include "NaveBase.h"
 #include "InterfazJE.h"
 #include "Sistema/EnemigoJE.h"
 #include "Engine/Texture2D.h"
@@ -1281,7 +1283,8 @@ void SHudFilo::RefrescarObjetivos()
 	bool EnComedor=false;
 	float FraccionCuota=0.f;
 	const auto Zona=Kit.IsValid() && Kit->Zona ? Kit->Zona() : UKitFilo::EZona::Tienda;
-	const FString Mapa=Zona==UKitFilo::EZona::Veta ? TEXT("NADIR  /  MINA TRAGAHOMBRES") :
+	const APlanetaSaldo* EnSaldo=Zona==UKitFilo::EZona::Veta ? APlanetaSaldo::De(Kit->GetOwner()) : nullptr;
+	const FString Mapa=EnSaldo ? TEXT("GANGA  /  SALDO FINAL") : Zona==UKitFilo::EZona::Veta ? TEXT("NADIR  /  MINA TRAGAHOMBRES") :
 		Zona==UKitFilo::EZona::Sala ? TEXT("ENTRENAMIENTO") :
 		Zona==UKitFilo::EZona::Nave ? TEXT("NAVE") : TEXT("PUERTO DUDOSO");
 	bool bGuiado=false;
@@ -1380,13 +1383,19 @@ void SHudFilo::RefrescarObjetivos()
 				Recibo=Guia;
 				Guia.Reset();
 			}
-			if(!Yo->ZonaRed)
+			if(!Yo->ZonaRed && !EnSaldo)
 			{
 				FString Compra;
 				const bool Listo=Equipo->ComprasRed(Compra);
 				Lista.Add({Compra,Listo,1});
 			}
-			if(!Yo->ZonaRed && Yo->CofresTotales>0)
+			if(EnSaldo && !Yo->ZonaRed)
+			{
+				TArray<TPair<FString,bool>> Suyas;
+				EnSaldo->Misiones(Suyas);
+				for(int32 I=0;I<Suyas.Num();++I) Lista.Add({Suyas[I].Key,Suyas[I].Value,I==0 ? 1 : 2});
+			}
+			if(!Yo->ZonaRed && !EnSaldo && Yo->CofresTotales>0)
 				Lista.Add({JE_FORMATO("Rescate · Cofres %d/%d · %d cr","Recovery · Chests %d/%d · %d cr",
 					FMath::Min(Yo->CofresAbiertos,FMath::Min(3,Yo->CofresTotales)),FMath::Min(3,Yo->CofresTotales),APlanetaMinas::PagoRescate/2),
 					Yo->CofresTotales>0 && Yo->CofresAbiertos>=FMath::Min(3,Yo->CofresTotales)});
@@ -1415,7 +1424,7 @@ void SHudFilo::RefrescarObjetivos()
 			}
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)
-			Lista.Add({Equipo->EnPuerto?FString(TEXT("Destino · Nadir")):FString(TEXT("Destino · Puerto Dudoso")),false});
+			Lista.Add({Equipo->EnPuerto?JE_FORMATO("Destino · %s","Destination · %s",*IdiomaJE::Tr(Equipo->Puerto.IsValid() && Equipo->Puerto->Base.IsValid() ? Equipo->Puerto->Base->NombreMundo(Equipo->Puerto->Base->Rumbo()) : FString(TEXT("Nadir")))):FString(TEXT("Destino · Puerto Dudoso")),false});
 		if(Yo && Yo->GuiaCruceta)
 		{
 			for(auto& Objetivo : Lista) Objetivo.Texto=MandoJE::Ayuda(Objetivo.Texto);

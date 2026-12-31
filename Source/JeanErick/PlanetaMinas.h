@@ -31,7 +31,6 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	TWeakObjectPtr<class ACarretillaJE> Carretilla;
 	virtual FVector PuntoLlegada() const override;
 	virtual void PrepararExpedicion() override;
 	virtual FString NombreLugar() const override;
@@ -41,7 +40,7 @@ public:
 	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarPalanca(APawn* P,bool Usar,FString& Ayuda);
-	FVector Apartadero() const { return GetActorTransform().TransformPosition(FVector(-4205,1736.71,3)); }
+	virtual FVector Apartadero() const override { return GetActorTransform().TransformPosition(FVector(-4205,1736.71,3)); }
 	uint32 EstadoVias() const;
 	void RecibirVias(uint32 Estado);
 	bool SeguirVia(FVector Pie,FVector Rumbo,float Avance,FVector& Punto,bool* FinDeVia=nullptr) const;
@@ -85,7 +84,6 @@ public:
 	FVector PuntoBotinQA(bool Trampa,float* Lado=nullptr) const;
 	void SortearLlave(FVector Lugar,int32 Nivel);
 	FString AvisoArsenal;
-	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> DepositosVeta;
 	virtual FRotator GiroLlegada() const override;
 	virtual FVector PosicionRampa() const override;

@@ -2366,7 +2366,7 @@ void APlanetaMinas::ReiniciarEncuentros()
 void APlanetaMinas::Reforzar(float Dt,APawn* P,FVector Pie,int32 Jugadores)
 {
 	auto* K=P->FindComponentByClass<UKitFilo>();
-	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado()) return;
+	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado() || !Contiene(P->GetActorLocation())) return;
 	const int32 Nivel=K->DatosPartida()?K->DatosPartida()->NivelEnemigos():1;
 	if(NivelActual!=Nivel)
 	{

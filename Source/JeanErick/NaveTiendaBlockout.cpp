@@ -49,6 +49,8 @@
 #include "NaveBase.h"
 #include "SalaEntrenamiento.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
+#include "ClienteSaldo.h"
 #include "AracnidoVeta.h"
 #include "MovimientoFilo.h"
 #include "ViajeNave.h"
@@ -1847,14 +1849,15 @@ void ANaveTiendaBlockout::CelebrarVeta()
 bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio,float Dt)
 {
 	auto* K=Peon->FindComponentByClass<UKitFilo>();
-	AMonstruoPrueba* Mejor=nullptr;
+	AEnemigoJE* Mejor=nullptr;
 	double Distancia=230;
-	if(K && !K->EstaMuerto() && !K->ControlBloqueado() && !Cargada.IsValid() && Planeta.IsValid()
+	const APlanetaJE* Aqui=PlanetaActual();
+	if(K && !K->EstaMuerto() && !K->ControlBloqueado() && !Cargada.IsValid() && Aqui
 		&& K->Zona && K->Zona()==UKitFilo::EZona::Veta)
 	{
-		for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+		for(TActorIterator<AEnemigoJE> It(GetWorld());It;++It)
 		{
-			if(It->GetOwner()!=Planeta.Get() || It->Tipo()!=ETipoEnemigoJE::Normal || !It->EstaVivo() || (!bCapturando && !It->EstaAturdido() && It->VidaActual()>=.25f*It->VidaMaxima())) continue;
+			if(It->GetOwner()!=Aqui || !AMuestraVendible::Capturable(*It) || It->Tipo()!=ETipoEnemigoJE::Normal || !It->EstaVivo() || (!bCapturando && !It->EstaAturdido() && It->VidaActual()>=.25f*It->VidaMaxima())) continue;
 			const double D=FVector::Dist(It->GetActorLocation(),Peon->GetActorLocation());
 			if(D>=Distancia || (bCapturando && ObjetivoCaptura.Get()!=*It)) continue;
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(CapturaVeta),false,Peon);
@@ -1900,7 +1903,8 @@ bool ANaveTiendaBlockout::ActualizarCaptura(APawn* Peon,bool Pulsado,bool Inicio
 bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 {
 	AyudaCarretilla.Reset();
-	auto* Carro=Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
+	const APlanetaJE* Aqui=PlanetaActual();
+	auto* Carro=Aqui ? Aqui->Carretilla.Get() : Planeta.IsValid() ? Planeta->Carretilla.Get() : nullptr;
 	if(!Carro || !Base.IsValid()) return false;
 	Carro->Actualizar(Peon,Dt);
 	if(Carro->Lleva(Peon))
@@ -2414,6 +2418,12 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 		Carro=AtenderPedido(Jugador,bUsar,MandoJE::Pulso(PC,EKeys::Y,EKeys::Gamepad_DPad_Right));
 	if(Libre && !Carro && Planeta.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
 		Carro=Planeta->UsarVagon(Jugador,bUsar,AyudaCarretilla,Cargada);
+	if(Libre && !Carro && Saldo.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoSaldo)
+	{
+		const int32 Antes=Creditos;
+		Carro=Saldo->Usar(Jugador,bUsar,AyudaCarretilla,Cargada,0,Creditos);
+		if(Antes!=Creditos) GuardarEconomia();
+	}
 	if(Libre && !Carro && Cargada.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoPuerto
 		&& FVector::Dist2D(Jugador->GetActorLocation(),PosicionVentas())<DistanciaVender)
 	{
@@ -2980,11 +2990,12 @@ FString ANaveTiendaBlockout::EconomiaHud() const
 FString ANaveTiendaBlockout::TextoHud() const
 {
 	FString Texto = ViajesCiclo==3 ? TEXT("Vende antes de despegar") : ViajesCiclo==2 ? TEXT("Último viaje disponible") : ViajesCiclo==1 ? TEXT("2 viajes restantes") : TEXT("3 viajes disponibles");
-	if(Planeta.IsValid() && Planeta->Carretilla.IsValid() && Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas)
-		Texto+=TEXT("\n")+Planeta->Carretilla->EstadoCarga();
+	const APlanetaJE* Aqui=PlanetaActual();
+	if(Aqui && Aqui->Carretilla.IsValid())
+		Texto+=TEXT("\n")+Aqui->Carretilla->EstadoCarga();
 	if(EnMorral()) Texto+=JE_FORMATO("\nMorral %d/%d","\nPouch %d/%d",EnMorral(),CupoMorral);
 	if(GetWorld()->GetTimeSeconds()<HastaResumen) Texto+=FString(TEXT("\n"))+ResumenCiclo;
-	if (FilaCaja.Num() > 0 && !(Base.IsValid() && Base->MundoActual()==ANaveBase::MundoMinas))
+	if (FilaCaja.Num() > 0 && !Aqui)
 	{
 		Texto += JE_FORMATO("\nClientes esperando en caja: %d", "\nCustomers waiting at checkout: %d", FilaCaja.Num());
 	}
@@ -3004,6 +3015,11 @@ FString ANaveTiendaBlockout::TextoContrato() const
 
 FString ANaveTiendaBlockout::ObjetivoExpedicion(TArray<TPair<FString,bool>>& Filas) const
 {
+	if(Base.IsValid() && Base->MundoActual()==ANaveBase::MundoSaldo && Saldo.IsValid())
+	{
+		Saldo->Misiones(Filas);
+		return IdiomaJE::Tr(TEXT("Saldo Final"));
+	}
 	if(!Base.IsValid() || Base->MundoActual()!=ANaveBase::MundoMinas || !Planeta.IsValid()) return {};
     Planeta->MisionesVeta(Filas);
 	FIntVector Tengo=Morral;
@@ -3267,7 +3283,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 		}
 		else if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
 		{
-			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Nadir") : TEXT("[E] Volver a la tienda");
+			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Nadir") : Base->MundoActual() == ANaveBase::MundoSaldo ? TEXT("[E] Bajar a Saldo Final") : TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
 		else if (PuedeAbordarEnPlaneta(Jugador))
@@ -3694,6 +3710,8 @@ void ANaveTiendaBlockout::BeginPlay()
 		const FVector LugarRed=GetActorTransform().TransformPosition(FVector(-6000.f,-(Ancho+30000.f),4000.f));
 		Planeta=GetWorld()->SpawnActor<APlanetaMinas>(LugarRed,FRotator::ZeroRotator);
 		if(Planeta.IsValid()) Planeta->MostrarNave(true);
+		Saldo=GetWorld()->SpawnActor<APlanetaSaldo>(GetActorTransform().TransformPosition(FVector(-6000.f,70000.f,4000.f)),FRotator::ZeroRotator);
+		if(Saldo.IsValid()) Saldo->MostrarNave(true);
 		UE_LOG(LogTemp,Display,TEXT("RED_VETA mina=%d modo=%d"),Planeta.IsValid(),int(GetNetMode()));
 	}
 	// Acotar el ajuste al interior del mercado. El contorno global también se usa en Veta-9.
@@ -4262,6 +4280,7 @@ void ANaveTiendaBlockout::BeginPlay()
 				if (Yo->Sala.IsValid() && FVector::Dist(Pos, Yo->Sala->GetActorLocation()) < 2500) return EZona::Sala;
 				if (Yo->Base.IsValid() && FVector::Dist(Pos, Yo->Base->GetActorLocation()) < 3200) return EZona::Nave;
 				if (Yo->Planeta.IsValid() && FVector::Dist(Pos, Yo->Planeta->GetActorLocation()) < 26000) return EZona::Veta;
+				if (Yo->Saldo.IsValid() && Yo->Saldo->Contiene(Pos)) return EZona::Veta;
 				return EZona::Tienda;
 			};
 			Kit->PuntoReaparicion = [Yo](EZona Lugar)
@@ -4272,6 +4291,8 @@ void ANaveTiendaBlockout::BeginPlay()
 					Yo->Sala->ReiniciarMonstruos();
 					return FTransform(Yo->Sala->GiroLlegada(), Yo->Sala->PuntoLlegada());
 				}
+				if (const APlanetaJE* Aqui = Yo->PlanetaActual(); Lugar == EZona::Veta && Aqui)
+					return FTransform(Aqui->GiroLlegada(), Aqui->PuntoLlegada());
 				if (Lugar == EZona::Veta && Yo->Planeta.IsValid())
 					return FTransform(Yo->Planeta->GiroLlegada(), Yo->Planeta->PuntoLlegada());
 				if (Lugar == EZona::Nave && Yo->Base.IsValid())
@@ -4298,6 +4319,12 @@ void ANaveTiendaBlockout::BeginPlay()
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		const FVector Donde = GetActorTransform().TransformPosition(FVector(-6000.f, -(Ancho + 30000.f), 4000.f));
 		Planeta = GetWorld()->SpawnActor<APlanetaMinas>(APlanetaMinas::StaticClass(), Donde, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	}
+	if (!Saldo.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Saldo = GetWorld()->SpawnActor<APlanetaSaldo>(APlanetaSaldo::StaticClass(), GetActorTransform().TransformPosition(FVector(-6000.f, 70000.f, 4000.f)), FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	}
     if(Planeta.IsValid() && bGuardarEconomia && GConfig)
     {
@@ -5938,6 +5965,7 @@ void ANaveTiendaBlockout::BeginPlay()
 #if !UE_BUILD_SHIPPING
 	PrepararPartidaQA();
 	PrepararRegresoQA();
+	PrepararSaldoQA();
 #endif
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCierre")))
 	{
@@ -6071,6 +6099,7 @@ void ANaveTiendaBlockout::FotoNave(const FString& Nombre)
 
 #include "PruebaPartida.inl"
 #include "PruebaRegreso.inl"
+#include "PruebaSaldo.inl"
 #include "FotosPunto.inl"
 
 void ANaveTiendaBlockout::PrepararFotosNave()
@@ -6419,7 +6448,12 @@ void ANaveTiendaBlockout::AbrirTerminal(APlayerController* PC, bool bRumbo)
 			Msg=i==B->MundoActual() ? TEXT("Ya estás aquí.") : TEXT("Próximamente");
 			return false;
 		}
-		if(Yo->TerminalRed) return Yo->TerminalRed->Viajar(Msg);
+		if(Yo->TerminalRed)
+		{
+			// La patrulla viaja con una sola orden: primero el rumbo que se acaba de elegir.
+			B->FijarRumbo(i);
+			return Yo->TerminalRed->Viajar(Msg);
+		}
 		if (i == B->Rumbo())
 		{
 			// Enter otra vez sobre el rumbo fijado: despegar.
@@ -7046,6 +7080,7 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 
 APlanetaJE* ANaveTiendaBlockout::PlanetaEn(int32 Mundo) const
 {
+	if (Mundo == ANaveBase::MundoSaldo) return Saldo.Get();
 	return Mundo == ANaveBase::MundoMinas ? Planeta.Get() : nullptr;
 }
 

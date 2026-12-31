@@ -63,6 +63,7 @@ public:
 	/** Mundos que ya tienen lugar para bajar. */
 	static constexpr int32 MundoPuerto = 0;
 	static constexpr int32 MundoMinas = 1;
+	static constexpr int32 MundoSaldo = 2;
 	bool MundoJugable(int32 i) const;
 	/** La nave llego a otro mundo: cambia el cartel de la escotilla y el holograma. */
 	void FijarMundoActual(int32 i);

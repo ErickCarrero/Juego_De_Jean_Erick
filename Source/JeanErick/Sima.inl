@@ -194,7 +194,7 @@ void APlanetaMinas::ActualizarSima(APawn* P,FVector Local)
 	}
 	const bool Dentro=Local.Z<CotaPaso && FMath::Abs(Local.Y)<3000 && Local.X>1800 && Local.X<14300;
 	auto* K=P->FindComponentByClass<UKitFilo>();
-	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta) return;
+	if(!K || K->EstaMuerto() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || !Contiene(P->GetActorLocation())) return;
 	// La fauna decorativa se mueve en cada cliente. No depende del combate
 	// ni de que el servidor haya terminado la perforación.
 	if(Dentro && P->IsLocallyControlled())

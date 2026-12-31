@@ -1177,6 +1177,8 @@ namespace
 			TEXT("Continentes verdes, mares azules y polos helados. Aquí está tu tienda.") },
 		{ TEXT("Nadir"),         FLinearColor(0.55f, 0.30f, 0.12f), FLinearColor(0.02f, 0.75f, 0.70f), 3.6f, -0.05f, 0.f, 0.f,
 			TEXT("Mina Tragahombres · La colonia dejó de responder. Derrota al Centinela del taladro y a Iria en las profundidades.") },
+		{ TEXT("Ganga"),         FLinearColor(0.34f, 0.12f, 0.42f), FLinearColor(0.95f, 0.30f, 0.12f), 4.4f, 0.05f, 0.f, 0.f,
+			TEXT("Saldo Final · Un centro comercial abandonado que nunca apagó sus ofertas. De noche. Lleva linterna y desconfía de los maniquíes.") },
 		{ TEXT("Kharos"),        FLinearColor(1.0f, 0.45f, 0.12f), FLinearColor(0.45f, 0.08f, 0.04f), 3.2f, -0.15f, 0.f, 0.f,
 			TEXT("Tierra naranja y mares oscuros, sin hielo.") },
 		{ TEXT("Glacia"),        FLinearColor(0.85f, 0.97f, 1.0f), FLinearColor(0.15f, 0.55f, 0.9f), 2.0f, 0.0f, 1.f, 0.f,
@@ -1416,7 +1418,7 @@ int32 ANaveBase::BuscarMundo(const FString& Texto) const
 
 bool ANaveBase::MundoJugable(int32 i) const
 {
-	return i == MundoPuerto || i == MundoMinas;
+	return i == MundoPuerto || i == MundoMinas || i == MundoSaldo;
 }
 
 void ANaveBase::FijarMundoActual(int32 i)
@@ -1439,7 +1441,7 @@ void ANaveBase::ActualizarRotulos()
 	const FString Escrito = CartelPantalla->Text.ToString();
 	if (Escrito == Inicial[0] || Escrito == Inicial[1]) CartelPantalla->SetText(FText::FromString(Inicial[bRotulosEnIngles ? 1 : 0]));
 	Carteles[0]->SetText(IdiomaJE::Texto(TEXT("MEJORAS DE LA NAVE")));
-	Carteles[1]->SetText(IdiomaJE::Texto(Mundo == MundoMinas ? TEXT("SALIR A NADIR") : TEXT("A LA TIENDA")));
+	Carteles[1]->SetText(IdiomaJE::Texto(Mundo == MundoMinas ? TEXT("SALIR A NADIR") : Mundo == MundoSaldo ? TEXT("SALIR A SALDO FINAL") : TEXT("A LA TIENDA")));
 	Carteles[2]->SetText(IdiomaJE::Texto(TEXT("ARMADURA")));
 	Carteles[3]->SetText(IdiomaJE::Texto(TEXT("ARMAS")));
 	Carteles[6]->SetText(IdiomaJE::Texto(TEXT("BAHIA DE INSTALACIONES")));

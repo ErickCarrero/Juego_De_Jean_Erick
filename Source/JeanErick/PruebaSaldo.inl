@@ -1,0 +1,270 @@
+// Vuelta completa a Saldo Final. Parte de NaveTiendaBlockout.cpp.
+#if !UE_BUILD_SHIPPING
+// -SinMenu -PruebaSaldo -UserDir=<perfil nuevo>: despega hacia Ganga, revisa el plano, fotografia el centro comercial con y sin
+// linterna, prueba maniquies, ofertas, linterna, cajas, televisor, olla, captura, carro, almacen, Gerente y montacargas, vuelve,
+// vende y baja otra vez. Fotos en Saved/Saldo. Busca SALDO_QA y SALDO_FIN ok=1. Con -SoloFotos termina tras las fotos.
+void ANaveTiendaBlockout::PrepararSaldoQA()
+{
+	const FString Cmd=FCommandLine::Get();
+	if(!FParse::Param(*Cmd,TEXT("PruebaSaldo")) || !Cmd.Contains(TEXT("-UserDir="))) return;
+	struct FEstado { int32 Paso=0,Fallos=0,Sub=0,N=0,M=0; double Desde=FPlatformTime::Seconds(),Aux=0; float Vida=0; FVector P0=FVector::ZeroVector; TWeakObjectPtr<AClienteSaldo> C; double Ms=0,Peor=0; int32 Cuadros=0; bool bSube=false; };
+	auto E=MakeShared<FEstado>();
+	TWeakObjectPtr<ANaveTiendaBlockout> Yo(this);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Yo,E](float)
+	{
+		auto* T=Yo.Get();
+		auto* PC=T ? T->GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* P=PC ? PC->GetPawn() : nullptr;
+		if(!P || !T->Base.IsValid() || !T->Saldo.IsValid() || !T->Viaje.IsValid()) return T!=nullptr;
+		APlanetaSaldo* S=T->Saldo.Get();
+		AEstadoSaldo* G=S->Estado();
+		auto* K=P->FindComponentByClass<UKitFilo>();
+		const double Ahora=FPlatformTime::Seconds(),Reloj=Ahora-E->Desde;
+		const int32 Mundo=T->Base->MundoActual();
+		const FTransform M=S->GetActorTransform();
+		if(K && !K->EstaMuerto() && K->VidaActual()<K->VidaMaxima()*.6f) K->FijarVida(K->VidaMaxima());
+		auto Nota=[&](const TCHAR* N,bool Ok,const FString& Detalle=FString())
+		{
+			if(!Ok) ++E->Fallos;
+			UE_LOG(LogTemp,Display,TEXT("SALDO_QA %s ok=%d %s"),N,Ok,*Detalle);
+		};
+		auto Sigue=[&](){ ++E->Paso; E->Desde=Ahora; E->Sub=0; };
+		auto Fin=[&](const TCHAR* Donde)
+		{
+			UE_LOG(LogTemp,Display,TEXT("SALDO_FIN ok=%d fallos=%d paso=%s"),E->Fallos==0,E->Fallos,Donde);
+			E->Paso=100; E->Desde=Ahora;
+		};
+		auto Foto=[&](const FString& N){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Saldo")/(N+TEXT(".png")),true,false); };
+		auto Pon=[&](const FVector& L,float Giro,float Cab=-6)
+		{
+			const bool Si=P->TeleportTo(M.TransformPosition(L+FVector(0,0,P->GetSimpleCollisionHalfHeight()+6)),FRotator(0,Giro,0));
+			PC->SetControlRotation(FRotator(Cab,Giro,0));
+			return Si;
+		};
+		auto Usa=[&](){ FString A; int32 D=T->Creditos; const bool Si=S->Usar(P,true,A,T->Cargada,0,D); T->Creditos=D; UE_LOG(LogTemp,Display,TEXT("SALDO_USA %d %s"),Si,*IdiomaJE::Tr(A)); return Si; };
+		auto EnNave=[&](){ return FVector::Dist(P->GetActorLocation(),T->Base->GetActorLocation())<2000; };
+		auto Suelta=[&](){ if(T->Cargada.IsValid()) { T->Cargada->Destroy(); T->Cargada.Reset(); } };
+		auto Local=[&](const AActor* A){ return M.InverseTransformPosition(A->GetActorLocation()); };
+		if(E->Paso>=3 && E->Paso<20) { const double Ms=FApp::GetDeltaTime()*1000; E->Ms+=Ms; ++E->Cuadros; if(Reloj>1) E->Peor=FMath::Max(E->Peor,Ms); }
+		if(E->Paso<100 && Reloj>110){ Nota(TEXT("tiempo"),false,FString::Printf(TEXT("paso=%d sub=%d"),E->Paso,E->Sub)); Fin(TEXT("tiempo")); }
+		struct FVista { const TCHAR* N; float X,Y,Z,G; };
+		static const FVista Vistas[]={{TEXT("01_llegada"),-4345,205,0,0},{TEXT("02_estacionamiento"),-6900,1500,0,-20},{TEXT("03_entrada"),-2700,0,0,0},{TEXT("04_plaza"),-1500,300,0,-15},
+			{TEXT("05_pasillo_moda"),200,-1900,0,-90},{TEXT("06_pasillo_moda_fondo"),200,-5200,0,-90},{TEXT("07_tienda_trajes"),-700,-2700,0,180},{TEXT("08_tienda_electronica"),1250,-4500,0,0},
+			{TEXT("09_gran_armario"),300,-7600,0,-60},{TEXT("10_pasillo_comidas"),200,2300,0,90},{TEXT("11_patio"),300,5600,0,60},{TEXT("12_super"),300,8700,0,60},{TEXT("13_puerta_almacen"),1100,0,0,0},{TEXT("14_almacen"),3300,0,-450,0},{TEXT("15_arena"),5200,-900,-450,25}};
+		switch(E->Paso)
+		{
+		case 0: if(Reloj<5) break;
+			S->AuditarQA();
+			T->Viajar(PC,P,true); Sigue(); break;
+		case 1: if(Reloj<1) break;
+		{
+			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoSaldo,Msg);
+			Nota(TEXT("despegue"),Si,Msg); Sigue(); break;
+		}
+		case 2: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo || Reloj<2) { if(E->Sub==0 && Reloj>7) { E->Sub=1; Foto(TEXT("00_aterrizaje")); } break; }
+			Nota(TEXT("llegada"),!EnNave() && S->Contiene(P->GetActorLocation()) && G!=nullptr,Local(P).ToCompactString());
+			S->ForzarQA(3);
+			Sigue(); break;
+		case 3: if(Reloj<4) break;
+			Nota(TEXT("reparto"),S->RecursosVeta.Num()>30 && S->Vivos()>25,FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
+			Nota(TEXT("a_oscuras"),G->Linternas==0);
+			Sigue(); break;
+		// Fotos: primero sin linterna y luego con ella.
+		case 4: case 5:
+		{
+			if(E->Sub>=int32(UE_ARRAY_COUNT(Vistas))) { if(E->Paso==4) S->ForzarQA(0); Sigue(); break; }
+			const auto& V=Vistas[E->Sub];
+			const double Tramo=Reloj-E->Sub*2.4;
+			if(Tramo>=0 && E->M!=E->Sub*2+1) { E->M=E->Sub*2+1; Pon(FVector(V.X,V.Y,V.Z),V.G); }
+			if(Tramo>1.7 && E->M==E->Sub*2+1) { E->M=0; Foto(FString(V.N)+(E->Paso==4?TEXT("_a"):TEXT("_b"))); ++E->Sub; }
+			break;
+		}
+		case 6:
+			Nota(TEXT("fotos"),true,FString::Printf(TEXT("ms=%.1f peor=%.1f"),E->Ms/FMath::Max(1,E->Cuadros),E->Peor));
+			if(FParse::Param(FCommandLine::Get(),TEXT("SoloFotos"))) { Fin(TEXT("fotos")); break; }
+			Sigue(); break;
+		// Maniqui: quieto si lo miro, se acerca si le doy la espalda.
+		case 7:
+			if(E->Sub==0)
+			{
+				double Mejor=1e12;
+				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->Variante()==AClienteSaldo::Maniqui)
+					if(const double D=FVector::Dist2D(Local(C.Get()),FVector(300,-8450,0)); D<Mejor) { Mejor=D; E->C=C; }
+				if(!E->C.IsValid()) { Nota(TEXT("maniqui"),false); Sigue(); break; }
+				E->P0=E->C->GetActorLocation();
+				const FVector L=Local(E->C.Get());
+				Pon(L+FVector(0,650,0),-90); // delante, mirandolo
+				E->Sub=1; break;
+			}
+			if(E->Sub==1 && Reloj>3) { E->Vida=FVector::Dist2D(E->C->GetActorLocation(),E->P0); Foto(TEXT("20_maniqui_mirado")); PC->SetControlRotation(FRotator(-4,90,0)); E->Sub=2; }
+			if(E->Sub==2 && Reloj>5.5)
+			{
+				const float D=FVector::Dist2D(E->C->GetActorLocation(),E->P0);
+				PC->SetControlRotation((E->C->GetActorLocation()-P->GetActorLocation()).Rotation());
+				Nota(TEXT("maniqui"),E->Vida<5 && D>120,FString::Printf(TEXT("mirado=%.0f sin_mirar=%.0f"),E->Vida,D));
+				E->Sub=3;
+			}
+			if(E->Sub==3 && Reloj>6.3) { Foto(TEXT("21_maniqui_acercado")); E->Sub=4; }
+			if(E->Sub==4 && Reloj>7) { FInfoDanoJE I; I.Cantidad=9999; I.Origen=P->GetActorLocation(); I.Causante=P; E->C->RecibirDanoJE(I); E->Sub=5; }
+			if(E->Sub==5 && Reloj>8.2) { Foto(TEXT("22_maniqui_caido")); Nota(TEXT("maniqui_muere"),!E->C->EstaVivo()); Sigue(); }
+			break;
+		// Cliente de cerca.
+		case 8:
+			if(E->Sub==0)
+			{
+				const int32 Tipos[]={AClienteSaldo::Comprador,AClienteSaldo::Carrito,AClienteSaldo::Promotora,AClienteSaldo::Acaparador,AClienteSaldo::Guardia};
+				if(E->N>=5) { E->N=0; Sigue(); break; }
+				E->C.Reset();
+				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && C->Variante()==Tipos[E->N] && Local(C.Get()).X>-2300) { E->C=C; break; }
+				if(!E->C.IsValid()) { Nota(TEXT("cliente"),false,FString::FromInt(E->N)); ++E->N; break; }
+				Pon(FVector(-600,-900,0),0);
+				E->C->SetActorLocation(M.TransformPosition(FVector(-140,-900,3)));
+				E->Vida=K->GolpesRecibidos; E->Aux=Ahora; E->Sub=1; break;
+			}
+			if(E->Sub==1 && E->C.IsValid()) PC->SetControlRotation((E->C->GetActorLocation()+FVector(0,0,60)-P->GetActorLocation()).Rotation());
+			if(E->Sub==1 && Ahora-E->Aux>1.1) { Foto(FString::Printf(TEXT("30_cliente%d"),E->N)); E->Sub=2; }
+			if(E->Sub==2 && Ahora-E->Aux>5) { Foto(FString::Printf(TEXT("31_cliente%d"),E->N)); Nota(TEXT("cliente_pega"),K->GolpesRecibidos>E->Vida,FString::Printf(TEXT("tipo=%d golpes=%d"),E->N,int32(K->GolpesRecibidos-E->Vida))); E->Sub=3; }
+			if(E->Sub==3 && Ahora-E->Aux>5.6) { if(E->C.IsValid()) { FInfoDanoJE I; I.Cantidad=9999; I.Origen=P->GetActorLocation(); I.Causante=P; E->C->RecibirDanoJE(I); if(E->C->EstaVivo()) E->C->RecibirDanoJE(I); } E->Sub=4; }
+			if(E->Sub==4 && Ahora-E->Aux>7) { ++E->N; E->Sub=0; }
+			break;
+		// Oferta: la horda corre hacia la tienda anunciada.
+		case 9:
+			if(E->Sub==0) { Pon(FVector(200,-1200,0),-90); S->ForzarQA(10+1); E->Sub=1; break; }
+			if(E->Sub==1 && Reloj>1.5) { Foto(TEXT("40_oferta_anuncio")); S->ForzarQA(2); E->Sub=2; break; }
+			if(E->Sub==2 && Reloj>12) { Foto(TEXT("41_estampida")); E->Sub=3; }
+			if(E->Sub==3 && Reloj>34)
+			{
+				int32 Hay=0,Total=0,Nodo=0; FVector D; const bool Si=S->DestinoHorda(Nodo,D);
+				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && (C->Variante()==AClienteSaldo::Comprador || C->Variante()==AClienteSaldo::Carrito)) { ++Total; if(FVector::Dist2D(C->GetActorLocation(),D)<1500) ++Hay; }
+				Nota(TEXT("estampida"),Si && Hay*2>=Total,FString::Printf(TEXT("en_tienda=%d de=%d"),Hay,Total));
+				Foto(TEXT("42_estampida_tienda"));
+				Sigue();
+			}
+			break;
+		case 10: if(Reloj<8) break;
+			Nota(TEXT("oferta_termina"),G->Fase==0,FString::Printf(TEXT("fase=%d resta=%d"),G->Fase,G->Resta));
+			S->ForzarQA(3);
+			// Linterna del suelo, compra, caja, television, tarjetas y olla con la misma E del juego.
+			G->Linternas=0;
+			Pon(FVector(-1290,-560,0),0); Usa(); Nota(TEXT("linterna_suelo"),(G->Linternas&1) && G->Recogidas==1);
+			G->Linternas=0; { const int32 C0=T->Creditos; T->Creditos=100; Pon(FVector(-1900,490,0),90); Usa(); Nota(TEXT("linterna_compra"),(G->Linternas&1) && T->Creditos==65,FString::FromInt(T->Creditos)); T->Creditos=C0; }
+			{ const int32 C0=T->Creditos; Pon(FVector(-1100,-2260,0),180); Usa(); Nota(TEXT("caja"),T->Creditos>C0 && G->Cajas==1,FString::FromInt(T->Creditos-C0)); }
+			Pon(FVector(1750,-4500,0),0); Usa(); Nota(TEXT("tele_con_alarma"),T->Cargada.IsValid() && !G->bEstrella && G->Alarma>0);
+			Sigue(); break;
+		case 11: if(Reloj<1.3) break;
+			Foto(TEXT("50_televisor")); Sigue(); break;
+		case 12: if(Reloj<.5) break;
+			Nota(TEXT("tele_pesa"),T->Cargada.IsValid() && T->Cargada->Valor==220);
+			Suelta();
+			for(int32 I=0;I<2;++I) { Pon(I?FVector(1500,9950,0):FVector(1980,-9430,0),I?90:-90); Usa(); }
+			Nota(TEXT("tarjetas"),G->Tarjetas==3,FString::FromInt(G->Tarjetas));
+			for(int32 I=0;I<2;++I) { Pon(FVector(1750,6500,0),0); T->Cargada=S->SoltarBotin(I?SaldoJE::Lata:SaldoJE::Espora,P->GetActorLocation(),false); if(T->Cargada.IsValid()) T->Cargada->Recoger(P); Usa(); }
+			Nota(TEXT("olla"),G->Coccion>0 && !T->Cargada.IsValid(),FString::FromInt(G->Coccion));
+			E->N=0; for(const auto& R:S->RecursosVeta) if(R.IsValid() && R->Nombre==TEXT("Combo familiar")) ++E->N;
+			Sigue(); break;
+		case 13: if(Reloj<7.5) break;
+		{
+			int32 N=0; for(const auto& R:S->RecursosVeta) if(R.IsValid() && R->Nombre==TEXT("Combo familiar")) ++N;
+			Nota(TEXT("plato"),N==E->N+1); Foto(TEXT("51_cocina"));
+			// Captura: la misma jaula que en Nadir.
+			for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && C->Variante()==AClienteSaldo::Comprador)
+			{
+				auto* J=AMuestraVendible::Capturable(C.Get()) ? AMuestraVendible::CrearVeta(C.Get(),P->GetActorLocation(),true) : nullptr;
+				Nota(TEXT("jaula"),J && J->Valor==210,J ? J->Nombre : FString());
+				if(J) { C->Destroy(); J->Recoger(P); T->Cargada=J; }
+				break;
+			}
+			E->N=0; Sigue(); break;
+		}
+		case 14: if(Reloj<1) break;
+			if(E->Sub==0) { Foto(TEXT("52_jaula")); E->Sub=1; E->Desde=Ahora; break; }
+			if(auto* Carro=S->Carretilla.Get())
+			{
+				const bool Va=T->Cargada.IsValid() && Carro->Guardar(T->Cargada.Get());
+				if(Va) T->Cargada.Reset();
+				Nota(TEXT("carro"),Va && S->CargaPendiente()==1);
+				Pon(Local(Carro)+FVector(-190,0,-45),0);
+				Nota(TEXT("empuja"),Carro->Agarrar(P));
+			}
+			Sigue(); break;
+		case 15: if(Reloj<.8) break;
+			Foto(TEXT("53_carro")); if(auto* Carro=S->Carretilla.Get()) Carro->Soltar();
+			Sigue(); break;
+		case 16: if(Reloj<.6) break;
+			Pon(FVector(1800,0,0),0); Usa(); Nota(TEXT("puerta"),G->bPuerta); Sigue(); break;
+		case 17: if(Reloj<4) break;
+			Foto(TEXT("60_puerta_abierta"));
+			E->C.Reset(); for(const auto& C:S->ListaQA()) if(C.IsValid() && C->Variante()==AClienteSaldo::Gerente) E->C=C;
+			Nota(TEXT("gerente"),E->C.IsValid());
+			if(!E->C.IsValid()) { Fin(TEXT("gerente")); break; }
+			Pon(FVector(5700,0,-450),0); E->P0=E->C->GetActorLocation(); E->N=0; Sigue(); break;
+		// Pelea: baja la vida por tramos y fotografia cada fase.
+		case 18:
+		{
+			if(!E->C.IsValid()) { Fin(TEXT("gerente_perdido")); break; }
+			const FVector D=E->C->GetActorLocation()+FVector(0,0,140)-P->GetActorLocation();
+			PC->SetControlRotation(D.Rotation());
+			if(E->C->AvisoRestante()>0 && E->C->AvisoRestante()<.35f && Ahora-E->Aux>1.2 && E->N<14) { E->Aux=Ahora; Foto(FString::Printf(TEXT("61_gerente_%02d"),E->N++)); }
+			const float Meta=Reloj>62 ? 0.f : Reloj>32 ? .25f : Reloj>16 ? .6f : 1.f;
+			if(E->C->EstaVivo() && E->C->VidaActual()/E->C->VidaMaxima()>Meta+.02f)
+			{
+				FInfoDanoJE I; I.Cantidad=FMath::Max(1.f,E->C->VidaActual()-Meta*E->C->VidaMaxima()+1); I.Origen=P->GetActorLocation(); I.Causante=P; E->C->RecibirDanoJE(I);
+			}
+			if(E->Sub==0 && Reloj>17) { Nota(TEXT("fase_cintas"),G->bCintas); E->Sub=1; }
+			if(E->Sub==1 && Reloj>48) { Nota(TEXT("fase_cierre"),G->Cierre>10,FString::FromInt(G->Cierre)); Foto(TEXT("62_cierre")); E->Sub=2; }
+			if(Reloj>63) { Nota(TEXT("gerente_vencido"),G->bJefeVencido && !G->bCintas && G->Cierre==0); Foto(TEXT("63_gerente_cae")); Sigue(); }
+			break;
+		}
+		case 19: if(Reloj<2) break;
+			Pon(FVector(9100,0,-450),0); Usa(); E->P0=Local(P); Nota(TEXT("montacargas_sube"),E->P0.X<-2500 && E->P0.X>-3400,E->P0.ToCompactString());
+			Pon(FVector(-2850,1900,0),0); Usa(); E->P0=Local(P); Nota(TEXT("montacargas_baja"),E->P0.X>8000,E->P0.ToCompactString());
+			Sigue(); break;
+		// Caida fuera del edificio y muerte.
+		case 20: if(Reloj<.5) break;
+			P->TeleportTo(M.TransformPosition(FVector(-6000,9000,-1500)),FRotator::ZeroRotator,false,true); Sigue(); break;
+		case 21: if(Reloj<1.2) break;
+			Nota(TEXT("caida"),FVector::Dist(P->GetActorLocation(),S->PuntoLlegada())<900,Local(P).ToCompactString());
+			// Un botin a bordo y de vuelta.
+			T->Cargada=S->SoltarBotin(SaldoJE::Etiquetadora,P->GetActorLocation(),false); if(T->Cargada.IsValid()) T->Cargada->Recoger(P);
+			P->TeleportTo(S->PosicionRampa()+FVector(0,0,100),S->GiroLlegada()); T->Interactuar(PC,P); Sigue(); break;
+		case 22: if(Reloj<1) break;
+		{
+			Nota(TEXT("a_bordo"),EnNave() && T->Cargada.IsValid());
+			FString Msg; bool Si=T->Despegar(ANaveBase::MundoPuerto,Msg);
+			Nota(TEXT("aviso_carga"),!Si,Msg); // queda una jaula en el carro
+			Si=T->Despegar(ANaveBase::MundoPuerto,Msg); Nota(TEXT("regreso"),Si,Msg); Sigue(); break;
+		}
+		case 23: if(T->Viajando() || Mundo!=ANaveBase::MundoPuerto || Reloj<2) break;
+			P->TeleportTo(T->Base->PosicionEscotilla()+FVector(0,0,100),T->Base->GiroLlegada()); T->Interactuar(PC,P); Sigue(); break;
+		case 24: if(Reloj<1) break;
+		{
+			const int32 C0=T->Creditos;
+			P->TeleportTo(T->PosicionVentas()+FVector(-150,0,100),FRotator::ZeroRotator);
+			if(T->Cargada.IsValid()) T->Vender(P);
+			Nota(TEXT("venta"),T->Creditos-C0>=260,FString::FromInt(T->Creditos-C0));
+			Foto(TEXT("70_tienda")); Sigue(); break;
+		}
+		case 25: if(Reloj<1.5) break;
+			T->Viajar(PC,P,true); Sigue(); break;
+		case 26: if(Reloj<1) break;
+		{
+			// Nadir despues de Saldo Final: que cada planeta conserve lo suyo.
+			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoMinas,Msg); Nota(TEXT("a_nadir"),Si,Msg); Sigue(); break;
+		}
+		case 27: if(T->Viajando() || Mundo!=ANaveBase::MundoMinas || Reloj<2) break;
+			Nota(TEXT("nadir"),!APlanetaSaldo::De(P) && T->Planeta->Contiene(P->GetActorLocation())); E->Sub=0; Foto(TEXT("71_nadir")); Sigue(); break;
+		case 28: if(Reloj<2) break;
+		{
+			P->TeleportTo(T->Planeta->PosicionRampa()+FVector(0,0,100),T->Planeta->GiroLlegada()); T->Interactuar(PC,P);
+			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoSaldo,Msg); Nota(TEXT("nadir_a_saldo"),Si,Msg); Sigue(); break;
+		}
+		case 29: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo || Reloj<4) break;
+			Nota(TEXT("segunda_noche"),S->RecursosVeta.Num()>30 && S->Vivos()>25 && !G->bPuerta && !G->bJefeVencido && G->bEstrella && G->Linternas==0 && S->CargaPendiente()==0,
+				FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
+			Fin(TEXT("completo")); break;
+		case 100: if(Reloj>1.5){ E->Paso=101; GEngine->Exec(T->GetWorld(),TEXT("quit")); } break;
+		}
+		return E->Paso<101;
+	}));
+}
+#endif

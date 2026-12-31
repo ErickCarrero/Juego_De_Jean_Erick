@@ -39,4 +39,14 @@ public:
 	virtual void PrepararExpedicion() {}
 	/** Carga que se quedaria en el planeta al despegar. La nave avisa antes de abandonarla. */
 	virtual int32 CargaPendiente() const { return 0; }
+	/** Donde espera el carro de la expedicion. */
+	virtual FVector Apartadero() const { return PosicionRampa(); }
+	/** Sigue siendo el mismo lugar: para la zona, la musica y donde se reaparece. */
+	virtual double RadioLugar() const { return 26000.; }
+	bool Contiene(const FVector& Mundo) const { return FVector::DistSquared(Mundo, GetActorLocation()) < FMath::Square(RadioLugar()); }
+
+	/** Carro de la expedicion. */
+	TWeakObjectPtr<class ACarretillaJE> Carretilla;
+	/** Todo lo que se puede recoger y llevar de este planeta. */
+	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 };

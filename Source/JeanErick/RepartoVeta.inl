@@ -341,7 +341,7 @@ void APlanetaMinas::ActualizarPatrulla(float Dt)
 		if(K->EnPatrulla() && K->DatosPartida()) Relojes.Add(K->DatosPartida());
 		if(K->EstaMuerto() || K->EsperandoSalida() || !K->Zona || K->Zona()!=UKitFilo::EZona::Veta || K->ControlBloqueado()) continue;
 		EnMision=true;
-		if(GetActorTransform().InverseTransformPosition(P->GetActorLocation()).Z>CotaPaso) Activos.Add(P);
+		if(Contiene(P->GetActorLocation()) && GetActorTransform().InverseTransformPosition(P->GetActorLocation()).Z>CotaPaso) Activos.Add(P);
 	}
 	// Un reloj por patrulla. No acelerar con dos jugadores ni perder niveles al
 	// cambiar el foco de las oleadas, morir uno o llegar tarde a la partida.

@@ -1286,8 +1286,9 @@ void UKitFilo::RumboVado(TArray<FMarcaRumbo>& Salida) const
 	for(UKitFilo* Otro:Kits())
 		if(const auto* C=Otro->Personaje(); C && Otro!=this && C->GetWorld()==GetWorld() && Cerca(C->GetActorLocation()))
 			Salida.Add({C->GetActorLocation()+FVector(0,0,30),0,TEXT("Compañero")});
-	for(TActorIterator<APlanetaMinas> It(GetWorld());It;++It)
+	for(TActorIterator<APlanetaJE> It(GetWorld());It;++It)
 	{
+		if(!It->Contiene(Aqui)) continue;
 		if(!Zona || Zona()!=EZona::Veta) break;
 		if(It->Carretilla.IsValid() && Cerca(It->Carretilla->GetActorLocation())) Salida.Add({It->Carretilla->GetActorLocation()+FVector(0,0,90),1,TEXT("Vagón")});
 		TArray<const AMuestraVendible*> Sueltas;

@@ -20,6 +20,7 @@
 #include "Animation/AnimMontage.h"
 #include "AudioJE.h"
 #include "PlanetaMinas.h"
+#include "PlanetaSaldo.h"
 #include "Components/AudioComponent.h"
 #include "TimerManager.h"
 #include "Distrito.h"
@@ -2967,7 +2968,7 @@ FText UKitFilo::DestinoMuerte() const
 	switch (ZonaMuerte)
 	{
 	case EZona::Sala: return IdiomaJE::Texto(TEXT("Reapareces en entrenamiento con tus objetos y tu Shift"));
-	case EZona::Veta: return IdiomaJE::Texto(TEXT("Reapareces en la rampa de la Mina Tragahombres"));
+	case EZona::Veta: return IdiomaJE::Texto(APlanetaSaldo::De(GetOwner()) ? TEXT("Reapareces en la rampa del estacionamiento") : TEXT("Reapareces en la rampa de la Mina Tragahombres"));
 	case EZona::Nave: return IdiomaJE::Texto(TEXT("Reapareces en la nave"));
 	default: return IdiomaJE::Texto(TEXT("Reapareces en la tienda"));
 	}
