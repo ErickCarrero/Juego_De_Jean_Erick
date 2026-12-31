@@ -41,6 +41,7 @@
 static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),5.2f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
+static TAutoConsoleVariable<float> ReboteSaldo(TEXT("je.Saldo.Rebote"),14.f,TEXT("Saldo Final: luz suave alrededor de quien lleva linterna (candelas)"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
 
 namespace
@@ -233,6 +234,11 @@ void APlanetaSaldo::Armar()
 	for(int32 I=0;I<NumLocalesSaldo;++I) Rotulo(FString::Printf(TEXT("Rotulo%d"),I),AVec(Locales[I].Rotulo),Locales[I].Giro);
 	Rotulo(TEXT("RotuloFachada"),FVector(-2450,0,800),180);
 	Rotulo(TEXT("RotuloPersonal"),FVector(1975,0,415),180);
+	// Caja oscura detras de las letras: sin ella se leian al reves desde el lado contrario.
+	auto* Caja=Pieza(TEXT("Linterna"),FVector(-640,-620,300),0);
+	Caja->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Caja->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,*SaldoJE::RutaMaterial(TEXT("Oscuro"))));
+	Caja->SetRelativeScale3D(FVector(1.88f,1.88f,.42f));
 	for(int32 I=0;I<4;++I)
 	{
 		const FRotator R(0,I*90,0);
@@ -296,7 +302,7 @@ void APlanetaSaldo::ArmarLuces()
 	Neones.Add(Punto(FVector(-1900,470,130),FLinearColor(.25f,.8f,1.f),26.f,480.f));
 	// Luz de luna sobre el estacionamiento, sin sombra y muy tenue.
 	Rellenos.Add(Punto(FVector(-6400,0,2500),FLinearColor(.32f,.5f,1.f),420.f,6200.f));
-	Rellenos.Add(Punto(FVector(6600,0,250),FLinearColor(1.f,.3f,.14f),52.f,3000.f));
+	Rellenos.Add(Punto(FVector(6600,0,250),FLinearColor(1.f,.42f,.24f),150.f,3200.f));
 	LuzOferta=Punto(FVector::ZeroVector,FLinearColor(1.f,.72f,.12f),0.f,900.f);
 	LuzAlarma=Punto(PlanoSaldo::Estrella+FVector(-60,0,240),FLinearColor(1.f,.03f,.02f),0.f,1500.f);
 
@@ -429,7 +435,7 @@ FVector APlanetaSaldo::PuntoLlegada() const
 
 FTransform APlanetaSaldo::VistaAterrizaje() const
 {
-	const FVector Ojo(-3000,-1500,230);
+	const FVector Ojo(-8900,-2400,380); // desde el fondo del estacionamiento: la nave baja con la fachada detras
 	return FTransform((LugarNaveSaldo+FVector(0,0,620)-Ojo).Rotation(),Ojo)*GetActorTransform();
 }
 
@@ -854,14 +860,36 @@ void APlanetaSaldo::LlevarLinternas()
 			Haz->SetIntensityUnits(ELightUnits::Candelas);
 			Haz->SetLightColor(FLinearColor(1.f,.9f,.74f));
 			Haz->SetAttenuationRadius(3200.f);
-			Haz->SetOuterConeAngle(27.f);
-			Haz->SetInnerConeAngle(9.f);
+			Haz->SetOuterConeAngle(38.f);
+			Haz->SetInnerConeAngle(11.f);
 			Haz->SetSourceRadius(4.f);
 			Haz->SetCastShadows(true);
 			Haz->RegisterComponent();
 		}
+		// Rebote de la linterna: lo que se acerca por detras o de lado se reconoce y no queda en silueta.
+		UPointLightComponent* Rebote=nullptr;
+		TInlineComponentArray<UPointLightComponent*> Puntos(P);
+		for(auto* F:Puntos) if(F!=Haz && F->ComponentHasTag(MarcaHazSaldo)) { Rebote=F; break; }
+		if(!Rebote && Tiene)
+		{
+			Rebote=NewObject<UPointLightComponent>(P);
+			Rebote->ComponentTags.Add(MarcaHazSaldo);
+			Rebote->SetMobility(EComponentMobility::Movable);
+			Rebote->SetupAttachment(P->GetRootComponent());
+			Rebote->SetUsingAbsoluteRotation(true);
+			Rebote->SetIntensityUnits(ELightUnits::Candelas);
+			Rebote->SetLightColor(FLinearColor(1.f,.88f,.72f));
+			Rebote->SetAttenuationRadius(720.f);
+			Rebote->SetSourceRadius(30.f);
+			Rebote->SetCastShadows(false);
+			Rebote->SetSpecularScale(.2f);
+			Rebote->RegisterComponent();
+		}
 		if(Haz->GetVisibleFlag()!=Tiene) Haz->SetVisibility(Tiene);
+		if(Rebote && Rebote->GetVisibleFlag()!=Tiene) Rebote->SetVisibility(Tiene);
 		if(!Tiene) continue;
+		Rebote->SetIntensity(ReboteSaldo.GetValueOnGameThread()*LinternaSaldo.GetValueOnGameThread());
+		Rebote->SetWorldLocation(P->GetActorLocation()+FRotator(0,P->GetBaseAimRotation().Yaw,0).RotateVector(FVector(-190,60,150)));
 		Haz->SetIntensity(1900.f*LinternaSaldo.GetValueOnGameThread());
 		// Sale del hombro, por delante del cuerpo, y sigue a la mirada con un poco de retraso.
 		const FRotator Mira=P->GetBaseAimRotation();
