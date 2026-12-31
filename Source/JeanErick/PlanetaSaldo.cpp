@@ -890,12 +890,22 @@ void APlanetaSaldo::LlevarLinternas()
 		if(!Tiene) continue;
 		Rebote->SetIntensity(ReboteSaldo.GetValueOnGameThread()*LinternaSaldo.GetValueOnGameThread());
 		Rebote->SetWorldLocation(P->GetActorLocation()+FRotator(0,P->GetBaseAimRotation().Yaw,0).RotateVector(FVector(-190,60,150)));
-		Haz->SetIntensity(800.f*LinternaSaldo.GetValueOnGameThread());
 		// Sale del hombro, por delante del cuerpo, y sigue a la mirada con un poco de retraso.
 		const FRotator Mira=P->GetBaseAimRotation();
 		const FRotator Gira(FMath::Clamp(FRotator::NormalizeAxis(Mira.Pitch)*.85f-1.f,-55.f,50.f),Mira.Yaw,0);
 		Haz->SetWorldLocation(P->GetActorLocation()+FRotator(0,Mira.Yaw,0).RotateVector(FVector(44,20,52)));
 		Haz->SetWorldRotation(FMath::RInterpTo(Haz->GetComponentRotation(),Gira,GetWorld()->GetDeltaSeconds(),15.f));
+		// A un palmo la luz crece con el cuadrado y quemaria en blanco lo que se pega: baja segun lo que tenga delante.
+		const FVector Boca=Haz->GetComponentLocation();
+		FCollisionObjectQueryParams Que(ECC_WorldStatic);
+		Que.AddObjectTypesToQuery(ECC_WorldDynamic);
+		Que.AddObjectTypesToQuery(ECC_Pawn);
+		FCollisionQueryParams Sin(SCENE_QUERY_STAT(HazSaldo),false,P);
+		FHitResult Choca;
+		float Freno=1.f;
+		if(GetWorld()->SweepSingleByObjectType(Choca,Boca,Boca+Haz->GetForwardVector()*420.f,FQuat::Identity,Que,FCollisionShape::MakeSphere(22.f),Sin))
+			Freno=FMath::Clamp(FMath::Square(Choca.Distance/420.f),.1f,1.f);
+		Haz->SetIntensity(FMath::FInterpTo(Haz->Intensity,800.f*Freno*LinternaSaldo.GetValueOnGameThread(),GetWorld()->GetDeltaSeconds(),9.f));
 	}
 }
 

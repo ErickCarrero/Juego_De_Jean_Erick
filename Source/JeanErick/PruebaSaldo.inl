@@ -61,7 +61,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoSaldo,Msg);
 			Nota(TEXT("despegue"),Si,Msg); Sigue(); break;
 		}
-		case 2: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo || Reloj<2) { if(E->Sub==0 && Reloj>7) { E->Sub=1; Foto(TEXT("00_aterrizaje")); } break; }
+		case 2: if(T->Viajando() || Mundo!=ANaveBase::MundoSaldo || Reloj<2) { if(E->Sub==0 && Reloj>7) { E->Sub=1; Foto(TEXT("00_aterrizaje")); } if(E->Sub==1 && Reloj>9.4) { E->Sub=2; Foto(TEXT("00_posada")); } break; }
 			Nota(TEXT("llegada"),!EnNave() && S->Contiene(P->GetActorLocation()) && G!=nullptr,Local(P).ToCompactString());
 			S->ForzarQA(3);
 			Sigue(); break;
@@ -123,24 +123,53 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			}
 			if(E->Sub==1 && E->C.IsValid()) PC->SetControlRotation((E->C->GetActorLocation()+FVector(0,0,60)-P->GetActorLocation()).Rotation());
 			if(E->Sub==1 && Ahora-E->Aux>1.1) { Foto(FString::Printf(TEXT("30_cliente%d"),E->N)); E->Sub=2; }
-			if(E->Sub==2 && Ahora-E->Aux>5) { Foto(FString::Printf(TEXT("31_cliente%d"),E->N)); Nota(TEXT("cliente_pega"),K->GolpesRecibidos>E->Vida,FString::Printf(TEXT("tipo=%d golpes=%d"),E->N,int32(K->GolpesRecibidos-E->Vida))); E->Sub=3; }
+			if(E->Sub==2 && Ahora-E->Aux>(K->GolpesRecibidos>E->Vida ? 5 : 9)) { Foto(FString::Printf(TEXT("31_cliente%d"),E->N)); Nota(TEXT("cliente_pega"),K->GolpesRecibidos>E->Vida,FString::Printf(TEXT("tipo=%d golpes=%d"),E->N,int32(K->GolpesRecibidos-E->Vida))); E->Sub=3; }
 			if(E->Sub==3 && Ahora-E->Aux>5.6) { if(E->C.IsValid()) { FInfoDanoJE I; I.Cantidad=9999; I.Origen=P->GetActorLocation(); I.Causante=P; E->C->RecibirDanoJE(I); if(E->C->EstaVivo()) E->C->RecibirDanoJE(I); } E->Sub=4; }
 			if(E->Sub==4 && Ahora-E->Aux>7) { ++E->N; E->Sub=0; }
 			break;
 		// Oferta: la horda corre hacia la tienda anunciada.
 		case 9:
-			if(E->Sub==0) { Pon(FVector(200,-1200,0),-90); S->ForzarQA(10+1); E->Sub=1; break; }
-			if(E->Sub==1 && Reloj>1.5) { Foto(TEXT("40_oferta_anuncio")); S->ForzarQA(2); E->Sub=2; break; }
-			if(E->Sub==2 && Reloj>12) { Foto(TEXT("41_estampida")); E->Sub=3; }
-			if(E->Sub==3 && Reloj>34)
+		{
+			// Por cliente: lo que le queda de camino, que hace y a que velocidad va desde la marca anterior.
+			static TMap<uint32,FVector> Antes; static double Marca=0;
+			auto Horda=[&](const TCHAR* Cuando)
 			{
-				int32 Hay=0,Total=0,Nodo=0; FVector D; const bool Si=S->DestinoHorda(Nodo,D);
-				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && (C->Variante()==AClienteSaldo::Comprador || C->Variante()==AClienteSaldo::Carrito)) { ++Total; if(FVector::Dist2D(C->GetActorLocation(),D)<1500) ++Hay; }
-				Nota(TEXT("estampida"),Si && Hay*2>=Total,FString::Printf(TEXT("en_tienda=%d de=%d"),Hay,Total));
+				int32 Nodo=INDEX_NONE; FVector D; if(!S->DestinoHorda(Nodo,D)) { Nodo=INDEX_NONE; }
+				int32 Atascados=0;
+				for(const auto& C:S->ListaQA())
+				{
+					if(!C.IsValid() || !C->EstaVivo() || (C->Variante()!=AClienteSaldo::Comprador && C->Variante()!=AClienteSaldo::Carrito)) continue;
+					const FVector A=C->GetActorLocation(); const FVector* V=Antes.Find(C->GetUniqueID());
+					const float Vel=V && Ahora>Marca ? FVector::Dist2D(A,*V)/(Ahora-Marca) : -1.f;
+					float Ruta=-1.f;
+					if(Nodo!=INDEX_NONE)
+					{
+						int32 N=S->NodoCercano(A); Ruta=FVector::Dist2D(A,S->Nodo(N));
+						for(int32 i=0;i<64 && N!=Nodo;++i) { const int32 Otro=S->SiguienteNodo(N,Nodo); if(Otro==INDEX_NONE) { Ruta=-2.f; break; } Ruta+=FVector::Dist2D(S->Nodo(N),S->Nodo(Otro)); N=Otro; }
+						if(Ruta>=0) Ruta+=FVector::Dist2D(S->Nodo(Nodo),D);
+					}
+					const bool Llego=Nodo!=INDEX_NONE && FVector::Dist2D(A,D)<1500, Quieto=Vel>=0 && Vel<30 && !Llego && !C->Ocupado() && Nodo!=INDEX_NONE;
+					Atascados+=Quieto;
+					UE_LOG(LogTemp,Display,TEXT("SALDO_HORDA %s id=%u tipo=%d ruta=%.0f vel=%.0f estado=%s"),Cuando,C->GetUniqueID(),C->Variante(),Ruta,Vel,C->ApuntaA(P) ? TEXT("persigue") : C->Ocupado() ? TEXT("rastro") : Llego ? TEXT("llego") : Quieto ? TEXT("atascado") : TEXT("viaja"));
+				}
+				Antes.Reset(); for(const auto& C:S->ListaQA()) if(C.IsValid()) Antes.Add(C->GetUniqueID(),C->GetActorLocation());
+				Marca=Ahora; return Atascados;
+			};
+			if(E->Sub==0) { Pon(FVector(-1290,-560,0),-36); S->ForzarQA(10+1); // a un lado: en la boca del pasillo la horda se para a pelear con el
+				E->Sub=1; break; }
+			if(E->Sub==1 && Reloj>1.5) { Foto(TEXT("40_oferta_anuncio")); S->ForzarQA(2); Horda(TEXT("sale")); E->Sub=2; break; }
+			if(E->Sub==2 && Reloj>12) { Foto(TEXT("41_estampida")); Horda(TEXT("12s")); E->Sub=3; }
+			if(E->Sub==3 && Reloj>32) { Horda(TEXT("32s")); E->Sub=4; }
+			if(E->Sub==4 && Reloj>34)
+			{
+				int32 Hay=0,Total=0,Nodo=0,Peleando=0; FVector D; const bool Si=S->DestinoHorda(Nodo,D);
+				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && (C->Variante()==AClienteSaldo::Comprador || C->Variante()==AClienteSaldo::Carrito)) { ++Total; Peleando+=C->Ocupado(); if(FVector::Dist2D(C->GetActorLocation(),D)<1500) ++Hay; }
+				Nota(TEXT("estampida"),Si && Hay*2>=Total,FString::Printf(TEXT("en_tienda=%d de=%d peleando=%d atascados=%d"),Hay,Total,Peleando,Horda(TEXT("34s"))));
 				Foto(TEXT("42_estampida_tienda"));
 				Sigue();
 			}
 			break;
+		}
 		case 10: if(Reloj<8) break;
 			Nota(TEXT("oferta_termina"),G->Fase==0,FString::Printf(TEXT("fase=%d resta=%d"),G->Fase,G->Resta));
 			S->ForzarQA(3);

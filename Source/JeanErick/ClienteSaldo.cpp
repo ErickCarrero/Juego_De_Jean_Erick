@@ -439,6 +439,9 @@ void AClienteSaldo::AlChocar()
 
 bool AClienteSaldo::PuedeUsar(const FAtaqueEnemigoJE& A) const
 {
+	// Una carrera larga sale recta: si aun no esta de frente, pasaria de largo de alguien quieto.
+	if(A.Forma==EFormaAtaqueEnemigoJE::Embestida) if(const APawn* P=PresaVeta())
+		if(FMath::Abs(FVector::DotProduct(P->GetActorLocation()-GetActorLocation(),GetActorRightVector()))>35.) return false;
 	if(VarianteRed!=Promotora || !A.bLlama) return true;
 	// Solo grita si hay a quien llamar.
 	int32 N=0;
