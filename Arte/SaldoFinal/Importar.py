@@ -1,6 +1,6 @@
 """Importa texturas, materiales y mallas de Arte/SaldoFinal a /Game/SaldoFinal (editor completo, por los LOD):
 UnrealEditor-Cmd JeanErick.uproject -ExecutePythonScript=<ruta absoluta> -RenderOffscreen -dx11 -unattended
-SALDO_SOLO=materiales|mallas omite el resto; SALDO_PIEZA=SM_S_Auto,... limita las mallas. Al final: SALDO_IMPORT_OK"""
+SALDO_SOLO=materiales|mallas omite el resto; SALDO_PIEZA=SM_S_Auto,... limita las mallas y SALDO_MI=Espora,... rehace solo esos materiales. Al final: SALDO_IMPORT_OK"""
 import unreal as u, json, os, sys
 from pathlib import Path
 D = Path(__file__).resolve().parent
@@ -110,9 +110,14 @@ def haz():
     n = codigo(m, "return Tinte.rgb * Fuerza * pow(saturate(1 - F), 3) * pow(saturate(UV.y), 2);", dict(UV=(uv, ''), Tinte=(ti, ''), F=(fr, ''), Fuerza=esc(m, 'Fuerza', .05, 0))); sacar(n, '', P.MP_EMISSIVE_COLOR); mel.recompile_material(m); guardar(m)
 
 
-sup, lz, cr = superficie(), luz(), cristal(); haz(); mats = {'Cristal': cr}
+MI = [x for x in os.getenv('SALDO_MI', '').split(',') if x]
+if FILTRO or MI: sup, lz, cr = [u.load_asset(DEST + '/Materiales/' + k) for k in ('M_S_Superficie', 'M_S_Luz', 'M_S_Cristal')]
+else: sup, lz, cr = superficie(), luz(), cristal(); haz()
+mats = {'Cristal': cr}
 def instancia(n, padre, tinte, esc_, texs={}):
-    r = DEST + '/Materiales/MI_S_' + n; mi = lib.load_asset(r) if lib.does_asset_exist(r) else tools.create_asset('MI_S_' + n, DEST + '/Materiales', u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+    r = DEST + '/Materiales/MI_S_' + n
+    if (FILTRO or MI) and n not in MI: mats[n] = u.load_asset(r); return
+    mi = lib.load_asset(r) if lib.does_asset_exist(r) else tools.create_asset('MI_S_' + n, DEST + '/Materiales', u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, padre); mel.set_material_instance_vector_parameter_value(mi, 'Tinte', u.LinearColor(*tinte, 1))
     for k, v in esc_.items(): mel.set_material_instance_scalar_parameter_value(mi, k, v)
     for k, v in texs.items(): mel.set_material_instance_texture_parameter_value(mi, k, tex(v))
@@ -123,7 +128,7 @@ for n, (c, ru, me, su, re, tc, tn, es) in list(S.items()) + [('AfichesEN', S['Af
     instancia(n, sup, c, dict(Rugosidad=ru, Metal=me, Suciedad=su, Relieve=re, Escala=es), t)
 for n, (c, f, pa, est) in L.items(): instancia(n, lz, c, dict(Fuerza=f, Parpadeo=pa, Estatica=est))
 
-if SOLO != 'materiales':
+if SOLO != 'materiales' and (FILTRO or not MI):
     ed = u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
     for nombre, d in json.loads((D / 'Mallas.json').read_text()).items():
         if FILTRO and nombre not in FILTRO: continue

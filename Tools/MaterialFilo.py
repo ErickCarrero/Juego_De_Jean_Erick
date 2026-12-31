@@ -163,7 +163,26 @@ def material(nombre, texturas, escalares, colores, dos_caras):
     return mat, e, codigo
 
 
+def penumbra(mat):
+    """Ultimo paso de la luz: un escalar que vale 1 y que Saldo Final baja a oscuras (PlanetaSaldo.cpp). Devuelve si lo ha puesto."""
+    P = unreal.MaterialProperty.MP_EMISSIVE_COLOR
+    fin = mel.get_material_property_input_node(mat, P)
+    if fin is None or fin.get_editor_property("desc") == "Penumbra":
+        return False
+    salida = mel.get_material_property_input_node_output_name(mat, P)
+    por = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 60, 0)
+    por.set_editor_property("desc", "Penumbra")
+    esc = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -120, 160)
+    esc.set_editor_property("parameter_name", "Penumbra")
+    esc.set_editor_property("default_value", 1.0)
+    assert mel.connect_material_expressions(fin, salida, por, "A")
+    assert mel.connect_material_expressions(esc, "", por, "B")
+    assert mel.connect_material_property(por, "", P)
+    return True
+
+
 def cerrar(mat):
+    penumbra(mat)
     mel.recompile_material(mat)
     assert eal.save_loaded_asset(mat, only_if_is_dirty=False)
     return mat

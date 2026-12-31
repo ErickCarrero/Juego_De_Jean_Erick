@@ -262,7 +262,7 @@ def casco(plano):
         for c, t, mat, cab in L_:
             k = 'Casco_%s_%d_%d' % (z, floor(c[0] / 2400), floor(c[1] / 2400))
             if k not in C: C[k] = Pieza('SM_S_' + k)
-            p = C[k]; p.caja(c, t, mat, .6 if min(t) > 6 else 0, 1, rot=(0, -cab if False else cab, 0))
+            p = C[k]; p.caja(c, t, mat, .6 if min(t) > 6 else 0, 1, rot=(0, -cab, 0))   # Blender gira al revés que el cabeceo de Unreal: sin el signo la rampa se veía al contrario que su choque
             if mat.startswith('Pared') and min(t[:2]) <= 32 and max(t[:2]) > 60 and t[2] > 90:
                 ex = 0 if t[0] < t[1] else 1; g = t[ex] + 5; bajo = c[2] - t[2] / 2
                 for zz, h, m2 in ((bajo + 7, 14, 'Zocalo'), (c[2] + t[2] / 2 - 4, 8, 'Crema')) if bajo < 5 else ():

@@ -661,9 +661,14 @@
    "Zocalo",
    "Crema",
    "Escalera",
-   "Baranda"
+   "Mostaza",
+   "Metal",
+   "Baranda",
+   "Goma",
+   "Chapa",
+   "Rojo"
   ],
-  "tris": 572
+  "tris": 2984
  },
  "SM_S_Casco_Plaza_-1_0": {
   "ranuras": [
@@ -674,9 +679,12 @@
    "Crema",
    "Metal",
    "Escalera",
-   "Baranda"
+   "Mostaza",
+   "Baranda",
+   "Goma",
+   "Chapa"
   ],
-  "tris": 792
+  "tris": 3204
  },
  "SM_S_Casco_Plaza_0_-1": {
   "ranuras": [
@@ -687,9 +695,11 @@
    "Crema",
    "Terrazo",
    "Rojo",
-   "Baranda"
+   "Baranda",
+   "Chapa",
+   "Mostaza"
   ],
-  "tris": 704
+  "tris": 1056
  },
  "SM_S_Casco_Plaza_0_0": {
   "ranuras": [
@@ -701,9 +711,12 @@
    "Zocalo",
    "Crema",
    "Rojo",
-   "Baranda"
+   "Baranda",
+   "Chapa",
+   "Mostaza",
+   "Teal"
   ],
-  "tris": 1188
+  "tris": 1584
  },
  "SM_S_Cocina": {
   "ranuras": [

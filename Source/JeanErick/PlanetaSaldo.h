@@ -133,7 +133,6 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Etiqueta;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzOferta;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzAlarma;
-	UPROPERTY() TObjectPtr<UPointLightComponent> LuzVecina;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cortinas;
 	UPROPERTY() TObjectPtr<class UPostProcessComponent> Ambiente;
 

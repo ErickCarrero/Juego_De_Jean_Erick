@@ -23,8 +23,8 @@ FORMAS = {
     'Zapatos': [(0, 0, 80, 50, 180, 160)], 'Banqueta': [(0, 0, 24, 50, 130, 48)], 'Perfumes': [(0, 0, 60, 90, 90, 120)], 'Sofa': [(0, 0, 45, 95, 210, 90)], 'Cama': [(0, 0, 32, 210, 160, 64)],
     'Mesa': [(0, 0, 38, 90, 90, 76)], 'Silla': [(0, 0, 45, 46, 46, 90)], 'Lampara': [(0, 0, 80, 36, 36, 160)], 'Televisores': [(0, 0, 110, 60, 260, 220)], 'Neveras': [(0, 0, 110, 90, 250, 220)],
     'Peluche': [(0, 0, 75, 100, 110, 150)], 'Juguetes': [(0, 0, 95, 60, 200, 190)], 'Banca': [(0, 0, 24, 55, 180, 48)], 'Maceta': [(0, 0, 40, 100, 100, 80)], 'Basurero': [(0, 0, 50, 50, 50, 100)],
-    'Expendedora': [(0, 0, 100, 85, 100, 200)], 'Auto': [(0, 0, 70, 420, 185, 140)], 'Farola': [(0, 0, 300, 40, 40, 600)], 'Cono': [], 'Cajas': [(0, 0, 60, 110, 130, 120)], 'Racks': [(0, 0, 240, 120, 420, 480)],
-    'Carros': [(0, 0, 50, 220, 60, 100)], 'CarroSuelto': [(0, 0, 50, 95, 58, 100)], 'Info': [(0, 0, 55, 210, 210, 110)], 'HongoG': [(0, 0, 70, 60, 60, 140)], 'HongoM': [], 'HongoP': [], 'HongoPared': [], 'Escombro': [(0, 0, 22, 130, 130, 44)],
+    'Expendedora': [(0, 0, 100, 85, 100, 200)], 'Auto': [(0, 0, 55, 425, 182, 110), (-15, 0, 137, 210, 150, 65)], 'Farola': [(0, 0, 300, 40, 40, 600)], 'Cono': [], 'Cajas': [(0, 0, 60, 110, 130, 120)], 'Racks': [(0, 0, 240, 120, 420, 480)],
+    'Carros': [(0, 0, 50, 220, 60, 100)], 'CarroSuelto': [(0, 0, 50, 95, 58, 100)], 'Info': [(0, 0, 55, 210, 210, 110)], 'HongoG': [(0, 0, 70, 104, 104, 140)], 'HongoM': [(0, 0, 17, 34, 34, 34)], 'HongoP': [], 'HongoPared': [], 'Escombro': [(0, 0, 22, 130, 130, 44)],
     'Caja': [(0, 0, 50, 70, 230, 100)], 'Cocina': [(0, 0, 50, 90, 320, 100)], 'Columna': [(0, 0, 240, 80, 80, 480)], 'Papeles': [], 'Tubo': [], 'Foco': [], 'Colgante': [], 'Montacargas': [], 'Radio': [], 'Armario': [(0, 0, 130, 70, 220, 260)],
     **{'Afiche%d' % i: [] for i in range(8)},
     'Valla': [(0, 0, 60, 30, 240, 120)], 'Altavoz': [], 'Fuente': [], 'Botiquin': [(0, 0, 105, 45, 200, 210)], 'Lentes': [(0, 0, 80, 60, 200, 160)], 'Boveda': [(0, 0, 120, 60, 240, 240)], 'Puesto': [(0, 0, 55, 90, 520, 110)],
@@ -55,12 +55,20 @@ def muro(z, eje, k, a, b, z0, z1, mat, huecos=(), g=30, dintel=None):
     p(q, b, z0, z1, mat)
 
 
-def rampa(z, x0, x1, y0, y1, z0, z1, mat, g=30):
-    """Plano inclinado de (x0, z0) a (x1, z1)."""
+def rampa(z, x0, x1, y0, y1, z0, z1, mat, g=30, peldanos=0):
+    """Plano inclinado de (x0, z0) a (x1, z1). Con peldaños se ve una escalera y se sube por el plano que pasa a media altura."""
     L, a = math.hypot(x1 - x0, z1 - z0), math.degrees(math.atan2(z1 - z0, x1 - x0))
     n = (-math.sin(math.radians(a)), math.cos(math.radians(a)))
     c = ((x0 + x1) / 2 - n[0] * g / 2, (y0 + y1) / 2, (z0 + z1) / 2 - n[1] * g / 2)
-    CASCO[z].append((c, (L, y1 - y0, g), mat, a)); CHOQUE.append((c, (L, y1 - y0, g), a, 0))
+    CHOQUE.append((c, (L, y1 - y0, g), a, 0))
+    if not peldanos:
+        CASCO[z].append((c, (L, y1 - y0, g), mat, a)); return
+    h, p = (z1 - z0) / peldanos, (x1 - x0) / peldanos
+    for i in range(peldanos):
+        x, t = x0 + p * i, z0 + h * (i + .5)
+        caja(z, x, x + p, y0, y1, max(z0 - 5, t - 40), t, mat, choca=False)
+        caja(z, x, x + 4, y0, y1, t, t + .6, 'Mostaza', choca=False)
+    CASCO[z].append(((c[0] - n[0] * 34, c[1], c[2] - n[1] * 34), (L - 60, y1 - y0 + 24, 20), 'Metal', a))   # vientre
 
 
 def poner(t, x, y, yaw=0, z=0, e=1.0):
@@ -137,7 +145,10 @@ for i in range(5):
 muro(P, 'x', -1200, -1700, 1700, 0, A_P, 'Pared', huecos=[(-690, 690, 430)])
 muro(P, 'y', -1700, -1200, 2000, 0, A_P, 'Pared', huecos=[(15, 785, 430)])
 muro(P, 'y', 1700, -1200, 2000, 0, A_P, 'Pared', huecos=[(15, 785, 430)])
-muro(P, 'x', 2000, -1700, 1700, 0, A_P, 'Pared', huecos=[(-285, 285, 360)])
+# La puerta de personal mide 280 x 355: el hueco es de su medida, con marco, y no queda paso a los lados ni por arriba.
+muro(P, 'x', 2000, -1700, 1700, 0, A_P, 'Pared', huecos=[(-142, 142, 356)])
+for s in (-1, 1): caja(P, 1978, 2022, min(s * 141, s * 162), max(s * 141, s * 162), 0, 372, 'Metal')
+caja(P, 1978, 2022, -162, 162, 356, 372, 'Metal')
 B = 480                                  # altura del balcón
 for s in (-1, 1):
     y0, y1 = sorted((s * 1200, s * 1685))
@@ -145,7 +156,7 @@ for s in (-1, 1):
     caja(P, -1185, 1985, min(s * 1190, s * 1204), max(s * 1190, s * 1204), B - 60, B + 4, 'Rojo', choca=False)
     y0, y1 = sorted((s * 960, s * 1200))
     caja(P, 0, 260, y0, y1, B - 40, B, 'Terrazo')
-    rampa(P, -900, 0, y0, y1, 0, B, 'Escalera')
+    rampa(P, -900, 0, y0, y1, 0, B, 'Escalera', peldanos=36)
     for x in (-600, 1300):
         poner('Columna', x, s * 1240, 0)
     # barandas: tramos sin la llegada de la escalera ni el puente
@@ -155,6 +166,7 @@ for s in (-1, 1):
     for q in (960, 1190):                # costados de la escalera
         y = s * q; L, a = math.hypot(900, B), math.degrees(math.atan2(B, 900))
         c = (-450, y + s * 5, B / 2 + 45); CASCO[P].append((c, (L, 10, 90), 'Baranda', a)); CHOQUE.append((c, (L, 10, 90), a, 0))
+        CASCO[P].append(((c[0], c[1], c[2] + 54), (L, 18, 9), 'Goma', a)); CASCO[P].append(((c[0], c[1], c[2] - 66), (L, 22, 62), 'Metal', a))   # pasamanos y faldón
 caja(P, 1550, 1985, -1200, 1200, B - 40, B, 'Terrazo'); caja(P, 1550, 1560, -1200, 1200, B, B + 100, 'Baranda')
 for i in range(20):                      # fuente: vaso en 20 lados
     a = math.tau * i / 20
@@ -163,7 +175,7 @@ CHOQUE.append(((400, 0, 200), (110, 110, 400), 0, 0)); PROPS.append(('Fuente', 4
 poner('Info', -640, -620, 0)
 for x, y, g in ((-650, 620, 90), (1150, 700, 90), (1150, -700, -90), (1250, 0, 180)):
     poner('Banca', x, y, g)
-for x, y in ((-950, 420), (1700, 900), (1700, -900), (900, 1000), (900, -1000)):
+for x, y in ((-890, 430), (1700, 900), (1700, -900), (900, 1000), (900, -1000)):
     poner('Maceta', x, y, AZ.uniform(0, 360))
 poner('Basurero', -950, -300); poner('Basurero', 1500, 480)
 poner('Expendedora', -1900, 640, -90); poner('Expendedora', -1770, 640, -90)
@@ -180,6 +192,13 @@ for i, (x, y, e) in enumerate([(-700, 0, 1), (-700, -900, 0), (-700, 900, 2), (1
     luz(x, y, 990, 2, e, 1)
 for x, y, e in ((-800, -1450, 2), (400, -1450, 1), (1500, -1450, 0), (-800, 1450, 0), (400, 1450, 2), (1500, 1450, 1)):
     luz(x, y, 436, 0, e, 1)
+# segundo piso: locales con la persiana echada y algo que llevarse
+for s in (-1, 1):
+    for x0 in (-1000, -250, 900):
+        a, b = sorted((s * 1678, s * 1686)); caja(P, x0, x0 + 560, a, b, B + 8, B + 320, 'Chapa', choca=False)
+        a, b = sorted((s * 1664, s * 1686)); caja(P, x0 - 16, x0 + 576, a, b, B + 320, B + 372, ('Rojo', 'Teal', 'Mostaza')[(x0 // 50 + s) % 3], choca=False)
+        for x in (x0 - 16, x0 + 560): caja(P, x, x + 16, a, b, B, B + 320, 'Metal', choca=False)
+BOTIN += [(-1080, -1380, B + 40, 3), (1750, -1560, B + 40, 2), (1800, 150, B + 40, 3), (-900, 1400, B + 40, 1), (1000, 1420, B + 40, 0)]
 LINTERNAS += [(-1290, -560, 0), (1750, 1450, B), (-1050, -1450, B)]
 
 # ---------------------------------------------------------------- alas
@@ -414,12 +433,16 @@ for x, y, g in ((-2150, -689, 90), (-1550, -689, 90), (-2250, 689, -90), (-1480,
 # ---------------------------------------------------------------- rutas de la horda
 nodo('ext', -3300, 0); nodo('ext2', -4600, 1300); nodo('ext3', -4600, -1300); nodo('vest', -1800, 0); nodo('ent', -1000, 0)
 nodo('po', -150, -650); nodo('pe', -150, 650); nodo('pn', 1150, -450); nodo('pn2', 1150, 450); nodo('n', 1600, 100); nodo('po2', 400, -850); nodo('pe2', 400, 850)
+for n, s in (('o', -1), ('e', 1)):      # escaleras y segundo piso
+    nodo('s0' + n, -1120, s * 1080); nodo('s1' + n, -880, s * 1080, 14); nodo('s2' + n, -10, s * 1080, B - 4); nodo('s3' + n, 130, s * 1080, B); nodo('s4' + n, 130, s * 1400, B); nodo('s5' + n, 1680, s * 1400, B)
+nodo('s6', 1680, 0, B)
 nodo('doe', 250, -1700); nodo('dee', 250, 1700)
 for i, y in enumerate((-2700, -3600, -4500, -5400, -6300, -7100)): nodo('w%d' % i, 200, y)
 for i, y in enumerate((2700, 3600, 4500, 5150)): nodo('e%d' % i, 600, y)
 nodo('sup2', 1700, 7300); nodo('com2', 1700, 7000); nodo('com3', 700, 6900)
 une('ext2', 'ext', 'vest', 'ent', 'po', 'po2', 'doe', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5'); une('ext3', 'ext'); une('ent', 'pe', 'pe2', 'dee', 'e0', 'e1', 'e2', 'e3'); une('po2', 'pn', 'n', 'pn2', 'pe2'); une('pn', 'pn2')
 for n, i in ((0, 0), (1, 2), (2, 4), (3, 0), (4, 2), (5, 4)): une('w%d' % i, 'L%dp' % n, 'L%dd' % n)
+une('ent', 's0o', 's1o', 's2o', 's3o', 's4o', 's5o', 's6', 's5e', 's4e', 's3e', 's2e', 's1e', 's0e', 'ent')
 une('w5', 'L6p', 'L6d')
 for n, i in ((7, 0), (8, 2), (9, 0), (10, 2)): une('e%d' % i, 'L%dp' % n, 'L%dd' % n)
 une('e3', 'L11p', 'L11d'); une('L11p', 'com3', 'L12p', 'L12d'); une('com3', 'com2', 'sup2')

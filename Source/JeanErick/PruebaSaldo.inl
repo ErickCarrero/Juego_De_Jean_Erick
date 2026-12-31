@@ -3,6 +3,7 @@
 // -SinMenu -PruebaSaldo -UserDir=<perfil nuevo>: despega hacia Ganga, revisa el plano, fotografia el centro comercial con y sin
 // linterna, prueba maniquies, ofertas, linterna, cajas, televisor, olla, captura, carro, almacen, Gerente y montacargas, vuelve,
 // vende y baja otra vez. Fotos en Saved/Saldo. Busca SALDO_QA y SALDO_FIN ok=1. Con -SoloFotos termina tras las fotos.
+// Con -Recorrido, en su lugar: anda de verdad, sin saltar de un sitio a otro, por rampa, escaleras y segundo piso, y empuja puerta y muebles.
 // Con -Elenco, en su lugar: los cinco personajes a oscuras, con linterna y bajo una lampara que parpadea, y una muerte.
 void ANaveTiendaBlockout::PrepararSaldoQA()
 {
@@ -71,6 +72,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 		case 3: if(Reloj<4) break;
 			Nota(TEXT("reparto"),S->RecursosVeta.Num()>30 && S->Vivos()>25,FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
 			Nota(TEXT("a_oscuras"),G->Linternas==0);
+			if(FParse::Param(FCommandLine::Get(),TEXT("Recorrido"))) { S->ForzarQA(0); AEnemigoJE::bTodosQuietos=true; E->Paso=40; E->Desde=Ahora; E->N=E->M=0; break; }
 			if(FParse::Param(FCommandLine::Get(),TEXT("Elenco"))) { E->Paso=30; E->Desde=Ahora; E->N=E->M=0; E->Vida=9.f; break; }
 			Sigue(); break;
 		// Fotos: primero sin linterna y luego con ella.
@@ -323,10 +325,41 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			if(E->Sub==1) { Foto(FString::Printf(TEXT("%s_%s"),Sitios[E->M].N,Quien[E->N])); E->Sub=2; }
 			if(Reloj<(E->M==4 ? 4.2 : 1.4)) break;
 			const bool Juntos=CMax-CMin<.02f;
-			const bool Bien=Juntos && (E->M==0 ? CMax<.25f : E->M==4 ? E->P0.X-E->Vida>.2 : true);
+			const bool Bien=Juntos && (E->M==0 ? CMax<.03f : E->M==4 ? E->P0.X-E->Vida>.2 : true);
 			Nota(*FString::Printf(TEXT("claridad_%s_%s"),Quien[E->N],Sitios[E->M].N),Bien,X+FString::Printf(TEXT(" desde=%.2f hasta=%.2f"),E->Vida,E->P0.X));
 			E->Sub=0; E->Desde=Ahora; if(++E->M>=5) { E->M=0; ++E->N; }
 			break;
+		}
+		// Recorrido: N tramo, M punto. Los que tienen que llegar llegan andando; los demas empujan contra algo que debe parar.
+		case 40:
+		{
+			struct FTramo { const TCHAR* N; bool bLlega; TArray<FVector> Ruta; };
+			const double B=480,F=-450;
+			static const TArray<FTramo> Tramos={
+				{TEXT("puerta_centro"),false,{{1800,0,0},{2300,0,0}}},{TEXT("puerta_canto_izq"),false,{{1850,-140,0},{2300,-140,0}}},{TEXT("puerta_canto_der"),false,{{1850,140,0},{2300,140,0}}},
+				{TEXT("puerta_lado_izq"),false,{{1850,-215,0},{2300,-215,0}}},{TEXT("puerta_lado_der"),false,{{1850,215,0},{2300,215,0}}},{TEXT("puerta_borde_izq"),false,{{1850,-280,0},{2300,-280,0}}},{TEXT("puerta_borde_der"),false,{{1850,280,0},{2300,280,0}}},
+				{TEXT("rampa_baja"),true,{{2300,0,0},{2900,0,0},{3500,0,-223},{4400,0,F}}},{TEXT("rampa_sube"),true,{{4400,120,F},{3500,120,-223},{2300,120,0}}},{TEXT("rampa_orilla"),true,{{2500,-240,0},{4300,-240,F},{2500,-240,0}}},
+				{TEXT("escalera_moda"),true,{{-1120,-1080,0},{-450,-1080,240},{130,-1080,B},{130,-1400,B}}},{TEXT("segundo_piso"),true,{{130,-1400,B},{1680,-1400,B},{1680,1400,B},{130,1400,B},{-900,1300,B}}},
+				{TEXT("escalera_comidas_baja"),true,{{130,1400,B},{130,1080,B},{-450,1080,240},{-1120,1080,0}}},{TEXT("escalera_comidas"),true,{{-1120,1080,0},{-450,1080,240},{130,1080,B},{130,1400,B}}},{TEXT("escalera_moda_baja"),true,{{130,-1400,B},{130,-1080,B},{-1120,-1080,0}}},
+				{TEXT("baranda"),false,{{-600,-1400,B},{-600,-1000,B}}},{TEXT("costado_escalera"),false,{{-300,-700,0},{-300,-1200,0}}},{TEXT("vitrina"),false,{{200,-3200,0},{-300,-3200,0}}},{TEXT("gondola"),false,{{-790,8500,0},{-1100,8500,0}}},
+				{TEXT("estanteria"),false,{{4600,-1950,F},{4600,-2350,F}}},{TEXT("auto"),false,{{-7510,-2850,0},{-7510,-3300,0}}},{TEXT("fuente"),false,{{-150,60,0},{400,60,0}}},{TEXT("hongo_grande"),false,{{-7300,2600,0},{-7300,2850,0}}},{TEXT("mostrador"),false,{{-1050,-2300,0},{-1300,-2300,0}}},{TEXT("tabique"),false,{{-800,-7650,0},{-800,-8000,0}}}};
+			if(E->N>=Tramos.Num()) { Fin(TEXT("recorrido")); break; }
+			const FTramo& Tr=Tramos[E->N];
+			const FVector Pies=Local(P)-FVector(0,0,P->GetSimpleCollisionHalfHeight());
+			if(E->Sub==0) { const FVector D=Tr.Ruta[1]-Tr.Ruta[0]; Nota(*FString::Printf(TEXT("sitio_%s"),Tr.N),Pon(Tr.Ruta[0],D.Rotation().Yaw,-10)); E->M=1; E->Sub=1; E->Desde=Ahora; E->Aux=0; break; }
+			if(Reloj<.7) break;
+			const FVector Meta=Tr.Ruta[E->M],Falta=Meta-Pies;
+			const FVector Hacia=M.TransformVectorNoScale(FVector(Falta.X,Falta.Y,0)).GetSafeNormal();
+			PC->SetControlRotation(FRotator(-10,Hacia.Rotation().Yaw,0));
+			P->AddMovementInput(Hacia,1.f);
+			// A media marcha, una foto de lo que se ve bajo los pies.
+			if(E->Aux==0 && Reloj>(Tr.bLlega ? 2.2 : 1.6)) { E->Aux=1; Foto(FString::Printf(TEXT("90_%s"),Tr.N)); }
+			const bool Ahi=Falta.Size2D()<(E->M+1<Tr.Ruta.Num() ? 60 : 45) && FMath::Abs(Falta.Z)<45;
+			if(Ahi && E->M+1<Tr.Ruta.Num()) { ++E->M; break; }
+			if(!Ahi && Reloj<(Tr.bLlega ? 30. : 2.6)) break;
+			if(!E->Aux) Foto(FString::Printf(TEXT("90_%s"),Tr.N));
+			Nota(Tr.N,Ahi==Tr.bLlega,FString::Printf(TEXT("pies=%s punto=%d/%d t=%.1f"),*Pies.ToCompactString(),E->M,Tr.Ruta.Num()-1,Reloj));
+			++E->N; E->Sub=0; E->Desde=Ahora; break;
 		}
 		// Muere a oscuras y vuelve a la nave; alli tiene que verse como siempre.
 		case 31:

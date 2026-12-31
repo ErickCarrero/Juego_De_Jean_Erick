@@ -44,7 +44,7 @@
 static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),.3f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
-static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.05f,TEXT("Saldo Final: claridad minima de los personajes a oscuras (1 = como en los demas sitios)"));
+static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.003f,TEXT("Saldo Final: lo que se ve de un personaje a oscuras (0 = nada, 1 = como en los demas sitios)"));
 static TAutoConsoleVariable<float> ReboteSaldo(TEXT("je.Saldo.Rebote"),14.f,TEXT("Saldo Final: luz suave alrededor de quien lleva linterna (candelas)"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
 
@@ -360,7 +360,8 @@ int32 APlanetaSaldo::NodoCercano(const FVector& Mundo) const
 	int32 Mejor=0;
 	double D=TNumericLimits<double>::Max();
 	for(int32 I=0;I<NumNodosSaldo;++I)
-		if(const double N=FVector::DistSquared2D(P,AVec(PlanoSaldo::Nodos[I])); N<D)
+		// El segundo piso esta encima de los pasillos: solo valen los nodos de la misma altura.
+		if(const double N=FVector::DistSquared2D(P,AVec(PlanoSaldo::Nodos[I])); N<D && FMath::Abs(P.Z-PlanoSaldo::Nodos[I].Z)<300.)
 		{
 			// Dentro de una tienda el nodo del pasillo puede estar mas cerca, pero hay una pared en medio.
 			FHitResult H;
@@ -897,7 +898,8 @@ float APlanetaSaldo::LuzEn(const APawn* P) const
 }
 void APlanetaSaldo::SombrearPersonajes(float Dt)
 {
-	static const FName Claridad(TEXT("Claridad")),Curva(TEXT("Curva")),NieblaVado(TEXT("M_VadoNiebla"));
+	// Penumbra (Tools/Penumbra.py) multiplica la luz final de toda la pintura: cuerpo, contorno, lineas encendidas, dagas, rayos y llamas.
+	static const FName Penumbra(TEXT("Penumbra"));
 	const float Minimo=FMath::Clamp(PersonajeSaldo.GetValueOnGameThread(),0.f,1.f);
 	for(auto It=Claridades.CreateIterator();It;++It) if(!It.Key().IsValid()) It.RemoveCurrent();
 	for(UKitFilo* K:UKitFilo::Kits())
@@ -911,7 +913,7 @@ void APlanetaSaldo::SombrearPersonajes(float Dt)
 		float C=1.f;
 		if(Aqui)
 		{
-			const float Meta=FMath::Lerp(Minimo,1.f,FMath::Sqrt(FMath::Clamp(LuzEn(P)/14.f,0.f,1.f)));
+			const float Meta=FMath::Lerp(Minimo,1.f,FMath::Pow(FMath::Clamp(LuzEn(P)/14.f,0.f,1.f),.8f));
 			C=Nivel ? FMath::FInterpTo(*Nivel,Meta,Dt,11.f) : Meta;
 			Claridades.Add(K,C);
 		}
@@ -920,36 +922,29 @@ void APlanetaSaldo::SombrearPersonajes(float Dt)
 		for(auto* Malla:Mallas) for(int32 I=0;I<Malla->GetNumMaterials();++I)
 		{
 			auto* Mat=Malla->GetMaterial(I);
-			float Pintado=1.f;
-			// Los que si reciben la luz del escenario ya se oscurecen solos. Llamas y rayos son luz: siguen encendidos.
-			if(!Mat || !Mat->GetShadingModels().IsUnlit()) continue;
-			// La niebla de Vado no tiene claridad: se baja su luz final, con el mismo exponente que lleva la pintura.
-			const bool Niebla=Mat->GetBaseMaterial()->GetFName()==NieblaVado;
-			const FName Parametro=Niebla ? Curva : Claridad;
-			if(!Mat->GetScalarParameterValue(Parametro,Pintado)) continue;
+			float Antes=1.f;
+			// Los que si reciben la luz del escenario no la llevan: ya se oscurecen solos.
+			if(!Mat || !Mat->GetScalarParameterValue(Penumbra,Antes) || FMath::IsNearlyEqual(Antes,C,1e-4f)) continue;
 			auto* Vivo=Cast<UMaterialInstanceDynamic>(Mat);
 			if(!Vivo) Vivo=Malla->CreateDynamicMaterialInstance(I,Mat);
-			if(!Vivo) continue;
-			if(Vivo->Parent) Vivo->Parent->GetScalarParameterValue(Parametro,Pintado);
-			Vivo->SetScalarParameterValue(Parametro,Pintado*(Niebla ? FMath::Pow(C,.79f) : C));
+			if(Vivo) Vivo->SetScalarParameterValue(Penumbra,C);
 		}
 	}
 }
 #if !UE_BUILD_SHIPPING
 FString APlanetaSaldo::ClaridadQA(const APawn* P,float& Min,float& Max)
 {
-	// Claridad puesta frente a la pintada, en todas las piezas, y que brilla sin tenerla.
+	// Penumbra puesta en todas las piezas, y que brilla sin tenerla.
 	Min=1e6f; Max=-1.f; int32 N=0; TSet<FString> Sueltos;
 	TInlineComponentArray<UMeshComponent*> Mallas(P);
 	for(auto* C:Mallas) if(C->IsVisible()) for(int32 I=0;I<C->GetNumMaterials();++I)
 	{
-		auto* Mat=C->GetMaterial(I); float V=0.f,Pintado=1.f;
+		auto* Mat=C->GetMaterial(I); float V=0.f;
 		if(!Mat || !Mat->GetShadingModels().IsUnlit()) continue;
-		if(!Mat->GetScalarParameterValue(FName(TEXT("Claridad")),V)) { Sueltos.Add(Mat->GetBaseMaterial()->GetName()); continue; }
-		if(const auto* Vivo=Cast<UMaterialInstanceDynamic>(Mat)) Vivo->Parent->GetScalarParameterValue(FName(TEXT("Claridad")),Pintado); else Pintado=V;
-		V/=FMath::Max(.001f,Pintado); Min=FMath::Min(Min,V); Max=FMath::Max(Max,V); ++N;
+		if(!Mat->GetScalarParameterValue(FName(TEXT("Penumbra")),V)) { Sueltos.Add(Mat->GetBaseMaterial()->GetName()); continue; }
+		Min=FMath::Min(Min,V); Max=FMath::Max(Max,V); ++N;
 	}
-	return FString::Printf(TEXT("piezas=%d min=%.2f max=%.2f sin_claridad=%s"),N,Min,Max,*FString::Join(Sueltos,TEXT(",")));
+	return FString::Printf(TEXT("piezas=%d min=%.3f max=%.3f sin_penumbra=%s"),N,Min,Max,*FString::Join(Sueltos,TEXT(",")));
 }
 FVector APlanetaSaldo::ParpadeoQA() const
 {
@@ -1066,14 +1061,6 @@ void APlanetaSaldo::Mostrar(float Dt)
 		const float Base=(Z.Clase==0 ? 260.f : Z.Clase==1 ? 620.f : 1500.f)*(Z.Zona==4 ? 1.25f : 1.f)*Fuerza;
 		Lamparas[I]->SetIntensity(Base*(Z.Estado==2 ? Falla(FVector(Z.X,Z.Y,0),Tiempo) : .94f+.06f*FMath::Sin(Tiempo*31.f+I)));
 	}
-	if(!LuzVecina)
-	{
-		// Un resto de luz alrededor de la camara: lo justo para no chocar a ciegas.
-		LuzVecina=Punto(FVector::ZeroVector,FLinearColor(.4f,.58f,.9f),0.f,520.f);
-		LuzVecina->SetSpecularScale(0.f);
-	}
-	if(const APawn* Yo=PC->GetPawn()) { LuzVecina->SetWorldLocation(Yo->GetActorLocation()+FVector(0,0,70)); LuzVecina->SetIntensity(1.6f); }
-
 	if(!E) return;
 	for(int32 I=0;I<Linternas.Num();++I)
 	{
