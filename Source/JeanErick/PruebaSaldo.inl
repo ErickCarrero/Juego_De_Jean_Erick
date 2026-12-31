@@ -118,7 +118,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 				for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && C->Variante()==Tipos[E->N] && Local(C.Get()).X>-2300) { E->C=C; break; }
 				if(!E->C.IsValid()) { Nota(TEXT("cliente"),false,FString::FromInt(E->N)); ++E->N; break; }
 				Pon(FVector(-600,-900,0),0);
-				E->C->SetActorLocation(M.TransformPosition(FVector(-140,-900,3)));
+				E->C->SetActorLocation(M.TransformPosition(FVector(-140,-900,3))); E->C->SetActorRotation((P->GetActorLocation()-E->C->GetActorLocation()).GetSafeNormal2D().Rotation()); // de cara: de espaldas no lo veria
 				E->Vida=K->GolpesRecibidos; E->Aux=Ahora; E->Sub=1; break;
 			}
 			if(E->Sub==1 && E->C.IsValid()) PC->SetControlRotation((E->C->GetActorLocation()+FVector(0,0,60)-P->GetActorLocation()).Rotation());

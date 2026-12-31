@@ -70,7 +70,7 @@ bool AExploradorVeta::ProbarSaldoRed(float Hora)
 	auto Volar=[&](uint8 Destino,const TCHAR* N){ Pon(this,Base->PosicionConsolaCentral()+FVector(-210,85,100),0); Llegada=0; Cruzar(1,true,Destino); Nota(N,SegundosViaje>0,FString::Printf(TEXT("zonas=%d,%d"),ZonaRed,Otro->ZonaRed)); };
 	auto Dano=[&](AEnemigoJE* E,float C){ FInfoDanoJE I; I.Cantidad=C; I.Origen=Pos; I.Causante=Cuerpo; E->RecibirDanoJE(I); };
 	auto Curar=[&](){ for(auto* Q:{this,Otro}) if(auto* K=Q->Cuerpo->FindComponentByClass<UKitFilo>(); K && !K->EstaMuerto() && K->VidaActual()<K->VidaMaxima()*.6f) K->FijarVida(K->VidaMaxima()); };
-	if(Paso!=15 && Paso!=16) Curar();
+	if(Otro && Paso!=15 && Paso!=16) Curar(); // al final el invitado ya se ha ido
 	static int32 Cuenta=0; static TWeakObjectPtr<AClienteSaldo> Gran;
 	if(Paso<100 && Reloj>60) { Nota(TEXT("tiempo"),false,FString::FromInt(Paso)); Paso=99; }
 	switch(Paso)
