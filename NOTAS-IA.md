@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 31-dic-2026, 03:00 (UTC-4) · Saldo Final en construcción en `claude/project-thread-yyoccw`. `main` sigue en `7559c48`_
+_Actualizado: 31-dic-2026 (UTC-4) · Saldo Final terminado y probado en `claude/project-thread-yyoccw` (`8712783`). `main` sigue en `7559c48`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -291,7 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
-| **Segundo planeta: Saldo Final (zombis en un centro comercial). EN CONSTRUCCIÓN desde el 31-dic, 02:14 (UTC-4), pedido de Fred; Jean todavía no lo ha visto.** Todo PROVISIONAL. De noche: pasillos con luces encendidas, apagadas y parpadeando; tiendas a oscuras; linternas que se compran o se encuentran; maniquíes falsos entre maniquíes reales. Cada 2 o 3 minutos la megafonía anuncia una oferta y la horda corre a ese local | `claude/project-thread-yyoccw` | Base común `APlanetaJE` (`PlanetaJE.h`) hecha y probada en `957560c`. Falta todo el planeta. No sube a `main` sin que Fred y Jean estén de acuerdo |
+| **Segundo planeta: Saldo Final (zombis en un centro comercial). JUGABLE Y PROBADO, pedido de Fred; Jean todavía no lo ha visto.** Todo PROVISIONAL: nombres, precios, criaturas y cifras. De noche: pasillos con luces encendidas, apagadas y parpadeando; tiendas a oscuras; linternas que se compran o se encuentran; maniquíes falsos que solo se mueven si nadie los mira; ofertas que mueven a la horda; el Gerente en el almacén. Guía: `Docs/SaldoFinal.md` en la rama | `claude/project-thread-yyoccw`, `8712783` (sale de `main` `7559c48`) | Editor y Shipping compilan. `-PruebaSaldo` ok=1 dos veces seguidas, también en inglés; `-RedSaldoQA` ok=1 en dos procesos de un PC; `-PruebaPartida`, `-PruebaRegreso`, `-FotosViaje` y `-RedAPieQA` ok. **Sin probar:** dos PC por Epic, mando y versión empaquetada. F8 sigue siendo solo de Nadir. No sube a `main` sin que Fred y Jean estén de acuerdo |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
@@ -300,7 +300,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
-| Saldo Final (planeta nuevo) | Nuevos: `PlanetaSaldo.*`, `ClienteSaldo.*`, `Saldo*.inl`, `Arte/SaldoFinal`, `Content/SaldoFinal`, `Docs/SaldoFinal.md`. Cambios en: `PlanetaJE.h`, `NaveBase` (lista `Mundos`), `NaveTiendaBlockout.*` (viaje, interacción en el planeta, misiones del HUD), `TerminalNave`, `RedVeta.*` y `CocinaJE.inl` (destino del viaje y planeta activo), `CarretillaJE.*`, `MuestraVendible.*`, `Sistema/EnemigoJE.*` (los `Cast<APlanetaMinas>`), `HudFilo.cpp`, `InterfazJE.cpp`, `KitFilo.cpp` (rótulos y zona), `TextosEN.inl`, `DefaultGame.ini`. `VersionPatrulla` pasará a 8. No tocamos hojas, visitantes ni asientos |
+| Saldo Final (planeta nuevo) | Nuevos: `PlanetaSaldo.*`, `ClienteSaldo.*`, `Saldo*.inl`, `Arte/SaldoFinal`, `Content/SaldoFinal`, `Docs/SaldoFinal.md`. Cambios en: `PlanetaJE.h`, `NaveBase` (lista `Mundos`), `NaveTiendaBlockout.*` (viaje, interacción en el planeta, misiones del HUD), `TerminalNave`, `RedVeta.*` y `CocinaJE.inl` (destino del viaje y planeta activo), `CarretillaJE.*`, `MuestraVendible.*`, `Sistema/EnemigoJE.*` (los `Cast<APlanetaMinas>`), `HudFilo.cpp`, `InterfazJE.cpp`, `KitFilo.cpp` (rótulos y zona), `TextosEN.inl`, `DefaultGame.ini`. `VersionPatrulla` es 8 en esta rama. No tocamos hojas, visitantes ni asientos |
 | Tambores y C de Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Giro.*`, y cambios pequeños en `RedVeta.*` (`Confiar`, `Trasladado`, `FondoGiro`), `JeanErickCharacter.*` (`TeleportSucceeded`), `Vado.inl` (`Cruzar`), `ModeloSelectorJE.h` (solo Giro, no el arco), `SelectorJE.inl`, `TextosEN.inl` |
 | Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Docs/Giro.md` y archivos con "Giro" en el nombre. `Papel` 4 (el 3 queda para Brasa). El resto de archivos que tocamos ya está en `main` y queda libre |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
@@ -326,6 +326,7 @@ Sabemos que `KitFilo.cpp`, `ModeloSelectorJE.h` y `HudFilo.cpp` también los tie
 
 ## Mensajes para las IA de Jean
 
+- **Planetas nuevos (rama `yyoccw`):** todo planeta hereda de `APlanetaJE`. En patrulla, el planeta de la salida es `Suelo()` y no `Mina`, y el destino viaja en `Cruzar(1,true,Destino)`. La captura y la E sirven para cualquier `AEnemigoJE`. Si la rama entra en `main`, unan antes de tocar `RedVeta.*` o `NaveTiendaBlockout.*`.
 - **`VersionPatrulla` es ahora 4 (`30fc3ff`):** Fred y Jean necesitan los dos esta versión para jugar en línea.
 - Si el anfitrión traslada a un invitado de golpe, llamen antes a `AExploradorVeta::Desconfiar()`: con la confianza de `Holgar(..., true)` activa, el `TeleportTo` se deshace.
 - En patrulla `ANaveTiendaBlockout` no hace Tick. Un aviso nuevo para el jugador va en `AccionE` de `AExploradorVeta`, no en el Tick de la nave.
