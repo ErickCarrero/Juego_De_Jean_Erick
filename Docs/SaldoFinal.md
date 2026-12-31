@@ -33,7 +33,8 @@ Cada bajada desde la segunda reparte todo de nuevo. En patrulla, el carro conser
 
 Variables para ajustar: `je.Saldo.Exposicion`, `je.Saldo.Luz`, `je.Saldo.Linterna`, `je.Saldo.Rebote` y `je.Saldo.Sombras`.
 El dibujo de los personajes lleva su propia luz y no recibe la del escenario. Aquí `SombrearPersonajes` baja su `Claridad` según las
-lámparas y linternas que los alcanzan. El mínimo a oscuras es `je.Saldo.Personaje`.
+lámparas y linternas que los alcanzan. El mínimo a oscuras es `je.Saldo.Personaje`. Las llamas de Brasa, los rayos de Giro y la cuerda de Archer son luz y
+siguen encendidos. `TaparLoAjeno` deja de dibujar Nadir, cuyo cielo de día asomaba sobre el estacionamiento.
 El arte se regenera como explica [Arte/SaldoFinal](../Arte/SaldoFinal/LEEME.md).
 
 ## Pruebas
@@ -42,6 +43,7 @@ El arte se regenera como explica [Arte/SaldoFinal](../Arte/SaldoFinal/LEEME.md).
 |---|---|---|
 | `-SinMenu -PruebaSaldo -UserDir=<perfil nuevo>` | La vuelta completa en solitario, con fotos | `SALDO_AUDITA_FIN`, `SALDO_QA`, `SALDO_FIN ok=1`, fotos en `Saved/Saldo` |
 | lo mismo con `-SoloFotos` | Solo las vistas del mapa, sin y con linterna | fotos en `Saved/Saldo` |
+| lo mismo con `-Elenco` | Los cinco personajes a oscuras, con linterna y bajo una lámpara que parpadea; muerte y vuelta a la nave | `SALDO_QA claridad_*`, `SALDO_FIN ok=1` |
 | `-RedQA -RedAPieQA -RedSaldoQA -UserDir=<perfil>` en los dos equipos | Viajes, linternas, botín, puerta, Gerente, caída y regreso entre dos | `SALDO_RED_FIN ok=1` en los dos registros, fotos en `Saved/SaldoRed` |
 
 ## Límites conocidos

@@ -6,6 +6,7 @@
 #include "KitFilo.h"
 #include "MuestraVendible.h"
 #include "NaveExterior.h"
+#include "NaveTiendaBlockout.h"
 #include "RedVeta.h"
 #include "SaldoBotin.h"
 #include "Components/MeshComponent.h"
@@ -43,7 +44,7 @@
 static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),.3f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
-static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.2f,TEXT("Saldo Final: claridad minima de los personajes a oscuras (1 = como en los demas sitios)"));
+static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.05f,TEXT("Saldo Final: claridad minima de los personajes a oscuras (1 = como en los demas sitios)"));
 static TAutoConsoleVariable<float> ReboteSaldo(TEXT("je.Saldo.Rebote"),14.f,TEXT("Saldo Final: luz suave alrededor de quien lleva linterna (candelas)"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
 
@@ -409,6 +410,7 @@ void APlanetaSaldo::BeginPlay()
 void APlanetaSaldo::EndPlay(const EEndPlayReason::Type Motivo)
 {
 	QuitarCielo(false);
+	TaparLoAjeno(false);
 	Super::EndPlay(Motivo);
 }
 
@@ -827,6 +829,22 @@ void APlanetaSaldo::QuitarCielo(bool bSi)
 	}
 }
 
+// Nadir esta en el mismo mundo, a cientos de metros y de dia: de noche asomaba su cielo por encima del estacionamiento.
+// Esta camara deja de dibujar lo que queda fuera; para el otro jugador no cambia nada.
+void APlanetaSaldo::TaparLoAjeno(bool bSi)
+{
+	TArray<TWeakObjectPtr<AActor>> Nuevos;
+	if(bSi) for(TActorIterator<AActor> It(GetWorld());It;++It)
+		if(*It!=this && It->GetRootComponent() && !It->IsA<ANaveTiendaBlockout>() && !It->IsA<APawn>() && !Contiene(It->GetActorLocation())) Nuevos.Add(*It);
+	if(auto* PC=GetWorld()->GetFirstPlayerController(); PC && PC->IsLocalController())
+	{
+		for(auto& A:Ajenos) if(A.IsValid()) PC->HiddenActors.RemoveSwap(A.Get());
+		PC->HiddenActors.RemoveAllSwap([](const auto& A){ return !IsValid(A); });
+		for(auto& A:Nuevos) PC->HiddenActors.Add(A.Get());
+	}
+	Ajenos=MoveTemp(Nuevos);
+}
+
 void APlanetaSaldo::Ambientar(bool bSi)
 {
 	if(bDentro==bSi) return;
@@ -836,7 +854,7 @@ void APlanetaSaldo::Ambientar(bool bSi)
 	for(auto& C:Neones) C->SetVisibility(bSi);
 	for(auto& C:Rellenos) C->SetVisibility(bSi);
 	if(!bSi) for(auto& C:Lamparas) C->SetVisibility(false);
-	if(!bSi) QuitarCielo(false);
+	if(!bSi) { QuitarCielo(false); TaparLoAjeno(false); }
 	Revisar=0.f;
 	UE_LOG(LogTemp,Display,TEXT("SALDO_NOCHE activa=%d"),bSi);
 }
@@ -879,7 +897,7 @@ float APlanetaSaldo::LuzEn(const APawn* P) const
 }
 void APlanetaSaldo::SombrearPersonajes(float Dt)
 {
-	static const FName Parametro(TEXT("Claridad"));
+	static const FName Claridad(TEXT("Claridad")),Curva(TEXT("Curva")),NieblaVado(TEXT("M_VadoNiebla"));
 	const float Minimo=FMath::Clamp(PersonajeSaldo.GetValueOnGameThread(),0.f,1.f);
 	for(auto It=Claridades.CreateIterator();It;++It) if(!It.Key().IsValid()) It.RemoveCurrent();
 	for(UKitFilo* K:UKitFilo::Kits())
@@ -903,16 +921,42 @@ void APlanetaSaldo::SombrearPersonajes(float Dt)
 		{
 			auto* Mat=Malla->GetMaterial(I);
 			float Pintado=1.f;
-			// Los que si reciben la luz del escenario ya se oscurecen solos.
-			if(!Mat || !Mat->GetShadingModels().IsUnlit() || !Mat->GetScalarParameterValue(Parametro,Pintado)) continue;
+			// Los que si reciben la luz del escenario ya se oscurecen solos. Llamas y rayos son luz: siguen encendidos.
+			if(!Mat || !Mat->GetShadingModels().IsUnlit()) continue;
+			// La niebla de Vado no tiene claridad: se baja su luz final, con el mismo exponente que lleva la pintura.
+			const bool Niebla=Mat->GetBaseMaterial()->GetFName()==NieblaVado;
+			const FName Parametro=Niebla ? Curva : Claridad;
+			if(!Mat->GetScalarParameterValue(Parametro,Pintado)) continue;
 			auto* Vivo=Cast<UMaterialInstanceDynamic>(Mat);
 			if(!Vivo) Vivo=Malla->CreateDynamicMaterialInstance(I,Mat);
 			if(!Vivo) continue;
 			if(Vivo->Parent) Vivo->Parent->GetScalarParameterValue(Parametro,Pintado);
-			Vivo->SetScalarParameterValue(Parametro,Pintado*C);
+			Vivo->SetScalarParameterValue(Parametro,Pintado*(Niebla ? FMath::Pow(C,.79f) : C));
 		}
 	}
 }
+#if !UE_BUILD_SHIPPING
+FString APlanetaSaldo::ClaridadQA(const APawn* P,float& Min,float& Max)
+{
+	// Claridad puesta frente a la pintada, en todas las piezas, y que brilla sin tenerla.
+	Min=1e6f; Max=-1.f; int32 N=0; TSet<FString> Sueltos;
+	TInlineComponentArray<UMeshComponent*> Mallas(P);
+	for(auto* C:Mallas) if(C->IsVisible()) for(int32 I=0;I<C->GetNumMaterials();++I)
+	{
+		auto* Mat=C->GetMaterial(I); float V=0.f,Pintado=1.f;
+		if(!Mat || !Mat->GetShadingModels().IsUnlit()) continue;
+		if(!Mat->GetScalarParameterValue(FName(TEXT("Claridad")),V)) { Sueltos.Add(Mat->GetBaseMaterial()->GetName()); continue; }
+		if(const auto* Vivo=Cast<UMaterialInstanceDynamic>(Mat)) Vivo->Parent->GetScalarParameterValue(FName(TEXT("Claridad")),Pintado); else Pintado=V;
+		V/=FMath::Max(.001f,Pintado); Min=FMath::Min(Min,V); Max=FMath::Max(Max,V); ++N;
+	}
+	return FString::Printf(TEXT("piezas=%d min=%.2f max=%.2f sin_claridad=%s"),N,Min,Max,*FString::Join(Sueltos,TEXT(",")));
+}
+FVector APlanetaSaldo::ParpadeoQA() const
+{
+	for(int32 I=0;I<Lamparas.Num();++I) if(PlanoSaldo::Luces[I].Estado==2 && PlanoSaldo::Luces[I].Clase==0) return FVector(PlanoSaldo::Luces[I].X,PlanoSaldo::Luces[I].Y,0);
+	return FVector::ZeroVector;
+}
+#endif
 void APlanetaSaldo::LlevarLinternas()
 {
 	const auto* E=Estado();
@@ -1002,6 +1046,7 @@ void APlanetaSaldo::Mostrar(float Dt)
 		PonerIdioma();
 		Ambiente->Settings.AutoExposureMinBrightness=Ambiente->Settings.AutoExposureMaxBrightness=ExposicionSaldo.GetValueOnGameThread();
 		// Solo alumbra lo que esta cerca, y solo lo mas cercano proyecta sombra.
+		TaparLoAjeno(true);
 		const bool Sombras=SombrasSaldo.GetValueOnGameThread()!=0;
 		for(int32 I=0;I<Lamparas.Num();++I)
 		{
@@ -1283,6 +1328,7 @@ void APlanetaSaldo::ForzarQA(int32 Que)
 	if(Que>=10 && Que<10+NumLocalesSaldo) AnunciarOferta(Que-10);
 	if(Que==2) FinFase=Tiempo;
 	if(Que==3) FinFase=Tiempo+900.f;
+	if(Que==4) E->Linternas=0;
 	E->ForceNetUpdate();
 }
 int32 APlanetaSaldo::Vivos() const { int32 N=0; for(auto& C:Clientes) if(C.IsValid() && C->EstaVivo()) ++N; return N; }

@@ -3,6 +3,7 @@
 // -SinMenu -PruebaSaldo -UserDir=<perfil nuevo>: despega hacia Ganga, revisa el plano, fotografia el centro comercial con y sin
 // linterna, prueba maniquies, ofertas, linterna, cajas, televisor, olla, captura, carro, almacen, Gerente y montacargas, vuelve,
 // vende y baja otra vez. Fotos en Saved/Saldo. Busca SALDO_QA y SALDO_FIN ok=1. Con -SoloFotos termina tras las fotos.
+// Con -Elenco, en su lugar: los cinco personajes a oscuras, con linterna y bajo una lampara que parpadea, y una muerte.
 void ANaveTiendaBlockout::PrepararSaldoQA()
 {
 	const FString Cmd=FCommandLine::Get();
@@ -51,6 +52,8 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 		static const FVista Vistas[]={{TEXT("01_llegada"),-4345,205,0,0},{TEXT("02_estacionamiento"),-6900,1500,0,-20},{TEXT("03_entrada"),-2700,0,0,0},{TEXT("04_plaza"),-1500,300,0,-15},
 			{TEXT("05_pasillo_moda"),200,-1900,0,-90},{TEXT("06_pasillo_moda_fondo"),200,-5200,0,-90},{TEXT("07_tienda_trajes"),-700,-2700,0,180},{TEXT("08_tienda_electronica"),1250,-4500,0,0},
 			{TEXT("09_gran_armario"),300,-7600,0,-60},{TEXT("10_pasillo_comidas"),200,2300,0,90},{TEXT("11_patio"),300,5600,0,60},{TEXT("12_super"),300,8700,0,60},{TEXT("13_puerta_almacen"),1100,0,0,0},{TEXT("14_almacen"),4300,0,-450,0},{TEXT("15_arena"),5200,-900,-450,25}};
+		float CMin=1,CMax=1;
+		auto Claro=[&](const TCHAR* N){ const FString X=APlanetaSaldo::ClaridadQA(P,CMin,CMax); Nota(N,CMin>.99f && CMax<1.01f,X); };
 		switch(E->Paso)
 		{
 		case 0: if(Reloj<5) break;
@@ -68,6 +71,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 		case 3: if(Reloj<4) break;
 			Nota(TEXT("reparto"),S->RecursosVeta.Num()>30 && S->Vivos()>25,FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
 			Nota(TEXT("a_oscuras"),G->Linternas==0);
+			if(FParse::Param(FCommandLine::Get(),TEXT("Elenco"))) { E->Paso=30; E->Desde=Ahora; E->N=E->M=0; E->Vida=9.f; break; }
 			Sigue(); break;
 		// Fotos: primero sin linterna y luego con ella.
 		case 4: case 5:
@@ -276,7 +280,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			P->TeleportTo(T->PosicionVentas()+FVector(-150,0,100),FRotator::ZeroRotator);
 			if(T->Cargada.IsValid()) T->Vender(P);
 			Nota(TEXT("venta"),T->Creditos-C0>=260,FString::FromInt(T->Creditos-C0));
-			Foto(TEXT("70_tienda")); Sigue(); break;
+			Claro(TEXT("claridad_tienda")); Foto(TEXT("70_tienda")); Sigue(); break;
 		}
 		case 25: if(Reloj<1.5) break;
 			T->Viajar(PC,P,true); Sigue(); break;
@@ -286,7 +290,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			FString Msg; const bool Si=T->Despegar(ANaveBase::MundoMinas,Msg); Nota(TEXT("a_nadir"),Si,Msg); Sigue(); break;
 		}
 		case 27: if(T->Viajando() || Mundo!=ANaveBase::MundoMinas || Reloj<2) break;
-			Nota(TEXT("nadir"),!APlanetaSaldo::De(P) && T->Planeta->Contiene(P->GetActorLocation())); E->Sub=0; Foto(TEXT("71_nadir")); Sigue(); break;
+			Nota(TEXT("nadir"),!APlanetaSaldo::De(P) && T->Planeta->Contiene(P->GetActorLocation())); Claro(TEXT("claridad_nadir")); E->Sub=0; Foto(TEXT("71_nadir")); Sigue(); break;
 		case 28: if(Reloj<2) break;
 		{
 			P->TeleportTo(T->Planeta->PosicionRampa()+FVector(0,0,100),T->Planeta->GiroLlegada()); T->Interactuar(PC,P);
@@ -299,6 +303,46 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			Nota(TEXT("segunda_noche"),S->RecursosVeta.Num()>30 && S->Vivos()>25 && !G->bPuerta && !G->bJefeVencido && G->bEstrella && G->Linternas==0 && S->CargaPendiente()==0,
 				FString::Printf(TEXT("recursos=%d clientes=%d"),S->RecursosVeta.Num(),S->Vivos()));
 			Fin(TEXT("completo")); break;
+		// Elenco: N personaje, M vista. La ultima vista mide el parpadeo de la lampara.
+		case 30:
+		{
+			static const TCHAR* Quien[]={TEXT("filo"),TEXT("archer"),TEXT("vado"),TEXT("brasa"),TEXT("giro")};
+			static const FVista Sitios[]={{TEXT("07_tienda_trajes_a"),-700,-2700,0,180},{TEXT("14_almacen_a"),4300,0,-450,0},{TEXT("05_pasillo_moda_a"),200,-1900,0,-90},{TEXT("07_tienda_trajes_b"),-700,-2700,0,180},{TEXT("16_parpadeo"),0,0,0,-90}};
+			if(E->N>=5) { S->ForzarQA(4); E->Paso=31; E->Desde=Ahora; E->Sub=0; break; }
+			AEnemigoJE::bTodosQuietos=true; // que nadie estorbe la foto
+			if(E->Sub==0)
+			{
+				if(!K->ElegirPersonaje(E->N)) { if(Reloj>12) { Nota(TEXT("elegir"),false,Quien[E->N]); ++E->N; E->Desde=Ahora; } break; }
+				S->ForzarQA(E->M==3 ? 0 : 4);
+				auto V=Sitios[E->M]; if(E->M==4) { const FVector L=S->ParpadeoQA(); V.X=L.X; V.Y=L.Y; }
+				Pon(FVector(V.X,V.Y,V.Z),V.G); E->Sub=1; E->Desde=Ahora; E->Vida=9.f; E->P0.X=-1.; break;
+			}
+			if(Reloj<1.1) break;
+			const FString X=APlanetaSaldo::ClaridadQA(P,CMin,CMax);
+			E->Vida=FMath::Min(E->Vida,CMin); E->P0.X=FMath::Max(E->P0.X,double(CMax));
+			if(E->Sub==1) { Foto(FString::Printf(TEXT("%s_%s"),Sitios[E->M].N,Quien[E->N])); E->Sub=2; }
+			if(Reloj<(E->M==4 ? 4.2 : 1.4)) break;
+			const bool Juntos=CMax-CMin<.02f;
+			const bool Bien=Juntos && (E->M==0 ? CMax<.25f : E->M==4 ? E->P0.X-E->Vida>.2 : true);
+			Nota(*FString::Printf(TEXT("claridad_%s_%s"),Quien[E->N],Sitios[E->M].N),Bien,X+FString::Printf(TEXT(" desde=%.2f hasta=%.2f"),E->Vida,E->P0.X));
+			E->Sub=0; E->Desde=Ahora; if(++E->M>=5) { E->M=0; ++E->N; }
+			break;
+		}
+		// Muere a oscuras y vuelve a la nave; alli tiene que verse como siempre.
+		case 31:
+			if(E->Sub==0) { if(!K->ElegirPersonaje(0)) break; Pon(FVector(-700,-2700,0),180); E->Sub=1; E->Desde=Ahora; break; }
+			if(E->Sub==1 && Reloj>1.2) { K->RecibirGolpe(nullptr,99999.f,true); if(K->EstaMuerto()) { E->Sub=2; E->Desde=Ahora; } break; }
+			if(E->Sub==2 && Reloj>1 && !K->EstaMuerto()) { E->Sub=3; E->Desde=Ahora; }
+			if(E->Sub==3 && Reloj>1.5)
+			{
+				const bool Aqui=S->Contiene(P->GetActorLocation()); const FString X=APlanetaSaldo::ClaridadQA(P,CMin,CMax);
+				Nota(TEXT("tras_morir"),CMax-CMin<.02f && (Aqui || CMin>.99f),X+FString::Printf(TEXT(" en_saldo=%d"),Aqui));
+				Foto(TEXT("80_tras_morir"));
+				P->TeleportTo(S->PosicionRampa()+FVector(0,0,100),S->GiroLlegada()); if(Aqui) T->Interactuar(PC,P); E->Sub=4; E->Desde=Ahora;
+			}
+			if(E->Sub==4 && Reloj>3.5) { Claro(TEXT("claridad_nave")); Foto(TEXT("81_nave")); E->Sub=5; }
+			if(E->Sub==5 && Reloj>4) Fin(TEXT("elenco"));
+			break;
 		case 100: if(Reloj>1.5){ E->Paso=101; GEngine->Exec(T->GetWorld(),TEXT("quit")); } break;
 		}
 		return E->Paso<101;

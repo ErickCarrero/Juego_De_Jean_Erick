@@ -111,6 +111,8 @@ public:
 	void ForzarQA(int32 Que);
 	void AuditarQA() const;
 	int32 Vivos() const;
+	static FString ClaridadQA(const APawn* P,float& Min,float& Max);
+	FVector ParpadeoQA() const;
 	const TArray<TWeakObjectPtr<AClienteSaldo>>& ListaQA() const { return Clientes; }
 #endif
 
@@ -169,6 +171,8 @@ private:
 	void Mostrar(float Dt);
 	void Ambientar(bool bSi);
 	void QuitarCielo(bool bSi);
+	void TaparLoAjeno(bool bSi);
+	TArray<TWeakObjectPtr<AActor>> Ajenos;
 	void LlevarLinternas();
 	/** Los personajes traen la luz pintada: aqui se oscurecen segun la que haya donde estan. */
 	void SombrearPersonajes(float Dt);
