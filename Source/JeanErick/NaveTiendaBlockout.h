@@ -568,6 +568,8 @@ private:
 	bool PrepararRestauranteQA(APlayerController* PC);
 	/** -PruebaPartida: una vuelta completa jugada con teclas. */
 	void PrepararPartidaQA();
+	/** -PruebaRegreso: segunda bajada al mismo planeta y despegue con carga en la carretilla. */
+	void PrepararRegresoQA();
 	bool PrepararMejorasQA(APlayerController* PC);
 #endif
 	void FotoNave(const FString& Nombre);

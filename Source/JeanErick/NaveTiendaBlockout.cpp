@@ -5937,6 +5937,7 @@ void ANaveTiendaBlockout::BeginPlay()
 	}
 #if !UE_BUILD_SHIPPING
 	PrepararPartidaQA();
+	PrepararRegresoQA();
 #endif
 	if(FParse::Param(FCommandLine::Get(),TEXT("PruebaCierre")))
 	{
@@ -6069,6 +6070,7 @@ void ANaveTiendaBlockout::FotoNave(const FString& Nombre)
 }
 
 #include "PruebaPartida.inl"
+#include "PruebaRegreso.inl"
 #include "FotosPunto.inl"
 
 void ANaveTiendaBlockout::PrepararFotosNave()

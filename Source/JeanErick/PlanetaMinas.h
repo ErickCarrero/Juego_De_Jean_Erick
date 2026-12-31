@@ -101,6 +101,12 @@ public:
 #if !UE_BUILD_SHIPPING
 	void ProbarSondeoTardio(bool Aplicar);
 	void RevisarRepartos();
+	/** Lo repartido ahora mismo, contado en las listas de la mina y en el mundo (para ver duplicados). */
+	struct FRecuentoQA { int32 Repartos=0,Fauna=0,FaunaMundo=0,Recursos=0,RecursosMundo=0,Cofres=0,Abiertos=0; TSet<TWeakObjectPtr<AActor>> Piezas; };
+	FRecuentoQA RecuentoQA() const;
+	/** Deja la mina a medio saquear: quita fauna y un recurso y abre un cofre. */
+	void SaquearQA(int32 Bichos);
+	int32 RepartosQA=0;
 	bool PasoNidoQA(APawn* P,FVector& Destino) const;
 #endif
 	FVector DesfaseGruta() const { return bPozo ? FVector(12500, 0, -3000) : FVector::ZeroVector; }

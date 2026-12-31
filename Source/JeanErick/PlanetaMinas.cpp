@@ -411,9 +411,36 @@ void APlanetaMinas::PrepararExpedicion()
 	Recurso(FVector(9330,200,ZGruta+95),TEXT("Cristal raro"),70,false);
 	Recurso(FVector(9800,-180,ZGruta+95),TEXT("Cristal raro"),70,false);
 	ReiniciarEncuentros();
+#if !UE_BUILD_SHIPPING
+	++RepartosQA;
+#endif
 	UE_LOG(LogTemp, Display, TEXT("VETA9 lista en %s lotes=%d luces=%d monstruos=%d"), *GetActorLocation().ToString(), Lotes.Num(),
 		LucesEmergencia.Num() + LucesFalla.Num() + LucesBio.Num(), Monstruos.Num());
 }
+
+#if !UE_BUILD_SHIPPING
+APlanetaMinas::FRecuentoQA APlanetaMinas::RecuentoQA() const
+{
+	FRecuentoQA R;
+	R.Repartos=RepartosQA;
+	for(const auto& M:Monstruos) if(M.IsValid()) ++R.Fauna;
+	for(const auto& M:RecursosVeta) if(M.IsValid() && !M->bEnJaula && !M->EstaCargada()) ++R.Recursos;
+	for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
+		if(It->GetOwner()==this){ ++R.FaunaMundo; R.Piezas.Add(*It); }
+	for(TActorIterator<AMuestraVendible> It(GetWorld());It;++It)
+		if(It->GetOwner()==this && !It->bEnJaula && !It->EstaCargada()){ ++R.RecursosMundo; R.Piezas.Add(*It); }
+	R.Cofres=Cofres.Num();
+	for(const auto& C:Cofres) if(C.Abierto) ++R.Abiertos;
+	return R;
+}
+
+void APlanetaMinas::SaquearQA(int32 Bichos)
+{
+	for(auto M:Monstruos) if(Bichos>0 && M.IsValid()){ M->Destroy(); --Bichos; }
+	for(auto M:RecursosVeta) if(M.IsValid() && !M->bEnJaula && !M->EstaCargada()){ M->Destroy(); break; }
+	if(!Cofres.IsEmpty()) Cofres[0].Abierto=true;
+}
+#endif
 
 void APlanetaMinas::Armar()
 {
