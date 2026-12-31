@@ -1424,7 +1424,7 @@ void SHudFilo::RefrescarObjetivos()
 			}
 		}
 		if(Yo && Yo->ZonaRed==1 && Equipo)
-			Lista.Add({Equipo->EnPuerto?JE_FORMATO("Destino · %s","Destination · %s",*IdiomaJE::Tr(Equipo->Puerto.IsValid() && Equipo->Puerto->Base.IsValid() ? Equipo->Puerto->Base->NombreMundo(Equipo->Puerto->Base->Rumbo()) : FString(TEXT("Nadir")))):FString(TEXT("Destino · Puerto Dudoso")),false});
+			Lista.Add({Equipo->EnPuerto?JE_FORMATO("Destino · %s","Destination · %s",*IdiomaJE::Tr(Equipo->Puerto.IsValid() ? Equipo->Puerto->NombreRumbo() : FString(TEXT("Nadir")))):FString(TEXT("Destino · Puerto Dudoso")),false});
 		if(Yo && Yo->GuiaCruceta)
 		{
 			for(auto& Objetivo : Lista) Objetivo.Texto=MandoJE::Ayuda(Objetivo.Texto);

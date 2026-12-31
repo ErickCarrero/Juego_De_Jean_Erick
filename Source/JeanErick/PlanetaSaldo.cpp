@@ -1182,7 +1182,7 @@ void APlanetaSaldo::AuditarQA() const
 		FHitResult H;
 		const FVector W=M(P);
 		const bool Suelo=GetWorld()->LineTraceSingleByChannel(H,W+FVector(0,0,120),W-FVector(0,0,90),ECC_Visibility);
-		const bool Choca=GetWorld()->OverlapBlockingTestByObjectType(W+FVector(0,0,Alto+8),FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeCapsule(R,Alto));
+		const bool Choca=GetWorld()->OverlapAnyTestByObjectType(W+FVector(0,0,Alto+8),FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeCapsule(R,Alto));
 		if(!Suelo || Choca) { ++Mal; UE_LOG(LogTemp,Warning,TEXT("SALDO_AUDITA %s mal en %s suelo=%d choca=%d"),Que,*P.ToCompactString(),Suelo,Choca); }
 	};
 	for(const auto& N:PlanoSaldo::Nodos) Mirar(TEXT("nodo"),AVec(N),42,96);

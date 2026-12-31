@@ -272,8 +272,8 @@ int32 AVisitasJE::Elegir(const TArray<int32>& Fuera) const
 #if !UE_BUILD_SHIPPING
 	// -VisitasDe=Marta,Ramón: estos llegan antes que nadie.
 	static TArray<FString> Antes;
-	static bool bLeido = false;
-	if (!bLeido) { bLeido = true; FString L; if (FParse::Value(FCommandLine::Get(), TEXT("VisitasDe="), L, false)) L.ParseIntoArray(Antes, TEXT(",")); }
+	static bool bListaLeida = false;
+	if (!bListaLeida) { bListaLeida = true; FString L; if (FParse::Value(FCommandLine::Get(), TEXT("VisitasDe="), L, false)) L.ParseIntoArray(Antes, TEXT(",")); }
 	for (const FString& N : Antes) for (int32 I : Quedan) if (N == Elenco[I].Nombre) return I;
 #endif
 	return Quedan.Num() ? Quedan[FMath::RandHelper(Quedan.Num())] : FMath::RandHelper(UE_ARRAY_COUNT(Elenco));

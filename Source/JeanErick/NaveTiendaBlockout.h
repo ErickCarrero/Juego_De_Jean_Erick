@@ -432,6 +432,8 @@ private:
 	int32 VentasCiclo = 0, ViajesCiclo = 0, Ciclo = 1;
 	int32 MetaCiclo() const;
 public:
+	/** Nombre del rumbo elegido en la consola, para el HUD de la patrulla. */
+	FString NombreRumbo() const;
 	/** Material del encargo activo, vacío si no hay. */
 	FString MaterialPedido() const { return Contratos.IsValidIndex(ContratoActivo) && !Contratos[ContratoActivo].bCumplido ? Contratos[ContratoActivo].Muestra : FString(); }
 private:

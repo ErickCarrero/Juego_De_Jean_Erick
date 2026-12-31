@@ -51,6 +51,7 @@
 #include "PlanetaMinas.h"
 #include "PlanetaSaldo.h"
 #include "ClienteSaldo.h"
+#include "SaldoBotin.h"
 #include "AracnidoVeta.h"
 #include "MovimientoFilo.h"
 #include "ViajeNave.h"
@@ -5238,10 +5239,10 @@ void ANaveTiendaBlockout::BeginPlay()
 					return N;
 				};
 				FString A,B;
-				int32 Saldo=0;
+				int32 Dinero=0;
 				const int Antes=Contar();
-				Planeta->UsarCofre(P,true,A,B,Saldo);
-				Planeta->UsarCofre(P,true,A,B,Saldo);
+				Planeta->UsarCofre(P,true,A,B,Dinero);
+				Planeta->UsarCofre(P,true,A,B,Dinero);
 				UE_LOG(LogTemp,Display,TEXT("IRIS_QA antes=%d doble=%d"),Antes,Contar());
 				Caminar(false);
 				for(TActorIterator<AMonstruoPrueba> It(GetWorld());It;++It)
@@ -5953,10 +5954,10 @@ void ANaveTiendaBlockout::BeginPlay()
 			const bool Exito=Ciclo==2 && VentasCiclo==0;
 			ViajesCiclo=3;
 			FString Msg;
-			const int32 Saldo=Creditos;
+			const int32 CreditosAntes=Creditos;
 			// La primera orden avisa sin tocar nada; la segunda cierra la partida.
 			const bool Avisa=!Despegar(ANaveBase::MundoMinas,Msg) && ViajesCiclo==3 && Ciclo==2;
-			const bool Fallo=Avisa && !Despegar(ANaveBase::MundoMinas,Msg) && Creditos==Saldo && ViajesCiclo==0 && Ciclo==1;
+			const bool Fallo=Avisa && !Despegar(ANaveBase::MundoMinas,Msg) && Creditos==CreditosAntes && ViajesCiclo==0 && Ciclo==1;
 			UE_LOG(LogTemp,Display,TEXT("BIO_FIN fauna=%d capturas=%d cortes=%d cuota=%d reinicio=%d"),Total,Capturas,Cortes,Exito,Fallo);
 		});
 		// Antes de que el resumen detenga el mundo y con él este reloj.
@@ -6829,10 +6830,10 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 		Mensaje = JE_FORMATO("Ya tienes %s.", "You already own: %s.", *Nombre);
 		return false;
 	}
-	const int32 Saldo = SaldoTerminal();
-	if (Saldo < M.Precio)
+	const int32 Disponible = SaldoTerminal();
+	if (Disponible < M.Precio)
 	{
-		Mensaje = JE_FORMATO("No alcanza: cuesta %d y tienes %d créditos.", "Not enough: it costs %d and you have %d credits.", M.Precio, Saldo);
+		Mensaje = JE_FORMATO("No alcanza: cuesta %d y tienes %d créditos.", "Not enough: it costs %d and you have %d credits.", M.Precio, Disponible);
 		return false;
 	}
 	if (TerminalRed)
@@ -6843,7 +6844,7 @@ bool ANaveTiendaBlockout::ComprarMejora(const FString& Id, FString& Mensaje)
 			Mensaje = TEXT("Esa mejora no se vende en patrulla.");
 			return false;
 		}
-		Mensaje = JE_FORMATO("Compraste %s. Te quedan %d créditos.", "Bought: %s. You have %d credits left.", *Nombre, Saldo - M.Precio);
+		Mensaje = JE_FORMATO("Compraste %s. Te quedan %d créditos.", "Bought: %s. You have %d credits left.", *Nombre, Disponible - M.Precio);
 		return true;
 	}
 	Creditos -= M.Precio;
@@ -7087,6 +7088,11 @@ APlanetaJE* ANaveTiendaBlockout::PlanetaEn(int32 Mundo) const
 APlanetaJE* ANaveTiendaBlockout::PlanetaActual() const
 {
 	return Base.IsValid() ? PlanetaEn(Base->MundoActual()) : nullptr;
+}
+
+FString ANaveTiendaBlockout::NombreRumbo() const
+{
+	return Base.IsValid() ? Base->NombreMundo(Base->Rumbo()) : FString(TEXT("Nadir"));
 }
 
 bool ANaveTiendaBlockout::Viajando() const
