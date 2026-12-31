@@ -1481,10 +1481,11 @@ bool ANaveTiendaBlockout::PuedeAbordarEnTienda(const APawn* Jugador) const
 	return CercaDe(Jugador, PosicionPuertaNave()) || (N && N->EnRampa(Jugador->GetActorLocation()));
 }
 
-bool ANaveTiendaBlockout::PuedeAbordarEnVeta(const APawn* Jugador) const
+bool ANaveTiendaBlockout::PuedeAbordarEnPlaneta(const APawn* Jugador) const
 {
-	if (!Base.IsValid() || !Planeta.IsValid() || Base->MundoActual() != ANaveBase::MundoMinas) return false;
-	return CercaDe(Jugador, Planeta->PosicionRampa(), 260.f) || (Planeta->Nave() && Planeta->Nave()->EnRampa(Jugador->GetActorLocation()));
+	const APlanetaJE* P = PlanetaActual();
+	if (!P) return false;
+	return CercaDe(Jugador, P->PosicionRampa(), 260.f) || (P->Nave() && P->Nave()->EnRampa(Jugador->GetActorLocation()));
 }
 
 bool ANaveTiendaBlockout::CercaDe(const APawn* Jugador, const FVector& Punto, float Dist) const
@@ -1935,7 +1936,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 		}
 		return true;
 	}
-	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !PuedeAbordarEnVeta(Peon)))
+	if(Carro->Cantidad() && Carro->EnRampa() && (Carro->Empujando() || !PuedeAbordarEnPlaneta(Peon)))
 	{
 		AyudaCarretilla=TEXT("[E] Descargar en la nave");
 		if(Usar)
@@ -1956,7 +1957,7 @@ bool ANaveTiendaBlockout::ManejarCarretilla(APawn* Peon,bool Usar,float Dt)
 			AyudaCarretilla=TEXT("Pasajero sin boleto en la vía   ·   [S] Retroceder   ·   [E] Soltar");
 		return true;
 	}
-	if(PuedeAbordarEnVeta(Peon))
+	if(PuedeAbordarEnPlaneta(Peon))
 	{
 		AyudaCarretilla=TEXT("[E] Subir a la nave");
 		return false;
@@ -2492,9 +2493,10 @@ void ANaveTiendaBlockout::Tick(float DeltaSeconds)
 	{
 		// Quien sube la rampa hasta el portón entra andando, sin buscar la tecla.
 		const FVector Lugar = Jugador->GetActorLocation();
-		const bool EnVeta = Base->MundoActual() == ANaveBase::MundoMinas && Planeta.IsValid() && Planeta->Nave() && Planeta->Nave()->EnPorton(Lugar);
+		const APlanetaJE* Aqui = PlanetaActual();
+		const bool EnPlaneta = Aqui && Aqui->Nave() && Aqui->Nave()->EnPorton(Lugar);
 		const bool EnMuelle = Restaurante.IsValid() && Restaurante->NaveDelMuelle() && Restaurante->NaveDelMuelle()->EnPorton(Lugar);
-		if (EnVeta) SalirANaveMinas(PC, Jugador, false);
+		if (EnPlaneta) SalirANavePlaneta(PC, Jugador, false);
 		else if (EnMuelle) Viajar(PC, Jugador, true);
 	}
 
@@ -2581,10 +2583,10 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionEscotilla()))
 	{
-		// La escotilla da al mundo donde esta la nave: la tienda o Veta-9.
-		if (Base->MundoActual() == ANaveBase::MundoMinas && Planeta.IsValid())
+		// La escotilla da al mundo donde esta la nave: la tienda o un planeta.
+		if (PlanetaActual())
 		{
-			SalirANaveMinas(PC, Jugador, true);
+			SalirANavePlaneta(PC, Jugador, true);
 		}
 		else
 		{
@@ -2592,9 +2594,9 @@ void ANaveTiendaBlockout::Interactuar(APlayerController* PC, APawn* Jugador)
 		}
 		return;
 	}
-	if (PuedeAbordarEnVeta(Jugador))
+	if (PuedeAbordarEnPlaneta(Jugador))
 	{
-		SalirANaveMinas(PC, Jugador, false);
+		SalirANavePlaneta(PC, Jugador, false);
 		return;
 	}
 	if (Base.IsValid() && CercaDe(Jugador, Base->PosicionConsolaCentral(), 200.f))
@@ -3268,7 +3270,7 @@ void ANaveTiendaBlockout::ActualizarCartel(APlayerController* PC, APawn* Jugador
 			Texto = Base->MundoActual() == ANaveBase::MundoMinas ? TEXT("[E] Bajar a Nadir") : TEXT("[E] Volver a la tienda");
 			Color = FColor(150, 230, 255);
 		}
-		else if (PuedeAbordarEnVeta(Jugador))
+		else if (PuedeAbordarEnPlaneta(Jugador))
 		{
 			Texto = TEXT("[E] Subir a la nave");
 			Color = FColor(150, 230, 255);
@@ -7040,6 +7042,16 @@ void ANaveTiendaBlockout::ViajarSala(APlayerController* PC, APawn* Jugador, bool
 // Viaje entre mundos: despegar desde la terminal, bajar y subir en Nadir
 // =====================================================================
 
+APlanetaJE* ANaveTiendaBlockout::PlanetaEn(int32 Mundo) const
+{
+	return Mundo == ANaveBase::MundoMinas ? Planeta.Get() : nullptr;
+}
+
+APlanetaJE* ANaveTiendaBlockout::PlanetaActual() const
+{
+	return Base.IsValid() ? PlanetaEn(Base->MundoActual()) : nullptr;
+}
+
 bool ANaveTiendaBlockout::Viajando() const
 {
 	return Viaje.IsValid() && Viaje->EnCurso();
@@ -7073,7 +7085,7 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		Msg = TEXT("No hay piloto.");
 		return false;
 	}
-	if(Base->MundoActual()==ANaveBase::MundoMinas && Planeta.IsValid() && Planeta->Carretilla.IsValid() && Planeta->Carretilla->Cantidad()>0)
+	if(const APlanetaJE* Aqui=PlanetaActual(); Aqui && Aqui->CargaPendiente()>0)
 	{
 		const double Ahora=FPlatformTime::Seconds();
 		if(Ahora>ConfirmarAbandonoHasta)
@@ -7084,7 +7096,8 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		}
 	}
 	ConfirmarAbandonoHasta=-1;
-	if(Destino==ANaveBase::MundoMinas && ViajesCiclo>=3)
+	// Cada bajada a un planeta gasta una de las tres salidas del ciclo.
+	if(Destino!=ANaveBase::MundoPuerto && ViajesCiclo>=3)
 	{
 		// La primera orden solo avisa: nadie pierde la partida por una tecla de más.
 		const double Ahora=FPlatformTime::Seconds();
@@ -7108,16 +7121,13 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	FDatosViajeNave D;
 	D.Destino = IdiomaJE::Tr(Base->NombreMundo(Destino));
 	D.VistaInterior = Base->VistaTerminal();
-	if (Origen == ANaveBase::MundoMinas)
+	D.PlanetaOrigen = PlanetaEn(Origen);
+	if (APlanetaJE* Nuevo = PlanetaEn(Destino))
 	{
-		D.PlanetaOrigen = Planeta;
-	}
-	if (Destino == ANaveBase::MundoMinas && Planeta.IsValid())
-	{
-		D.Subtitulo = IdiomaJE::Ingles()?TEXT("Hungry Hollow · Abandoned mining colony"):TEXT("Mina Tragahombres · Colonia minera abandonada");
-		D.Planeta = Planeta;
-		D.Llegada = Planeta->PuntoLlegada();
-		D.GiroLlegada = Planeta->GiroLlegada();
+		D.Subtitulo = Nuevo->Subtitulo();
+		D.Planeta = Nuevo;
+		D.Llegada = Nuevo->PuntoLlegada();
+		D.GiroLlegada = Nuevo->GiroLlegada();
 	}
 	else
 	{
@@ -7131,10 +7141,11 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 		if (Yo.IsValid() && Yo->Base.IsValid())
 		{
 			Yo->Base->FijarMundoActual(Destino);
-			if(Destino==ANaveBase::MundoMinas)
+			if(Destino!=ANaveBase::MundoPuerto)
 			{
-				if(Yo->bRenovarMina && Yo->Planeta.IsValid()) Yo->Planeta->PrepararExpedicion();
-				Yo->bRenovarMina=true;
+				// Los planetas se arman ya repartidos: solo se renuevan desde la segunda visita.
+				if(APlanetaJE* Nuevo=Yo->PlanetaEn(Destino); Nuevo && Yo->Renovar.Contains(Destino)) Nuevo->PrepararExpedicion();
+				Yo->Renovar.Add(Destino);
 				++Yo->ViajesCiclo;
 				Yo->GuardarEconomia();
 			}
@@ -7152,14 +7163,15 @@ bool ANaveTiendaBlockout::Despegar(int32 Destino, FString& Msg)
 	return true;
 }
 
-void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador, bool bBajar)
+void ANaveTiendaBlockout::SalirANavePlaneta(APlayerController* PC, APawn* Jugador, bool bBajar)
 {
-	if (!Planeta.IsValid() || !Base.IsValid() || !PC || !Jugador)
+	const APlanetaJE* Aqui = PlanetaActual();
+	if (!Aqui || !PC || !Jugador)
 	{
 		return;
 	}
-	const FVector Destino = bBajar ? Planeta->PuntoLlegada() : Base->PuntoLlegada();
-	const FRotator Giro = bBajar ? Planeta->GiroLlegada() : Base->GiroLlegada();
+	const FVector Destino = bBajar ? Aqui->PuntoLlegada() : Base->PuntoLlegada();
+	const FRotator Giro = bBajar ? Aqui->GiroLlegada() : Base->GiroLlegada();
 	Jugador->TeleportTo(Destino, Giro);
 	PC->SetControlRotation(Giro);
 	AudioJE::Local(Jugador,TEXT("Cabina_Puerta"));
@@ -7167,7 +7179,7 @@ void ANaveTiendaBlockout::SalirANaveMinas(APlayerController* PC, APawn* Jugador,
 	{
 		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.4f, FLinearColor::Black, false, false);
 	}
-	MostrarAviso(bBajar ? TEXT("Mina Tragahombres") : TEXT("Tu nave"), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
+	MostrarAviso(bBajar ? Aqui->NombreLugar() : FString(TEXT("Tu nave")), Destino + FVector(0.f, 0.f, 150.f), FColor(150, 230, 255));
 }
 
 void ANaveTiendaBlockout::FotoViaje(const FString& Nombre)

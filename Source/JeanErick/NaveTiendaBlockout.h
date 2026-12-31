@@ -454,7 +454,8 @@ private:
 	bool bEnsayoMercado = false;
 	void LeerEconomia(APawn* Peon);
 	bool bGuardarEconomia = false;
-	bool bRenovarMina = false;
+	/** Planetas ya visitados en esta partida: la proxima bajada los reparte de nuevo. */
+	TSet<int32> Renovar;
 	FString ResumenCiclo;
 	double HastaResumen = 0;
 	bool bGAnterior = false;
@@ -598,7 +599,7 @@ private:
 	FVector PosicionPuertaNave() const;
 	/** Toda la rampa sirve para subir, no solo su punta. */
 	bool PuedeAbordarEnTienda(const APawn* Jugador) const;
-	bool PuedeAbordarEnVeta(const APawn* Jugador) const;
+	bool PuedeAbordarEnPlaneta(const APawn* Jugador) const;
 	/** Donde queda el jugador al bajar de la nave en el puerto. */
 	FTransform LlegadaDesdeNave() const;
 	void MontarComedor();
@@ -645,13 +646,17 @@ private:
 
 	// ---------- Viaje entre mundos (Veta-9, el planeta de las minas) ----------
 	TWeakObjectPtr<class APlanetaMinas> Planeta;
+	/** El planeta de ese numero de mundo, o nullptr si es el puerto o todavia no existe. */
+	class APlanetaJE* PlanetaEn(int32 Mundo) const;
+	/** El planeta donde esta la nave ahora; nullptr en el puerto. */
+	APlanetaJE* PlanetaActual() const;
 	TWeakObjectPtr<class AViajeNave> Viaje;
 	bool bSinContornoSalto=false;
 	bool Viajando() const;
 	/** La nave despega hacia el mundo i (debe tener lugar para bajar). Devuelve el mensaje para la terminal. */
 	bool Despegar(int32 Destino, FString& Msg);
 	/** Bajar de la nave por la escotilla, o subir por la rampa en Veta-9. */
-	void SalirANaveMinas(APlayerController* PC, APawn* Jugador, bool bBajar);
+	void SalirANavePlaneta(APlayerController* PC, APawn* Jugador, bool bBajar);
 	/** Capturas automaticas del viaje y del planeta (-game -FotosViaje). */
 	void PrepararFotosViaje();
 	void FotoViaje(const FString& Nombre);

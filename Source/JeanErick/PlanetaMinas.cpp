@@ -1540,6 +1540,26 @@ void APlanetaMinas::ActualizarPlataformas(float Dt)
 	}
 }
 
+ANaveExterior* APlanetaMinas::Nave() const
+{
+	return NaveAterrizada.Get();
+}
+
+FString APlanetaMinas::NombreLugar() const
+{
+	return TEXT("Mina Tragahombres");
+}
+
+FString APlanetaMinas::Subtitulo() const
+{
+	return IdiomaJE::Ingles()?TEXT("Hungry Hollow · Abandoned mining colony"):TEXT("Mina Tragahombres · Colonia minera abandonada");
+}
+
+int32 APlanetaMinas::CargaPendiente() const
+{
+	return Carretilla.IsValid() ? Carretilla->Cantidad() : 0;
+}
+
 void APlanetaMinas::MostrarNave(bool bSi)
 {
 	if (NaveAterrizada.IsValid())

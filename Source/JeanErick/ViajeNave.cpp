@@ -10,7 +10,7 @@
 #include "AudioJE.h"
 
 #include "NaveExterior.h"
-#include "PlanetaMinas.h"
+#include "PlanetaJE.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -240,7 +240,7 @@ void AViajeNave::Tick(float DeltaSeconds)
 		bEnCurso = false;
 		return;
 	}
-	APlanetaMinas* Planeta = Datos.Planeta.Get();
+	APlanetaJE* Planeta = Datos.Planeta.Get();
 
 	// ---------- Despegue (dentro de la nave) ----------
 	if (T < TSalto)

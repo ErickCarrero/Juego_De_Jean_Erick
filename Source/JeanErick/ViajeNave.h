@@ -14,7 +14,7 @@
 
 class ACameraActor;
 class ANaveExterior;
-class APlanetaMinas;
+class APlanetaJE;
 class APlayerController;
 class UInstancedStaticMeshComponent;
 class SWidget;
@@ -25,10 +25,10 @@ struct FDatosViajeNave
 	FString Subtitulo;
 	/** Camara dentro de la nave para el despegue. */
 	FTransform VistaInterior;
-	/** Si no es nulo, la llegada es el aterrizaje en Veta-9. */
-	TWeakObjectPtr<APlanetaMinas> Planeta;
-	/** Si se sale desde Veta-9: la nave aterrizada se va con el jugador. */
-	TWeakObjectPtr<APlanetaMinas> PlanetaOrigen;
+	/** Si no es nulo, la llegada es el aterrizaje en ese planeta. */
+	TWeakObjectPtr<APlanetaJE> Planeta;
+	/** Si se sale desde un planeta: la nave aterrizada se va con el jugador. */
+	TWeakObjectPtr<APlanetaJE> PlanetaOrigen;
 	FVector Llegada = FVector::ZeroVector;
 	FRotator GiroLlegada = FRotator::ZeroRotator;
 	TFunction<void()> AlTerminar;

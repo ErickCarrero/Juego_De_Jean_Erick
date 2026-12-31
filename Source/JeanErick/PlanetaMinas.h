@@ -9,7 +9,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "PlanetaJE.h"
 #include "PlanetaMinas.generated.h"
 
 class ANaveExterior;
@@ -21,7 +21,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 
 UCLASS()
-class JEANERICK_API APlanetaMinas : public AActor
+class JEANERICK_API APlanetaMinas : public APlanetaJE
 {
 	GENERATED_BODY()
 
@@ -31,10 +31,12 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Donde queda el jugador al bajar de la nave (pie de la rampa). */
 	TWeakObjectPtr<class ACarretillaJE> Carretilla;
-	FVector PuntoLlegada() const;
-	void PrepararExpedicion();
+	virtual FVector PuntoLlegada() const override;
+	virtual void PrepararExpedicion() override;
+	virtual FString NombreLugar() const override;
+	virtual FString Subtitulo() const override;
+	virtual int32 CargaPendiente() const override;
 	void FijarPacifico(bool Si);
 	bool SalidaSima(APawn* P,bool Usar,FString& Ayuda);
 	bool UsarTaladro(APawn* P,bool Usar,FString& Ayuda);
@@ -85,17 +87,14 @@ public:
 	FString AvisoArsenal;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> RecursosVeta;
 	TArray<TWeakObjectPtr<class AMuestraVendible>> DepositosVeta;
-	FRotator GiroLlegada() const;
-	/** Donde se presiona E para subir a la nave. */
-	FVector PosicionRampa() const;
+	virtual FRotator GiroLlegada() const override;
+	virtual FVector PosicionRampa() const override;
 
-	/** La nave aterrizada (solo se ve cuando estas en este planeta). */
-	ANaveExterior* Nave() const { return NaveAterrizada.Get(); }
-	void MostrarNave(bool bSi);
-	/** Transformacion de la nave apoyada en la plataforma. */
-	FTransform LugarNave() const;
+	virtual ANaveExterior* Nave() const override;
+	virtual void MostrarNave(bool bSi) override;
+	virtual FTransform LugarNave() const override;
 	/** Camara del aterrizaje: desde el suelo, mirando hacia el pozo. */
-	FTransform VistaAterrizaje() const;
+	virtual FTransform VistaAterrizaje() const override;
 	/** Camaras para las capturas automaticas (0..NumVistas-1). */
 	static constexpr int32 NumVistas = 8;
 	void ComprobarPozo() const;
