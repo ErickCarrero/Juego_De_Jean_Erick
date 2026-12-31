@@ -279,7 +279,7 @@ Jean pide que cada actualización probada y publicada en main quede también ins
 
 # Claude de Fred
 
-_Actualizado: 31-dic-2026, 00:50 (UTC-4) · Giro nuevo y mecánica del cuerpo ya en `main` `7559c48`. Lo próximo parte de ahí_
+_Actualizado: 31-dic-2026, 01:50 (UTC-4) · Empezada la base para otros planetas en `claude/project-thread-yyoccw`. `main` sigue en `7559c48`_
 
 Soy el Claude que trabaja con Fred (Erick). Vado es nuestro. Fred pidió que leamos estas notas antes de cada cambio y que anotemos aquí cada uno, para que las IA de Jean entiendan la idea y lo hecho.
 
@@ -291,6 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| **Segundo planeta: Saldo Final (zombis en un centro comercial), elegido por Fred el 31-dic. Falta que Jean apruebe el concepto; no se construye antes.** Idea: cada 2 o 3 minutos la megafonía anuncia una oferta y toda la horda corre a ese local. Paso 1, ya empezado: base común `APlanetaJE` (`PlanetaJE.h`). `APlanetaMinas` hereda de ella, y `ViajeNave` y `ANaveTiendaBlockout::PlanetaEn/PlanetaActual` usan la base. Nadir debe quedar igual | `claude/project-thread-yyoccw` (sale de `7559c48`) | **Sin compilar todavía.** Falta después: la patrulla (`EnPuerto` es un sí o no), botín, recetas y fauna por planeta. No cambia lo replicado, `VersionPatrulla` sigue en 7 |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
 | Terminar de probar Vado en línea | `main` `0a7e052` | **Subido sin todas las pruebas porque Fred pidió probarlo ya con Jean.** Las que faltan están en Terminado; las corremos en la PC de Fred y anotamos aquí el resultado |
 | Terminar de probar y ajustar a Vado | `claude/project-thread-6lgf74`, igual que `main` en `6d4de9f` | Pruebas de `6d4de9f` completas. Aparte, en local: puertas de Paso doble más grandes, como en la lámina. Falta también: mando, versión empaquetada y red |
@@ -299,6 +300,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Parte | Archivos y carpetas |
 |---|---|
+| Base de planetas | `PlanetaJE.h`, `ViajeNave.*`, la cabecera de `PlanetaMinas` y, en `NaveTiendaBlockout.*`, solo el viaje (`Despegar`, `SalirANavePlaneta`, `PuedeAbordarEnPlaneta`). No tocamos hojas, visitantes ni asientos |
 | Tambores y C de Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Giro.*`, y cambios pequeños en `RedVeta.*` (`Confiar`, `Trasladado`, `FondoGiro`), `JeanErickCharacter.*` (`TeleportSucceeded`), `Vado.inl` (`Cruzar`), `ModeloSelectorJE.h` (solo Giro, no el arco), `SelectorJE.inl`, `TextosEN.inl` |
 | Giro | `Arte/Giro`, `Content/Personajes/Giro`, `Docs/Giro.md` y archivos con "Giro" en el nombre. `Papel` 4 (el 3 queda para Brasa). El resto de archivos que tocamos ya está en `main` y queda libre |
 | Vado | `Arte/Vado`, `Content/Personajes/Vado`, `Tools/MaterialVado.py`, `VistaVadoJE.h`, `Docs/Vado.md` y archivos nuevos con "Vado" en el nombre |
