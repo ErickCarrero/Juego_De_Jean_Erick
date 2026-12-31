@@ -291,6 +291,7 @@ Tercer personaje, de apoyo: un navegante de niebla cobriza dentro de un traje de
 
 | Tarea | Rama | Qué lleva y qué falta |
 |---|---|---|
+| Arreglos de Saldo Final tras jugarlo Fred: rampa y escaleras, puerta de personal, segundo piso y personajes a oscuras | `claude/project-thread-yyoccw` | Toca además un paso final (`Penumbra`, vale 1) en los materiales de los cinco personajes en `Content/Personajes` y `Tools/MaterialFilo.py`. **No editen esos materiales mientras tanto.** Falta compilar y probar |
 | Terminar de probar Saldo Final | `main` `93993d1` | Falta: dos PC por Epic, mando y versión empaquetada. Detalle en Terminado |
 | **Combo de Giro más movido (pedido de Fred).** Cuatro golpes de cuerpo entero que avanzan: estocada baja, giro, tirabuzón y voltereta | `claude/project-thread-6lgf74`, parte de `main` `93993d1` | Hecho, sin compilar ni importar. Cambia los gestos en red: `VersionPatrulla` 9. Archivos: `Arte/Giro`, `Giro.*`, `PruebaGiro.inl`, `PruebaCarrera.inl` y una línea de `JeanErick.cpp`, `KitFilo.cpp`, `SelectorJE.inl` y `TextosEN.inl` |
 | Seguir con Giro (PROVISIONAL): correr por paredes y la pasiva de equipo Rebufo | `claude/project-thread-6lgf74`, igual que `main` en `30fc3ff` | Lo ya hecho está en Terminado. Falta también: dos PC reales por internet, mando y versión empaquetada |
