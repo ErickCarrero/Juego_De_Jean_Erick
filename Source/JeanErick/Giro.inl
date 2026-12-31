@@ -97,8 +97,8 @@ struct FEstadoGiro
 	float Potencia() const { return 1.f+GiroJE::PorCarga*FMath::FloorToFloat(Carga+.01f); }
 	bool Rapido() const { return Fondo; }
 	/** Lo lee UKitFilo para el tope de velocidad. El sprint a este factor da VelFondo. */
-	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : Clavado() ? .2f : 1.f; }
-	/** Tras la voltereta las dagas estan en el suelo: casi no se desliza hasta que se levanta. */
+	float Factor() const { return TiempoVortice>=0 && Red() ? 0.f : Rapido() ? GiroJE::VelFondo/800.f : Clavado() ? .5f : 1.f; }
+	/** Tras la voltereta las dagas estan en el suelo: frena a medias hasta que se levanta. */
 	bool Clavado() const { return Combo==3 && K->Reloj<FinCombo && K->Reloj>FinCombo-.24f; }
 	AExploradorVeta* Red() const { return Util.Red(); }
 	bool Manda() const { return Util.Manda(); }

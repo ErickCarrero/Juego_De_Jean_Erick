@@ -44,7 +44,7 @@ TOMA = claves(GUARDIA,
     (.30, dict(yaw=158, giro=0, torso=(32, 4, -8), cadera=(4, -8, -51), mano_r=(88, -4, 1, 72, -2), mano_l=(98, 6, 1, 106, 8), pie_l=(9, -6, 4, 0), pie_r=(-68, -8, -74, 7))),
     (.37, dict(yaw=272, torso=(32, 14, -8), mano_l=(84, 2, 1, 96, 2))),
     (.45, dict(yaw=348, giro=-6, torso=(38, -6, 0), cadera=(0, -8, -46), mano_r=(112, -8, .95, 128, 2), mano_l=(100, -10, .95, 118, 0), pie_l=(16, -24, 4, 0), pie_r=(-34, 26, -44, 3))),
-    (.52, dict(yaw=360, giro=0, torso=(48, 0, 0), cadera=(0, -14, -46), mano_r=(140, -22, .97, 156, -10), mano_l=(140, -22, .97, 156, -10), pie_l=(17, -32, 4, 0), pie_r=(-19, 30, -26, 10))),
+    (.52, dict(alto=5, yaw=360, pitch=10, roll=14, giro=0, torso=(48, 0, 0), cadera=(0, -14, -46), mano_r=(140, -22, .97, 156, -10), mano_l=(140, -22, .97, 156, -10), pie_l=(17, -32, 4, 0), pie_r=(-19, 30, -26, 10))),
     # 3. Tirabuzon: sale tumbado hacia delante y da una vuelta sobre si mismo con los brazos en cruz.
     (.60, dict(alto=12, pitch=52, roll=60, torso=(6, 0, 0), cadera=(0, -6, 0), mano_r=(96, 10, 1, 84, 10), mano_l=(96, 10, 1, 110, 10), pie_l=(10, -4, 2, 14), pie_r=(-12, 40, -4, 22))),
     (.68, dict(alto=26, pitch=82, roll=190, torso=(-14, 0, 0), cadera=(0, 0, 0), mano_r=(90, 6, 1, 76, 6), mano_l=(90, 6, 1, 104, 6), pie_l=(11, -14, 0, 34), pie_r=(-10, 44, 0, 20), mira=(-26, 0, 0))),
@@ -61,7 +61,7 @@ GIRADA = dict(GUARDIA, yaw=360)
 # Lo que hace cada golpe si no viene otro detras: (segundos tras el corte, postura).
 SALIDA = (
     [(.10, dict(TOMA[4][1], yaw=16, giro=10, cadera=(0, -14, -34), pie_l=(17, -36, 2, 0), pie_r=(-22, 32, -40, 3))), (.34, GUARDIA)],
-    [(.10, dict(TOMA[8][1], torso=(34, 0, 0), cadera=(0, -8, -36), mano_r=(90, -30, .85, 70, 0), mano_l=(80, -28, .85, 50, 4))), (.34, GIRADA)],
+    [(.10, dict(TOMA[8][1], alto=0, pitch=0, roll=0, torso=(34, 0, 0), cadera=(0, -8, -36), mano_r=(90, -30, .85, 70, 0), mano_l=(80, -28, .85, 50, 4))), (.34, GIRADA)],
     [(.09, dict(TOMA[12][1], pitch=262)), (.18, dict(TOMA[14][1], alto=12, pitch=348, mano_r=(80, 20, .9, 70, 30), mano_l=(80, 20, .9, 70, 30))),
      (.26, dict(TOMA[16][1], cadera=(0, -8, -42), torso=(42, 0, 0), mano_r=(80, -24, .9, 60, 0), mano_l=(80, -24, .9, 60, 0))), (.52, dict(GUARDIA, yaw=360, pitch=360, roll=360))],
     [(.36, dict(GUARDIA, yaw=360, pitch=360, roll=360))],
@@ -89,7 +89,21 @@ def curva(ts, ys, t):
     return ((2 * x - 3) * x * x + 1) * ys[i] + (3 - 2 * x) * x * x * ys[i + 1] + h * x * ((x - 1) ** 2 * m(i) + x * (x - 1) * m(i + 1))
 
 
-def en(ks, t):
+def en(fin, salida, t):
+    """Hasta el corte manda la toma entera. Despues, la salida arranca con la velocidad que traia y la suelta en INERCIA segundos:
+    si el juego encadena un cuadro tarde, el cuerpo sigue girando hacia el mismo lado."""
+    a = valor(TOMA, t)
+    if t <= fin:
+        return a
+    b, x = valor(salida, t), min(1, (t - fin) / INERCIA)
+    w = 1 - x * x * (3 - 2 * x)
+    return {k: tuple(v * w + u * (1 - w) for v, u in zip(a[k], b[k])) if isinstance(a[k], tuple) else a[k] * w + b[k] * (1 - w) for k in a}
+
+
+INERCIA = .06
+
+
+def valor(ks, t):
     q, ts = {}, [k[0] for k in ks]
     for c, v in ks[0][1].items():
         u = t - TARDE.get(c, 0)
@@ -130,10 +144,8 @@ def tramos():
     """(nombre, claves con el reloj a cero, segundos) de cada clip."""
     ini = 0
     for i, fin in enumerate(CORTES):
-        # La clave anterior y la siguiente dan la velocidad de entrada: se pisan sobre la misma toma.
-        ks = [k for k in TOMA if k[0] <= fin + 1e-6]
-        ks += [(fin + t, p) for t, p in SALIDA[i]]
-        yield 'Giro_Combo%d' % (i + 1), ks, ini, ks[-1][0] + .03 - ini
+        ks = [k for k in TOMA if k[0] <= fin + 1e-6][-2:] + [(fin + t, p) for t, p in SALIDA[i]]
+        yield 'Giro_Combo%d' % (i + 1), (fin, ks), ini, ks[-1][0] + .03 - ini
         ini = fin
 
 
@@ -161,7 +173,7 @@ if __name__ == '__main__':
             continue
         n = round(dura * 60)
         T.LEJOS[0] = 0.
-        N = [pose(A, en(ks, ini + i / 60), R0, padres) for i in range(n + 1)]
+        N = [pose(A, en(*ks, ini + i / 60), R0, padres) for i in range(n + 1)]
         bajo = min((m[b].translation.z - R0[b].translation.z, i) for i, m in enumerate(N) for b in ('ball_l', 'ball_r', 'foot_l', 'foot_r'))
         print('GIRO_COMBO %s %.2f s, pierna corta %.1f, suelo %.1f en %d, mano mas baja %.0f' % (nombre, n / 60, T.LEJOS[0], *bajo, min(m['hand_' + l].translation.z for m in N for l in 'lr')), flush=True)
         R.escribir(A, nombre, N, R0, padres)
