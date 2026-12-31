@@ -239,6 +239,11 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 	PulsarGiro(22.7f,EKeys::RightMouseButton);
 	PulsarGiro(22.95f,EKeys::S,.6f);
 	En(23.5f,[Foto](){Foto(TEXT("G16_imagen"));});
+	En(24.5f,[Kit,Verificar](){
+		float Talla=0;
+		for(TObjectIterator<UPoseableMeshComponent> It;It;++It) if(It->GetWorld()==Kit()->GetWorld() && It->IsRegistered()) Talla=It->GetComponentScale().Z;
+		Verificar(TEXT("imagen_talla"),FMath::IsNearlyEqual(Talla,GiroJE::Talla,.001f),Talla);
+	});
 	En(24.6f,[Uno,Verificar](){Verificar(TEXT("imagen_espera"),Uno()<=0,Uno());});
 	En(25.27f,[Foto](){Foto(TEXT("G17_imagen_estalla"));});
 	En(25.7f,[Uno,Verificar,Limpiar](){Verificar(TEXT("imagen_estalla"),Uno()>=60,Uno());Limpiar();});
@@ -255,6 +260,8 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		Verificar(TEXT("vortice_uno"),Uno()>=100,Uno());
 		Verificar(TEXT("vortice_dos"),Dos()>=60,Dos());
 		const float Desvio=Kit()->Personaje()->GetMesh()->GetRelativeLocation().Size2D();
+		const float Talla=Kit()->Personaje()->GetMesh()->GetRelativeScale3D().Z;
+		Verificar(TEXT("talla_tras_vortice"),FMath::IsNearlyEqual(Talla,GiroJE::Talla,.001f),Talla);
 		Verificar(TEXT("vortice_vuelve"),Bien() && Desvio<1 && FMath::Abs(Lejos())<30,Desvio);
 		Limpiar();
 	});
@@ -273,8 +280,11 @@ if(HayParametro(TEXT("PruebaGiro")) && FString(FCommandLine::Get()).Contains(TEX
 		Kit()->Personaje()->GetComponents(Piezas);
 		for(auto* M:Piezas) if(M->GetStaticMesh() && (M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Giro")) || M->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Dagger"))) && M->IsVisible()) ++Restos;
 		Verificar(TEXT("cambio_limpio"),Cambio && Kit()->EsFilo() && !Restos && !Kit()->Movimiento->bFondo,Restos);
+		const float Talla=Kit()->Personaje()->GetMesh()->GetRelativeScale3D().Z;
+		Verificar(TEXT("filo_talla_entera"),Talla==1.f,Talla);
 	});
-	En(32.7f,[Kit,Verificar](){Verificar(TEXT("vado_y_vuelta"),Kit()->ElegirPersonaje(2) && Kit()->EsVado() && Kit()->ElegirPersonaje(4) && Kit()->EsGiro(),1);});
+	En(32.7f,[Kit,Verificar](){Verificar(TEXT("vado_y_vuelta"),Kit()->ElegirPersonaje(2) && Kit()->EsVado() && Kit()->ElegirPersonaje(4) && Kit()->EsGiro(),1);
+		const float Talla=Kit()->Personaje()->GetMesh()->GetRelativeScale3D().Z;Verificar(TEXT("talla_ida_y_vuelta"),FMath::IsNearlyEqual(Talla,GiroJE::Talla,.001f),Talla);});
 	// La lanza sin nadie delante: se ve entera y llega sin chocar.
 	En(33.f,[Situar,Mirar](){Situar();Mirar(FVector(330,-560,150),FVector(330,0,100));});
 	PulsarGiro(33.4f,EKeys::F);

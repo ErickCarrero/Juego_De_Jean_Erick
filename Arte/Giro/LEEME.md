@@ -34,6 +34,10 @@ En `Rayo` el rojo de vértice es 1 en el núcleo y 0 en el halo, el verde es el 
 
 `Giro_carrera.mp4` compara la carrera de antes y la de ahora dentro del juego. Las medidas y la prueba están en [Giro](../../Docs/Giro.md). La malla trae seis formas para que las hombreras y los cuernos se muevan con inercia: `ImportarGiro.py` falla si faltan.
 
+## Tamaño
+
+En el juego la malla se ve al 87 % (`GiroJE::Talla`); los archivos de esta carpeta siguen a tamaño completo y no hay que escalarlos. `Giro_talla.jpg` lo compara con los demás y con el de antes.
+
 ## Piernas
 
 La malla lleva las piernas un 28 % más largas que el esqueleto común (`LARGO` en `giro.py`; Fred las veía cortas). El esqueleto y los clips no cambian: Unreal escala la traslación de pelvis, muslo, pantorrilla y pie (`AnimationScaled`), y los clips avanzan 1,28 veces más. `carrera.py` y `ataques.py` se hicieron con las proporciones de antes: para rehacer un clip pon antes `LARGO = 1`.

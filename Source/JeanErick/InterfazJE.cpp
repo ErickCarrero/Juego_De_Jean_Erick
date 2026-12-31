@@ -35,6 +35,9 @@
 #include "PoseVado.h"
 #include "KitFilo.h"
 #include "FiloAnimInstance.h"
+#include "Giro.h"
+#include "MuestraVendible.h"
+#include "Components/PoseableMeshComponent.h"
 #include "DagasGiro.h"
 #include "Engine/StaticMeshSocket.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -1375,6 +1378,7 @@ void UInterfazJE::PrepararPrueba()
 #include "PruebaVado.inl"
 #include "PruebaGiro.inl"
 #include "PruebaCarrera.inl"
+#include "PruebaTalla.inl"
 #include "PruebaCuerpo.inl"
 #include "PruebaBrasa.inl"
 #endif

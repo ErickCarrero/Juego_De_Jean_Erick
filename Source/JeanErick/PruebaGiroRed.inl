@@ -212,6 +212,8 @@ void AExploradorVeta::ProbarGiroRed(float Hora,UKitFilo* K,APlayerController* PC
 	if(En(28,28.4f))
 	{
 		Verificar(TEXT("vortice_vuelve"),Fuera()<25,Fuera());
+		const float Talla=Suyo->Cuerpo->GetMesh()->GetComponentScale().Z;
+		Verificar(TEXT("talla"),FMath::IsNearlyEqual(Talla,GiroJE::Talla,.001f),Talla);
 		if(Manda) Verificar(TEXT("vortice_dana"),Quitado()>=120 && Quitado()<500,Quitado());
 	}
 	// Sin nadie delante no gira nada, y después puede moverse.

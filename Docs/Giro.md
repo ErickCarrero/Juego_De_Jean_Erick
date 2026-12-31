@@ -60,6 +60,17 @@ Fred la veía rígida. Los clips `Giro_Trote`, `Giro_Carrera`, `Giro_Fondo` y `G
 - El antebrazo llega 1,8 cuadros tarde al trote, 1,3 en sprint y 0,8 con la C (Fred pidió de 2 a 3). Más retraso obliga a abrir y cerrar el codo todavía más, y ya va de 69° a 109°. Con la C la mano pasa a unos 15 cm del eje de la pierna.
 - Prueba: `-PruebaInterfaz -PruebaCarrera -UserDir=<perfil> -benchmark -fps=60` deja `Saved/Carrera/datos.csv` con la pose de cada cuadro. Con `-fps=30 -CarreraFotos=espalda` o `lado` guarda todos los cuadros.
 
+## Tamaño (31 de diciembre de 2026)
+
+Fred lo veía muy grande. `GiroJE::Talla = .87` (en `Giro.h`) escala la malla entera, sin cambiar el modelo, los clips ni las dagas por separado. Medido en el juego, del suelo a la cabeza: Giro pasa de 178 a 154 cm; Filo mide 156 y Brasa 179. Solo hay que cambiar ese número para probar otro tamaño.
+
+- La cápsula, los alcances, el daño y los datos de red son los de antes (`VersionPatrulla` 7).
+- `ElegirPersonaje` pone la escala y la devuelve a 1 con los demás. La marcha de los clips, los apoyos del pie, los agarres del carro y de la carga, la ficha y la caída física ya la tienen en cuenta. **Lo que coloque un hueso o un pie en centímetros del mundo tiene que dividir por la escala de la malla.**
+- La bandeja de la cocina no divide a propósito: va en el espacio de la malla y el plato sigue a la palma.
+- Prueba: `-PruebaInterfaz -PruebaTalla -UserDir=<perfil>` pone a los cinco en el mismo sitio con la misma cámara, mide alturas, manos con el carro y con carga, y los pies en un escalón y en una rampa (líneas `TALLA`, fotos `interfaz_T*`).
+- Filo y Brasa dan en `-PruebaCuerpo` las mismas cifras que antes. En Giro, al morir, los huesos de brazos y piernas cambian menos de un 3 %.
+- Comparación: `Arte/Giro/Giro_talla.jpg`.
+
 ## Prueba
 
 `-PruebaInterfaz -PruebaGiro -UserDir=<perfil nuevo>`: busca `GIRO_QA_FIN ok=1` y mira `Saved/Vistas/interfaz_G*`. Comprueba también el paso de azul a dorado, la estela y que los pies no patinen. `interfaz_GE0` a `GE5` son seis fotos en medio segundo para ver moverse la energía. `-PruebaPartida -GiroQA` juega la vuelta completa con Giro. Las fotos están reunidas en `Arte/Giro/Giro_habilidades.jpg`.
@@ -75,7 +86,7 @@ Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva
 
 ## Cómo está probado (29 de diciembre de 2026)
 
-- `-PruebaGiro`: 51 de 51. Incluye enganches de la daga, brillo 12 → 20 → 12, color, estela y pies al correr y a fondo.
+- `-PruebaGiro`: 51 de 51 (55 de 55 con las cuatro comprobaciones de tamaño). Incluye enganches de la daga, brillo 12 → 20 → 12, color, estela y pies al correr y a fondo.
 - En línea: Giro de anfitrión, Giro de invitado con 60 ms y 2 % de pérdida, y dos Giros con y sin retraso. El dorado de uno no pinta las dagas del otro.
 - `-PruebaVado` (34 de 34), porque comparte `PoseVado.cpp`, y `-PruebaPartida -GiroQA`.
 - Unida con Brasa: `VersionPatrulla` 7. Los toques cortos los guarda solo `Pulsadas`; el `PulsosNuevos` de Giro se quitó para que ninguno cuente dos veces.
