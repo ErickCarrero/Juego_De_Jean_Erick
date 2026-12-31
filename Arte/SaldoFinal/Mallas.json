@@ -1,0 +1,1975 @@
+{
+ "SM_S_Afiche0": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche1": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche2": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche3": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche4": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche5": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche6": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Afiche7": {
+  "ranuras": [
+   "Afiches",
+   "Oscuro"
+  ],
+  "tris": 110
+ },
+ "SM_S_Altavoz": {
+  "ranuras": [
+   "Blanco",
+   "Oscuro"
+  ],
+  "tris": 896
+ },
+ "SM_S_Ante": {
+  "ranuras": [
+   "Ropa",
+   "RopaB",
+   "Piel",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 2964
+ },
+ "SM_S_AnteG": {
+  "ranuras": [
+   "Ropa",
+   "RopaB",
+   "Piel",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 2864
+ },
+ "SM_S_Armario": {
+  "ranuras": [
+   "Madera",
+   "ParedVino",
+   "Oro"
+  ],
+  "tris": 1200
+ },
+ "SM_S_Auto": {
+  "ranuras": [
+   "Teal",
+   "Oscuro",
+   "Goma",
+   "Oxido",
+   "Papel",
+   "Rojo",
+   "Metal",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 7493
+ },
+ "SM_S_Banca": {
+  "ranuras": [
+   "Madera",
+   "Oscuro"
+  ],
+  "tris": 872
+ },
+ "SM_S_Banqueta": {
+  "ranuras": [
+   "Metal",
+   "Rojo"
+  ],
+  "tris": 556
+ },
+ "SM_S_Basurero": {
+  "ranuras": [
+   "Teal",
+   "Boca",
+   "Mostaza",
+   "Papel",
+   "Producto"
+  ],
+  "tris": 1406
+ },
+ "SM_S_Bolsa0": {
+  "ranuras": [
+   "Rojo",
+   "Boca",
+   "Producto",
+   "Papel"
+  ],
+  "tris": 690
+ },
+ "SM_S_Bolsas": {
+  "ranuras": [
+   "Azul",
+   "Boca",
+   "Producto",
+   "Papel",
+   "Mostaza",
+   "Rosa"
+  ],
+  "tris": 2070
+ },
+ "SM_S_Botiquin": {
+  "ranuras": [
+   "Blanco",
+   "Teal",
+   "Metal",
+   "Producto",
+   "Rojo",
+   "Oro",
+   "Verde"
+  ],
+  "tris": 4928
+ },
+ "SM_S_Boveda": {
+  "ranuras": [
+   "Hormigon",
+   "Metal",
+   "Oscuro",
+   "Oro"
+  ],
+  "tris": 3556
+ },
+ "SM_S_Brazo": {
+  "ranuras": [
+   "Ropa"
+  ],
+  "tris": 752
+ },
+ "SM_S_BrazoG": {
+  "ranuras": [
+   "Ropa"
+  ],
+  "tris": 752
+ },
+ "SM_S_Cabeza0": {
+  "ranuras": [
+   "Piel",
+   "Boca",
+   "Ojo",
+   "Diente",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5628
+ },
+ "SM_S_Cabeza1": {
+  "ranuras": [
+   "Piel",
+   "Boca",
+   "Ojo",
+   "Diente",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5628
+ },
+ "SM_S_Cabeza2": {
+  "ranuras": [
+   "Piel",
+   "Boca",
+   "Ojo",
+   "Diente",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5586
+ },
+ "SM_S_CabezaR": {
+  "ranuras": [
+   "Piel",
+   "Boca",
+   "OjoRojo",
+   "Diente",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5718
+ },
+ "SM_S_Caja": {
+  "ranuras": [
+   "Teal",
+   "Metal",
+   "Cinta",
+   "Oscuro",
+   "Crema",
+   "Producto"
+  ],
+  "tris": 686
+ },
+ "SM_S_Cajas": {
+  "ranuras": [
+   "Carton",
+   "Papel",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 3188
+ },
+ "SM_S_Cama": {
+  "ranuras": [
+   "Madera",
+   "TelaClara",
+   "TelaAzul"
+  ],
+  "tris": 1588
+ },
+ "SM_S_CarroExpedicion": {
+  "ranuras": [
+   "Metal",
+   "Goma",
+   "Rojo",
+   "Mostaza",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 4208
+ },
+ "SM_S_CarroSuelto": {
+  "ranuras": [
+   "Metal",
+   "Goma",
+   "Rojo",
+   "Producto",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 4376
+ },
+ "SM_S_CarroVivo": {
+  "ranuras": [
+   "Metal",
+   "Goma",
+   "Rojo",
+   "Producto",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5026
+ },
+ "SM_S_Carros": {
+  "ranuras": [
+   "Metal",
+   "Goma",
+   "Rojo",
+   "Producto",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas",
+   "Mostaza"
+  ],
+  "tris": 18076
+ },
+ "SM_S_Casco_AlaComidas_-1_0": {
+  "ranuras": [
+   "ParedVerde",
+   "Zocalo",
+   "Crema"
+  ],
+  "tris": 132
+ },
+ "SM_S_Casco_AlaComidas_-1_1": {
+  "ranuras": [
+   "Baldosa",
+   "Techo",
+   "ParedVerde",
+   "Zocalo",
+   "Crema",
+   "Alfombra",
+   "ParedAzul"
+  ],
+  "tris": 704
+ },
+ "SM_S_Casco_AlaComidas_-1_2": {
+  "ranuras": [
+   "ParedAzul",
+   "Zocalo",
+   "Crema",
+   "Pared"
+  ],
+  "tris": 396
+ },
+ "SM_S_Casco_AlaComidas_-1_3": {
+  "ranuras": [
+   "ParedVerde",
+   "Zocalo",
+   "Crema"
+  ],
+  "tris": 264
+ },
+ "SM_S_Casco_AlaComidas_0_0": {
+  "ranuras": [
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Cristal",
+   "Metal",
+   "ParedVino"
+  ],
+  "tris": 684
+ },
+ "SM_S_Casco_AlaComidas_0_1": {
+  "ranuras": [
+   "Terrazo2",
+   "Techo",
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Metal",
+   "Cristal",
+   "Marquesina",
+   "Alfombra",
+   "ParedVino",
+   "Terrazo",
+   "ParedVerde"
+  ],
+  "tris": 2160
+ },
+ "SM_S_Casco_AlaComidas_0_2": {
+  "ranuras": [
+   "Zocalo",
+   "Cristal",
+   "Metal",
+   "ParedVerde",
+   "Crema",
+   "Ajedrez",
+   "Techo",
+   "Pared",
+   "ParedAzul"
+  ],
+  "tris": 816
+ },
+ "SM_S_Casco_AlaComidas_0_3": {
+  "ranuras": [
+   "ParedVerde",
+   "Zocalo",
+   "Crema",
+   "Baldosa",
+   "Techo"
+  ],
+  "tris": 572
+ },
+ "SM_S_Casco_AlaComidas_0_4": {
+  "ranuras": [
+   "ParedVerde",
+   "Zocalo",
+   "Crema",
+   "Tabique"
+  ],
+  "tris": 220
+ },
+ "SM_S_Casco_AlaModa_-1_-1": {
+  "ranuras": [
+   "ParedVino",
+   "Zocalo",
+   "Crema"
+  ],
+  "tris": 132
+ },
+ "SM_S_Casco_AlaModa_-1_-2": {
+  "ranuras": [
+   "Alfombra",
+   "Techo",
+   "ParedVino",
+   "Zocalo",
+   "Crema",
+   "Baldosa",
+   "ParedAzul"
+  ],
+  "tris": 704
+ },
+ "SM_S_Casco_AlaModa_-1_-3": {
+  "ranuras": [
+   "ParedAzul",
+   "Zocalo",
+   "Crema",
+   "Baldosa",
+   "Techo",
+   "ParedVino"
+  ],
+  "tris": 616
+ },
+ "SM_S_Casco_AlaModa_-1_-4": {
+  "ranuras": [
+   "ParedVino",
+   "Zocalo",
+   "Crema",
+   "Tabique"
+  ],
+  "tris": 484
+ },
+ "SM_S_Casco_AlaModa_0_-1": {
+  "ranuras": [
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Cristal",
+   "Metal",
+   "ParedVerde"
+  ],
+  "tris": 684
+ },
+ "SM_S_Casco_AlaModa_0_-2": {
+  "ranuras": [
+   "Terrazo2",
+   "Techo",
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Cristal",
+   "Metal",
+   "Marquesina",
+   "Madera",
+   "ParedVerde",
+   "Baldosa",
+   "ParedAzul"
+  ],
+  "tris": 2160
+ },
+ "SM_S_Casco_AlaModa_0_-3": {
+  "ranuras": [
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Cristal",
+   "Metal",
+   "Marquesina",
+   "ParedAzul",
+   "Alfombra",
+   "Techo",
+   "ParedVerde"
+  ],
+  "tris": 2272
+ },
+ "SM_S_Casco_AlaModa_0_-4": {
+  "ranuras": [
+   "Alfombra",
+   "Techo",
+   "ParedVino",
+   "Zocalo",
+   "Crema",
+   "Tabique"
+  ],
+  "tris": 616
+ },
+ "SM_S_Casco_AlaModa_0_-5": {
+  "ranuras": [
+   "ParedVino",
+   "Zocalo",
+   "Crema"
+  ],
+  "tris": 132
+ },
+ "SM_S_Casco_Almacen_1_-1": {
+  "ranuras": [
+   "Bloque"
+  ],
+  "tris": 88
+ },
+ "SM_S_Casco_Almacen_1_0": {
+  "ranuras": [
+   "Hormigon",
+   "Bloque"
+  ],
+  "tris": 264
+ },
+ "SM_S_Casco_Almacen_2_-1": {
+  "ranuras": [
+   "Bloque",
+   "Hormigon",
+   "Cinta",
+   "Mostaza"
+  ],
+  "tris": 188
+ },
+ "SM_S_Casco_Almacen_2_0": {
+  "ranuras": [
+   "Hormigon",
+   "Chapa",
+   "Cinta",
+   "Mostaza"
+  ],
+  "tris": 232
+ },
+ "SM_S_Casco_Almacen_2_1": {
+  "ranuras": [
+   "Bloque"
+  ],
+  "tris": 44
+ },
+ "SM_S_Casco_Almacen_3_-1": {
+  "ranuras": [
+   "Bloque",
+   "Chapa",
+   "Hormigon"
+  ],
+  "tris": 132
+ },
+ "SM_S_Casco_Almacen_3_0": {
+  "ranuras": [
+   "Bloque",
+   "Metal",
+   "Chapa",
+   "Hormigon"
+  ],
+  "tris": 308
+ },
+ "SM_S_Casco_Estacionamiento_-1_-1": {
+  "ranuras": [
+   "Fachada"
+  ],
+  "tris": 44
+ },
+ "SM_S_Casco_Estacionamiento_-1_0": {
+  "ranuras": [
+   "Fachada"
+  ],
+  "tris": 88
+ },
+ "SM_S_Casco_Estacionamiento_-2_-1": {
+  "ranuras": [
+   "Metal",
+   "Rojo"
+  ],
+  "tris": 88
+ },
+ "SM_S_Casco_Estacionamiento_-2_-2": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 72
+ },
+ "SM_S_Casco_Estacionamiento_-2_0": {
+  "ranuras": [
+   "Rojo",
+   "Crema",
+   "Metal",
+   "PinturaBlanca",
+   "Chapa"
+  ],
+  "tris": 292
+ },
+ "SM_S_Casco_Estacionamiento_-2_1": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 72
+ },
+ "SM_S_Casco_Estacionamiento_-3_-2": {
+  "ranuras": [
+   "Hormigon",
+   "PinturaBlanca"
+  ],
+  "tris": 176
+ },
+ "SM_S_Casco_Estacionamiento_-3_0": {
+  "ranuras": [
+   "Asfalto"
+  ],
+  "tris": 44
+ },
+ "SM_S_Casco_Estacionamiento_-3_1": {
+  "ranuras": [
+   "Hormigon",
+   "PinturaBlanca"
+  ],
+  "tris": 176
+ },
+ "SM_S_Casco_Estacionamiento_-4_-2": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 120
+ },
+ "SM_S_Casco_Estacionamiento_-4_0": {
+  "ranuras": [
+   "Hormigon"
+  ],
+  "tris": 44
+ },
+ "SM_S_Casco_Estacionamiento_-4_1": {
+  "ranuras": [
+   "PinturaBlanca"
+  ],
+  "tris": 120
+ },
+ "SM_S_Casco_Plaza_-1_-1": {
+  "ranuras": [
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Escalera",
+   "Baranda"
+  ],
+  "tris": 572
+ },
+ "SM_S_Casco_Plaza_-1_0": {
+  "ranuras": [
+   "Terrazo",
+   "Techo",
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Metal",
+   "Escalera",
+   "Baranda"
+  ],
+  "tris": 792
+ },
+ "SM_S_Casco_Plaza_0_-1": {
+  "ranuras": [
+   "Techo",
+   "Metal",
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Terrazo",
+   "Rojo",
+   "Baranda"
+  ],
+  "tris": 704
+ },
+ "SM_S_Casco_Plaza_0_0": {
+  "ranuras": [
+   "Terrazo",
+   "Techo",
+   "Cristal",
+   "Metal",
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Rojo",
+   "Baranda"
+  ],
+  "tris": 1188
+ },
+ "SM_S_Cocina": {
+  "ranuras": [
+   "Metal",
+   "Oscuro",
+   "Rojo",
+   "Oxido",
+   "Espora",
+   "Madera"
+  ],
+  "tris": 3520
+ },
+ "SM_S_Colgante": {
+  "ranuras": [
+   "Rojo",
+   "Metal",
+   "Mostaza"
+  ],
+  "tris": 572
+ },
+ "SM_S_Columna": {
+  "ranuras": [
+   "Pared",
+   "Zocalo",
+   "Crema",
+   "Afiches"
+  ],
+  "tris": 332
+ },
+ "SM_S_Combo": {
+  "ranuras": [
+   "Rojo",
+   "Producto",
+   "Metal",
+   "TelaMostaza",
+   "Hoja",
+   "Oxido",
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Mostaza"
+  ],
+  "tris": 2428
+ },
+ "SM_S_Cono": {
+  "ranuras": [
+   "Rojo",
+   "Blanco"
+  ],
+  "tris": 316
+ },
+ "SM_S_Cortina": {
+  "ranuras": [
+   "Metal",
+   "Mostaza"
+  ],
+  "tris": 2268
+ },
+ "SM_S_Escombro": {
+  "ranuras": [
+   "Techo",
+   "Pared",
+   "Hormigon",
+   "Metal"
+  ],
+  "tris": 736
+ },
+ "SM_S_Escudo": {
+  "ranuras": [
+   "Metal",
+   "Mostaza",
+   "Oscuro",
+   "Rojo",
+   "Papel"
+  ],
+  "tris": 1620
+ },
+ "SM_S_Espora": {
+  "ranuras": [
+   "Cristal",
+   "Rojo",
+   "Teal",
+   "Rosa",
+   "Espora"
+  ],
+  "tris": 5148
+ },
+ "SM_S_Estante": {
+  "ranuras": [
+   "Crema",
+   "Oscuro",
+   "Metal",
+   "Rojo",
+   "Papel",
+   "Producto",
+   "Mostaza",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 7990
+ },
+ "SM_S_Etiqueta": {
+  "ranuras": [
+   "Rojo",
+   "Papel",
+   "Neon"
+  ],
+  "tris": 332
+ },
+ "SM_S_Etiquetadora": {
+  "ranuras": [
+   "Oscuro",
+   "Neon"
+  ],
+  "tris": 392
+ },
+ "SM_S_Expendedora": {
+  "ranuras": [
+   "Rojo",
+   "LuzCalida",
+   "Metal",
+   "Producto",
+   "Cristal",
+   "Oscuro",
+   "Blanco",
+   "Boca"
+  ],
+  "tris": 1750
+ },
+ "SM_S_Farola": {
+  "ranuras": [
+   "Oscuro",
+   "Tubo",
+   "Rojo"
+  ],
+  "tris": 604
+ },
+ "SM_S_Foco": {
+  "ranuras": [
+   "Oscuro",
+   "Crema",
+   "Tubo",
+   "Metal"
+  ],
+  "tris": 608
+ },
+ "SM_S_Fondue": {
+  "ranuras": [
+   "Rojo",
+   "Mostaza",
+   "Metal",
+   "Madera",
+   "Blanco",
+   "Boca"
+  ],
+  "tris": 1856
+ },
+ "SM_S_Fuente": {
+  "ranuras": [
+   "Terrazo",
+   "Baranda",
+   "Tallo",
+   "Hormigon",
+   "Sombrero",
+   "Laminas",
+   "Pecas"
+  ],
+  "tris": 28648
+ },
+ "SM_S_Gondola": {
+  "ranuras": [
+   "Crema",
+   "Oscuro",
+   "Metal",
+   "Rojo",
+   "Papel",
+   "Producto",
+   "Mostaza",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 11854
+ },
+ "SM_S_GorraGuardia": {
+  "ranuras": [
+   "RopaB",
+   "Oscuro",
+   "Oro"
+  ],
+  "tris": 896
+ },
+ "SM_S_Gorro0": {
+  "ranuras": [
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Tallo"
+  ],
+  "tris": 4850
+ },
+ "SM_S_Gorro1": {
+  "ranuras": [
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Tallo"
+  ],
+  "tris": 5113
+ },
+ "SM_S_Gorro2": {
+  "ranuras": [
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Tallo"
+  ],
+  "tris": 4451
+ },
+ "SM_S_Gorro3": {
+  "ranuras": [
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Tallo"
+  ],
+  "tris": 4716
+ },
+ "SM_S_HongoG": {
+  "ranuras": [
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 7255
+ },
+ "SM_S_HongoM": {
+  "ranuras": [
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5807
+ },
+ "SM_S_HongoPared": {
+  "ranuras": [
+   "Sombrero",
+   "Laminas",
+   "Pecas"
+  ],
+  "tris": 4769
+ },
+ "SM_S_Info": {
+  "ranuras": [
+   "Teal",
+   "Crema",
+   "Madera",
+   "Mostaza",
+   "Metal",
+   "Neon",
+   "Oscuro",
+   "Papel"
+  ],
+  "tris": 2344
+ },
+ "SM_S_JefeAnte": {
+  "ranuras": [
+   "Ropa",
+   "Papel",
+   "Piel"
+  ],
+  "tris": 2602
+ },
+ "SM_S_JefeBase": {
+  "ranuras": [
+   "Tallo",
+   "Crema",
+   "Rojo",
+   "Metal",
+   "Oscuro",
+   "Verde",
+   "Blanco",
+   "Mostaza",
+   "Teal",
+   "Oro",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 27443
+ },
+ "SM_S_JefeBrazo": {
+  "ranuras": [
+   "Ropa"
+  ],
+  "tris": 1348
+ },
+ "SM_S_JefeCabeza": {
+  "ranuras": [
+   "Piel",
+   "Boca",
+   "OjoRojo",
+   "Diente",
+   "Oro",
+   "Sombrero",
+   "Laminas",
+   "Pecas",
+   "Tallo"
+  ],
+  "tris": 19251
+ },
+ "SM_S_JefeCuerpo": {
+  "ranuras": [
+   "Ropa",
+   "RopaB",
+   "Papel",
+   "Rojo",
+   "Crema",
+   "Metal",
+   "Oscuro",
+   "Verde",
+   "Blanco",
+   "Mostaza",
+   "Teal",
+   "Oro",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 20021
+ },
+ "SM_S_Juguetes": {
+  "ranuras": [
+   "Rosa",
+   "Lila",
+   "TelaMostaza",
+   "TelaClara",
+   "Boca",
+   "Mostaza",
+   "Blanco",
+   "Teal",
+   "Goma",
+   "Producto",
+   "Rojo"
+  ],
+  "tris": 17536
+ },
+ "SM_S_Lampara": {
+  "ranuras": [
+   "Oro",
+   "TelaClara"
+  ],
+  "tris": 380
+ },
+ "SM_S_Lata": {
+  "ranuras": [
+   "Oro",
+   "Rojo",
+   "Metal"
+  ],
+  "tris": 1072
+ },
+ "SM_S_Lentes": {
+  "ranuras": [
+   "Oscuro",
+   "Blanco",
+   "Teal",
+   "Oro",
+   "Rojo"
+  ],
+  "tris": 8840
+ },
+ "SM_S_Linterna": {
+  "ranuras": [
+   "Mostaza",
+   "Oscuro",
+   "Haz",
+   "Rojo",
+   "Metal"
+  ],
+  "tris": 1716
+ },
+ "SM_S_LinternaGuardia": {
+  "ranuras": [
+   "Oscuro",
+   "Haz"
+  ],
+  "tris": 576
+ },
+ "SM_S_Luna": {
+  "ranuras": [
+   "Papel"
+  ],
+  "tris": 3496
+ },
+ "SM_S_Maceta": {
+  "ranuras": [
+   "Hormigon",
+   "Oxido",
+   "Hoja",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 4570
+ },
+ "SM_S_Maniqui0": {
+  "ranuras": [
+   "Metal",
+   "Maniqui",
+   "Tela",
+   "Oscuro",
+   "Papel",
+   "Zapato"
+  ],
+  "tris": 20492
+ },
+ "SM_S_Maniqui1": {
+  "ranuras": [
+   "Metal",
+   "Maniqui",
+   "TelaAzul",
+   "TelaClara",
+   "Zapato"
+  ],
+  "tris": 20632
+ },
+ "SM_S_Maniqui2": {
+  "ranuras": [
+   "Metal",
+   "Maniqui",
+   "TelaMostaza",
+   "Oscuro",
+   "Oro",
+   "TelaAzul",
+   "Zapato"
+  ],
+  "tris": 19804
+ },
+ "SM_S_Maniqui3": {
+  "ranuras": [
+   "Metal",
+   "Maniqui",
+   "TelaVerde",
+   "Rojo"
+  ],
+  "tris": 15944
+ },
+ "SM_S_Megafono": {
+  "ranuras": [
+   "Blanco",
+   "Rojo",
+   "Oscuro"
+  ],
+  "tris": 880
+ },
+ "SM_S_Mesa": {
+  "ranuras": [
+   "Crema",
+   "Metal"
+  ],
+  "tris": 460
+ },
+ "SM_S_Moneda": {
+  "ranuras": [
+   "Oro"
+  ],
+  "tris": 604
+ },
+ "SM_S_Montacargas": {
+  "ranuras": [
+   "Oscuro",
+   "Chapa",
+   "Mostaza",
+   "Rojo"
+  ],
+  "tris": 932
+ },
+ "SM_S_Mostrador": {
+  "ranuras": [
+   "Madera",
+   "Oscuro",
+   "Teal",
+   "Metal",
+   "Papel",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 3186
+ },
+ "SM_S_MqAnte0": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "Tela"
+  ],
+  "tris": 2188
+ },
+ "SM_S_MqAnte1": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "TelaAzul"
+  ],
+  "tris": 2188
+ },
+ "SM_S_MqAnte2": {
+  "ranuras": [
+   "Maniqui",
+   "Metal"
+  ],
+  "tris": 1724
+ },
+ "SM_S_MqAnte3": {
+  "ranuras": [
+   "Maniqui",
+   "Metal"
+  ],
+  "tris": 1724
+ },
+ "SM_S_MqBrazo0": {
+  "ranuras": [
+   "Maniqui",
+   "Tela"
+  ],
+  "tris": 1148
+ },
+ "SM_S_MqBrazo1": {
+  "ranuras": [
+   "Maniqui",
+   "TelaAzul"
+  ],
+  "tris": 1148
+ },
+ "SM_S_MqBrazo2": {
+  "ranuras": [
+   "Maniqui",
+   "TelaMostaza"
+  ],
+  "tris": 1148
+ },
+ "SM_S_MqBrazo3": {
+  "ranuras": [
+   "Maniqui"
+  ],
+  "tris": 540
+ },
+ "SM_S_MqCabeza": {
+  "ranuras": [
+   "Maniqui",
+   "Boca",
+   "OjoRojo",
+   "Diente",
+   "Pecas",
+   "Laminas",
+   "Tallo"
+  ],
+  "tris": 8023
+ },
+ "SM_S_MqMuslo0": {
+  "ranuras": [
+   "Maniqui",
+   "Oscuro"
+  ],
+  "tris": 1284
+ },
+ "SM_S_MqMuslo1": {
+  "ranuras": [
+   "Maniqui",
+   "TelaClara"
+  ],
+  "tris": 1284
+ },
+ "SM_S_MqMuslo2": {
+  "ranuras": [
+   "Maniqui",
+   "TelaAzul"
+  ],
+  "tris": 1284
+ },
+ "SM_S_MqMuslo3": {
+  "ranuras": [
+   "Maniqui"
+  ],
+  "tris": 608
+ },
+ "SM_S_MqPierna0": {
+  "ranuras": [
+   "Maniqui",
+   "Oscuro",
+   "Zapato"
+  ],
+  "tris": 1448
+ },
+ "SM_S_MqPierna1": {
+  "ranuras": [
+   "Maniqui",
+   "TelaClara",
+   "Zapato"
+  ],
+  "tris": 1448
+ },
+ "SM_S_MqPierna2": {
+  "ranuras": [
+   "Maniqui",
+   "TelaAzul",
+   "Zapato"
+  ],
+  "tris": 1448
+ },
+ "SM_S_MqPierna3": {
+  "ranuras": [
+   "Maniqui",
+   "Rojo"
+  ],
+  "tris": 772
+ },
+ "SM_S_MqTorso0": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "Tela",
+   "Oscuro",
+   "Papel"
+  ],
+  "tris": 5294
+ },
+ "SM_S_MqTorso1": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "TelaAzul",
+   "TelaClara"
+  ],
+  "tris": 5434
+ },
+ "SM_S_MqTorso2": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "TelaMostaza",
+   "Oscuro",
+   "Oro"
+  ],
+  "tris": 5534
+ },
+ "SM_S_MqTorso3": {
+  "ranuras": [
+   "Maniqui",
+   "Metal",
+   "TelaVerde"
+  ],
+  "tris": 5594
+ },
+ "SM_S_Muslo": {
+  "ranuras": [
+   "Pantalon"
+  ],
+  "tris": 836
+ },
+ "SM_S_MusloG": {
+  "ranuras": [
+   "Pantalon"
+  ],
+  "tris": 836
+ },
+ "SM_S_Neveras": {
+  "ranuras": [
+   "Blanco",
+   "Oscuro",
+   "Teal",
+   "Metal",
+   "Producto",
+   "Cristal",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5749
+ },
+ "SM_S_Papeles": {
+  "ranuras": [
+   "Producto",
+   "Papel",
+   "Boca"
+  ],
+  "tris": 954
+ },
+ "SM_S_PataQueso": {
+  "ranuras": [
+   "Piel"
+  ],
+  "tris": 212
+ },
+ "SM_S_Peluche": {
+  "ranuras": [
+   "TelaMostaza",
+   "TelaClara",
+   "Boca",
+   "Rojo",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas",
+   "Tela"
+  ],
+  "tris": 6016
+ },
+ "SM_S_Perchero": {
+  "ranuras": [
+   "Metal",
+   "Goma",
+   "TelaVerde",
+   "TelaMostaza",
+   "Oscuro",
+   "TelaAzul",
+   "TelaClara",
+   "Lila",
+   "Tela"
+  ],
+  "tris": 6616
+ },
+ "SM_S_Perfume": {
+  "ranuras": [
+   "Rosa",
+   "Papel",
+   "Oro",
+   "Lila",
+   "Tela"
+  ],
+  "tris": 1074
+ },
+ "SM_S_Perfumes": {
+  "ranuras": [
+   "Oscuro",
+   "Cristal",
+   "Oro",
+   "Lila",
+   "Mostaza",
+   "Azul",
+   "Rosa",
+   "Teal",
+   "Rojo"
+  ],
+  "tris": 5304
+ },
+ "SM_S_Pierna": {
+  "ranuras": [
+   "Pantalon",
+   "Zapato",
+   "Goma"
+  ],
+  "tris": 1100
+ },
+ "SM_S_PiernaG": {
+  "ranuras": [
+   "Pantalon",
+   "Zapato",
+   "Goma"
+  ],
+  "tris": 1100
+ },
+ "SM_S_Probador": {
+  "ranuras": [
+   "Madera",
+   "Metal",
+   "Cristal",
+   "Oro",
+   "Tela"
+  ],
+  "tris": 1732
+ },
+ "SM_S_PuertaPersonal": {
+  "ranuras": [
+   "Teal",
+   "Metal",
+   "Cristal",
+   "Oscuro",
+   "NeonCian",
+   "Mostaza"
+  ],
+  "tris": 1080
+ },
+ "SM_S_Puesto": {
+  "ranuras": [
+   "Rojo",
+   "Metal",
+   "Crema",
+   "Producto",
+   "Cristal",
+   "Mostaza",
+   "Rosa",
+   "Hoja",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5976
+ },
+ "SM_S_Queso": {
+  "ranuras": [
+   "Mostaza",
+   "Oxido",
+   "Blanco",
+   "Boca"
+  ],
+  "tris": 1788
+ },
+ "SM_S_Racks": {
+  "ranuras": [
+   "Teal",
+   "Mostaza",
+   "Metal",
+   "Azul",
+   "Carton",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5975
+ },
+ "SM_S_Radio": {
+  "ranuras": [
+   "Metal"
+  ],
+  "tris": 108
+ },
+ "SM_S_Recibo": {
+  "ranuras": [
+   "Papel"
+  ],
+  "tris": 80
+ },
+ "SM_S_Registradora": {
+  "ranuras": [
+   "Crema",
+   "Rojo",
+   "Metal",
+   "Oscuro",
+   "Verde",
+   "Blanco",
+   "Mostaza",
+   "Teal",
+   "Oro"
+  ],
+  "tris": 1680
+ },
+ "SM_S_Rotulo0EN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 5912
+ },
+ "SM_S_Rotulo0ES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 7380
+ },
+ "SM_S_Rotulo10EN": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 6536
+ },
+ "SM_S_Rotulo10ES": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 9308
+ },
+ "SM_S_Rotulo11EN": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 5588
+ },
+ "SM_S_Rotulo11ES": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 7184
+ },
+ "SM_S_Rotulo12EN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 7308
+ },
+ "SM_S_Rotulo12ES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6692
+ },
+ "SM_S_Rotulo1EN": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 4112
+ },
+ "SM_S_Rotulo1ES": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 5104
+ },
+ "SM_S_Rotulo2EN": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 10168
+ },
+ "SM_S_Rotulo2ES": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 7060
+ },
+ "SM_S_Rotulo3EN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 4672
+ },
+ "SM_S_Rotulo3ES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6976
+ },
+ "SM_S_Rotulo4EN": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 5332
+ },
+ "SM_S_Rotulo4ES": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 5008
+ },
+ "SM_S_Rotulo5EN": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 5848
+ },
+ "SM_S_Rotulo5ES": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 4152
+ },
+ "SM_S_Rotulo6EN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 7216
+ },
+ "SM_S_Rotulo6ES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6560
+ },
+ "SM_S_Rotulo7EN": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 8200
+ },
+ "SM_S_Rotulo7ES": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 6644
+ },
+ "SM_S_Rotulo8EN": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 6548
+ },
+ "SM_S_Rotulo8ES": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 6072
+ },
+ "SM_S_Rotulo9EN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6808
+ },
+ "SM_S_Rotulo9ES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 7264
+ },
+ "SM_S_RotuloCocinaEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 4900
+ },
+ "SM_S_RotuloCocinaES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6692
+ },
+ "SM_S_RotuloColganteEN": {
+  "ranuras": [
+   "Papel"
+  ],
+  "tris": 10456
+ },
+ "SM_S_RotuloColganteES": {
+  "ranuras": [
+   "Papel"
+  ],
+  "tris": 9184
+ },
+ "SM_S_RotuloFachadaEN": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 3668
+ },
+ "SM_S_RotuloFachadaES": {
+  "ranuras": [
+   "Neon"
+  ],
+  "tris": 4680
+ },
+ "SM_S_RotuloInfoEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 5364
+ },
+ "SM_S_RotuloInfoES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6080
+ },
+ "SM_S_RotuloMontacargasEN": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 3844
+ },
+ "SM_S_RotuloMontacargasES": {
+  "ranuras": [
+   "Rotulo"
+  ],
+  "tris": 6980
+ },
+ "SM_S_RotuloPersonalEN": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 4292
+ },
+ "SM_S_RotuloPersonalES": {
+  "ranuras": [
+   "NeonCian"
+  ],
+  "tris": 8084
+ },
+ "SM_S_Silla": {
+  "ranuras": [
+   "Rojo",
+   "Metal"
+  ],
+  "tris": 360
+ },
+ "SM_S_Sofa": {
+  "ranuras": [
+   "TelaVerde",
+   "Madera",
+   "TelaMostaza",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5262
+ },
+ "SM_S_Sopa": {
+  "ranuras": [
+   "Teal",
+   "Espora",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas",
+   "Metal"
+  ],
+  "tris": 3278
+ },
+ "SM_S_Tarima": {
+  "ranuras": [
+   "Oscuro",
+   "Madera"
+  ],
+  "tris": 216
+ },
+ "SM_S_Tarjeta0": {
+  "ranuras": [
+   "Teal",
+   "Oro",
+   "Papel"
+  ],
+  "tris": 52
+ },
+ "SM_S_Tarjeta1": {
+  "ranuras": [
+   "Teal",
+   "Oro",
+   "Papel"
+  ],
+  "tris": 52
+ },
+ "SM_S_Televisor": {
+  "ranuras": [
+   "Oscuro",
+   "Pantalla",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 3282
+ },
+ "SM_S_Televisores": {
+  "ranuras": [
+   "Oscuro",
+   "Metal",
+   "Madera",
+   "Pantalla",
+   "Boca"
+  ],
+  "tris": 5538
+ },
+ "SM_S_Torso0": {
+  "ranuras": [
+   "Ropa",
+   "Pantalon",
+   "RopaB",
+   "Papel",
+   "Metal",
+   "Producto",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 5832
+ },
+ "SM_S_Torso1": {
+  "ranuras": [
+   "Ropa",
+   "Pantalon",
+   "RopaB",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 6810
+ },
+ "SM_S_Torso2": {
+  "ranuras": [
+   "Ropa",
+   "Pantalon",
+   "RopaB",
+   "Papel",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 6822
+ },
+ "SM_S_Torso3": {
+  "ranuras": [
+   "Ropa",
+   "Pantalon",
+   "RopaB",
+   "Rojo",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 6322
+ },
+ "SM_S_Torso4": {
+  "ranuras": [
+   "Ropa",
+   "Pantalon",
+   "RopaB",
+   "Tallo",
+   "Pecas",
+   "Sombrero",
+   "Laminas"
+  ],
+  "tris": 6810
+ },
+ "SM_S_Tostadora": {
+  "ranuras": [
+   "Teal",
+   "Oscuro",
+   "Oxido",
+   "Blanco",
+   "Boca",
+   "Goma"
+  ],
+  "tris": 1980
+ },
+ "SM_S_Tubo": {
+  "ranuras": [
+   "Blanco",
+   "Tubo"
+  ],
+  "tris": 556
+ },
+ "SM_S_Valla": {
+  "ranuras": [
+   "Metal",
+   "Mostaza",
+   "Oscuro"
+  ],
+  "tris": 592
+ },
+ "SM_S_Zapatos": {
+  "ranuras": [
+   "Madera",
+   "Rojo",
+   "Blanco",
+   "TelaClara",
+   "Lila",
+   "Oscuro",
+   "Tela",
+   "TelaVerde",
+   "TelaMostaza",
+   "TelaAzul"
+  ],
+  "tris": 6016
+ }
+}
