@@ -45,7 +45,7 @@ El arte se regenera como explica [Arte/SaldoFinal](../Arte/SaldoFinal/LEEME.md).
 | `-SinMenu -PruebaSaldo -UserDir=<perfil nuevo>` | La vuelta completa en solitario, con fotos | `SALDO_AUDITA_FIN`, `SALDO_QA`, `SALDO_FIN ok=1`, fotos en `Saved/Saldo` |
 | lo mismo con `-SoloFotos` | Solo las vistas del mapa, sin y con linterna | fotos en `Saved/Saldo` |
 | lo mismo con `-Elenco` | Los cinco personajes a oscuras, con linterna y bajo una lámpara que parpadea; muerte y vuelta a la nave | `SALDO_QA claridad_*`, `SALDO_FIN ok=1` |
-| lo mismo con `-Recorrido` | Anda sin saltos por rampa, escaleras y segundo piso y empuja la puerta y los muebles | `SALDO_FIN ok=1`, fotos `90_*` |
+| lo mismo con `-Recorrido` | Anda sin saltos por rampa, escaleras y segundo piso y empuja la puerta y los muebles; un cliente sube tras él por la escalera | `SALDO_FIN ok=1`, fotos `90_*` |
 | `-RedQA -RedAPieQA -RedSaldoQA -UserDir=<perfil>` en los dos equipos | Viajes, linternas, botín, puerta, Gerente, caída y regreso entre dos | `SALDO_RED_FIN ok=1` en los dos registros, fotos en `Saved/SaldoRed` |
 
 ## Límites conocidos

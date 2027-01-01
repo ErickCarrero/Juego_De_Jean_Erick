@@ -374,7 +374,8 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			if(!E->C.IsValid()) { Nota(TEXT("sube_cliente"),false,TEXT("perdido")); Fin(TEXT("recorrido")); break; }
 			if(E->Sub==2) { E->C->Atraer(P->GetActorLocation(),20.f); E->Sub=3; }
 			E->Vida=FMath::Max(E->Vida,float(Local(E->C.Get()).Z));
-			if(E->Vida>440 || Reloj>35) { Nota(TEXT("sube_cliente"),E->Vida>440,FString::Printf(TEXT("alto=%.0f t=%.1f en=%s"),E->Vida,Reloj,*Local(E->C.Get()).ToCompactString())); Foto(TEXT("91_sube_cliente")); Fin(TEXT("recorrido")); }
+			// Arriba del todo deja los nodos y sigue recto: no basta con la escalera, tiene que llegar hasta el.
+			if(const bool Llega=E->Vida>475 && FVector::Dist2D(E->C->GetActorLocation(),P->GetActorLocation())<300; Llega || Reloj>35) { Nota(TEXT("sube_cliente"),Llega,FString::Printf(TEXT("alto=%.0f t=%.1f en=%s"),E->Vida,Reloj,*Local(E->C.Get()).ToCompactString())); Foto(TEXT("91_sube_cliente")); Fin(TEXT("recorrido")); }
 			break;
 		// Muere a oscuras y vuelve a la nave; alli tiene que verse como siempre.
 		case 31:

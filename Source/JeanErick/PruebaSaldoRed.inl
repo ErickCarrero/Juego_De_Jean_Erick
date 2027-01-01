@@ -42,10 +42,31 @@ bool AExploradorVeta::ProbarSaldoRed(float Hora)
 		static bool Antes=false;
 		if(EnSaldo && !Antes) { ++Subidas; Desde=Hora; }
 		Antes=EnSaldo;
-		if(Subidas>=2 && Hora-Desde>5 && Paso<100)
+		// Segunda noche, sin linterna: a oscuras en una tienda y luego sube la escalera con su propio movimiento, sin que el anfitrion lo devuelva.
+		static int32 Sube=0; static float Inicio=0; static double Tope=0,Atras=0; static bool Bien=true;
+		const FVector Yo=T.InverseTransformPosition(Pos);
+		auto Dice=[&](const TCHAR* N,bool Ok,const FString& D){ Bien&=Ok; UE_LOG(LogTemp,Display,TEXT("SALDO_RED_QA %s ok=%d %s"),N,Ok,*D); };
+		if(EnSaldo && Subidas>=2)
+		{
+			if(Sube==0 && FVector::Dist2D(Yo,FVector(-700,-2700,0))<150 && Hora-Llego>2)
+			{
+				float Min,Max; const FString X=S->ClaridadQA(Cuerpo,Min,Max);
+				Dice(TEXT("invitado_a_oscuras"),Max<.03f,X); Foto(TEXT("a_oscuras")); Sube=1;
+			}
+			if(Sube==1 && FVector::Dist2D(Yo,FVector(-1120,-1080,0))<120 && Hora-Llego>1) { Sube=2; Inicio=Hora; Tope=Yo.X; }
+			if(Sube==2)
+			{
+				const FVector Rumbo=T.TransformVectorNoScale(FVector::ForwardVector);
+				PC->SetControlRotation(FRotator(-10,Rumbo.Rotation().Yaw,0));
+				Cuerpo->AddMovementInput(Rumbo,1.f);
+				Atras=FMath::Max(Atras,Tope-Yo.X); Tope=FMath::Max(Tope,Yo.X);
+				if(Yo.X>60 || Hora-Inicio>6) { Dice(TEXT("invitado_sube_escalera"),Yo.X>60 && Yo.Z>550 && Atras<25,FString::Printf(TEXT("yo=%s atras=%.0f t=%.1f"),*Yo.ToCompactString(),Atras,Hora-Inicio)); Foto(TEXT("arriba")); Sube=3; }
+			}
+		}
+		if(Subidas>=2 && Hora-Desde>(Sube==3 ? 5 : 30) && Paso<100)
 		{
 			Paso=100; Desde=Hora;
-			UE_LOG(LogTemp,Display,TEXT("SALDO_RED_FIN ok=%d invitado=1 linternas=%d estrella=%d puerta=%d"),G && !G->bPuerta && !G->bJefeVencido && G->bEstrella,G?G->Linternas:-1,G?G->bEstrella:0,G?G->bPuerta:0);
+			UE_LOG(LogTemp,Display,TEXT("SALDO_RED_FIN ok=%d invitado=1 linternas=%d estrella=%d puerta=%d"),Bien && Sube==3 && G && !G->bPuerta && !G->bJefeVencido && G->bEstrella,G?G->Linternas:-1,G?G->bEstrella:0,G?G->bPuerta:0);
 		}
 		if(Paso==100 && Hora-Desde>6) { Paso=101; GEngine->Exec(GetWorld(),TEXT("quit")); }
 		return true;
@@ -125,7 +146,19 @@ bool AExploradorVeta::ProbarSaldoRed(float Hora)
 	case 23: if(Reloj<2.5f) break; Nota(TEXT("en_nadir"),ZonaRed==0 && Otro->ZonaRed==0 && Mina->Contiene(Pos) && Mina->Contiene(Otro->Cuerpo->GetActorLocation())); Foto(TEXT("nadir")); Subir(); Sigue(); break;
 	case 24: if(Reloj<1.5f) break; Volar(ANaveBase::MundoSaldo,TEXT("nadir_a_saldo_2")); Sigue(); break;
 	case 25: if(Reloj<5) break; Bajar(); Sigue(); break;
-	case 26: if(Reloj<3) break; Nota(TEXT("segunda_noche"),ZonaRed==0 && Otro->ZonaRed==0 && G->Linternas==0 && !G->bPuerta && !G->bJefeVencido && S->Vivos()>25,FString::FromInt(S->Vivos())); Foto(TEXT("segunda")); Paso=99; break;
+	case 26: if(Reloj<3) break; Nota(TEXT("segunda_noche"),ZonaRed==0 && Otro->ZonaRed==0 && G->Linternas==0 && !G->bPuerta && !G->bJefeVencido && S->Vivos()>25,FString::FromInt(S->Vivos())); Foto(TEXT("segunda"));
+		AEnemigoJE::bTodosQuietos=true; En(Otro,FVector(-700,-2700,0),180); Sigue(); break;
+	case 27: if(Reloj<5) break;
+	{
+		float Min,Max; const FString X=S->ClaridadQA(Otro->Cuerpo,Min,Max);
+		Nota(TEXT("ve_invitado_a_oscuras"),Max<.03f,X);
+		En(Otro,FVector(-1120,-1080,0),0); Sigue(); break;
+	}
+	case 28: if(Reloj<7) break;
+	{
+		const FVector L=T.InverseTransformPosition(Otro->Cuerpo->GetActorLocation());
+		Nota(TEXT("ve_invitado_arriba"),L.X>0 && L.Z>550,L.ToCompactString()); AEnemigoJE::bTodosQuietos=false; Paso=99; break;
+	}
 	case 99: UE_LOG(LogTemp,Display,TEXT("SALDO_RED_FIN ok=%d invitado=0 fallos=%d"),Fallos==0,Fallos); Paso=100; Desde=Hora; break;
 	case 100: if(Reloj>16) { Paso=101; GEngine->Exec(GetWorld(),TEXT("quit")); } break;
 	}
