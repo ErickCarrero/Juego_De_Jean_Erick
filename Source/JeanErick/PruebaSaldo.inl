@@ -343,7 +343,7 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 				{TEXT("escalera_comidas_baja"),true,{{130,1400,B},{130,1080,B},{-450,1080,240},{-1120,1080,0}}},{TEXT("escalera_comidas"),true,{{-1120,1080,0},{-450,1080,240},{130,1080,B},{130,1400,B}}},{TEXT("escalera_moda_baja"),true,{{130,-1400,B},{130,-1080,B},{-1120,-1080,0}}},
 				{TEXT("baranda"),false,{{-600,-1400,B},{-600,-1000,B}}},{TEXT("costado_escalera"),false,{{-750,-700,0},{-750,-1200,0}}},{TEXT("vitrina"),false,{{200,-3200,0},{-300,-3200,0}}},{TEXT("gondola"),false,{{-790,8500,0},{-1100,8500,0}}},
 				{TEXT("estanteria"),false,{{4600,-1950,F},{4600,-2350,F}}},{TEXT("auto"),false,{{-7360,-2850,0},{-7360,-3300,0}}},{TEXT("fuente"),false,{{-150,60,0},{400,60,0}}},{TEXT("hongo_grande"),false,{{-7300,2600,0},{-7300,2850,0}}},{TEXT("mostrador"),false,{{-1050,-2300,0},{-1300,-2300,0}}},{TEXT("tabique"),false,{{-800,-7650,0},{-800,-8000,0}}}};
-			if(E->N>=Tramos.Num()) { Fin(TEXT("recorrido")); break; }
+			if(E->N>=Tramos.Num()) { Sigue(); break; }
 			const FTramo& Tr=Tramos[E->N];
 			const FVector Pies=Local(P)-FVector(0,0,P->GetSimpleCollisionHalfHeight());
 			if(E->Sub==0) { const FVector D=Tr.Ruta[1]-Tr.Ruta[0]; Nota(*FString::Printf(TEXT("sitio_%s"),Tr.N),Pon(Tr.Ruta[0],D.Rotation().Yaw,-10)); E->M=1; E->Sub=1; E->Desde=Ahora; E->Aux=0; break; }
@@ -361,6 +361,21 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			Nota(Tr.N,Ahi==Tr.bLlega,FString::Printf(TEXT("pies=%s punto=%d/%d t=%.1f"),*Pies.ToCompactString(),E->M,Tr.Ruta.Num()-1,Reloj));
 			++E->N; E->Sub=0; E->Desde=Ahora; break;
 		}
+		// Un comprador que esta al pie de la escalera tiene que subir hasta quien se ha ido al segundo piso.
+		case 41:
+			if(E->Sub==0)
+			{
+				Pon(FVector(700,-1420,480),180);
+				E->C.Reset(); for(const auto& C:S->ListaQA()) if(C.IsValid() && C->EstaVivo() && C->Variante()==AClienteSaldo::Comprador) { E->C=C; break; }
+				if(!E->C.IsValid()) { Nota(TEXT("sube_cliente"),false,TEXT("sin comprador")); Fin(TEXT("recorrido")); break; }
+				E->C->SetActorLocation(M.TransformPosition(FVector(-1120,-1000,3))); E->Vida=0; E->Sub=1; E->Desde=Ahora; break;
+			}
+			if(E->Sub==1 && Reloj>1) { AEnemigoJE::bTodosQuietos=false; E->Sub=2; }
+			if(!E->C.IsValid()) { Nota(TEXT("sube_cliente"),false,TEXT("perdido")); Fin(TEXT("recorrido")); break; }
+			if(E->Sub==2) { E->C->Atraer(P->GetActorLocation(),20.f); E->Sub=3; }
+			E->Vida=FMath::Max(E->Vida,float(Local(E->C.Get()).Z));
+			if(E->Vida>440 || Reloj>35) { Nota(TEXT("sube_cliente"),E->Vida>440,FString::Printf(TEXT("alto=%.0f t=%.1f en=%s"),E->Vida,Reloj,*Local(E->C.Get()).ToCompactString())); Foto(TEXT("91_sube_cliente")); Fin(TEXT("recorrido")); }
+			break;
 		// Muere a oscuras y vuelve a la nave; alli tiene que verse como siempre.
 		case 31:
 			if(E->Sub==0) { if(!K->ElegirPersonaje(0)) break; Pon(FVector(-700,-2700,0),180); E->Sub=1; E->Desde=Ahora; break; }

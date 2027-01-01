@@ -45,6 +45,7 @@ protected:
 	virtual void ActualizarCuerpo(float Dt) override;
 	virtual bool Congelado() const override { return VarianteRed==Maniqui && bHelado; }
 	virtual bool Pasear(float Dt, TFunctionRef<void(const FVector&)> Mover) override;
+	virtual bool SubirTras(const FVector& Destino, float Dt, TFunctionRef<void(const FVector&)> Mover) override;
 	virtual void AlChocar() override;
 	virtual void AlGolpear(const FAtaqueEnemigoJE& Ataque) override;
 	virtual void AlRecibirGolpe(const FInfoDanoJE& Info) override;
@@ -79,6 +80,7 @@ private:
 
 	// Rutas por los pasillos.
 	int32 Nodo=INDEX_NONE;
+	bool bSubiendo=false;
 	FVector Control=FVector::ZeroVector;
 	float Revision=0.f, Espera=0.f;
 	int32 Atascos=0;

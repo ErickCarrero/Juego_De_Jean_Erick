@@ -66,7 +66,7 @@ void AClienteSaldo::LlenarDatosPorDefecto(UDatosEnemigoJE* Dd) const
 		return A;
 	};
 	Dd->RadioCuerpo=36; Dd->AltoCuerpo=180; Dd->AlturaBarra=205;
-	Dd->AlturaVision=420; Dd->RadioOido=1100; Dd->RadioAlerta=520; Dd->Territorio=0;
+	Dd->AlturaVision=560; Dd->RadioOido=1100; Dd->RadioAlerta=520; Dd->Territorio=0;
 	Dd->Aguante=48; Dd->ResistenciaEmpuje=.2f; Dd->PausaEntreAtaques=FVector2D(.8,1.5);
 	Dd->ColorSangre=FLinearColor(.28f,.5f,.09f);
 	Dd->AnguloVision=200; Dd->Rastreo=2.f; Dd->Memoria=6.f;
@@ -371,9 +371,25 @@ bool AClienteSaldo::Viajar(int32 Destino,const FVector& Punto,float Rapidez,floa
 	return false;
 }
 
+bool AClienteSaldo::SubirTras(const FVector& Destino,float Dt,TFunctionRef<void(const FVector&)> Mover)
+{
+	// Entre la planta baja y el segundo piso no hay camino recto: se va por los nodos de la escalera.
+	// Una vez en camino sigue hasta estar casi a la misma altura, o atajaria contra la baranda a media subida.
+	const auto* S=Saldo();
+	const double Alto=FMath::Abs(Destino.Z-GetActorLocation().Z);
+	if(!S || VarianteRed==Gerente || bDeJefe || Alto<(bSubiendo ? 45. : 220.)) { if(bSubiendo) Nodo=INDEX_NONE; bSubiendo=false; return false; }
+	const int32 Fin=S->NodoCercano(Destino);
+	if(FMath::Abs(S->Nodo(Fin).Z-Destino.Z)>300.) { bSubiendo=false; return false; } // el almacen no tiene nodos
+	if(!bSubiendo) Nodo=INDEX_NONE;
+	bSubiendo=true;
+	if(Viajar(Fin,Destino,D()->Velocidad,Dt,Mover)) { Nodo=INDEX_NONE; bSubiendo=false; return false; }
+	return true;
+}
+
 bool AClienteSaldo::Pasear(float Dt,TFunctionRef<void(const FVector&)> Mover)
 {
 	auto* S=Saldo();
+	if(S && Ocupado() && SubirTras(UltimoRastro(),Dt,Mover)) return true; // le sigue la pista a otro piso
 	if(!S || VarianteRed==Gerente || Ocupado()) { Nodo=INDEX_NONE; return false; }
 	if(VarianteRed==Maniqui) return !bSuelto; // el que nunca se movio espera en su tarima
 	if(bDeJefe) return false;

@@ -440,6 +440,9 @@ protected:
 	virtual bool Pasear(float Dt, TFunctionRef<void(const FVector&)> Mover) { return false; }
 	/** Su embestida acabo contra una pared sin tocar a nadie. */
 	virtual void AlChocar() {}
+	/** El destino esta en otro piso: el hijo que conoce las escaleras lo lleva por ellas. Devuelve si se ha encargado del paso. */
+	virtual bool SubirTras(const FVector& Destino, float Dt, TFunctionRef<void(const FVector&)> Mover) { return false; }
+	const FVector& UltimoRastro() const { return UltimaVista; }
 	/** Un paso hacia Meta esquivando paredes; false si no encuentra por donde. */
 	bool Andar(const FVector& Meta, float Rapidez, float Dt, TFunctionRef<void(const FVector&)> Mover);
 	virtual bool EsVoladorVeta() const { return false; }

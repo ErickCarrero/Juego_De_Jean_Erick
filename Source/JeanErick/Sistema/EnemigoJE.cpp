@@ -915,6 +915,7 @@ void AEnemigoJE::Tick(float DeltaSeconds)
 			Estado = EEstadoEnemigoJE::Quieto;
 			break;
 		}
+		if (!Libre && SubirTras(Jugador->GetActorLocation()-FVector(0,0,Jugador->GetSimpleCollisionHalfHeight()),DeltaSeconds,Desplazar)) break;
 		if (!Libre && Dist > 1.f)
 		{
 			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Hacia.Rotation(), 1.f, DatosEnUso->Giro > 0.f ? 1.f-FMath::Exp(-DatosEnUso->Giro*DeltaSeconds) : 1.f));
