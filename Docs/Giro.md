@@ -80,8 +80,11 @@ Fred lo quería más movido y dio como referencia de estilo un paquete comercial
 - Va siempre de cuerpo entero, también corriendo. Cada golpe avanza (`Entrar`): hacia donde mueve el jugador sin perder velocidad o, quieto, hacia el rival. Si no hay suelo delante no avanza solo.
 - Si después de un golpe se mueve sin volver a pegar, `SeguirCombo` suelta la recuperación y corre.
 - A fondo (C) o con algo en la mano se usan los tres golpes de brazos de antes.
+- Tras un quiebro el combo vuelve al primer golpe: los demás nacen a media vuelta y desde el quiebro entraban de un salto.
+- La inercialización de `PoseVado.cpp` no actúa durante un gesto de cuerpo entero. Congelaba un cuadro al enlazar y hundía un pie 8 cm.
+- La voltereta corriendo aterriza a 300 cm/s (`Clavado`) y después sigue la carrera.
 - **`VersionPatrulla` 9:** cambian los gestos que viajan por la red.
-- Prueba: `-PruebaInterfaz -PruebaCarrera -CarreraCombo -UserDir=<perfil> -benchmark -fps=30 -CarreraFotos=espalda` (o `lado`) guarda todos los cuadros.
+- Prueba: `-PruebaInterfaz -PruebaCarrera -CarreraCombo -UserDir=<perfil> -benchmark -fps=30 -CarreraFotos=espalda` (o `lado`) guarda todos los cuadros. Video: `Arte/Giro/Giro_combo.mp4`.
 
 ## Prueba
 
@@ -89,7 +92,7 @@ Fred lo quería más movido y dio como referencia de estilo un paquete comercial
 
 En red, dos procesos con `-GiroRedQA -UserDir=<perfil>` y `?ClaseVeta=Giro` en uno o en los dos; busca `GIRO_RED_FIN ok=1` en los dos registros. Con dos Giro, `-GiroRedInvitado` hace actuar al invitado. Latencia: `-PktLag=60 -PktLoss=2`.
 
-Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva (`CuerpoEnteroGiro`); los golpes, solo el torso.
+Lanza, quiebro, taladro y vórtice usan el clip de cuerpo entero aunque se mueva (`CuerpoEnteroGiro`), igual que el combo; a fondo los golpes son solo de torso.
 
 ## Pendiente
 

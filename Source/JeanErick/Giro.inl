@@ -505,9 +505,8 @@ struct FEstadoGiro
 		{
 			const auto& G=GiroJE::Combo[Golpe];
 			static const TCHAR* Nombres[]={TEXT("Giro_Combo1"),TEXT("Giro_Combo2"),TEXT("Giro_Combo3"),TEXT("Giro_Combo4")};
-			// Cada clip empieza en la postura donde se corto el anterior. Si por medio hubo un quiebro o una pausa, entra mas despacio.
-			const bool Encadena=Golpe && Combo==Golpe-1 && K->Reloj<FinCombo+.03f;
-			Tocar(Nombres[Golpe],1.f,Encadena ? .035f : Golpe ? .09f : .05f,.14f);
+			// Cada clip empieza en la postura donde se corto el anterior; el primero sale de la guardia o de la carrera.
+			Tocar(Nombres[Golpe],1.f,Golpe ? .035f : .07f,.14f);
 			K->Ocupado=G.Dura;
 			Entrar(G,Centro,Radio,Blanco!=nullptr);
 			for(int32 I=0;I<G.Toques;++I) Tocara(G.Toque[I].Cuando,G.Toque[I].Dano,G.Toque[I].Mano);
@@ -564,6 +563,9 @@ struct FEstadoGiro
 		const FVector Antes=Pecho();
 		Tramo(TEXT("GiroQuiebro"),D,GiroJE::LargoQuiebro/GiroJE::Quiebro,GiroJE::Quiebro,Rapido() ? GiroJE::VelFondo : 620.f);
 		Tocar(TEXT("Giro_Quiebro"),1.25f,.02f,.12f);
+		// El combo vuelve a empezar: los demas golpes nacen a media vuelta y desde el quiebro entrarian de golpe.
+		Ventana=0;
+		Paso=0;
 		K->Invulnerable=FMath::Max(K->Invulnerable,.30f);
 		K->bVentanaEsquiva=true;
 		K->bPremioEsquiva=false;
