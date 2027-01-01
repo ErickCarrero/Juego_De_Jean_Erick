@@ -338,11 +338,11 @@ void ANaveTiendaBlockout::PrepararSaldoQA()
 			static const TArray<FTramo> Tramos={
 				{TEXT("puerta_centro"),false,{{1800,0,0},{2300,0,0}}},{TEXT("puerta_canto_izq"),false,{{1850,-140,0},{2300,-140,0}}},{TEXT("puerta_canto_der"),false,{{1850,140,0},{2300,140,0}}},
 				{TEXT("puerta_lado_izq"),false,{{1850,-215,0},{2300,-215,0}}},{TEXT("puerta_lado_der"),false,{{1850,215,0},{2300,215,0}}},{TEXT("puerta_borde_izq"),false,{{1850,-280,0},{2300,-280,0}}},{TEXT("puerta_borde_der"),false,{{1850,280,0},{2300,280,0}}},
-				{TEXT("rampa_baja"),true,{{2300,0,0},{2900,0,0},{3500,0,-223},{4400,0,F}}},{TEXT("rampa_sube"),true,{{4400,120,F},{3500,120,-223},{2300,120,0}}},{TEXT("rampa_orilla"),true,{{2500,-240,0},{4300,-240,F},{2500,-240,0}}},
+				{TEXT("rampa_baja"),true,{{2300,0,0},{2900,0,0},{3500,0,-223},{4400,0,F}}},{TEXT("rampa_sube"),true,{{4400,120,F},{3500,120,-223},{2300,120,0}}},{TEXT("rampa_orilla"),true,{{2850,-240,0},{4300,-240,F},{2850,-240,0}}},
 				{TEXT("escalera_moda"),true,{{-1120,-1080,0},{-450,-1080,240},{130,-1080,B},{130,-1400,B}}},{TEXT("segundo_piso"),true,{{130,-1400,B},{1680,-1400,B},{1680,1400,B},{130,1400,B},{-900,1300,B}}},
 				{TEXT("escalera_comidas_baja"),true,{{130,1400,B},{130,1080,B},{-450,1080,240},{-1120,1080,0}}},{TEXT("escalera_comidas"),true,{{-1120,1080,0},{-450,1080,240},{130,1080,B},{130,1400,B}}},{TEXT("escalera_moda_baja"),true,{{130,-1400,B},{130,-1080,B},{-1120,-1080,0}}},
-				{TEXT("baranda"),false,{{-600,-1400,B},{-600,-1000,B}}},{TEXT("costado_escalera"),false,{{-300,-700,0},{-300,-1200,0}}},{TEXT("vitrina"),false,{{200,-3200,0},{-300,-3200,0}}},{TEXT("gondola"),false,{{-790,8500,0},{-1100,8500,0}}},
-				{TEXT("estanteria"),false,{{4600,-1950,F},{4600,-2350,F}}},{TEXT("auto"),false,{{-7510,-2850,0},{-7510,-3300,0}}},{TEXT("fuente"),false,{{-150,60,0},{400,60,0}}},{TEXT("hongo_grande"),false,{{-7300,2600,0},{-7300,2850,0}}},{TEXT("mostrador"),false,{{-1050,-2300,0},{-1300,-2300,0}}},{TEXT("tabique"),false,{{-800,-7650,0},{-800,-8000,0}}}};
+				{TEXT("baranda"),false,{{-600,-1400,B},{-600,-1000,B}}},{TEXT("costado_escalera"),false,{{-750,-700,0},{-750,-1200,0}}},{TEXT("vitrina"),false,{{200,-3200,0},{-300,-3200,0}}},{TEXT("gondola"),false,{{-790,8500,0},{-1100,8500,0}}},
+				{TEXT("estanteria"),false,{{4600,-1950,F},{4600,-2350,F}}},{TEXT("auto"),false,{{-7360,-2850,0},{-7360,-3300,0}}},{TEXT("fuente"),false,{{-150,60,0},{400,60,0}}},{TEXT("hongo_grande"),false,{{-7300,2600,0},{-7300,2850,0}}},{TEXT("mostrador"),false,{{-1050,-2300,0},{-1300,-2300,0}}},{TEXT("tabique"),false,{{-800,-7650,0},{-800,-8000,0}}}};
 			if(E->N>=Tramos.Num()) { Fin(TEXT("recorrido")); break; }
 			const FTramo& Tr=Tramos[E->N];
 			const FVector Pies=Local(P)-FVector(0,0,P->GetSimpleCollisionHalfHeight());

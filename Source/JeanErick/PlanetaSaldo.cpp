@@ -44,7 +44,7 @@
 static TAutoConsoleVariable<float> ExposicionSaldo(TEXT("je.Saldo.Exposicion"),.3f,TEXT("Saldo Final: exposicion fija (EV100). Mas alto = mas oscuro"));
 static TAutoConsoleVariable<float> LuzSaldo(TEXT("je.Saldo.Luz"),1.f,TEXT("Saldo Final: fuerza de las lamparas de los pasillos"));
 static TAutoConsoleVariable<float> LinternaSaldo(TEXT("je.Saldo.Linterna"),1.f,TEXT("Saldo Final: fuerza de la linterna"));
-static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.003f,TEXT("Saldo Final: lo que se ve de un personaje a oscuras (0 = nada, 1 = como en los demas sitios)"));
+static TAutoConsoleVariable<float> PersonajeSaldo(TEXT("je.Saldo.Personaje"),.001f,TEXT("Saldo Final: lo que se ve de un personaje a oscuras (0 = nada, 1 = como en los demas sitios)"));
 static TAutoConsoleVariable<float> ReboteSaldo(TEXT("je.Saldo.Rebote"),14.f,TEXT("Saldo Final: luz suave alrededor de quien lleva linterna (candelas)"));
 static TAutoConsoleVariable<int32> SombrasSaldo(TEXT("je.Saldo.Sombras"),1,TEXT("Saldo Final: sombras en las lamparas cercanas"));
 

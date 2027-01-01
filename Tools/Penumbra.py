@@ -1,7 +1,7 @@
 """Pone el escalar Penumbra (vale 1) al final de la luz de los materiales de los cinco personajes. Saldo Final lo baja a oscuras.
 No cambia el aspecto en ningun otro sitio y no repite lo ya puesto. Lo hace tambien MaterialFilo.cerrar al rehacer un material.
 
-UnrealEditor-Cmd JeanErick.uproject -run=pythonscript -script=<ruta completa>. Al final: PENUMBRA_OK puestos=N
+UnrealEditor-Cmd JeanErick.uproject -run=pythonscript -script=<ruta completa> -AllowCommandletRendering -dx11. Al final: PENUMBRA_OK puestos=N
 """
 import sys
 from pathlib import Path

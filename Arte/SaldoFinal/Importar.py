@@ -28,7 +28,7 @@ def traer(f, carpeta, op=None):
 
 
 tex = lambda n: u.load_asset(DEST + '/Texturas/T_S_' + n)
-if not SOLO and not FILTRO:
+if not SOLO and not FILTRO and not os.getenv('SALDO_MI'):
     for f in sorted((D / 'Texturas').glob('T_S_*.png')):
         t = traer(f, DEST + '/Texturas')
         if f.stem.endswith('N') and not f.stem.endswith('EN'): t.set_editor_property('compression_settings', u.TextureCompressionSettings.TC_NORMALMAP); t.set_editor_property('srgb', False)
